@@ -4,7 +4,7 @@ import { upgradeConventions, type UpgradeReport } from "../conventions/upgrade"
 import { formatConventions, type FormatReport } from "../conventions/compact"
 import { conventionsStatus, resolveCarrierRoot, type ConventionsStatusReport } from "../conventions/status"
 import { resolveTasksPath } from "../tasks/paths"
-import { assertWritableProject } from "../scope/project-root"
+import { ensureProjectSelected } from "./workspace-project"
 import { foldHomeInText } from "../config-status"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { printJson } from "./shared"
@@ -108,10 +108,10 @@ export function registerConventionsCommands(program: Command): void {
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--dry-run", "预演（只预览将要执行的动作，不写文件）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { dir?: string; dryRun?: boolean; format?: string }) => {
+    .action(async (options: { dir?: string; dryRun?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
-        assertWritableProject()
+        if (!(await ensureProjectSelected())) return
         const report = upgradeConventions(resolveTasksPath(options.dir), { dryRun: options.dryRun })
         if (options.format === "json") printJson(jsonEnvelope({ command: "convention upgrade", data: { dryRun: Boolean(options.dryRun), ...report } }))
         else printUpgradeReport(report, Boolean(options.dryRun))
@@ -128,10 +128,10 @@ export function registerConventionsCommands(program: Command): void {
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--dry-run", "预演（只预览将要归一的行，不写文件）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { dir?: string; dryRun?: boolean; format?: string }) => {
+    .action(async (options: { dir?: string; dryRun?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
-        assertWritableProject()
+        if (!(await ensureProjectSelected())) return
         const report = formatConventions(resolveTasksPath(options.dir), { dryRun: options.dryRun })
         if (options.format === "json") printJson(jsonEnvelope({ command: "convention format", data: report }))
         else printConventionsFormat(report, Boolean(options.dryRun))

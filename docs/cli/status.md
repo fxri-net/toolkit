@@ -25,7 +25,8 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 | 版本与弃用 | 包版本 + 命令注册表 | 已登记迁移目标的命令；`data.runtimeHits` 当前恒为空数组，旧命令命中记录由后续版本接线 |
 
 输出首部固定两行：`起点`（调用目录）与`项目根`（解析结果，附判定依据：git 工作树 / 项目配置 / 项目标志目录 / 当前目录）。
-JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`。
+多仓工作区按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）推断命中时，按该项目出整体状态，依据写「多仓工作区 · 唯一…」并提示可用 `--project` 覆盖；
+推断不出则列出候选（含未提交改动数与是否已初始化）。JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`。
 
 `status` 只调用各域既有检查函数，不重写规则；与 `pnpm verify` 的分工：
 

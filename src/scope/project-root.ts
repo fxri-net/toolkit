@@ -1,6 +1,7 @@
 // 项目根解析真源：全仓唯一的「这是哪个项目」判定，落点、状态与体检都从这里派生
 // 判定链：git 工作树根 → 向上最近的项目标志目录（止于 home）→ 起点目录
 // git 结论以 rev-parse 为准：worktree 的 `.git` 文件、GIT_DIR、bare 仓库等 existsSync 判不出的形态都能覆盖
+import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -114,9 +115,59 @@ export function findProjectRoot(start = process.cwd()): string {
   return resolveProject(start).root
 }
 
+// 工作区推断依据：唯一项目 / 唯一有未提交改动 / 唯一已初始化
+export type WorkspaceBasis = "sole" | "dirty" | "initialized"
+
+// 推断结果：root 为选中的项目，basis 供回显依据
+export interface WorkspaceChoice {
+  root: string
+  basis: WorkspaceBasis
+}
+
+// 推断依据的中文名：命令输出与文档共用一套措辞
+export const WORKSPACE_BASIS_LABELS: Record<WorkspaceBasis, string> = {
+  sole: "唯一项目",
+  dirty: "唯一有未提交改动的项目",
+  initialized: "唯一已初始化的项目",
+}
+
+// 未提交改动计数：读不到（非 git / 权限不足）按 0 处理，推断只是提示维度，不因读取失败阻断命令
+export function repoChangeCount(dir: string): number {
+  const result = spawnSync("git", ["-C", dir, "status", "--porcelain"], { encoding: "utf8" })
+  if (result.status !== 0 || typeof result.stdout !== "string") return 0
+  return result.stdout.split(/\r?\n/).filter((text) => text.trim() !== "").length
+}
+
+// 工作区推断：只在信号唯一且不互相冲突时给结论，其余一律返回 null（交给交互选择或报错，不猜）
+export function inferWorkspaceProject(info: ProjectInfo): WorkspaceChoice | null {
+  const repos = info.workspace ?? []
+  if (repos.length === 0) return null
+  if (repos.length === 1) return { root: repos[0]!.dir, basis: "sole" }
+  const dirty = repos.filter((repo) => repoChangeCount(repo.dir) > 0)
+  // 多于一个仓库有未提交改动＝无法判断改的是哪一个，直接判为歧义
+  if (dirty.length > 1) return null
+  const initialized = repos.filter((repo) => repo.initialized)
+  if (dirty.length === 1) {
+    const only = dirty[0]!
+    // 两个信号指向不同项目：不猜，交人工
+    if (initialized.length === 1 && initialized[0]!.dir !== only.dir) return null
+    return { root: only.dir, basis: "dirty" }
+  }
+  if (initialized.length === 1) return { root: initialized[0]!.dir, basis: "initialized" }
+  return null
+}
+
 // 工作区候选清单文案：写命令拒绝与只读提示共用，避免两处措辞漂移
-export function workspaceRepoLines(repos: WorkspaceRepo[]): string[] {
-  return repos.map((repo) => `  - ${repo.dir}${repo.initialized ? "（已初始化）" : ""}`)
+// detailed 时附未提交改动数与是否已初始化，供 AI 一轮选定（每仓起一次 git）
+export function workspaceRepoLines(repos: WorkspaceRepo[], detailed = false): string[] {
+  return repos.map((repo) => {
+    const mark = detailed
+      ? `（未提交改动 ${repoChangeCount(repo.dir)} 项${repo.initialized ? " · 已初始化" : ""}）`
+      : repo.initialized
+        ? "（已初始化）"
+        : ""
+    return `  - ${repo.dir}${mark}`
+  })
 }
 
 // 写命令前置校验：多仓工作区未选中项目时拒绝落地，避免在无版本控制的父目录另起一套状态

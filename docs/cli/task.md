@@ -86,6 +86,8 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 - **暂存区（`--staged`）**：读取一次 git 暂存区，`<任务区>/active/` 下的任务档默认不入库，命中即 error；
   先 `toolkit task archive` 再提交，确需提交时用 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1` 放行；未传该选项不读取 git；
   流水线环境（`FX_TOOLKIT_PIPELINE` 非空且非 `0`）直接跳过，不启动 git
+- **多仓工作区选仓**：写命令按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）自动选中并在 stderr 打印依据；
+  推断不出时 TTY 交互选择、非 TTY 列候选（含改动数与初始化状态）并给 `--project` 命令；只读子命令同样处理但不改退出码
 - **项目产物卫生**：当前目录另有 `.tasks` / `.toolkit` 而项目根在别处时提示「疑似分裂的项目产物」；
   项目根内一级子目录各自是仓库时提示「嵌套仓库」（均软告警，只报不改，按提示合并或加 `--project` 指定基准）
 - **`--workspace`**：逐个子仓库校验并汇总错误 / 警告数，任一仓库有 error 即退出 1；与 `--project` 互斥

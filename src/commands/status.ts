@@ -2,7 +2,14 @@
 import type { Command } from "commander"
 import { collectStatus, type StatusReport, type StatusSection } from "../status"
 import { foldHome, foldHomeInText } from "../config-status"
-import { workspaceRepoLines } from "../scope/project-root"
+import {
+  WORKSPACE_BASIS_LABELS,
+  inferWorkspaceProject,
+  resolveProject,
+  setProjectOverride,
+  workspaceRepoLines,
+  type WorkspaceChoice,
+} from "../scope/project-root"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line } from "../term-style"
 import { printJson } from "./shared"
@@ -44,32 +51,36 @@ const SOURCE_LABELS: Record<StatusReport["project"]["source"], string> = {
 }
 
 // 项目根行：所有命令落点与体检的基准，agent 依此判断自己在哪个项目内
-function projectLine(report: StatusReport): string {
-  return `项目根：${foldHome(report.project.root)}（依据：${SOURCE_LABELS[report.project.source]}）`
+// 工作区按唯一信号推断命中时，依据写推断口径，避免误标成「显式指定」
+function projectLine(report: StatusReport, inference: WorkspaceChoice | null): string {
+  const basis = inference ? `多仓工作区 · ${WORKSPACE_BASIS_LABELS[inference.basis]}` : SOURCE_LABELS[report.project.source]
+  return `项目根：${foldHome(report.project.root)}（依据：${basis}）`
 }
 
 // 文本报告：一句话结论 + 逐区块摘要 + 待处理项；路径折叠 home 前缀避免泄露本机目录结构
-function printStatusText(report: StatusReport): void {
-  // 多仓工作区：不在工作区根聚合，列出候选仓库与选择方式（只读提示，退出码不受影响）
+function printStatusText(report: StatusReport, inference: WorkspaceChoice | null): void {
+  // 多仓工作区未推断出唯一项目：不在工作区根聚合，列出候选（附改动数与初始化状态）与选择方式
   if (report.project.source === "workspace") {
     console.log(`toolkit status ${report.version}`)
     console.log(`起点：${foldHome(report.cwd)}`)
-    console.log(projectLine(report))
+    console.log(projectLine(report, null))
     console.log("")
-    console.log("当前目录是多仓工作区（自身无仓库），未选中项目：")
-    for (const repoLine of workspaceRepoLines(report.project.workspace ?? [])) console.log(repoLine)
+    console.log("当前目录是多仓工作区（自身无仓库），无法唯一确定项目：")
+    for (const repoLine of workspaceRepoLines(report.project.workspace ?? [], true)) console.log(repoLine)
     console.log(line.hint("进入其中一个仓库执行，或加 --project <路径> 指定项目根"))
     return
   }
   if (!report.initialized) {
     console.log(`当前目录未初始化：未找到任务区 ${report.tasksDir}`)
-    console.log(projectLine(report))
+    console.log(projectLine(report, inference))
+    if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
     console.log(line.hint("下一步：运行 toolkit task init 创建任务区、规范载体与技能入口层"))
     return
   }
   console.log(`toolkit status ${report.version}`)
   console.log(`起点：${foldHome(report.cwd)}`)
-  console.log(projectLine(report))
+  console.log(projectLine(report, inference))
+  if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
   console.log("")
   report.sections.forEach((section) => {
     console.log(`${sectionMark(section)} ${section.label}：${section.summary}`)
@@ -89,6 +100,10 @@ function printStatusText(report: StatusReport): void {
 // 执行一次状态聚合：JSON 走统一信封，--check 仅按 error 级问题置退出码
 export function runStatus(options: StatusOptions, version: string): void {
   if (!assertJsonFormat(options.format)) return
+  // 多仓工作区：唯一信号命中时按该仓库出整体状态；推断不出保持候选清单（只读，不改退出码）
+  const origin = resolveProject(process.cwd())
+  const inference = origin.source === "workspace" ? inferWorkspaceProject(origin) : null
+  if (inference) setProjectOverride(inference.root)
   const report = collectStatus(version)
   if (options.format === "json") {
     printJson(
@@ -111,7 +126,7 @@ export function runStatus(options: StatusOptions, version: string): void {
       }),
     )
   } else {
-    printStatusText(report)
+    printStatusText(report, inference)
   }
   if (options.check && !report.ok) process.exitCode = 1
 }

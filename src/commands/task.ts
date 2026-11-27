@@ -21,7 +21,8 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { resolveEnabled } from "../switch"
 import { resolveTasksDir, getConfigSection } from "../config"
 import { resolveTasksPath } from "../tasks/paths"
-import { resolveProject, assertWritableProject, workspaceRepoLines } from "../scope/project-root"
+import { resolveProject } from "../scope/project-root"
+import { ensureProjectSelected } from "./workspace-project"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { getCheckWarnings, printJson, resolveLanguages, splitMulti } from "./shared"
@@ -456,13 +457,13 @@ export function registerTasksCommands(program: Command): void {
     .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
     .option("--workspace", "在工作区批量执行：遍历一级子仓库各自初始化（仅在父目录无仓库、子目录各有仓库时可用）")
     .option("--dry-run", "只输出动作清单，不写盘")
-    .action((options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
+    .action(async (options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
       if (options.workspace) {
         runWorkspaceInit(options)
         return
       }
+      if (!(await ensureProjectSelected())) return
       try {
-        assertWritableProject()
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
         // 任务区相对路径以项目根为基准；落地位置（.gitignore / AGENTS.md / 入口壳）同样以项目根为准
         const report = initWorkspace(resolveTasksDir(options.dir), resolveProject(process.cwd()).root, {
@@ -482,6 +483,7 @@ export function registerTasksCommands(program: Command): void {
   tasksCmd
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action(async (options: TasksQueryOptions) => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
       await runTasksOverview(options, "task")
     })
 
@@ -490,6 +492,7 @@ export function registerTasksCommands(program: Command): void {
   addTasksCommonOptions(tasksListCmd)
   addTasksFilterOptions(tasksListCmd)
   tasksListCmd.option("--format <format>", "输出格式（json，输出到 stdout）").action(async (options: TasksQueryOptions) => {
+    if (!(await ensureProjectSelected({ readOnly: true }))) return
     await runTasksOverview(options, "task list")
   })
 
@@ -506,14 +509,8 @@ export function registerTasksCommands(program: Command): void {
     .option("--dry-run", "只预览文件路径，不写盘")
     .option("--yes", "非交互确认写入")
     .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; dryRun?: boolean; yes?: boolean }) => {
-      // 写命令前置守卫：多仓工作区未选中项目时拒绝落地
-      try {
-        assertWritableProject()
-      } catch (e) {
-        console.error(`⚠️ ${(e as Error).message}`)
-        process.exitCode = 1
-        return
-      }
+      // 写命令前置守卫：多仓工作区按唯一信号推断，推断不出再交互 / 报错
+      if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
       let title = options.title?.trim()
       let owner = options.owner?.trim()
@@ -581,14 +578,8 @@ export function registerTasksCommands(program: Command): void {
     .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm（终态必填）")
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
-    .action((key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; dryRun?: boolean; yes?: boolean }) => {
-      try {
-        assertWritableProject()
-      } catch (e) {
-        console.error(`⚠️ ${(e as Error).message}`)
-        process.exitCode = 1
-        return
-      }
+    .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; dryRun?: boolean; yes?: boolean }) => {
+      if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
       // 非交互环境才要求 --yes：TTY 下直接按显式参数写入
       if (!options.dryRun && !options.yes && !isInteractive()) {
@@ -618,52 +609,43 @@ export function registerTasksCommands(program: Command): void {
   addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务"))
     .option("--dry-run", "预演（只预览，不落盘）")
     .option("--task <key>", "只归档指定任务（唯一键）")
-    .action((options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
-      try {
-        assertWritableProject()
-      } catch (e) {
-        console.error(`⚠️ ${(e as Error).message}`)
-        process.exitCode = 1
-        return
-      }
+    .action(async (options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
+      if (!(await ensureProjectSelected())) return
       runTasksArchive(options)
     })
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))
     .option("--staged", "同时校验暂存区：active 任务档默认不入库（先归档再提交）")
     .option("--workspace", "在工作区批量校验：遍历一级子仓库各自体检并汇总")
-    .action((options: TasksCommonOptions & { staged?: boolean; workspace?: boolean }) => {
+    .action(async (options: TasksCommonOptions & { staged?: boolean; workspace?: boolean }) => {
       if (options.workspace) {
         runWorkspaceCheck()
         return
       }
-      // 只读提示：多仓工作区未选中项目时不静默按工作区根体检，列出候选仓库
-      const info = resolveProject(process.cwd())
-      if (info.source === "workspace") {
-        console.log("当前目录是多仓工作区（自身无仓库），未选中项目：")
-        for (const repoLine of workspaceRepoLines(info.workspace ?? [])) console.log(repoLine)
-        console.log(line.hint("进入其中一个仓库执行，或加 --project <路径> 指定项目根"))
-        return
-      }
+      // 只读命令同样按唯一信号推断；推断不出只报候选，不改退出码
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
       runTasksCheck(options)
     })
 
   addTasksCommonOptions(tasksCmd.command("normalize").description("任务区归一化：默认只读检查，--fix 修复（含去 BOM）"))
     .option("--fix", "修复归档块问题与文件 BOM")
     .option("--check", "只读检查（默认行为，与 --fix 互斥）")
-    .action((options: TasksCommonOptions & { fix?: boolean; check?: boolean }) => {
+    .action(async (options: TasksCommonOptions & { fix?: boolean; check?: boolean }) => {
+      if (!(await ensureProjectSelected({ readOnly: !options.fix }))) return
       runTasksNormalize(options)
     })
 
   addTasksFilterOptions(addTasksCommonOptions(tasksCmd.command("stats").description("任务统计：周期 / 滞留 / 吞吐")))
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: TasksQueryOptions) => {
+    .action(async (options: TasksQueryOptions) => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
       runTasksStats(options)
     })
 
   addTasksFilterOptions(addTasksCommonOptions(tasksCmd.command("export").description("导出任务到文件（.csv / .xlsx / .json）")))
     .argument("<path>", "导出文件路径")
     .action(async (path: string, options: TasksQueryOptions) => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
       await runTasksExport(path, options)
     })
 
@@ -674,13 +656,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--scope <scope>", "导入时统一赋值范围")
     .option("--dry-run", "预演（只预览，不落盘）")
     .action(async (file: string, options: TasksCommonOptions & { target?: string; dryRun?: boolean; owner?: string; scope?: string }) => {
-      try {
-        assertWritableProject()
-      } catch (e) {
-        console.error(`⚠️ ${(e as Error).message}`)
-        process.exitCode = 1
-        return
-      }
+      if (!(await ensureProjectSelected())) return
       await runTasksImport(file, options)
     })
 }
