@@ -42,6 +42,14 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 "
 `;
 
+exports[`各域行为与错误路径 > --project 与 --workspace 互斥 1`] = `
+"退出码：1
+--- stdout ---
+
+--- stderr ---
+⚠️ --project 与 --workspace 互斥：指定单一项目根时不能批量执行工作区"
+`;
+
 exports[`各域行为与错误路径 > changelog audit 1`] = `
 "退出码：0
 --- stdout ---
@@ -1660,6 +1668,14 @@ exports[`各域行为与错误路径 > skills 项目面预演 1`] = `
 [预演] 待收敛 10 项：执行 toolkit skill install 应用
 --- stderr ---
 "
+`;
+
+exports[`各域行为与错误路径 > task init --workspace 非工作区 1`] = `
+"退出码：1
+--- stdout ---
+
+--- stderr ---
+⚠️ --workspace 仅在多仓工作区可用：当前目录不是「父目录无仓库、子目录各有仓库」的现场"
 `;
 
 exports[`各域行为与错误路径 > tasks check 1`] = `

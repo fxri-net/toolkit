@@ -409,6 +409,8 @@ describe("各域行为与错误路径", () => {
     ["rules compose 预设", ["rule", "compose", "--preset", "recommended", "--no-cache"]],
     ["tasks stats JSON", ["task", "stats", "--format", "json"]],
     ["tasks normalize 修复", ["task", "normalize", "--fix"]],
+    ["task init --workspace 非工作区", ["task", "init", "--workspace", "--no-hooks"]],
+    ["--project 与 --workspace 互斥", ["--project", ".", "task", "check", "--workspace"]],
     ["config status 非法格式", ["config", "status", "--format", "xml"]],
     ["conventions format", ["convention", "format"]],
     ["conventions upgrade", ["convention", "upgrade"]],

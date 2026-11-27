@@ -395,14 +395,66 @@ export function registerTasksCommands(program: Command): void {
     console.log(line.hint(`  完整攻略（在线，可选）：${INIT_LINKS.guide}`))
   }
 
+  // 工作区批量：非工作区现场直接报错退出，避免静默按工作区根执行
+  function workspaceReposOrExit(): string[] | null {
+    const info = resolveProject(process.cwd())
+    if (info.source !== "workspace") {
+      console.error("⚠️ --workspace 仅在多仓工作区可用：当前目录不是「父目录无仓库、子目录各有仓库」的现场")
+      process.exitCode = 1
+      return null
+    }
+    return (info.workspace ?? []).map((repo) => repo.dir)
+  }
+
+  // 批量 init：逐仓库初始化，单个失败不中断并汇总（产物各自落在子仓库内）
+  function runWorkspaceInit(options: { dir?: string; hooks?: boolean; dryRun?: boolean }): void {
+    const repos = workspaceReposOrExit()
+    if (repos === null) return
+    let failed = 0
+    for (const repo of repos) {
+      console.log(line.hint(`▶ ${repo}`))
+      try {
+        printInitReport(initWorkspace(resolveTasksDir(options.dir), repo, { hooks: options.hooks, dryRun: options.dryRun }), Boolean(options.dryRun))
+      } catch (e) {
+        failed += 1
+        console.error(`⚠️ 初始化失败：${(e as Error).message}`)
+      }
+    }
+    console.log(`汇总：${repos.length} 个仓库，失败 ${failed} 个`)
+    if (failed > 0) process.exitCode = 1
+  }
+
+  // 批量 check：只读，逐仓库校验并汇总；任一仓库有 error 即退出 1
+  function runWorkspaceCheck(): void {
+    const repos = workspaceReposOrExit()
+    if (repos === null) return
+    let errors = 0
+    let warns = 0
+    for (const repo of repos) {
+      const result = validateTasks(resolveTasksPath(undefined, repo), repo)
+      errors += result.errorCount
+      warns += result.warnCount
+      const mark = result.errorCount > 0 ? "✖" : result.warnCount > 0 ? "⚠️" : "✔"
+      console.log(`${mark} ${repo}：错误 ${result.errorCount} 项 / 警告 ${result.warnCount} 项`)
+      for (const issue of result.issues.slice(0, 5)) console.log(`  [${issue.level}] ${issue.file}：${issue.message}`)
+    }
+    console.log(`汇总：${repos.length} 个仓库，错误 ${errors} 项 / 警告 ${warns} 项`)
+    if (errors > 0) process.exitCode = 1
+  }
+
   // init：初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，幂等可重复执行）
   tasksCmd
     .command("init")
     .description("初始化项目任务区（生成 .tasks/ 骨架、规范载体与技能入口壳，补齐 .gitignore 片段与 prepare 刷新钩子）")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @xfri/toolkit）")
+    .option("--workspace", "在工作区批量执行：遍历一级子仓库各自初始化（仅在父目录无仓库、子目录各有仓库时可用）")
     .option("--dry-run", "只输出动作清单，不写盘")
-    .action((options: { dir?: string; hooks?: boolean; dryRun?: boolean }) => {
+    .action((options: { dir?: string; hooks?: boolean; workspace?: boolean; dryRun?: boolean }) => {
+      if (options.workspace) {
+        runWorkspaceInit(options)
+        return
+      }
       try {
         assertWritableProject()
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
@@ -569,7 +621,12 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))
     .option("--staged", "同时校验暂存区：active 任务档默认不入库（先归档再提交）")
-    .action((options: TasksCommonOptions & { staged?: boolean }) => {
+    .option("--workspace", "在工作区批量校验：遍历一级子仓库各自体检并汇总")
+    .action((options: TasksCommonOptions & { staged?: boolean; workspace?: boolean }) => {
+      if (options.workspace) {
+        runWorkspaceCheck()
+        return
+      }
       // 只读提示：多仓工作区未选中项目时不静默按工作区根体检，列出候选仓库
       const info = resolveProject(process.cwd())
       if (info.source === "workspace") {
