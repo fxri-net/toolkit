@@ -2,6 +2,7 @@
 import type { Command } from "commander"
 import { collectStatus, type StatusReport, type StatusSection } from "../status"
 import { foldHome, foldHomeInText } from "../config-status"
+import { workspaceRepoLines } from "../scope/project-root"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line } from "../term-style"
 import { printJson } from "./shared"
@@ -34,9 +35,11 @@ function conclusion(report: StatusReport): string {
 
 // 解析依据的中文名：与 project-root 的 source 取值一一对应
 const SOURCE_LABELS: Record<StatusReport["project"]["source"], string> = {
+  override: "显式指定",
   git: "git 工作树",
   config: "项目配置",
   marker: "项目标志目录",
+  workspace: "多仓工作区",
   cwd: "当前目录",
 }
 
@@ -47,6 +50,17 @@ function projectLine(report: StatusReport): string {
 
 // 文本报告：一句话结论 + 逐区块摘要 + 待处理项；路径折叠 home 前缀避免泄露本机目录结构
 function printStatusText(report: StatusReport): void {
+  // 多仓工作区：不在工作区根聚合，列出候选仓库与选择方式（只读提示，退出码不受影响）
+  if (report.project.source === "workspace") {
+    console.log(`toolkit status ${report.version}`)
+    console.log(`起点：${foldHome(report.cwd)}`)
+    console.log(projectLine(report))
+    console.log("")
+    console.log("当前目录是多仓工作区（自身无仓库），未选中项目：")
+    for (const repoLine of workspaceRepoLines(report.project.workspace ?? [])) console.log(repoLine)
+    console.log(line.hint("进入其中一个仓库执行，或加 --project <路径> 指定项目根"))
+    return
+  }
   if (!report.initialized) {
     console.log(`当前目录未初始化：未找到任务区 ${report.tasksDir}`)
     console.log(projectLine(report))

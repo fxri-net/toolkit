@@ -125,6 +125,7 @@
 | `-v, --version` | 显示版本号 |
 | `--no-color` | 关闭终端颜色输出（优先于 `NO_COLOR` / `FORCE_COLOR`，可写在任意位置） |
 | `--cwd <path>` | 在指定目录执行命令（等价先切换工作目录；非法路径按 `1` 退出，不回落当前目录） |
+| `--project <path>` | 指定项目根（工作区多仓时选中仓库；等价 `FX_TOOLKIT_PROJECT`，优先于一切推断） |
 
 `--redact` / `--warn` 为**域级开关**：仅 `task` 与 `release` 两个域支持。
 

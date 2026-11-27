@@ -2394,6 +2394,7 @@ Options:
   -v, --version                   显示版本号
   --no-color                      关闭终端颜色输出
   --cwd <path>                    在指定目录执行命令（等价先切换工作目录）
+  --project <path>                指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
   -h, --help                      显示帮助
 
 Commands:
@@ -2706,6 +2707,7 @@ Options:
   -v, --version                   显示版本号
   --no-color                      关闭终端颜色输出
   --cwd <path>                    在指定目录执行命令（等价先切换工作目录）
+  --project <path>                指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
   -h, --help                      显示帮助
 
 Commands:
@@ -2756,6 +2758,7 @@ Options:
   -v, --version                   显示版本号
   --no-color                      关闭终端颜色输出
   --cwd <path>                    在指定目录执行命令（等价先切换工作目录）
+  --project <path>                指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
   -h, --help                      显示帮助
 
 Commands:

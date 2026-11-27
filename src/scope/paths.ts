@@ -5,7 +5,19 @@ import { isAbsolute, join, resolve } from "node:path"
 import { normalizePathForCompare } from "../git-ignore"
 
 // 项目根判定由 scope/project-root.ts 承载；此处转发导出，保持既有导入路径可用
-export { findGitRoot, findProjectRoot, isHomeDirectory, isProjectRoot, resolveProject, type ProjectInfo, type ProjectSource } from "./project-root"
+export {
+  assertWritableProject,
+  findGitRoot,
+  findProjectRoot,
+  isHomeDirectory,
+  isProjectRoot,
+  resolveProject,
+  setProjectOverride,
+  workspaceRepoLines,
+  type ProjectInfo,
+  type ProjectSource,
+  type WorkspaceRepo,
+} from "./project-root"
 
 // 展开 ~ 前缀；其余原样返回
 export function expandHome(input: string, home = homedir()): string {

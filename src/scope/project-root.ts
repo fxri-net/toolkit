@@ -1,7 +1,7 @@
 // 项目根解析真源：全仓唯一的「这是哪个项目」判定，落点、状态与体检都从这里派生
 // 判定链：git 工作树根 → 向上最近的项目标志目录（止于 home）→ 起点目录
 // git 结论以 rev-parse 为准：worktree 的 `.git` 文件、GIT_DIR、bare 仓库等 existsSync 判不出的形态都能覆盖
-import { existsSync } from "node:fs"
+import { existsSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { CONFIG_LOCAL_FILE, CONFIG_PROJECT_FILE, getHomeDir } from "../config"
@@ -30,14 +30,47 @@ export function isHomeDirectory(input: string): boolean {
   return [getHomeDir(), homedir()].some((home) => target === normalizePathForCompare(canonicalPath(home)))
 }
 
-// 项目根来源：git 工作树 / 项目配置 / 项目标志目录 / 起点目录（无任何标志）
-export type ProjectSource = "git" | "config" | "marker" | "cwd"
+// 项目根来源：显式覆盖 / git 工作树 / 项目配置 / 项目标志目录 / 工作区（多仓并列） / 起点目录（无任何标志）
+export type ProjectSource = "override" | "git" | "config" | "marker" | "workspace" | "cwd"
+
+// 工作区候选仓库：initialized 表示已存在工具产物（.toolkit/state.json 或 .tasks）
+export interface WorkspaceRepo {
+  dir: string
+  initialized: boolean
+}
 
 // 解析结果：root 为派生全部落点的基准，source 供状态输出与排查，gitRoot 仅在命中仓库时给出
 export interface ProjectInfo {
   root: string
   source: ProjectSource
   gitRoot: string | null
+  workspace?: WorkspaceRepo[]
+}
+
+// 显式覆盖：CLI --project 与 FX_TOOLKIT_PROJECT 共用同一入口，优先级高于一切推断
+let projectOverride: string | null = null
+export function setProjectOverride(dir: string | null): void {
+  projectOverride = dir
+}
+
+// 工作区候选：父目录本身不是仓库 / 无工具标志时，一级子目录含 `.git` 即视为多仓并列
+// 只按 `.git` 存在性初筛（worktree 的 `.git` 文件同样命中），不逐个子目录起 git 子进程
+function detectWorkspaceRepos(dir: string): WorkspaceRepo[] {
+  const repos: WorkspaceRepo[] = []
+  try {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue
+      const child = join(dir, entry.name)
+      if (!existsSync(join(child, ".git"))) continue
+      repos.push({
+        dir: child,
+        initialized: existsSync(join(child, ".tasks")) || existsSync(join(child, ".toolkit", "state.json")),
+      })
+    }
+  } catch {
+    // 目录不可读按无候选处理：工作区判定只是提示，不因权限问题阻断命令
+  }
+  return repos
 }
 
 // git 工作树根：交由 git 自己判定，避免按 `.git` 存在性猜测
@@ -48,7 +81,9 @@ export function findGitRoot(start = process.cwd()): string | null {
 
 // 项目根解析：所有命令的落点、状态与体检共用本函数，禁止各自再猜一次
 export function resolveProject(start = process.cwd()): ProjectInfo {
-  const origin = resolve(start)
+  const forced = projectOverride ?? process.env.FX_TOOLKIT_PROJECT
+  const origin = resolve(forced ?? start)
+  if (forced) return { root: origin, source: "override", gitRoot: findGitRoot(origin) }
   const repo = probeRepo(origin)
   if (repo.kind === "repo") {
     const root = resolve(repo.root)
@@ -66,10 +101,29 @@ export function resolveProject(start = process.cwd()): ProjectInfo {
     if (parent === current) break
     current = parent
   }
+  // 工作区：home 与盘根不参与（避免把用户目录误判为多仓工作区）
+  if (!isHomeDirectory(origin) && dirname(origin) !== origin) {
+    const repos = detectWorkspaceRepos(origin)
+    if (repos.length > 0) return { root: origin, source: "workspace", gitRoot: null, workspace: repos }
+  }
   return { root: origin, source: "cwd", gitRoot: null }
 }
 
 // 项目根快捷入口：与 resolveProject 同源，保留既有调用方签名
 export function findProjectRoot(start = process.cwd()): string {
   return resolveProject(start).root
+}
+
+// 工作区候选清单文案：写命令拒绝与只读提示共用，避免两处措辞漂移
+export function workspaceRepoLines(repos: WorkspaceRepo[]): string[] {
+  return repos.map((repo) => `  - ${repo.dir}${repo.initialized ? "（已初始化）" : ""}`)
+}
+
+// 写命令前置校验：多仓工作区未选中项目时拒绝落地，避免在无版本控制的父目录另起一套状态
+export function assertWritableProject(cwd = process.cwd()): void {
+  const info = resolveProject(cwd)
+  if (info.source !== "workspace") return
+  throw new Error(
+    `当前目录是多仓工作区（自身无仓库，子目录各有仓库），未指定项目：\n${workspaceRepoLines(info.workspace ?? []).join("\n")}\n请进入其中一个仓库执行，或加 --project <路径> 指定项目根`,
+  )
 }

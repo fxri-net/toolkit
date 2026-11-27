@@ -21,7 +21,7 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { resolveEnabled } from "../switch"
 import { resolveTasksDir, getConfigSection } from "../config"
 import { resolveTasksPath } from "../tasks/paths"
-import { resolveProject } from "../scope/project-root"
+import { resolveProject, assertWritableProject, workspaceRepoLines } from "../scope/project-root"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { getCheckWarnings, printJson, resolveLanguages, splitMulti } from "./shared"
@@ -404,6 +404,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--dry-run", "只输出动作清单，不写盘")
     .action((options: { dir?: string; hooks?: boolean; dryRun?: boolean }) => {
       try {
+        assertWritableProject()
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
         // 任务区相对路径以项目根为基准；落地位置（.gitignore / AGENTS.md / 入口壳）同样以项目根为准
         const report = initWorkspace(resolveTasksDir(options.dir), resolveProject(process.cwd()).root, { hooks: options.hooks, dryRun: options.dryRun })
@@ -443,6 +444,14 @@ export function registerTasksCommands(program: Command): void {
     .option("--dry-run", "只预览文件路径，不写盘")
     .option("--yes", "非交互确认写入")
     .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; dryRun?: boolean; yes?: boolean }) => {
+      // 写命令前置守卫：多仓工作区未选中项目时拒绝落地
+      try {
+        assertWritableProject()
+      } catch (e) {
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+        return
+      }
       const dir = resolveTasksPath(options.dir)
       let title = options.title?.trim()
       let owner = options.owner?.trim()
@@ -511,6 +520,13 @@ export function registerTasksCommands(program: Command): void {
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
     .action((key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; dryRun?: boolean; yes?: boolean }) => {
+      try {
+        assertWritableProject()
+      } catch (e) {
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+        return
+      }
       const dir = resolveTasksPath(options.dir)
       // 非交互环境才要求 --yes：TTY 下直接按显式参数写入
       if (!options.dryRun && !options.yes && !isInteractive()) {
@@ -541,12 +557,27 @@ export function registerTasksCommands(program: Command): void {
     .option("--dry-run", "预演（只预览，不落盘）")
     .option("--task <key>", "只归档指定任务（唯一键）")
     .action((options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
+      try {
+        assertWritableProject()
+      } catch (e) {
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+        return
+      }
       runTasksArchive(options)
     })
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))
     .option("--staged", "同时校验暂存区：active 任务档默认不入库（先归档再提交）")
     .action((options: TasksCommonOptions & { staged?: boolean }) => {
+      // 只读提示：多仓工作区未选中项目时不静默按工作区根体检，列出候选仓库
+      const info = resolveProject(process.cwd())
+      if (info.source === "workspace") {
+        console.log("当前目录是多仓工作区（自身无仓库），未选中项目：")
+        for (const repoLine of workspaceRepoLines(info.workspace ?? [])) console.log(repoLine)
+        console.log(line.hint("进入其中一个仓库执行，或加 --project <路径> 指定项目根"))
+        return
+      }
       runTasksCheck(options)
     })
 
@@ -576,6 +607,13 @@ export function registerTasksCommands(program: Command): void {
     .option("--scope <scope>", "导入时统一赋值范围")
     .option("--dry-run", "预演（只预览，不落盘）")
     .action(async (file: string, options: TasksCommonOptions & { target?: string; dryRun?: boolean; owner?: string; scope?: string }) => {
+      try {
+        assertWritableProject()
+      } catch (e) {
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+        return
+      }
       await runTasksImport(file, options)
     })
 }

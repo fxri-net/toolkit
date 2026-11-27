@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { execSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { findProjectRoot, resolveProject, resolveScope, resetScopeCache } from "../scope"
+import { findProjectRoot, resolveProject, resolveScope, resetScopeCache, setProjectOverride, assertWritableProject } from "../scope"
 import { tempDir } from "./helpers"
 
 let home = ""
@@ -287,5 +287,60 @@ describe("resolveProject", () => {
     const info = resolveProject(wt)
     expect(info.source).toBe("git")
     expect(info.root).toBe(resolve(wt))
+  })
+})
+
+describe("工作区与显式覆盖", () => {
+  afterEach(() => setProjectOverride(null))
+
+  // 工作区假现场：父目录无仓库，两个子目录各自 git init
+  const makeWorkspace = (prefix: string): string => {
+    const ws = tempDir(prefix)
+    for (const name of ["fe", "be"]) {
+      const repo = join(ws, name)
+      mkdirSync(repo, { recursive: true })
+      execSync("git init -q", { cwd: repo })
+    }
+    return ws
+  }
+
+  it("父目录无仓库、子目录各有仓库时判定为工作区并给出候选", { timeout: 20000 }, () => {
+    const ws = makeWorkspace("fxts-tk-ws-")
+    mkdirSync(join(ws, "fe", ".tasks"), { recursive: true })
+
+    const info = resolveProject(ws)
+    expect(info.source).toBe("workspace")
+    expect(info.gitRoot).toBeNull()
+    const dirs = (info.workspace ?? []).map((repo) => repo.dir)
+    expect(dirs).toHaveLength(2)
+    expect(dirs.some((dir) => dir.endsWith("fe"))).toBe(true)
+    expect(dirs.some((dir) => dir.endsWith("be"))).toBe(true)
+    // 已存在任务区的候选标为已初始化
+    expect(info.workspace?.find((repo) => repo.dir.endsWith("fe"))?.initialized).toBe(true)
+    expect(info.workspace?.find((repo) => repo.dir.endsWith("be"))?.initialized).toBe(false)
+  })
+
+  it("父目录本身是仓库时不判定为工作区", { timeout: 20000 }, () => {
+    const ws = makeWorkspace("fxts-tk-ws-repo-")
+    execSync("git init -q", { cwd: ws })
+
+    expect(resolveProject(ws).source).toBe("git")
+  })
+
+  it("--project 覆盖优先于一切推断", { timeout: 20000 }, () => {
+    const ws = makeWorkspace("fxts-tk-ws-override-")
+    setProjectOverride(join(ws, "fe"))
+
+    const info = resolveProject(ws)
+    expect(info.source).toBe("override")
+    expect(info.root).toBe(join(ws, "fe"))
+    expect(info.gitRoot).toBe(resolve(join(ws, "fe")))
+  })
+
+  it("工作区写命令守卫：工作区根拒绝、进入仓库后放行", { timeout: 20000 }, () => {
+    const ws = makeWorkspace("fxts-tk-ws-guard-")
+
+    expect(() => assertWritableProject(ws)).toThrow(/多仓工作区/)
+    expect(() => assertWritableProject(join(ws, "fe"))).not.toThrow()
   })
 })

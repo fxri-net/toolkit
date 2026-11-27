@@ -4,6 +4,7 @@ import { upgradeConventions, type UpgradeReport } from "../conventions/upgrade"
 import { formatConventions, type FormatReport } from "../conventions/compact"
 import { conventionsStatus, resolveCarrierRoot, type ConventionsStatusReport } from "../conventions/status"
 import { resolveTasksPath } from "../tasks/paths"
+import { assertWritableProject } from "../scope/project-root"
 import { foldHomeInText } from "../config-status"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { printJson } from "./shared"
@@ -110,6 +111,7 @@ export function registerConventionsCommands(program: Command): void {
     .action((options: { dir?: string; dryRun?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
+        assertWritableProject()
         const report = upgradeConventions(resolveTasksPath(options.dir), { dryRun: options.dryRun })
         if (options.format === "json") printJson(jsonEnvelope({ command: "convention upgrade", data: { dryRun: Boolean(options.dryRun), ...report } }))
         else printUpgradeReport(report, Boolean(options.dryRun))
@@ -129,6 +131,7 @@ export function registerConventionsCommands(program: Command): void {
     .action((options: { dir?: string; dryRun?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
+        assertWritableProject()
         const report = formatConventions(resolveTasksPath(options.dir), { dryRun: options.dryRun })
         if (options.format === "json") printJson(jsonEnvelope({ command: "convention format", data: report }))
         else printConventionsFormat(report, Boolean(options.dryRun))

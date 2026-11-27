@@ -43,6 +43,7 @@ export async function runCli(version: string): Promise<void> {
     { registerConceptCommands },
     { setTrashContext },
     { removedCommandHint, rewriteDeprecatedArgv, recordDeprecationHits },
+    { setProjectOverride },
   ] = await Promise.all([
     import("commander"),
     import("./links"),
@@ -69,6 +70,7 @@ export async function runCli(version: string): Promise<void> {
     import("./commands/concept"),
     import("./trash/store"),
     import("./command-registry"),
+    import("./scope/project-root"),
   ])
 
   // 使用情况事件记录当前 toolkit 版本：库形态不依赖包路径，由入口统一注入
@@ -85,17 +87,27 @@ export async function runCli(version: string): Promise<void> {
   const argv = process.argv.filter((arg) => arg !== "--no-color")
   if (argv.length !== process.argv.length) setStyleEnabled(false)
   // 全局 --cwd：解析前提取并切换工作目录，所有命令共用同一入口；非法路径不回落
-  const cwdOption = takeCwdOption(argv)
-  if (cwdOption.cwd !== undefined) {
-    const target = resolve(cwdOption.cwd)
+  const dirOptions = takeDirOptions(argv)
+  if (dirOptions.cwd !== undefined) {
+    const target = resolve(dirOptions.cwd)
     if (!existsSync(target) || !statSync(target).isDirectory()) {
-      console.error(`⚠️ --cwd 指向的路径不存在或非目录：${cwdOption.cwd}`)
+      console.error(`⚠️ --cwd 指向的路径不存在或非目录：${dirOptions.cwd}`)
       process.exitCode = 1
       return
     }
     process.chdir(target)
   }
-  const cliArgv = cwdOption.argv
+  // 全局 --project：显式指定项目根，优先于一切推断（工作区多仓时用来选中仓库）
+  if (dirOptions.project !== undefined) {
+    const target = resolve(dirOptions.project)
+    if (!existsSync(target) || !statSync(target).isDirectory()) {
+      console.error(`⚠️ --project 指向的路径不存在或非目录：${dirOptions.project}`)
+      process.exitCode = 1
+      return
+    }
+    setProjectOverride(target)
+  }
+  const cliArgv = dirOptions.argv
   // 统一输出出口：命令层不用逐条判断，带语义符号的提示自动着色
   installConsoleStyle()
 
@@ -138,6 +150,7 @@ export async function runCli(version: string): Promise<void> {
     .version(version, "-v, --version", "显示版本号")
     .option("--no-color", "关闭终端颜色输出")
     .option("--cwd <path>", "在指定目录执行命令（等价先切换工作目录）")
+    .option("--project <path>", "指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）")
     .enablePositionalOptions(true)
     // 交回解析错误的控制权（否则 commander 自行 process.exit，异常捕不到）
     // ⚠️ 须在声明任何子命令之前调用：_exitCallback 只在 .command() 建子命令时按引用复制，之后再设不回溯
@@ -232,14 +245,17 @@ export async function runCli(version: string): Promise<void> {
   }
 }
 
-// 提取全局 --cwd：支持 `--cwd <path>` 与 `--cwd=<path>` 两种写法，其余参数原样保留
-function takeCwdOption(argv: string[]): { argv: string[]; cwd?: string } {
+// 提取全局目录选项：支持 `--cwd` / `--project` 的空格与等号两种写法，其余参数原样保留
+function takeDirOptions(argv: string[]): { argv: string[]; cwd?: string; project?: string } {
   const rest: string[] = []
   let cwd: string | undefined
+  let project: string | undefined
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index]!
-    if (token === "--cwd") {
-      cwd = argv[index + 1]
+    if (token === "--cwd" || token === "--project") {
+      const value = argv[index + 1]
+      if (token === "--cwd") cwd = value
+      else project = value
       index += 1
       continue
     }
@@ -247,7 +263,11 @@ function takeCwdOption(argv: string[]): { argv: string[]; cwd?: string } {
       cwd = token.slice("--cwd=".length)
       continue
     }
+    if (token.startsWith("--project=")) {
+      project = token.slice("--project=".length)
+      continue
+    }
     rest.push(token)
   }
-  return { argv: rest, cwd }
+  return { argv: rest, cwd, project }
 }
