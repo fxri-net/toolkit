@@ -55,6 +55,7 @@
         { "text": "适用场景", "link": "/scenarios" },
         { "text": "内部推广", "link": "/adoption" },
         { "text": "操作手册", "link": "/handbook" },
+        { "text": "多目录与工作区", "link": "/multi-project" },
         { "text": "项目级激活", "link": "/guide#项目级激活模板" },
         { "text": "完整攻略", "link": "/guide" }
       ]
