@@ -12,7 +12,7 @@ import { printJson } from "./shared"
 export const CONCEPT_CATEGORIES = ["engineering", "delivery", "safety", "collaboration", "distribution", "platform"] as const
 export const CONCEPT_ADOPTION = ["generic", "tooling"] as const
 
-export const CONCEPT_CATALOG_VERSION: ContractVersion = "1.1"
+export const CONCEPT_CATALOG_VERSION: ContractVersion = "1.2"
 export const CONCEPT_REFERENCE_VERSION: ContractVersion = "1.1"
 
 export type ConceptCategory = (typeof CONCEPT_CATEGORIES)[number]
@@ -36,6 +36,8 @@ export interface Concept {
   problem: string
   value: string[]
   adoptionLevel: ConceptAdoption
+  // 用户口语触发词：供主动匹配，缺省表示未声明
+  triggers?: string[]
   signals: string[]
   variants: ConceptVariant[]
   related: string[]
@@ -131,6 +133,7 @@ export function readConceptReferences(): ConceptReferenceCatalog {
 interface ListOptions {
   category?: string
   adoption?: string
+  match?: string
   format?: string
 }
 
@@ -150,27 +153,40 @@ function parseAdoption(value: string | undefined): ConceptAdoption | undefined |
   return false
 }
 
-function filterConcepts(catalog: ConceptCatalog, category?: ConceptCategory, adoption?: ConceptAdoption): Concept[] {
+function filterConcepts(catalog: ConceptCatalog, category?: ConceptCategory, adoption?: ConceptAdoption, match?: string): Concept[] {
+  const needle = match?.trim().toLowerCase()
   return catalog.concepts.filter((item) => {
     if (category && item.category !== category) return false
     if (adoption && item.adoptionLevel !== adoption) return false
-    return true
+    if (!needle) return true
+    // 触发词、别名、名称与摘要一并参与匹配，便于按口语说法找概念
+    const haystack = [item.id, item.name, ...item.aliases, ...(item.triggers ?? []), item.summary, ...item.signals]
+      .join(" ")
+      .toLowerCase()
+    return haystack.includes(needle)
   })
 }
 
-function printConceptList(concepts: Concept[], category?: ConceptCategory, adoption?: ConceptAdoption): void {
-  const scope = [category ? `分类 ${category}` : "", adoption ? `落地形态 ${ADOPTION_LABELS[adoption]}` : ""].filter(Boolean).join("，")
+function printConceptList(concepts: Concept[], category?: ConceptCategory, adoption?: ConceptAdoption, match?: string): void {
+  const scope = [
+    category ? `分类 ${category}` : "",
+    adoption ? `落地形态 ${ADOPTION_LABELS[adoption]}` : "",
+    match ? `匹配「${match}」` : "",
+  ]
+    .filter(Boolean)
+    .join("，")
   console.log(`概念目录${scope ? `（${scope}）` : ""}，共 ${concepts.length} 项：`)
   for (const item of concepts) {
     console.log(`  ${style.accent(item.id.padEnd(24))} ${item.name}  [${ADOPTION_LABELS[item.adoptionLevel]}]  ${item.summary}`)
   }
-  console.log(line.hint("查看采纳步骤：toolkit concept show <id>；JSON：toolkit concept list --format json"))
+  console.log(line.hint("查看采纳步骤：toolkit concept show <id>；按口语找概念：toolkit concept list --match <词>；JSON：--format json"))
 }
 
 function printConcept(concept: Concept, reference: ConceptReferenceEntry | null): void {
   console.log(`${concept.name}（${concept.id}）`)
   console.log(`  分类：${concept.category}　落地形态：${ADOPTION_LABELS[concept.adoptionLevel]}`)
   console.log(`  一句话：${concept.summary}`)
+  if (concept.triggers && concept.triggers.length > 0) console.log(`  触发词：${concept.triggers.join("、")}`)
   console.log(`  解决：${concept.problem}`)
   console.log(`  变体：${concept.variants.map((item) => `${item.name}（${item.id}）`).join("、")}`)
   console.log("  采纳步骤：")
@@ -194,6 +210,7 @@ export function registerConceptCommands(program: Command): void {
     cmd
       .option("--category <category>", `按分类过滤：${CONCEPT_CATEGORIES.join(" / ")}`)
       .option("--adoption <level>", `按落地形态过滤：${CONCEPT_ADOPTION.join(" / ")}`)
+      .option("--match <text>", "按触发词 / 别名 / 名称 / 摘要匹配")
       .option("--format <format>", "输出格式（json，输出到 stdout）")
 
   const list = (options: ListOptions): void => {
@@ -201,12 +218,17 @@ export function registerConceptCommands(program: Command): void {
     const adoption = parseAdoption(options.adoption)
     if (category === false || adoption === false || !assertJsonFormat(options.format)) return
     const catalog = readConceptCatalog()
-    const concepts = filterConcepts(catalog, category, adoption)
+    const concepts = filterConcepts(catalog, category, adoption, options.match)
     if (options.format === "json") {
-      printJson(jsonEnvelope({ command: "concept list", data: { category: category ?? null, adoption: adoption ?? null, concepts } }))
+      printJson(
+        jsonEnvelope({
+          command: "concept list",
+          data: { category: category ?? null, adoption: adoption ?? null, match: options.match ?? null, concepts },
+        }),
+      )
       return
     }
-    printConceptList(concepts, category, adoption)
+    printConceptList(concepts, category, adoption, options.match)
   }
 
   addCommon(conceptCmd).action(list)

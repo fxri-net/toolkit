@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "concepts", "bundles"],
   "properties": {
-    "schemaVersion": { "type": "string", "const": "1.1" },
+    "schemaVersion": { "type": "string", "const": "1.2" },
     "concepts": {
       "type": "array",
       "minItems": 1,
@@ -51,6 +51,7 @@
         "problem": { "type": "string", "minLength": 1 },
         "value": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
         "adoptionLevel": { "type": "string", "enum": ["generic", "tooling"] },
+        "triggers": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "signals": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
         "variants": {
           "type": "array",

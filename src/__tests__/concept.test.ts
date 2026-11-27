@@ -31,7 +31,7 @@ interface ReferenceSchema {
 
 interface Catalog {
   schemaVersion: string
-  concepts: Array<Record<string, unknown> & { id: string; related: string[]; variants: Array<{ id: string }> }>
+  concepts: Array<Record<string, unknown> & { id: string; related: string[]; triggers?: string[]; variants: Array<{ id: string }> }>
   bundles: Array<Record<string, unknown> & { id: string; concepts: string[] }>
 }
 
@@ -88,6 +88,20 @@ describe("概念目录", () => {
       for (const key of schema.$defs.bundle.required) expect(bundle, `${bundle.id} 缺少 ${key}`).toHaveProperty(key)
       for (const id of bundle.concepts) expect(ids.has(id), `概念包 ${bundle.id} 引用了不存在的概念 ${id}`).toBe(true)
     }
+  })
+
+  it("触发词可选但类型必须正确，迭代治理概念包可解析", () => {
+    for (const concept of catalog.concepts) {
+      if (concept.triggers === undefined) continue
+      expect(Array.isArray(concept.triggers), `${concept.id} 的 triggers 须为数组`).toBe(true)
+      for (const trigger of concept.triggers) expect(trigger.trim().length, `${concept.id} 的触发词不能为空`).toBeGreaterThan(0)
+    }
+    const ids = new Set(catalog.concepts.map((concept) => concept.id))
+    for (const id of ["history-compaction", "practicality-first", "version-matrix-testing"]) {
+      expect(ids.has(id), `缺少概念 ${id}`).toBe(true)
+    }
+    const bundle = catalog.bundles.find((item) => item.id === "iteration-governance")
+    expect(bundle?.concepts).toEqual(["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"])
   })
 
   it("概念正文不含本仓实现标记", () => {

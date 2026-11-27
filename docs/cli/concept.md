@@ -19,6 +19,7 @@ title: 概念目录（concept）
 toolkit concept                          # 列出全部概念（同 list）
 toolkit concept list --category safety   # 只看安全类
 toolkit concept list --adoption generic  # 只看无需配套工具的
+toolkit concept list --match 提交历史    # 按触发词 / 别名 / 名称 / 摘要找概念
 toolkit concept show quality-gate        # 查看单个概念的采纳步骤
 toolkit concept show quality-gate --format json
 ```
@@ -29,6 +30,7 @@ toolkit concept show quality-gate --format json
 | --- | --- |
 | `--category <category>` | 按分类过滤：`engineering` / `delivery` / `safety` / `collaboration` / `distribution` / `platform` |
 | `--adoption <level>` | 按落地形态过滤：`generic`（照步骤即可做）/ `tooling`（需配套脚本或工具） |
+| `--match <text>` | 按触发词 / 别名 / 名称 / 摘要匹配，便于按口语说法找概念 |
 | `--format <format>` | `json`，输出统一信封到 stdout |
 
 ## 行为
@@ -36,7 +38,8 @@ toolkit concept show quality-gate --format json
 - 裸命令默认 `list`，与 `toolkit trash` 等查询域一致。
 - 概念目录随包分发，路径为 `concepts/catalog.json`；不依赖网络。
 - `show` 的 `id` 不存在时报错并以退出码 `1` 结束，列出可用入口。
-- 概念条目只描述可迁移内容：`variants`（变体）、`related`（相关概念）与 `adoption`（前置、步骤、涉及文件）。
+- 概念条目只描述可迁移内容：`triggers`（用户口语触发词）、`variants`（变体）、`related`（相关概念）与 `adoption`（前置、步骤、涉及文件）。
+- `triggers` 可缺省；缺省时按 `signals` 与 `aliases` 匹配。`--match` 同时检索这两个字段。
 - 命中参考实现时，`show` 末尾单独输出「本仓参考实现（可选）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查。
 - 概念包（`bundles`）把一组概念按场景组合；与规则模块的「预设」、技能分发的「推荐包」不是同一层概念。
 
@@ -46,7 +49,7 @@ toolkit concept show quality-gate --format json
 
 | 命令 | 字段 |
 | --- | --- |
-| `list` | `category` / `adoption` / `concepts`（每个概念见 `concepts/catalog.json`） |
+| `list` | `category` / `adoption` / `match` / `concepts`（每个概念见 `concepts/catalog.json`） |
 | `show` | `concept` / `reference` |
 
 结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。

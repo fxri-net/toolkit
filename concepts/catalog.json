@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "concepts": [
     {
       "id": "single-source",
@@ -57,6 +57,7 @@
       "problem": "代码已改，文档或技能仍描述旧行为。",
       "value": ["用户看到的就是实际行为", "升级后不出现过期说明"],
       "adoptionLevel": "tooling",
+      "triggers": ["三方一致", "多面一致", "全面排查一致性", "能力与文档对不上"],
       "signals": ["命令帮助与文档不一致", "技能版本与正文声明不一致", "目录引用了已不存在的入口"],
       "variants": [
         { "id": "version-double-write", "name": "版本双写", "summary": "同一版本在两处各写一次，由检查比对是否一致。" },
@@ -67,7 +68,10 @@
       "related": ["single-source", "quality-gate", "docs-quality"],
       "adoption": {
         "prerequisites": ["能列出能力对应的面（最少两方）"],
-        "steps": [{ "title": "建一致性检查", "detail": "把版本、用途列、引用路径与触达面做成可执行检查，接入统一门禁。" }],
+        "steps": [
+          { "title": "建一致性检查", "detail": "把版本、用途列、引用路径与触达面做成可执行检查，接入统一门禁。" },
+          { "title": "全面走查", "detail": "先 grep 旧措辞定位全部触达点，再逐面标注已同步或无触达，最后核对变更集与规则锚点。" }
+        ],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
@@ -724,6 +728,94 @@
       },
       "cost": { "effort": "medium", "risk": "medium", "reversible": true },
       "examples": ["在 monorepo 子目录执行命令，产物仍落在仓库根并被同一份忽略规则覆盖", "多层容器里只有叶子是仓库，命令自动选中唯一有改动的项目并打印依据"]
+    },
+    {
+      "id": "history-compaction",
+      "name": "提交历史压缩",
+      "aliases": ["历史整理", "压缩提交", "无痕重写"],
+      "category": "collaboration",
+      "summary": "把来回迭代产生的细碎提交合并成少量有叙事意义的提交，让最终历史像一次成型。本地引用日志与远端审计仍可能留痕，改写已公开历史须逐次授权。",
+      "problem": "反复试错留下大量「改一点 / 再改回」的提交，阅读与回溯都被噪声淹没。",
+      "value": ["历史可读、可二分", "评审聚焦最终决策"],
+      "adoptionLevel": "generic",
+      "triggers": ["压缩提交历史", "整理提交记录", "把迭代过程合并", "提交历史太乱"],
+      "signals": ["同一功能存在多条修补提交", "提交信息以「修复上个提交」为主"],
+      "variants": [
+        { "id": "squash", "name": "合并提交", "summary": "把同一主题的连续提交压成一个，保留作者与时间。" },
+        { "id": "interactive-rebase", "name": "交互式变基", "summary": "按主题重排、合并与改写提交信息，形成线性历史。" },
+        { "id": "backup-and-replay", "name": "备份再重放", "summary": "先建备份分支或标签，再在新分支重放整理后的提交。" }
+      ],
+      "related": ["quality-gate", "release-pipeline"],
+      "adoption": {
+        "prerequisites": ["确认目标提交未被他人依赖", "准备好备份分支或标签"],
+        "steps": [
+          { "title": "冻结范围", "detail": "标记要整理的起止提交，确认没有他人基于这段历史开发。" },
+          { "title": "备份并重写", "detail": "建备份分支后重排、合并与改写提交信息；作者与提交时间保持不变。" },
+          { "title": "验证与替换", "detail": "在整理结果上跑一次完整门禁，通过后用带保护的强制推送替换远端。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "high", "reversible": true },
+      "examples": ["把二十条试错提交合并为三条按主题划分的提交"]
+    },
+    {
+      "id": "practicality-first",
+      "name": "实用性优先排序",
+      "aliases": ["文档排序", "实用优先", "按需排序"],
+      "category": "distribution",
+      "summary": "文档站与正文按读者要做的事排序：最常用的最短路径置顶，参考与叙事分离，低频内容下沉。",
+      "problem": "文档按上线时间追加，读者要滚很久才找到当前要做的那一步。",
+      "value": ["最短路径先被看到", "参考与叙事各归其位"],
+      "adoptionLevel": "generic",
+      "triggers": ["按实用性排序", "文档找不到重点", "先给最短路径", "重新整理文档结构"],
+      "signals": ["首页堆满能力清单却没有起步路径", "常用操作藏在长页中段"],
+      "variants": [
+        { "id": "task-first", "name": "任务优先", "summary": "按读者要做的事分组，不按能力上线时间追加。" },
+        { "id": "above-the-fold", "name": "首屏最短路径", "summary": "第一屏给出可复制的最短可执行步骤。" },
+        { "id": "progressive-disclosure", "name": "逐层展开", "summary": "细节折叠或下沉到参考页，正文只留主干。" }
+      ],
+      "related": ["docs-quality", "single-source"],
+      "adoption": {
+        "prerequisites": ["能列出读者最常见的几个任务"],
+        "steps": [
+          { "title": "排任务序", "detail": "按使用频率与阻塞程度排定页面与章节顺序，起步路径放最前。" },
+          { "title": "分离叙事与参考", "detail": "叙事页讲为什么与怎么做，参考页放参数与边界，互相只做一次链接。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["把「30 秒上手」放在能力清单之前，长参数表下沉到参考页"]
+    },
+    {
+      "id": "version-matrix-testing",
+      "name": "多版本环境测试",
+      "aliases": ["版本矩阵", "最低版本验证", "多环境回归"],
+      "category": "platform",
+      "summary": "用主版本矩阵覆盖最低支持版本与最高 LTS，边界补丁号逐一实测；非 LTS 只保证可运行，各环境复用同一份门禁。",
+      "problem": "只在当前开发版本验证，真实下限与上游依赖门槛被 CI 基线掩盖。",
+      "value": ["真实下限有证据", "升级不再靠单点验证"],
+      "adoptionLevel": "tooling",
+      "triggers": ["多版本测试", "版本矩阵", "验证最低版本", "多环境回归"],
+      "signals": ["只在当前开发版本跑过", "用户报告低版本不可用"],
+      "variants": [
+        { "id": "floor-and-top", "name": "下限与上限", "summary": "最低支持版本与最高 LTS 各放一个 CI 入口。" },
+        { "id": "boundary-patch", "name": "边界补丁号", "summary": "对下限前后的补丁号逐一实测，确定真实门槛。" },
+        { "id": "shared-gate", "name": "复用同一门禁", "summary": "各环境调用同一份验收脚本，按平台裁剪步骤。" },
+        { "id": "smoke-non-lts", "name": "非 LTS 冒烟", "summary": "奇数版本只保证命令可运行，不纳入回归基线。" }
+      ],
+      "related": ["quality-gate", "test-tiers", "coverage-tiers"],
+      "adoption": {
+        "prerequisites": ["明确声明的最低运行版本"],
+        "steps": [
+          { "title": "定矩阵", "detail": "列出主版本与边界补丁号，包含最低支持版本与最高 LTS。" },
+          { "title": "实测门槛", "detail": "逐版本跑一次关键路径，记录真实下限与失败原因。" },
+          { "title": "接入流水线", "detail": "最低与最高 LTS 各一个入口，复用同一门禁脚本并按平台裁剪。" },
+          { "title": "写进文档", "detail": "环境要求写真实下限，非 LTS 标注「只保证可运行」。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["六个主版本实测后把环境要求从模糊的主版本改为具体补丁号"]
     }
   ],
   "bundles": [
@@ -731,6 +823,7 @@
     { "id": "delivery-gate", "name": "交付门禁", "summary": "统一门禁、多方一致、覆盖率与文档质量。", "concepts": ["quality-gate", "three-way-consistency", "coverage-tiers", "docs-quality"] },
     { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查与多方一致。", "concepts": ["docs-quality", "three-way-consistency"] },
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "trash", "migration-backup", "privacy-redaction", "path-boundary"] },
-    { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] }
+    { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] },
+    { "id": "iteration-governance", "name": "迭代治理", "summary": "提交历史、文档排序、多版本验证与多面一致。", "concepts": ["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"] }
   ]
 }
