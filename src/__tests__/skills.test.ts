@@ -39,6 +39,7 @@ import {
   skillsStatus,
   skillTargetLabel,
 } from "../skills"
+import { countLines } from "../skills/lint"
 import { tempDir } from "./helpers"
 
 // 软链类型：Windows 必须用 junction（免管理员、免开发者模式）
@@ -206,13 +207,6 @@ function frontmatterField(frontmatter: string, key: string): string {
   return matched ? (matched[1] ?? "").trim() : ""
 }
 
-// 统计文本行数：末尾换行不额外计行，避免 CRLF/EOF 差异造成行数飘移
-function countLines(content: string): number {
-  const lines = content.split(/\r?\n/)
-  if (lines[lines.length - 1] === "") lines.pop()
-  return lines.length
-}
-
 // 递归收集技能目录下的 md 文件，返回相对技能根的 posix 路径（SKILL.md 与 references/、assets/ 内的文档一并纳入）
 function collectSkillDocs(root: string, rel = "", found: string[] = []): string[] {
   for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
@@ -275,6 +269,14 @@ describe("技能作者侧核对清单项门禁", () => {
       const lines = countLines(readFileSync(join(skill.dir, "SKILL.md"), "utf8"))
       expect(lines, `${skill.name} 的 SKILL.md 达 ${lines} 行，超过 200 行上限`).toBeLessThan(200)
     }
+  })
+
+  it("入口行数不计空行", () => {
+    // 151 行里每 15 行插一个空行，内容行应为 140
+    const withBlank = Array.from({ length: 151 }, (_, index) => (index % 15 === 0 ? "" : `- 行 ${index}`)).join("\n")
+    expect(countLines(withBlank)).toBe(140)
+    const full = Array.from({ length: 151 }, (_, index) => `- 行 ${index}`).join("\n")
+    expect(countLines(full)).toBe(151)
   })
 
   it("每份主干 SKILL.md 体积不超过 8000 字符（细节应下沉 references/）", () => {

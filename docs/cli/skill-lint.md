@@ -23,7 +23,8 @@ toolkit skill lint skills/ --ignore 'fxri-temp-*'  # 跳过误报技能（按目
   `tier` 仅 `core` / `optional`；`name` 与目录名一致
 - **版本双写**：`metadata.version` 为严格 `x.y.z`，正文首部「本技能版本」必须存在且与 frontmatter 一致（缺失按错误处理）
 - **入口篇幅**：超告警线只告警，超硬上限报错；默认 150 行 / 8000 字符告警、200 行 / 12000 字符报错，
-  `--warn-lines` / `--max-lines` / `--budget` 可调，字符告警线按硬上限的 2/3 推导；`references/` 不计入
+  `--warn-lines` / `--max-lines` / `--budget` 可调，字符告警线按硬上限的 2/3 推导；行数只计有内容的行、空行不计；
+  `references/` 不计入
 - **references**：相对引用必须可达，且不得越出本次检查根（同一检查根内的跨技能引用允许）；
   `references/` 下未被任何文档引用的文件只告警
 - **敏感信息**：私钥块、常见令牌前缀、机器相关绝对路径（盘符 + 用户目录、`/Users/`、`/home/`）命中即错误；

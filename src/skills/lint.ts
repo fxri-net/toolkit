@@ -230,10 +230,11 @@ function contentOf(file: string, overrides: ContentOverrides): string {
   return overrides.get(key) ?? readTextFile(file)
 }
 
-// 行数：不把文件末尾换行形成的空行计入
-function countLines(text: string): number {
-  const normalized = normalizeText(text).replace(/\n$/, "")
-  return normalized === "" ? 0 : normalized.split("\n").length
+// 行数：只计有内容的行，空行与文件末尾换行不计入
+export function countLines(text: string): number {
+  return normalizeText(text)
+    .split("\n")
+    .filter((line) => line.trim() !== "").length
 }
 
 // 写入一条问题：路径统一走 displayPath，level 与 code 由调用方给出
