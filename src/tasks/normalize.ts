@@ -163,6 +163,19 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
 
     const { blocks } = parseArchiveBlocks(content)
 
+    // 重复任务块：同一归档文件内同一任务标题出现多次（重复归档或手工合并残留），只报不自动删
+    const titleCounts = new Map<string, number>()
+    for (const block of blocks) titleCounts.set(block.title, (titleCounts.get(block.title) ?? 0) + 1)
+    for (const [title, count] of titleCounts) {
+      if (count > 1) {
+        issues.push({
+          file: display,
+          message: `块「${title}」重复 ${count} 次（同一任务只应保留一份归档记录，确认后手工删除其余块）`,
+          fixable: false,
+        })
+      }
+    }
+
     // 归档文件所在月份目录与文件名日期前缀不一致（如 archive/202608/20260903.md）
     const dirMonth = basename(dirname(file))
     if (dirMonth && fileDate && dirMonth !== fileDate.slice(0, 6)) {

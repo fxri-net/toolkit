@@ -217,6 +217,28 @@ describe("orphan 仅报告不自动修复", () => {
   })
 })
 
+describe("同一归档文件内的重复任务块", () => {
+  it("checkArchive 报重复块且标记为不可自动修复", () => {
+    const dir = makeDir()
+    const month = join(dir, "archive", "202609")
+    mkdirSync(month, { recursive: true })
+    const block = [
+      "## 20260903-唐启云-dup",
+      "",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "",
+      "正文",
+      "",
+      "---",
+      "",
+    ].join("\n")
+    writeFileSync(join(month, "20260903.md"), ["# 20260903 归档", "", block, block].join("\n"), "utf8")
+    const issues = checkArchive(dir)
+    expect(issues.some((issue) => issue.message.includes("重复") && !issue.fixable)).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
+
 describe("元数据补全保留原状态（F7）", () => {
   it("缺负责人但带 状态/范围 的块修复后状态不变", () => {
     const dir = makeDir()
