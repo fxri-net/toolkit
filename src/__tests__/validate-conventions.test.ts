@@ -571,15 +571,29 @@ describe("项目产物卫生告警", () => {
     rmSync(repo, { recursive: true, force: true })
   })
 
-  it("项目根内一级子目录是独立仓库时提示嵌套仓库", { timeout: 20000 }, () => {
+  it("项目内含项目默认不告警，父仓跟踪子仓文件时才提示嵌套仓库", { timeout: 20000 }, () => {
     const repo = makeRepo("fxts-tk-conv-nested-")
     const child = join(repo, "lib")
     mkdirSync(child, { recursive: true })
+    writeFileSync(join(child, "a.txt"), "1\n")
+    // 父仓库先把文件纳入索引，再在子目录 init：这才是「同一批文件被两个仓库纳管」
+    execSync("git add lib/a.txt", { cwd: repo })
     execSync("git init -q", { cwd: child })
 
     const warns = warnTexts(join(repo, ".tasks"), repo).filter((m) => m.includes("嵌套仓库"))
     expect(warns).toHaveLength(1)
     expect(warns[0]).toContain("lib")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("子目录是独立仓库但父仓未跟踪其文件时不告警", { timeout: 20000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-nested-ok-")
+    const child = join(repo, "lib")
+    mkdirSync(child, { recursive: true })
+    execSync("git init -q", { cwd: child })
+
+    const warns = warnTexts(join(repo, ".tasks"), repo).filter((m) => m.includes("嵌套仓库"))
+    expect(warns).toHaveLength(0)
     rmSync(repo, { recursive: true, force: true })
   })
 

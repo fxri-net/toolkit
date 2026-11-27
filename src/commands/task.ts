@@ -21,7 +21,7 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { resolveEnabled } from "../switch"
 import { resolveTasksDir, getConfigSection } from "../config"
 import { resolveTasksPath } from "../tasks/paths"
-import { resolveProject } from "../scope/project-root"
+import { findProjects, resolveProject } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -396,15 +396,18 @@ export function registerTasksCommands(program: Command): void {
     console.log(line.hint(`  完整攻略（在线，可选）：${INIT_LINKS.guide}`))
   }
 
-  // 工作区批量：非工作区现场直接报错退出，避免静默按工作区根执行
+  // 工作区批量：起点取工作区根或当前仓库根，递归发现下方全部独立项目；找不到才报错
   function workspaceReposOrExit(): string[] | null {
     const info = resolveProject(process.cwd())
-    if (info.source !== "workspace") {
-      console.error("⚠️ --workspace 仅在多仓工作区可用：当前目录不是「父目录无仓库、子目录各有仓库」的现场")
+    const start = info.source === "workspace" ? info.root : info.gitRoot
+    const projects = start ? findProjects(start).projects : []
+    if (!start || projects.length === 0) {
+      console.error("⚠️ --workspace 需要下方存在独立项目：当前目录既不是多仓工作区，也没有可批量处理的子项目")
       process.exitCode = 1
       return null
     }
-    return (info.workspace ?? []).map((repo) => repo.dir)
+    if (info.workspaceTruncated) console.error(line.hint("项目数量达到发现上限，清单已截断；可进入更小的目录再执行"))
+    return projects.map((project) => project.dir)
   }
 
   // 批量 init：逐仓库初始化，单个失败不中断并汇总（产物各自落在子仓库内）
@@ -455,7 +458,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @xfri/toolkit）")
     .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
-    .option("--workspace", "在工作区批量执行：遍历一级子仓库各自初始化（仅在父目录无仓库、子目录各有仓库时可用）")
+    .option("--workspace", "批量执行：递归发现下方全部独立项目各自初始化（工作区或含子项目的仓库内可用）")
     .option("--dry-run", "只输出动作清单，不写盘")
     .action(async (options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
       if (options.workspace) {
@@ -616,7 +619,7 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))
     .option("--staged", "同时校验暂存区：active 任务档默认不入库（先归档再提交）")
-    .option("--workspace", "在工作区批量校验：遍历一级子仓库各自体检并汇总")
+    .option("--workspace", "批量校验：递归发现下方全部独立项目各自体检并汇总")
     .action(async (options: TasksCommonOptions & { staged?: boolean; workspace?: boolean }) => {
       if (options.workspace) {
         runWorkspaceCheck()

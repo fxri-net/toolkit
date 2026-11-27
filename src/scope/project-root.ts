@@ -55,6 +55,8 @@ export interface ProjectInfo {
   source: ProjectSource
   gitRoot: string | null
   workspace?: WorkspaceRepo[]
+  // 递归发现被上限截断：调用方据此提示，不静默当完整清单
+  workspaceTruncated?: boolean
 }
 
 // 显式覆盖：CLI --project 与 FX_TOOLKIT_PROJECT 共用同一入口，优先级高于一切推断
@@ -63,7 +65,51 @@ export function setProjectOverride(dir: string | null): void {
   projectOverride = dir
 }
 
-// 一级子目录中的仓库：工作区判定与嵌套仓库体检共用
+// 递归发现上限：防御超大目录树；截断时由命令层提示，不静默停
+export const PROJECT_SCAN_MAX_DEPTH = 6
+export const PROJECT_SCAN_MAX_COUNT = 200
+
+// 递归发现的仓库：depth 从起点下一层起算，供展示层级
+export interface FoundProject extends WorkspaceRepo {
+  depth: number
+}
+
+// 任意层级的工作区发现：纯文件夹只是容器，命中 `.git` 记为项目并继续下钻（项目内可再含独立项目）
+// 跳过隐藏目录、`node_modules` 与目录符号链接（Dirent 对链接按非目录处理，避免环路）
+export function findProjects(start: string): { projects: FoundProject[]; truncated: boolean } {
+  const projects: FoundProject[] = []
+  let truncated = false
+  const walk = (dir: string, depth: number): void => {
+    if (truncated || depth > PROJECT_SCAN_MAX_DEPTH) return
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (projects.length >= PROJECT_SCAN_MAX_COUNT) {
+        truncated = true
+        return
+      }
+      if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue
+      const child = join(dir, entry.name)
+      if (existsSync(join(child, ".git"))) {
+        projects.push({ dir: child, initialized: isInitialized(child), depth })
+      }
+      walk(child, depth + 1)
+    }
+  }
+  walk(start, 1)
+  return { projects, truncated }
+}
+
+// 是否已有工具产物：工作区推断的「已初始化」信号
+function isInitialized(dir: string): boolean {
+  return existsSync(join(dir, ".tasks")) || existsSync(join(dir, ".toolkit", "state.json"))
+}
+
+// 一级子目录中的仓库：嵌套仓库体检用
 // 只按 `.git` 存在性初筛（worktree 的 `.git` 文件同样命中），不逐个子目录起 git 子进程
 export function findChildRepos(dir: string): WorkspaceRepo[] {
   const repos: WorkspaceRepo[] = []
@@ -111,10 +157,13 @@ export function resolveProject(start = process.cwd()): ProjectInfo {
     if (parent === current) break
     current = parent
   }
-  // 工作区：home 与盘根不参与（避免把用户目录误判为多仓工作区）
+  // 工作区：home 与盘根不参与（避免把用户目录误判为多仓工作区）；任意层级递归发现
   if (!isHomeDirectory(origin) && dirname(origin) !== origin) {
-    const repos = findChildRepos(origin)
-    if (repos.length > 0) return { root: origin, source: "workspace", gitRoot: null, workspace: repos }
+    const { projects, truncated } = findProjects(origin)
+    if (projects.length > 0) {
+      const workspace = projects.map(({ dir, initialized }) => ({ dir, initialized }))
+      return { root: origin, source: "workspace", gitRoot: null, workspace, workspaceTruncated: truncated || undefined }
+    }
   }
   return { root: origin, source: "cwd", gitRoot: null }
 }

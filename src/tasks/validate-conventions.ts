@@ -97,15 +97,20 @@ function projectHygieneIssues(cwd: string): CheckIssue[] {
       })
     }
   }
-  // 声明了子模块的项目不报嵌套：`vendor/lib` 之类的子目录仓库属预期形态，只对「普通目录里另起仓库」告警
+  // 声明了子模块的项目不报嵌套；「项目内含项目」默认合法，只有父仓库真的纳管子仓库文件时才提醒
   if (info.source === "git" && !existsSync(join(info.root, ".gitmodules"))) {
     const nested = findChildRepos(info.root)
-    if (nested.length > 0) {
-      const names = nested.map((repo) => basename(repo.dir)).join("、")
+    const names = nested.map((repo) => basename(repo.dir))
+    const tracked = trackedSet(info.root, names)
+    const risky = nested.filter((repo) =>
+      [...tracked].some((file) => file === basename(repo.dir) || file.startsWith(`${basename(repo.dir)}/`)),
+    )
+    if (risky.length > 0) {
+      const list = risky.map((repo) => basename(repo.dir)).join("、")
       issues.push({
         level: "warn",
         file: ".",
-        message: `嵌套仓库：${names} 各自是独立仓库并与当前仓库并存；请确认用子模块或将其加入忽略，避免同一批文件被两个仓库纳管`,
+        message: `嵌套仓库：${list} 已被当前仓库跟踪，同一批文件会被两个仓库纳管；请改为子模块或加入忽略`,
       })
     }
   }
