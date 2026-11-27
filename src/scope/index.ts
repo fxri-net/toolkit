@@ -3,7 +3,6 @@ export * from "./types"
 export { globToRegExp, matchGlob } from "./glob"
 export { compilePattern, matchPathPattern, matchPattern, REGEX_PREFIX, type CompiledPattern, type PatternKind } from "./pattern"
 export {
-  assertWritableProject,
   expandHome,
   findGitRoot,
   findChildRepos,
@@ -12,6 +11,7 @@ export {
   readGitRemote,
   resolveComparablePath,
   resolveProject,
+  selectWritableProject,
   setProjectOverride,
   workspaceRepoLines,
   type ProjectInfo,

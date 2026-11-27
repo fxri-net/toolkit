@@ -1,0 +1,82 @@
+import { execFileSync } from "node:child_process"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { tempDir } from "./helpers"
+
+let home = ""
+let ws = ""
+const originalCwd = process.cwd()
+
+// 建一个真仓库：dirty 决定是否留下未提交改动
+function makeRepo(...segments: string[]): string {
+  const dir = join(home, ...segments)
+  mkdirSync(dir, { recursive: true })
+  execFileSync("git", ["-C", dir, "init", "-q"], { stdio: "ignore" })
+  return dir
+}
+
+// 走真实 CLI 入口：清模块缓存后注入隔离 home，再按参数执行
+async function runCli(args: string[]): Promise<{ code: number; out: string[]; err: string[] }> {
+  vi.resetModules()
+  const config = await import("../config")
+  config.setHomeDirForTest(home)
+  config.resetToolkitConfigCache()
+  const out: string[] = []
+  const err: string[] = []
+  vi.spyOn(console, "log").mockImplementation((...items: unknown[]) => {
+    out.push(items.join(" "))
+  })
+  vi.spyOn(console, "error").mockImplementation((...items: unknown[]) => {
+    err.push(items.join(" "))
+  })
+  vi.spyOn(process.stdout, "write").mockImplementation(((chunk: unknown) => {
+    out.push(String(chunk))
+    return true
+  }) as unknown as typeof process.stdout.write)
+  process.argv = ["node", "toolkit", ...args]
+  process.exitCode = 0
+  const cli = await import("../cli")
+  await cli.cliReady
+  return { code: Number(process.exitCode ?? 0), out, err }
+}
+
+beforeEach(() => {
+  home = tempDir("fxts-tk-wscli-")
+  ws = join(home, "ws")
+  mkdirSync(ws, { recursive: true })
+})
+
+afterEach(() => {
+  process.chdir(originalCwd)
+  vi.restoreAllMocks()
+  if (home) rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+  home = ""
+})
+
+describe("多层工作区选仓（CLI 契约）", () => {
+  it("容器套容器时按唯一脏仓自动选中多层项目", { timeout: 30000 }, async () => {
+    const leaf = makeRepo("ws", "cat", "leaf")
+    makeRepo("ws", "other", "leaf2")
+    writeFileSync(join(leaf, "a.txt"), "1\n")
+
+    const { code, err } = await runCli(["task", "init", "--dry-run", "--cwd", ws])
+    const text = err.join("\n")
+    expect(code).toBe(0)
+    expect(text).toContain("已选定项目")
+    expect(text).toContain("唯一有未提交改动的项目")
+    expect(text).toContain("leaf")
+  })
+
+  it("候选无差别时写命令报错并给可复制的 --project 命令", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    makeRepo("ws", "b")
+
+    const { code, err } = await runCli(["task", "init", "--dry-run", "--cwd", ws])
+    const text = err.join("\n")
+    expect(code).toBe(1)
+    expect(text).toContain("无法唯一确定项目")
+    expect(text).toContain("未提交改动 0 项")
+    expect(text).toContain("--project")
+  })
+})

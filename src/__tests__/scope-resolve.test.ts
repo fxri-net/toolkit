@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { execSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { findProjectRoot, resolveProject, resolveScope, resetScopeCache, setProjectOverride, assertWritableProject } from "../scope"
+import { findProjectRoot, resolveProject, resolveScope, resetScopeCache, selectWritableProject, setProjectOverride } from "../scope"
 import { tempDir } from "./helpers"
 
 let home = ""
@@ -337,10 +337,17 @@ describe("工作区与显式覆盖", () => {
     expect(info.gitRoot).toBe(resolve(join(ws, "fe")))
   })
 
-  it("工作区写命令守卫：工作区根拒绝、进入仓库后放行", { timeout: 20000 }, () => {
+  it("工作区选仓：唯一脏仓命中并落到 override，全歧义则抛错", { timeout: 20000 }, () => {
     const ws = makeWorkspace("fxts-tk-ws-guard-")
+    writeFileSync(join(ws, "fe", "x.txt"), "1\n")
 
-    expect(() => assertWritableProject(ws)).toThrow(/多仓工作区/)
-    expect(() => assertWritableProject(join(ws, "fe"))).not.toThrow()
+    const picked = selectWritableProject(ws)
+    expect(picked.basis).toBe("dirty")
+    expect(picked.info.root).toBe(resolve(join(ws, "fe")))
+    expect(resolveProject(ws).source).toBe("override")
+
+    setProjectOverride(null)
+    rmSync(join(ws, "fe", "x.txt"), { force: true })
+    expect(() => selectWritableProject(ws)).toThrow(/多仓工作区/)
   })
 })

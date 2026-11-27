@@ -243,11 +243,4 @@ export function selectWritableProject(cwd = process.cwd()): { info: ProjectInfo;
   return { info: { root: choice.root, source: "override", gitRoot: choice.root }, basis: choice.basis }
 }
 
-// 写命令前置校验：多仓工作区未选中项目时拒绝落地，避免在无版本控制的父目录另起一套状态
-export function assertWritableProject(cwd = process.cwd()): void {
-  const info = resolveProject(cwd)
-  if (info.source !== "workspace") return
-  throw new Error(
-    `当前目录是多仓工作区（自身无仓库，子目录各有仓库），未指定项目：\n${workspaceRepoLines(info.workspace ?? []).join("\n")}\n请进入其中一个仓库执行，或加 --project <路径> 指定项目根`,
-  )
-}
+

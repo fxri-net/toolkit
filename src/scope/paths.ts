@@ -6,7 +6,6 @@ import { normalizePathForCompare } from "../git-ignore"
 
 // 项目根判定由 scope/project-root.ts 承载；此处转发导出，保持既有导入路径可用
 export {
-  assertWritableProject,
   findGitRoot,
   findChildRepos,
   findProjectRoot,
