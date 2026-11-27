@@ -120,7 +120,8 @@ export function scanRepositoryTree(parent: string, options: ScanOptions = {}): S
         repos.push({ name: basename(dir), path: dir, kind })
       }
       // 仓库内部不再下探：node_modules / vendor 等依赖因此永远不会被当成项目
-      if (kind === "git" && !options.nested) {
+      // 显式放置的项目标志与 .git 同属身份证据，同样剪枝；package.json 线索可能是父容器，不剪枝
+      if ((kind === "git" || kind === "project") && !options.nested) {
         nestedPruned += 1
         return
       }

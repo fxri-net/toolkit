@@ -1,8 +1,8 @@
-import { mkdirSync, rmSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { PROJECT_SCAN_MAX_DEPTH, findProjects, resolveProject } from "../scope/project-root"
-// 说明：仓库是叶子，发现不会进入仓库内部（下面的用例覆盖该边界）
+// 说明：项目是叶子，发现不会进入项目内部（含 .git 仓库与显式项目标志，下面的用例覆盖该边界）
 import { tempDir } from "./helpers"
 
 let root = ""
@@ -11,6 +11,14 @@ let root = ""
 function fakeRepo(...segments: string[]): string {
   const dir = join(root, ...segments)
   mkdirSync(join(dir, ".git"), { recursive: true })
+  return dir
+}
+
+// 用项目配置文件充当无 git 项目的身份标志
+function fakeMarked(...segments: string[]): string {
+  const dir = join(root, ...segments)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, ".toolkitrc.json"), "{}", "utf8")
   return dir
 }
 
@@ -39,6 +47,22 @@ describe("多层工作区发现", () => {
     fakeRepo("outer", "vendor", "lib")
     expect(findProjects(root).projects.map((project) => project.dir)).toEqual([outer])
     expect(findProjects(outer).projects).toEqual([])
+  })
+
+  it("无 git 的项目标志目录同样被识别为叶子，并在命中后停止下钻", () => {
+    root = tempDir("fxts-tk-multi-")
+    const marked = fakeMarked("container", "app")
+    fakeRepo("container", "app", "inner")
+    const gitLeaf = fakeRepo("container", "service")
+    const found = findProjects(root)
+    expect(found.projects.map((project) => project.dir).sort()).toEqual([marked, gitLeaf].sort())
+    expect(findProjects(marked).projects).toEqual([])
+  })
+
+  it(".tasks 不构成项目身份，只有任务区的目录不会被当成项目", () => {
+    root = tempDir("fxts-tk-multi-")
+    mkdirSync(join(root, "tasks-only", ".tasks"), { recursive: true })
+    expect(findProjects(root).projects).toEqual([])
   })
 
   it("跳过隐藏目录与 node_modules", () => {
