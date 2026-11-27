@@ -127,6 +127,8 @@
 | `--cwd <path>` | 在指定目录执行命令（等价先切换工作目录；非法路径按 `1` 退出，不回落当前目录） |
 | `--project <path>` | 指定项目根（工作区多仓时选中仓库；等价 `FX_TOOLKIT_PROJECT`，优先于一切推断） |
 
+`FX_TOOLKIT_PROJECT` 与 `--project` 同口径校验：路径不存在或非目录时打印原因并以非 0 退出，不静默回落到推断。
+
 `--redact` / `--warn` 为**域级开关**：仅 `task` 与 `release` 两个域支持。
 
 `init` / `skill` / `convention` / `config` / `docs` / `usage` / `rule` 域不提供，清单见各域的选项表。

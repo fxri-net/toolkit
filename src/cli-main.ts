@@ -43,7 +43,7 @@ export async function runCli(version: string): Promise<void> {
     { registerConceptCommands },
     { setTrashContext },
     { removedCommandHint, rewriteDeprecatedArgv, recordDeprecationHits },
-    { setProjectOverride },
+    { projectOverrideError, setProjectOverride },
   ] = await Promise.all([
     import("commander"),
     import("./links"),
@@ -105,12 +105,21 @@ export async function runCli(version: string): Promise<void> {
       return
     }
     const target = resolve(dirOptions.project)
-    if (!existsSync(target) || !statSync(target).isDirectory()) {
-      console.error(`⚠️ --project 指向的路径不存在或非目录：${dirOptions.project}`)
+    const problem = projectOverrideError(dirOptions.project)
+    if (problem) {
+      console.error(`⚠️ --project ${problem}`)
       process.exitCode = 1
       return
     }
     setProjectOverride(target)
+  } else if ((process.env.FX_TOOLKIT_PROJECT ?? "") !== "") {
+    // 环境变量与 --project 同口径：写错即报错，不静默生效也不回落推断
+    const problem = projectOverrideError(process.env.FX_TOOLKIT_PROJECT!)
+    if (problem) {
+      console.error(`⚠️ FX_TOOLKIT_PROJECT ${problem}`)
+      process.exitCode = 1
+      return
+    }
   }
   const cliArgv = dirOptions.argv
   // 统一输出出口：命令层不用逐条判断，带语义符号的提示自动着色

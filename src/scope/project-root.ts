@@ -2,7 +2,7 @@
 // 判定链：git 工作树根 → 向上最近的项目标志目录（止于 home）→ 起点目录
 // git 结论以 rev-parse 为准：worktree 的 `.git` 文件、GIT_DIR、bare 仓库等 existsSync 判不出的形态都能覆盖
 import { spawnSync } from "node:child_process"
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { CONFIG_LOCAL_FILE, CONFIG_PROJECT_FILE, getHomeDir } from "../config"
@@ -22,6 +22,15 @@ const PROJECT_MARKERS = [
 // 判定某目录是否具备项目标志：供项目根定位与写入可用性检查共用同一口径
 export function isProjectRoot(dir: string): boolean {
   return PROJECT_MARKERS.some((marker) => existsSync(join(dir, marker)))
+}
+
+// 显式项目根入参校验：--project 与环境变量 FX_TOOLKIT_PROJECT 共用同一口径
+// 返回 null 表示可用；否则返回给用户看的原因（不静默回落到推断）
+export function projectOverrideError(value: string, cwd = process.cwd()): string | null {
+  const target = resolve(cwd, value)
+  if (!existsSync(target)) return `指向的路径不存在：${value}`
+  if (!statSync(target).isDirectory()) return `指向的路径不是目录：${value}`
+  return null
 }
 
 // 用户主目录判定：同时比较注入 home 与真实 home，两侧均取磁盘真实形态后归一（Windows 短名 / 软链不误判）
