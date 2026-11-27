@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话收尾的工作记忆沉淀 + 新会话开场恢复 + 历史任务时间修正：收尾时把整场会话的全部任务完整建档归档，按四级时间源还原真实完成时间，沉淀规范进 conventions 载体；新会话开场按三层恢复（全量索引 + active 精读 + 近窗归档）重建现场并核对规范；也可批量修正历史归档时间。用户表达会话收尾意图（今天先到这、收个尾、归档本次会话、把结论记下来）、接续意图（恢复上下文、继续上次、上次做到哪）或修正历史任务时间时使用。不用于会话中途的常规方案建档（那是 fxri-plan-task 的职责）、与工作交接无关的代码技术总结。
 license: MIT
 metadata:
-  version: "1.7.13"
+  version: "1.7.14"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.7.13（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.7.14（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -139,7 +139,8 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 
 ## 可选加速（不构成依赖）
 
-⚠️ 先项目内后全局探测：`pnpm exec toolkit --help`（npm 项目等价 `npx toolkit`）→ `toolkit --help`；都不可用即按各步手工继续，**不安装、不阻塞**。探测成功后用对应前缀执行：
+⚠️ 先全局后项目内探测：`toolkit --help`（官方推荐）→ `pnpm exec toolkit --help`（项目内安装，npm 项目等价 `npx toolkit`，可选）；
+都不可用即按各步手工继续，**不安装、不阻塞**。探测成功后用对应前缀执行：
 
 - `toolkit task`：模式二全量索引（替代人工翻目录）；`toolkit task stats`：周期统计
 - `toolkit task archive`：模式一归档自动化（排他锁防并发；`--dry-run` 预演）

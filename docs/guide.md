@@ -200,14 +200,14 @@ Z3 归档 `history.md` / `retired.md`（仅审计 / 恢复时读）。不变量�
 
 | 技能 | 版本 | 用途 | 层级 |
 | --- | --- | --- | --- |
-| `fxri-plan-task` | 1.13.29 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| `fxri-plan-task` | 1.13.30 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
 | `fxri-plan-review` | 1.1.6 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
-| `fxri-plan-recap` | 1.7.13 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| `fxri-release-changelog` | 1.4.9 | changesets 发版与多语言 CHANGELOG 维护 | optional |
+| `fxri-plan-recap` | 1.7.14 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| `fxri-release-changelog` | 1.4.10 | changesets 发版与多语言 CHANGELOG 维护 | optional |
 | `fxri-writing-skill` | 1.0.5 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
 | `fxri-writing-docs` | 0.2.7 | 文档站写作规范：分类骨架、页面标题「显示名（标识）」、索引与行内引用口径、导航短别名唯一、顶栏与 404 兜底、导航用工具命令校验、代码块内联注释对齐 | optional |
 | `fxri-base-encoding` | 1.2.13 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
-| `fxri-base-safety` | 0.1.2 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
+| `fxri-base-safety` | 0.1.3 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
 | `fxri-base-adoption` | 0.1.2 | 概念目录与能力采纳：读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
 | `fxri-test-tty` | 0.1.5 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
 
@@ -244,7 +244,7 @@ Z3 归档 `history.md` / `retired.md`（仅审计 / 恢复时读）。不变量�
 
 需求：**只在公司项目激活 toolkit 技能，个人项目不被插入**（全局安装 skills 会污染所有项目）。做法二选一：
 
-**路径一 · 项目面分发（团队推荐，clone 即用）**：项目里以 devDependency 装 CLI，执行 `toolkit skill install --scope project`——
+**路径一 · 项目面分发（可选、官方不推荐：无全局安装能力或需仓库自包含时用）**：项目里以 devDependency 装 CLI，执行 `toolkit skill install --scope project`——
 技能真源与项目面薄壳一并入库，队友 `pnpm install` 即补齐；个人项目不装 CLI 即不受影响。
 `--scope` 缺省时按 CLI 安装位置自动判定（项目内装的走项目面，全局装的走全局面）。
 **用户主目录视为边界**：在 `~` 执行一律按全局面，不把 home 判成项目面。
@@ -264,7 +264,7 @@ Z3 归档 `history.md` / `retired.md`（仅审计 / 恢复时读）。不变量�
 个人项目不命中即不加载，规则见[作用域配置](./config/activation)。
 
 **个人项目**：不放上述文件即可（兼容 agent 仍可能按 `description` 自动触发）；若希望**稳定**启用，仍建议在项目 rules 中显式声明。
-团队项目推荐把上游安装器的 `skills-lock.json` 一并提交，用内置 `toolkit skill install` 时则随包同批分发、无需额外锁文件。
+用上游安装器时可把 `skills-lock.json` 一并提交；内置 `toolkit skill install` 随包同批分发，无需额外锁文件。
 
 ## 隐私脱敏
 
@@ -282,9 +282,9 @@ Z3 归档 `history.md` / `retired.md`（仅审计 / 恢复时读）。不变量�
 结构为 `groups` / `replacements` / `deps` / `released` 四段）。
 
 ```bash
-pnpm exec toolkit release changeset add        # 创建变更集（等价 changeset）
-pnpm exec toolkit release bump                 # 发版 + 语义分组 + 自动同步镜像页
-pnpm exec toolkit release changelog --history  # 连带追溯改写历史版本块
+toolkit release changeset add        # 创建变更集（等价 changeset）
+toolkit release bump                 # 发版 + 语义分组 + 自动同步镜像页
+toolkit release changelog --history  # 连带追溯改写历史版本块
 ```
 
 发版流程、分组语义与跨语言边界见 [发版与更新日志 · 发版流程](./cli/release#发版流程)。

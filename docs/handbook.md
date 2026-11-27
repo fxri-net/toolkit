@@ -10,12 +10,12 @@
 
 | 步骤 | 该做什么 |
 | --- | --- |
-| 1 装 CLI | 个人多项目 `pnpm add -g @fxri/toolkit`（默认，配合全局技能与全局规则）；团队项目 `pnpm add -D @fxri/toolkit`（版本随仓库锁定） |
+| 1 装 CLI | `pnpm add -g @fxri/toolkit`（官方推荐，所有场景；团队约定锁定同一全局版本，下个稳定版统一升级） |
 | 2 本机接入 | `toolkit setup` 一条命令装技能、配全局规则、设生效范围（交互向导，任意目录可执行） |
 | 3 进项目说需求 | 技能会自行初始化任务区与规范载体并建档；手工兜底命令见 CLI 参考 |
 
 想分开做也可以：`toolkit skill install` 装技能、`toolkit rule compose` 配全局规则（模板见 [AI 全局规则](./rules/ai) 与 [提交信息规则](./rules/commit)）。
-团队项目改用 devDependency 时，命令前加 `pnpm exec`；技能用 `toolkit skill install --scope project` 随仓库入库，队友 clone 即用。
+项目内安装（devDependency）仅为特殊环境可选能力、官方不推荐，见[快速开始 · 方式二](./getting-started#完整安装)。
 初始化做了什么、30 秒最短路径见[快速开始 · 30 秒上手](./getting-started#_30-秒上手)。
 
 ## 二、日常开发
@@ -67,7 +67,7 @@
 | 场景 | 你该说 | 会发生什么 |
 | --- | --- | --- |
 | 形态迁移（单文件 → 目录） | 「把项目里的 conventions.md 迁到新形态」 | AI 走三段式：建 `conventions/` 并把旧文件**整体**搬为 `index.md`（原文不丢）→ 逐条给出「`common` / 某端」归属建议 → 你逐条确认后拆成索引行 + 分册 |
-| 结构升级（v1 / v2 → v3） | 「把规范载体升到 v3」 | 载体升到 v3（三分区：常驻索引 / 按需分册 / 归档留痕；首行形态标记、索引表首列为稳定 ID `C-<n>`、索引表删「状态」「确立来源任务」两列、`history.md` 表头首格同为稳定 ID `ID`）：优先 `pnpm exec toolkit convention upgrade`（`--dry-run` 预演、幂等、先判后写，异常形态拒绝写盘），亦可按链路手工执行 |
+| 结构升级（v1 / v2 → v3） | 「把规范载体升到 v3」 | 载体升到 v3（三分区：常驻索引 / 按需分册 / 归档留痕；首行形态标记、索引表首列为稳定 ID `C-<n>`、索引表删「状态」「确立来源任务」两列、`history.md` 表头首格同为稳定 ID `ID`）：优先 `toolkit convention upgrade`（`--dry-run` 预演、幂等、先判后写，异常形态拒绝写盘），亦可按链路手工执行 |
 | 只修订内容（不换形态） | 「第 3 条规范改成 …」 | 语义变更：AI 在 `history.md` 追加留痕（只追加、不改旧行）→ 更新 `index.md` 该行「当前语义」；规则**作废**走「迁出 + 三层清理」——索引行从 `index.md` **删除**并迁入 `retired.md`（冻结退休时语义、记后继与条文去向），同时**物理删除**分册内该条小节、同步删改外部单一事实源 |
 
 - **入口**：`toolkit task check` 报旧单文件存在 / 缺 `index.md` / 形态异常时按提示处理；`toolkit convention status` 查载体现场；
@@ -83,11 +83,11 @@
 
 ```bash
 # 导出：按扩展名自动识别格式（.csv 带 BOM，Excel 直开；.xlsx 三 sheet；.json 结构化）
-pnpm exec toolkit task export 归档报表.xlsx --view archived
+toolkit task export 归档报表.xlsx --view archived
 
 # 导入：先预演核对，再正式导入
-pnpm exec toolkit task import 需求清单.csv --dry-run
-pnpm exec toolkit task import 需求清单.csv --target active
+toolkit task import 需求清单.csv --dry-run
+toolkit task import 需求清单.csv --target active
 ```
 
 - 表头写常见叫法即可（「任务名/负责人/状态/截止日期」），中英文别名自动识别
@@ -99,10 +99,10 @@ pnpm exec toolkit task import 需求清单.csv --target active
 **目标**：变更集 → CHANGELOG → 发布，多语言分组标题不手翻。
 
 ```bash
-pnpm exec toolkit release changeset add  # 创建变更集（等价 changeset，选 patch/minor/major）
-pnpm exec toolkit release audit          # 可选：列出同对象净变更候选，先人工合并
-pnpm exec toolkit release bump           # 消费变更集：升版本号 + 中文 CHANGELOG + 发布日期
-pnpm exec toolkit release mirror         # 同步文档站更新日志镜像（bump 后也会自动同步）
+toolkit release changeset add  # 创建变更集（等价 changeset，选 patch/minor/major）
+toolkit release audit          # 可选：列出同对象净变更候选，先人工合并
+toolkit release bump           # 消费变更集：升版本号 + 中文 CHANGELOG + 发布日期
+toolkit release mirror         # 同步文档站更新日志镜像（bump 后也会自动同步）
 # 提交 → 打 vX.Y.Z 标签 → 发布（按项目渠道，如 npm publish）
 ```
 
@@ -116,8 +116,8 @@ pnpm exec toolkit release mirror         # 同步文档站更新日志镜像（b
 ### 升级
 
 ```bash
-pnpm add -g @fxri/toolkit  # 全局安装（推荐）
-pnpm up @fxri/toolkit      # 项目内（版本随仓库锁定）
+pnpm add -g @fxri/toolkit  # 全局安装（官方推荐）
+pnpm up @fxri/toolkit      # 仅项目内安装时（方式二场景）
 toolkit upgrade            # 项目内迁旧工程与本机契约数据（预览后确认）
 toolkit skill status       # 查 CLI 版本提示与技能现场
 ```
@@ -126,7 +126,7 @@ toolkit skill status       # 查 CLI 版本提示与技能现场
 
 1. **CLI** 更新
 2. **旧资产迁移**：在项目内跑 `toolkit upgrade`（自带预览与确认），把旧工程配置、技能旧名与本机契约数据迁到当前版本；`toolkit status` 可自查
-3. **skills** 同步：软链形式随 CLI 自动更新；副本形式（`--copy` 或建链失败降级）需重跑 `toolkit skill install`；项目面由 `prepare` 钩子自动刷新
+3. **skills** 同步：软链形式随 CLI 自动更新；副本形式（`--copy` 或建链失败降级）需重跑 `toolkit skill install`；项目面安装由 `prepare` 钩子自动刷新（仅方式二）
 4. **开新会话**：旧会话加载的仍是旧版技能
 5. **清理迁移备份（可选）**：确认升级稳定后执行 `toolkit upgrade --prune-backups --keep 1`（`--dry-run` 预览）；
    只删 `.toolkit/backup` 下带 `manifest.json` 的目录与本包已知的 `.bak`，外来目录跳过并回报

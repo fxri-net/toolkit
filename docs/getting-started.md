@@ -20,8 +20,6 @@ toolkit setup              # 接入本机：装技能、配规则、设生效范
 `toolkit task init`（初始化）、`toolkit task check`（校验）、`toolkit task archive`（归档），
 文件名与 frontmatter 规范见[完整攻略 · 任务文件规范](./guide#任务文件规范)。
 
-> 项目内安装（devDependency）时把 `toolkit` 换成 `pnpm exec toolkit`（npm 用户 `npx toolkit`）。
-
 > 已装过旧版本：升级 CLI 后在项目内跑 `toolkit upgrade`，把旧工程与本机契约数据迁到当前版本（自带预览与确认）；`toolkit status` 可自查。
 
 > 不想把 `.tasks/` 放项目里？配置 `"task": { "dir": "../my-tasks-repo" }` 指向独立仓库（或每次用 `--dir` 传参）。
@@ -31,10 +29,13 @@ toolkit setup              # 接入本机：装技能、配规则、设生效范
 
 > 环境要求：Node.js >= 18.17.0（Node 18 已 EOL，仅保证可运行）。
 
-三种方式按场景选一：**个人多项目默认方式一「双全局」**——工具全局装 + skills 全局装（见下文 skills 安装），
-所有项目开箱即用、升级各一条命令；**团队项目推荐方式二 devDependency**（版本随仓库锁定，成员与 CI 自动一致）。
+**唯一推荐：全局安装。** 工具全局装、技能全局装（见下文 skills 安装），所有项目开箱即用，每人只需安装与升级各一次。
+团队一致性靠纪律而非逐项目安装：约定锁定全局版本 `pnpm add -g @fxri/toolkit@X.Y.Z`，下个稳定版全员统一执行升级命令。
 
-### 方式一：全局安装（个人多项目默认）
+方式二 devDependency 仅作特殊环境兜底、官方不推荐；方式三用于零安装试用。
+本工具面向任意本地项目目录，不绑定语言、框架与包管理器；git 只提供自动选仓等增强（无 git 见下文）。
+
+### 方式一：全局安装（官方推荐）
 
 ```bash
 pnpm add -g @fxri/toolkit      # pnpm（bin 落在 pnpm home，不受 nvm 切版本影响）
@@ -47,23 +48,23 @@ bun add -g @fxri/toolkit       # bun
 
 配合全局技能分发（`toolkit skill install`）与全局规则组合（`toolkit rule compose`），一次配置所有项目直接可用。
 
-适合个人在多个项目间快速使用。
+适合统一管理多个项目：每人装一次、升级一次，所有项目同时跟上版本。
 
 ⚠️ 使用 nvm/fnm 等切换 Node 版本的工具时，npm 的全局包**绑定在安装时的 Node 版本上**，切版本后会「消失」。
 重新执行安装命令即可（pnpm 全局目录独立于 Node 版本，或用方式三规避）。
 
-### 方式二：项目 devDependency（团队推荐）
+### 方式二：项目 devDependency（可选，官方不推荐）
 
 ```bash
 pnpm add -D @fxri/toolkit
 ```
 
-- 任务记录、校验、归档随仓库走，团队成员与 AI 会话内 `pnpm exec toolkit`（npm 用户 `npx toolkit`）即可用
-- 版本随项目锁定，升级由项目统一决定
+- 适用于没有全局安装能力的包管理器（yarn 2+ 等），或需要仓库自包含的 CI
+- 装后命令前加 `pnpm exec`（npm 用户 `npx toolkit`）；本方式不解决版本一致性，团队仍应锁定同一个全局版本
 
-没有全局安装的包管理器（yarn 2+ 等）：把 CLI 装成项目 devDependency（`yarn add -D @fxri/toolkit`），
-再跑 `yarn toolkit skill install --scope project`——技能真源落 `<仓库根>/.agents/skills/`，随仓库入库、队友 clone 即用；
-临时执行可用 `yarn dlx @fxri/toolkit <命令>`。技能落点与包管理器的「全局」概念无关，换管理器不影响技能位置。
+没有全局安装的包管理器（yarn 2+ 等）：`yarn add -D @fxri/toolkit` 后跑 `yarn toolkit skill install --scope project`，
+技能真源落 `<仓库根>/.agents/skills/`，随仓库入库、队友 clone 即用；临时执行可用 `yarn dlx @fxri/toolkit <命令>`。
+技能落点与包管理器的「全局」概念无关，换管理器不影响技能位置。
 
 ### 方式三：不安装、临时执行
 
@@ -77,13 +78,17 @@ bunx @fxri/toolkit task      # bun
 
 ### 安装方式对比
 
-| | 方式一 全局 | 方式二 devDep | 方式三 临时执行 |
+| | 方式一 全局（官方推荐） | 方式二 devDep | 方式三 临时执行 |
 | --- | --- | --- | --- |
-| 团队共享版本 | ❌ 各装各的 | ✅ 锁定 | ❌ 总是最新 |
+| 团队版本一致 | ✅ 约定锁定全局版本，统一升级 | ⚠️ 逐项目升级，负担随项目数增长 | ❌ 总是最新，无法锁定 |
 | 离线可用 | ✅ | ✅ | ❌ |
 | nvm 切版本影响 | npm ⚠️ 需重装；pnpm ✅ 不受影响 | 无 | 无 |
-| 推荐包管理器 | pnpm | pnpm | pnpm dlx |
-| 适合场景 | 个人多项目 | 团队/长期项目 | 快速试用 |
+| 适合场景 | 所有场景（默认） | 无全局安装能力 / CI 自包含 | 一次性试用 |
+
+### 无 git / 无包管理器
+
+- **无 git**：项目根退化为项目标志目录或当前目录；`.toolkitrc.json`、`FX_TOOLKIT_PROJECT`、`--project` 都能划边界，建档、校验、归档照常。
+- **无包管理器**：CLI 无法安装，只用技能即可（纯 Markdown、零依赖，AI 按技能流程手工建档与归档）。
 
 ### 关于 AI 技能包（skills）
 
@@ -99,7 +104,7 @@ bunx @fxri/toolkit task      # bun
 
 ```bash
 toolkit skill install                  # 全局分发（推荐；技能随包分发，与 CLI 同一发布批次）
-toolkit skill install --scope project  # 项目面分发（团队推荐，技能随仓库入库、队友 clone 即用）
+toolkit skill install --scope project  # （可选、不推荐）项目面分发：技能随仓库入库、队友 clone 即用
 ```
 
 - **默认**：软链真源，链接创建失败自动降级副本；`--yes` 跳过交互

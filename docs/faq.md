@@ -17,12 +17,11 @@
 只装工具时人可以用 CLI，但 AI 侧没有规范指引；两者都装时 AI 自动校验、自动归档，体验最完整（推荐）。
 安装顺序见[快速开始 · 完整安装](./getting-started#完整安装)：全局装 CLI → `toolkit setup`（一次完成技能与规则接入）。
 
-### 个人用，全局装还是每个项目里装？
+### 全局装还是每个项目里装？
 
-个人多项目默认**双全局**：全局装 CLI，再跑一次 `toolkit setup` 完成技能、规则与生效范围（命令见[快速开始 · 完整安装](./getting-started#完整安装)）。
-升级一条命令 `pnpm add -g @fxri/toolkit`。软链模式下技能随包自动更新，副本形式需重跑 `toolkit skill install`，升级后开新会话（见「升级后要注意什么」）。
-诚实代价：全局版本**不随项目锁定**，团队会出现版本漂移；团队项目推荐工具走 devDependency、技能装进项目（`--scope project`），或用上游安装器项目级安装并提交 `skills-lock.json` 锁版本。
-只想在公司项目生效见下文「只在公司项目激活」。
+**官方只推荐全局安装**：`pnpm add -g @fxri/toolkit` 后跑一次 `toolkit setup`，所有项目共用；升级同一条命令，软链技能随包更新（见「升级后要注意什么」）。
+团队一致性靠纪律：约定锁定全局版本 `pnpm add -g @fxri/toolkit@X.Y.Z`，下个稳定版全员统一升级。
+项目内安装（devDependency）仅作特殊环境兜底、官方不推荐；只想在公司项目生效见下文「只在公司项目激活」。
 
 ### 我只想当技能包管理器，不想装自带技能？
 
@@ -46,7 +45,15 @@
 
 全局包绑定在安装时的 Node 版本上，切版本后各版本的 `node_modules` 相互独立。这是 nvm 类工具的机制，不是本工具的问题。
 处置三种：新版本下重新安装（`pnpm add -g @fxri/toolkit` 或 `npm add -g @fxri/toolkit`）；
-改用 pnpm 全局安装（pnpm 全局目录独立于 Node 版本）；团队项目改用项目 devDependency 方式，不受切版本影响（见[快速开始 · 完整安装](./getting-started#完整安装)）。
+改用 pnpm 全局安装（pnpm 全局目录独立于 Node 版本）；确无全局安装条件时，项目内安装为可选兜底。
+
+### 非 git 的项目能用吗？
+
+能用。无 git 时项目根退化为项目标志目录或当前目录，建档、校验、归档照常；自动选仓与忽略规则依赖 git，缺失时不生效。
+
+### 没有包管理器怎么办？
+
+CLI 需要 Node ≥ 18.17 与安装渠道；完全没有时只用技能即可（纯 Markdown、零依赖）。
 
 ### Node 18 能用吗？
 
@@ -205,7 +212,7 @@ skills 是给 AI 编程助手看的「岗位说明书」：一份 Markdown 文�
 ### 为什么 AI 建的档 check 不过？
 
 常见原因三种：文件放错层级（必须在 `active/{YYYYMM}/` 下，漏掉月份目录会软告警且不被读取）、`created` 与文件名日期前缀不一致、终结态缺 `completed`。
-跑 `pnpm exec toolkit task check`，按输出逐条修即可。建档交给 AI 时说「按 fxri-plan-task 技能建档」可从源头避免。
+跑 `toolkit task check`，按输出逐条修即可。建档交给 AI 时说「按 fxri-plan-task 技能建档」可从源头避免。
 
 ### 归档提示「本次无可归档任务」？
 

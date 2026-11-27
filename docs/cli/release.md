@@ -84,15 +84,15 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 
 ## 发版流程
 
-在项目根用 `pnpm exec toolkit` 执行（全局安装时直接 `toolkit`）：
+在项目根执行（下例按全局安装写；项目内安装时命令前加 `pnpm exec`）：
 
 ```bash
-pnpm exec toolkit release changeset add        # 创建变更集（等价 changeset）
-pnpm exec toolkit release bump                 # 发版 + 自动语义分组归类与组标题格式化（默认中文）
-pnpm exec toolkit release changelog --lang en  # 指定语言仅格式化（内置 zh / en）
-pnpm exec toolkit release changelog --history  # 连带追溯改写历史版本块
-pnpm exec toolkit release mirror               # 生成/更新文档站更新日志镜像
-pnpm exec toolkit release mirror --dry-run     # 预演：只列出将写入与清理的文件
+toolkit release changeset add        # 创建变更集（等价 changeset）
+toolkit release bump                 # 发版 + 自动语义分组归类与组标题格式化（默认中文）
+toolkit release changelog --lang en  # 指定语言仅格式化（内置 zh / en）
+toolkit release changelog --history  # 连带追溯改写历史版本块
+toolkit release mirror               # 生成/更新文档站更新日志镜像
+toolkit release mirror --dry-run     # 预演：只列出将写入与清理的文件
 ```
 
 `bump` 成功后自动同步镜像页（`--no-sync-doc` 关闭）；镜像页由根 `CHANGELOG.md` 剥离 H1 后拼固定页头生成，

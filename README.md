@@ -40,8 +40,10 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 
 进入项目后技能会自行初始化任务区与规范载体；需要手工兜底时执行 `toolkit task init`。
 
-> 团队项目改用 devDependency 锁定版本：`pnpm add -D @fxri/toolkit` + `toolkit skill install --scope project`；
-> 项目内执行命令用 `pnpm exec toolkit`。
+> **官方只推荐全局安装**：每人装一次、升级一次，所有项目共用。团队约定锁定全局版本
+> （`pnpm add -g @fxri/toolkit@X.Y.Z`），下个稳定版全员统一执行升级命令。
+> 本工具面向任意本地项目目录，不绑定语言、框架与包管理器；项目内安装仅作特殊环境兜底、官方不推荐
+> （见 [完整安装](./docs/getting-started.md#完整安装)）。
 
 之后：方案确认后由 AI 登记为 `.tasks/` 任务文件 → `toolkit task check` 校验 →
 完成后 `toolkit task archive` 归档并做规范沉淀。
@@ -104,7 +106,6 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 
 ```bash
 pnpm add -g @fxri/toolkit && toolkit skill install  # 装了 CLI 一键分发（npm 用户：npm add -g @fxri/toolkit）
-toolkit skill install --scope project               # 项目面分发：真源与项目面薄壳随仓库入库、队友 clone 即用
 pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器（npm 用户：npx skills add fxri-net/toolkit）
 ```
 
@@ -141,12 +142,12 @@ skills 与工具的关系、只在公司项目激活等说明见 [常见问题](
 ## 📦 安装
 
 ```bash
-pnpm add -g @fxri/toolkit    # 全局（个人多项目默认；pnpm 不受 nvm 切版本影响）
-pnpm add -D @fxri/toolkit    # 项目 devDependency（团队项目推荐，版本随仓库锁定）
+pnpm add -g @fxri/toolkit    # 全局安装（官方推荐；pnpm 不受 nvm 切版本影响）
 pnpm dlx @fxri/toolkit task  # 不安装临时执行
 ```
 
-npm / yarn / bun 用户与各方式对比见 [快速开始 · 完整安装](./docs/getting-started.md#完整安装)。
+npm / yarn / bun 用户与各方式对比见 [快速开始 · 完整安装](./docs/getting-started.md#完整安装)；
+项目内安装（devDependency）仅作特殊环境兜底，官方不推荐。
 
 ## 🔒 隐私脱敏
 

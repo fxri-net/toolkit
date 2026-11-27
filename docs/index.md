@@ -48,7 +48,7 @@ features:
     details: 按模块组合、排序与复制 AI 全局规则（角色、输出、工作流、提交、使用统计等），预设与缓存随包分发，升级后重新组合即同步。
   - icon: 🎯
     title: 分发 · 作用域按目录生效
-    details: 默认全域生效；只想在公司项目生效、个人项目不被插入时，按目录、标记、git 远端或技能矩阵设定生效范围，必要时做项目面安装。
+    details: 默认全域生效；只想在公司项目生效、个人项目不被插入时，按目录、标记、git 远端或技能矩阵设定生效范围。
   - icon: 📈
     title: 分发 · 技能使用有据可查
     details: 统计技能在哪些会话、被哪句话触发、用了多少次；默认关闭、不联网、数据只留本机。
@@ -107,8 +107,8 @@ bun add -g @fxri/toolkit
 toolkit setup  # 装技能、配规则、设生效范围（交互向导，可在任意目录执行）
 ```
 
-内网方案与完整步骤见[快速开始](./getting-started#完整安装)。进入项目后技能会自行初始化任务区与规范载体，手工兜底用 `toolkit task init`；
-团队项目改用 `pnpm add -D @fxri/toolkit` + `toolkit skill install --scope project` 锁定版本，项目内执行命令用 `pnpm exec toolkit`。
+内网方案与完整步骤见[快速开始](./getting-started#完整安装)。进入项目后技能会自行初始化任务区与规范载体，手工兜底用 `toolkit task init`。
+官方只推荐全局安装：团队约定锁定全局版本，下个稳定版全员统一升级；工具面向任意本地项目目录，不绑定语言、框架与包管理器。
 
 已装过旧版本：升级 CLI 后在项目内跑 `toolkit upgrade`，把旧工程与本机契约数据迁到当前版本（自带预览与确认）；`toolkit status` 可自查。
 

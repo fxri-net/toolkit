@@ -113,7 +113,7 @@
 
 ## 全局约定
 
-**调用方式**：下文示例统一用 `toolkit <command>` 直调（已全局安装）或 `pnpm exec toolkit <command>`（项目 devDependency，npm 用户 `npx toolkit`）。
+**调用方式**：下文示例统一用 `toolkit <command>`（全局安装，官方推荐）；项目内安装时改用 `pnpm exec toolkit <command>`（npm 用户 `npx toolkit`，可选）。
 
 不安装临时执行用 `pnpm dlx @fxri/toolkit <command>`。
 

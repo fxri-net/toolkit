@@ -19,6 +19,8 @@
 | 4 | 多仓工作区 | 当前目录自身无仓库、下方任意层级有 `.git` 时按工作区处理（递归发现） |
 | 5 | 当前目录 | 以上都没有时以当前目录为准 |
 
+无 git 的项目照常可用：第 2、4 步自动跳过，靠项目标志目录或当前目录定根；需要显式划界时用 `--project` / `FX_TOOLKIT_PROJECT`。
+
 项目标志包括 `.git`、`.toolkitrc.json`、`.toolkitrc.local.json`、`.toolkit/state.json` 与项目级技能目录（`.agents/skills/` 等）。
 `.tasks/` 与 `package.json` 都不参与项目身份判定：前者可配置到项目外，后者只证明是 Node 项目。
 
