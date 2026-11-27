@@ -1,6 +1,6 @@
 // 规范载体校验：形态、表格、历史列与本地配置忽略体检，自 validate.ts 拆分
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
 import { resolveLocalConfigPath } from "../config"
 import { CARRIER_VERSION, CONVENTIONS_DIR, HISTORY_ANCHOR_HEADER, HISTORY_FILE, ID_HEADER, INDEX_FILE, LEGACY_FILE, canonicalId, findTable, isIdCell, isPaddedIdCell, readCarrier, type CarrierState } from "../conventions/format"
@@ -8,7 +8,8 @@ import { detectShapeDefects } from "../conventions/shape"
 import { findEntryShells, ignoredShellAlert, isCurrentEntryVersion, mismatchedShellAlert, staleShellAlert } from "../conventions/entry"
 import { resolveCarrierRoot } from "../conventions/status"
 import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
-import { gitIgnoredSet, inspectLocalConfigIgnore } from "../git-ignore"
+import { gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, probeRepo, trackedSet } from "../git-ignore"
+import { IGNORE_GROUPS } from "./init"
 import { displayRel } from "./paths"
 import type { CheckIssue } from "./validate"
 
@@ -37,6 +38,42 @@ function localConfigIssues(cwd: string): CheckIssue[] {
   }
   if (ignore.state === "ignored") return []
   return [{ level: "warn", file: rel, message: "本地配置文件未被 gitignore 覆盖，可能随 git 提交泄露个人配置：重跑 toolkit task init 可自动补写忽略行" }]
+}
+
+// 运行时产物忽略体检：回收站、迁移备份、技能操作锁、配置文件备份与状态旧副本已被本工具写入磁盘却未被 gitignore 覆盖时软告警
+// 体检范围按「谁负责」显式排除两组：本地配置本体归本地配置体检（含已跟踪 / 判定不可用等细分状态）；
+// `.archive.lock` 位于任务目录内且为瞬时锁，位置随 `--dir` 变化，按 cwd 探存在性会长期失效，故不纳入
+// 只查已存在的产物：从未用过回收站 / 备份的项目不该被告警；一旦出现未跟踪产物，才提示重跑 init 补写
+// 判定以 git 为准（含 .git/info/exclude 与上层 .gitignore）；已跟踪文件 check-ignore 不返回，须先用 trackedSet 剔除
+const NOT_PROBED_HERE = new Set([".toolkitrc.local.json", ".archive.lock"])
+function runtimeIgnoreIssues(cwd: string): CheckIssue[] {
+  // 非仓库 / 仓库外与本地配置体检同口径不发告警；git 不可用时的诊断也由它承担，避免同一故障报两条
+  if (probeRepo(cwd).kind !== "repo") return []
+  const ignoreFile = join(cwd, ".gitignore")
+  const rules = existsSync(ignoreFile) ? readTextFile(ignoreFile).split(/\r?\n/) : []
+  const groups = IGNORE_GROUPS.filter((group) => !group.targets.every((target) => NOT_PROBED_HERE.has(target)))
+    .map((group) => ({ group, existing: group.targets.filter((target) => runtimeArtifactExists(cwd, group.line, target)) }))
+    .filter((item) => item.existing.length > 0)
+    // 用户显式否定（最后命中的规则以 ! 开头）视为明确选择、不告警：git 在父目录被忽略时不认否定，
+    // 若按 git 结果判定会反复提示一条用户已经表过态的规则，故此处按规则语义让位
+    .filter((item) => !item.existing.every((target) => (lastIgnoreRule(rules, target) ?? "").trimStart().startsWith("!")))
+  if (groups.length === 0) return []
+  const targets = groups.flatMap((item) => item.existing)
+  const tracked = trackedSet(cwd, targets)
+  const ignored = gitIgnoredSet(cwd, targets.filter((target) => !tracked.has(target)))
+  const covered = (target: string) => tracked.has(target) || ignored.has(target)
+  const parts: string[] = []
+  const missing = groups.filter((item) => item.existing.some((target) => !covered(target))).map((item) => item.group.line)
+  if (missing.length > 0) parts.push(`未被 gitignore 覆盖：${missing.join(" / ")}（重跑 toolkit task init 可自动补写）`)
+  if (tracked.size > 0) parts.push(`已入库但仍留在 git 索引：${[...tracked].join("、")}（执行 git rm --cached 后才会真正不入库）`)
+  if (parts.length === 0) return []
+  // 锚点优先指向实际被跟踪的文件：修复动作是 git rm --cached 该文件，指到 .gitignore 会让提示落错位置
+  return [{ level: "warn", file: tracked.size > 0 ? [...tracked][0]! : ".gitignore", message: `运行时产物忽略不完整——${parts.join("；")}` }]
+}
+
+// 运行时产物是否已存在：目录组看其目录，文件组看文件本体（targets 取目录内文件的组，按目录存在即算）
+function runtimeArtifactExists(cwd: string, line: string, target: string): boolean {
+  return existsSync(join(cwd, line.endsWith("/") ? dirname(target) : target))
 }
 
 // 规范载体形态检查（软告警，不读内容）：只读首行标记与文件存在性，形态判据走 format.ts 的单一实现
@@ -83,6 +120,7 @@ export function validateConventions(tasksDir: string, cwd: string): CheckIssue[]
     if (alert) issues.push({ level: "warn", file: alert.file, message: alert.message })
   }
   issues.push(...localConfigIssues(cwd))
+  issues.push(...runtimeIgnoreIssues(cwd))
   return issues
 }
 

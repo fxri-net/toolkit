@@ -41,11 +41,12 @@ const GITIGNORE_COMMENT = `${GITIGNORE_MARKER} 忽略片段（运行时文件与
 // 片段出口指引：另起一行注释（不以 marker 开头，避免被误认领为第二条认领行），告知不想改团队 .gitignore 者的退路
 const GITIGNORE_EXIT_HINT = "# 不想改团队 .gitignore 者，可把这些忽略行写进 .git/info/exclude（本地排除、不进版本控制）"
 // 忽略组：写入片段的最小单元；line 为写入形式，targets 为该行守护的实际文件
+// 导出供任务区体检复用同一份清单（src/tasks/validate-conventions.ts），避免两处各维护一套忽略项
 // 写入形式的通用程度受限于「命中集合 ⊆ 本工具产物」：*.lock 会牵连 Cargo.lock 等业务锁文件、*.local.json 会牵连用户的本地覆盖文件，
 // 故这两条保持全名；两份配置备份合并为 .toolkitrc.*.bak（命中集合只有配置备份，不含团队配置本体）。
 // .bak 通配只用在 .toolkit/ 目录内：该目录除 state.json 外均为本工具运行态，全局 *.bak 会牵连业务侧有意入库的备份与夹具。
 // 回收站、迁移备份、技能操作锁与状态备份只忽略 .toolkit/ 运行时产物，不整目录忽略——其下的 state.json 是技能归属账，必须入库。
-const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[] }> = [
+export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[] }> = [
   { line: ".archive.lock", targets: [".archive.lock"] },
   { line: ".toolkit/trash/", targets: [".toolkit/trash/manifest.json"] },
   { line: ".toolkit/backup/", targets: [".toolkit/backup/manifest.json"] },

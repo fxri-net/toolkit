@@ -120,6 +120,20 @@ export function isInsideWorktree(absPath: string, root: string): boolean {
   return target === base || target.startsWith(`${base}/`)
 }
 
+// 批量判路径是否已被 git 跟踪：一次 git ls-files -z 判定全部路径，免去逐条各起一个子进程
+// 返回已跟踪路径集合（入参原样回填，调用方据此 O(1) 查询）；git 执行失败或非仓库按「均未跟踪」处理
+// 与 gitIgnoredSet 成对使用：check-ignore 默认跳过已跟踪文件，不先剔除会把「已跟踪」误判成「未忽略」
+export function trackedSet(cwd: string, rels: string[]): Set<string> {
+  const tracked = new Set<string>()
+  if (rels.length === 0) return tracked
+  const res = runGit(["ls-files", "-z", "--", ...rels], cwd)
+  if (res.status !== 0) return tracked
+  for (const line of res.stdout.split("\0")) {
+    if (line) tracked.add(line)
+  }
+  return tracked
+}
+
 // 判文件是否已被 git 跟踪：返回 undefined 表判定不可用（git 执行失败），供上层归入诊断态
 export function isTracked(absPath: string): boolean | undefined {
   const res = runGit(["ls-files", "--error-unmatch", "--", basename(absPath)], dirname(absPath))

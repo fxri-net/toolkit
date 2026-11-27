@@ -452,3 +452,88 @@ ${rows}
     rmSync(cwd, { recursive: true, force: true })
   })
 })
+
+// 运行时产物忽略体检：产物存在才告警、多组聚合一条、已跟踪单独给 git rm --cached、否定与不适用场景不打扰
+describe("运行时产物忽略告警", () => {
+  // 真 git 假现场：仓库内含空任务区，产物落在 cwd 下的 .toolkit
+  const makeRepo = (prefix: string): string => {
+    const repo = makeTmp(prefix)
+    mkdirSync(join(repo, ".tasks", "active"), { recursive: true })
+    execSync("git init -q", { cwd: repo })
+    return repo
+  }
+  const runtimeWarns = (repo: string) => warnTexts(join(repo, ".tasks"), repo).filter((m) => m.includes("运行时产物忽略不完整"))
+
+  it("产物已存在但未被忽略时告警并指向 task init", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-runtime-")
+    mkdirSync(join(repo, ".toolkit", "trash"), { recursive: true })
+    writeFileSync(join(repo, ".toolkit", "trash", "manifest.json"), "{}\n", "utf8")
+
+    const warns = runtimeWarns(repo)
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain(".toolkit/trash/")
+    expect(warns[0]).toContain("toolkit task init")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("忽略片段已覆盖时不告警", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-runtime-ok-")
+    mkdirSync(join(repo, ".toolkit", "trash"), { recursive: true })
+    writeFileSync(join(repo, ".toolkit", "trash", "manifest.json"), "{}\n", "utf8")
+    writeFileSync(join(repo, ".gitignore"), ".toolkit/trash/\n", "utf8")
+
+    expect(runtimeWarns(repo)).toEqual([])
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("产物已被 git 跟踪时提示 git rm --cached，锚点指向被跟踪文件", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-runtime-tracked-")
+    mkdirSync(join(repo, ".toolkit", "trash"), { recursive: true })
+    writeFileSync(join(repo, ".toolkit", "trash", "manifest.json"), "{}\n", "utf8")
+    execSync("git add -f .toolkit/trash/manifest.json", { cwd: repo })
+
+    const issues = validateTasks(join(repo, ".tasks"), repo).issues.filter((i) => i.message.includes("运行时产物忽略不完整"))
+    expect(issues).toHaveLength(1)
+    expect(issues[0]!.file).toBe(".toolkit/trash/manifest.json")
+    expect(issues[0]!.message).toContain("git rm --cached")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("配置文件备份存在但未忽略时同样告警", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-runtime-cfgbak-")
+    writeFileSync(join(repo, ".toolkitrc.json.bak"), "{}\n", "utf8")
+
+    const warns = runtimeWarns(repo)
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain(".toolkitrc.*.bak")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("任务目录内的 .archive.lock 不纳入体检", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-runtime-lock-")
+    writeFileSync(join(repo, ".tasks", ".archive.lock"), "{}\n", "utf8")
+
+    expect(runtimeWarns(repo)).toEqual([])
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("非 git 仓库时不告警", () => {
+    const repo = makeTmp("fxts-tk-conv-runtime-nogit-")
+    mkdirSync(join(repo, ".tasks", "active"), { recursive: true })
+    mkdirSync(join(repo, ".toolkit", "trash"), { recursive: true })
+    writeFileSync(join(repo, ".toolkit", "trash", "manifest.json"), "{}\n", "utf8")
+
+    expect(runtimeWarns(repo)).toEqual([])
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("用户显式否定时不告警", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-runtime-neg-")
+    mkdirSync(join(repo, ".toolkit", "trash"), { recursive: true })
+    writeFileSync(join(repo, ".toolkit", "trash", "manifest.json"), "{}\n", "utf8")
+    writeFileSync(join(repo, ".gitignore"), ".toolkit/\n!.toolkit/trash/\n", "utf8")
+
+    expect(runtimeWarns(repo)).toEqual([])
+    rmSync(repo, { recursive: true, force: true })
+  })
+})

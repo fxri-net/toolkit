@@ -20,7 +20,7 @@
 
 | 告警 | 修复命令 | 说明 |
 | --- | --- | --- |
-| 入口壳版本 / 正文漂移、本地配置未 gitignore | `toolkit task init` | 幂等；只写已存在壳与忽略行 |
+| 入口壳版本 / 正文漂移、本地配置未 gitignore、运行时产物未 gitignore | `toolkit task init` | 幂等；只写已存在壳与忽略行 |
 | 任务区归档块 / BOM / 表格填充 | `toolkit task normalize --fix` | 只改任务区，可重复执行 |
 | 规范载体表格填充、索引单元格形态 | `toolkit convention format` | 幂等，跳过代码块；语义列只报不改 |
 | 载体 v1/v2、旧段名、旧工程脚本、技能旧名、旧 `.bak` | `toolkit upgrade` | 自带预览 / 确认 / 备份 / `--restore` |
