@@ -710,16 +710,20 @@
       "signals": ["同一工程在不同子目录执行得到不同产物位置", "运行时产物未被忽略规则覆盖"],
       "variants": [
         { "id": "marker-upward", "name": "标志向上查找", "summary": "以仓库或工具标志为边界，向最近祖先定位项目根。" },
-        { "id": "workspace-multi-repo", "name": "多仓工作区", "summary": "父目录无仓库、子目录各有仓库时，显式选择或逐个仓库执行。" }
+        { "id": "workspace-multi-repo", "name": "多仓工作区", "summary": "父目录无仓库时按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）自动选仓，歧义再交互选择。" },
+        { "id": "container-vs-project", "name": "容器与项目", "summary": "任意层级都可能是纯文件夹或仓库：容器只作分层与发现，项目才承载产物，项目内可再含项目。" }
       ],
       "related": ["single-source", "config-layers"],
       "adoption": {
         "prerequisites": ["明确项目边界标志（仓库 / 配置文件 / 产物目录）"],
-        "steps": [{ "title": "统一解析", "detail": "把落点、状态与体检全部改为从解析结果派生，并在状态输出中打印判定依据。" }],
+        "steps": [
+          { "title": "统一解析", "detail": "把落点、状态与体检全部改为从解析结果派生，并在状态输出中打印判定依据。" },
+          { "title": "递归发现与推断", "detail": "向下递归找出全部项目（跳过隐藏目录与依赖目录），只在唯一信号成立时自动选中，否则交人工选择。" }
+        ],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "medium", "reversible": true },
-      "examples": ["在 monorepo 子目录执行命令，产物仍落在仓库根并被同一份忽略规则覆盖"]
+      "examples": ["在 monorepo 子目录执行命令，产物仍落在仓库根并被同一份忽略规则覆盖", "多层容器里只有叶子是仓库，命令自动选中唯一有改动的项目并打印依据"]
     }
   ],
   "bundles": [
