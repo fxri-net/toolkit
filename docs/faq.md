@@ -190,15 +190,15 @@ skills 是给 AI 编程助手看的「岗位说明书」：一份 Markdown 文�
 
 ### `toolkit setup` 会顺便把任务区建好吗？
 
-不会，这是有意分工。`toolkit setup` 只做本机接入（装技能、配规则、设生效范围），因为它的执行目录不一定是项目目录；
+不会，这是有意分工：`toolkit setup` 只做本机接入（装技能、配规则、设生效范围），执行目录不一定是项目；
 项目初始化由 `toolkit task init` 负责：建 `.tasks/` 骨架、规范载体与技能入口壳。
-任务区是项目内的东西：进入新项目首次用到时，技能会自行初始化并建档（等价命令 `toolkit task init`，手工兜底时再用）。
+任务区是项目内的东西：进入新项目首次用到时，技能会自行初始化并建档（手工兜底再用 `task init`）。
 
 ### `.tasks/` 要提交到 git 吗？哪些文件该提交？
 
 `.tasks/` 整体（active + archive）必须入库——任务记录是团队共享的工作记忆。
-`.toolkitrc.json` 建议提交，`.toolkitrc.local.json` 应忽略（`toolkit task init` 自动写忽略行，存量项目重跑 `task init` 幂等补写）。
-`.archive.lock` 为运行时锁、默认忽略。完整纳管表见[完整攻略 · Git 纳管范围](./guide#git-纳管范围)。
+`.toolkitrc.json` 建议提交，`.toolkitrc.local.json` 应忽略（`task init` 自动写忽略行，存量项目重跑即补写）。
+`.archive.lock`、`.toolkit/` 下的回收站、迁移备份、技能锁与状态旧备份默认忽略。纳管表见[完整攻略 · Git 纳管范围](./guide#git-纳管范围)。
 
 ### 我一个人用，还有必要提交任务记录吗？
 

@@ -36,7 +36,12 @@ describe("initWorkspace 骨架生成", () => {
     expect(existsSync(join(cwd, ".tasks", "active", month))).toBe(true)
     expect(existsSync(join(cwd, ".tasks", "archive"))).toBe(true)
     expect(existsSync(join(cwd, ".gitignore"))).toBe(true)
-    expect(readFileSync(join(cwd, ".gitignore"), "utf8")).toContain(".archive.lock")
+    const ignore = readFileSync(join(cwd, ".gitignore"), "utf8")
+    expect(ignore).toContain(".archive.lock")
+    expect(ignore).toContain(".toolkit/trash/")
+    expect(ignore).toContain(".toolkit/backup/")
+    expect(ignore).toContain(".toolkit/skills.lock")
+    expect(ignore).toContain(".toolkit/*.bak")
   })
 
   it("重复执行幂等：目录与 .gitignore 内容不变", () => {
@@ -390,6 +395,22 @@ describe("initWorkspace .gitignore 处理", () => {
     expect(countExact(content, ".toolkitrc.*.bak")).toBe(1)
   })
 
+  it("回收站、迁移备份与运行态文件写入忽略片段，手删后重跑只补回缺失组", () => {
+    const { cwd, gitignore } = track(runInDir("fxts-tk-init-runtime-"))
+    const runtimeLines = [".toolkit/trash/", ".toolkit/backup/", ".toolkit/skills.lock", ".toolkit/*.bak"]
+    initWorkspace(".tasks", cwd)
+    for (const line of runtimeLines) expect(countExact(gitignore(), line)).toBe(1)
+
+    // 手删目录组与备份组各一行，重跑后只补回缺失的两组，已有组不重复追加
+    const stripped = gitignore()
+      .split(/\r?\n/)
+      .filter((line) => line.trim() !== ".toolkit/trash/" && line.trim() !== ".toolkit/*.bak")
+      .join("\n")
+    writeFileSync(join(cwd, ".gitignore"), stripped, "utf8")
+    initWorkspace(".tasks", cwd)
+    for (const line of runtimeLines) expect(countExact(gitignore(), line)).toBe(1)
+  })
+
   it("用户以前导斜杠写法 /（.toolkitrc.local.json）时视为已覆盖，只补排他锁", () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-slash-"))
     writeFileSync(join(cwd, ".gitignore"), "node_modules\n/.toolkitrc.local.json\n", "utf8")
@@ -452,10 +473,14 @@ describe("initWorkspace .gitignore 处理", () => {
     const content = gitignore()
     const lines = content.split("\n")
     const head = lines.indexOf("# @fxri/toolkit 忽略片段（运行时文件与个人本地配置，不入库）")
-    // 片段单块连续：头两行之后紧跟片段内旧行与补齐的备份组
-    expect(lines.slice(head, head + 4)).toEqual([
+    // 片段单块连续：头两行之后紧跟 .toolkit 运行态组、片段内旧行与补齐的备份组
+    expect(lines.slice(head, head + 8)).toEqual([
       "# @fxri/toolkit 忽略片段（运行时文件与个人本地配置，不入库）",
       "# 不想改团队 .gitignore 者，可把这些忽略行写进 .git/info/exclude（本地排除、不进版本控制）",
+      ".toolkit/trash/",
+      ".toolkit/backup/",
+      ".toolkit/skills.lock",
+      ".toolkit/*.bak",
       ".toolkitrc.local.json",
       ".toolkitrc.*.bak",
     ])
@@ -482,7 +507,7 @@ describe("initWorkspace .gitignore 处理", () => {
 
   it("非 git 目录下既有通配已覆盖全部忽略项时整文件保持不动", () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-nongit-glob-"))
-    const original = "node_modules\n*.lock\n*.local.json\n.toolkitrc.*.bak\n"
+    const original = "node_modules\n*.lock\n*.local.json\n.toolkitrc.*.bak\n.toolkit/\n"
     writeFileSync(join(cwd, ".gitignore"), original, "utf8")
     const report = initWorkspace(".tasks", cwd)
     // 通配写法按 gitignore 语义判定为已覆盖，不再追加任何行
@@ -498,6 +523,10 @@ describe("initWorkspace .gitignore 处理", () => {
     // 片段不含裸 *.lock / *.local.json / *.bak 这类会牵连业务文件的通配
     expect(lines.slice(head + 2).filter((line) => line.trim() !== "")).toEqual([
       ".archive.lock",
+      ".toolkit/trash/",
+      ".toolkit/backup/",
+      ".toolkit/skills.lock",
+      ".toolkit/*.bak",
       ".toolkitrc.local.json",
       ".toolkitrc.*.bak",
     ])
@@ -506,6 +535,10 @@ describe("initWorkspace .gitignore 处理", () => {
     expect(isIgnoredByRules([".toolkitrc.*.bak"], ".toolkitrc.staging.json")).toBe(false)
     expect(isIgnoredByRules([".toolkitrc.*.bak"], ".toolkitrc.json.bak")).toBe(true)
     expect(isIgnoredByRules([".toolkitrc.*.bak"], ".toolkitrc.local.json.bak")).toBe(true)
+    // .bak 通配限定在工具自有目录内，业务侧备份不进命中集合
+    expect(isIgnoredByRules([".toolkit/*.bak"], ".toolkit/state.json.bak")).toBe(true)
+    expect(isIgnoredByRules([".toolkit/*.bak"], "data.bak")).toBe(false)
+    expect(isIgnoredByRules([".toolkit/*.bak"], ".toolkit/state.json")).toBe(false)
   })
 
   it("重建时片段保持原位，片段后的否定规则仍生效", () => {
@@ -549,11 +582,11 @@ describe("initWorkspace .gitignore 处理", () => {
   it("git 仓库中通配写法已真实覆盖时整文件保持不动", { timeout: 15000 }, () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-repo-covered-"))
     execSync("git init -q", { cwd, stdio: "ignore" })
-    // *.lock 命中 .archive.lock，`.toolkitrc.*` 命中本地配置与两份备份，均由 git 真实判定
-    writeFileSync(join(cwd, ".gitignore"), "node_modules\n*.lock\n.toolkitrc.*\n", "utf8")
+    // *.lock 命中 .archive.lock，`.toolkitrc.*` 命中本地配置与两份备份，`.toolkit/` 命中运行时目录，均由 git 真实判定
+    writeFileSync(join(cwd, ".gitignore"), "node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n", "utf8")
     const report = initWorkspace(".tasks", cwd)
     const content = gitignore()
-    expect(content).toBe("node_modules\n*.lock\n.toolkitrc.*\n")
+    expect(content).toBe("node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n")
     expect(content).not.toContain(".archive.lock")
     expect(content).not.toContain("# @fxri/toolkit")
     expect(report.products.find((p) => p.target === ".gitignore")?.action).toBe("kept")
