@@ -711,7 +711,7 @@
       "variants": [
         { "id": "marker-upward", "name": "标志向上查找", "summary": "以仓库或工具标志为边界，向最近祖先定位项目根。" },
         { "id": "workspace-multi-repo", "name": "多仓工作区", "summary": "父目录无仓库时按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）自动选仓，歧义再交互选择。" },
-        { "id": "container-vs-project", "name": "容器与项目", "summary": "任意层级都可能是纯文件夹或仓库：容器只作分层与发现，项目才承载产物，项目内可再含项目。" }
+        { "id": "container-vs-project", "name": "容器与项目", "summary": "任意层级都可能是纯文件夹或仓库：容器只作分层与发现，项目才承载产物；发现到仓库即停止。" }
       ],
       "related": ["single-source", "config-layers"],
       "adoption": {

@@ -458,7 +458,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @xfri/toolkit）")
     .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
-    .option("--workspace", "批量执行：递归发现下方全部独立项目各自初始化（工作区或含子项目的仓库内可用）")
+    .option("--workspace", "批量执行：递归穿过纯文件夹、遇仓库即止，各自初始化（工作区内可用）")
     .option("--dry-run", "只输出动作清单，不写盘")
     .action(async (options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
       if (options.workspace) {
@@ -619,7 +619,7 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))
     .option("--staged", "同时校验暂存区：active 任务档默认不入库（先归档再提交）")
-    .option("--workspace", "批量校验：递归发现下方全部独立项目各自体检并汇总")
+    .option("--workspace", "批量校验：递归穿过纯文件夹、遇仓库即止，各自体检并汇总")
     .action(async (options: TasksCommonOptions & { staged?: boolean; workspace?: boolean }) => {
       if (options.workspace) {
         runWorkspaceCheck()

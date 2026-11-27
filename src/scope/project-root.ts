@@ -74,11 +74,13 @@ export interface FoundProject extends WorkspaceRepo {
   depth: number
 }
 
-// 任意层级的工作区发现：纯文件夹只是容器，命中 `.git` 记为项目并继续下钻（项目内可再含独立项目）
+// 任意层级的工作区发现：纯文件夹是容器，命中 `.git` 记为项目并停止下钻（仓库是叶子）
+// 起点自身是仓库时不扫描其内部——项目内部不是工作区
 // 跳过隐藏目录、`node_modules` 与目录符号链接（Dirent 对链接按非目录处理，避免环路）
 export function findProjects(start: string): { projects: FoundProject[]; truncated: boolean } {
   const projects: FoundProject[] = []
   let truncated = false
+  if (existsSync(join(start, ".git"))) return { projects, truncated }
   const walk = (dir: string, depth: number): void => {
     if (truncated || depth > PROJECT_SCAN_MAX_DEPTH) return
     let entries
@@ -96,6 +98,7 @@ export function findProjects(start: string): { projects: FoundProject[]; truncat
       const child = join(dir, entry.name)
       if (existsSync(join(child, ".git"))) {
         projects.push({ dir: child, initialized: isInitialized(child), depth })
+        continue
       }
       walk(child, depth + 1)
     }

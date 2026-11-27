@@ -2,6 +2,7 @@ import { mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { PROJECT_SCAN_MAX_DEPTH, findProjects, resolveProject } from "../scope/project-root"
+// 说明：仓库是叶子，发现不会进入仓库内部（下面的用例覆盖该边界）
 import { tempDir } from "./helpers"
 
 let root = ""
@@ -31,12 +32,13 @@ describe("多层工作区发现", () => {
     expect(resolveProject(root).workspace).toHaveLength(3)
   })
 
-  it("项目内含项目时两者都被发现，起点自身不计入", () => {
+  it("命中仓库后停止下钻，仓库内部的子仓库不进入候选", () => {
     root = tempDir("fxts-tk-multi-")
-    fakeRepo("outer")
-    const inner = fakeRepo("outer", "inner")
-    const found = findProjects(join(root, "outer"))
-    expect(found.projects.map((project) => project.dir)).toEqual([inner])
+    const outer = fakeRepo("outer")
+    fakeRepo("outer", "inner")
+    fakeRepo("outer", "vendor", "lib")
+    expect(findProjects(root).projects.map((project) => project.dir)).toEqual([outer])
+    expect(findProjects(outer).projects).toEqual([])
   })
 
   it("跳过隐藏目录与 node_modules", () => {
@@ -47,15 +49,21 @@ describe("多层工作区发现", () => {
     expect(findProjects(root).projects.map((project) => project.dir)).toEqual([real])
   })
 
-  it("超过深度上限时不记录更深的项目并标记截断", () => {
+  it("深度上限内的仓库按层级被找到", () => {
     root = tempDir("fxts-tk-multi-")
     const segments: string[] = []
-    for (let depth = 1; depth <= PROJECT_SCAN_MAX_DEPTH + 1; depth += 1) {
-      segments.push(`d${depth}`)
-      fakeRepo(...segments)
-    }
+    for (let depth = 1; depth < PROJECT_SCAN_MAX_DEPTH; depth += 1) segments.push(`d${depth}`)
+    const leaf = fakeRepo(...segments, "leaf")
     const found = findProjects(root)
-    expect(found.projects).toHaveLength(PROJECT_SCAN_MAX_DEPTH)
-    expect(found.truncated).toBe(false)
+    expect(found.projects.map((project) => project.dir)).toEqual([leaf])
+    expect(found.projects[0]!.depth).toBe(PROJECT_SCAN_MAX_DEPTH)
+  })
+
+  it("超过深度上限的仓库不记录", () => {
+    root = tempDir("fxts-tk-multi-")
+    const segments: string[] = []
+    for (let depth = 1; depth <= PROJECT_SCAN_MAX_DEPTH + 1; depth += 1) segments.push(`d${depth}`)
+    fakeRepo(...segments)
+    expect(findProjects(root).projects).toEqual([])
   })
 })

@@ -4,7 +4,6 @@ import { collectStatus, type StatusReport, type StatusSection } from "../status"
 import { foldHome, foldHomeInText } from "../config-status"
 import {
   WORKSPACE_BASIS_LABELS,
-  findProjects,
   inferWorkspaceProject,
   resolveProject,
   setProjectOverride,
@@ -129,13 +128,6 @@ export function runStatus(options: StatusOptions, version: string): void {
     )
   } else {
     printStatusText(report, inference)
-    // 仓库内含独立项目：提示可继续下钻处理（不改变本仓库的落点）
-    if (origin.source === "git") {
-      const found = findProjects(origin.root)
-      if (found.projects.length > 0) {
-        console.log(line.hint(`内含 ${found.projects.length} 个独立项目：可加 --project 指定，或用 --workspace 批量处理`))
-      }
-    }
   }
   if (options.check && !report.ok) process.exitCode = 1
 }
