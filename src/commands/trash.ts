@@ -6,11 +6,26 @@ import { isInteractive } from "../prompts"
 import { line, style } from "../term-style"
 import { printJson } from "./shared"
 import { isHomeDirectory } from "../scope/paths"
+import { WORKSPACE_BASIS_LABELS, selectWritableProject } from "../scope/project-root"
 import { listTrash, pruneTrash, restoreTrash, statsTrash, type TrashEntry, type TrashScopeChoice } from "../trash/store"
 
 interface CommonOptions {
   scope?: string
   format?: string
+}
+
+// 项目面回收站会写盘：多仓工作区先按唯一信号选仓，推断不出直接失败（不落无版本控制的容器根）
+function ensureProjectScopeSelected(scope: TrashScopeChoice): boolean {
+  if (scope === "global") return true
+  try {
+    const selection = selectWritableProject(process.cwd())
+    if (selection.basis) console.error(line.hint(`已选定项目：${selection.info.root}（依据：${WORKSPACE_BASIS_LABELS[selection.basis]}）`))
+    return true
+  } catch (error) {
+    console.error(`⚠️ ${(error as Error).message}`)
+    process.exitCode = 1
+    return false
+  }
 }
 
 function parseScope(value: string | undefined): TrashScopeChoice | null {
@@ -103,6 +118,7 @@ export function registerTrashCommands(program: Command): void {
     .action((id: string | undefined, options: CommonOptions & { to?: string; overwrite?: boolean; dryRun?: boolean }) => {
       const scope = parseScope(options.scope)
       if (scope === null || !assertJsonFormat(options.format)) return
+      if (!ensureProjectScopeSelected(scope)) return
       try {
         const result = restoreTrash(process.cwd(), id ?? "latest", {
           scope,
@@ -154,6 +170,7 @@ export function registerTrashCommands(program: Command): void {
         if (!ok) return
       }
       const effectiveScope = options.scope === undefined ? (isHomeDirectory(process.cwd()) ? "global" : "project") : scope!
+      if (!ensureProjectScopeSelected(effectiveScope)) return
       const result = pruneTrash(process.cwd(), { scope: effectiveScope, keep, olderThan, all: Boolean(options.all), dryRun: Boolean(options.dryRun) })
       if (options.format === "json") {
         printJson(jsonEnvelope({ command: "trash prune", data: result }))

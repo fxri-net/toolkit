@@ -1,5 +1,7 @@
 // skills 命令：技能分发、状态、卸载与来源管理的注册入口与报告打印
+import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { PROJECT_SKILL_DIRS } from "../conventions/entry"
 import { Option, type Command } from "commander"
 import { getHomeDir } from "../config"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -107,12 +109,29 @@ import {
 } from "../update-check"
 import { line, style } from "../term-style"
 import { collectDir, printJson, splitMulti } from "./shared"
+import { ensureProjectSelected } from "./workspace-project"
 
 // 版本号与包内技能版本同源：走 packageVersion() 解析包根，避免依赖产物相对路径
 const version = packageVersion()
 
 // 技能作用域选择：project / global 单面执行，all 两面都执行
 type ScopeChoice = "project" | "global" | "all"
+
+// 子目录残留检测：项目根一级子目录里已有项目级技能目录，多半是旧版按 cwd 安装留下的落点
+// 只扫一层、跳过隐藏目录与 node_modules；只报不改
+function findNestedSkillDirs(root: string): string[] {
+  const found: string[] = []
+  try {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue
+      const dir = join(root, entry.name)
+      if (PROJECT_SKILL_DIRS.some((rel) => existsSync(join(dir, rel)))) found.push(dir)
+    }
+  } catch {
+    return found
+  }
+  return found
+}
 
 // 解析 --scope：缺省按现场判定；非法取值报错退出并置退出码 1（降级不静默，不静默回落到默认）
 function resolveScopeChoice(value: string | undefined): { choice: ScopeChoice; explicit: boolean } | null {
@@ -1010,6 +1029,7 @@ export function registerSkillsCommands(program: Command): void {
           return
         }
         if (!assertChoice(options.mode, ["skills", "package"], "--mode", "，未执行安装")) return
+        if (faces.runProject && !(await ensureProjectSelected())) return
         const runProject = faces.runProject
         const runGlobal = faces.runGlobal
         // 兼容提示：项目面此前忽略 --gate / --embed，现已实际生效；随 2.0.0 移除
@@ -1288,7 +1308,7 @@ export function registerSkillsCommands(program: Command): void {
     .option("--matrix", "以矩阵视图列出技能形态与命中依据（只读）")
     .option("--at <dir>", "以指定目录为判定起点（配合 --matrix，不改变进程 cwd）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { scope?: string; explain?: string; path?: boolean; matrix?: boolean; at?: string; format?: string }) => {
+    .action(async (options: { scope?: string; explain?: string; path?: boolean; matrix?: boolean; at?: string; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
         // 矩阵视图：逐技能给出产物形态、当前目录形态与命中规则，附旧配置迁移提示
@@ -1323,9 +1343,12 @@ export function registerSkillsCommands(program: Command): void {
         const faces = resolveSkillFaces(rawScope, "读取状态")
         if (!faces) return
         const scope = faces.scope
+        if (faces.runProject && !(await ensureProjectSelected({ readOnly: true }))) return
         const runProject = faces.runProject
         const runGlobal = faces.runGlobal
         const project = runProject ? projectSkillsStatus() : null
+        // 旧落点检测：项目根一级子目录里还有项目级技能产物时提示（只报不改）
+        const nestedSkillDirs = runProject ? findNestedSkillDirs(resolveProjectTargets().root) : []
         const global = runGlobal ? skillsStatus() : null
         const latest = readCachedLatest()
         const registry = resolveRegistry()
@@ -1361,7 +1384,12 @@ export function registerSkillsCommands(program: Command): void {
         if (options.format === "json") {
           const withUpdates = <T extends object>(report: T | null) =>
             report ? { ...report, skillsOutdated: updates.builtin.map((item) => item.name) } : null
-          printJson(jsonEnvelope({ command: "skill status", data: { scope: scope.choice, versionStatus, linkage, global: withUpdates(global), project: withUpdates(project) } }))
+          printJson(
+            jsonEnvelope({
+              command: "skill status",
+              data: { scope: scope.choice, versionStatus, linkage, global: withUpdates(global), project: withUpdates(project), nestedSkillDirs },
+            }),
+          )
         } else {
           printStatusReports(scope, global, project, {
             cliVersion: version,
@@ -1377,6 +1405,10 @@ export function registerSkillsCommands(program: Command): void {
             sources: sourceRows,
             timing,
           }, linkage)
+          if (nestedSkillDirs.length > 0) {
+            console.log(line.hint(`子目录残留：${nestedSkillDirs.join("、")} 内存在项目级技能产物（可能是旧落点）`))
+            console.log(line.hint("确认后删除这些目录，并在项目根重跑 toolkit skill install --scope project"))
+          }
         }
       } catch (e) {
         console.error(`⚠️ 读取状态失败：${(e as Error).message}`)
@@ -1419,6 +1451,7 @@ export function registerSkillsCommands(program: Command): void {
         if (options.yes && !options.all) console.warn("⚠️ --yes 仅配合 --all 使用，已忽略")
         if (options.source !== undefined && scope.choice !== "global") console.warn("⚠️ --source 仅作用于全局面；项目面按全部来源清理")
         const dryRun = Boolean(options.dryRun)
+        if (faces.runProject && !(await ensureProjectSelected({ readOnly: dryRun }))) return
         const runProject = faces.runProject
         const runGlobal = faces.runGlobal
         // --format json 视为非交互：交互 UI 不写入 stdout，避免污染机器可读输出

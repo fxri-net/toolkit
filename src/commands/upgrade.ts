@@ -14,6 +14,7 @@ import { ALL_LAYERS } from "../upgrade/detect"
 import { CONFIG_LAYER_CHOICES, CONFIG_LAYER_LABELS } from "../config-keys"
 import { planUpgradeDiffs } from "../upgrade/diff"
 import { isHomeDirectory } from "../scope/paths"
+import { WORKSPACE_BASIS_LABELS, selectWritableProject } from "../scope/project-root"
 import type { UpgradeItem, UpgradeLayer } from "../upgrade/types"
 
 // 命令选项：与文档中的参数表保持一致
@@ -147,6 +148,17 @@ async function runUpgradeCommand(options: UpgradeOptions): Promise<void> {
     console.error(
       `⚠️ 用户主目录不作为项目根，已跳过${CONFIG_LAYER_LABELS.project}与${CONFIG_LAYER_LABELS.local}，仅处理${CONFIG_LAYER_LABELS.global}`,
     )
+  }
+  // 多仓工作区：含项目层 / 本地层时先按唯一信号选仓，避免迁移与备份落到无版本控制的容器根
+  if (effectiveLayers.some((layer) => layer !== "global")) {
+    try {
+      const selection = selectWritableProject(cwd)
+      if (selection.basis) console.error(line.hint(`已选定项目：${selection.info.root}（依据：${WORKSPACE_BASIS_LABELS[selection.basis]}）`))
+    } catch (e) {
+      console.error(`⚠️ ${(e as Error).message}`)
+      process.exitCode = 1
+      return
+    }
   }
 
   // 备份清理分支：与恢复互斥；local 层没有备份根，告警后跳过

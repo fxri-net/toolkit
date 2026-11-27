@@ -13,7 +13,7 @@ import {
   type ConfigLayers,
 } from "./config"
 import { readTextFile } from "./read-text"
-import { findProjectRoot, isHomeDirectory, isProjectRoot } from "./scope/paths"
+import { findProjectRoot, isHomeDirectory, isProjectRoot, selectWritableProject } from "./scope/paths"
 import { writeFileAtomic } from "./write-atomic"
 import type { ConfigKeyLayer } from "./config-keys"
 
@@ -117,6 +117,8 @@ export function assertConfigLayerWritable(layer: ConfigKeyLayer, cwd = process.c
   if (isHomeDirectory(cwd)) {
     throw new Error(`用户主目录不作为项目根，不能写入${label}配置：请进入项目目录，或改用 --layer global`)
   }
+  // 多仓工作区：按唯一信号选仓后再定位文件，避免把项目层配置写到无版本控制的容器根
+  selectWritableProject(cwd)
   const file = configFileForLayer(layer, cwd)
   if (isGlobalConfigPath(file)) {
     throw new Error(`${label}配置不能写入全局文件 ${file}：请进入项目目录，或改用 --layer global`)

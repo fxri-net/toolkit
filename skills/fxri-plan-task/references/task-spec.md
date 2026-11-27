@@ -22,6 +22,7 @@
 
 目录名 `.tasks` 为默认约定，项目可自定（如集中式任务库按项目分子目录），内部子结构不变。
 自定义任务目录（`task.dir`）的相对路径以**项目根**为基准（git 工作树根或项目标志目录），在仓库子目录执行与仓库根执行结果一致。
+1 级 = 用户给 agent 的会话目录 = 命令执行起点（`cwd` 或 `--cwd`）；需固定起点时用 `--cwd <会话目录>`，不读取 agent 私有环境变量猜测。
 
 `index.md` 首行为形态标记（`<!-- toolkit-conventions: v3 -->`），索引表首列是稳定 ID（`C-<n>`）；无标记的 v1、标记为 `v2` 的旧形态仍合法、
 `check` 不告警，可用 `toolkit convention upgrade` 升级。载体结构见 `conventions-spec.md`，

@@ -34,6 +34,8 @@ toolkit trash stats                     # 条数 / 占用 / 来源分布
 | `--overwrite` | `restore` 目标已存在时覆盖；覆盖前先把现有目标再收进回收站 |
 | `--dry-run` | 只预览，不移动 / 不删除 |
 | `--yes` | `prune` 非交互环境确认执行 |
+
+项目面写操作（`restore` / `prune`）在多仓工作区按唯一信号先选仓，推断不出时报错并给 `--project`，不会落到工作区根。
 | `--format <format>` | `json`，输出八键信封到 stdout |
 
 ## 行为

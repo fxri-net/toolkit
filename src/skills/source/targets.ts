@@ -172,8 +172,9 @@ function safeRealPath(dir: string): string {
 }
 
 // 解析项目侧目标：复用项目级候选目录解析（只写已存在目录，不凭空造），真源本身不放薄壳
+// 根取项目根而非 cwd：仓库子目录执行与仓库根一致（多仓工作区由命令层先选仓）
 export function resolveProjectTargets(cwd = process.cwd()): ProjectTargets {
-  const root = resolve(cwd)
+  const root = findProjectRoot(cwd)
   const shellDirs = resolveProjectSkillDirs(root).filter((rel) => rel !== PROJECT_SOURCE_DIR)
   const missingDirs = PROJECT_SKILL_DIRS.filter((rel) => rel !== PROJECT_SOURCE_DIR && !shellDirs.includes(rel))
   return { root, sourceDir: PROJECT_SOURCE_DIR, shellDirs, missingDirs }

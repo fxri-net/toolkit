@@ -13,6 +13,7 @@ export {
   isHomeDirectory,
   isProjectRoot,
   resolveProject,
+  selectWritableProject,
   setProjectOverride,
   workspaceRepoLines,
   type ProjectInfo,

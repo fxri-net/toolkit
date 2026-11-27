@@ -170,6 +170,21 @@ export function workspaceRepoLines(repos: WorkspaceRepo[], detailed = false): st
   })
 }
 
+// 写路径选仓（同步版）：工作区按唯一信号推断并落到全局 override；推断不出抛出带候选的错误
+// 供 config / upgrade / trash 这类不提供交互的写入口共用，交互式命令用 commands/workspace-project 的异步版
+export function selectWritableProject(cwd = process.cwd()): { info: ProjectInfo; basis: WorkspaceBasis | null } {
+  const info = resolveProject(cwd)
+  if (info.source !== "workspace") return { info, basis: null }
+  const choice = inferWorkspaceProject(info)
+  if (!choice) {
+    throw new Error(
+      `当前目录是多仓工作区（自身无仓库），无法唯一确定项目：\n${workspaceRepoLines(info.workspace ?? [], true).join("\n")}\n请加 --project <路径> 指定项目根`,
+    )
+  }
+  setProjectOverride(choice.root)
+  return { info: { root: choice.root, source: "override", gitRoot: choice.root }, basis: choice.basis }
+}
+
 // 写命令前置校验：多仓工作区未选中项目时拒绝落地，避免在无版本控制的父目录另起一套状态
 export function assertWritableProject(cwd = process.cwd()): void {
   const info = resolveProject(cwd)
