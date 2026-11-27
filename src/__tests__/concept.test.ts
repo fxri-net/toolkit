@@ -90,11 +90,11 @@ describe("概念目录", () => {
     }
   })
 
-  it("触发词可选但类型必须正确，迭代治理概念包可解析", () => {
+  it("每个概念都有触发词语料，类型与内容合规，迭代治理概念包可解析", () => {
     for (const concept of catalog.concepts) {
-      if (concept.triggers === undefined) continue
-      expect(Array.isArray(concept.triggers), `${concept.id} 的 triggers 须为数组`).toBe(true)
-      for (const trigger of concept.triggers) expect(trigger.trim().length, `${concept.id} 的触发词不能为空`).toBeGreaterThan(0)
+      expect(Array.isArray(concept.triggers), `${concept.id} 缺少 triggers`).toBe(true)
+      expect(concept.triggers!.length, `${concept.id} 的 triggers 不能为空`).toBeGreaterThan(0)
+      for (const trigger of concept.triggers!) expect(trigger.trim().length, `${concept.id} 的触发词不能为空`).toBeGreaterThan(0)
     }
     const ids = new Set(catalog.concepts.map((concept) => concept.id))
     for (const id of ["history-compaction", "practicality-first", "version-matrix-testing"]) {

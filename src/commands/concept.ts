@@ -153,17 +153,25 @@ function parseAdoption(value: string | undefined): ConceptAdoption | undefined |
   return false
 }
 
+// 字面匹配归一：去空白与标点、统一小写；查询词按空白切分后要求全部命中
+function normalizeMatchText(value: string): string {
+  return value.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "")
+}
+
 function filterConcepts(catalog: ConceptCatalog, category?: ConceptCategory, adoption?: ConceptAdoption, match?: string): Concept[] {
-  const needle = match?.trim().toLowerCase()
+  const tokens = (match ?? "")
+    .split(/\s+/)
+    .map((token) => normalizeMatchText(token))
+    .filter((token) => token.length > 0)
   return catalog.concepts.filter((item) => {
     if (category && item.category !== category) return false
     if (adoption && item.adoptionLevel !== adoption) return false
-    if (!needle) return true
+    if (tokens.length === 0) return true
     // 触发词、别名、名称与摘要一并参与匹配，便于按口语说法找概念
-    const haystack = [item.id, item.name, ...item.aliases, ...(item.triggers ?? []), item.summary, ...item.signals]
-      .join(" ")
-      .toLowerCase()
-    return haystack.includes(needle)
+    const haystack = normalizeMatchText(
+      [item.id, item.name, ...item.aliases, ...(item.triggers ?? []), item.summary, ...item.signals].join(" "),
+    )
+    return tokens.every((token) => haystack.includes(token))
   })
 }
 
