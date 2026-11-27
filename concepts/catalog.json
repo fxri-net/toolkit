@@ -730,6 +730,35 @@
       "examples": ["在 monorepo 子目录执行命令，产物仍落在仓库根并被同一份忽略规则覆盖", "多层容器里只有叶子是仓库，命令自动选中唯一有改动的项目并打印依据"]
     },
     {
+      "id": "external-deliverable",
+      "name": "外部交付物任务",
+      "aliases": ["低代码任务", "平台内变更", "无仓库交付"],
+      "category": "collaboration",
+      "summary": "任务成立取决于「有决策 + 有交付」，不取决于仓库；交付物在低代码平台、设计稿或后台配置时，记录平台、对象标识、变更摘要与回滚方式。",
+      "problem": "改动只发生在平台里，没有仓库文件，任务记录与协作流程被跳过。",
+      "value": ["平台类工作同样可追踪", "回滚有据可依"],
+      "adoptionLevel": "generic",
+      "triggers": ["低代码应用", "搭建应用", "改流程", "配置表单", "后台配置", "发布上线"],
+      "signals": ["改动只在平台里发生", "干活前先确认口径而不是先改代码"],
+      "variants": [
+        { "id": "platform-object", "name": "平台对象", "summary": "按平台、应用与对象标识登记变更，附发布与回滚方式。" },
+        { "id": "snapshot-export", "name": "导出快照", "summary": "平台能导出 DSL / JSON 时存快照，用于 diff 与回滚。" },
+        { "id": "change-checklist", "name": "变更清单", "summary": "不能导出时记录变更项、链接或截图与回滚步骤。" }
+      ],
+      "related": ["task-lifecycle", "single-source", "migration-backup"],
+      "adoption": {
+        "prerequisites": ["确认交付物所在平台与对象标识"],
+        "steps": [
+          { "title": "定交付物", "detail": "把任务锚定到平台、应用与具体对象，写明本次要改什么。" },
+          { "title": "留轨迹", "detail": "能导出快照就存快照，不能导出就记变更清单、链接与回滚步骤。" },
+          { "title": "归档发布", "detail": "任务按既有生命周期归档；平台发布单独记录渠道、时刻与回滚方式。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "medium", "reversible": true },
+      "examples": ["低代码应用改审批流：任务档记录应用、流程名、变更点与回滚步骤"]
+    },
+    {
       "id": "history-compaction",
       "name": "提交历史压缩",
       "aliases": ["历史整理", "压缩提交", "无痕重写"],

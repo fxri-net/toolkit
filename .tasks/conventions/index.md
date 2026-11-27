@@ -58,6 +58,7 @@
 | C-61 | 契约版本格式 | 写契约或 schema 版本时：格式统一 `MAJOR.MINOR` 两位，各契约独立声明与递增；读取端兼容历史整数（N 视为 N.0），写出端统一两位；磁盘旧写法由 `toolkit upgrade` 检测并重写 | common | `src/contract-version.ts` |
 | C-62 | 极简入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
 | C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) C-63 |
+| C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有交付即可，平台配置 / 低代码 / 数据 / 设计稿都计入；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) C-64 |
 
 ## 三、用法说明
 
