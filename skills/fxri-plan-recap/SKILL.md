@@ -139,8 +139,7 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 
 ## 可选加速（不构成依赖）
 
-⚠️ 先全局后项目内探测：`toolkit --help`（官方推荐）→ `pnpm exec toolkit --help`（项目内安装，npm 项目等价 `npx toolkit`，可选）；
-都不可用即按各步手工继续，**不安装、不阻塞**。探测成功后用对应前缀执行：
+⚠️ 探测顺序：`toolkit --help`（全局，推荐）→ `pnpm exec toolkit --help`（项目内可选，npm 用 `npx toolkit`）。都不可用即手工继续，**不安装、不阻塞**；成功后按前缀执行：
 
 - `toolkit task`：模式二全量索引（替代人工翻目录）；`toolkit task stats`：周期统计
 - `toolkit task archive`：模式一归档自动化（排他锁防并发；`--dry-run` 预演）
