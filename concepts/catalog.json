@@ -70,7 +70,7 @@
         "prerequisites": ["能列出能力对应的面（最少两方）"],
         "steps": [
           { "title": "建一致性检查", "detail": "把版本、用途列、引用路径与触达面做成可执行检查，接入统一门禁。" },
-          { "title": "全面走查", "detail": "先 grep 旧措辞定位全部触达点，再逐面标注已同步或无触达，最后核对变更集与规则锚点。" }
+          { "title": "全面走查", "detail": "先 grep 旧措辞定位全部触达点，再逐面标注已同步或无触达，最后核对变更说明与规则更新时间锚点。" }
         ],
         "files": []
       },
@@ -440,22 +440,22 @@
     {
       "id": "release-pipeline",
       "name": "发版链路",
-      "aliases": ["changesets", "更新日志"],
+      "aliases": ["发版", "版本发布", "更新日志"],
       "category": "delivery",
-      "summary": "变更集到版本号、CHANGELOG、标签与发布的全链路可回放。",
+      "summary": "变更说明到版本号、更新日志、标签与发布的全链路可回放。",
       "problem": "发版靠记忆，版本号与日志不一致。",
       "value": ["发版步骤固定", "日志与包内容一致"],
       "adoptionLevel": "tooling",
       "signals": ["版本号与日志对不上", "发版步骤每次不同"],
       "variants": [
-        { "id": "changeset", "name": "变更集", "summary": "逐条记录用户可感知变化并声明版本类型。" },
+        { "id": "change-note", "name": "变更说明", "summary": "逐条记录用户可感知变化并声明版本类型。" },
         { "id": "net-change", "name": "净变更合并", "summary": "同对象多次改动合并为最终效果。" },
         { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" }
       ],
       "related": ["three-way-consistency", "quality-gate"],
       "adoption": {
-        "prerequisites": ["使用 changesets 或等价变更集"],
-        "steps": [{ "title": "固化链路", "detail": "按消费变更集、门禁、提交、标签、发布、推送的顺序执行。" }],
+        "prerequisites": ["使用变更说明文件或等价机制"],
+        "steps": [{ "title": "固化链路", "detail": "按消费变更说明、门禁、提交、标签、发布、推送的顺序执行。" }],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "medium", "reversible": false },
@@ -756,7 +756,7 @@
         "files": []
       },
       "cost": { "effort": "low", "risk": "medium", "reversible": true },
-      "examples": ["低代码应用改审批流：任务档记录应用、流程名、变更点与回滚步骤"]
+      "examples": ["低代码应用改审批流：工作项记录应用、流程名、变更点与回滚步骤"]
     },
     {
       "id": "history-compaction",

@@ -47,7 +47,7 @@ const catalog = readJson<Catalog>("concepts/catalog.json")
 const references = readJson<ReferenceCatalog>("concepts/reference.json")
 
 // 概念本体出现这些标记即说明本仓实现细节泄漏回了概念层
-const REPO_MARKERS = [/\btoolkit\b/, /fxri-/, /\bsrc\//, /\btemplates\//, /\bconcepts\//]
+const REPO_MARKERS = [/\btoolkit\b/, /fxri-/, /\bsrc\//, /\btemplates\//, /\bconcepts\//, /任务档/, /变更集/, /\.tasks/, /SKILL\.md/]
 
 function collectStrings(value: unknown, path = ""): Array<{ path: string; text: string }> {
   if (typeof value === "string") return [{ path, text: value }]

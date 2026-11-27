@@ -23,6 +23,9 @@
     "usage-telemetry": { "commands": ["toolkit usage"], "skills": [], "templates": [], "checks": [] },
     "config-layers": { "commands": ["toolkit config"], "skills": [], "templates": [], "checks": [] },
     "encoding-eol": { "commands": [], "skills": ["fxri-base-encoding"], "templates": [], "checks": [] },
-    "capability-bundles": { "commands": ["toolkit concept"], "skills": ["fxri-base-adoption"], "templates": [], "checks": [] }
+    "capability-bundles": { "commands": ["toolkit concept"], "skills": ["fxri-base-adoption"], "templates": [], "checks": [] },
+    "external-deliverable": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
+    "practicality-first": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-docs-readability.mjs"] },
+    "version-matrix-testing": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml"] }
   }
 }
