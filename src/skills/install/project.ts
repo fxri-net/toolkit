@@ -39,6 +39,13 @@ export interface ProjectInstallOptions {
   refresh?: boolean
 }
 
+// 项目面是否已启用技能副本：归属账存在，或项目层显式保存过选择集即视为已启用；
+// 两者皆无说明用户只走全局技能，--check 不应把核心技能算作缺失
+export function hasProjectSkillAdoption(root: string): boolean {
+  if (readProjectState(root)) return true
+  return readProjectSkillsConfig(root).selection !== undefined
+}
+
 // 逐技能结果归档：按动作分派到对应清单
 
 export function installProjectSkills(options: ProjectInstallOptions = {}): ProjectInstallReport {

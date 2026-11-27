@@ -10,6 +10,14 @@ const sandbox = vi.hoisted(() => {
 })
 const home = join(sandbox, "home")
 const originalArgv = process.argv
+const originalCwd = process.cwd()
+
+// 项目面用例的临时仓库：每个用例独立目录，互不影响
+function projectDir(name: string): string {
+  const dir = join(sandbox, "projects", name)
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
 
 // 交互模块一旦被调用即失败：--check / --refresh 必须全程非交互
 vi.mock("@inquirer/prompts", () => ({
@@ -71,6 +79,7 @@ afterEach(() => {
   delete process.env.FX_TOOLKIT_NO_UPDATE_CHECK
   process.argv = originalArgv
   process.exitCode = 0
+  process.chdir(originalCwd)
   restoreTty()
   vi.restoreAllMocks()
 })
@@ -152,5 +161,35 @@ describe("install --check", () => {
     expect(warnings).toContain("已忽略")
     expect(warnings).toContain("--prune")
     expect(warnings).toContain("--force")
+  })
+})
+
+describe("install --check --scope project", () => {
+  it("无归属账与项目层选择集时跳过项目面缺失检查", async () => {
+    process.chdir(projectDir("plain"))
+    const result = await runCli(["skills", "install", "--check", "--scope", "project"])
+    expect(result.code).toBe(0)
+    expect(result.log.join("\n")).toContain("项目面未启用技能副本")
+  })
+
+  it("有项目面归属账时仍按缺失报出", async () => {
+    const dir = projectDir("adopted")
+    mkdirSync(join(dir, ".toolkit"), { recursive: true })
+    writeFileSync(
+      join(dir, ".toolkit", "state.json"),
+      JSON.stringify({ format: "fxri.toolkit.skills-state", schemaVersion: "1.0", updatedAt: "", sources: {} }),
+      "utf8",
+    )
+    process.chdir(dir)
+    const result = await runCli(["skills", "install", "--check", "--scope", "project"])
+    expect(result.code).toBe(1)
+    expect(result.log.join("\n")).toContain("待收敛")
+  })
+
+  it("显式点名 --skills 时即便无项目态也报缺失", async () => {
+    process.chdir(projectDir("explicit"))
+    const result = await runCli(["skills", "install", "--check", "--scope", "project", "--skills", "fxri-plan-task"])
+    expect(result.code).toBe(1)
+    expect(result.log.join("\n")).toContain("待收敛")
   })
 })

@@ -24,6 +24,7 @@ import {
   findStaleArtifacts,
   findUnselectedSkills,
   findProjectRenamedArtifacts,
+  hasProjectSkillAdoption,
   installProjectSkills,
   installSkills,
   listPackageSkills,
@@ -960,7 +961,7 @@ export function registerSkillsCommands(program: Command): void {
     .option("--copy", "强制以副本形式写入（仅全局面生效；项目面真源恒为副本、其余目录恒为薄壳）")
     .option("--dir <path>", "额外目标目录（可多次指定，兜底内置表未收录的 agent；不参与后续自动同步，技能变化后需带相同 --dir 重跑）", collectDir, [])
     .option("--dry-run", "输出分发计划，不写文件")
-    .option("--check", "只报告待收敛项：有漂移时退出码 1（不写文件，供 CI 使用）")
+    .option("--check", "只报告待收敛项：有漂移时退出码 1（不写文件，供 CI 使用；项目面未启用技能副本且未点名 --skills 时不计缺失）")
     .option("--refresh", "只收敛已存在的项目面产物，不新增技能；非 TTY / CI 下只打印漂移（prepare 钩子）")
     .option("--force", "覆盖同名非本包产物（默认跳过，避免破坏用户自装技能；不改本包已登记副本的形态）")
     .option("--prune", "清理未选择或关闭（off）形态残留、且内容与本包真源一致的旧产物（只清本包登记条目）")
@@ -1124,14 +1125,17 @@ export function registerSkillsCommands(program: Command): void {
           if (options.refresh) warnRefreshIgnored(options)
           const plans: SkillsPlanReport[] = []
           if (runGlobal) plans.push(planSkills({ skills: selection, targets: globalTargets, dirs: options.dir, externalSources, gate: gateOption }))
-          if (runProject) plans.push(planProjectSkills({ cwd: process.cwd(), skills: selection, targetDirs: projectTargets, refreshOnly: Boolean(options.refresh) }))
+          // 项目面从未启用技能副本（无归属账、无项目层选择集）且未显式点名时，不把核心技能算作缺失
+          const skipProjectCheck = runProject && options.skills === undefined && !hasProjectSkillAdoption(resolveProjectTargets().root)
+          if (runProject && !skipProjectCheck) plans.push(planProjectSkills({ cwd: process.cwd(), skills: selection, targetDirs: projectTargets, refreshOnly: Boolean(options.refresh) }))
           const pending = plans.reduce((count, plan) => count + plan.pending, 0)
           if (options.format === "json") {
-            printJson(jsonEnvelope({ command: "skill install", data: { check: Boolean(options.check), refresh: Boolean(options.refresh), scope: scope.choice, plans }, exitCode: options.check && pending > 0 ? 1 : 0 }))
+            printJson(jsonEnvelope({ command: "skill install", data: { check: Boolean(options.check), refresh: Boolean(options.refresh), scope: scope.choice, plans, projectSkipped: skipProjectCheck }, exitCode: options.check && pending > 0 ? 1 : 0 }))
           } else {
             console.log(scopeHeadline(scope))
             console.log("")
             for (const plan of plans) printPlanReport(plan)
+            if (skipProjectCheck) console.log(line.hint("项目面未启用技能副本，跳过项目面缺失检查"))
             if (options.check) console.log(pending > 0 ? line.error(`待收敛 ${pending} 项（退出码 1）`) : line.ok("无待收敛项"))
           }
           if (options.check && pending > 0) process.exitCode = 1

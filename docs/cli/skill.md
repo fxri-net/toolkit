@@ -20,7 +20,7 @@ toolkit skill install --agent claude-code,canonical # 只写指定 agent（canon
 toolkit skill install --all-agents          # 写入全部已检测的 agent
 toolkit skill install --no-save-agents      # 目标选择只对本次生效，不写回配置
 toolkit skill install --prune               # 清理未选择且与真源一致的旧产物
-toolkit skill install --check               # 只报告待收敛项：有漂移时退出码 1（CI 门禁）
+toolkit skill install --check               # 只报告待收敛项：有漂移时退出码 1（CI 门禁；项目面未启用技能副本时不计缺失）
 toolkit skill install --scope project --refresh # 只刷新已存在的项目面产物（prepare 钩子口径）
 toolkit skill install --mode package        # 纯包管理器模式：core 也可不装，允许零选
 toolkit skill install --no-skills           # 仅本次零装，不改模式与已保存选择
@@ -91,7 +91,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
   动作后汇总「完成 / 跳过 / 失败」，有失败时给出重试命令
 - `--dry-run` 只输出分发计划（标明全局层 / 项目层），不写文件
 - 用户可见删除默认进项目内回收站；`--no-trash` 才永久删除（含被替换旧产物与 `--prune` 清理项）
-- `--check` 只报告待收敛项，有漂移时退出码 1；不进入交互
+- `--check` 只报告待收敛项，有漂移时退出码 1；不进入交互。项目面既无归属账、又无项目层选择集，且未显式传 `--skills` 时，不把核心技能算作缺失（只走全局技能的仓库不误报）
 - `--refresh` 只收敛已存在的项目面产物，不新增技能、不改选择集；不进入交互，非 TTY / CI 只打印漂移
 - `skill reconcile`：按当前配置把已装产物的形态对齐到矩阵，不改选择集、不新增技能；
   `--scope project|global|all`、`--skills`、`--dry-run` 可选，零差异时报「产物已一致」，未收敛条目非 0 退出
@@ -102,7 +102,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
   提交后的答案行只保留技能名，简介不进入答案；
   `--mode package` 下包内合并为「包内」一组、core 也可取消，选择语义不变
 - `--format json` 输出机器可读安装报告到 stdout（含 `dryRun` / `scope` 标记与 `selection` / `targetSelection`）
-  - 预演键为 `plan` / `project`；`--check` / `--refresh` 为 `plans` 数组
+  - 预演键为 `plan` / `project`；`--check` / `--refresh` 为 `plans` 数组，另含 `projectSkipped`（项目面未启用技能副本而跳过）
   - 各目标另含 `gates`（入口壳）与 `migrated`（旧名 → 现用名）：改名迁移已清理的旧产物记录
 
 非交互语义（`--yes` / `--use-saved` / `--no-save-agents` 的组合结果）：
