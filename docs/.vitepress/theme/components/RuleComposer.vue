@@ -5,6 +5,7 @@ import { composeModules, type RuleModule } from "../../../../src/rules/core"
 import { RULESET, RULE_MODULES } from "./rules.generated"
 
 const STORAGE_KEY = "fxri-toolkit:rules:v1"
+const STORAGE_VERSION = "1.0"
 const presets = RULESET.presets
 const presetNames = Object.keys(presets)
 
@@ -52,7 +53,7 @@ const charCount = computed(() => composed.value.length)
 // 记住选择（仅模块有序列表）；存储不可用时只在本次会话内保留
 function persist(): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ schema: 1, modules: selected.value }))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: STORAGE_VERSION, modules: selected.value }))
     storageAvailable.value = true
     return true
   } catch {
@@ -71,16 +72,19 @@ function clearStored(): void {
   }
 }
 
-// 恢复选择：schema 不符、含未知模块或空列表时清除并回落推荐
+// 恢复选择：版本不符、含未知模块或空列表时清除并回落推荐
 function restore(): void {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return
-    const parsed = JSON.parse(raw) as { schema?: number; modules?: unknown }
+    // 兼容旧写法：早期缓存用整数 schema
+    const parsed = JSON.parse(raw) as { schemaVersion?: unknown; schema?: number; modules?: unknown }
     const ids = Array.isArray(parsed.modules)
       ? [...new Set(parsed.modules.filter((id): id is string => typeof id === "string" && byId.has(id)))]
       : []
-    if (parsed.schema !== 1 || ids.length === 0) throw new Error("缓存结构不兼容")
+    if ((parsed.schemaVersion !== STORAGE_VERSION && parsed.schema !== 1) || ids.length === 0) {
+      throw new Error("缓存结构不兼容")
+    }
     selected.value = ids
     activePreset.value =
       presetNames.find((name) => (presets[name]?.modules ?? []).join("|") === ids.join("|")) ?? "custom"

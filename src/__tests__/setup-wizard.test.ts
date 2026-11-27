@@ -1,6 +1,6 @@
 // 接入向导：默认勾选、勾选记忆、非交互与预演路径（真实 TTY 多选另由 tty 测试覆盖）
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { setHomeDirForTest } from "../config"
 import { runSetupWizard } from "../setup"
@@ -150,6 +150,19 @@ describe("setup 勾选记忆", () => {
     writeSetupSelection(["skills", "usage"])
     expect(existsSync(setupSelectionPath())).toBe(true)
     expect(readSetupSelection()).toEqual({ skills: true, rules: false, scope: false, usage: true })
+  })
+
+  it("写入使用 schemaVersion 字符串，旧 schema 写法仍可读取", () => {
+    writeSetupSelection(["skills", "usage"])
+    const persisted = JSON.parse(readFileSync(setupSelectionPath(), "utf8")) as Record<string, unknown>
+    expect(persisted.schemaVersion).toBe("1.0")
+    expect(persisted).not.toHaveProperty("schema")
+    mkdirSync(dirname(setupSelectionPath()), { recursive: true })
+    writeFileSync(
+      setupSelectionPath(),
+      JSON.stringify({ schema: 1, selected: { skills: true, rules: false, scope: true, usage: false } }),
+    )
+    expect(readSetupSelection()).toEqual({ skills: true, rules: false, scope: true, usage: false })
   })
 
   it("文件缺失、JSON 非法或结构不符时忽略并告警", () => {

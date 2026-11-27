@@ -3,7 +3,10 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { skillsPackageDir } from "../skills"
 import { readTextFile } from "../read-text"
+import { isContractVersion, type ContractVersion } from "../contract-version"
 import { composeModules, isRuleAnchor, type RuleModule } from "./core"
+
+export const RULESET_VERSION: ContractVersion = "1.0"
 
 export interface RuleModuleMeta {
   id: string
@@ -25,7 +28,7 @@ export interface RulePreset {
 }
 
 export interface Ruleset {
-  schema: number
+  schemaVersion: ContractVersion
   modules: RuleModuleMeta[]
   presets: Record<string, RulePreset>
   pages: RulePage[]
@@ -62,7 +65,11 @@ export function loadRuleset(dir = defaultRulesDir()): Ruleset {
   const file = join(dir, "ruleset.json")
   if (!existsSync(file)) throw new Error(`规则清单不存在：${file}`)
   const parsed = JSON.parse(readTextFile(file)) as unknown
-  if (!isRecord(parsed) || parsed.schema !== 1) throw new Error(`规则清单格式不合法（schema 须为 1）：${file}`)
+  // 兼容旧写法：早期清单用整数 schema；新写法统一 schemaVersion 两位字符串
+  const legacy = isRecord(parsed) && parsed.schema === 1
+  if (!isRecord(parsed) || (!isContractVersion(parsed.schemaVersion, RULESET_VERSION) && !legacy)) {
+    throw new Error(`规则清单格式不合法（schemaVersion 须为 ${RULESET_VERSION}）：${file}`)
+  }
   if (!Array.isArray(parsed.modules) || !isRecord(parsed.presets) || !Array.isArray(parsed.pages)) {
     throw new Error(`规则清单缺少 modules / presets / pages：${file}`)
   }
@@ -108,7 +115,7 @@ export function loadRuleset(dir = defaultRulesDir()): Ruleset {
     }
     return { page: item.page, modules: item.modules as string[] }
   })
-  return { schema: 1, modules, presets, pages }
+  return { schemaVersion: RULESET_VERSION, modules, presets, pages }
 }
 
 // 读取模块正文：首行为锚点，其余为可组合正文

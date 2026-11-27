@@ -2,11 +2,13 @@
 import { existsSync, mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 import { cachePath } from "../cache"
+import { isContractVersion, type ContractVersion } from "../contract-version"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import type { StepId } from "./steps"
 
 const SELECTION_FILE = "setup-selection.json"
+const SETUP_SELECTION_VERSION: ContractVersion = "1.0"
 
 // 四项勾选：缺项表示未记录，由代码默认值兜底
 export type SetupSelection = Partial<Record<StepId, boolean>>
@@ -27,7 +29,11 @@ export function readSetupSelection(): SetupSelection | null {
   if (!existsSync(file)) return null
   try {
     const parsed = JSON.parse(readTextFile(file)) as unknown
-    if (!isRecord(parsed) || parsed.schema !== 1 || !isRecord(parsed.selected)) throw new Error("结构不兼容")
+    // 兼容旧写法：早期缓存用整数 schema，读取后不阻断，下次写入统一为新格式
+    const legacy = isRecord(parsed) && parsed.schema === 1
+    if (!isRecord(parsed) || (!isContractVersion(parsed.schemaVersion, SETUP_SELECTION_VERSION) && !legacy) || !isRecord(parsed.selected)) {
+      throw new Error("结构不兼容")
+    }
     const selection: SetupSelection = {}
     for (const id of STEP_IDS) {
       const value = parsed.selected[id]
@@ -45,5 +51,5 @@ export function writeSetupSelection(picked: readonly StepId[]): void {
   const file = setupSelectionPath()
   mkdirSync(dirname(file), { recursive: true })
   const selected = Object.fromEntries(STEP_IDS.map((id) => [id, picked.includes(id)]))
-  writeFileAtomic(file, `${JSON.stringify({ schema: 1, selected }, null, 2)}\n`)
+  writeFileAtomic(file, `${JSON.stringify({ schemaVersion: SETUP_SELECTION_VERSION, selected }, null, 2)}\n`)
 }

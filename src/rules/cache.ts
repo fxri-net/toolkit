@@ -2,14 +2,16 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs"
 import { dirname } from "node:path"
 import { cachePath } from "../cache"
+import { isContractVersion, type ContractVersion } from "../contract-version"
 import { normalizeRuleModuleId } from "./core"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 
 const SELECTION_FILE = "rules-selection.json"
+const RULES_SELECTION_VERSION: ContractVersion = "1.0"
 
 export interface RulesSelection {
-  schema: 1
+  schemaVersion: ContractVersion
   modules: string[]
   // 上次确认的预设名：自定义组合时缺省，供交互默认高亮
   preset?: string
@@ -29,7 +31,11 @@ export function readRulesSelection(validIds?: string[]): RulesSelection | null {
   if (!existsSync(file)) return null
   try {
     const parsed = JSON.parse(readTextFile(file)) as unknown
-    if (!isRecord(parsed) || parsed.schema !== 1 || !Array.isArray(parsed.modules)) throw new Error("结构不兼容")
+    // 兼容旧写法：早期缓存用整数 schema；读到后按新格式回写
+    const legacy = isRecord(parsed) && parsed.schema === 1
+    if (!isRecord(parsed) || (!isContractVersion(parsed.schemaVersion, RULES_SELECTION_VERSION) && !legacy) || !Array.isArray(parsed.modules)) {
+      throw new Error("结构不兼容")
+    }
     const raw = [...new Set(parsed.modules.filter((item): item is string => typeof item === "string" && item !== ""))]
     // 旧模块 id 自动迁移：practices → preferences，并回写缓存避免每次提示
     const migrated = raw.some((id) => normalizeRuleModuleId(id) !== id)
@@ -40,8 +46,8 @@ export function readRulesSelection(validIds?: string[]): RulesSelection | null {
     const modules = validIds ? ids.filter((id) => validIds.includes(id)) : ids
     if (modules.length === 0) throw new Error("模块列表为空")
     const preset = typeof parsed.preset === "string" && parsed.preset !== "" ? parsed.preset : undefined
-    if (migrated) writeRulesSelection(modules, preset)
-    return preset ? { schema: 1, modules, preset } : { schema: 1, modules }
+    if (migrated || legacy) writeRulesSelection(modules, preset)
+    return preset ? { schemaVersion: RULES_SELECTION_VERSION, modules, preset } : { schemaVersion: RULES_SELECTION_VERSION, modules }
   } catch (error) {
     console.warn(`⚠️ 忽略规则组合缓存 ${file}：${(error as Error).message}，已回落推荐预设`)
     return null
@@ -52,7 +58,7 @@ export function readRulesSelection(validIds?: string[]): RulesSelection | null {
 export function writeRulesSelection(modules: string[], preset?: string): void {
   const file = rulesSelectionPath()
   mkdirSync(dirname(file), { recursive: true })
-  const payload: RulesSelection = { schema: 1, modules: [...new Set(modules)] }
+  const payload: RulesSelection = { schemaVersion: RULES_SELECTION_VERSION, modules: [...new Set(modules)] }
   if (preset) payload.preset = preset
   writeFileAtomic(file, `${JSON.stringify(payload, null, 2)}\n`)
 }

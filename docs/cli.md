@@ -177,7 +177,7 @@
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `schemaVersion` | number | 信封结构版本，固定 `1` |
+| `schemaVersion` | string | 信封结构版本，固定 `"1.0"` |
 | `command` | string | 实际命令路径 |
 | `code` | number | 业务结论：缺省成功 `200`、报告含 error `422`；冲突 / 内部错误由调用点显式给 `409` / `500` |
 | `message` | string | 结论文案：缺省 `成功` / `成功（N 项提示）` / 首条 error 的 message |

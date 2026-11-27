@@ -1,14 +1,14 @@
 // 由 scripts/generate-docs-rules.mjs 生成，请勿手改
 // 修改 templates/rules 后运行 pnpm sync:docs-rules 重新生成
 export interface Ruleset {
-  schema: number
+  schemaVersion: string
   modules: Array<{ id: string; title: string; summary: string; file: string }>
   presets: Record<string, { label: string; summary: string; modules: string[] }>
   pages: Array<{ page: string; modules: string[] }>
 }
 
 export const RULESET: Ruleset = {
-  "schema": 1,
+  "schemaVersion": "1.0",
   "modules": [
     {
       "id": "core",

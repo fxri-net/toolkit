@@ -33,6 +33,13 @@ describe("规则清单与模块", () => {
     }
   })
 
+  it("清单使用 schemaVersion 字符串，不再保留旧 schema 键", () => {
+    const raw = JSON.parse(readFileSync("templates/rules/ruleset.json", "utf8")) as Record<string, unknown>
+    expect(raw.schemaVersion).toBe("1.0")
+    expect(raw).not.toHaveProperty("schema")
+    expect(loadRuleset().schemaVersion).toBe("1.0")
+  })
+
   it("极简预设含工作流与可裁剪偏好，推荐预设含可裁剪偏好与提交信息", () => {
     const ruleset = loadRuleset()
     expect(ruleset.presets.minimal?.modules).toEqual(["workflow", "preferences"])
@@ -95,7 +102,10 @@ describe("规则组合缓存", () => {
   it("写入后往返读取，清空后不可再读", () => {
     expect(readRulesSelection()).toBeNull()
     writeRulesSelection(["workflow", "core"])
-    expect(readRulesSelection()).toEqual({ schema: 1, modules: ["workflow", "core"] })
+    expect(readRulesSelection()).toEqual({ schemaVersion: "1.0", modules: ["workflow", "core"] })
+    const persisted = JSON.parse(readFileSync(rulesSelectionPath(), "utf8")) as Record<string, unknown>
+    expect(persisted.schemaVersion).toBe("1.0")
+    expect(persisted).not.toHaveProperty("schema")
     expect(clearRulesSelection()).toBe(true)
     expect(readRulesSelection()).toBeNull()
     expect(clearRulesSelection()).toBe(false)
@@ -103,25 +113,25 @@ describe("规则组合缓存", () => {
 
   it("读写都去重，并剔除缓存中的未知模块 id", () => {
     writeRulesSelection(["core", "core", "output"])
-    expect(readRulesSelection(["core", "output", "workflow"])).toEqual({ schema: 1, modules: ["core", "output"] })
+    expect(readRulesSelection(["core", "output", "workflow"])).toEqual({ schemaVersion: "1.0", modules: ["core", "output"] })
     mkdirSync(dirname(rulesSelectionPath()), { recursive: true })
     writeFileSync(rulesSelectionPath(), JSON.stringify({ schema: 1, modules: ["core", "absent"] }), "utf8")
-    expect(readRulesSelection(["core", "output"])).toEqual({ schema: 1, modules: ["core"] })
+    expect(readRulesSelection(["core", "output"])).toEqual({ schemaVersion: "1.0", modules: ["core"] })
   })
 
   it("旧模块 id practices 自动迁移为 preferences 并回写缓存", () => {
     mkdirSync(dirname(rulesSelectionPath()), { recursive: true })
     writeFileSync(rulesSelectionPath(), JSON.stringify({ schema: 1, modules: ["workflow", "practices"] }), "utf8")
-    expect(readRulesSelection(["workflow", "preferences"])).toEqual({ schema: 1, modules: ["workflow", "preferences"] })
+    expect(readRulesSelection(["workflow", "preferences"])).toEqual({ schemaVersion: "1.0", modules: ["workflow", "preferences"] })
     const persisted = JSON.parse(readFileSync(rulesSelectionPath(), "utf8")) as { modules: string[] }
     expect(persisted.modules).toEqual(["workflow", "preferences"])
   })
 
   it("记录预设名，自定义组合不残留旧预设", () => {
     writeRulesSelection(["workflow"], "minimal")
-    expect(readRulesSelection()).toEqual({ schema: 1, modules: ["workflow"], preset: "minimal" })
+    expect(readRulesSelection()).toEqual({ schemaVersion: "1.0", modules: ["workflow"], preset: "minimal" })
     writeRulesSelection(["workflow", "core"])
-    expect(readRulesSelection()).toEqual({ schema: 1, modules: ["workflow", "core"] })
+    expect(readRulesSelection()).toEqual({ schemaVersion: "1.0", modules: ["workflow", "core"] })
   })
 
   it("交互默认预设：缓存预设仍存在时沿用，否则自定义或推荐", () => {

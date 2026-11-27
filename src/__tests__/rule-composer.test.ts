@@ -117,6 +117,15 @@ describe("RuleComposer 交互", () => {
     expect(wrapper.find(".rc-primary").text()).toBe("已复制")
   })
 
+  it("选择变化后写入 schemaVersion 记忆", async () => {
+    const wrapper = mount(RuleComposer)
+    await flushPromises()
+    await wrapper.findAll('input[type="checkbox"]')[0]!.setValue(false)
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Record<string, unknown>
+    expect(stored.schemaVersion).toBe("1.0")
+    expect(stored).not.toHaveProperty("schema")
+  })
+
   it("复制成功 2 秒后按钮文案复位", async () => {
     vi.useFakeTimers()
     try {
@@ -135,6 +144,15 @@ describe("RuleComposer 交互", () => {
   })
 
   it("重新挂载后从 localStorage 恢复选择", async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: "1.0", modules: ["usage", "core"] }))
+    const wrapper = mount(RuleComposer)
+    await flushPromises()
+    const order = wrapper.findAll(".rc-order li").map((item) => item.text())
+    expect(order[0]).toContain("技能使用情况")
+    expect(order[1]).toContain("角色定位与代码规范")
+  })
+
+  it("兼容旧 schema 写法的本地记忆", async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ schema: 1, modules: ["usage", "core"] }))
     const wrapper = mount(RuleComposer)
     await flushPromises()
