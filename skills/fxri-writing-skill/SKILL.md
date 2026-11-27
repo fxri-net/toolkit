@@ -1,21 +1,21 @@
 ---
 name: fxri-writing-skill
-description: 编写或修改 AI 技能（SKILL.md 与 references）时加载：按统一骨架组织入口、判断何时拆 references、写清触发与不做，并复用 toolkit 的机械校验与版本递增。新建技能、调整技能结构、评审技能文案或把其他仓库的规范迁入技能时适用。不用于任务建档、发版流程或普通项目文档写作。
+description: 改任一 SKILL.md 或 references（补步骤、改触发词、版本递增、拆 references）前加载：按统一骨架组织入口、判断何时拆 references、写清触发与不做，并复用本工具的机械校验与版本递增；他包技能按其自身版本与校验规则，不套用本工具。新建技能、调整技能结构、评审技能文案或把其他仓库的规范迁入技能时适用。不用于任务建档、发版流程或普通项目文档写作。
 license: MIT
 metadata:
-  version: "1.0.5"
+  version: "1.0.6"
   tier: optional
   previousNames: ["fxri-skill-authoring"]
   type: practice
   scope: skills
-  triggers: [新建技能, 技能结构, references 拆分, 技能文案评审]
+  triggers: [新建技能, 技能结构, references 拆分, 技能文案评审, 修改技能, 编辑 SKILL.md, 技能版本递增, 补技能步骤]
   author: fxri
   source: https://github.com/fxri-net/toolkit
 ---
 
 # 技能编写规范
 
-> 本技能版本 1.0.5（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.0.6（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
