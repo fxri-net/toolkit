@@ -412,7 +412,7 @@
       "name": "发版链路",
       "aliases": ["发版", "版本发布", "更新日志"],
       "category": "delivery",
-      "summary": "变更说明到版本号、更新日志、标签与发布的全链路可回放。",
+      "summary": "变更说明到版本号、更新日志、标签与发布的全链路可回放。发布与标签不可回滚，须逐次授权；已发布内容视为不可变快照。",
       "problem": "发版靠记忆，版本号与日志不一致。",
       "value": ["发版步骤固定", "日志与包内容一致"],
       "adoptionLevel": "tooling",
@@ -421,12 +421,16 @@
       "variants": [
         { "id": "change-note", "name": "变更说明", "summary": "逐条记录用户可感知变化并声明版本类型。" },
         { "id": "net-change", "name": "净变更合并", "summary": "同对象多次改动合并为最终效果。" },
-        { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" }
+        { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" },
+        { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" }
       ],
       "related": ["three-way-consistency", "quality-gate"],
       "adoption": {
-        "prerequisites": ["使用变更说明文件或等价机制"],
-        "steps": [{ "title": "固化链路", "detail": "按消费变更说明、门禁、提交、标签、发布、推送的顺序执行。" }],
+        "prerequisites": ["使用变更说明文件或等价机制", "确认发布渠道与不可逆边界"],
+        "steps": [
+          { "title": "确认边界", "detail": "确认发布与标签不可回滚，发布、打标签与推送逐次授权；已发布内容只做事实更正，不追溯改写。" },
+          { "title": "固化链路", "detail": "按消费变更说明、门禁、提交、标签、发布、推送的顺序执行。" }
+        ],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "medium", "reversible": false },
