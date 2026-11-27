@@ -17,7 +17,7 @@
 
 | ID | 规则 | 当前语义 | 归属 | 单一事实源 |
 | --- | --- | --- | --- | --- |
-| C-2 | 能力终点与授权 | 任务收尾时：归档 + 沉淀为终点；写操作须满足授权判据（执行指向 + 范围唯一 + 已定稿），只读按意图判，三类不构成授权见条文；提交 / 发版 / 推送按规则或授权执行 | common | [ai.md](../../docs/rules/ai.md) 稳定纪律、[preferences.md](../../templates/rules/preferences.md) |
+| C-2 | 能力终点与授权 | 任务收尾时：归档 + 沉淀为终点；写操作默认拒绝、只认闸门确认（对象唯一 + 方案定稿 + 肯定答复），只读按意图判；提交 / 发版 / 推送按规则或另起闸门 | common | [ai.md](../../docs/rules/ai.md) 稳定纪律、[preferences.md](../../templates/rules/preferences.md) |
 | C-6 | 细节只进 skills | 写全局规则快照时：只做薄引用，可变流程细节只进 skills；`preferences` 只收真正个性化、可整体删除的偏好，仅明确覆盖时才成对，不为每条默认值造第二条 | common | [AGENTS.md](../../AGENTS.md) 质量门 5 |
 | C-7 | 触达核对前置 | 改能力或措辞前：先 grep 全仓定位触达点并另列仓库外平台侧（仓库简介 / social preview / npm 页），影响范围逐篇核对；触达面清单以 `scripts/touch-surface.mjs` 为单源 | common | [AGENTS.md](../../AGENTS.md) 质量门 2、`scripts/touch-surface.mjs` |
 | C-13 | 验收含类型与静态检查 | 定验收时：类型检查与静态检查属 `pnpm verify` 步骤，不得用 lint / build 替代 | common | [AGENTS.md](../../AGENTS.md) 验收方式 |

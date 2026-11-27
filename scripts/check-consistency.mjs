@@ -592,8 +592,21 @@ if (existsSync(join(root, CONVENTIONS_COMMON))) {
   }
 }
 
+// 开工闸门（C-2）：条文须为「默认拒绝 + 闸门确认」，防止回退成靠短语枚举推断授权
+const GATE_FILE = "skills/fxri-plan-task/references/gate-auth.md"
+if (existsSync(join(root, GATE_FILE))) {
+  const gateText = read(GATE_FILE)
+  for (const phrase of ["默认拒绝", "闸门确认", "不可逆"]) {
+    if (!gateText.includes(phrase)) errors.push(`${GATE_FILE} 缺少开工闸门关键短语「${phrase}」`)
+  }
+  if (/反问后[^\n]*视为确认/.test(gateText)) errors.push(`${GATE_FILE} 仍含「反问后视为确认」的旧判定`)
+}
+
 // 修复提示：按报错类别指向真源文件或同步命令，避免只报事实
 function fixHint(error) {
+  if (/开工闸门关键短语|反问后.*视为确认/.test(error)) {
+    return "按默认拒绝 + 闸门确认模型改写 skills/fxri-plan-task/references/gate-auth.md"
+  }
   if (/版本双写位不一致|未声明 metadata\.version/.test(error)) return "运行 toolkit skill bump <技能名> patch 同步 frontmatter 与正文两处版本"
   if (/技能表|skills\/README\.md|docs\/guide\.md/.test(error)) {
     return "以 skills/<名>/SKILL.md 为准改该表对应行；版本先跑 toolkit skill bump <名> patch 再同步"
