@@ -8,6 +8,7 @@ import { normalizePathForCompare } from "../git-ignore"
 export {
   assertWritableProject,
   findGitRoot,
+  findChildRepos,
   findProjectRoot,
   isHomeDirectory,
   isProjectRoot,

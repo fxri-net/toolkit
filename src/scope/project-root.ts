@@ -53,9 +53,9 @@ export function setProjectOverride(dir: string | null): void {
   projectOverride = dir
 }
 
-// 工作区候选：父目录本身不是仓库 / 无工具标志时，一级子目录含 `.git` 即视为多仓并列
+// 一级子目录中的仓库：工作区判定与嵌套仓库体检共用
 // 只按 `.git` 存在性初筛（worktree 的 `.git` 文件同样命中），不逐个子目录起 git 子进程
-function detectWorkspaceRepos(dir: string): WorkspaceRepo[] {
+export function findChildRepos(dir: string): WorkspaceRepo[] {
   const repos: WorkspaceRepo[] = []
   try {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -103,7 +103,7 @@ export function resolveProject(start = process.cwd()): ProjectInfo {
   }
   // 工作区：home 与盘根不参与（避免把用户目录误判为多仓工作区）
   if (!isHomeDirectory(origin) && dirname(origin) !== origin) {
-    const repos = detectWorkspaceRepos(origin)
+    const repos = findChildRepos(origin)
     if (repos.length > 0) return { root: origin, source: "workspace", gitRoot: null, workspace: repos }
   }
   return { root: origin, source: "cwd", gitRoot: null }

@@ -6,6 +6,7 @@ export {
   assertWritableProject,
   expandHome,
   findGitRoot,
+  findChildRepos,
   findProjectRoot,
   normalizeRemote,
   readGitRemote,

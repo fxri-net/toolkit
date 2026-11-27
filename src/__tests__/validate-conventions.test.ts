@@ -550,3 +550,45 @@ describe("运行时产物忽略告警", () => {
     rmSync(repo, { recursive: true, force: true })
   })
 })
+
+// 项目产物卫生：分裂产物与嵌套仓库各一条软告警，只报不改
+describe("项目产物卫生告警", () => {
+  const makeRepo = (prefix: string): string => {
+    const repo = makeTmp(prefix)
+    mkdirSync(join(repo, ".tasks", "active"), { recursive: true })
+    execSync("git init -q", { cwd: repo })
+    return repo
+  }
+
+  it("子目录另有任务区时提示分裂产物", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-split-")
+    const sub = join(repo, "packages", "app")
+    mkdirSync(join(sub, ".tasks", "active"), { recursive: true })
+
+    const warns = warnTexts(join(repo, ".tasks"), sub).filter((m) => m.includes("疑似分裂的项目产物"))
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain("--project")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("项目根内一级子目录是独立仓库时提示嵌套仓库", { timeout: 20000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-nested-")
+    const child = join(repo, "lib")
+    mkdirSync(child, { recursive: true })
+    execSync("git init -q", { cwd: child })
+
+    const warns = warnTexts(join(repo, ".tasks"), repo).filter((m) => m.includes("嵌套仓库"))
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain("lib")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("合规现场不产生卫生告警", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-hygiene-ok-")
+    mkdirSync(join(repo, "packages", "app"), { recursive: true })
+
+    const warns = warnTexts(join(repo, ".tasks"), repo)
+    expect(warns.filter((m) => m.includes("疑似分裂的项目产物") || m.includes("嵌套仓库"))).toEqual([])
+    rmSync(repo, { recursive: true, force: true })
+  })
+})

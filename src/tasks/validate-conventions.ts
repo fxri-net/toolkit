@@ -1,6 +1,6 @@
 // 规范载体校验：形态、表格、历史列与本地配置忽略体检，自 validate.ts 拆分
 import { existsSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { readTextFile } from "../read-text"
 import { resolveLocalConfigPath } from "../config"
 import { CARRIER_VERSION, CONVENTIONS_DIR, HISTORY_ANCHOR_HEADER, HISTORY_FILE, ID_HEADER, INDEX_FILE, LEGACY_FILE, canonicalId, findTable, isIdCell, isPaddedIdCell, readCarrier, type CarrierState } from "../conventions/format"
@@ -8,8 +8,8 @@ import { detectShapeDefects } from "../conventions/shape"
 import { findEntryShells, ignoredShellAlert, isCurrentEntryVersion, mismatchedShellAlert, staleShellAlert } from "../conventions/entry"
 import { resolveCarrierRoot } from "../conventions/status"
 import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
-import { gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, probeRepo, trackedSet } from "../git-ignore"
-import { resolveProject } from "../scope/project-root"
+import { gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, normalizePathForCompare, probeRepo, trackedSet } from "../git-ignore"
+import { findChildRepos, resolveProject } from "../scope/project-root"
 import { IGNORE_GROUPS } from "./init"
 import { displayRel } from "./paths"
 import type { CheckIssue } from "./validate"
@@ -79,6 +79,39 @@ function runtimeArtifactExists(cwd: string, line: string, target: string): boole
   return existsSync(join(cwd, line.endsWith("/") ? dirname(target) : target))
 }
 
+// 项目产物卫生：分裂产物（当前目录另有任务区 / 运行态目录，而项目根在别处）与嵌套仓库（项目根内一级子目录各自是仓库）
+// 只报不改：合并产物、子模块化或加入忽略都需人工判断；工作区现场由命令层统一提示，这里不重复
+function projectHygieneIssues(cwd: string): CheckIssue[] {
+  const info = resolveProject(cwd)
+  if (info.source === "workspace") return []
+  const issues: CheckIssue[] = []
+  const origin = resolve(cwd)
+  if (normalizePathForCompare(origin) !== normalizePathForCompare(info.root)) {
+    const stray = [".tasks", ".toolkit"].filter((name) => existsSync(join(origin, name)))
+    if (stray.length > 0) {
+      const list = stray.map((name) => `${name}/`).join(" / ")
+      issues.push({
+        level: "warn",
+        file: list,
+        message: `疑似分裂的项目产物：当前目录另有 ${list}，而项目根是 ${info.root}；建议合并到项目根，或加 --project 指定基准`,
+      })
+    }
+  }
+  // 声明了子模块的项目不报嵌套：`vendor/lib` 之类的子目录仓库属预期形态，只对「普通目录里另起仓库」告警
+  if (info.source === "git" && !existsSync(join(info.root, ".gitmodules"))) {
+    const nested = findChildRepos(info.root)
+    if (nested.length > 0) {
+      const names = nested.map((repo) => basename(repo.dir)).join("、")
+      issues.push({
+        level: "warn",
+        file: ".",
+        message: `嵌套仓库：${names} 各自是独立仓库并与当前仓库并存；请确认用子模块或将其加入忽略，避免同一批文件被两个仓库纳管`,
+      })
+    }
+  }
+  return issues
+}
+
 // 规范载体形态检查（软告警，不读内容）：只读首行标记与文件存在性，形态判据走 format.ts 的单一实现
 // 三态：v1（有 index.md、无 history.md、无标记）为合法存量不告警；形态异常（标记 / history.md / 首列 ID 三者不一致）告警
 // 入口层：壳标记与当前 toolkit 不一致、壳被 gitignore 覆盖各合并为一条（多落点内联路径，不按壳重复）；无壳时不探测（避免无壳项目的进程开销）
@@ -124,6 +157,7 @@ export function validateConventions(tasksDir: string, cwd: string): CheckIssue[]
   }
   issues.push(...localConfigIssues(cwd))
   issues.push(...runtimeIgnoreIssues(cwd))
+  issues.push(...projectHygieneIssues(cwd))
   return issues
 }
 
