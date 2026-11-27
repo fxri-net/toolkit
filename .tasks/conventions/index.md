@@ -36,7 +36,7 @@
 | C-33 | 类型检查覆盖测试 | 配置类型检查时：测试文件须纳入，走放开排除项的 `tsconfig.typecheck.json` | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
 | C-38 | 任务区不写外仓名 | 写任务区文本时：指称外部仓库用通用措辞，不写实名；「只记本仓内容」与「不写他仓名」是两条独立判据，条文同在本条 | hygiene | [hygiene.md](./hygiene.md) |
 | C-40 | 文档信息架构 | 写文档页面时：按任务组织、正文体量上限指向 `scripts/check-docs-readability.mjs` 常量、精简不失真、四段模板 | docs | [docs.md](./docs.md) |
-| C-41 | AI 优先 | 设计输出与文档时：先保证可解析、可自动化，再兼顾人的可读性 | common | [common.md](./common.md) |
+| C-41 | AI 优先 | 设计输出与文档时：先保证可解析、可自动化，再兼顾人的可读性；每项能力过「发现 / 解析 / 兜底」三问，各留一条 AI 路径与人工兜底 | common | [common.md](./common.md) |
 | C-42 | 多系统与多 Shell | 写命令或平台分支时：平台差异只进适配层，两平台各有单测，文档给多平台写法 | platform | [platform.md](./platform.md) |
 | C-43 | 段落级可读性 | 写正文段落时：单行长度与分号数上限指向 `scripts/check-docs-readability.mjs` 常量、并列 ≥5 改列表 | docs | [docs.md](./docs.md) |
 | C-44 | 自检脚本配假现场 | 改 `scripts/check-*.mjs` 时：每个新增或修改的校验都要有假现场用例（合规通过 / 违规报出），容错分支同样要锁 | testing | [testing.md](./testing.md) |
@@ -59,7 +59,7 @@
 | C-62 | 极简入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
 | C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) C-63 |
 | C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有可核验的交付物改动即可，类型不作限定（仓库文件只是其中一类）；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) C-64 |
-| C-65 | 概念本体实现中立 | 写概念条目时：正文只用通用词，产品名 / 路径 / 命令 / 自有机制名只进参考实现；示例与触发词同样保持中立 | common | [common.md](./common.md) C-65 |
+| C-65 | 概念本体实现中立 | 写概念条目时：正文只用通用词，产品名 / 路径 / 命令 / 自有机制名只进参考实现；新增概念走六项自检，文档不写数量硬编码 | common | [common.md](./common.md) C-65 |
 
 ## 三、用法说明
 

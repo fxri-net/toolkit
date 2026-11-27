@@ -219,9 +219,10 @@
         { "id": "allowed-root", "name": "允许根", "summary": "目标必须位于调用方给定的根内。" },
         { "id": "protected-root", "name": "受保护根", "summary": "盘根、用户主目录与系统目录不得作为删除目标。" },
         { "id": "link-unlink", "name": "软链摘链", "summary": "符号链接只摘链，不递归跟随。" },
-        { "id": "cross-device", "name": "跨卷复制", "summary": "改名遇跨设备错误时复制后删源。" }
+        { "id": "cross-device", "name": "跨卷复制", "summary": "改名遇跨设备错误时复制后删源。" },
+        { "id": "trash", "name": "回收站软删除", "summary": "用户可见删除先移入可恢复位置，清理时机由人决定。" }
       ],
-      "related": ["trash", "path-boundary"],
+      "related": ["path-boundary"],
       "adoption": {
         "prerequisites": ["列出所有删除入口"],
         "steps": [{ "title": "收敛删除入口", "detail": "所有递归删除走同一守卫函数，先校验根再删除。" }],
@@ -229,31 +230,6 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["删除插件目录前校验目标位于项目根内"]
-    },
-    {
-      "id": "trash",
-      "name": "回收站",
-      "aliases": ["可恢复删除"],
-      "category": "safety",
-      "summary": "用户可见删除先入回收站，清理由人决定。",
-      "problem": "误删后无法恢复，只能重装或重建。",
-      "value": ["误删可恢复", "清理时机由用户掌握"],
-      "adoptionLevel": "tooling",
-      "triggers": ["误删了要找回", "删的东西去哪了", "恢复删除的文件", "清理回收站"],
-      "signals": ["删除后才发现删错", "清理策略没有人工确认"],
-      "variants": [
-        { "id": "scope", "name": "作用域", "summary": "项目内与全局回收站分开。" },
-        { "id": "prune", "name": "按策略清理", "summary": "按保留数、天数或全量清理。" },
-        { "id": "partial", "name": "部分失败", "summary": "恢复逐项继续，失败项保留并标记。" }
-      ],
-      "related": ["safe-delete", "migration-backup"],
-      "adoption": {
-        "prerequisites": ["有稳定的删除入口"],
-        "steps": [{ "title": "接入回收站", "detail": "用户可见删除改为移动到项目内回收站，另设显式清理命令。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["卸载插件时旧产物进入回收站，可按清单恢复"]
     },
     {
       "id": "migration-backup",
@@ -271,7 +247,7 @@
         { "id": "manifest", "name": "清单", "summary": "记录原路径、备份路径与哈希。" },
         { "id": "restore", "name": "恢复", "summary": "按清单恢复并校验哈希。" }
       ],
-      "related": ["safe-delete", "trash"],
+      "related": ["safe-delete"],
       "adoption": {
         "prerequisites": ["列出迁移会写的文件"],
         "steps": [{ "title": "先备份再写", "detail": "建立备份会话，写入前记录原文件，完成后提供恢复命令。" }],
@@ -369,9 +345,11 @@
       "variants": [
         { "id": "index", "name": "索引", "summary": "通常作为唯一入口，优先只凭索引判断适用条款。" },
         { "id": "history", "name": "历史", "summary": "只追加语义变更，不改旧行。" },
-        { "id": "entry-shell", "name": "入口壳", "summary": "把载体摘要放进 agent 可自动读取的位置。" }
+        { "id": "entry-shell", "name": "入口壳", "summary": "把载体摘要放进 agent 可自动读取的位置。" },
+        { "id": "rule-module", "name": "规则模块", "summary": "把规则拆成可独立读通的模块，按预设组合。" },
+        { "id": "snapshot-anchor", "name": "快照锚点", "summary": "复制型产物首行带更新时间，取所含模块的最大值。" }
       ],
-      "related": ["rule-modules", "task-lifecycle"],
+      "related": ["task-lifecycle"],
       "adoption": {
         "prerequisites": ["有稳定的任务归档流程"],
         "steps": [{ "title": "建载体", "detail": "从归档任务提炼规范，写索引行并归入分册；语义变更写历史。" }],
@@ -379,31 +357,6 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["把「删除先限定范围」提炼为一条稳定规范"]
-    },
-    {
-      "id": "rule-modules",
-      "name": "规则模块与锚点",
-      "aliases": ["全局规则"],
-      "category": "collaboration",
-      "summary": "规则按模块组合，快照首行带更新时间锚点。",
-      "problem": "一份长规则无法按需裁剪，复制后也不知道是否过期。",
-      "value": ["按需组合", "快照可自查"],
-      "adoptionLevel": "generic",
-      "triggers": ["全局规则太长", "按需组合规则", "规则模块互相引用", "精简规则快照"],
-      "signals": ["用户只想要部分规则", "复制后不知道有没有更新"],
-      "variants": [
-        { "id": "preset", "name": "预设", "summary": "极简 / 推荐 / 全量等模块组合。" },
-        { "id": "anchor", "name": "锚点", "summary": "首行记录更新时间，取所含模块最大值。" },
-        { "id": "pointer", "name": "指针", "summary": "模块数量与清单指向单一数据文件。" }
-      ],
-      "related": ["conventions-carrier", "single-source"],
-      "adoption": {
-        "prerequisites": ["规则可拆成独立模块"],
-        "steps": [{ "title": "模块化", "detail": "把规则拆成可独立读通的模块，提供预设与组合方式。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["用预设只复制工作流与可裁剪偏好"]
     },
     {
       "id": "plan-first-authorization",
@@ -509,7 +462,7 @@
       "name": "技能分发",
       "aliases": ["skills 安装"],
       "category": "distribution",
-      "summary": "技能可安装、可校验、可升级，产物归属可追踪。",
+      "summary": "分发的产物要可归属、可校验、可回滚，安装与升级不留残留。",
       "problem": "技能散落在各目录，升级后真假难辨。",
       "value": ["安装与卸载可逆", "版本与内容可校验"],
       "adoptionLevel": "tooling",
@@ -554,31 +507,6 @@
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
       "examples": ["状态命令展示当前目录的生效判定"]
-    },
-    {
-      "id": "usage-telemetry",
-      "name": "使用统计",
-      "aliases": ["技能使用情况"],
-      "category": "distribution",
-      "summary": "本机记录技能调用，默认关闭、可导出与清理。",
-      "problem": "不知道技能是否被使用，优化没有依据。",
-      "value": ["使用有据可查", "数据留在本机"],
-      "adoptionLevel": "tooling",
-      "triggers": ["想知道技能用了几次", "统计不能外传", "打开使用统计", "看触发词"],
-      "signals": ["想淘汰从未使用的技能", "需要证明技能价值"],
-      "variants": [
-        { "id": "local-events", "name": "本机事件", "summary": "只写本机事件文件，不默认上传。" },
-        { "id": "queue", "name": "队列", "summary": "采集失败进队列，后续补报。" },
-        { "id": "hooks", "name": "Hook 采集", "summary": "从 agent hook 摄取调用事件。" }
-      ],
-      "related": ["config-layers", "privacy-redaction"],
-      "adoption": {
-        "prerequisites": ["明确隐私边界"],
-        "steps": [{ "title": "默认关闭", "detail": "先实现本机存储与导出，再决定是否接 hook 与上传。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "medium", "reversible": true },
-      "examples": ["按会话统计技能调用次数"]
     },
     {
       "id": "config-layers",
@@ -704,31 +632,6 @@
       },
       "cost": { "effort": "low", "risk": "medium", "reversible": false },
       "examples": ["THIRD-PARTY-NOTICES.md 记录上游 MIT 与改编范围"]
-    },
-    {
-      "id": "capability-bundles",
-      "name": "能力包与预设",
-      "aliases": ["概念包", "预设"],
-      "category": "distribution",
-      "summary": "把一组概念或能力打包成可一次引入的预设，并保留回滚路径。",
-      "problem": "一个个概念单独引入成本高，用户不知道从哪开始。",
-      "value": ["按场景一次引入", "可回滚"],
-      "adoptionLevel": "generic",
-      "triggers": ["能力太多不知道选哪个", "按场景打包能力", "组合一套基线", "推荐一组做法"],
-      "signals": ["用户想要一整套能力", "逐个安装太零散"],
-      "variants": [
-        { "id": "bundle", "name": "概念包", "summary": "按场景组合多个概念。" },
-        { "id": "preset", "name": "预设", "summary": "规则或配置的预置组合。" },
-        { "id": "adoption-plan", "name": "采纳计划", "summary": "分阶段引入并给出验证与回滚。" }
-      ],
-      "related": ["quality-gate", "skill-distribution"],
-      "adoption": {
-        "prerequisites": ["已有可复用的概念清单"],
-        "steps": [{ "title": "组合成包", "detail": "按场景选概念，写清依赖、验证与回滚，再提供一键引入入口。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["AI 协作基线包包含任务流、方案先行与规范载体"]
     },
     {
       "id": "project-root",
@@ -882,7 +785,7 @@
     { "id": "ai-collaboration", "name": "AI 协作基线", "summary": "方案先行、任务生命周期与规范载体。", "concepts": ["plan-first-authorization", "task-lifecycle", "conventions-carrier"] },
     { "id": "delivery-gate", "name": "交付门禁", "summary": "统一门禁、多方一致、覆盖率与文档质量。", "concepts": ["quality-gate", "three-way-consistency", "coverage-tiers", "docs-quality"] },
     { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查与多方一致。", "concepts": ["docs-quality", "three-way-consistency"] },
-    { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "trash", "migration-backup", "privacy-redaction", "path-boundary"] },
+    { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },
     { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] },
     { "id": "iteration-governance", "name": "迭代治理", "summary": "提交历史、文档排序、多版本验证与多面一致。", "concepts": ["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"] }
   ]

@@ -358,7 +358,8 @@ if (diffBase) {
 // 2026-11-27：长任务默认口径细化（output）后上调至 200；preferences 收敛为纯个性化偏好，维持 300
 // output 上调到 230：播报口径按执行类 / 只读 / 长任务分层，比单句多两条约束
 // workflow 上调到 840：补四项披露、跨会话「继续」与会话级授权，均属判定性限定词
-const RULE_BUDGETS = { "workflow.md": 840, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 230, "commit.md": 1040 }
+// workflow 于 20261128 增加「能力借鉴 / 选型」薄纪律，额度 840 → 900；其余模块不变
+const RULE_BUDGETS = { "workflow.md": 900, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 230, "commit.md": 1040 }
 for (const [file, budget] of Object.entries(RULE_BUDGETS)) {
   const rel = `templates/rules/${file}`
   // 假现场 / 裁剪仓库可能没有规则模块：缺失即跳过，不把 ENOENT 当违规抛出
@@ -602,8 +603,35 @@ if (existsSync(join(root, GATE_FILE))) {
   if (/反问后[^\n]*视为确认/.test(gateText)) errors.push(`${GATE_FILE} 仍含「反问后视为确认」的旧判定`)
 }
 
+// 概念数量硬编码（C-65）：概念清单以目录为单源，文档不写「N 个概念」；历史 changelog 豁免
+function listDocsMarkdown(dir, out = []) {
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`
+    if (entry.isDirectory()) {
+      if (entry.name === "changelog") continue
+      listDocsMarkdown(rel, out)
+    } else if (entry.name.endsWith(".md")) {
+      out.push(rel)
+    }
+  }
+  return out
+}
+// 「数字 + 个 … 概念」均属可漂移事实；排除「概念包」这类正当分组表述
+const CONCEPT_COUNT_RE = /([0-9]+)\s*个[^\n。]{0,8}概念(?!包)/
+const conceptCountFiles = [
+  ...(existsSync(join(root, "docs")) ? listDocsMarkdown("docs") : []),
+  ...(existsSync(join(root, "README.md")) ? ["README.md"] : []),
+]
+for (const file of conceptCountFiles) {
+  const matched = CONCEPT_COUNT_RE.exec(read(file))
+  if (matched) {
+    errors.push(`${file} 硬编码概念数量「${matched[0]}」：不写数量，概念清单以 concepts/catalog.json 为单源`)
+  }
+}
+
 // 修复提示：按报错类别指向真源文件或同步命令，避免只报事实
 function fixHint(error) {
+  if (/硬编码概念数量/.test(error)) return "删去文案里的数量，概念清单改由 toolkit concept list 查询"
   if (/开工闸门关键短语|反问后.*视为确认/.test(error)) {
     return "按默认拒绝 + 闸门确认模型改写 skills/fxri-plan-task/references/gate-auth.md"
   }
