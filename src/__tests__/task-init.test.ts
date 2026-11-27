@@ -1,9 +1,10 @@
-// init 命令单测：骨架生成、重复执行幂等、.gitignore 追加与跳过、技能入口层、全局技能安装态
+﻿// init 命令单测：骨架生成、重复执行幂等、.gitignore 追加与跳过、技能入口层、全局技能安装态
 import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest"
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { execSync } from "node:child_process"
 import { initWorkspace } from "../tasks/init"
+import { resolveTasksPath } from "../tasks/paths"
 import { isIgnoredByRules } from "../git-ignore"
 import { todayCompact } from "../date"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
@@ -929,4 +930,25 @@ describe("initWorkspace 发布型包误打包提醒", () => {
 // 清理全部临时目录
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+
+describe("任务目录基准", () => {
+  it("CLI 相对路径以项目根为基准解析", () => {
+    const root = tempDir("fxts-tk-taskspath-")
+    const sub = join(root, "packages", "app")
+    mkdirSync(sub, { recursive: true })
+    writeFileSync(join(root, ".toolkitrc.json"), "{}\n", "utf8")
+    track({ cwd: root })
+    // 子目录执行时仍回到项目根解析，避免同一项目另起一套任务区
+    expect(resolveTasksPath("work", sub)).toBe(join(root, "work"))
+  })
+
+  it("绝对路径原样使用", () => {
+    const root = tempDir("fxts-tk-taskspath-abs-")
+    const sub = join(root, "packages", "app")
+    const abs = join(root, "elsewhere", "tasks")
+    mkdirSync(sub, { recursive: true })
+    track({ cwd: root })
+    expect(resolveTasksPath(abs, sub)).toBe(abs)
+  })
 })

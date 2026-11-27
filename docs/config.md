@@ -76,7 +76,7 @@
 - 带 UTF-8 BOM 的配置文件可正常解析（Windows 下 PowerShell 写出场景）
 - 未找到：全部使用默认值
 - 不设强制 schema/版本字段：未知字段忽略，配置项变更随主版本记录于 CHANGELOG，读取向后兼容
-- **`task.dir` 相对路径的解析基准为 `process.cwd()`**（非配置文件所在目录），monorepo 子目录运行时须留意
+- **`task.dir` 相对路径的解析基准为项目根**（git 工作树 / 项目标志目录），monorepo 子目录执行与仓库根一致
 
 ## 本地配置文件为何默认被 git 忽略
 

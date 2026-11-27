@@ -9,6 +9,7 @@ import { findEntryShells, ignoredShellAlert, isCurrentEntryVersion, mismatchedSh
 import { resolveCarrierRoot } from "../conventions/status"
 import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
 import { gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, probeRepo, trackedSet } from "../git-ignore"
+import { resolveProject } from "../scope/project-root"
 import { IGNORE_GROUPS } from "./init"
 import { displayRel } from "./paths"
 import type { CheckIssue } from "./validate"
@@ -47,20 +48,22 @@ function localConfigIssues(cwd: string): CheckIssue[] {
 // 判定以 git 为准（含 .git/info/exclude 与上层 .gitignore）；已跟踪文件 check-ignore 不返回，须先用 trackedSet 剔除
 const NOT_PROBED_HERE = new Set([".toolkitrc.local.json", ".archive.lock"])
 function runtimeIgnoreIssues(cwd: string): CheckIssue[] {
+  // 产物与忽略行都以项目根为基准：子目录执行时才能看到落在根上的运行时文件（与 init 落点同源）
+  const root = resolveProject(cwd).root
   // 非仓库 / 仓库外与本地配置体检同口径不发告警；git 不可用时的诊断也由它承担，避免同一故障报两条
-  if (probeRepo(cwd).kind !== "repo") return []
-  const ignoreFile = join(cwd, ".gitignore")
+  if (probeRepo(root).kind !== "repo") return []
+  const ignoreFile = join(root, ".gitignore")
   const rules = existsSync(ignoreFile) ? readTextFile(ignoreFile).split(/\r?\n/) : []
   const groups = IGNORE_GROUPS.filter((group) => !group.targets.every((target) => NOT_PROBED_HERE.has(target)))
-    .map((group) => ({ group, existing: group.targets.filter((target) => runtimeArtifactExists(cwd, group.line, target)) }))
+    .map((group) => ({ group, existing: group.targets.filter((target) => runtimeArtifactExists(root, group.line, target)) }))
     .filter((item) => item.existing.length > 0)
     // 用户显式否定（最后命中的规则以 ! 开头）视为明确选择、不告警：git 在父目录被忽略时不认否定，
     // 若按 git 结果判定会反复提示一条用户已经表过态的规则，故此处按规则语义让位
     .filter((item) => !item.existing.every((target) => (lastIgnoreRule(rules, target) ?? "").trimStart().startsWith("!")))
   if (groups.length === 0) return []
   const targets = groups.flatMap((item) => item.existing)
-  const tracked = trackedSet(cwd, targets)
-  const ignored = gitIgnoredSet(cwd, targets.filter((target) => !tracked.has(target)))
+  const tracked = trackedSet(root, targets)
+  const ignored = gitIgnoredSet(root, targets.filter((target) => !tracked.has(target)))
   const covered = (target: string) => tracked.has(target) || ignored.has(target)
   const parts: string[] = []
   const missing = groups.filter((item) => item.existing.some((target) => !covered(target))).map((item) => item.group.line)

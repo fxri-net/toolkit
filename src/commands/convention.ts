@@ -3,7 +3,7 @@ import type { Command } from "commander"
 import { upgradeConventions, type UpgradeReport } from "../conventions/upgrade"
 import { formatConventions, type FormatReport } from "../conventions/compact"
 import { conventionsStatus, resolveCarrierRoot, type ConventionsStatusReport } from "../conventions/status"
-import { resolveTasksDir } from "../config"
+import { resolveTasksPath } from "../tasks/paths"
 import { foldHomeInText } from "../config-status"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { printJson } from "./shared"
@@ -110,7 +110,7 @@ export function registerConventionsCommands(program: Command): void {
     .action((options: { dir?: string; dryRun?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
-        const report = upgradeConventions(resolveTasksDir(options.dir), { dryRun: options.dryRun })
+        const report = upgradeConventions(resolveTasksPath(options.dir), { dryRun: options.dryRun })
         if (options.format === "json") printJson(jsonEnvelope({ command: "convention upgrade", data: { dryRun: Boolean(options.dryRun), ...report } }))
         else printUpgradeReport(report, Boolean(options.dryRun))
       } catch (e) {
@@ -129,7 +129,7 @@ export function registerConventionsCommands(program: Command): void {
     .action((options: { dir?: string; dryRun?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
-        const report = formatConventions(resolveTasksDir(options.dir), { dryRun: options.dryRun })
+        const report = formatConventions(resolveTasksPath(options.dir), { dryRun: options.dryRun })
         if (options.format === "json") printJson(jsonEnvelope({ command: "convention format", data: report }))
         else printConventionsFormat(report, Boolean(options.dryRun))
       } catch (e) {
@@ -148,7 +148,7 @@ export function registerConventionsCommands(program: Command): void {
     .action((options: { dir?: string; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
-        const tasksDir = resolveTasksDir(options.dir)
+        const tasksDir = resolveTasksPath(options.dir)
         const report = conventionsStatus(tasksDir, resolveCarrierRoot(tasksDir))
         if (options.format === "json") {
           printJson(jsonEnvelope({ command: "convention status", data: report, issues: report.items.map((item) => ({ level: item.level, scope: item.scope, message: item.message })) }))

@@ -20,6 +20,8 @@ import { ALL_STATUSES } from "../tasks/types"
 import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
 import { resolveEnabled } from "../switch"
 import { resolveTasksDir, getConfigSection } from "../config"
+import { resolveTasksPath } from "../tasks/paths"
+import { resolveProject } from "../scope/project-root"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { getCheckWarnings, printJson, resolveLanguages, splitMulti } from "./shared"
@@ -139,7 +141,7 @@ export function registerTasksCommands(program: Command): void {
 
   // 解析任务上下文：严格模式下目录缺失即报错，返回 null 由调用方退出
   function resolveTasksContext(options: TasksCommonOptions): { redact: boolean; warn: boolean; dir: string } | null {
-    const dir = resolveTasksDir(options.dir)
+    const dir = resolveTasksPath(options.dir)
     if (options.strict && !existsSync(dir)) {
       console.error(`⚠️ 任务目录不存在：${dir}`)
       process.exitCode = 1
@@ -403,7 +405,8 @@ export function registerTasksCommands(program: Command): void {
     .action((options: { dir?: string; hooks?: boolean; dryRun?: boolean }) => {
       try {
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
-        const report = initWorkspace(resolveTasksDir(options.dir), process.cwd(), { hooks: options.hooks, dryRun: options.dryRun })
+        // 任务区相对路径以项目根为基准；落地位置（.gitignore / AGENTS.md / 入口壳）同样以项目根为准
+        const report = initWorkspace(resolveTasksDir(options.dir), resolveProject(process.cwd()).root, { hooks: options.hooks, dryRun: options.dryRun })
         printInitReport(report, Boolean(options.dryRun))
       } catch (e) {
         console.error(`⚠️ 初始化失败：${(e as Error).message}`)
@@ -440,7 +443,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--dry-run", "只预览文件路径，不写盘")
     .option("--yes", "非交互确认写入")
     .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; dryRun?: boolean; yes?: boolean }) => {
-      const dir = resolveTasksDir(options.dir)
+      const dir = resolveTasksPath(options.dir)
       let title = options.title?.trim()
       let owner = options.owner?.trim()
       let scope = options.scope?.trim()
@@ -508,7 +511,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
     .action((key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; dryRun?: boolean; yes?: boolean }) => {
-      const dir = resolveTasksDir(options.dir)
+      const dir = resolveTasksPath(options.dir)
       // 非交互环境才要求 --yes：TTY 下直接按显式参数写入
       if (!options.dryRun && !options.yes && !isInteractive()) {
         console.error("⚠️ 非交互环境写入任务档须显式加 --yes")

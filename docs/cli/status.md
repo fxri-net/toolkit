@@ -24,6 +24,9 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 | 升级 | `upgrade --check` 同一检测实现 | 仅当检测到旧形态（含本机数据旧版本写法）时出现；只提示、不自动修复，不产生 `issues` |
 | 版本与弃用 | 包版本 + 命令注册表 | 已登记迁移目标的命令；`data.runtimeHits` 当前恒为空数组，旧命令命中记录由后续版本接线 |
 
+输出首部固定两行：`起点`（调用目录）与`项目根`（解析结果，附判定依据：git 工作树 / 项目配置 / 项目标志目录 / 当前目录）。
+JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`。
+
 `status` 只调用各域既有检查函数，不重写规则；与 `pnpm verify` 的分工：
 
 - `status` 面向「我现在该修什么」：按域给出现场与待处理项

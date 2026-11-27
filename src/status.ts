@@ -1,9 +1,10 @@
 // 整体状态聚合：只读调用各域既有检查函数，输出统一现场快照，不重写任何规则
 // 与 verify 的分工：status 面向「我现在该修什么」，verify 面向「能否交付」
 import { existsSync } from "node:fs"
-import { isAbsolute, join, resolve } from "node:path"
+import { join, resolve } from "node:path"
 import { commandMigrationRows, takeDeprecationHits, type CommandMigrationRow, type DeprecationHit } from "./command-registry"
 import { resolveTasksDir } from "./config"
+import { resolveTasksPath } from "./tasks/paths"
 import { configStatus } from "./config-status"
 import { inspectRuleSync } from "./rules/sync"
 import { resolveDocsCheckConfig } from "./docs/config"
@@ -12,6 +13,7 @@ import { checkDocsNav } from "./docs/nav"
 import { skillsStatus } from "./skills/status"
 import { legacyShapeHints } from "./skills/matrix"
 import { scanPrivacy } from "./privacy/scan"
+import { resolveProject, type ProjectInfo } from "./scope/project-root"
 import { listTaskFiles } from "./tasks/scan"
 import { validateTasks } from "./tasks/validate"
 import { countAutoResidue, detectUpgradeItems } from "./upgrade/detect"
@@ -42,6 +44,8 @@ export interface StatusReport {
   cwd: string
   // 任务区目录配置值：未初始化时用于指引
   tasksDir: string
+  // 项目根解析结果：命令落点与体检的统一基准，source 说明判定依据
+  project: ProjectInfo
   initialized: boolean
   sections: StatusSection[]
   deprecated: CommandMigrationRow[]
@@ -88,10 +92,9 @@ function guard(id: StatusSection["id"], label: string, run: () => DomainResult):
 }
 
 // 任务区：与 tasks check 共用同一校验实现，问题带上文件与行号便于跳转
-function tasksDomain(cwd: string, tasksDir: string): DomainResult {
-  const abs = isAbsolute(tasksDir) ? tasksDir : join(cwd, tasksDir)
-  const result = validateTasks(abs, cwd)
-  const total = listTaskFiles(join(abs, "active")).length
+function tasksDomain(cwd: string, absTasks: string): DomainResult {
+  const result = validateTasks(absTasks, cwd)
+  const total = listTaskFiles(join(absTasks, "active")).length
   const issues: StatusIssue[] = result.issues.map((issue) => ({
     level: issue.level,
     scope: "任务区",
@@ -225,10 +228,12 @@ function summarize(errorCount: number, warnCount: number): string {
 // 聚合入口：按 cwd 现算各域现场，不在模块级缓存
 export function collectStatus(version: string, cwd: string = process.cwd()): StatusReport {
   const tasksDir = resolveTasksDir()
+  const project = resolveProject(cwd)
   const deprecated = commandMigrationRows()
   const runtimeHits = takeDeprecationHits()
-  const base = { summary: "", version, cwd, tasksDir, deprecated, runtimeHits }
-  const absTasks = isAbsolute(tasksDir) ? tasksDir : join(cwd, tasksDir)
+  const base = { summary: "", version, cwd, tasksDir, project, deprecated, runtimeHits }
+  // 任务区相对路径以项目根为基准（与各 task 子命令同源）
+  const absTasks = resolveTasksPath(undefined, cwd)
 
   // 未初始化现场：只给引导，不逐域报错
   if (!existsSync(absTasks)) {
@@ -236,7 +241,7 @@ export function collectStatus(version: string, cwd: string = process.cwd()): Sta
   }
 
   const results = [
-    guard("tasks", "任务区", () => tasksDomain(cwd, tasksDir)),
+    guard("tasks", "任务区", () => tasksDomain(cwd, absTasks)),
     guard("skills", "技能现场", () => skillsDomain()),
     guard("config", "配置层", () => configDomain(cwd)),
     guard("docs", "文档站", () => docsDomain(cwd)),

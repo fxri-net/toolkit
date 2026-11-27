@@ -1,9 +1,10 @@
 // 作用域配置加载：三层就近覆盖、来源文件与非法值告警
 import { mkdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { execSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { findProjectRoot, resolveScope, resetScopeCache } from "../scope"
+import { findProjectRoot, resolveProject, resolveScope, resetScopeCache } from "../scope"
 import { tempDir } from "./helpers"
 
 let home = ""
@@ -225,12 +226,12 @@ describe("findProjectRoot", () => {
     expect(findProjectRoot(sub)).toBe(repo)
   })
 
-  it("git 根优先于项目标志", () => {
+  it("git 根优先于项目标志", { timeout: 15000 }, () => {
     const parent = join(home, "work")
     const repo = join(parent, "repo")
     const sub = join(repo, "src")
     mkdirSync(sub, { recursive: true })
-    mkdirSync(join(parent, ".git"), { recursive: true })
+    execSync("git init -q", { cwd: parent })
     writeFileSync(join(repo, ".toolkitrc.json"), "{}")
     expect(findProjectRoot(sub)).toBe(parent)
   })
@@ -238,5 +239,53 @@ describe("findProjectRoot", () => {
   it("盘根无项目标志时回落起点", () => {
     const root = resolve("/")
     expect(findProjectRoot(root)).toBe(root)
+  })
+})
+
+describe("resolveProject", () => {
+  it("git 工作树根优先，来源标记为 git", { timeout: 15000 }, () => {
+    const sub = join(project, "packages", "app", "src")
+    mkdirSync(sub, { recursive: true })
+    execSync("git init -q", { cwd: project })
+
+    const info = resolveProject(sub)
+    expect(info.source).toBe("git")
+    expect(info.gitRoot).toBe(info.root)
+    // 子目录执行也回到工作树根（同盘符下前缀一致即可，避开 macOS 临时目录软链差异）
+    expect(sub.startsWith(info.root)).toBe(true)
+    expect(findProjectRoot(sub)).toBe(info.root)
+  })
+
+  it("项目配置定位根，来源标记为 config", () => {
+    const sub = join(project, "src", "deep")
+    mkdirSync(sub, { recursive: true })
+    writeFileSync(join(project, ".toolkitrc.json"), "{}")
+
+    const info = resolveProject(sub)
+    expect(info.root).toBe(project)
+    expect(info.source).toBe("config")
+    expect(info.gitRoot).toBeNull()
+  })
+
+  it("无任何标志时回落起点，来源标记为 cwd", () => {
+    const bare = join(home, "bare", "a", "b")
+    mkdirSync(bare, { recursive: true })
+
+    const info = resolveProject(bare)
+    expect(info.root).toBe(bare)
+    expect(info.source).toBe("cwd")
+  })
+
+  it("worktree 的 .git 文件形态同样识别为仓库", { timeout: 20000 }, () => {
+    const repo = join(home, "wt-repo")
+    const wt = join(home, "wt-linked")
+    mkdirSync(repo, { recursive: true })
+    execSync("git init -q", { cwd: repo })
+    execSync("git -c user.email=a@b -c user.name=a commit -q --allow-empty -m init", { cwd: repo })
+    execSync(`git worktree add -q "${wt}" -b wt-branch`, { cwd: repo })
+
+    const info = resolveProject(wt)
+    expect(info.source).toBe("git")
+    expect(info.root).toBe(resolve(wt))
   })
 })

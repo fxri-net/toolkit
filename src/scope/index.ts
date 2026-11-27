@@ -2,7 +2,17 @@
 export * from "./types"
 export { globToRegExp, matchGlob } from "./glob"
 export { compilePattern, matchPathPattern, matchPattern, REGEX_PREFIX, type CompiledPattern, type PatternKind } from "./pattern"
-export { expandHome, findGitRoot, findProjectRoot, normalizeRemote, readGitRemote, resolveComparablePath } from "./paths"
+export {
+  expandHome,
+  findGitRoot,
+  findProjectRoot,
+  normalizeRemote,
+  readGitRemote,
+  resolveComparablePath,
+  resolveProject,
+  type ProjectInfo,
+  type ProjectSource,
+} from "./paths"
 export { decideScope } from "./decide"
 export {
   compilePolicies,

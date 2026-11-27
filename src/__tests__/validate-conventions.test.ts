@@ -517,6 +517,19 @@ describe("运行时产物忽略告警", () => {
     rmSync(repo, { recursive: true, force: true })
   })
 
+  it("子目录调用时按项目根体检运行时产物", { timeout: 15000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-runtime-sub-")
+    const sub = join(repo, "packages", "app")
+    mkdirSync(sub, { recursive: true })
+    mkdirSync(join(repo, ".toolkit", "trash"), { recursive: true })
+    writeFileSync(join(repo, ".toolkit", "trash", "manifest.json"), "{}\n", "utf8")
+
+    const warns = warnTexts(join(repo, ".tasks"), sub).filter((m) => m.includes("运行时产物忽略不完整"))
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain(".toolkit/trash/")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
   it("非 git 仓库时不告警", () => {
     const repo = makeTmp("fxts-tk-conv-runtime-nogit-")
     mkdirSync(join(repo, ".tasks", "active"), { recursive: true })

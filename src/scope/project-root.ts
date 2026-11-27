@@ -1,0 +1,75 @@
+// 项目根解析真源：全仓唯一的「这是哪个项目」判定，落点、状态与体检都从这里派生
+// 判定链：git 工作树根 → 向上最近的项目标志目录（止于 home）→ 起点目录
+// git 结论以 rev-parse 为准：worktree 的 `.git` 文件、GIT_DIR、bare 仓库等 existsSync 判不出的形态都能覆盖
+import { existsSync } from "node:fs"
+import { homedir } from "node:os"
+import { dirname, join, resolve } from "node:path"
+import { CONFIG_LOCAL_FILE, CONFIG_PROJECT_FILE, getHomeDir } from "../config"
+import { PROJECT_SKILL_DIRS } from "../conventions/entry"
+import { canonicalPath, normalizePathForCompare, probeRepo } from "../git-ignore"
+import { PROJECT_STATE_DIR, PROJECT_STATE_FILE } from "../skills/types"
+
+// 项目标志：与语言、任务区位置无关。`.tasks` 是任务区路径（可配置到项目外），`package.json` 只证明 Node 项目，二者都不参与项目身份
+const PROJECT_MARKERS = [
+  ".git",
+  CONFIG_PROJECT_FILE,
+  CONFIG_LOCAL_FILE,
+  `${PROJECT_STATE_DIR}/${PROJECT_STATE_FILE}`,
+  ...PROJECT_SKILL_DIRS,
+]
+
+// 判定某目录是否具备项目标志：供项目根定位与写入可用性检查共用同一口径
+export function isProjectRoot(dir: string): boolean {
+  return PROJECT_MARKERS.some((marker) => existsSync(join(dir, marker)))
+}
+
+// 用户主目录判定：同时比较注入 home 与真实 home，两侧均取磁盘真实形态后归一（Windows 短名 / 软链不误判）
+// 项目面写入与项目面安装不得以 home 为根，避免把全局层文件或全局 canonical 目录当成项目产物
+export function isHomeDirectory(input: string): boolean {
+  const target = normalizePathForCompare(canonicalPath(resolve(input)))
+  return [getHomeDir(), homedir()].some((home) => target === normalizePathForCompare(canonicalPath(home)))
+}
+
+// 项目根来源：git 工作树 / 项目配置 / 项目标志目录 / 起点目录（无任何标志）
+export type ProjectSource = "git" | "config" | "marker" | "cwd"
+
+// 解析结果：root 为派生全部落点的基准，source 供状态输出与排查，gitRoot 仅在命中仓库时给出
+export interface ProjectInfo {
+  root: string
+  source: ProjectSource
+  gitRoot: string | null
+}
+
+// git 工作树根：交由 git 自己判定，避免按 `.git` 存在性猜测
+export function findGitRoot(start = process.cwd()): string | null {
+  const repo = probeRepo(resolve(start))
+  return repo.kind === "repo" ? resolve(repo.root) : null
+}
+
+// 项目根解析：所有命令的落点、状态与体检共用本函数，禁止各自再猜一次
+export function resolveProject(start = process.cwd()): ProjectInfo {
+  const origin = resolve(start)
+  const repo = probeRepo(origin)
+  if (repo.kind === "repo") {
+    const root = resolve(repo.root)
+    return { root, source: "git", gitRoot: root }
+  }
+  let current = origin
+  for (;;) {
+    if (isHomeDirectory(current)) break
+    if (isProjectRoot(current)) {
+      const source: ProjectSource =
+        existsSync(join(current, CONFIG_PROJECT_FILE)) || existsSync(join(current, CONFIG_LOCAL_FILE)) ? "config" : "marker"
+      return { root: current, source, gitRoot: null }
+    }
+    const parent = dirname(current)
+    if (parent === current) break
+    current = parent
+  }
+  return { root: origin, source: "cwd", gitRoot: null }
+}
+
+// 项目根快捷入口：与 resolveProject 同源，保留既有调用方签名
+export function findProjectRoot(start = process.cwd()): string {
+  return resolveProject(start).root
+}

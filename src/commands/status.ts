@@ -32,15 +32,30 @@ function conclusion(report: StatusReport): string {
   return "结论：整体健康，未发现问题"
 }
 
+// 解析依据的中文名：与 project-root 的 source 取值一一对应
+const SOURCE_LABELS: Record<StatusReport["project"]["source"], string> = {
+  git: "git 工作树",
+  config: "项目配置",
+  marker: "项目标志目录",
+  cwd: "当前目录",
+}
+
+// 项目根行：所有命令落点与体检的基准，agent 依此判断自己在哪个项目内
+function projectLine(report: StatusReport): string {
+  return `项目根：${foldHome(report.project.root)}（依据：${SOURCE_LABELS[report.project.source]}）`
+}
+
 // 文本报告：一句话结论 + 逐区块摘要 + 待处理项；路径折叠 home 前缀避免泄露本机目录结构
 function printStatusText(report: StatusReport): void {
   if (!report.initialized) {
     console.log(`当前目录未初始化：未找到任务区 ${report.tasksDir}`)
+    console.log(projectLine(report))
     console.log(line.hint("下一步：运行 toolkit task init 创建任务区、规范载体与技能入口层"))
     return
   }
   console.log(`toolkit status ${report.version}`)
   console.log(`起点：${foldHome(report.cwd)}`)
+  console.log(projectLine(report))
   console.log("")
   report.sections.forEach((section) => {
     console.log(`${sectionMark(section)} ${section.label}：${section.summary}`)
@@ -71,6 +86,7 @@ export function runStatus(options: StatusOptions, version: string): void {
           initialized: report.initialized,
           cwd: report.cwd,
           tasksDir: report.tasksDir,
+          project: report.project,
           sections: report.sections,
           deprecated: report.deprecated,
           runtimeHits: report.runtimeHits,

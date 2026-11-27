@@ -1,8 +1,9 @@
 // 规范载体只读体检：形态 / 索引 / 入口层三块，只报问题不修（不给 --fix），体检本身异常不阻断、退出码恒 0（非法 --format 由 CLI 层按参数错误处理）
 // 判据全部走 format.ts / entry.ts 的既有实现在，不在本模块另写一份结构解析
-import { basename, dirname, join, relative, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { existsSync } from "node:fs"
 import { readTextFile } from "../read-text"
+import { resolveProject } from "../scope/project-root"
 import { filledTableLines, listMarkdownFiles } from "./compact"
 import {
   CONVENTIONS_DIR,
@@ -320,10 +321,12 @@ function checkEntryLayer(cwd: string, items: ConventionsStatusItem[]): EntryShel
   return states
 }
 
-// 体检扫描根：按任务目录推导所属仓库根，供入口壳查找与代码内 C-<n> 标注统计使用
-// 顺序：任务目录的父目录 → 任务目录自身（任务区即仓库根）；两处都无 package.json / .git 时回落到 cwd
+// 体检扫描根：按任务目录推导所属项目根，供入口壳查找与代码内 C-<n> 标注统计使用
+// 优先走项目根解析（git 工作树 / 项目标志）；任务区独立存放在无标志目录时，沿用「任务目录的父目录 → 任务目录自身」的旧口径
 export function resolveCarrierRoot(tasksDir: string, fallback = process.cwd()): string {
-  const abs = resolve(tasksDir)
+  const abs = isAbsolute(tasksDir) ? tasksDir : resolve(fallback, tasksDir)
+  const info = resolveProject(abs)
+  if (info.source !== "cwd") return info.root
   for (const candidate of [dirname(abs), abs]) {
     if (existsSync(join(candidate, "package.json")) || existsSync(join(candidate, ".git"))) return candidate
   }

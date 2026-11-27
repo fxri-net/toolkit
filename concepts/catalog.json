@@ -697,6 +697,29 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["AI 协作基线包包含任务流、方案先行与规范载体"]
+    },
+    {
+      "id": "project-root",
+      "name": "项目根解析",
+      "aliases": ["workspace root", "项目边界"],
+      "category": "engineering",
+      "summary": "多目录并行开发时，用一条可解释的判定链确定「这是哪个项目」，产物、状态与体检都从该根派生。",
+      "problem": "各命令各自按当前目录或自己的猜测定位项目，产物与忽略规则落在不同目录，状态被拆成多套。",
+      "value": ["多目录与 monorepo 下结论一致", "落点可解释、可覆盖、可排查"],
+      "adoptionLevel": "tooling",
+      "signals": ["同一工程在不同子目录执行得到不同产物位置", "运行时产物未被忽略规则覆盖"],
+      "variants": [
+        { "id": "marker-upward", "name": "标志向上查找", "summary": "以仓库或工具标志为边界，向最近祖先定位项目根。" },
+        { "id": "workspace-multi-repo", "name": "多仓工作区", "summary": "父目录无仓库、子目录各有仓库时，显式选择或逐个仓库执行。" }
+      ],
+      "related": ["single-source", "config-layers"],
+      "adoption": {
+        "prerequisites": ["明确项目边界标志（仓库 / 配置文件 / 产物目录）"],
+        "steps": [{ "title": "统一解析", "detail": "把落点、状态与体检全部改为从解析结果派生，并在状态输出中打印判定依据。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "medium", "reversible": true },
+      "examples": ["在 monorepo 子目录执行命令，产物仍落在仓库根并被同一份忽略规则覆盖"]
     }
   ],
   "bundles": [

@@ -87,7 +87,8 @@ afterEach(() => {
 
 describe("collectStatus 三现场", () => {
   it("健康现场：五个区块齐备、无问题、结论为整体健康", () => {
-    const report = collectStatus("1.2.3", makeDir(true))
+    const dir = makeDir(true)
+    const report = collectStatus("1.2.3", dir)
     expect(report.initialized).toBe(true)
     expect(report.ok).toBe(true)
     expect(report.summary).toBe("整体健康")
@@ -95,6 +96,9 @@ describe("collectStatus 三现场", () => {
     expect(report.issues).toEqual([])
     expect(report.errorCount).toBe(0)
     expect(report.warnCount).toBe(0)
+    // 项目根解析结果随报告输出：本现场无标志时即调用目录
+    expect(report.project.root).toBe(dir)
+    expect(report.project.source).toBe("cwd")
     // 版本与弃用项取自注册表静态登记
     expect(report.deprecated.length).toBeGreaterThan(0)
     expect(report.runtimeHits).toEqual([])
