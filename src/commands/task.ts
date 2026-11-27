@@ -407,14 +407,19 @@ export function registerTasksCommands(program: Command): void {
   }
 
   // 批量 init：逐仓库初始化，单个失败不中断并汇总（产物各自落在子仓库内）
-  function runWorkspaceInit(options: { dir?: string; hooks?: boolean; dryRun?: boolean }): void {
+  function runWorkspaceInit(options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; dryRun?: boolean }): void {
     const repos = workspaceReposOrExit()
     if (repos === null) return
     let failed = 0
     for (const repo of repos) {
       console.log(line.hint(`▶ ${repo}`))
       try {
-        printInitReport(initWorkspace(resolveTasksDir(options.dir), repo, { hooks: options.hooks, dryRun: options.dryRun }), Boolean(options.dryRun))
+        const report = initWorkspace(resolveTasksDir(options.dir), repo, {
+          hooks: options.hooks,
+          dryRun: options.dryRun,
+          agentsPointer: options.agentsPointer,
+        })
+        printInitReport(report, Boolean(options.dryRun))
       } catch (e) {
         failed += 1
         console.error(`⚠️ 初始化失败：${(e as Error).message}`)
@@ -448,9 +453,10 @@ export function registerTasksCommands(program: Command): void {
     .description("初始化项目任务区（生成 .tasks/ 骨架、规范载体与技能入口壳，补齐 .gitignore 片段与 prepare 刷新钩子）")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @xfri/toolkit）")
+    .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
     .option("--workspace", "在工作区批量执行：遍历一级子仓库各自初始化（仅在父目录无仓库、子目录各有仓库时可用）")
     .option("--dry-run", "只输出动作清单，不写盘")
-    .action((options: { dir?: string; hooks?: boolean; workspace?: boolean; dryRun?: boolean }) => {
+    .action((options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
       if (options.workspace) {
         runWorkspaceInit(options)
         return
@@ -459,7 +465,11 @@ export function registerTasksCommands(program: Command): void {
         assertWritableProject()
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
         // 任务区相对路径以项目根为基准；落地位置（.gitignore / AGENTS.md / 入口壳）同样以项目根为准
-        const report = initWorkspace(resolveTasksDir(options.dir), resolveProject(process.cwd()).root, { hooks: options.hooks, dryRun: options.dryRun })
+        const report = initWorkspace(resolveTasksDir(options.dir), resolveProject(process.cwd()).root, {
+          hooks: options.hooks,
+          dryRun: options.dryRun,
+          agentsPointer: options.agentsPointer,
+        })
         printInitReport(report, Boolean(options.dryRun))
       } catch (e) {
         console.error(`⚠️ 初始化失败：${(e as Error).message}`)

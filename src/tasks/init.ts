@@ -116,9 +116,11 @@ function posix(p: string): string {
 }
 
 // init 选项：hooks 控制是否写入 package.json 的 prepare 刷新钩子（对应 CLI --no-hooks）；dryRun 只输出动作清单
+// agentsPointer 控制是否往已存在的 AGENTS.md 追加规范入口指针块（对应 CLI --agents-pointer），默认关闭：AGENTS.md 属团队治理文件，不由工具默认改写
 export interface InitOptions {
   hooks?: boolean
   dryRun?: boolean
+  agentsPointer?: boolean
 }
 
 // 初始化项目任务区：任务区骨架 → 规范载体 → .gitignore 片段 → .prettierignore 托管 → 技能入口层 → prepare 刷新钩子
@@ -144,7 +146,7 @@ export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: Init
     ...scaffoldConventions(cwd, root, dir, dryRun),
     ...appendGitignore(cwd, dryRun),
     ...appendPrettierignore(cwd, root, dryRun),
-    ...scaffoldEntryLayer(cwd, dryRun),
+    ...scaffoldEntryLayer(cwd, dryRun, options.agentsPointer === true),
     ...migrateConfigSections(cwd, dryRun),
     ...(options.hooks === false
       ? [{ target: "package.json", action: "skipped" as const, detail: "--no-hooks：跳过 prepare 刷新钩子写入" }]
@@ -410,9 +412,9 @@ function findBlockingFile(cwd: string, target: string): string | null {
   return null
 }
 
-// 技能入口层：生成项目级入口壳 + 在已存在的 AGENTS.md 中幂等追加指针块
+// 技能入口层：生成项目级入口壳 + 按开关在已存在的 AGENTS.md 中幂等追加指针块
 // 源仓库靠 fxri-* 技能自举，不生成自己的入口壳（内部判定，不暴露 CLI 参数）
-function scaffoldEntryLayer(cwd: string, dryRun: boolean): InitProduct[] {
+function scaffoldEntryLayer(cwd: string, dryRun: boolean, agentsPointer: boolean): InitProduct[] {
   if (isToolkitSourceRepo(cwd)) {
     return [
       {
@@ -480,12 +482,12 @@ function scaffoldEntryLayer(cwd: string, dryRun: boolean): InitProduct[] {
     products.push(product)
   }
   // 指针块只指入口壳形态、不写死落点；多候选目录并存时每份壳内容逐字等价
-  products.push(...upsertAgentsPointer(cwd, dryRun))
+  products.push(...upsertAgentsPointer(cwd, dryRun, agentsPointer))
   return products
 }
 
-// AGENTS.md 指针块：仅当文件已存在时幂等追加，不存在不新建（不替用户决定是否引入 AGENTS.md）
-function upsertAgentsPointer(cwd: string, dryRun: boolean): InitProduct[] {
+// AGENTS.md 指针块：仅当文件已存在且显式开启时幂等追加；默认不写、不存在不新建（不替用户决定团队治理文件）
+function upsertAgentsPointer(cwd: string, dryRun: boolean, enabled: boolean): InitProduct[] {
   const file = join(cwd, "AGENTS.md")
   if (!existsSync(file)) {
     return [
@@ -500,6 +502,17 @@ function upsertAgentsPointer(cwd: string, dryRun: boolean): InitProduct[] {
   const raw = readTextFile(file)
   if (raw.includes(AGENTS_POINTER_START)) {
     return [{ target: "AGENTS.md", action: "kept", detail: "已含规范入口指针块，保持不动" }]
+  }
+  // 默认不改写团队治理文件：只提示可用显式开关追加，规范触达仍有两层兜底（全局技能 + 项目入口壳）
+  if (!enabled) {
+    return [
+      {
+        target: "AGENTS.md",
+        action: "skipped",
+        detail: "默认不写入指针块；需要时加 --agents-pointer 显式追加",
+        hint: "指针块只是第三层触达：全局技能 fxri-plan-task 与项目入口壳已可覆盖",
+      },
+    ]
   }
   // 保留原换行风格；块前补空行与正文分隔，块尾补换行避免与后续内容粘连
   const eol = raw.includes("\r\n") ? "\r\n" : "\n"

@@ -136,11 +136,11 @@ describe("initWorkspace 规范载体骨架", () => {
 })
 
 describe("initWorkspace 技能入口层", () => {
-  it("生成入口壳（无候选目录时回落 .agents/skills）并在 AGENTS.md 已存在时追加指针块", () => {
+  it("生成入口壳（无候选目录时回落 .agents/skills）并在显式开启时追加指针块", () => {
     const { cwd } = track(runInDir("fxts-tk-init-shell-"))
     writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
 
-    const report = initWorkspace(".tasks", cwd)
+    const report = initWorkspace(".tasks", cwd, { agentsPointer: true })
     const shellFile = join(cwd, FALLBACK_SKILL_DIR, ENTRY_SHELL_NAME, SKILL_ENTRY)
     expect(existsSync(shellFile)).toBe(true)
     const shell = readFileSync(shellFile, "utf8")
@@ -152,6 +152,20 @@ describe("initWorkspace 技能入口层", () => {
     expect(agents).toContain(AGENTS_POINTER_START)
     expect(agents).toContain(AGENTS_POINTER_END)
     expect(report.products.some((p) => p.action === "appended" && p.target === "AGENTS.md")).toBe(true)
+  })
+
+  it("默认不改写 AGENTS.md，指针块只在显式开启时追加", () => {
+    const { cwd } = track(runInDir("fxts-tk-init-agents-default-"))
+    writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
+
+    const report = initWorkspace(".tasks", cwd)
+    expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toBe("# AGENTS\n")
+    const product = report.products.find((p) => p.target === "AGENTS.md")
+    expect(product?.action).toBe("skipped")
+    expect(product?.detail).toContain("--agents-pointer")
+
+    initWorkspace(".tasks", cwd, { agentsPointer: true })
+    expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toContain(AGENTS_POINTER_START)
   })
 
   it("只落到已存在的候选目录，不另造 .agents/", () => {
@@ -194,7 +208,7 @@ describe("initWorkspace 技能入口层", () => {
     for (const rel of skillDirs) mkdirSync(join(cwd, rel), { recursive: true })
     writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
 
-    const report = initWorkspace(".tasks", cwd)
+    const report = initWorkspace(".tasks", cwd, { agentsPointer: true })
     for (const rel of skillDirs) {
       const target = `${rel}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`
       expect(existsSync(join(cwd, target))).toBe(true)
@@ -209,10 +223,10 @@ describe("initWorkspace 技能入口层", () => {
   it("重复执行幂等：入口壳与指针块均保持不动", () => {
     const { cwd } = track(runInDir("fxts-tk-init-shelltwice-"))
     writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
-    initWorkspace(".tasks", cwd)
+    initWorkspace(".tasks", cwd, { agentsPointer: true })
     const agents = readFileSync(join(cwd, "AGENTS.md"), "utf8")
 
-    const second = initWorkspace(".tasks", cwd)
+    const second = initWorkspace(".tasks", cwd, { agentsPointer: true })
     expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toBe(agents)
     expect(second.products.filter((p) => p.action === "created")).toHaveLength(0)
   })
