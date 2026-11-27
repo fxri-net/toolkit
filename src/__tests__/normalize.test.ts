@@ -239,6 +239,38 @@ describe("同一归档文件内的重复任务块", () => {
   })
 })
 
+describe("归档文件格式规范化", () => {
+  it("多余空行可检出并由 --fix 重写为规范格式", () => {
+    const dir = makeDir()
+    const month = join(dir, "archive", "202609")
+    mkdirSync(month, { recursive: true })
+    const content = [
+      "# 20260903 归档",
+      "",
+      "> 本文件由 `toolkit task archive` 自动生成。",
+      "",
+      "",
+      "",
+      "## 20260903-唐启云-a",
+      "",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "",
+      "a 正文",
+      "",
+    ].join("\n")
+    writeFileSync(join(month, "20260903.md"), content, "utf8")
+
+    const before = checkArchive(dir)
+    expect(before.some((issue) => issue.message.includes("格式非规范") && issue.fixable)).toBe(true)
+
+    fixArchive(dir)
+    const text = readFileSync(join(month, "20260903.md"), "utf8")
+    expect(text).not.toContain("\n\n\n")
+    expect(checkArchive(dir).some((issue) => issue.message.includes("格式非规范"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
+
 describe("元数据补全保留原状态（F7）", () => {
   it("缺负责人但带 状态/范围 的块修复后状态不变", () => {
     const dir = makeDir()

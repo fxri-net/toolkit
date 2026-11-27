@@ -161,13 +161,15 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
       continue
     }
 
-    const { blocks } = parseArchiveBlocks(content)
+    const { header, blocks } = parseArchiveBlocks(content)
 
     // 重复任务块：同一归档文件内同一任务标题出现多次（重复归档或手工合并残留），只报不自动删
     const titleCounts = new Map<string, number>()
     for (const block of blocks) titleCounts.set(block.title, (titleCounts.get(block.title) ?? 0) + 1)
+    let hasDuplicate = false
     for (const [title, count] of titleCounts) {
       if (count > 1) {
+        hasDuplicate = true
         issues.push({
           file: display,
           message: `块「${title}」重复 ${count} 次（同一任务只应保留一份归档记录，确认后手工删除其余块）`,
@@ -197,6 +199,7 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
 
     // 排序检查：仅对完成时间可识别的块两两比较（自由文本块无法定序，不参与），completed 定宽后是否降序
     const ordered = blocks.filter((b) => isRecognizableCompleted(b.completed))
+    let outOfOrder = false
     for (let i = 1; i < ordered.length; i++) {
       const prevBlock = ordered[i - 1]
       const curBlock = ordered[i]
@@ -204,8 +207,22 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
       const prev = normalizeCompleted(prevBlock.completed)
       const cur = normalizeCompleted(curBlock.completed)
       if (prev < cur) {
+        outOfOrder = true
         issues.push({ file: display, message: "任务块未按完成时间降序排列", fixable: true })
         break
+      }
+    }
+
+    // 格式规范化：解析后按规范渲染应与原文一致；重复块与乱序已单独报告，这里只在两者都无时比对，
+    // 避免把「只报不删」的重复块问题混进来（多余空行与分隔符会在这里暴露）
+    if (!hasDuplicate && !outOfOrder) {
+      const eol = content.includes("\r\n") ? "\r\n" : "\n"
+      if (renderArchiveFile(header, blocks, eol) !== content.replace(/^\uFEFF/, "")) {
+        issues.push({
+          file: display,
+          message: "归档文件格式非规范（存在多余空行或分隔符）：运行 --fix 按规范重写",
+          fixable: true,
+        })
       }
     }
 
@@ -468,7 +485,24 @@ function fixArchiveFile(tasksDir: string, archiveDir: string, file0: string, iss
     fixed++
   }
 
+  // 格式规范化：无其他修复且无重复块时，渲染结果与原文不一致（多余空行或分隔符）则按规范重写；
+  // 重复块只报不删，不能借格式重写顺手去重，故存在重复块时跳过
+  const seenTitles = new Set<string>()
+  let hasDuplicateBlock = false
+  for (const b of keep) {
+    if (seenTitles.has(b.title)) {
+      hasDuplicateBlock = true
+      break
+    }
+    seenTitles.add(b.title)
+  }
   const eol = content.includes("\r\n") ? "\r\n" : "\n"
+  if (!changed && !hasDuplicateBlock && renderArchiveFile(header, keep, eol) !== content) {
+    actions.push("格式规范化")
+    fixed++
+    changed = true
+  }
+
   if (blocks.length > 0 && keep.length === 0) {
     // 块全部迁走后删除空归档文件并向上清理空月份目录（当月还有其他日期文件时自动停在非空目录）
     if (existsSync(file)) unlinkSync(file)
