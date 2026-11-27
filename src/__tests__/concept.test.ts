@@ -31,7 +31,16 @@ interface ReferenceSchema {
 
 interface Catalog {
   schemaVersion: string
-  concepts: Array<Record<string, unknown> & { id: string; related: string[]; triggers?: string[]; variants: Array<{ id: string }> }>
+  concepts: Array<
+    Record<string, unknown> & {
+      id: string
+      related: string[]
+      triggers?: string[]
+      summary: string
+      variants: Array<{ id: string }>
+      adoption: { steps: unknown[] }
+    }
+  >
   bundles: Array<Record<string, unknown> & { id: string; concepts: string[] }>
 }
 
@@ -75,6 +84,14 @@ describe("概念目录", () => {
       expect(categories, `分类非法：${concept.id}`).toContain(concept.category)
       expect(adoptions, `落地形态非法：${concept.id}`).toContain(concept.adoptionLevel)
       for (const variant of concept.variants) expect(idPattern.test(variant.id), `变体 id 非法：${variant.id}`).toBe(true)
+    }
+  })
+
+  it("概念条目保持精简：摘要、变体与步骤不超上限", () => {
+    for (const concept of catalog.concepts) {
+      expect(concept.summary.length, `${concept.id} 摘要超过 160 字符`).toBeLessThanOrEqual(160)
+      expect(concept.variants.length, `${concept.id} 变体超过 6 个`).toBeLessThanOrEqual(6)
+      expect(concept.adoption.steps.length, `${concept.id} 步骤超过 8 个`).toBeLessThanOrEqual(8)
     }
   })
 
