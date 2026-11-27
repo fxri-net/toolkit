@@ -1,9 +1,11 @@
 // 升级迁移单测：配置 / 工程文件改写、计划检测与备份恢复
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { execSync } from "node:child_process"
 import { afterEach, describe, expect, it } from "vitest"
 import { rewriteConfigFile, rewritePackage } from "../upgrade/apply"
 import { buildUpgradePlan, checkVersionGate, runUpgrade, verifyUpgrade } from "../upgrade"
+import { detectUpgradeItems } from "../upgrade/detect"
 import { latestBackup, pruneBackups, pruneLayersFor, restoreBackup, upgradeRoots } from "../upgrade/backup"
 import { planUpgradeDiffs } from "../upgrade/diff"
 import { setHomeDirForTest } from "../config"
@@ -527,5 +529,51 @@ describe("升级迁移：备份恢复", () => {
     const result = restoreBackup(backup, { overwrite: true, roots: [root] })
     expect(result.skipped).toContain(keep)
     expect(existsSync(keep)).toBe(true)
+  })
+})
+
+// 落点统一后的历史残留：旧落点与嵌套仓库都只提示、不自动搬运或删除
+describe("项目根落点与嵌套仓库检测", () => {
+  it("子目录存在旧落点时列出人工合并项", { timeout: 15000 }, () => {
+    const root = makeProject({})
+    execSync("git init -q", { cwd: root })
+    const sub = join(root, "packages", "app")
+    mkdirSync(join(sub, ".tasks"), { recursive: true })
+
+    const item = detectUpgradeItems(sub, ["project"]).find((entry) => entry.id === "project-file:legacy-landing")
+    expect(item?.status).toBe("manual")
+    expect(item?.files.join(" ")).toContain(".tasks")
+    expect(item?.manualHint).toContain("项目根")
+  })
+
+  it("项目内子目录无旧落点时不产生该项", { timeout: 15000 }, () => {
+    const root = makeProject({})
+    execSync("git init -q", { cwd: root })
+    const sub = join(root, "packages", "app")
+    mkdirSync(sub, { recursive: true })
+
+    expect(detectUpgradeItems(sub, ["project"]).some((entry) => entry.id === "project-file:legacy-landing")).toBe(false)
+  })
+
+  it("项目根内嵌独立仓库时提示确认纳管方式", { timeout: 20000 }, () => {
+    const root = makeProject({})
+    execSync("git init -q", { cwd: root })
+    const child = join(root, "vendor")
+    mkdirSync(child, { recursive: true })
+    execSync("git init -q", { cwd: child })
+
+    const item = detectUpgradeItems(root, ["project"]).find((entry) => entry.id === "project-file:nested-repos")
+    expect(item?.status).toBe("manual")
+    expect(item?.action).toContain("vendor")
+  })
+
+  it("已声明子模块时不提示嵌套仓库", { timeout: 20000 }, () => {
+    const root = makeProject({ ".gitmodules": "[submodule \"vendor\"]\n\tpath = vendor\n\turl = ../vendor.git\n" })
+    execSync("git init -q", { cwd: root })
+    const child = join(root, "vendor")
+    mkdirSync(child, { recursive: true })
+    execSync("git init -q", { cwd: child })
+
+    expect(detectUpgradeItems(root, ["project"]).some((entry) => entry.id === "project-file:nested-repos")).toBe(false)
   })
 })

@@ -2,12 +2,14 @@
 // 判定依据取「旧形态是否仍然存在」，不依赖旧补丁版本号
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
-import { CONFIG_LEGACY_SECTIONS, getHomeDir, isGlobalConfigPath, loadToolkitConfig } from "../config"
+import { CONFIG_LEGACY_SECTIONS, CONFIG_LOCAL_FILE, getHomeDir, isGlobalConfigPath, loadToolkitConfig } from "../config"
 import { configFileForLayer } from "../config-edit"
 import { commandMigrationRows } from "../command-registry"
 import { conventionsStatus } from "../conventions/status"
 import { readTextFile } from "../read-text"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
+import { findChildRepos } from "../scope/project-root"
+import { normalizePathForCompare } from "../git-ignore"
 import { SKILL_SECTION_LAYERS } from "../skills/config"
 import { planConfigContent, layerLabel } from "./config-plan"
 import { detectDataItems } from "./data"
@@ -310,6 +312,51 @@ function detectCi(cwd: string): UpgradeItem[] {
 
 // 汇总检测：按固定顺序返回，保证计划与 diff 稳定
 // 用户主目录不作为项目根：project / local 面整体跳过，仅保留全局面迁移项
+// 旧落点：落点统一到项目根之前，在子目录执行会留下任务区 / 运行态目录 / 本地配置
+// 与项目根不一致时列出供人工合并；只提示，不自动搬移或删除
+function detectLegacyLandings(cwd: string): UpgradeItem[] {
+  const origin = resolve(cwd)
+  const root = findProjectRoot(cwd)
+  if (isHomeDirectory(origin) || normalizePathForCompare(origin) === normalizePathForCompare(root)) return []
+  const stray = [".tasks", ".toolkit", CONFIG_LOCAL_FILE].filter((name) => existsSync(join(origin, name)))
+  if (stray.length === 0) return []
+  return [
+    {
+      id: "project-file:legacy-landing",
+      surface: "project-file",
+      layers: ["project"],
+      action: "子目录存在旧落点，需人工确认后合并或删除",
+      risk: "medium",
+      files: stray.map((name) => join(origin, name)),
+      reason: `当前目录与项目根 ${root} 不一致，且存在 ${stray.join("、")}`,
+      status: "manual",
+      manualHint: `把 ${stray.join(" / ")} 并入项目根 ${root}，确认无残留后手工删除子目录副本`,
+    },
+  ]
+}
+
+// 嵌套仓库：项目根内一级子目录各自是仓库且项目根已有工具产物；只提示，不自动处理
+function detectNestedRepos(cwd: string): UpgradeItem[] {
+  const root = findProjectRoot(cwd)
+  if (existsSync(join(root, ".gitmodules"))) return []
+  if (!existsSync(join(root, ".tasks")) && !existsSync(join(root, ".toolkit"))) return []
+  const nested = findChildRepos(root)
+  if (nested.length === 0) return []
+  return [
+    {
+      id: "project-file:nested-repos",
+      surface: "project-file",
+      layers: ["project"],
+      action: `嵌套仓库需确认纳管方式：${nested.map((repo) => basename(repo.dir)).join("、")}`,
+      risk: "medium",
+      files: nested.map((repo) => repo.dir),
+      reason: "项目根内一级子目录各自是独立仓库，可能与当前仓库重复纳管同一批文件",
+      status: "manual",
+      manualHint: "确认用子模块声明（写入 .gitmodules）或把子目录加入忽略，再重跑 toolkit upgrade --check",
+    },
+  ]
+}
+
 export function detectUpgradeItems(
   cwd: string,
   layers: readonly UpgradeLayer[] = ALL_LAYERS,
@@ -325,7 +372,13 @@ export function detectUpgradeItems(
     if (enabled.has(layer)) items.push(...detectConfigLayer(layer, cwd, Boolean(options.pruneLegacy)))
   }
   if (enabled.has("project")) {
-    items.push(...detectPackage(cwd), ...detectConventions(cwd), ...detectCi(cwd))
+    items.push(
+      ...detectPackage(cwd),
+      ...detectConventions(cwd),
+      ...detectCi(cwd),
+      ...detectLegacyLandings(cwd),
+      ...detectNestedRepos(cwd),
+    )
   }
   items.push(...detectSkills(cwd, [...enabled]))
   items.push(...detectBackups(cwd, [...enabled]))
