@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 当用户询问本工具能提供哪些工程概念、想把某个概念引入自己的项目，或想从工具里借鉴能力（去 toolkit 学点东西 / 有没有能给本项目用的 / 工具选型），或描述命中概念触发词的现象（门禁、多面一致、脱敏、安全删除、agent 适配、提交历史整理 / 整理历史、文档排序、多版本测试）时加载：先读取概念目录，按场景给出候选与成本/风险，再由用户选择并逐步采纳。不用于直接编写业务代码、任务建档与发版流程。
 license: MIT
 metadata:
-  version: "0.1.9"
+  version: "0.1.10"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.9（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.1.10（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
