@@ -9,16 +9,16 @@ Cursor、Codex、Gemini CLI 等兼容 agent 按需加载。
 
 | 技能 | 版本 | 用途 | 层级 |
 | --- | --- | --- | --- |
-| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.13.39 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.1.6 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
-| [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.7.16 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.11 | changesets 发版与多语言 CHANGELOG 维护 | optional |
-| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.0.6 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
-| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.2.9 | 文档站写作规范：分类骨架、页面标题「显示名（标识）」、索引与行内引用口径、导航短别名唯一、顶栏与 404 兜底、导航用工具命令校验、代码块内联注释对齐 | optional |
-| [fxri-base-encoding](./fxri-base-encoding/SKILL.md) | 1.2.13 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
-| [fxri-base-safety](./fxri-base-safety/SKILL.md) | 0.1.4 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
-| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.10 | 概念目录与能力采纳：读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
-| [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.1.5 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
+| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.13.40 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.1.7 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
+| [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.7.17 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.12 | changesets 发版与多语言 CHANGELOG 维护 | optional |
+| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.0.7 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
+| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.2.10 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
+| [fxri-base-encoding](./fxri-base-encoding/SKILL.md) | 1.2.14 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
+| [fxri-base-safety](./fxri-base-safety/SKILL.md) | 0.1.5 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
+| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.13 | 概念目录与能力采纳：读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
+| [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.1.6 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
 
 表中按能力族（`plan` / `release` / `writing` / `base` / `test`）分组排列，族名与归属见 [namespaces.json](./namespaces.json)；
 技能名统一为 `fxri-<族>-<主题>`。
@@ -144,9 +144,9 @@ pnpm dlx skills add fxri-toolkit --global       # npm 用户把 pnpm dlx 换成 
 ## 与其他 skills 共存
 
 每个技能是独立目录、独立激活单元：兼容 agent 会把各技能的 `description` 常驻上下文用于匹配触发，正文仅在触发时加载、
-`references/` 按需读取——不触发的技能只占 `description` 这一层，不占正文体积。唯一约束是目录名（即 `name`）不重复；`description` 已含反向排除，与常见通用技能重叠概率低。
+`references/` 按需读取——不触发的技能只占 `description` 这一层，不占正文体积。唯一约束是目录名（即 `name`）不重复；`description` 以域准入为主，最多一条相邻域排除，与常见通用技能重叠概率低。
 
-- **触发只靠语义**：`description` 以意图画像 + 近义表达描述并带反例排除，个人口头禅不进通用触发词（示例非穷举）；触发判据优先取上下文中可观测的事实（动作、产物类型、写入通道、症状），
+- **触发按域准入**：`description` 写「域定义 + 准入情形 + 退出条件 + 唯一排除」，不列正文条款清单；个人口头禅不进通用触发词（示例非穷举）；触发判据优先取上下文中可观测的事实（动作、产物类型、写入通道、症状），
    临时 / 一次性 / 不入库不构成豁免。
 
 ## 命名约定
@@ -161,8 +161,9 @@ pnpm dlx skills add fxri-toolkit --global       # npm 用户把 pnpm dlx 换成 
 > 本节仅本包维护者发布 `@fxri/toolkit` 时适用；使用技能的项目无需执行。
 
 - [ ] name：`fxri-<族>-<主题>`、与目录名一致、≤64 字符，族已在 `skills/namespaces.json` 登记
-- [ ] metadata.type / metadata.scope / metadata.triggers 已声明（type ∈ profile / practice / template，triggers 为 3–6 个短触发词）
-- [ ] description：≤1024 字符，含做什么 + 何时用 + 触发意图与示例（示例非穷举）+ 反向排除
+- [ ] metadata.type / metadata.scope / metadata.triggers 已声明
+      （type ∈ profile / practice / template；triggers 为非空短触发词，新技能建议 3–6 个）
+- [ ] description：按四段式（域定义 / 准入 / 退出 / 唯一排除），≤400 字，排除项 ≤1，不列正文条款清单
 - [ ] metadata.version：内容变更即递增，且与正文首部版本声明一致
 - [ ] 主干 SKILL.md 控制在篇幅告警线内（默认档见 `toolkit skill lint --help`），细节下沉 `references/`，可复制资产放 `assets/`
 - [ ] 引用的 references / assets 相对路径有效
@@ -174,4 +175,4 @@ pnpm dlx skills add fxri-toolkit --global       # npm 用户把 pnpm dlx 换成 
    `src/tasks/validate.ts` 的形态告警口径、`src/conventions/` 的形态识别与升级链路、
    `src/conventions/entry.ts` 的入口壳生成与版本告警已同步（CLI 侧与 skills 细则同源）
 - [ ] 发布前跑 `toolkit release audit`，有同对象净变更候选先人工合并；该检查只提示，不挂进 `pnpm verify`
-- [ ] 变更已跑 `pnpm verify` 全绿（单一步骤清单真源，步骤见 `scripts/verify.mjs`）；能力 / 文档 / 技能 / 概念等多面一致已按 `AGENTS.md` 逐面复核
+- [ ] 变更已跑 `pnpm verify` 全绿（单一步骤清单真源，步骤见 `scripts/verify.mjs`）；能力 / 文档 / 技能 / 概念等多方一致已按 `AGENTS.md` 逐面复核

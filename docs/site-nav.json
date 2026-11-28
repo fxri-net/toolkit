@@ -18,6 +18,7 @@
         { "text": "CLI 参考", "link": "/cli" },
         { "text": "配置参考", "link": "/config" },
         { "text": "API 参考", "link": "/api" },
+        { "text": "术语表", "link": "/glossary" },
         { "text": "使用统计", "link": "/usage/" },
         { "text": "升级", "link": "/upgrade-v2" }
       ]
@@ -122,7 +123,8 @@
             { "text": "缓存目录", "link": "/config/cache" }
           ]
         },
-        { "text": "API 参考", "link": "/api" }
+        { "text": "API 参考", "link": "/api" },
+        { "text": "术语表", "link": "/glossary" }
       ]
     },
     {

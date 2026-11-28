@@ -20,9 +20,11 @@ toolkit concept                          # 列出全部概念（同 list）
 toolkit concept list --category safety   # 只看安全类
 toolkit concept list --adoption generic  # 只看无需配套工具的
 toolkit concept list --match 文档质量    # 咨询类：本仓还能用什么
-toolkit concept show quality-gate        # 查看单个概念的采纳步骤
+toolkit concept show 质量门禁            # 按名称查看单个概念（也可用 id）
 toolkit concept show quality-gate --format json
 ```
+
+人读输出统一为 `名称（id）`：名称用于选择与交流，id 只作机器键。
 
 ## 参数
 
@@ -37,7 +39,7 @@ toolkit concept show quality-gate --format json
 
 - 裸命令默认 `list`，与 `toolkit trash` 等查询域一致。
 - 概念目录随包分发，路径为 `concepts/catalog.json`；不依赖网络。
-- `show` 的 `id` 不存在时报错并以退出码 `1` 结束，列出可用入口。
+- `show` 接受名称、别名或 id：三者均未命中时报错并以退出码 `1` 结束，附带相近名称。
 - 概念条目只描述可迁移内容：`triggers`（用户口语触发词）、`variants`（变体）、`related`（相关概念）与 `adoption`（前置、步骤、涉及文件）。
 - `triggers` 是示例语料（每个概念必填），不是闭集；匹配以语义与 `signals` 为主，`--match` 只做字面辅助。
 - 命中参考实现时，`show` 末尾单独输出「本仓参考实现（可选）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查。

@@ -59,7 +59,7 @@
 | `toolkit convention` | 打印本域帮助 | 同左，退出 0 | 无 | `status` / `format` / `upgrade --format json` |
 | `toolkit release` | 默认 `status` 只读概览 | 同左，退出 0 | 无 | `status` / `changeset list` 等 `--format json` |
 | `toolkit trash` | 列出回收站条目 | 同左，退出 0 | 无 | `list` / `restore` / `prune` / `stats --format json` |
-| `toolkit concept` | 列出概念目录 | 同左，退出 0 | 无 | `list` / `show <id> --format json` |
+| `toolkit concept` | 列出概念目录 | 同左，退出 0 | 无 | `list` / `show <名称\|id> --format json` |
 | `toolkit config` | 打印本域帮助 | 同左，退出 0 | 无 | `list` / `get` / `status --format json` |
 | `toolkit privacy` | 打印本域帮助 | 同左，退出 0 | 无 | `scan --format json` |
 | `toolkit docs` | 默认全量校验（theme / nav / dist / titles） | 同左 | 无 | `--format json`（域级，如 `toolkit docs --format json nav`） |
@@ -98,6 +98,8 @@
 | 用户主目录 | 当前用户的主目录，命令与文档中以 `~` 表示；不作为项目根 | 全部命令与文档 |
 | 档位 | 脱敏严格度：关闭（off）/ 告警（warn）/ 阻断（error）；文本输出只写中文，需要手写配置时才写「中文（原值）」 | `privacy.localPaths`、`privacy` 命令 |
 
+跨面术语（任务档、落档、触达面、质量门与门禁等）见 [术语表](./glossary)。
+
 ## 文案约定
 
 - 文本层只给人读中文；`policy:<id>`、`allowlist`、`gated` 等机器键只进 `--format json` 与调试输出。
@@ -110,6 +112,9 @@
 - 结果与机器可读内容走 stdout，提示、告警与进度走 stderr。
 - help 文案写「做什么 + 何时用」，取值列中文并在需要时括注原值，不写内部排序算法。
 - 未知枚举值原样回退并告警，不静默吞掉。
+- 收件人分两级：面向用户的文档与提示用第二人称「你」；面向 AI 的规则与技能条文写「用户」，`你` 只用于给 AI 定角色。
+- 错误文案写全三要素：忽略了什么、回落到什么、怎么修；能给出可复制命令时一并给出。
+- 示例给最短可执行形式：含前置条件、预期结果与失败处置，不写「自行调整」。
 
 ## 全局约定
 

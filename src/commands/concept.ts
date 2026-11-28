@@ -175,6 +175,27 @@ function filterConcepts(catalog: ConceptCatalog, category?: ConceptCategory, ado
   })
 }
 
+// 名称 / 别名查找：id 精确优先，其次名称与别名；英文 id 大小写不敏感
+function findConcept(concepts: Concept[], query: string): Concept | undefined {
+  const text = query.trim()
+  const lower = text.toLowerCase()
+  return (
+    concepts.find((item) => item.id === text) ??
+    concepts.find((item) => item.id.toLowerCase() === lower) ??
+    concepts.find((item) => item.name === text) ??
+    concepts.find((item) => item.aliases.includes(text))
+  )
+}
+
+// 未命中时给相近名称，便于按中文名重试
+function suggestConcepts(concepts: Concept[], query: string): Concept[] {
+  const key = normalizeMatchText(query)
+  if (!key) return []
+  return concepts
+    .filter((item) => normalizeMatchText([item.name, item.id, ...item.aliases].join(" ")).includes(key))
+    .slice(0, 5)
+}
+
 function printConceptList(concepts: Concept[], category?: ConceptCategory, adoption?: ConceptAdoption, match?: string): void {
   const scope = [
     category ? `分类 ${category}` : "",
@@ -185,9 +206,9 @@ function printConceptList(concepts: Concept[], category?: ConceptCategory, adopt
     .join("，")
   console.log(`概念目录${scope ? `（${scope}）` : ""}，共 ${concepts.length} 项：`)
   for (const item of concepts) {
-    console.log(`  ${style.accent(item.id.padEnd(24))} ${item.name}  [${ADOPTION_LABELS[item.adoptionLevel]}]  ${item.summary}`)
+    console.log(`  ${style.accent(item.name)}（${item.id}）  [${ADOPTION_LABELS[item.adoptionLevel]}]  ${item.summary}`)
   }
-  console.log(line.hint("查看采纳步骤：toolkit concept show <id>；按口语找概念：toolkit concept list --match <词>；JSON：--format json"))
+  console.log(line.hint("查看采纳步骤：toolkit concept show <名称|id>；按口语找概念：toolkit concept list --match <词>；JSON：--format json"))
 }
 
 function printConcept(concept: Concept, reference: ConceptReferenceEntry | null): void {
@@ -243,15 +264,20 @@ export function registerConceptCommands(program: Command): void {
   addCommon(conceptCmd.command("list").description("列出概念目录")).action(list)
 
   conceptCmd
-    .command("show <id>")
-    .description("查看单个概念的采纳步骤")
+    .command("show <name>")
+    .description("按名称或 id 查看单个概念的采纳步骤")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((id: string, options: { format?: string }) => {
+    .action((name: string, options: { format?: string }) => {
       if (!assertJsonFormat(options.format)) return
       const catalog = readConceptCatalog()
-      const concept = catalog.concepts.find((item) => item.id === id)
+      const concept = findConcept(catalog.concepts, name)
       if (!concept) {
-        console.error(`⚠️ 未找到概念「${id}」；可用：toolkit concept list`)
+        const suggestions = suggestConcepts(catalog.concepts, name)
+        const hint =
+          suggestions.length > 0
+            ? `；相近：${suggestions.map((item) => `${item.name}（${item.id}）`).join("、")}`
+            : "；可用：toolkit concept list"
+        console.error(`⚠️ 未找到概念「${name.trim()}」${hint}`)
         process.exitCode = 1
         return
       }
