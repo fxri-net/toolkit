@@ -22,6 +22,14 @@
     "encoding-eol": { "commands": [], "skills": ["fxri-base-encoding"], "templates": [], "checks": [] },
     "external-deliverable": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
     "practicality-first": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-docs-readability.mjs"] },
-    "version-matrix-testing": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml"] }
+    "version-matrix-testing": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml"] },
+    "single-source": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-consistency.mjs"] },
+    "quality-gate": { "commands": ["toolkit status"], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
+    "coverage-tiers": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-coverage.mjs"] },
+    "build-trigger": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
+    "output-contract": { "commands": ["toolkit status"], "skills": [], "templates": [], "checks": [] },
+    "cross-platform": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml"] },
+    "license-attribution": { "commands": [], "skills": [], "templates": [], "checks": ["LICENSE"] },
+    "history-compaction": { "commands": [], "skills": ["fxri-plan-recap"], "templates": [], "checks": [] }
   }
 }

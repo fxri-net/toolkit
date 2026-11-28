@@ -87,6 +87,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | [操作手册](./docs/handbook.md) | 日常照着做：每个场景该说什么、做什么 |
 | [多目录与工作区](./docs/multi-project.md) | 子目录执行、多仓与多层目录：自动选仓与旧落点处置 |
 | [完整攻略](./docs/guide.md) | 日常使用：工作流、Git 纳管、项目级激活、多语言 CHANGELOG |
+| [概念清单](./docs/concepts.md) | 按场景浏览可迁移的工程概念与采纳档位 |
 | [CLI 参考](./docs/cli.md) | 查命令、参数、默认值、退出码 |
 | [配置参考](./docs/config.md) | 查配置文件字段（全局 / 项目 / 本地三层） |
 | [API 参考](./docs/api.md) | 作为库引入 Node 项目 |

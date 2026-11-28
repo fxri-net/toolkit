@@ -110,3 +110,4 @@ toolkit task check --project ../api  # 指定基准仓库，绕开工作区判�
 ## 相关页面
 
 - 参考：[整体状态](./cli/status) · [任务管理](./cli/task) · [升级迁移](./cli/upgrade) · [配置参考 · 校验与任务区](./config/check-tasks)
+- 概念：[概念清单](./concepts)（项目根与多仓工作区的通用做法）

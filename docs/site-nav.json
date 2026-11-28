@@ -15,6 +15,7 @@
     {
       "text": "参考",
       "items": [
+        { "text": "概念清单", "link": "/concepts" },
         { "text": "CLI 参考", "link": "/cli" },
         { "text": "配置参考", "link": "/config" },
         { "text": "API 参考", "link": "/api" },
@@ -64,6 +65,7 @@
     {
       "text": "参考",
       "items": [
+        { "text": "概念清单", "link": "/concepts" },
         {
           "text": "CLI 参考",
           "link": "/cli",

@@ -152,4 +152,4 @@ toolkit scope guard fxri-plan-task            # 内容闸门：按当前目录�
 ## 相关页面
 
 - 配置：[作用域配置（activation / policies）](../config/activation) · [配置参考](../config)
-- 参考：[CLI 参考](../cli) · [技能分发](./skill)
+- 参考：[CLI 参考](../cli) · [技能分发](./skill) · [概念清单](../concepts)
