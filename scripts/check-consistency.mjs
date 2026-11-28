@@ -358,7 +358,7 @@ if (diffBase) {
 // 2026-11-27：长任务默认口径细化（output）后上调至 200；preferences 收敛为纯个性化偏好，维持 300
 // output 上调到 230：播报口径按执行类 / 只读 / 长任务分层，比单句多两条约束
 // workflow 上调到 840：补四项披露、跨会话「继续」与会话级授权，均属判定性限定词
-// workflow 于 20261128 补「技能前置」钩子与未安装降级（含项目标记判定），额度 900 → 1250；其余模块不变
+// workflow 于 20261128 补「技能前置」钩子与未安装降级（按交付物判定），额度 900 → 1250；其余模块不变
 const RULE_BUDGETS = { "workflow.md": 1250, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 230, "commit.md": 1040 }
 for (const [file, budget] of Object.entries(RULE_BUDGETS)) {
   const rel = `templates/rules/${file}`
