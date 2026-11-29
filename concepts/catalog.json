@@ -419,6 +419,36 @@
       "examples": ["同类动作收进一条主入口", "批量动作先预览，交互时默认不全选"]
     },
     {
+      "id": "structural-isolation",
+      "name": "结构性隔离",
+      "aliases": ["会话隔离", "容器会话", "工作区隔离"],
+      "category": "collaboration",
+      "summary": "多项目会话里，容器只做路由与只读汇总，规范与写入按项目会话生效，避免把某个项目的规范带进另一个项目。",
+      "problem": "单会话同时打开多个项目时，规范与写入边界不清，容易把甲项目的规范套到乙项目，或把产物落到错误目录。",
+      "value": ["规范与写入边界可解释", "容器会话不污染项目产物", "项目增删可被检测"],
+      "adoptionLevel": "tooling",
+      "triggers": ["多项目会话", "容器目录", "规范乱套", "根目录产物", "工作区路由"],
+      "signals": ["同一会话里多个项目规范互相干扰", "在父目录执行命令时产物落点不确定"],
+      "variants": [
+        { "id": "container-readonly", "name": "容器只读汇总", "summary": "容器只做清单与上下文汇总，写操作进入项目会话或显式指定项目根。" },
+        { "id": "route-shell", "name": "零规范路由壳", "summary": "容器根只放路由与隔离纪律，列出各项目规范入口，按 agent 生成薄指针。" },
+        { "id": "session-scoped-writes", "name": "写入按项目落盘", "summary": "任务区、配置与规范载体按项目根落盘，容器根不承载项目产物。" }
+      ],
+      "related": ["project-root", "single-source"],
+      "adoption": {
+        "prerequisites": ["能判定项目根与容器边界", "每个项目有可指认的规范入口"],
+        "steps": [
+          { "title": "划边界", "detail": "区分容器与项目：项目是叶子，容器只做分层与发现。" },
+          { "title": "放路由", "detail": "容器根只放路由壳与项目入口清单，不复制任何项目规范正文。" },
+          { "title": "隔离写入", "detail": "任务区、配置与规范载体按项目根落盘，容器根不落项目产物。" },
+          { "title": "检测漂移", "detail": "项目增删或入口变化时重算路由壳，过期即提示重跑。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "medium", "reversible": true },
+      "examples": ["父目录下并列多个仓库，会话根只列入口，进入项目后读取该项目规范", "根目录误建仓库时用显式容器声明覆盖仓库推断"]
+    },
+    {
       "id": "release-pipeline",
       "name": "发版链路",
       "aliases": ["发版", "版本发布", "更新日志"],
@@ -691,7 +721,8 @@
       "variants": [
         { "id": "marker-upward", "name": "标志向上查找", "summary": "以仓库或工具标志为边界，向最近祖先定位项目根。" },
         { "id": "workspace-multi-repo", "name": "多仓工作区", "summary": "父目录无仓库时按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）自动选仓，歧义再交互选择。" },
-        { "id": "container-vs-project", "name": "容器与项目", "summary": "任意层级都可能是纯文件夹或仓库：容器只作分层与发现，项目才承载产物；发现到仓库即停止。" }
+        { "id": "container-vs-project", "name": "容器与项目", "summary": "任意层级都可能是纯文件夹或仓库：容器只作分层与发现，项目才承载产物；发现到仓库即停止。" },
+        { "id": "declared-container", "name": "显式容器声明", "summary": "根目录本身是仓库时，用显式声明把该目录降为容器，子目录继续作为项目发现。" }
       ],
       "related": ["single-source", "config-layers"],
       "adoption": {

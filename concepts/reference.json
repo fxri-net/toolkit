@@ -18,6 +18,7 @@
     "skill-distribution": { "commands": ["toolkit skill"], "skills": ["fxri-writing-skill"], "templates": [], "checks": [] },
     "scope": { "commands": ["toolkit scope"], "skills": [], "templates": [], "checks": [] },
     "project-root": { "commands": ["toolkit status", "toolkit workspace"], "skills": [], "templates": [], "checks": [] },
+    "structural-isolation": { "commands": ["toolkit workspace", "toolkit status"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
     "config-layers": { "commands": ["toolkit config"], "skills": [], "templates": [], "checks": [] },
     "encoding-eol": { "commands": [], "skills": ["fxri-base-encoding"], "templates": [], "checks": [] },
     "external-deliverable": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
