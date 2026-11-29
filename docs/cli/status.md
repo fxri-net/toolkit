@@ -31,7 +31,8 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 容器现场还会显示 `根路由壳：已同步 / 缺失 / 已过期`；`--format json` 的 `data.workspaceShell` 同源，
 可用 `toolkit workspace init --check` 作 CI 漂移门。
 JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，
-工作区现场另带 `project.workspace`（项目清单）与 `project.workspaceTruncated`（触顶标记）。
+工作区现场另带 `project.workspace`（清单）、`project.workspaceTruncated`（触顶）与 `project.workspaceSkipped`（不可读目录）；
+根路由壳体检的 `data.workspaceShell.skipped` 与后者同源。
 
 `status` 只调用各域既有检查函数，不重写规则；与 `pnpm verify` 的分工：
 

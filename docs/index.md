@@ -34,7 +34,7 @@ hero:
 features:
   - icon: ✅
     title: 协作 · 方案落盘即约束
-    details: AI 把确认过的方案落成任务档，含背景、步骤、影响范围与验证；校验、归档与沉淀自动完成。
+    details: AI 把确认过的方案落成任务档，含背景、步骤、影响范围与验证；校验、归档与沉淀按流程完成。
     link: ./guide/
     linkText: 查看工作流
   - icon: 📐
@@ -44,19 +44,19 @@ features:
     linkText: 查看规范载体
   - icon: 🔒
     title: 协作 · 多人协作不互踩
-    details: 任务用唯一键与归档锁隔离，多人、多 AI 同时写入也不会互相覆盖。
+    details: 任务用唯一键与归档锁隔离，并行任务各自成档、互不覆盖。
     link: ./cli/task
     linkText: 查看任务规范
   - icon: 📊
-    title: 协作 · 全目录总览与统计
+    title: 协作 · 全任务区总览与统计
     details: 一条命令扫全任务区，按状态、负责人与日期过滤；结果可导出，进度不用逐个翻文件。
     link: ./cli/task
     linkText: 查看任务管理
   - icon: 📁
     title: 协作 · 多目录与工作区
-    details: 在子目录执行或混排多个仓库时，按唯一信号自动选仓，产物统一落在项目根；容器会话只读汇总，规范与写入按项目会话生效。
+    details: 在子目录执行或混排多个仓库时，按唯一信号自动选仓，产物统一落在项目根；容器会话用根路由壳汇总项目入口，规范与写入仍按项目生效。
     link: ./multi-project
-    linkText: 查看多目录
+    linkText: 查看工作区
   - icon: 📋
     title: 协作 · 一眼自查
     details: 一条命令汇总任务、技能、配置与文档站状态；可接进 CI 当门禁，异常先于发布暴露。
