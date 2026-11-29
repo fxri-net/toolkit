@@ -8,7 +8,7 @@ import { DEFAULT_DOCS_TITLES, effectiveLevel, type DocsTitlesConfig, type RuleSe
 import type { DocsProblem } from "./types"
 
 // 规则版本：规则或识别口径变更时递增（与包版本无关）
-export const TITLES_RULES_VERSION = "1.0.0"
+export const TITLES_RULES_VERSION = "1.0.1"
 
 // 校验结果：pageCount / tableCount 供人类输出汇总
 export interface TitlesCheckResult {
@@ -179,6 +179,67 @@ function checkTables(
   return qualified
 }
 
+// 首页特性卡片：features 数组的每项须有 link 与 linkText，link 指向存在的页面（锚点不校验）
+interface HomeFeatureItem {
+  link?: string
+  linkText?: string
+}
+
+// 解析块状 features：按缩进识别数组项，只取 link / linkText；返回 null 表示没有 features 段
+function homeFeatureItems(fm: string): HomeFeatureItem[] | null {
+  const lines = fm.split("\n")
+  const start = lines.findIndex((line) => /^features:/.test(line))
+  if (start < 0) return null
+  const items: HomeFeatureItem[] = []
+  let current: HomeFeatureItem | null = null
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === "") continue
+    if (/^\S/.test(line)) break
+    if (/^\s*-\s+/.test(line)) {
+      current = {}
+      items.push(current)
+      continue
+    }
+    if (!current) continue
+    const link = /^\s+link:\s*(.+?)\s*$/.exec(line)
+    if (link) current.link = (link[1] ?? "").replace(/^["']|["']$/g, "")
+    const linkText = /^\s+linkText:\s*(.+?)\s*$/.exec(line)
+    if (linkText) current.linkText = (linkText[1] ?? "").replace(/^["']|["']$/g, "")
+  }
+  return items
+}
+
+// 站内页面解析：相对 docs 根定位（index.md 即 docs 根），支持 ./ 与 / 前缀
+function resolveHomeTarget(docsDir: string, href: string): string | null {
+  const clean = href.split("#")[0] as string
+  const base = clean.startsWith("/") ? join(docsDir, clean.replace(/^\/+/, "")) : resolve(docsDir, clean)
+  return [base, `${base}.md`, join(base, "index.md")].find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null
+}
+
+// 首页特性卡片校验：缺链接、缺文案、目标页不存在均报错；无 features 段或空数组视为通过
+function checkHomeFeatures(docsDir: string, file: string, text: string, rules: Record<string, RuleSetting>, problems: DocsProblem[]): void {
+  const fm = frontmatter(text)
+  const items = homeFeatureItems(fm)
+  if (!items) return
+  const display = displayPath(file)
+  const add = (message: string): void => {
+    const level = effectiveLevel(rules, "home/feature-link", "error")
+    if (level) problems.push({ id: "home/feature-link", level, file: display, message })
+  }
+  if (items.length === 0) {
+    const line = fm.split("\n").find((value) => /^features:/.test(value)) ?? ""
+    const inline = line.replace(/^features:\s*/, "").trim()
+    if (inline && inline !== "[]") add("features 结构无法识别（需块状数组，每项至少含 link 与 linkText）")
+    return
+  }
+  items.forEach((item, index) => {
+    const label = `features 第 ${index + 1} 项`
+    if (!item.link) add(`${label}缺少 link（为该卡片补 link 指向站内页面）`)
+    else if (!resolveHomeTarget(docsDir, item.link)) add(`${label}的 link「${item.link}」找不到目标页（改为 docs 下真实页面）`)
+    if (!item.linkText) add(`${label}缺少 linkText（补一句链接文案，如「查看文档」）`)
+  })
+}
+
 // 主入口：扫描文档目录与额外文件，返回问题与统计
 export function checkDocsTitles(docsDir: string, options: TitlesCheckOptions = {}): TitlesCheckResult {
   const config = options.config ?? DEFAULT_DOCS_TITLES
@@ -210,6 +271,9 @@ export function checkDocsTitles(docsDir: string, options: TitlesCheckOptions = {
     }
     tableCount += checkTables(file, [displayPath(file), relative(docsDir, file).replace(/\\/g, "/")], text, patterns, rules, problems)
   }
+
+  const homeIndex = join(docsDir, "index.md")
+  if (existsSync(homeIndex)) checkHomeFeatures(docsDir, homeIndex, readTextFile(homeIndex).replace(/\r\n/g, "\n"), rules, problems)
 
   return { ok: !problems.some((problem) => problem.level === "error"), pageCount: pages.length + extras.length, tableCount, problems }
 }

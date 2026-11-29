@@ -16,7 +16,7 @@ toolkit docs nav init                # 从站点配置抽取 nav / sidebar 生�
 toolkit docs nav init --force        # 已存在 site-nav.json 时覆盖
 toolkit docs dist check              # 校验构建产物：404 不进 sitemap 与站内搜索索引
 toolkit docs dist check --format json # 机器可读输出（含规则版本与跳过标记）
-toolkit docs titles check            # 校验页面 title/H1 与目录表链接文案
+toolkit docs titles check            # 校验页面 title/H1、目录表文案与首页卡片链接
 toolkit docs titles check --dir <path> # 指定文档目录（缺省 docs）
 ```
 
@@ -66,6 +66,7 @@ export default defineConfig({
 | `title/h1-missing` | error | 声明了 `title` 但缺少一级标题；`layout: home` 豁免 |
 | `title/index-label` | error | 目录表链接文案 ≠ 目标页标题 |
 | `title/index-target` | error | 目录表链接指向的文件不存在 |
+| `home/feature-link` | error | 首页 `features` 的卡片缺少 `link` 或 `linkText`，或 `link` 找不到目标页（锚点不校验） |
 
 每条问题的 `message` 自带修复动作：写明要改的文件 / 行与目标形态，可用 CLI 的直接附 `toolkit config set` 或重跑命令。
 
@@ -158,6 +159,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs dist check` | 1.0.0 | 初版规则 | 1.16.11 |
 | `docs dist check` | 1.1.0 | sitemap 可降级；产物目录与搜索实现可配 | 1.16.12 |
 | `docs titles check` | 1.0.0 | 初版规则：页面 title/H1 与目录表文案 | 2.0.10 |
+| `docs titles check` | 1.0.1 | 首页特性卡片须带 `link` / `linkText`，且 `link` 指向存在的页面 | 2.0.13 |
 
 ## 相关页面
 

@@ -119,3 +119,82 @@ describe("docs titles：目录表", () => {
     expect(result.problems).toHaveLength(1)
   })
 })
+
+// 首页特性卡片：块状 features 的每项是否带 link / linkText，链接目标是否存在
+describe("docs titles：首页特性卡片", () => {
+  function feature(link: string | null, linkText: string | null): string[] {
+    return [
+      "  - icon: ✅",
+      "    title: 甲",
+      "    details: 乙",
+      ...(link === null ? [] : [`    link: ${link}`]),
+      ...(linkText === null ? [] : [`    linkText: ${linkText}`]),
+    ]
+  }
+
+  function home(...items: string[][]): string {
+    return ["---", "layout: home", "title: 首页", "features:", ...items.flat(), "---", "", "# 首页", ""].join("\n")
+  }
+
+  it("卡片带 link 与 linkText 且目标页存在时通过", () => {
+    write("target.md", page("目标页", "目标页"))
+    write("index.md", home(feature("./target", "查看目标")))
+    expect(checkDocsTitles(docs).problems).toEqual([])
+  })
+
+  it("缺 link、缺 linkText、目标页不存在分别报 home/feature-link", () => {
+    write("target.md", page("目标页", "目标页"))
+    write("index.md", home(feature(null, "查看目标"), feature("./missing", "查看缺失"), feature("./target", null)))
+    const result = checkDocsTitles(docs)
+    expect(result.problems).toHaveLength(3)
+    expect(result.problems.every((problem) => problem.id === "home/feature-link")).toBe(true)
+    expect(result.ok).toBe(false)
+  })
+
+  it("features 的空行与注释跳过，绝对路径与目录 index 均可解析", () => {
+    write("target.md", page("目标页", "目标页"))
+    write("dir/index.md", page("目录页", "目录页"))
+    write("index.md", [
+      "---",
+      "layout: home",
+      "title: 首页",
+      "features:",
+      "  # 注释行",
+      "",
+      ...feature("/target", "查看目标"),
+      ...feature("./dir", "查看目录"),
+      "---",
+      "",
+      "# 首页",
+      "",
+    ].join("\n"))
+    expect(checkDocsTitles(docs).problems).toEqual([])
+  })
+
+  it("带锚点的链接只校验页面，锚点不参与", () => {
+    write("target.md", page("目标页", "目标页"))
+    write("index.md", home(feature("./target#任意小节", "查看目标")))
+    expect(checkDocsTitles(docs).problems).toEqual([])
+  })
+
+  it("无 features 段或空数组不报", () => {
+    write("index.md", ["---", "title: 首页", "---", "", "# 首页", ""].join("\n"))
+    write("empty.md", ["---", "title: 首页", "features: []", "---", "", "# 首页", ""].join("\n"))
+    expect(checkDocsTitles(docs).problems).toEqual([])
+  })
+
+  it("内联非空 features 结构无法识别时报错", () => {
+    write("target.md", page("目标页", "目标页"))
+    write("index.md", ["---", "title: 首页", 'features: [{ icon: "✅", title: "甲", link: "./target", linkText: "查看" }]', "---", "", "# 首页", ""].join("\n"))
+    const message = checkDocsTitles(docs).problems.find((problem) => problem.id === "home/feature-link")?.message ?? ""
+    expect(message).toContain("结构无法识别")
+  })
+
+  it("规则可降级为 warn：保留提示但不阻断", () => {
+    write("index.md", home(feature(null, null)))
+    const result = checkDocsTitles(docs, { rules: { "home/feature-link": "warn" } })
+    expect(result.ok).toBe(true)
+    expect(result.problems.every((problem) => problem.id === "home/feature-link" && problem.level === "warn")).toBe(true)
+    expect(result.problems).toHaveLength(2)
+  })
+})
