@@ -28,6 +28,7 @@
 改代码进入项目单独会话或加 `--project`；容器根只放路由与纪律，不承载任何项目规范条文。
 容器可用 `toolkit workspace init` 生成根路由壳：只写 `AGENTS.md` 区块与当前 agent 薄指针，不含项目规范正文；
 过期用 `toolkit workspace init --check` 检测，内容漂移退出 `1`。
+根目录带误建 `.git` 时，先删除仓库（不可逆，需确认），或用 `toolkit workspace init --adopt` 创建容器标记。
 
 `index.md` 首行为形态标记（`<!-- toolkit-conventions: v3 -->`），索引表首列是稳定 ID（`C-<n>`）；无标记的 v1、标记为 `v2` 的旧形态仍合法、
 `check` 不告警，可用 `toolkit convention upgrade` 升级。载体结构见 `conventions-spec.md`，

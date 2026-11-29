@@ -34,6 +34,20 @@ toolkit workspace init --agent claude --yes  # 显式指定 agent 并写入
 toolkit workspace init --check  # 只读检测是否过期
 ```
 
+```bash
+toolkit workspace init --adopt  # 把带 .git 的根声明为容器
+```
+
+## 带 .git 的容器（--adopt）
+
+根目录带 `.git` 但仍要管理下级项目时，用 `workspace init --adopt` 创建 `.toolkit-workspace.json`：
+
+- 标记优先于 `.git`，toolkit 按容器处理，根自身 `.git` 不计入项目；
+- 只创建标记，不生成根路由壳；随后再跑 `workspace init`；
+- 无下级项目时拒绝；非 TTY 需 `--yes`；
+- 标记 JSON 非法或版本过高时报错，不静默当项目；
+- 误建的空 `.git` 也可直接删除（不可逆，需授权）。
+
 ## 漂移检测（--check）
 
 `workspace init --check` 只读重算期望区块并与磁盘比对，不写任何文件：
@@ -76,7 +90,7 @@ toolkit workspace init --check  # 只读检测是否过期
 | --- | --- |
 | `open [project]` | 指定项目路径；缺省取当前目录。容器多候选时列清单，不置失败退出 |
 | `context` | 只读上下文；容器内逐项目输出，单项目输出自身 |
-| `init` | 生成/刷新根路由壳；`--check` 只读检测，`--dry-run` 预览，`--yes` 非交互写入，`--agent` 指定平台 |
+| `init` | 生成/刷新根路由壳；`--adopt` 声明带 `.git` 的容器，`--check` 只读检测，`--dry-run` 预览，`--yes` 非交互写入，`--agent` 指定平台 |
 | `--format <format>` | 仅支持 `json`；非法值报错并按失败退出 |
 | `--project <path>` | 全局参数，指定项目根；与 `context` 同用 |
 
@@ -93,6 +107,7 @@ toolkit workspace init --check  # 只读检测是否过期
 `files[]`（`path` / `action`）/ `written`；`--dry-run` 时附 `agentsContent` / `pointerContent`。
 `--check` 的 `data` 含 `state`（`up-to-date` / `drift` / `missing` / `not-applicable`）与
 `issues[]`（`code` / `level` / `message`）。
+`--adopt` 的 `data` 含 `adopt` / `root` / `marker` / `projects[]` / `written`。
 
 ⚠️ 文本模式把 home 前缀折叠为 `~/…`；`--format json` 保留绝对路径供脚本定位。
 
@@ -102,7 +117,7 @@ toolkit workspace init --check  # 只读检测是否过期
 （写命令仍会按唯一信号自动选仓，显式 `--project` 更稳）。
 `workspace open` 只打印项目根与指引，不改变当前会话；要让规范真正生效，须以该项目根重新打开会话。
 
-⚠️ `workspace` 默认只读，`init` 是唯一写入口；它只写根 `AGENTS.md` 区块与当前 agent 薄指针，不落任务 / 配置产物。
+⚠️ `workspace` 默认只读，`init` 是唯一写入口；它只写根 `AGENTS.md` 区块、当前 agent 薄指针与容器标记，不落任务 / 配置产物。
 根级 `AGENTS.md` 只放路由与纪律，不放任何项目的条文；项目规范只住项目内。
 `workspace context` 只列规范入口与文件清单，不把任何项目的正文带进容器上下文。
 

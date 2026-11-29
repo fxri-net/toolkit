@@ -11,6 +11,7 @@ import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import {
   PROJECT_SOURCE_LABELS,
   findGitRoot,
+  findProjects,
   inferWorkspaceProject,
   resolveProject,
   workspaceRepoLines,
@@ -25,6 +26,7 @@ import {
   planWorkspaceInit,
   tasksDirOf,
 } from "../workspace/shell"
+import { WORKSPACE_MARKER_FILE, isWorkspaceContainer, renderWorkspaceMarker } from "../workspace/marker"
 import { printJson } from "./shared"
 
 // 规则文件探测位：agent 侧按工作区根注入，这里只列清单、不读正文
@@ -272,9 +274,74 @@ export function runWorkspaceCheck(options: { agent?: string; format?: string }):
   if (failed) process.exitCode = 1
 }
 
+// --adopt：把“根目录带 .git 但仍要管理下级项目”的目录显式声明为容器
+// 只创建容器标记；根路由壳仍由 workspace init 生成
+export async function runWorkspaceAdopt(options: { dryRun?: boolean; yes?: boolean; format?: string }): Promise<void> {
+  if (!assertJsonFormat(options.format)) return
+  const info = resolveProject(process.cwd())
+  if (info.source === "workspace") {
+    console.error("⚠️ 当前目录已是工作区容器，无需 --adopt")
+    process.exitCode = 1
+    return
+  }
+  if (info.source !== "git") {
+    console.error("⚠️ --adopt 需要根目录是 git 仓库且下方有独立项目")
+    process.exitCode = 1
+    return
+  }
+  const root = info.root
+  if (isWorkspaceContainer(root)) {
+    console.error("⚠️ 当前目录已有工作区容器标记")
+    process.exitCode = 1
+    return
+  }
+  const found = findProjects(root, { allowProjectRoot: true })
+  if (found.projects.length === 0) {
+    console.error("⚠️ 根目录下方没有可识别的项目，未创建容器标记")
+    process.exitCode = 1
+    return
+  }
+  const projects = found.projects.map((item) => item.dir)
+  const emit = (written: boolean): void => {
+    if (options.format === "json") {
+      printJson(
+        jsonEnvelope({
+          command: "workspace init",
+          data: { adopt: true, root, marker: WORKSPACE_MARKER_FILE, projects, dryRun: Boolean(options.dryRun), written },
+        }),
+      )
+      return
+    }
+    console.log(`根目录：${foldHome(root)}（git 工作树）`)
+    console.log(`${written ? "已创建" : "将创建"}容器标记：${WORKSPACE_MARKER_FILE}`)
+    console.log(`下级项目：${projects.length} 个`)
+    for (const project of projects) console.log(`  - ${foldHome(project)}`)
+    if (written) console.log(line.hint("下一步运行 toolkit workspace init 生成根路由壳"))
+  }
+  if (options.dryRun) {
+    emit(false)
+    return
+  }
+  if (!options.yes) {
+    if (!process.stdin.isTTY) {
+      console.error("⚠️ 非交互环境写入须显式加 --yes（或先用 --dry-run 预览）")
+      process.exitCode = EXIT.INTERACTIVE
+      return
+    }
+    const ok = await askConfirm({ message: `把 ${foldHome(root)} 声明为工作区容器？`, default: true })
+    if (!ok) {
+      console.error(line.hint("已取消，未创建容器标记"))
+      return
+    }
+  }
+  writeFileAtomic(join(root, WORKSPACE_MARKER_FILE), renderWorkspaceMarker())
+  emit(true)
+}
+
 // init：生成/刷新根路由壳；dry-run 只预览，实际写入受 --yes / TTY 确认约束
 export async function runWorkspaceInit(options: {
   agent?: string
+  adopt?: boolean
   check?: boolean
   dryRun?: boolean
   yes?: boolean
@@ -283,6 +350,10 @@ export async function runWorkspaceInit(options: {
   if (!assertJsonFormat(options.format)) return
   if (options.check) {
     runWorkspaceCheck(options)
+    return
+  }
+  if (options.adopt) {
+    await runWorkspaceAdopt(options)
     return
   }
   const info = resolveProject(process.cwd())
@@ -374,11 +445,12 @@ export function registerWorkspaceCommands(program: Command): void {
     .command("init")
     .description("生成/刷新根路由壳（--check 只读检测是否过期）")
     .option("--agent <name>", `指定 agent：${WORKSPACE_AGENT_VALUES.join(" / ")}`)
+    .option("--adopt", "把带 .git 的根目录声明为工作区容器（创建 .toolkit-workspace.json）")
     .option("--check", "只读检测根路由壳是否过期；过期退出 1")
     .option("--dry-run", "只预览，不写盘")
     .option("--yes", "跳过写前确认（非交互环境必填）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action(async (options: { agent?: string; check?: boolean; dryRun?: boolean; yes?: boolean; format?: string }) => {
+    .action(async (options: { agent?: string; adopt?: boolean; check?: boolean; dryRun?: boolean; yes?: boolean; format?: string }) => {
       await runWorkspaceInit(options)
     })
 }

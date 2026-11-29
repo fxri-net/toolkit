@@ -108,6 +108,12 @@ v2 有标记与稳定 ID 但无归档面，v1 连标记都没有。
 按当前 agent 只生成对应的薄指针，未识别时只写 `AGENTS.md`。项目增删或指针切换后重跑一次即可；
 过期用 `toolkit workspace init --check` 检测，内容漂移退出 `1`。
 
+## 目录带空 .git，但想把它当容器怎么办？
+
+优先确认这个仓库是否误建：无提交、无远端时可直接删除 `.git`（不可逆，需确认）。
+需要保留仓库时，在根执行 `toolkit workspace init --adopt` 创建 `.toolkit-workspace.json`；
+标记优先于 `.git`，根自身不计为项目，下级项目正常发现。
+
 ## 之前建出的 `.tasks` / `.toolkit` 成了旧落点，怎么处理？
 
 用 `toolkit status` 确认项目根，把旧任务档与配置合并进项目根后删除副本；`task check` 提示分裂产物、`upgrade` 列旧落点人工项，均只报不改。

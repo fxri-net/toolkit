@@ -4,7 +4,9 @@ import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { setHomeDirForTest } from "../config"
 import { ENV_AGENT } from "../env"
+import { resolveProject } from "../scope/project-root"
 import { tempDir } from "./helpers"
+import { WORKSPACE_MARKER_FILE, renderWorkspaceMarker } from "../workspace/marker"
 import {
   WORKSPACE_BLOCK_END,
   WORKSPACE_BLOCK_START,
@@ -235,5 +237,31 @@ describe("工作区根路由壳：过期检测", () => {
     fixtures.push(repo)
     mkdirSync(join(repo, ".git"))
     expect(inspectWorkspaceShell(repo, { agent: "generic" }).state).toBe("not-applicable")
+  })
+})
+
+describe("工作区容器标记", () => {
+  it("标记优先于 .git，带仓库的根目录仍能发现下级项目", () => {
+    const root = tempDir("fxts-tk-wmarker-")
+    fixtures.push(root)
+    mkdirSync(join(root, ".git"))
+    mkdirSync(join(root, "a", ".git"), { recursive: true })
+    expect(resolveProject(root).source).not.toBe("workspace")
+    writeFileSync(join(root, WORKSPACE_MARKER_FILE), renderWorkspaceMarker(), "utf8")
+    expect(resolveProject(root).source).toBe("workspace")
+    expect(collectWorkspaceProjects(root).projects.map((item) => item.name)).toEqual(["a"])
+  })
+
+  it("标记非法时生成拒绝、体检报错", () => {
+    const root = tempDir("fxts-tk-wmarker-bad-")
+    fixtures.push(root)
+    mkdirSync(join(root, ".git"))
+    mkdirSync(join(root, "a", ".git"), { recursive: true })
+    writeFileSync(join(root, WORKSPACE_MARKER_FILE), "{ bad json", "utf8")
+    expect(resolveProject(root).source).toBe("workspace")
+    expect(() => planWorkspaceInit(root, { agent: "generic" })).toThrow("容器标记异常")
+    const result = inspectWorkspaceShell(root, { agent: "generic" })
+    expect(result.state).toBe("drift")
+    expect(result.issues.some((issue) => issue.code === "marker-invalid")).toBe(true)
   })
 })

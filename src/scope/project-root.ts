@@ -9,6 +9,7 @@ import { CONFIG_LOCAL_FILE, CONFIG_PROJECT_FILE, getHomeDir } from "../config"
 import { PROJECT_SKILL_DIRS } from "../conventions/entry"
 import { canonicalPath, normalizePathForCompare, probeRepo } from "../git-ignore"
 import { PROJECT_STATE_DIR, PROJECT_STATE_FILE } from "../skills/types"
+import { isWorkspaceContainer } from "../workspace/marker"
 
 // 项目标志：与语言、任务区位置无关。`.tasks` 是任务区路径（可配置到项目外），`package.json` 只证明 Node 项目，二者都不参与项目身份
 const PROJECT_MARKERS = [
@@ -85,12 +86,15 @@ export interface FoundProject extends WorkspaceRepo {
 }
 
 // 任意层级的工作区发现：纯文件夹是容器，命中项目标志（`.git` 或配置 / 产物目录）记为项目并停止下钻（项目是叶子）
-// 起点自身是项目时不扫描其内部——项目内部不是工作区
+// 起点自身是项目时不扫描其内部——项目内部不是工作区；显式 allowProjectRoot 或存在容器标记时例外
 // 跳过隐藏目录、`node_modules` 与目录符号链接（Dirent 对链接按非目录处理，避免环路）
-export function findProjects(start: string): { projects: FoundProject[]; truncated: boolean } {
+export function findProjects(
+  start: string,
+  options: { allowProjectRoot?: boolean } = {},
+): { projects: FoundProject[]; truncated: boolean } {
   const projects: FoundProject[] = []
   let truncated = false
-  if (isProjectRoot(start)) return { projects, truncated }
+  if (isProjectRoot(start) && !options.allowProjectRoot && !isWorkspaceContainer(start)) return { projects, truncated }
   const walk = (dir: string, depth: number): void => {
     if (truncated || depth > PROJECT_SCAN_MAX_DEPTH) return
     let entries
@@ -153,6 +157,17 @@ export function resolveProject(start = process.cwd()): ProjectInfo {
   const forced = projectOverride ?? process.env.FX_TOOLKIT_PROJECT
   const origin = resolve(forced ?? start)
   if (forced) return { root: origin, source: "override", gitRoot: findGitRoot(origin) }
+  // 容器标记优先于 git：根目录带 .git 但仍显式声明为容器时，继续向下发现项目
+  if (isWorkspaceContainer(origin)) {
+    const { projects, truncated } = findProjects(origin, { allowProjectRoot: true })
+    return {
+      root: origin,
+      source: "workspace",
+      gitRoot: null,
+      workspace: projects.map(({ dir, initialized }) => ({ dir, initialized })),
+      workspaceTruncated: truncated || undefined,
+    }
+  }
   const repo = probeRepo(origin)
   if (repo.kind === "repo") {
     const root = resolve(repo.root)

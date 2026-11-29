@@ -196,4 +196,45 @@ describe("工作区根路由壳（CLI 契约）", () => {
     const payload = JSON.parse(json.out.join("\n")) as { data: { workspaceShell: { state: string } } }
     expect(payload.data.workspaceShell.state).toBe("up-to-date")
   })
+
+  it("--adopt 把带 .git 的根声明为容器并发现下级项目", { timeout: 30000 }, async () => {
+    const repo = makeRepo("repo")
+    const child = makeRepo("repo", "child")
+
+    const dry = await runCli(["workspace", "init", "--adopt", "--dry-run", "--format", "json", "--cwd", repo])
+    expect(dry.code).toBe(0)
+    const dryPayload = JSON.parse(dry.out.join("\n")) as { data: { adopt: boolean; written: boolean } }
+    expect(dryPayload.data.adopt).toBe(true)
+    expect(dryPayload.data.written).toBe(false)
+    expect(existsSync(join(repo, ".toolkit-workspace.json"))).toBe(false)
+
+    const adopt = await runCli(["workspace", "init", "--adopt", "--yes", "--cwd", repo])
+    expect(adopt.code).toBe(0)
+    expect(existsSync(join(repo, ".toolkit-workspace.json"))).toBe(true)
+
+    const context = await runCli(["workspace", "context", "--format", "json", "--cwd", repo])
+    const payload = JSON.parse(context.out.join("\n")) as { data: { projects: Array<{ root: string }> } }
+    expect(payload.data.projects.map((item) => item.root)).toContain(child)
+
+    const init = await runCli(["workspace", "init", "--agent", "generic", "--yes", "--cwd", repo])
+    expect(init.code).toBe(0)
+    expect(existsSync(join(repo, "AGENTS.md"))).toBe(true)
+
+    const tasks = await runCli(["task", "init", "--workspace", "--dry-run", "--cwd", repo])
+    expect(tasks.code).toBe(0)
+  })
+
+  it("--adopt 在无下级项目时拒绝，非 TTY 无 --yes 不写", { timeout: 30000 }, async () => {
+    const lonely = makeRepo("lonely")
+    const none = await runCli(["workspace", "init", "--adopt", "--yes", "--cwd", lonely])
+    expect(none.code).toBe(1)
+    expect(none.err.join("\n")).toContain("没有可识别的项目")
+
+    const repo = makeRepo("repo2")
+    makeRepo("repo2", "child")
+    const noYes = await runCli(["workspace", "init", "--adopt", "--cwd", repo])
+    expect(noYes.code).toBe(2)
+    expect(noYes.err.join("\n")).toContain("非交互环境")
+    expect(existsSync(join(repo, ".toolkit-workspace.json"))).toBe(false)
+  })
 })

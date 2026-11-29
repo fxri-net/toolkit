@@ -8,6 +8,7 @@ import { ENV_AGENT } from "../env"
 import { readTextFile } from "../read-text"
 import { findProjects, isProjectRoot } from "../scope/project-root"
 import { detectAgent } from "../usage/sessions"
+import { isWorkspaceContainer, readWorkspaceMarker } from "./marker"
 
 // 区块标识：所有平台共用的逻辑名；自由命名文件加 toolkit- 前缀
 export const WORKSPACE_POINTER_ID = "toolkit-workspace"
@@ -88,7 +89,7 @@ export function tasksDirOf(root: string): string {
 
 // 发现项目并计算每个项目的规范入口：conventions 索引优先，其次项目根 AGENTS.md
 export function collectWorkspaceProjects(root: string): { projects: WorkspaceProjectEntry[]; truncated: boolean } {
-  if (isProjectRoot(root)) throw new WorkspaceShellError("根目录本身是项目，不是多仓工作区容器")
+  if (isProjectRoot(root) && !isWorkspaceContainer(root)) throw new WorkspaceShellError("根目录本身是项目，不是多仓工作区容器")
   const found = findProjects(root)
   if (found.projects.length === 0) throw new WorkspaceShellError("当前目录下方没有可识别的项目，无法生成根路由壳")
   const projects = found.projects.map(({ dir }) => {
@@ -220,6 +221,8 @@ export function pointerForAgent(agent: WorkspaceAgent): WorkspaceAgentPointer {
 
 // 生成计划：只读，供 dry-run、实际写入与 R2 的漂移检测共用
 export function planWorkspaceInit(root: string, options: { agent?: string } = {}): WorkspaceInitPlan {
+  const marker = readWorkspaceMarker(root)
+  if (marker.present && !marker.valid) throw new WorkspaceShellError(`容器标记异常：${marker.reason ?? "无法识别"}`)
   const detection = detectWorkspaceAgent(root, options.agent)
   const { projects, truncated } = collectWorkspaceProjects(root)
   const agentsFile = join(root, "AGENTS.md")
@@ -312,6 +315,10 @@ export function inspectWorkspaceShell(root: string, options: { agent?: string } 
     }
   }
   const issues: WorkspaceShellIssue[] = []
+  const marker = readWorkspaceMarker(root)
+  if (marker.present && !marker.valid) {
+    issues.push({ code: "marker-invalid", level: "error", message: `容器标记异常：${marker.reason ?? "无法识别"}` })
+  }
   if (collected.truncated) issues.push({ code: "truncated", level: "warn", message: "项目数量达到发现上限，无法完整判断" })
   const text = existsSync(agentsFile) ? readTextFile(agentsFile) : ""
   let located: ReturnType<typeof locateBlock> = null
@@ -363,7 +370,9 @@ export function inspectWorkspaceShell(root: string, options: { agent?: string } 
   }
   const hasError = issues.some((item) => item.level === "error")
   const markerBroken = issues.some((item) => item.code === "marker-broken")
-  const state = !located && !markerBroken ? "missing" : hasError ? "drift" : "up-to-date"
+  // 只有“单纯缺壳”判 missing；标记非法等其它错误仍判 drift，避免掩盖真正原因
+  const otherError = issues.some((item) => item.level === "error" && item.code !== "missing")
+  const state = !located && !markerBroken && !otherError ? "missing" : hasError ? "drift" : "up-to-date"
   return {
     root,
     state,
