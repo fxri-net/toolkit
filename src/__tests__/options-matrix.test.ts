@@ -1259,3 +1259,23 @@ describe("upgrade 批量参数", () => {
     expect(r.log.join("\n")).toContain("未选择任何迁移项，已取消")
   })
 })
+
+describe("workspace init 选项采纳", () => {
+  it("--agent 非法、--format 非法与非 TTY 缺 --yes 均拒绝", async () => {
+    const container = join(sandbox, "ws-matrix")
+    rmSync(container, { recursive: true, force: true })
+    mkdirSync(join(container, "a", ".git"), { recursive: true })
+
+    const badAgent = await runCli(["workspace", "init", "--agent", "bogus", "--cwd", container])
+    expect(badAgent.code).toBe(1)
+    expect(badAgent.err.join("\n")).toContain("不支持的 agent")
+
+    const badFormat = await runCli(["workspace", "init", "--format", "yaml", "--cwd", container])
+    expect(badFormat.code).toBe(1)
+    expect(badFormat.err.join("\n")).toContain("仅支持 json")
+
+    const noYes = await runCli(["workspace", "init", "--agent", "generic", "--cwd", container])
+    expect(noYes.code).toBe(2)
+    expect(noYes.err.join("\n")).toContain("非交互环境")
+  })
+})

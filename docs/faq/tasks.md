@@ -102,6 +102,11 @@ v2 有标记与稳定 ID 但无归档面，v1 连标记都没有。
 （`toolkit workspace` / `workspace context`），规范与写入回到项目会话；根目录本身是项目时按该项目生效，行为不变。
 判定与命令见[多目录与工作区 · 按会话单位隔离](../multi-project#按会话单位隔离)。
 
+## 容器根的 AGENTS.md 路由壳是什么？
+
+`toolkit workspace init` 生成，只含项目清单与「进项目先读其规范入口」的纪律，不含任何项目规范正文；
+按当前 agent 只生成对应的薄指针，未识别时只写 `AGENTS.md`。项目增删或指针切换后重跑一次即可。
+
 ## 之前建出的 `.tasks` / `.toolkit` 成了旧落点，怎么处理？
 
 用 `toolkit status` 确认项目根，把旧任务档与配置合并进项目根后删除副本；`task check` 提示分裂产物、`upgrade` 列旧落点人工项，均只报不改。

@@ -1,0 +1,165 @@
+// 工作区根路由壳单测：区块合并、agent 检测、项目入口与版本兼容
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
+import { setHomeDirForTest } from "../config"
+import { ENV_AGENT } from "../env"
+import { tempDir } from "./helpers"
+import {
+  WORKSPACE_BLOCK_END,
+  WORKSPACE_BLOCK_START,
+  WORKSPACE_POINTER_END,
+  WORKSPACE_POINTER_START,
+  WORKSPACE_SCHEMA_VERSION,
+  WorkspaceShellError,
+  collectWorkspaceProjects,
+  detectWorkspaceAgent,
+  planWorkspaceInit,
+  renderPointerBlock,
+  renderWorkspaceBlock,
+  upsertBlock,
+} from "../workspace/shell"
+
+const fixtures: string[] = []
+
+// 临时容器：项目用 .git 目录标记，避免 findProjects 继续下钻
+function makeContainer(projects: Record<string, { conventions?: string; agents?: string }> = {}): string {
+  const root = tempDir("fxts-tk-wshell-")
+  fixtures.push(root)
+  for (const [name, files] of Object.entries(projects)) {
+    mkdirSync(join(root, name, ".git"), { recursive: true })
+    if (files.conventions !== undefined) {
+      const file = join(root, name, ".tasks", "conventions", "index.md")
+      mkdirSync(join(file, ".."), { recursive: true })
+      writeFileSync(file, files.conventions, "utf8")
+    }
+    if (files.agents !== undefined) writeFileSync(join(root, name, "AGENTS.md"), files.agents, "utf8")
+  }
+  return root
+}
+
+afterEach(() => {
+  setHomeDirForTest(undefined)
+  for (const dir of fixtures.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+describe("工作区根路由壳：区块与项目入口", () => {
+  it("项目入口优先 conventions 索引，其次项目 AGENTS.md，都无则标记未初始化", () => {
+    const root = makeContainer({
+      a: { conventions: "# index" },
+      b: { agents: "# b" },
+      c: {},
+    })
+    const { projects } = collectWorkspaceProjects(root)
+    expect(projects.map((item) => [item.name, item.entry])).toEqual([
+      ["a", "a/.tasks/conventions/index.md"],
+      ["b", "b/AGENTS.md"],
+      ["c", null],
+    ])
+  })
+
+  it("根目录本身是项目、或下方无项目时拒绝生成", () => {
+    const repo = tempDir("fxts-tk-wshell-repo-")
+    fixtures.push(repo)
+    mkdirSync(join(repo, ".git"))
+    expect(() => collectWorkspaceProjects(repo)).toThrow(WorkspaceShellError)
+    const empty = tempDir("fxts-tk-wshell-empty-")
+    fixtures.push(empty)
+    expect(() => collectWorkspaceProjects(empty)).toThrow("没有可识别的项目")
+  })
+
+  it("区块渲染带 schemaVersion，且不含项目规范正文", () => {
+    const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: "a/.tasks/conventions/index.md" }])
+    expect(block).toContain(`schemaVersion: ${WORKSPACE_SCHEMA_VERSION}`)
+    expect(block).toContain("只应用当前项目目录内的规范")
+    expect(block).not.toContain("# index")
+  })
+
+  it("合并区块：新建、追加、替换、幂等与标记损坏", () => {
+    const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: null }])
+    expect(upsertBlock("", block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END).action).toBe("created")
+    const appended = upsertBlock("# user\n", block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
+    expect(appended.action).toBe("appended")
+    expect(appended.content.startsWith("# user")).toBe(true)
+    const replaced = upsertBlock(appended.content, block.replace("未初始化", "已初始化"), WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
+    expect(replaced.action).toBe("updated")
+    expect(replaced.content).toContain("已初始化")
+    expect(upsertBlock(replaced.content, block.replace("未初始化", "已初始化"), WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END).action).toBe("unchanged")
+    expect(() => upsertBlock(WORKSPACE_BLOCK_START, block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)).toThrow("标记不成对")
+  })
+
+  it("CRLF 文件保持 CRLF 行尾", () => {
+    const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: null }])
+    const merged = upsertBlock("user\r\n", block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
+    expect(merged.content).toContain("\r\n")
+    expect(merged.content.replace(/\r\n/g, "")).not.toContain("\n")
+  })
+
+  it("指针区块只指向 AGENTS.md，不复制项目清单", () => {
+    const merged = upsertBlock("", renderPointerBlock(), WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)
+    expect(merged.content).toContain("根 `AGENTS.md`")
+    expect(merged.content).not.toContain("a/.tasks")
+  })
+})
+
+describe("工作区根路由壳：agent 检测", () => {
+  it("显式 agent 优先，并归一 trae-cn / claude-code", () => {
+    expect(detectWorkspaceAgent("/tmp", "trae-cn").agent).toBe("trae")
+    expect(detectWorkspaceAgent("/tmp", "claude-code").agent).toBe("claude")
+    expect(detectWorkspaceAgent("/tmp", "generic").detectedBy).toBe("显式指定")
+  })
+
+  it("环境变量与会话变量按优先级识别", () => {
+    const root = makeContainer({})
+    expect(detectWorkspaceAgent(root, undefined, { [ENV_AGENT]: "gemini" })).toEqual({
+      agent: "gemini",
+      detectedBy: "环境变量",
+    })
+    expect(detectWorkspaceAgent(root, undefined, { TRAE_SESSION_ID: "x" }).agent).toBe("trae")
+    expect(detectWorkspaceAgent(root, undefined, { CLAUDE_SESSION_ID: "x" }).agent).toBe("claude")
+  })
+
+  it("项目目录与 home 配置目录依次回落，最后 generic", () => {
+    const root = makeContainer({})
+    mkdirSync(join(root, ".claude"))
+    expect(detectWorkspaceAgent(root, undefined, {}).agent).toBe("claude")
+    const emptyHome = tempDir("fxts-tk-wshell-home-")
+    fixtures.push(emptyHome)
+    setHomeDirForTest(emptyHome)
+    const plain = makeContainer({})
+    expect(detectWorkspaceAgent(plain, undefined, {})).toEqual({ agent: "generic", detectedBy: "未识别" })
+  })
+
+  it("非法与暂不支持的 agent 报错", () => {
+    expect(() => detectWorkspaceAgent("/tmp", "bogus")).toThrow("不支持的 agent")
+    expect(() => detectWorkspaceAgent("/tmp", "cursor")).toThrow("暂不支持 Cursor")
+  })
+})
+
+describe("工作区根路由壳：初始化计划", () => {
+  it("generic 只写 AGENTS.md，trae 额外生成前缀指针", () => {
+    const root = makeContainer({ a: {} })
+    const generic = planWorkspaceInit(root, { agent: "generic" })
+    expect(generic.agentsAction).toBe("create")
+    expect(generic.pointerFile).toBeNull()
+    const trae = planWorkspaceInit(root, { agent: "trae" })
+    expect(trae.pointerFile).toBe(".trae/rules/toolkit-workspace.md")
+    expect(trae.pointerAction).toBe("create")
+  })
+
+  it("未来版本的区块拒绝覆盖，旧版本允许更新", () => {
+    const root = makeContainer({ a: {} })
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      `${WORKSPACE_BLOCK_START}\nschemaVersion: 2.0\n${WORKSPACE_BLOCK_END}\n`,
+      "utf8",
+    )
+    expect(() => planWorkspaceInit(root, { agent: "generic" })).toThrow("高于当前 toolkit")
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      `${WORKSPACE_BLOCK_START}\nschemaVersion: 0.9\n${WORKSPACE_BLOCK_END}\n`,
+      "utf8",
+    )
+    expect(planWorkspaceInit(root, { agent: "generic" }).agentsAction).toBe("update")
+  })
+})

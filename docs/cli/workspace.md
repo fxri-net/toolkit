@@ -5,13 +5,14 @@ title: 工作区（workspace）
 # 工作区（workspace）
 
 > 按会话单位查看项目清单、项目根与项目上下文（任务区、规范载体入口、规则文件、项目面技能）。
-> 只读：不写文件、不改技能形态、不代用户切换会话。
+> 默认只读；`init` 是唯一写入口，用于生成/刷新根路由壳。
 
 ## 用途与场景
 
 - 多仓 / 多层目录：容器会话里先看清有哪些项目、各自初始化到哪一步
 - 准备改某个项目：先取到它的项目根，再以该目录作为会话根重新打开
 - 排查「规范为什么没生效」：确认项目内是否真有 `AGENTS.md` / `.trae/rules` 与 conventions 索引
+- 让容器会话知道「在哪个项目就按哪个项目规范」：用 `workspace init` 生成根路由壳
 
 ## 常用命令
 
@@ -22,6 +23,29 @@ toolkit workspace open                   # 容器按唯一信号给出唯一项�
 toolkit workspace context                # 当前项目上下文（容器内逐项目输出）
 toolkit workspace context --format json  # 统一信封，供 AI / 脚本消费
 ```
+
+```bash
+toolkit workspace init                       # 生成/刷新根路由壳（按当前 agent）
+toolkit workspace init --dry-run             # 只预览，不写盘
+toolkit workspace init --agent claude --yes  # 显式指定 agent 并写入
+```
+
+## 生成根路由壳（init）
+
+`init` 生成根 `AGENTS.md` 的 `toolkit-workspace` 区块，并按当前 agent 只生成对应薄指针；区块只含路由与纪律，不含任何项目规范正文。
+
+| agent | 薄指针 |
+| --- | --- |
+| Trae / Trae CN | `.trae/rules/toolkit-workspace.md` |
+| Claude Code | `CLAUDE.md` 区块 |
+| GitHub Copilot | `.github/copilot-instructions.md` 区块 |
+| Gemini CLI | `GEMINI.md` 区块 |
+| Codex / 未识别 | 无（直接读 `AGENTS.md`） |
+
+- 识别优先级：`--agent` > `FX_TOOLKIT_AGENT` > 会话变量 > 项目目录 > home 配置目录 > 未识别。
+- 区块内 `schemaVersion: 1.0`；结构变更才升版，项目增删不升版。
+- 只更新当前 agent 的区块，不删除其他 agent 指针；区块外用户内容保留。
+- 未识别时只写 `AGENTS.md` 并提示 `--agent`；非法值直接报错，不静默回落。
 
 ## 输出内容
 
@@ -39,6 +63,7 @@ toolkit workspace context --format json  # 统一信封，供 AI / 脚本消费
 | --- | --- |
 | `open [project]` | 指定项目路径；缺省取当前目录。容器多候选时列清单，不置失败退出 |
 | `context` | 只读上下文；容器内逐项目输出，单项目输出自身 |
+| `init` | 生成/刷新根路由壳；`--dry-run` 只预览，`--yes` 非交互写入，`--agent` 指定平台 |
 | `--format <format>` | 仅支持 `json`；非法值报错并按失败退出 |
 | `--project <path>` | 全局参数，指定项目根；与 `context` 同用 |
 
@@ -51,6 +76,9 @@ toolkit workspace context --format json  # 统一信封，供 AI / 脚本消费
 | `root` / `source` | 会话起点解析出的项目根与来源 |
 | `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `conventions{dir,index,exists}` / `rules[]` / `skillDirs[]` |
 
+`workspace init` 的 `data` 另含：`agent` / `detectedBy` / `schemaVersion` / `projects[]`（`name` / `entry`）/
+`files[]`（`path` / `action`）/ `written`；`--dry-run` 时附 `agentsContent` / `pointerContent`。
+
 ⚠️ 文本模式把 home 前缀折叠为 `~/…`；`--format json` 保留绝对路径供脚本定位。
 
 ## 边界
@@ -59,7 +87,8 @@ toolkit workspace context --format json  # 统一信封，供 AI / 脚本消费
 （写命令仍会按唯一信号自动选仓，显式 `--project` 更稳）。
 `workspace open` 只打印项目根与指引，不改变当前会话；要让规范真正生效，须以该项目根重新打开会话。
 
-⚠️ 容器根不承载项目规范：根级 `AGENTS.md` 只放路由与纪律，不放任何项目的条文；项目规范只住项目内。
+⚠️ `workspace` 默认只读，`init` 是唯一写入口；它只写根 `AGENTS.md` 区块与当前 agent 薄指针，不落任务 / 配置产物。
+根级 `AGENTS.md` 只放路由与纪律，不放任何项目的条文；项目规范只住项目内。
 `workspace context` 只列规范入口与文件清单，不把任何项目的正文带进容器上下文。
 
 ## 相关页面

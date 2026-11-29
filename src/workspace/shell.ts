@@ -1,0 +1,262 @@
+// 工作区根路由壳：区块渲染、合并、agent 检测与指针映射的唯一实现
+// 根 AGENTS.md 只放路由与纪律，各 agent 薄指针只指向该区块，不复制项目规范正文
+import { existsSync } from "node:fs"
+import { isAbsolute, join, relative, sep } from "node:path"
+import { loadToolkitConfig } from "../config"
+import { contractVersionState, type ContractVersion } from "../contract-version"
+import { ENV_AGENT } from "../env"
+import { readTextFile } from "../read-text"
+import { findProjects, isProjectRoot } from "../scope/project-root"
+import { detectAgent } from "../usage/sessions"
+
+// 区块标识：所有平台共用的逻辑名；自由命名文件加 toolkit- 前缀
+export const WORKSPACE_POINTER_ID = "toolkit-workspace"
+export const WORKSPACE_SCHEMA_VERSION: ContractVersion = "1.0"
+export const WORKSPACE_BLOCK_START = "<!-- toolkit-workspace:start -->"
+export const WORKSPACE_BLOCK_END = "<!-- toolkit-workspace:end -->"
+export const WORKSPACE_POINTER_START = "<!-- toolkit-workspace-pointer:start -->"
+export const WORKSPACE_POINTER_END = "<!-- toolkit-workspace-pointer:end -->"
+
+// 首版支持的 agent：Cursor 需 .mdc frontmatter，留到二期
+export type WorkspaceAgent = "trae" | "claude" | "codex" | "copilot" | "gemini" | "generic"
+
+// 显式 --agent 允许的取值：trae-cn 与 claude-code 归一到同族
+const AGENT_VALUES: Record<string, WorkspaceAgent> = {
+  trae: "trae",
+  "trae-cn": "trae",
+  claude: "claude",
+  "claude-code": "claude",
+  codex: "codex",
+  copilot: "copilot",
+  gemini: "gemini",
+  generic: "generic",
+}
+
+// 显式取值帮助文案：命令 help 与报错共用一份
+export const WORKSPACE_AGENT_VALUES = ["trae", "trae-cn", "claude", "codex", "copilot", "gemini", "generic"]
+
+// 工作区根路由壳错误：调用方统一打印中文原因并以失败退出
+export class WorkspaceShellError extends Error {}
+
+// 单个项目的路由条目：entry 为 null 表示尚未初始化规范入口
+export interface WorkspaceProjectEntry {
+  root: string
+  name: string
+  entry: string | null
+}
+
+// agent 检测结果：detectedBy 供输出解释来源
+export interface WorkspaceAgentDetection {
+  agent: WorkspaceAgent
+  detectedBy: string
+}
+
+// agent 对应的薄指针：null 表示该 agent 直接读 AGENTS.md
+export interface WorkspaceAgentPointer {
+  file: string | null
+  label: string
+}
+
+// 工作区初始化计划：dry-run 与实际写入共用同一份期望内容
+export interface WorkspaceInitPlan {
+  root: string
+  agent: WorkspaceAgent
+  detectedBy: string
+  projects: WorkspaceProjectEntry[]
+  truncated: boolean
+  agentsFile: string
+  agentsAction: "create" | "update" | "unchanged"
+  agentsContent: string
+  pointerFile: string | null
+  pointerAction: "create" | "update" | "unchanged" | "none"
+  pointerContent: string | null
+}
+
+// 路径显示：仓库根相对、统一 / 分隔；项目外路径保留绝对形式
+function displayPath(root: string, file: string): string {
+  const rel = relative(root, file)
+  if (rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)) return rel.split(sep).join("/")
+  return file.split(sep).join("/")
+}
+
+// 按项目根读取配置：task.dir 相对路径以该项目根为基准，绝对路径原样使用
+export function tasksDirOf(root: string): string {
+  const section = loadToolkitConfig(root)?.task
+  const configured = section && typeof section === "object" ? (section as Record<string, unknown>).dir : undefined
+  const dir = typeof configured === "string" ? configured : ".tasks"
+  return isAbsolute(dir) ? dir : join(root, dir)
+}
+
+// 发现项目并计算每个项目的规范入口：conventions 索引优先，其次项目根 AGENTS.md
+export function collectWorkspaceProjects(root: string): { projects: WorkspaceProjectEntry[]; truncated: boolean } {
+  if (isProjectRoot(root)) throw new WorkspaceShellError("根目录本身是项目，不是多仓工作区容器")
+  const found = findProjects(root)
+  if (found.projects.length === 0) throw new WorkspaceShellError("当前目录下方没有可识别的项目，无法生成根路由壳")
+  const projects = found.projects.map(({ dir }) => {
+    const tasksDir = tasksDirOf(dir)
+    const index = join(tasksDir, "conventions", "index.md")
+    const agents = join(dir, "AGENTS.md")
+    const entry = existsSync(index) ? displayPath(root, index) : existsSync(agents) ? displayPath(root, agents) : null
+    return { root: dir, name: displayPath(root, dir), entry }
+  })
+  return { projects, truncated: found.truncated }
+}
+
+// 渲染根路由区块：只含路由与纪律，不含任何项目规范正文
+export function renderWorkspaceBlock(projects: WorkspaceProjectEntry[], eol = "\n"): string {
+  const lines = [
+    WORKSPACE_BLOCK_START,
+    `schemaVersion: ${WORKSPACE_SCHEMA_VERSION}`,
+    "",
+    "## 工作区项目路由（由 toolkit 生成，勿手改区块内内容）",
+    "",
+    "本目录是多仓工作区，规范按项目独立生效。开始某项目内任务前，先读该项目的规范入口：",
+    ...projects.map((item) => `- \`${item.name}\` → ${item.entry ? `\`${item.entry}\`` : "未初始化（先运行 `toolkit task init`）"}`),
+    "",
+    "纪律：只应用当前项目目录内的规范，不把某项目规范套到其它项目。",
+    WORKSPACE_BLOCK_END,
+  ]
+  return lines.join(eol)
+}
+
+// 渲染 agent 薄指针区块：只指向 AGENTS.md，不复制项目清单
+export function renderPointerBlock(eol = "\n"): string {
+  return [
+    WORKSPACE_POINTER_START,
+    "> 本文件由 toolkit 生成，勿手改。工作区项目路由以根 `AGENTS.md` 的 `toolkit-workspace` 区块为准；开始项目内任务前先读该区块。",
+    WORKSPACE_POINTER_END,
+  ].join(eol)
+}
+
+// 统计标记出现次数：标记成对校验用
+function countOccurrences(text: string, marker: string): number {
+  let count = 0
+  let from = 0
+  for (;;) {
+    const at = text.indexOf(marker, from)
+    if (at === -1) return count
+    count += 1
+    from = at + marker.length
+  }
+}
+
+// 定位区块：两端都无返回 null；只出现一端或多组视为标记损坏
+function locateBlock(text: string, startMarker: string, endMarker: string): { start: number; end: number } | null {
+  const starts = countOccurrences(text, startMarker)
+  const ends = countOccurrences(text, endMarker)
+  if (starts === 0 && ends === 0) return null
+  if (starts !== 1 || ends !== 1) throw new WorkspaceShellError("区块标记不成对，请先手工清理后再运行")
+  const start = text.indexOf(startMarker)
+  const end = text.indexOf(endMarker)
+  if (end < start) throw new WorkspaceShellError("区块标记顺序异常，请先手工清理后再运行")
+  return { start, end: end + endMarker.length }
+}
+
+// 读取区块内的 schemaVersion：无区块或无版本行返回 null
+function blockSchema(text: string): string | null {
+  const located = locateBlock(text, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
+  if (!located) return null
+  const body = text.slice(located.start, located.end)
+  return /^schemaVersion:\s*(\d+\.\d+)\s*$/m.exec(body)?.[1] ?? null
+}
+
+// 合并区块：无则追加，有则替换；保留区块外用户内容与文件行尾
+export function upsertBlock(
+  text: string,
+  block: string,
+  startMarker: string,
+  endMarker: string,
+): { content: string; action: "created" | "appended" | "updated" | "unchanged" } {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n"
+  const normalized = block.replace(/\r?\n/g, eol)
+  if (text.trim() === "") return { content: `${normalized}${eol}`, action: "created" }
+  const located = locateBlock(text, startMarker, endMarker)
+  if (!located) {
+    const prefix = text.endsWith(eol) ? text : `${text}${eol}`
+    return { content: `${prefix}${eol}${normalized}${eol}`, action: "appended" }
+  }
+  const content = `${text.slice(0, located.start)}${normalized}${text.slice(located.end)}`
+  return { content, action: content === text ? "unchanged" : "updated" }
+}
+
+// 归一显式 agent 取值：非法值给出完整候选，不静默回落
+function normalizeAgent(value: string): WorkspaceAgent {
+  const key = value.trim().toLowerCase()
+  if (key === "cursor") throw new WorkspaceShellError("暂不支持 Cursor 规则格式（需要 .mdc frontmatter），可先用 generic 只写 AGENTS.md")
+  const agent = AGENT_VALUES[key]
+  if (!agent) throw new WorkspaceShellError(`不支持的 agent「${value}」；可选：${WORKSPACE_AGENT_VALUES.join(" / ")}`)
+  return agent
+}
+
+// 检测当前 agent：显式 > 环境变量 > 会话变量 > 项目目录 > home 配置目录 > generic
+export function detectWorkspaceAgent(
+  root: string,
+  explicit?: string,
+  env: NodeJS.ProcessEnv = process.env,
+): WorkspaceAgentDetection {
+  if (explicit !== undefined && explicit.trim() !== "") return { agent: normalizeAgent(explicit), detectedBy: "显式指定" }
+  const configured = env[ENV_AGENT]?.trim()
+  if (configured) return { agent: normalizeAgent(configured), detectedBy: "环境变量" }
+  if (env.TRAE_SESSION_ID) return { agent: "trae", detectedBy: "会话变量" }
+  if (env.CLAUDE_SESSION_ID || env.CLAUDE_CONFIG_DIR) return { agent: "claude", detectedBy: "会话变量" }
+  if (existsSync(join(root, ".trae"))) return { agent: "trae", detectedBy: "项目目录" }
+  if (existsSync(join(root, ".claude"))) return { agent: "claude", detectedBy: "项目目录" }
+  if (existsSync(join(root, ".github", "copilot-instructions.md"))) return { agent: "copilot", detectedBy: "项目目录" }
+  if (existsSync(join(root, "GEMINI.md"))) return { agent: "gemini", detectedBy: "项目目录" }
+  if (existsSync(join(root, "AGENTS.md"))) return { agent: "generic", detectedBy: "项目目录（仅 AGENTS.md）" }
+  const homeAgent = detectAgent(env)
+  if (homeAgent === "trae") return { agent: "trae", detectedBy: "home 配置目录" }
+  if (homeAgent === "claude") return { agent: "claude", detectedBy: "home 配置目录" }
+  return { agent: "generic", detectedBy: "未识别" }
+}
+
+// agent → 薄指针文件：generic / codex 直接读 AGENTS.md
+export function pointerForAgent(agent: WorkspaceAgent): WorkspaceAgentPointer {
+  if (agent === "trae") return { file: ".trae/rules/toolkit-workspace.md", label: "Trae 规则" }
+  if (agent === "claude") return { file: "CLAUDE.md", label: "Claude Code" }
+  if (agent === "copilot") return { file: ".github/copilot-instructions.md", label: "GitHub Copilot" }
+  if (agent === "gemini") return { file: "GEMINI.md", label: "Gemini CLI" }
+  return { file: null, label: "AGENTS.md" }
+}
+
+// 生成计划：只读，供 dry-run、实际写入与 R2 的漂移检测共用
+export function planWorkspaceInit(root: string, options: { agent?: string } = {}): WorkspaceInitPlan {
+  const detection = detectWorkspaceAgent(root, options.agent)
+  const { projects, truncated } = collectWorkspaceProjects(root)
+  const agentsFile = join(root, "AGENTS.md")
+  const agentsExists = existsSync(agentsFile)
+  const current = agentsExists ? readTextFile(agentsFile) : ""
+  const schema = blockSchema(current)
+  if (schema !== null) {
+    const state = contractVersionState(schema, WORKSPACE_SCHEMA_VERSION)
+    if (state === "newer") {
+      throw new WorkspaceShellError(`根路由壳版本 ${schema} 高于当前 toolkit 支持的 ${WORKSPACE_SCHEMA_VERSION}，请升级 toolkit 后重试`)
+    }
+    if (state === "unknown") throw new WorkspaceShellError(`无法识别根路由壳版本「${schema}」，请手工检查 AGENTS.md`)
+  }
+  const agentsMerged = upsertBlock(current, renderWorkspaceBlock(projects), WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
+  const pointer = pointerForAgent(detection.agent)
+  let pointerAction: WorkspaceInitPlan["pointerAction"] = "none"
+  let pointerContent: string | null = null
+  if (pointer.file) {
+    const pointerFile = join(root, pointer.file)
+    const pointerExists = existsSync(pointerFile)
+    const pointerCurrent = pointerExists ? readTextFile(pointerFile) : ""
+    const merged = upsertBlock(pointerCurrent, renderPointerBlock(), WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)
+    pointerContent = merged.content
+    pointerAction = pointerExists ? (merged.action === "unchanged" ? "unchanged" : "update") : "create"
+  }
+  return {
+    root,
+    agent: detection.agent,
+    detectedBy: detection.detectedBy,
+    projects,
+    truncated,
+    agentsFile,
+    agentsAction: !agentsExists ? "create" : agentsMerged.action === "unchanged" ? "unchanged" : "update",
+    agentsContent: agentsMerged.content,
+    pointerFile: pointer.file,
+    pointerAction,
+    pointerContent,
+  }
+}

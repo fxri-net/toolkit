@@ -1,11 +1,12 @@
-// 工作区只读命令：按会话单位查看项目清单与项目上下文，不写任何文件
+// 工作区命令：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
 // 结构性隔离的入口：容器会话只做跨项目汇总，规范与写入按项目会话生效
-import { existsSync, readdirSync, statSync } from "node:fs"
-import { isAbsolute, join, resolve } from "node:path"
+import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import type { Command } from "commander"
-import { loadToolkitConfig } from "../config"
 import { foldHome } from "../config-status"
+import { askConfirm } from "../cli-ui"
 import { PROJECT_SKILL_DIRS } from "../conventions/entry"
+import { EXIT } from "../exit-codes"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import {
   PROJECT_SOURCE_LABELS,
@@ -16,6 +17,13 @@ import {
   type ProjectInfo,
 } from "../scope/project-root"
 import { line } from "../term-style"
+import { writeFileAtomic } from "../write-atomic"
+import {
+  WORKSPACE_AGENT_VALUES,
+  WORKSPACE_SCHEMA_VERSION,
+  planWorkspaceInit,
+  tasksDirOf,
+} from "../workspace/shell"
 import { printJson } from "./shared"
 
 // 规则文件探测位：agent 侧按工作区根注入，这里只列清单、不读正文
@@ -35,14 +43,6 @@ interface ProjectContext {
   conventions: { dir: string; index: string; exists: boolean }
   rules: Array<{ path: string; kind: string }>
   skillDirs: string[]
-}
-
-// 按项目根读取配置：task.dir 相对路径以该项目根为基准，绝对路径原样使用
-function tasksDirOf(root: string): string {
-  const section = loadToolkitConfig(root)?.task
-  const configured = section && typeof section === "object" ? (section as Record<string, unknown>).dir : undefined
-  const dir = typeof configured === "string" ? configured : ".tasks"
-  return isAbsolute(dir) ? dir : join(root, dir)
 }
 
 // 收集项目上下文：只读文件存在性，不解析正文，避免把规范内容带进容器会话
@@ -164,9 +164,133 @@ export function runWorkspaceContext(options: { format?: string }): void {
   }
 }
 
-// 注册工作区域：裸命令给视图，open / context 均为只读
+// 动作中文名：文本输出与写后提示共用
+function actionLabel(action: "create" | "update" | "unchanged" | "none"): string {
+  if (action === "create") return "创建"
+  if (action === "update") return "更新"
+  if (action === "unchanged") return "无需更新"
+  return "无"
+}
+
+// agent 显示名：与 help 的可选值对应
+function agentLabel(agent: string): string {
+  if (agent === "trae") return "Trae / Trae CN"
+  if (agent === "claude") return "Claude Code"
+  if (agent === "codex") return "Codex"
+  if (agent === "copilot") return "GitHub Copilot"
+  if (agent === "gemini") return "Gemini CLI"
+  return "未识别（仅 AGENTS.md）"
+}
+
+// 执行写入：文本模式 TTY 确认；JSON 模式必须 --yes，避免脚本交互卡住
+async function writeWorkspaceShell(
+  plan: ReturnType<typeof planWorkspaceInit>,
+  options: { yes?: boolean; format?: string },
+): Promise<boolean> {
+  if (options.format === "json" && !options.yes) {
+    console.error("⚠️ --format json 写入须显式加 --yes（或先用 --dry-run 预览）")
+    process.exitCode = EXIT.INTERACTIVE
+    return false
+  }
+  if (options.format !== "json" && !options.yes) {
+    if (!process.stdin.isTTY) {
+      console.error("⚠️ 非交互环境写入须显式加 --yes（或先用 --dry-run 预览）")
+      process.exitCode = EXIT.INTERACTIVE
+      return false
+    }
+    const ok = await askConfirm({ message: "写入根路由壳？", default: true })
+    if (!ok) {
+      console.error(line.hint("已取消，未写入"))
+      return false
+    }
+  }
+  if (plan.agentsAction !== "unchanged") writeFileAtomic(plan.agentsFile, plan.agentsContent)
+  if (plan.pointerFile && plan.pointerContent && plan.pointerAction !== "none" && plan.pointerAction !== "unchanged") {
+    const file = join(plan.root, plan.pointerFile)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileAtomic(file, plan.pointerContent)
+  }
+  return true
+}
+
+// init：生成/刷新根路由壳；dry-run 只预览，实际写入受 --yes / TTY 确认约束
+export async function runWorkspaceInit(options: {
+  agent?: string
+  dryRun?: boolean
+  yes?: boolean
+  format?: string
+}): Promise<void> {
+  if (!assertJsonFormat(options.format)) return
+  const info = resolveProject(process.cwd())
+  if (info.source !== "workspace") {
+    console.error("⚠️ 当前目录不是多仓工作区容器；请进入容器根再运行（根目录本身是项目时不生成根路由壳）")
+    process.exitCode = 1
+    return
+  }
+  let plan: ReturnType<typeof planWorkspaceInit>
+  try {
+    plan = planWorkspaceInit(info.root, { agent: options.agent })
+  } catch (error) {
+    console.error(`⚠️ ${(error as Error).message}`)
+    process.exitCode = 1
+    return
+  }
+  const noChange = plan.agentsAction === "unchanged" && (plan.pointerAction === "none" || plan.pointerAction === "unchanged")
+  const needsWrite = !options.dryRun && !noChange
+  let written = false
+  if (needsWrite) written = await writeWorkspaceShell(plan, options)
+  if (needsWrite && !written) return
+  if (options.format === "json") {
+    printJson(
+      jsonEnvelope({
+        command: "workspace init",
+        data: {
+          root: plan.root,
+          agent: plan.agent,
+          detectedBy: plan.detectedBy,
+          schemaVersion: WORKSPACE_SCHEMA_VERSION,
+          projects: plan.projects.map((item) => ({ name: item.name, entry: item.entry })),
+          truncated: plan.truncated,
+          dryRun: Boolean(options.dryRun),
+          written,
+          files: [
+            { path: "AGENTS.md", action: plan.agentsAction },
+            ...(plan.pointerFile ? [{ path: plan.pointerFile, action: plan.pointerAction }] : []),
+          ],
+          agentsContent: plan.agentsContent,
+          pointerContent: plan.pointerContent,
+        },
+      }),
+    )
+    return
+  }
+  console.log(`根目录：${foldHome(plan.root)}（工作区）`)
+  console.log(`agent：${agentLabel(plan.agent)}（${plan.detectedBy}）`)
+  console.log(`项目：${plan.projects.length} 个${plan.truncated ? "（清单已截断）" : ""}`)
+  console.log(`AGENTS.md：${actionLabel(plan.agentsAction)}`)
+  console.log(`指针：${plan.pointerFile ? `${plan.pointerFile}（${actionLabel(plan.pointerAction)}）` : "无（AGENTS.md 直接承载）"}`)
+  if (options.dryRun) {
+    console.log("")
+    console.log(plan.agentsContent)
+    if (noChange) console.log(line.hint("以上为当前内容，无需更新"))
+    return
+  }
+  if (noChange) {
+    console.log(line.hint("根路由壳已是最新，无需写入"))
+    return
+  }
+  if (written) {
+    console.log(
+      line.ok(
+        `已写入根路由壳：AGENTS.md ${actionLabel(plan.agentsAction)}${plan.pointerFile ? `；${plan.pointerFile} ${actionLabel(plan.pointerAction)}` : ""}`,
+      ),
+    )
+  }
+}
+
+// 注册工作区域：裸命令给视图，open / context 只读，init 生成根路由壳
 export function registerWorkspaceCommands(program: Command): void {
-  const workspace = program.command("workspace").description("工作区：按会话单位查看项目清单与项目上下文（只读）")
+  const workspace = program.command("workspace").description("工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳")
   workspace.action(() => runWorkspaceView())
   workspace
     .command("open [project]")
@@ -181,5 +305,15 @@ export function registerWorkspaceCommands(program: Command): void {
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: { format?: string }) => {
       runWorkspaceContext(options)
+    })
+  workspace
+    .command("init")
+    .description("生成/刷新根路由壳（按当前 agent 只生成对应薄指针）")
+    .option("--agent <name>", `指定 agent：${WORKSPACE_AGENT_VALUES.join(" / ")}`)
+    .option("--dry-run", "只预览，不写盘")
+    .option("--yes", "跳过写前确认（非交互环境必填）")
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action(async (options: { agent?: string; dryRun?: boolean; yes?: boolean; format?: string }) => {
+      await runWorkspaceInit(options)
     })
 }

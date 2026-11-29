@@ -11,7 +11,7 @@
 | `toolkit setup` | 本机接入：安装技能、配置全局规则与生效范围（不初始化任务区） | — | [本机接入](./cli/setup) |
 | `toolkit task` | 任务管理：初始化、总览、建档、更新、归档、校验、归一、统计、导入导出 | `init` / `add` / `update` / `archive` / `check` / `normalize` / `stats` / `export` / `import` | [任务管理](./cli/task) |
 | `toolkit status` | 整体状态：只读聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项 | — | [整体状态](./cli/status) |
-| `toolkit workspace` | 工作区：按会话单位查看项目清单与项目上下文（只读） | `open` / `context` | [工作区](./cli/workspace) |
+| `toolkit workspace` | 工作区：查看清单与上下文；`init` 生成路由壳 | `open` / `context` / `init` | [工作区](./cli/workspace) |
 | `toolkit capability` | 能力复读：分组列出规则模块、技能、概念与命令组 | — | [能力复读](./cli/capability) |
 | `toolkit rule` | 全局规则：列出模块、组合输出、锚点校验与缓存管理 | `list` / `compose` / `reset` / `check` / `sync` | [全局规则](./cli/rule) |
 | `toolkit scope` | 作用域：按项目 / 目录判定技能是否生效（默认全域生效） | `status` / `allow` / `deny` / `remove` / `default` / `reset` / `profile` / `guard`（裸命令进交互，详见 scope 页） | [作用域](./cli/scope) |
@@ -23,8 +23,8 @@
 | `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
 | `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤 | `list` / `show` | [概念目录](./cli/concept) |
 | `toolkit config` | 配置唯一写入口（键清单 + 分层写入）与只读体检 | `list` / `get` / `set` / `unset` / `status` | [配置体检](./cli/config) |
-| `toolkit privacy` | 隐私体检：本机绝对路径扫描与归一（按项目档位） | `scan` | [隐私体检](./cli/privacy) |
-| `toolkit docs` | 文档站全量校验（默认）、主题写入与分项校验 | `check` / `theme` / `nav` / `dist` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
+| `toolkit privacy` | 隐私体检：本机路径扫描与归一 | `scan` | [隐私体检](./cli/privacy) |
+| `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `dist` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
 | `toolkit help` | 显示帮助 | — | — |
 
 ## 按场景找命令
@@ -156,7 +156,7 @@
 | --- | --- | --- |
 | `FX_TOOLKIT_REDACT` | `FX_TOOLKIT_NO_UPDATE_CHECK` | `FX_TOOLKIT_CHECK_WARN` |
 | `FX_TOOLKIT_DEBUG_UPDATE_CHECK` | `FX_TOOLKIT_USAGE_DIR` | `FX_TOOLKIT_USAGE_AGENT` |
-| `FX_TOOLKIT_USAGE_SESSION` | `FX_TOOLKIT_USAGE_NO_WORKER` |  |
+| `FX_TOOLKIT_USAGE_SESSION` | `FX_TOOLKIT_USAGE_NO_WORKER` | `FX_TOOLKIT_AGENT` |
 <!-- toolkit:env-vars:end -->
 
 旧名（如 `FX_REDACT`、`TOOLKIT_USAGE_DIR`）不再读取：命中时只在 stderr 提示一次，取值按新名或默认值处理。

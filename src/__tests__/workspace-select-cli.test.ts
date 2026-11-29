@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { tempDir } from "./helpers"
@@ -121,5 +121,53 @@ describe("工作区只读命令（CLI 契约）", () => {
     const ambiguous = await runCli(["workspace", "open", "--cwd", ws])
     expect(ambiguous.code).toBe(0)
     expect(ambiguous.err.join("\n")).toContain("无法唯一确定项目")
+  })
+})
+
+describe("工作区根路由壳（CLI 契约）", () => {
+  it("--dry-run 输出计划但不写文件", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    const result = await runCli(["workspace", "init", "--dry-run", "--agent", "trae", "--format", "json", "--cwd", ws])
+    expect(result.code).toBe(0)
+    const payload = JSON.parse(result.out.join("\n")) as {
+      data: { agent: string; files: Array<{ path: string; action: string }> }
+    }
+    expect(payload.data.agent).toBe("trae")
+    expect(payload.data.files.some((file) => file.path === "AGENTS.md" && file.action === "create")).toBe(true)
+    expect(existsSync(join(ws, "AGENTS.md"))).toBe(false)
+    expect(existsSync(join(ws, ".trae", "rules", "toolkit-workspace.md"))).toBe(false)
+  })
+
+  it("generic 只写 AGENTS.md，trae 额外生成前缀指针", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    const generic = await runCli(["workspace", "init", "--agent", "generic", "--yes", "--cwd", ws])
+    expect(generic.code).toBe(0)
+    expect(existsSync(join(ws, "AGENTS.md"))).toBe(true)
+    expect(existsSync(join(ws, "CLAUDE.md"))).toBe(false)
+
+    const trae = await runCli(["workspace", "init", "--agent", "trae", "--yes", "--cwd", ws])
+    expect(trae.code).toBe(0)
+    expect(existsSync(join(ws, ".trae", "rules", "toolkit-workspace.md"))).toBe(true)
+  })
+
+  it("非 TTY 无 --yes 时拒绝写入", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    const result = await runCli(["workspace", "init", "--agent", "generic", "--cwd", ws])
+    expect(result.code).toBe(2)
+    expect(result.err.join("\n")).toContain("非交互环境")
+    expect(existsSync(join(ws, "AGENTS.md"))).toBe(false)
+  })
+
+  it("根目录是项目或空目录时拒绝生成", { timeout: 30000 }, async () => {
+    const repo = makeRepo("repo")
+    const root = await runCli(["workspace", "init", "--agent", "generic", "--yes", "--cwd", repo])
+    expect(root.code).toBe(1)
+    expect(root.err.join("\n")).toContain("不是多仓工作区容器")
+
+    const empty = join(home, "empty")
+    mkdirSync(empty, { recursive: true })
+    const none = await runCli(["workspace", "init", "--agent", "generic", "--yes", "--cwd", empty])
+    expect(none.code).toBe(1)
+    expect(none.err.join("\n")).toContain("不是多仓工作区容器")
   })
 })
