@@ -97,6 +97,58 @@ describe("文档一致性：规划态与执行态分离", () => {
   })
 })
 
+// 版本登记：规则 / 主题 / 契约版本必须在源码与文档中一致，未登记即视为未纳入监管
+describe("文档一致性：版本登记", () => {
+  it("规则 / 主题 / 契约版本与文档登记一致且格式合法", () => {
+    const pick = (file: string, pattern: RegExp): string => {
+      const matched = pattern.exec(readDoc(file))
+      expect(matched, `${file} 未找到版本常量`).not.toBeNull()
+      return matched?.[1] as string
+    }
+    const ruleTable = readDoc("docs/cli/docs-check.md")
+    const latest = (command: string): string | undefined =>
+      [...ruleTable.matchAll(new RegExp(`\\| \`${command}\` \\| ([0-9.]+) \\|`, "g"))].at(-1)?.[1]
+
+    for (const [file, constant, command] of [
+      ["src/docs/nav.ts", "NAV_RULES_VERSION", "docs nav check"],
+      ["src/docs/titles.ts", "TITLES_RULES_VERSION", "docs titles check"],
+      ["src/docs/dist.ts", "DIST_RULES_VERSION", "docs dist check"],
+    ] as const) {
+      const version = pick(file, new RegExp(`${constant} = "([^"]+)"`))
+      expect(version, `${constant} 格式非法`).toMatch(/^\d+\.\d+\.\d+$/)
+      expect(version, `${constant} 未与 docs-check 规则表最新行同步`).toBe(latest(command))
+    }
+
+    const theme = pick("src/docs/theme.ts", /THEME_VERSION = "([^"]+)"/)
+    expect(theme, "主题版本格式非法").toMatch(/^\d+\.\d+$/)
+    expect(pick("templates/docs-theme/custom.css", /fxri-docs-theme: ([0-9.]+)/)).toBe(theme)
+    expect(pick("docs/.vitepress/theme/custom.css", /fxri-docs-theme: ([0-9.]+)/)).toBe(theme)
+    expect(readDoc("docs/cli/docs-theme.md")).toContain(`/* fxri-docs-theme: ${theme} */`)
+
+    const contract = pick("src/skills/types.ts", /STATE_SCHEMA_VERSION[^=]*= "([^"]+)"/)
+    expect(contract, "契约版本格式非法").toMatch(/^\d+\.\d+$/)
+    expect(readDoc("docs/config/skill.md"), "契约版本未在配置参考登记").toContain(`"${contract}"`)
+    expect(readDoc("docs/cli.md"), "契约版本未在 CLI 参考登记").toContain(`"${contract}"`)
+  })
+
+  // 整理历史必须无痕：动作不归档、不提交；执行期记录与风险/清理提醒缺一即失败
+  it("历史整理无痕口径、风险提示与清理提醒齐全", () => {
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    for (const phrase of ["执行期记录", "不可逆", "不归档", "不提交", "清理"]) {
+      expect(reference, `history-compaction 缺少「${phrase}」`).toContain(phrase)
+    }
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; adoption: { steps: Array<{ title: string; detail: string }> } }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "history-compaction")
+    expect(concept, "概念目录缺少 history-compaction").toBeDefined()
+    const details = (concept?.adoption.steps ?? []).map((step) => step.detail).join("\n")
+    expect(details).toContain("不可逆")
+    expect(details).toContain("执行期记录")
+    expect(details).toContain("清理备份与执行期记录")
+  })
+})
+
 // 站点更新日志主页的期望内容：直接调用镜像脚本的转换函数，不在测试内复刻同一份逻辑
 // （复刻会让脚本缺陷被同样的错误实现掩盖，CRLF 误报即由此漏过）
 describe("文档一致性：更新日志镜像", () => {
