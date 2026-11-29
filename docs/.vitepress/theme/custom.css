@@ -219,39 +219,54 @@
   border-radius: 8px;
 }
 
-/* 特性卡片内：图标与标题同一行，说明文字跨满两列（VitePress 默认把三者竖排，图标独占一行） */
+/* 特性卡片骨架：标题 1 行、摘要 2 行、链接贴底；内距 18/20，行距 6/10 */
 .VPFeatures .VPFeature .box {
   display: grid;
   grid-template-columns: auto 1fr;
-  column-gap: 12px;
-  align-items: center;
+  grid-template-rows: auto 1fr auto;
+  column-gap: 10px;
+  row-gap: 6px;
+  align-items: start;
+  padding: 18px 20px;
 }
 
-/* 图标列固定 32px：link-text 是新增网格项，auto 列会被它的宽度撑大，把标题挤窄换行 */
+/* 图标列固定 30px：link-text 是新增网格项，auto 列会被它的宽度撑大，把标题挤窄换行 */
 .VPFeatures .VPFeature .box:has(.icon) {
-  grid-template-columns: 32px 1fr;
-}
-
-/* 链接行跨满两列，不参与图标 / 标题的列宽计算 */
-.VPFeatures .VPFeature .link-text {
-  grid-column: 1 / -1;
+  grid-template-columns: 30px 1fr;
 }
 
 .VPFeatures .VPFeature .icon {
-  width: 32px;
-  height: 32px;
-  margin-bottom: 0;
-  font-size: 18px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  font-size: 16px;
 }
 
 .VPFeatures .VPFeature .title {
   margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  align-self: center;
 }
 
 .VPFeatures .VPFeature .details {
   grid-column: 1 / -1;
-  padding-top: 12px;
+  min-height: 44px;  /* 固定 2 行 × 22px，短内容也占满，卡片等高 */
+  padding-top: 0;
+  font-size: 14px;
+  line-height: 22px;
 }
+
+/* 链接行跨满两列并贴底，不再随内容浮动 */
+.VPFeatures .VPFeature .link-text {
+  grid-column: 1 / -1;
+  align-self: end;
+  padding-top: 6px;
+}
+
+/* 卡片间距 18 → 14：与外框一起收紧整体留白 */
+.VPFeatures .items { margin: -6px; }
+.VPFeatures .items > .item { padding: 6px; }
 
 /* 表格：中性表头 + 统一留白，保留 VitePress 默认横向滚动 */
 .vp-doc th {

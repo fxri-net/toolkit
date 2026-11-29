@@ -21,82 +21,82 @@ hero:
 features:
   - icon: ✅
     title: 协作 · 方案落盘即约束
-    details: 方案确认完就丢、AI 会话一关什么都不剩？任务文件落在仓库 .tasks/，格式自动校验、完成后自动归档，决策不再随会话消失。
+    details: 方案确认即落盘为任务文件，校验、归档与规范沉淀全自动。
     link: ./guide
     linkText: 查看工作流
   - icon: 📐
     title: 协作 · 规范载体可校验
-    details: 任务里提炼的规范收进 .tasks/conventions/：v3 三分区、稳定 ID 索引、结构升级与表格 / 索引单元格归一，规范可检索也可体检。
+    details: 把任务里提炼的规范收进可检索载体，支持升级与体检。
     link: ./cli/convention
     linkText: 查看规范载体
   - icon: 🔒
     title: 协作 · 多人协作不互踩
-    details: 任务唯一键 + 先查后写约定 + 归档排他锁，多人（含多个 AI）同时维护任务不会互相覆盖。
+    details: 任务唯一键与归档锁，多人多 AI 同时维护不互相覆盖。
     link: ./cli/task
     linkText: 查看任务规范
   - icon: 📊
     title: 协作 · 全目录总览与统计
-    details: 一条命令扫 .tasks/ 全目录，按状态/负责人/范围/日期过滤，可导出 CSV / XLSX / JSON。
+    details: 一条命令扫全目录，按状态、负责人与日期过滤并导出。
     link: ./cli/task
     linkText: 查看任务管理
   - icon: 📁
     title: 协作 · 多目录与工作区
-    details: 在子目录执行、前后端各自 git、多层目录混排：按改动自动选仓，任意层级都能找到项目，产物不乱跑。
+    details: 子目录执行与多仓混排时自动选仓，产物统一落项目根。
     link: ./multi-project
     linkText: 查看多目录
   - icon: 📋
     title: 协作 · 一眼自查
-    details: 一条命令汇总任务区、技能现场、配置层、文档站与升级项；带检查开关时可直接当门禁使用。
+    details: 一条命令汇总任务、技能、配置与文档站状态，可当门禁。
     link: ./cli/status
     linkText: 查看状态
   - icon: 🧩
     title: 分发 · AI 技能包
-    details: 不装本工具，也能让 AI 按同一套规范干活——零依赖 Agent Skills，各 agent 全局技能目录通用。装了 CLI 后一条命令分发到各 agent，与 CLI 同一发布批次。
+    details: 零依赖 Agent Skills，一份内容分发到各 agent。
     link: ./cli/skill
     linkText: 查看技能分发
   - icon: 💡
     title: 分发 · 概念目录可采纳
-    details: 可迁移的工程概念与采纳步骤，概念本体不绑定具体工具；已装工具时另可查看本仓参考实现。
+    details: 按场景浏览可迁移的工程概念与采纳步骤，本体不绑定工具。
     link: ./concepts
     linkText: 查看概念清单
   - icon: 🧭
     title: 分发 · 全局规则可组合
-    details: 按模块组合、排序与复制 AI 全局规则（角色、输出、工作流、提交、使用统计等），预设与缓存随包分发，升级后重新组合即同步。
+    details: 按模块组合、排序并复制 AI 全局规则，升级后重新组合即同步。
     link: ./cli/rule
     linkText: 查看规则组合
   - icon: 🎯
     title: 分发 · 作用域按目录生效
-    details: 默认全域生效；只想在公司项目生效、个人项目不被插入时，按目录、标记、git 远端或技能矩阵设定生效范围。
+    details: 按目录、标记或 git 远端限定生效范围，默认全域。
     link: ./cli/scope
     linkText: 查看作用域
   - icon: 📈
     title: 分发 · 技能使用有据可查
-    details: 统计技能在哪些会话、被哪句话触发、用了多少次；默认关闭、不联网、数据只留本机。
+    details: 统计技能在哪些会话、被哪句话触发，数据只留本机。
     link: ./cli/usage
     linkText: 查看使用统计
   - icon: 🌍
-    title: 治理 · 多语言 CHANGELOG
-    details: 封装 changesets，条目按变更类型（新增/修复/优化…）语义分组，分组标题不再被英文格式头绑架，任意语言可配置扩展。
+    title: 治理 · 多语言日志
+    details: 变更集按类型分组生成多语言更新日志，分组标题可本地化。
     link: ./cli/release
     linkText: 查看发版
   - icon: 🛡️
     title: 治理 · 隐私脱敏
-    details: 任务正文与 CHANGELOG 落盘前自动掩码邮箱、手机号、密钥等敏感信息，多人协作不泄密。
+    details: 任务与日志落盘前自动掩码邮箱、手机号与密钥。
     link: ./cli/privacy
     linkText: 查看隐私体检
   - icon: 🌐
     title: 治理 · 文档站工程化
-    details: 主题、导航与构建产物按随包规则校验，多仓文档站样式与导航漂移一条命令发现。
+    details: 主题、导航与构建产物按随包规则校验，漂移可发现。
     link: ./cli/docs-theme
     linkText: 查看文档站主题
   - icon: 🔄
     title: 治理 · 升级迁移可回滚
-    details: 旧工程配置、技能旧名与本机契约数据一次迁到当前版本，预演、复检与备份恢复齐备。
+    details: 旧配置、技能旧名与契约数据一次迁移，预演与回滚齐备。
     link: ./cli/upgrade
     linkText: 查看升级迁移
   - icon: 🧰
     title: 治理 · 配置体检
-    details: 三层配置的生效值与来源一目了然，写入走唯一入口，改动前可预演并回滚。
+    details: 三层配置的生效值与来源一目了然，改动前可预演。
     link: ./cli/config
     linkText: 查看配置体检
 ---
