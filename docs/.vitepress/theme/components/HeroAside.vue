@@ -1,38 +1,25 @@
 <script setup lang="ts">
 // 首页 hero 右侧流程卡：内容来自首页 frontmatter 的 heroAside，未配置时不渲染
-import { computed } from "vue"
+// 只依赖 vitepress，不直接导入 vue
 import { useData } from "vitepress"
 
-interface HeroAsideStep {
-  role?: string
-  text: string
-}
-
-interface HeroAsideConfig {
-  title?: string
-  steps: HeroAsideStep[]
-  note?: string
-}
-
 const { frontmatter } = useData()
-
-const config = computed<HeroAsideConfig | undefined>(() => {
-  const value = (frontmatter.value as { heroAside?: HeroAsideConfig }).heroAside
-  return value && Array.isArray(value.steps) && value.steps.length > 0 ? value : undefined
-})
 </script>
 
 <template>
-  <div v-if="config" class="fx-hero-aside">
-    <p v-if="config.title" class="fx-hero-aside-title">{{ config.title }}</p>
+  <div
+    v-if="Array.isArray(frontmatter.heroAside?.steps) && frontmatter.heroAside.steps.length"
+    class="fx-hero-aside"
+  >
+    <p v-if="frontmatter.heroAside.title" class="fx-hero-aside-title">{{ frontmatter.heroAside.title }}</p>
     <ol class="fx-hero-aside-steps">
-      <li v-for="(step, index) in config.steps" :key="index" class="fx-hero-aside-step">
-        <span class="fx-hero-aside-index">{{ index + 1 }}</span>
+      <li v-for="(step, index) in frontmatter.heroAside.steps" :key="index" class="fx-hero-aside-step">
+        <span class="fx-hero-aside-index">{{ Number(index) + 1 }}</span>
         <span class="fx-hero-aside-text">{{ step.text }}</span>
         <span v-if="step.role" class="fx-hero-aside-role">{{ step.role }}</span>
       </li>
     </ol>
-    <p v-if="config.note" class="fx-hero-aside-note">{{ config.note }}</p>
+    <p v-if="frontmatter.heroAside.note" class="fx-hero-aside-note">{{ frontmatter.heroAside.note }}</p>
   </div>
 </template>
 

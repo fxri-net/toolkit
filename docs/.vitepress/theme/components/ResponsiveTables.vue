@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // 表格增强的运行时兜底：静态表格已在构建期完成列数判定与结构改写
 // 这里只处理动态插入的表格，以及宽表外壳的可聚焦状态（依赖实际溢出宽度）
-import { nextTick, onBeforeUnmount, onMounted, watch } from "vue"
-import { useRoute } from "vitepress"
+// 只依赖 vitepress 的 onContentUpdated，不直接导入 vue
+import { onContentUpdated } from "vitepress"
 import { classifyTable } from "../markdown-tables"
 
-const route = useRoute()
 let observer: MutationObserver | undefined
 let resizeObserver: ResizeObserver | undefined
 const wideShells = new Set<HTMLElement>()
+let started = false
 
 // 宽表外壳仅在桌面且实际溢出时可聚焦：移动端记录卡与宽屏无溢出都不应产生假焦点
 function updateWideShell(shell: HTMLElement): void {
@@ -112,19 +112,13 @@ function annotate(): void {
   }
 }
 
-async function refresh(): Promise<void> {
-  await nextTick()
-  annotate()
-  trackWideShells()
-}
-
-onMounted(() => {
+// 首次内容更新时创建观察器；主题 Layout 常驻，组件不会因路由切换卸载
+function start(): void {
   resizeObserver = new ResizeObserver((entries) => {
     for (const entry of entries) {
       if (entry.target instanceof HTMLElement) updateWideShell(entry.target)
     }
   })
-  refresh()
   // 内容页内动态插入的表格（如展开块、组件渲染）也要覆盖
   observer = new MutationObserver(() => {
     annotate()
@@ -132,16 +126,22 @@ onMounted(() => {
   })
   observer.observe(document.body, { childList: true, subtree: true })
   window.addEventListener("resize", updateAllWideShells)
+}
+
+// 每次内容更新后补做增强；首次同时启动观察器
+onContentUpdated(() => {
+  if (!started) {
+    started = true
+    start()
+  }
+  annotate()
+  trackWideShells()
 })
 
-watch(
-  () => route.path,
-  () => {
-    refresh()
-  },
-)
-
-onBeforeUnmount(() => {
+// 开发期热更新时清理观察器，避免旧模块的监听继续运行
+type HotContext = { dispose(callback: () => void): void }
+const hot = (import.meta as ImportMeta & { hot?: HotContext }).hot
+hot?.dispose(() => {
   observer?.disconnect()
   resizeObserver?.disconnect()
   window.removeEventListener("resize", updateAllWideShells)

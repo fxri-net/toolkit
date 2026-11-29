@@ -72,7 +72,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-plan-task 1.13.56
   fxri-release-changelog 1.4.15
   fxri-test-tty 0.1.6
-  fxri-writing-docs 0.2.29
+  fxri-writing-docs 0.2.30
   fxri-writing-skill 1.0.11
 
 概念（33）：
@@ -1645,7 +1645,7 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.56、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
+技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.56、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.30、fxri-writing-skill@1.0.11
 内容闸门：未开启（全文安装）
 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
@@ -1726,7 +1726,7 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.56、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
+项目面 · 技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.56、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.30、fxri-writing-skill@1.0.11
 项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理
 项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）
 项目面 · 启用后默认安装 core 技能（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task

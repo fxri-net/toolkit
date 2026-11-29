@@ -20,9 +20,12 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 | `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1。另检查站点配置接线：`markdown.config` 未注册 `fxriMarkdownTables` 或 `head` 未接入 `widthInitHeadEntry` / `widthInitScript` 时只告警并给可复制片段，不改退出码 |
 | `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，站点配置缺注册项时直接给出片段 |
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.5 */` 标记版本
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.6 */` 标记版本
 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
 `brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
+
+模板源码只导入 `vitepress` 与相对模块，不直接导入 `vue`；下游不需要额外安装 `vue` 或 `vue-tsc`
+即可在 IDE 中解析组件依赖，VitePress 构建期会处理 Vue 运行时。
 
 模板版本是否已对外发布，以发布标签上的模板首行为准：`git show v<版本>:templates/docs-theme/custom.css`。
 未随任何版本发布的批次内不重复升版，本仓的提交次数不构成升版理由。
@@ -41,6 +44,8 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 首页 hero、卡片、首页正文与文档页整体始终取页面框架宽度，与顶栏内容区对齐，两种模式只差框架宽度。
 顶栏开关是文字内置的滑杆开关：滑杆位置与底色表示状态，宽屏用浅品牌底、窄屏用中性底，左侧另有竖线隔离；
 偏好写入 `localStorage` 的 `fxri-site-width`，本地选择优先于站点默认；< 1024px 视口隐藏。
+开关的两个状态各有一个静态按钮，由 `html.fx-narrow` 与 CSS 决定显示；点击只切换根类与本地偏好，
+首帧由 head 脚本在绘制前应用。
 
 默认宽度只由 `theme/width-init.ts` 的 `DEFAULT_WIDTH` 决定（缺省 `wide`，可改 `narrow`），
 `themeConfig.fxri.defaultWidth` 与 head 脚本都引用它，不在站点配置里另写一份字面量。
@@ -127,11 +132,12 @@ export default defineConfig({
 即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。
 组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
-⚠️ 从 2.4 及更早版本升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、
-`components/WidthToggle.vue`、`components/HeroAside.vue`、`components/ResponsiveTables.vue`、
-`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件。
-再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，否则首帧仍会切换一次；
-品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
+⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，
+下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。从 2.4 及更早版本升级还会补齐 2.5 新增的
+`Layout.vue`、`components/WidthToggle.vue`、`components/HeroAside.vue`、
+`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check`
+会报缺少文件。再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，否则首帧仍会
+切换一次；品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
 下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
 
 ⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 行宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；

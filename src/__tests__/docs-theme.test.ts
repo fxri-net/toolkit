@@ -1,6 +1,6 @@
 // 文档站统一主题：校验 / 写入的行为边界与品牌段保护
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
-import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs"
+import { readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { checkDocsTheme, checkDocsWiring, writeDocsTheme, THEME_VERSION } from "../docs/theme"
 import { DEFAULT_WIDTH, widthInitHeadEntry, widthInitScript } from "../../templates/docs-theme/width-init"
@@ -16,6 +16,30 @@ beforeEach(() => {
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
+
+// 收集分发模板中的源码文件：守卫只约束随包下发的 .vue / .ts
+function templateSources(sourceDir: string): string[] {
+  const files: string[] = []
+  for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
+    const full = join(sourceDir, entry.name)
+    if (entry.isDirectory()) files.push(...templateSources(full))
+    else if (entry.name.endsWith(".vue") || entry.name.endsWith(".ts")) files.push(full)
+  }
+  return files
+}
+
+// 扫描直接导入 vue 的语句，返回「文件:行号」便于定位
+function findVueImports(files: string[]): string[] {
+  const hits: string[] = []
+  for (const file of files) {
+    readFileSync(file, "utf8")
+      .split(/\r?\n/)
+      .forEach((line, index) => {
+        if (/from\s+["']vue["']/.test(line)) hits.push(`${file}:${index + 1}`)
+      })
+  }
+  return hits
+}
 
 describe("writeDocsTheme / checkDocsTheme", () => {
   it("空目录写入后校验通过，生成入口、切换组件与样式", () => {
@@ -178,6 +202,24 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     expect(result.ok).toBe(false)
     expect(result.problems.join("\n")).toContain("模板版本标记与 THEME_VERSION 不一致")
     rmSync(templateDir, { recursive: true, force: true })
+  })
+})
+
+describe("分发主题的依赖边界", () => {
+  it("模板源码不直接导入 vue，下游无需声明该依赖", () => {
+    const sourceDir = join(process.cwd(), "templates", "docs-theme")
+    const hits = findVueImports(templateSources(sourceDir))
+    expect(hits, `以下分发文件直接导入了 vue：${hits.join("、")}`).toEqual([])
+  })
+
+  it("守卫能识别注入的 vue 导入", () => {
+    const fixture = tempDir("fxts-tk-docs-theme-vue-")
+    try {
+      writeFileSync(join(fixture, "Bad.vue"), "<script setup lang=\"ts\">\nimport { ref } from 'vue'\n</script>\n")
+      expect(findVueImports(templateSources(fixture))).toHaveLength(1)
+    } finally {
+      rmSync(fixture, { recursive: true, force: true })
+    }
   })
 })
 

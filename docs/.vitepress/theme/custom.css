@@ -1,4 +1,4 @@
-/* fxri-docs-theme: 2.5 */
+/* fxri-docs-theme: 2.6 */
 /* fxri-docs-theme:brand-start */
 /* 本站品牌与装饰：唯一允许各站不同的区段，--write 会原样保留 */
 :root {
@@ -913,5 +913,3 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
       radial-gradient(farthest-side at 100% 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) right center / 12px 100% no-repeat scroll;
   }
 }
-
-

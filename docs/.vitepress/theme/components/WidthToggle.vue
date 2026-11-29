@@ -1,49 +1,48 @@
 <script setup lang="ts">
-// 整站宽窄切换：默认宽屏（可在 themeConfig.fxri.defaultWidth 改为 narrow）
-import { computed, onMounted, ref } from "vue"
-import { useData } from "vitepress"
-import { WIDTH_STORAGE_KEY } from "../width-init"
+// 整站宽窄切换：两态各有一个静态按钮，显示由根类与 CSS 决定，组件本身不依赖响应式
+// 只依赖相对模块，不直接导入 vue
+import { DEFAULT_WIDTH, WIDTH_STORAGE_KEY } from "../width-init"
 
-const { theme } = useData()
-// 站点默认宽度：未配置时按推荐值宽屏
-const defaultNarrow = computed(() => {
-  const fxri = (theme.value as { fxri?: { defaultWidth?: "wide" | "narrow" } }).fxri
-  return fxri?.defaultWidth === "narrow"
-})
-
-// 当前是否窄屏；本地已保存的用户选择优先于站点默认
-const narrow = ref(false)
-
-// 同步根元素类，公共段据此切换整站框架宽度
-function apply(value: boolean): void {
-  narrow.value = value
-  document.documentElement.classList.toggle("fx-narrow", value)
+// 未接入 head 脚本时的兜底：初始化时按本地偏好或站点默认应用根类
+if (typeof document !== "undefined") {
+  const stored = window.localStorage.getItem(WIDTH_STORAGE_KEY)
+  const initialNarrow = stored ? stored === "narrow" : DEFAULT_WIDTH === "narrow"
+  document.documentElement.classList.toggle("fx-narrow", initialNarrow)
 }
 
-onMounted(() => {
-  const stored = window.localStorage.getItem(WIDTH_STORAGE_KEY)
-  apply(stored ? stored === "narrow" : defaultNarrow.value)
-})
-
+// 点击只切换根元素类与本地偏好；首帧状态已由 head 脚本在绘制前写好
 function toggleWidth(): void {
-  const next = !narrow.value
-  apply(next)
+  const next = !document.documentElement.classList.contains("fx-narrow")
+  document.documentElement.classList.toggle("fx-narrow", next)
   window.localStorage.setItem(WIDTH_STORAGE_KEY, next ? "narrow" : "wide")
 }
 </script>
 
 <template>
   <div class="fx-width-switch">
+    <!-- 两态按钮仅一个可见；aria-checked 表示宽屏模式是否开启 -->
     <button
-      class="fx-width-switch-track"
+      class="fx-width-switch-track fx-width-switch-wide"
       type="button"
       role="switch"
-      :aria-checked="!narrow"
-      :aria-label="narrow ? '切换到宽屏' : '切换到窄屏'"
-      :title="narrow ? '切换到宽屏' : '切换到窄屏'"
+      aria-checked="true"
+      aria-label="切换到窄屏"
+      title="切换到窄屏"
       @click="toggleWidth"
     >
-      <span class="fx-width-switch-text">{{ narrow ? "窄屏" : "宽屏" }}</span>
+      <span class="fx-width-switch-text">宽屏</span>
+      <span class="fx-width-switch-knob" />
+    </button>
+    <button
+      class="fx-width-switch-track fx-width-switch-narrow"
+      type="button"
+      role="switch"
+      aria-checked="false"
+      aria-label="切换到宽屏"
+      title="切换到宽屏"
+      @click="toggleWidth"
+    >
+      <span class="fx-width-switch-text">窄屏</span>
       <span class="fx-width-switch-knob" />
     </button>
   </div>
@@ -117,6 +116,19 @@ function toggleWidth(): void {
 
 .fx-width-switch-track[aria-checked="true"] .fx-width-switch-knob {
   transform: translateX(40px);
+}
+
+/* 两态按钮互斥显示：根类在首帧前由 head 脚本写入，避免先宽后窄 */
+.fx-width-switch-narrow {
+  display: none;
+}
+
+html.fx-narrow .fx-width-switch-wide {
+  display: none;
+}
+
+html.fx-narrow .fx-width-switch-narrow {
+  display: inline-block;
 }
 
 /* 窄视口两种模式没有差异，隐藏入口 */

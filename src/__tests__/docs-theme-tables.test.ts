@@ -5,7 +5,12 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { nextTick } from "vue"
 import ResponsiveTables from "../../docs/.vitepress/theme/components/ResponsiveTables.vue"
 
-vi.mock("vitepress", () => ({ useRoute: () => ({ path: "/" }) }))
+// 收集组件注册的内容更新回调，挂载后模拟 VitePress 在内容就绪时触发
+const { contentUpdatedCallbacks } = vi.hoisted(() => ({ contentUpdatedCallbacks: [] as Array<() => void> }))
+
+vi.mock("vitepress", () => ({
+  onContentUpdated: (callback: () => void) => contentUpdatedCallbacks.push(callback),
+}))
 
 const dims = { scrollWidth: 900, clientWidth: 600 }
 let desktop = true
@@ -22,6 +27,7 @@ beforeEach(() => {
   desktop = true
   dims.scrollWidth = 900
   dims.clientWidth = 600
+  contentUpdatedCallbacks.length = 0
   document.body.innerHTML = ""
   stubDimensions()
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("769") ? desktop : false, media: query }))
@@ -69,6 +75,8 @@ async function mountWideTable(columns: number) {
   }
   document.body.append(wrap)
   const wrapper = mount(ResponsiveTables)
+  // 模拟 VitePress 在内容挂载后触发 onContentUpdated
+  for (const callback of contentUpdatedCallbacks) callback()
   await flushPromises()
   await nextTick()
   await nextTick()
