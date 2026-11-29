@@ -20,7 +20,7 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 | `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1 |
 | `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖 |
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.3 */` 标记版本
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.4 */` 标记版本
 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
 `brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
 
@@ -77,7 +77,7 @@ heroAside:
 
 ### 间距与表面
 
-公共段提供 `--fx-space-1` 至 `--fx-space-7`（4 / 8 / 12 / 16 / 24 / 32 / 48），内外边距只从刻度取值。
+公共段提供 `--fx-space-1` 至 `--fx-space-7`（4 / 8 / 12 / 16 / 24 / 32 / 48），内外边距优先从刻度取值；图标、最小高与行高等结构性尺寸不在此限。
 标题、段落、列表、引用属文字流，只设块间外边距；代码块、表格、折叠块、提示块、卡片与图片属背景表面，
 统一外边距、内边距与圆角，内部首尾 margin 清零。移动端表面元素一律内缩、左右与正文对齐，折叠块 summary 最小高 44px。
 窄屏顶栏「更多」菜单去掉负外边距，768px 不再出现横向滚动。
@@ -96,7 +96,7 @@ heroAside:
 ⚠️ 定制边界：颜色与间距走品牌段；宽度默认值走 `themeConfig.fxri.defaultWidth`；右侧内容走首页 `heroAside` 或 `hero.image`。
 组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
-⚠️ 从 2.2 / 2.3 升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、`components/WidthToggle.vue`、
+⚠️ 从 2.4 之前的版本升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、`components/WidthToggle.vue`、
 `components/HeroAside.vue` 与 `components/ResponsiveTables.vue`，否则 `docs theme check` 会报缺少文件；
 品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
 下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。

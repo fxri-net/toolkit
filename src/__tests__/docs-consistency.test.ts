@@ -200,6 +200,31 @@ describe("文档一致性：版本登记", () => {
     expect(concept("test-tiers")?.adoption.steps.map((step) => step.detail).join("\n")).toContain("改动面")
     expect(concept("release-pipeline")?.adoption.prerequisites.join("\n")).toContain("不等于未推送提交")
   })
+
+  // 主题间距与 CI 分发：首页链接不再叠加间距，CI 预检与基础概念包可解析
+  it("主题间距与 CI 基线分发落档齐全", () => {
+    for (const file of ["templates/docs-theme/custom.css", "docs/.vitepress/theme/custom.css"]) {
+      expect(readDoc(file), `${file} 的链接间距仍叠加`).toMatch(/\.VPFeatures \.VPFeature \.link-text \{[^}]*padding-top: 0;/)
+    }
+    expect(readDoc("skills/fxri-writing-docs/references/spacing.md")).toContain("总间距")
+    expect(readDoc("skills/fxri-release-changelog/SKILL.md")).toContain("发布前 CI 预检")
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; variants: Array<{ id: string }> }>
+      bundles: Array<{ id: string; concepts: string[] }>
+    }
+    const hasVariant = (id: string, variant: string) =>
+      (catalog.concepts.find((item) => item.id === id)?.variants ?? []).some((item) => item.id === variant)
+    expect(hasVariant("release-pipeline", "ci-preflight")).toBe(true)
+    expect(hasVariant("cross-platform", "path-identity")).toBe(true)
+    expect(hasVariant("quality-gate", "counter-assertions")).toBe(true)
+    expect(catalog.bundles.find((item) => item.id === "ci-baseline")?.concepts).toEqual([
+      "quality-gate",
+      "cross-platform",
+      "version-matrix-testing",
+      "fail-loud",
+      "release-pipeline",
+    ])
+  })
 })
 
 // 站点更新日志主页的期望内容：直接调用镜像脚本的转换函数，不在测试内复刻同一份逻辑

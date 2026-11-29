@@ -101,6 +101,8 @@
 - 文本编码与字节形态遵循 `skills/fxri-base-encoding/`；注释规范与验证频次遵循 `templates/rules/core.md`。
 - **降级不静默**与**多系统基线**属本仓规范：细则见 `.tasks/conventions/` 的 C-26 / C-42；
   工程概念见 `fail-loud` / `cross-platform`（`toolkit concept show` 可读采纳步骤）。
+- **CI 与发版联动的通用口径**统一引用概念包 `ci-baseline`（质量门禁 / 多系统基线 / 多版本环境测试 / 降级不静默 / 发版链路）；
+  本仓只补特有 job、阈值与路径，不另写一份通用说明。
 
 ## 发版链路
 

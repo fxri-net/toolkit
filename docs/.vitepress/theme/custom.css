@@ -1,4 +1,4 @@
-/* fxri-docs-theme: 2.3 */
+/* fxri-docs-theme: 2.4 */
 /* fxri-docs-theme:brand-start */
 /* 本站品牌与装饰：唯一允许各站不同的区段，--write 会原样保留 */
 :root {
@@ -434,14 +434,14 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   line-height: 22px;
 }
 
-/* 链接行跨满两列并贴底，不再随内容浮动 */
+/* 链接行跨满两列并贴底；与网格行距合计 8px，不再叠加内距 */
 .VPFeatures .VPFeature .link-text {
   grid-column: 1 / -1;
   align-self: end;
-  padding-top: var(--fx-space-2);
+  padding-top: 0;
 }
 
-/* 卡片间距 18 → 14：与外框一起收紧整体留白 */
+/* 卡片间距 12：6px 内距 + 6px 负边距，避免网格单元自带间距 */
 .VPFeatures .items { margin: -6px; }
 .VPFeatures .items > .item { padding: 6px; }
 
@@ -453,7 +453,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 
 .vp-doc th,
 .vp-doc td {
-  padding: 8px 14px;
+  padding: 12px 16px;
 }
 
 /* 背景表面：统一外边距 + 内边距 + 圆角，内部首尾不再叠加 */
@@ -549,7 +549,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 .vp-doc h5,
 .vp-doc h6 {
   margin-top: var(--fx-space-5);
-  margin-bottom: 6px;
+  margin-bottom: var(--fx-space-2);
 }
 
 .vp-doc p {
@@ -612,7 +612,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 
   .vp-doc h3 {
     margin-top: var(--fx-space-5);
-    margin-bottom: 6px;
+    margin-bottom: var(--fx-space-2);
   }
 
   .vp-doc div[class*="language-"] {
@@ -681,8 +681,8 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 }
 
 .vp-doc .fx-table thead th {
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding-top: 12px;
+  padding-bottom: 12px;
   background: var(--fx-bg-alt);
   color: var(--vp-c-text-2);
   font-size: 12px;
@@ -762,7 +762,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   }
 
   .vp-doc .fx-table table.fx-table-kv td {
-    padding: 10px 0;
+    padding: 12px 0;
     border: 0;
     font-size: 14px;
     line-height: 22px;
@@ -799,7 +799,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   .vp-doc .fx-table table.fx-table-cards tr {
     display: block;
     margin-bottom: 8px;
-    padding: 12px 14px;
+    padding: 12px 16px;
     border: 1px solid var(--fx-border);
     border-radius: 12px;
     background: var(--vp-c-bg);
@@ -809,7 +809,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
     position: relative;
     display: block;
     min-width: 0;
-    padding: 3px 0 3px 82px;
+    padding: 4px 0 4px 80px;
     border: 0;
     color: var(--vp-c-text-2);
     font-size: 14px;
@@ -821,7 +821,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
     content: attr(data-label);
     position: absolute;
     left: 0;
-    top: 3px;
+    top: 4px;
     width: 72px;
     color: var(--vp-c-text-3);
     font-size: 12px;
@@ -831,7 +831,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 
   .vp-doc .fx-table table.fx-table-cards td:first-child {
     display: block;
-    padding: 0 0 6px;
+    padding: 0 0 var(--fx-space-2);
     color: var(--vp-c-text-1);
     font-size: 15px;
     line-height: 22px;
@@ -880,7 +880,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 
   .vp-doc .fx-table-scroll.fx-scrollable .fx-table-scroll-hint {
     display: block;
-    padding: 6px 10px;
+    padding: var(--fx-space-2) var(--fx-space-3);
     border-bottom: 1px solid var(--fx-border);
     color: var(--vp-c-text-3);
     font-size: 12px;

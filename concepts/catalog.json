@@ -39,7 +39,8 @@
       "variants": [
         { "id": "single-step-list", "name": "单一步骤清单", "summary": "所有步骤由一份脚本定义，CI 只调用入口。" },
         { "id": "preflight", "name": "预检模式", "summary": "只跑静态与仓库自检，提前发现结构问题。" },
-        { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动面跳过无关步骤，保留全量入口；本地取未推送批次，CI 取事件 diff。" }
+        { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动面跳过无关步骤，保留全量入口；本地取未推送批次，CI 取事件 diff。" },
+        { "id": "counter-assertions", "name": "计数器断言", "summary": "性能与缓存回归用编译 / 排序计数判定，不用墙钟阈值，避免并行负载误报。" }
       ],
       "related": ["coverage-tiers", "docs-quality", "build-trigger"],
       "adoption": {
@@ -433,6 +434,7 @@
         { "id": "net-change", "name": "净变更合并", "summary": "同对象多次改动合并为最终效果。" },
         { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" },
         { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" },
+        { "id": "ci-preflight", "name": "发布前 CI 预检", "summary": "有 CI 与发布渠道且有未推送提交时，先推同一提交跑 CI，绿后再发布；无 CI 或已绿不提醒。" },
         { "id": "two-part-version", "name": "两段式批次版本", "summary": "兼容标记只分主次版本：同一未发布批次内同影响改动共享一次递增，结构不兼容才升主版本；不把两段式版本当改动计数器。" }
       ],
       "related": ["three-way-consistency", "quality-gate"],
@@ -440,6 +442,7 @@
         "prerequisites": ["使用变更说明文件或等价机制", "发布批次由变更说明文件定义，不等于未推送提交", "确认发布渠道与不可逆边界"],
         "steps": [
           { "title": "确认边界", "detail": "确认发布与标签不可回滚，发布、打标签与推送逐次授权；已发布内容只做事实更正，不追溯改写。" },
+          { "title": "发布前 CI 预检", "detail": "项目同时有 CI 与发布渠道、且存在未推送提交时，发布前提醒先推送同一提交跑 CI；无 CI、不在推送触发、无未推送或用户明确跳过时不提醒。" },
           { "title": "固化链路", "detail": "按消费变更说明、门禁、提交、标签、发布、推送的顺序执行。" }
         ],
         "files": []
@@ -611,12 +614,13 @@
       "variants": [
         { "id": "adapter", "name": "适配层", "summary": "路径、命令与 shell 差异集中到适配模块。" },
         { "id": "ci-matrix", "name": "CI 矩阵", "summary": "关键平台各有回归入口。" },
+        { "id": "path-identity", "name": "路径同一性", "summary": "同一磁盘资源两侧先取真实形态再比；测试期望同归一，覆盖短名与链接别名。" },
         { "id": "tty-noise", "name": "终端噪声", "summary": "交互测试处理不同终端的噪声差异。" }
       ],
       "related": ["test-tiers", "quality-gate"],
       "adoption": {
         "prerequisites": ["列出支持的平台"],
-        "steps": [{ "title": "抽适配层", "detail": "把平台分支收进适配模块，业务逻辑不出现平台判断。" }],
+        "steps": [{ "title": "抽适配层", "detail": "把平台分支收进适配模块，业务逻辑不出现平台判断；同一磁盘资源两侧先取真实形态，测试期望同归一。" }],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
@@ -834,6 +838,7 @@
     { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查与多方一致。", "concepts": ["docs-quality", "three-way-consistency"] },
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },
     { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] },
-    { "id": "iteration-governance", "name": "迭代治理", "summary": "提交历史、文档排序、多版本验证与多面一致。", "concepts": ["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"] }
+    { "id": "iteration-governance", "name": "迭代治理", "summary": "提交历史、文档排序、多版本验证与多面一致。", "concepts": ["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"] },
+    { "id": "ci-baseline", "name": "CI 基线", "summary": "统一门禁、跨平台路径、版本矩阵、降级不静默与发布前预检。", "concepts": ["quality-gate", "cross-platform", "version-matrix-testing", "fail-loud", "release-pipeline"] }
   ]
 }

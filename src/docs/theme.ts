@@ -6,7 +6,7 @@ import { writeFileAtomic } from "../write-atomic"
 import { skillsPackageDir } from "../skills"
 
 // 模板版本：公共规则变更时递增（视觉调整升次版本，标记格式或品牌段语义变更升主版本）
-export const THEME_VERSION = "2.3"
+export const THEME_VERSION = "2.4"
 
 const HEADER = `/* fxri-docs-theme: ${THEME_VERSION} */`
 // 站点可能定制的入口文件：覆盖前先备份，避免 docs theme write 静默丢改动
