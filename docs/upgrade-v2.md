@@ -19,7 +19,7 @@ title: v1 → v2 升级
 
 ## 手工兜底（自动迁移没覆盖到时）
 
-- 项目配置：`toolkit task init`（只处理项目 / 本地层，原文件备份 `.bak`）
+- 项目配置：`toolkit task init`（只处理项目 / 本地层，原子写入，不再生成同级 `.bak`）
 - 技能：`toolkit skill install --yes`（安装器会跟随曾用名迁移）
 - 规范载体：`toolkit convention upgrade`
 

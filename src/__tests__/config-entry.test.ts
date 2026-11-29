@@ -184,8 +184,8 @@ describe("旧段名迁移", () => {
     expect(raw.skillsInstall).toBeUndefined()
     expect((raw.task as Record<string, unknown>).dir).toBe("legacy-tasks")
     expect((raw.skillInstall as Record<string, unknown>).mode).toBe("package")
-    // 写前备份保留原文件
-    expect(existsSync(`${file}.bak`)).toBe(true)
+    // 原子重写，不再生成同级 .bak
+    expect(existsSync(`${file}.bak`)).toBe(false)
   })
 
   it("新旧段并存时以新段名为准，旧段不再生效", () => {

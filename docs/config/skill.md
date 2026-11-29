@@ -7,7 +7,7 @@ title: 技能分发偏好（skills）
 > 软链自愈、全局与项目面安装偏好；分发命令与现场体检见 [技能分发](../cli/skill)。
 
 ⚠️ **段名已统一为单数**：旧段名 `skillsInstall` / `skillsDelivery` / `projectSkills` 仍可读取（stderr 提示一次），
-`toolkit task init` 会把项目层 / 本地层配置文件就地重写为新段名（备份 `.bak`），全局层用 `toolkit upgrade --layers global`，
+`toolkit task init` 会把项目层 / 本地层配置文件就地重写为新段名（原子写入，不再生成同级 `.bak`），全局层用 `toolkit upgrade --layers global`，
 新旧段并存且内容不同时加 `--prune-legacy` 删除已失效旧段，2.1.0 移除兼容。
 
 ## skills：技能分发
@@ -60,7 +60,7 @@ title: 技能分发偏好（skills）
 
 ⚠️ **仅认全局层**：`skillInstall` 只从全局层 `~/.toolkitrc.json` 读取；
 写在项目层 `.toolkitrc.json` 或本地层 `.toolkitrc.local.json` 时向 **stderr** 告警并忽略（不静默生效）。写入时只合并 `skillInstall` 段、
-保留同文件其他配置段，写前备份 `.bak`、写后原子落盘并失效配置缓存。
+保留同文件其他配置段，原子落盘并失效配置缓存（不再生成同级 `.bak`）。
 
 ## skillDelivery：技能分发形态
 

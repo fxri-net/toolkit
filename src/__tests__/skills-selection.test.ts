@@ -285,7 +285,7 @@ describe("skillInstall / projectSkill 分层配置", () => {
     expect(warn.mock.calls.some(([message]) => String(message).includes("projectSkill") && String(message).includes("项目层"))).toBe(true)
   })
 
-  it("写全局段只合并目标段、保留其他段，并在二次写入前备份", () => {
+  it("写全局段只合并目标段、保留其他段，且不再生成同级 .bak", () => {
     writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ task: { dir: ".tasks" }, skillInstall: { targets: ["claude-code"] } }), "utf8")
     writeSkillsInstallConfig({ selection: { toolkit: ["fxri-plan-task"] } })
     const first = readGlobalConfig()
@@ -293,7 +293,7 @@ describe("skillInstall / projectSkill 分层配置", () => {
     expect(first.skillInstall).toEqual({ targets: ["claude-code"], selection: { toolkit: ["fxri-plan-task"] } })
 
     writeSkillsInstallConfig({ targets: ["cursor"] })
-    expect(existsSync(join(home, ".toolkitrc.json.bak"))).toBe(true)
+    expect(existsSync(join(home, ".toolkitrc.json.bak"))).toBe(false)
     const second = readGlobalConfig()
     expect(second.skillInstall).toEqual({ targets: ["cursor"], selection: { toolkit: ["fxri-plan-task"] } })
   })

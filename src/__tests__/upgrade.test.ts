@@ -8,7 +8,9 @@ import { buildUpgradePlan, checkVersionGate, runUpgrade, verifyUpgrade } from ".
 import { detectUpgradeItems } from "../upgrade/detect"
 import { latestBackup, pruneBackups, pruneLayersFor, restoreBackup, upgradeRoots } from "../upgrade/backup"
 import { planUpgradeDiffs } from "../upgrade/diff"
-import { setHomeDirForTest } from "../config"
+import { setHomeDirForTest, rewriteLegacySections } from "../config"
+import { writeConfigKey } from "../config-edit"
+import { writeSkillsDeliveryDefault } from "../skills/config"
 import { tempDir } from "./helpers"
 
 const fixtures: string[] = []
@@ -273,6 +275,20 @@ describe("升级迁移：备份归属", () => {
     runUpgrade(project, plan.items, { layers: ["global", "project"] })
     expect(existsSync(join(home, ".toolkit", "backup"))).toBe(true)
     expect(existsSync(join(project, ".toolkit", "backup"))).toBe(false)
+  })
+
+  it("写配置与旧段重写不再生成同级 .bak，升级计划不再反复出现 backup:global", () => {
+    const home = makeProject({ ".toolkitrc.json": JSON.stringify({ tasks: { dir: ".tasks" } }) })
+    setHomeDirForTest(home)
+    writeConfigKey("global", "usage.enabled", true)
+    expect(existsSync(join(home, ".toolkitrc.json.bak"))).toBe(false)
+    writeSkillsDeliveryDefault("gated")
+    expect(existsSync(join(home, ".toolkitrc.json.bak"))).toBe(false)
+    const rewritten = rewriteLegacySections(join(home, ".toolkitrc.json"))
+    expect(rewritten.invalid).toBe(false)
+    expect(existsSync(join(home, ".toolkitrc.json.bak"))).toBe(false)
+    const plan = buildUpgradePlan(home, { layers: ["global"] })
+    expect(plan.items.some((item) => item.id === "backup:global")).toBe(false)
   })
 })
 

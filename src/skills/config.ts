@@ -1,7 +1,7 @@
 // 技能安装偏好：skillInstall 只读全局层（~/.toolkitrc.json），projectSkill 只读项目层（.toolkitrc.json）
 // 本地层 .toolkitrc.local.json 不参与技能安装偏好；误写层的取值一律告警并按未配置处理
 // 写配置只合并目标段、原子写、写前备份，写后重置配置缓存
-import { copyFileSync, existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { CONFIG_PROJECT_FILE, getHomeDir, inspectConfigLayers, isGlobalConfigPath, resetToolkitConfigCache } from "../config"
 import { compilePattern } from "../scope/pattern"
@@ -363,7 +363,6 @@ function writeConfigSection(file: string, sectionName: string, patch: Record<str
   }
   if (Object.keys(section).length === 0) delete root[sectionName]
   else root[sectionName] = section
-  if (existsSync(file)) copyFileSync(file, `${file}.bak`)
   mkdirSync(dirname(file), { recursive: true })
   writeFileAtomic(file, `${JSON.stringify(root, null, 2)}\n`)
   resetToolkitConfigCache()

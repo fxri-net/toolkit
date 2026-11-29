@@ -1,6 +1,6 @@
 // 配置键读写：config list / get / set / unset 的落盘与取数实现
 // 读：按三层加载结果取合并值与来源层；写：按层定位配置文件、只改目标叶子、写前备份、写后重置缓存
-import { copyFileSync, existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import {
   CONFIG_ENV_OVERRIDES,
@@ -138,9 +138,9 @@ function readConfigRoot(file: string): Record<string, unknown> {
   return parsed
 }
 
-// 落盘：写前备份同目录 .bak，原子写入，写后重置配置缓存使后续读取立即生效
+// 落盘：原子写入，写后重置配置缓存使后续读取立即生效
+// 不再生成同级 .bak：原子写已避免半截文件，历史 .bak 由升级备份统一收编
 function persist(file: string, root: Record<string, unknown>): void {
-  if (existsSync(file)) copyFileSync(file, `${file}.bak`)
   mkdirSync(dirname(file), { recursive: true })
   writeFileAtomic(file, `${JSON.stringify(root, null, 2)}\n`)
   resetToolkitConfigCache()
