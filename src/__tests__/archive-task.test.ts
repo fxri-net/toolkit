@@ -62,6 +62,19 @@ describe("tasks archive --task", () => {
     }
   })
 
+  it("未排期任务归档后计划位置写已归档", () => {
+    const dir = taskDir()
+    try {
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 计划位置：待排期；前置：无；后继：无")
+      archiveTasks(dir, false, { task: KEY_A })
+      const archived = readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")
+      expect(archived).toContain("计划位置：已归档；前置：无；后继：无")
+      expect(archived).not.toContain("待排期")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("任务尚未终结时报错并说明状态", () => {
     const dir = taskDir()
     try {

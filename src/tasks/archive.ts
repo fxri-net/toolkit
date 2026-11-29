@@ -29,6 +29,11 @@ export function removeEmptyDirs(dir: string, stopDir: string) {
   }
 }
 
+// 归档正文的计划位置：未排期任务统一写「已归档」，保留前置 / 后继；已排期的保持原值
+function normalizeArchivedPlan(body: string): string {
+  return body.replace(/^> 计划位置：待排期(?=；|$)/m, "> 计划位置：已归档")
+}
+
 // 解析归档文件里的任务块，返回 { block, completed } 数组（统一解析 + 渲染，块集合与 normalize 一致）
 export function parseArchiveTasks(file: string): ArchiveBlock[] {
   const content = readFileSync(file, "utf8")
@@ -204,7 +209,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       let normalizedPaths = 0
       all.push(
         ...newTasks.map((t) => {
-          const normalized = normalizeIfEnabled(redactText(t.body, redact))
+          const normalized = normalizeIfEnabled(redactText(normalizeArchivedPlan(t.body), redact))
           normalizedPaths += normalized.count
           return {
             title: t.name,
