@@ -1,4 +1,4 @@
-/* fxri-docs-theme: 2.2 */
+/* fxri-docs-theme: 2.3 */
 /* fxri-docs-theme:brand-start */
 /* 本站品牌与装饰：唯一允许各站不同的区段，--write 会原样保留 */
 :root {
@@ -225,6 +225,16 @@
   grid-template-columns: auto 1fr;
   column-gap: 12px;
   align-items: center;
+}
+
+/* 图标列固定 32px：link-text 是新增网格项，auto 列会被它的宽度撑大，把标题挤窄换行 */
+.VPFeatures .VPFeature .box:has(.icon) {
+  grid-template-columns: 32px 1fr;
+}
+
+/* 链接行跨满两列，不参与图标 / 标题的列宽计算 */
+.VPFeatures .VPFeature .link-text {
+  grid-column: 1 / -1;
 }
 
 .VPFeatures .VPFeature .icon {

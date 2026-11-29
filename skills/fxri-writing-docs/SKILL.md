@@ -3,7 +3,7 @@ name: fxri-writing-docs
 description: 文档写作与文档站规范：只要是写给人看的文档——README、docs/ 下手写页、站点导航与页面——都归这里。只要本次交付落在文档域就加载：新建或改写文档页；调整分类、导航、标题、索引或站内链接；写命令示例与代码块；新建或改版文档站。用户没点名文档规范也算；进入后按首屏分诊取用，没有对应条款直接退出，不必读完。唯一不覆盖：配图与视觉设计、部署流水线；docs/ 下的计划、规格与笔记按任务记录处理。
 license: MIT
 metadata:
-  version: "0.2.10"
+  version: "0.2.11"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.2.10（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.2.11（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -62,6 +62,7 @@ metadata:
 - 顶栏不超过 5 项，首项快速开始、末项帮助；分组名 2–4 显示单位，禁止「与」字复合名。
 - 导航以 `docs/site-nav.json` 为单一真源；锚点只作补充入口，标题改名同步改锚点。
 - 每站提供 `404.md`，排除站点地图与搜索索引；旧 URL 不重定向。
+- 首页特性卡片是能力入口，不是纯展示：每张卡片带 `link` 与 `linkText`，指向站内真实页面；卡片讲的能力在站内无落点时先补页面再上卡片。
 
 细则见 `references/site-structure.md`。
 
