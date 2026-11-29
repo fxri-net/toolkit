@@ -43,6 +43,7 @@ toolkit concept show quality-gate --format json
 - 概念条目只描述可迁移内容：`triggers`（用户口语触发词）、`variants`（变体）、`related`（相关概念）与 `adoption`（前置、步骤、涉及文件）。
 - `triggers` 是示例语料（每个概念必填），不是闭集；匹配以语义与 `signals` 为主，`--match` 只做字面辅助。
 - 命中参考实现时，`show` 末尾单独输出「本仓参考实现（可选）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查。
+- 参考实现是可选的：只有能指认到本仓命令 / 技能 / 模板 / 检查的概念才登记，其余概念只提供本体与采纳步骤；未登记不影响 `show` 输出概念详情。
 - 概念包（`bundles`）把一组概念按场景组合，与规则预设、技能推荐包分属不同层。
 
 ## JSON 契约

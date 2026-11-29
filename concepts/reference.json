@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.1",
-  "note": "本仓参考实现：仅在安装 @fxri/toolkit 后可用，不属于概念本体。",
+  "note": "本仓参考实现：仅在安装 @fxri/toolkit 后可用，不属于概念本体；未登记的 id 表示本仓无可指认实现，不代表概念不存在。",
   "references": {
     "three-way-consistency": { "commands": ["toolkit skill lint", "toolkit task check"], "skills": ["fxri-plan-review"], "templates": [], "checks": [] },
     "docs-quality": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },
