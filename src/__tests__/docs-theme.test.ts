@@ -17,9 +17,9 @@ afterEach(() => {
 })
 
 describe("writeDocsTheme / checkDocsTheme", () => {
-  it("空目录写入后校验通过，生成 index.ts 与 custom.css", () => {
+  it("空目录写入后校验通过，生成入口、切换组件与样式", () => {
     const result = writeDocsTheme(dir)
-    expect(result.written).toHaveLength(2)
+    expect(result.written).toHaveLength(5)
     expect(checkDocsTheme(dir)).toEqual({ ok: true, problems: [] })
   })
 
@@ -41,6 +41,23 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     expect(writeDocsTheme(dir).backups).toEqual([])
   })
 
+  it("自定义 Layout.vue 覆盖前备份，组件漂移可被校验发现", () => {
+    writeDocsTheme(dir)
+    const layoutPath = join(dir, "Layout.vue")
+    writeFileSync(layoutPath, `${readFileSync(layoutPath, "utf8")}\n<!-- custom -->\n`)
+    const togglePath = join(dir, "components", "WidthToggle.vue")
+    writeFileSync(togglePath, readFileSync(togglePath, "utf8").replace("fxri-site-width", "fxri-width"))
+
+    const drifted = checkDocsTheme(dir)
+    expect(drifted.ok).toBe(false)
+    expect(drifted.problems.join("\n")).toContain("components/WidthToggle.vue 与模板不一致")
+
+    const result = writeDocsTheme(dir)
+    expect(result.backups).toHaveLength(1)
+    expect(result.backups[0]).toContain("Layout.vue.toolkit-backup-")
+    expect(checkDocsTheme(dir).ok).toBe(true)
+  })
+
   it("品牌段改动不影响校验，公共段改动会被行号定位", () => {
     writeDocsTheme(dir)
     const cssPath = join(dir, "custom.css")
@@ -60,7 +77,8 @@ describe("writeDocsTheme / checkDocsTheme", () => {
   it("缺少文件或缺少标记行时给出可执行的修复提示", () => {
     const empty = checkDocsTheme(dir)
     expect(empty.ok).toBe(false)
-    expect(empty.problems.join("\n")).toContain("toolkit docs theme --write")
+    expect(empty.problems.join("\n")).toContain("toolkit docs theme write")
+    expect(empty.problems.join("\n")).toContain("Layout.vue")
 
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, "index.ts"), "")
@@ -136,7 +154,10 @@ describe("writeDocsTheme / checkDocsTheme", () => {
   it("模板首行版本与 THEME_VERSION 不一致时校验失败", () => {
     const templateDir = tempDir("fxts-tk-docs-theme-tpl-")
     const realTemplate = join(process.cwd(), "templates", "docs-theme")
-    writeFileSync(join(templateDir, "index.ts"), readFileSync(join(realTemplate, "index.ts"), "utf8"))
+    mkdirSync(join(templateDir, "components"), { recursive: true })
+    for (const file of ["index.ts", "Layout.vue", "components/WidthToggle.vue", "components/HeroAside.vue"]) {
+      writeFileSync(join(templateDir, file), readFileSync(join(realTemplate, file), "utf8"))
+    }
     const staleCss = readFileSync(join(realTemplate, "custom.css"), "utf8").replace(
       `/* fxri-docs-theme: ${THEME_VERSION} */`,
       "/* fxri-docs-theme: 1.0 */",

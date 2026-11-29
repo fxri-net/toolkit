@@ -1,0 +1,77 @@
+# 整站宽窄切换
+
+适用 VitePress 文档站；主题公共段已内置两种整站宽度与顶栏开关，按下文判断和调整即可。
+
+## 一个模型：整站两种框架宽度
+
+| 令牌 / 选择器 | 作用 | 宽屏 | 标准 |
+| --- | --- | --- | --- |
+| `--fxri-shell` | 外壳，映射到 `--vp-layout-max-width`，顶栏、侧栏与页脚一起跟随 | 1440 / 1600 / 1728 | 1280 |
+| `--fxri-frame` | 页面框架 = 顶栏内容区，`calc(var(--fxri-shell) - 64px)` | 1376 / 1536 / 1664 | 1216 |
+
+| 视口 | 宽屏外壳 | 宽屏框架 | 标准框架 |
+| --- | --- | --- | --- |
+| < 1600 | 1440 | 1376 | 1216 |
+| ≥ 1600 | 1600 | 1536 | 1216 |
+| ≥ 1920 | 1728 | 1664 | 1216 |
+
+- 宽屏默认，按视口取三档；标准模式由 `html.fx-standard` 把外壳固定为 1280，顶栏、首页、文档页整体一起收窄。
+- 首页 hero、卡片、首页正文与文档页整体始终取页面框架宽度，两种模式只差框架宽度，内部不再单独设阅读列。
+- 正文宽度由框架自然决定（侧栏与目录占位后剩余空间），不要另加 `--fxri-doc` 之类的正文专用上限。
+
+## 选择器要点
+
+- 首页容器上限：`html .VPHome .VPHero .container`、`html .VPHome .VPFeatures .container`；
+- 首页水平留白与顶栏 wrapper 一致：24（< 768）/ 32，写在 `html .VPHome .VPHero`、`.VPFeatures`、`.vp-doc.container`；
+- 首页正文容器的 scoped 样式自带 64 内边距，必须覆盖，否则比顶栏少 32；它的上限取 `--fxri-shell`，内容边缘才与顶栏对齐；
+- 文档页容器：`html .Layout .VPDoc .container`，并补 `html .Layout .VPDoc:not(.has-sidebar) .container` 压过 VitePress 的 992 / 1104；
+- 正文取消组件写死的上限：`html .Layout .VPDoc .content-container` 与 `.has-aside` 两种；
+- 无侧栏页另补 `:not(.has-sidebar) .content-container` 与 `:not(.has-sidebar) .content`（原为 752 / 784）；
+- VitePress 组件样式带 scoped 属性，特异性比普通类选择器高一层，统一用 `html` 前缀压过。
+
+## 顶栏开关
+
+- 组件 `components/WidthToggle.vue` 挂到 `nav-bar-content-after`，用公共段的 `order` 排到 `.appearance` 左侧：
+  `.fx-width-switch` 为 1、`.appearance` 为 2、`.social-links` 为 3、`.extra` 为 4；
+- 竖线复用外观按钮自带的 `::before` 分隔，不要额外画边框，避免双线；
+- 形态是文字内置的滑杆开关：滑杆位置与底色表示状态「宽屏 / 标准」，宽屏用浅品牌底、标准用中性底，不用重色；
+- 左侧另有竖线隔离，首页与文档页都显示；状态切换瞬时生效，不加过渡动画；
+- 偏好写入 `localStorage` 的 `fxri-site-width`（`wide` / `standard`），默认 `wide`；< 960px 隐藏。
+
+## 可选：首页 hero 右侧展示
+
+- 首页 frontmatter 写 `heroAside`（`title` / `steps[]` / `note`），组件负责编号、角色标签、连接线与末步强调，内容由站点自填；
+- 未配置时不提供插槽，hero 保持单栏；不能用无条件插槽，否则会被判定为双栏、正文被挤窄；
+- 默认宽度由 `themeConfig.fxri.defaultWidth` 决定：缺省 `wide`（推荐），可改 `standard`，本地选择优先；
+- `html` 类只在客户端挂载，默认标准模式会出现一次首屏切换，要求零闪烁时由站点 `head` 内联脚本处理。
+
+## 下游接入
+
+```bash
+toolkit docs theme write   # 写入 index.ts / Layout.vue / components/WidthToggle.vue / custom.css
+toolkit docs theme check   # 校验入口与组件全文一致、公共段逐字一致
+```
+
+- 从 2.2 / 2.3 升级须跑一次 `write` 补齐 `Layout.vue` 与 `components/WidthToggle.vue`，否则 `check` 报缺少文件；
+- `index.ts` / `Layout.vue` 被站点改过时写入前自动备份，`WidthToggle.vue` 按模板原样覆盖；
+- 品牌段仍可覆写 `--fxri-shell` / `--fxri-frame`；旧变量 `--fxri-home` / `--fxri-home-content` 已移除，覆写过可直接删。
+
+## 常见教训
+
+- 只切正文列：顶栏、首页不动，用户会觉得「整站没变、正文被挤压」；切换必须落到 `--fxri-shell`。
+- 只改外壳：首页 hero 与卡片的上限仍写死，标准模式下顶栏变窄、内容却没跟着收，边界再次错位。
+- 首页正文漏内边距：容器上限对了但 padding 不同，标准模式下比顶栏少 32，肉眼差一条边。
+- 标准模式过窄：1280 框架下侧栏 272 + 目录 256 + 内边距后正文约 590，若站点目录更长可再调宽度，但不要退化成正文单独收窄。
+- 开关排序：只把组件塞进插槽不设 `order`，会跑到亮暗按钮右侧；竖线要么复用 `::before`，要么统一自绘，不能两套并存。
+- 首屏闪烁：选了标准模式的用户刷新时会先见宽屏，SSR 默认宽屏属预期，需要时再用内联脚本消除。
+- 组件缺失或漂移：只刷 `custom.css` 不补组件，`check` 报缺少文件；手改组件会被下一次 `write` 覆盖。
+- 无条件提供 hero 插槽：没配置也会把 hero 判成双栏，右侧空着、正文变窄；插槽必须按配置存在。
+- 把业务文案写进模板组件：分发出去会污染其他站点；组件只做通用渲染，内容走 frontmatter。
+
+## 验收
+
+- 1356 / 1920 / 2560 三个视口，宽屏与标准两态各量一次：首页三段、文档页框架与顶栏内容区的左右边界差值应为 0；
+- 标准模式下三者宽度都等于 1216（视口不足时等于可用宽度），宽屏回到对应档位；
+- 首页与文档页都能看到开关，文字随状态在「宽屏 / 标准」间切换，刷新保持；
+- 未配置 `heroAside` 时首页单栏；配置后右侧流程卡在宽屏 / 标准两态都不溢出；
+- 确认 `scrollWidth` 不超过视口，无横向滚动；卡片等高、侧栏与目录不重叠。

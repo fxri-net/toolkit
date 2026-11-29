@@ -3,7 +3,7 @@ name: fxri-writing-docs
 description: 文档写作与文档站规范：只要是写给人看的文档——README、docs/ 下手写页、站点导航与页面——都归这里。只要本次交付落在文档域就加载：新建或改写文档页；调整分类、导航、标题、索引或站内链接；写命令示例与代码块；新建或改版文档站。用户没点名文档规范也算；进入后按首屏分诊取用，没有对应条款直接退出，不必读完。唯一不覆盖：配图与视觉设计、部署流水线；docs/ 下的计划、规格与笔记按任务记录处理。
 license: MIT
 metadata:
-  version: "0.2.13"
+  version: "0.2.18"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.2.13（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.2.18（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -33,6 +33,7 @@ metadata:
 | 首页、快速开始、操作手册的正文 | 本文件「页面写作」+ `references/page-copy.md` |
 | 页面标题、索引、行内引用 | `references/page-copy.md` |
 | 分类、顶栏、侧栏、404、导航锚点 | `references/site-structure.md` |
+| 调整站宽窄切换、顶栏开关与框架宽度 | `references/layout-width.md` |
 | 命令示例、代码块注释对齐 | `references/code-blocks.md` |
 | 判断稿件是否合格 | 本文件「页面写作」+「常见错误」 |
 
@@ -65,8 +66,9 @@ metadata:
 - 首页特性卡片是能力入口，不是纯展示：每张卡片带 `link` 与 `linkText`，指向站内真实页面；卡片讲的能力在站内无落点时先补页面再上卡片。
 - 首页卡片骨架固定：标题 1 行、摘要 2 行、链接行贴底；摘要超出下沉目标页，卡片不承载长文。
 - 主题版本与契约版本是兼容标记：同一未发布批次内同影响改动只升一次，结构不兼容才升主版本；不把两段式版本当改动计数器。
+- 宽窄切换：整站按「宽屏 / 标准」两种框架宽度切换，顶栏、首页与文档页一起变；开关在亮暗切换左侧、竖线分隔，文字显示当前模式，默认宽屏。
 
-细则见 `references/site-structure.md`。
+细则见 `references/site-structure.md`；宽度与切换见 `references/layout-width.md`。
 
 ## 代码块
 

@@ -112,7 +112,7 @@ export function registerDocsCommands(program: Command): void {
 
   themeCmd
     .command("write")
-    .description("写入或刷新模板，保留既有品牌段")
+    .description("写入或刷新模板（入口、宽窄切换组件与公共段），保留既有品牌段")
     .option("--dir <path>", `主题目录（默认 ${THEME_DIR}）`)
     .option("--force", "缺少品牌标记也覆盖")
     .action((options: { dir?: string; force?: boolean }) => {
@@ -121,7 +121,7 @@ export function registerDocsCommands(program: Command): void {
         const result = writeDocsTheme(themeDir, { force: options.force })
         for (const file of result.written) console.log(line.ok(`写入：${style.accent(file)}`))
         for (const file of result.kept) console.log(line.hint(`保留品牌段：${file}`))
-        for (const file of result.backups) console.log(line.hint(`已备份原 index.ts：${file}`))
+        for (const file of result.backups) console.log(line.hint(`已备份原文件：${file}`))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1

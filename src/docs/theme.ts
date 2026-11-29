@@ -1,6 +1,6 @@
 // 文档站统一主题：模板随包分发，--check 校验公共规则未漂移，--write 刷新模板并保留各站品牌段
 import { copyFileSync, existsSync, mkdirSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import { skillsPackageDir } from "../skills"
@@ -9,6 +9,10 @@ import { skillsPackageDir } from "../skills"
 export const THEME_VERSION = "2.3"
 
 const HEADER = `/* fxri-docs-theme: ${THEME_VERSION} */`
+// 站点可能定制的入口文件：覆盖前先备份，避免 docs theme write 静默丢改动
+const ROOT_FILES = ["index.ts", "Layout.vue"] as const
+// 框架组件：随模板原样覆盖，站点差异只写在品牌段
+const COMPONENT_FILES = ["components/WidthToggle.vue", "components/HeroAside.vue"] as const
 // 任一合法版本标记都可解析（兼容早期的整数式 v1）：升级时据此保留品牌段，再由 --check 判定版本是否落后
 const HEADER_PATTERN = /^\/\* fxri-docs-theme: (?:v\d+|\d+\.\d+) \*\/$/
 const BRAND_START = "/* fxri-docs-theme:brand-start */"
@@ -42,22 +46,22 @@ export interface ThemeCheckResult {
   problems: string[]
 }
 
-// 写入结果：kept 为保留了既有品牌段的文件，backups 为覆盖前备份的 index.ts，便于调用方如实报告
+// 写入结果：kept 为保留了既有品牌段的文件，backups 为覆盖前备份的站点文件，便于调用方如实报告
 export interface ThemeWriteResult {
   written: string[]
   kept: string[]
   backups: string[]
 }
 
-// 覆盖前备份 index.ts：同秒多次写入时追加序号，避免备份互相覆盖
-function backupIndex(indexPath: string): string {
+// 覆盖前备份站点文件：同秒多次写入时追加序号，避免备份互相覆盖
+function backupFile(filePath: string): string {
   const now = new Date()
   const pad = (value: number): string => String(value).padStart(2, "0")
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  let file = `${indexPath}.toolkit-backup-${stamp}`
+  let file = `${filePath}.toolkit-backup-${stamp}`
   let seq = 1
-  while (existsSync(file)) file = `${indexPath}.toolkit-backup-${stamp}-${seq++}`
-  copyFileSync(indexPath, file)
+  while (existsSync(file)) file = `${filePath}.toolkit-backup-${stamp}-${seq++}`
+  copyFileSync(filePath, file)
   return file
 }
 
@@ -98,10 +102,9 @@ function firstDiffLine(expected: string, actual: string): number {
   return line + 1
 }
 
-// 校验主题目录：index.ts 全文一致，custom.css 页头与公共段一致；品牌段自由
+// 校验主题目录：入口与组件全文一致，custom.css 页头与公共段一致；品牌段自由
 export function checkDocsTheme(themeDir: string, templateDir = defaultThemeTemplateDir()): ThemeCheckResult {
   const problems: string[] = []
-  const templateIndex = normalize(readTextFile(join(templateDir, "index.ts")))
   const templateCss = splitTheme(readTextFile(join(templateDir, "custom.css")))
   if (!templateCss) throw new Error(`主题模板缺少标记行：${join(templateDir, "custom.css")}`)
   // 模板首行必须与 THEME_VERSION 同步：write 把模板首行原样写给站点，只改常量时版本实际没变、也无处暴露
@@ -109,20 +112,26 @@ export function checkDocsTheme(themeDir: string, templateDir = defaultThemeTempl
     problems.push(`模板版本标记与 THEME_VERSION 不一致（模板 ${templateCss.header}，期望 ${HEADER}）；同步模板首行`)
   }
 
-  const indexPath = join(themeDir, "index.ts")
-  const cssPath = join(themeDir, "custom.css")
-  if (!existsSync(indexPath)) problems.push(`缺少 index.ts（执行 toolkit docs theme --write 生成）：${indexPath}`)
-  if (!existsSync(cssPath)) problems.push(`缺少 custom.css（执行 toolkit docs theme --write 生成）：${cssPath}`)
-
-  if (existsSync(indexPath) && normalize(readTextFile(indexPath)) !== templateIndex) {
-    problems.push("index.ts 与模板不一致（执行 toolkit docs theme --write 刷新）")
+  // 入口与组件逐字比对：站点定制应写进品牌段，其余按模板刷新
+  for (const file of [...ROOT_FILES, ...COMPONENT_FILES]) {
+    const target = join(themeDir, file)
+    if (!existsSync(target)) {
+      problems.push(`缺少 ${file}（执行 toolkit docs theme write 生成）：${target}`)
+      continue
+    }
+    if (normalize(readTextFile(target)) !== normalize(readTextFile(join(templateDir, file)))) {
+      problems.push(`${file} 与模板不一致（执行 toolkit docs theme write 刷新）`)
+    }
   }
+
+  const cssPath = join(themeDir, "custom.css")
+  if (!existsSync(cssPath)) problems.push(`缺少 custom.css（执行 toolkit docs theme write 生成）：${cssPath}`)
   if (existsSync(cssPath)) {
     const site = splitTheme(readTextFile(cssPath))
     if (!site) {
       problems.push(`custom.css 缺少主题标记行（期望首行 ${HEADER}，并保留 brand-start / brand-end）`)
     } else if (site.header !== templateCss.header) {
-      problems.push(`custom.css 版本标记落后（期望 ${HEADER}，实际 ${site.header}）；执行 toolkit docs theme --write 刷新公共段`)
+      problems.push(`custom.css 版本标记落后（期望 ${HEADER}，实际 ${site.header}）；执行 toolkit docs theme write 刷新公共段`)
     } else if (site.common !== templateCss.common) {
       const line = firstDiffLine(templateCss.common, site.common)
       problems.push(`custom.css 公共规则与模板不一致（第 ${line} 行）；本站差异请写在 brand-start 与 brand-end 之间`)
@@ -131,7 +140,7 @@ export function checkDocsTheme(themeDir: string, templateDir = defaultThemeTempl
       const legacy = Object.keys(LEGACY_BRAND_TOKENS).filter((token) => tokenPattern(token).test(site.brand))
       if (legacy.length > 0) {
         const replacements = legacy.map((token) => `${token} → ${LEGACY_BRAND_TOKENS[token]}`).join("、")
-        problems.push(`custom.css 品牌段仍使用 1.x 令牌（${replacements}）；执行 toolkit docs theme --write 迁移`)
+        problems.push(`custom.css 品牌段仍使用 1.x 令牌（${replacements}）；执行 toolkit docs theme write 迁移`)
       }
     }
   }
@@ -144,7 +153,6 @@ export function writeDocsTheme(
   options: { force?: boolean; templateDir?: string } = {},
 ): ThemeWriteResult {
   const templateDir = options.templateDir ?? defaultThemeTemplateDir()
-  const templateIndex = readTextFile(join(templateDir, "index.ts"))
   const templateCss = readTextFile(join(templateDir, "custom.css"))
   const parsed = splitTheme(templateCss)
   if (!parsed) throw new Error(`主题模板缺少标记行：${join(templateDir, "custom.css")}`)
@@ -154,13 +162,18 @@ export function writeDocsTheme(
   const backups: string[] = []
   mkdirSync(themeDir, { recursive: true })
 
-  const indexPath = join(themeDir, "index.ts")
-  // index.ts 是用户可能定制的文件：内容与模板不同时先备份，避免 --write 静默丢改动
-  if (existsSync(indexPath) && normalize(readTextFile(indexPath)) !== normalize(templateIndex)) {
-    backups.push(backupIndex(indexPath))
+  for (const file of [...ROOT_FILES, ...COMPONENT_FILES]) {
+    const target = join(themeDir, file)
+    const content = readTextFile(join(templateDir, file))
+    // 入口文件可能被站点定制：内容与模板不同时先备份；组件属框架文件，按模板原样覆盖
+    const customizable = (ROOT_FILES as readonly string[]).includes(file)
+    if (customizable && existsSync(target) && normalize(readTextFile(target)) !== normalize(content)) {
+      backups.push(backupFile(target))
+    }
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileAtomic(target, content)
+    written.push(target)
   }
-  writeFileAtomic(indexPath, templateIndex)
-  written.push(indexPath)
 
   const cssPath = join(themeDir, "custom.css")
   let brand = parsed.brand

@@ -7,7 +7,7 @@ title: 文档站主题（docs theme）
 > 校验与写入文档站主题模板，发现跨仓样式漂移。
 
 ```bash
-toolkit docs theme check               # 只校验：index.ts 全文一致、custom.css 页头与公共段一致
+toolkit docs theme check               # 只校验：入口与组件全文一致、custom.css 页头与公共段一致
 toolkit docs theme write               # 写入或刷新模板，保留 brand-start / brand-end 之间的品牌段
 toolkit docs theme write --force       # 既有文件缺少品牌标记时也覆盖
 toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitepress/theme）
@@ -17,12 +17,66 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 
 | 子命令 | 行为 |
 | --- | --- |
-| `check` | 校验主题与模板是否一致：`index.ts` 与模板全文一致、`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1 |
-| `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与模板不同时先备份为 `index.ts.toolkit-backup-<时间戳>` 再覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖 |
+| `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1 |
+| `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖 |
 
 模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.3 */` 标记版本
 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
 `brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
+
+模板版本是否已对外发布，以发布标签上的模板首行为准：`git show v<版本>:templates/docs-theme/custom.css`。
+未随任何版本发布的批次内不重复升版，本仓的提交次数不构成升版理由。
+
+### 整站宽窄切换
+
+公共段提供 `--fxri-shell`（外壳，即顶栏宽度）与 `--fxri-frame`（顶栏内容区，外壳两侧各留 32），按视口分档：
+
+| 视口 | 宽屏外壳 | 宽屏框架 | 标准框架 |
+| --- | --- | --- | --- |
+| < 1600 | 1440 | 1376 | 1216 |
+| ≥ 1600 | 1600 | 1536 | 1216 |
+| ≥ 1920 | 1728 | 1664 | 1216 |
+
+宽屏是默认模式；标准模式把 `--fxri-shell` 固定为 1280（框架 1216），顶栏、首页、文档页整体一起收窄。
+首页 hero、卡片、首页正文与文档页整体始终取页面框架宽度，与顶栏内容区对齐，两种模式只差框架宽度。
+顶栏开关是文字内置的滑杆开关：滑杆位置与底色表示状态，宽屏用浅品牌底、标准用中性底，左侧另有竖线隔离；
+偏好写入 `localStorage` 的 `fxri-site-width`，本地选择优先于站点默认；< 960px 视口隐藏。
+
+默认宽度通过 `themeConfig.fxri.defaultWidth` 设置：缺省 `wide`（推荐），改成 `standard` 可让全站默认收窄。
+`html` 类只能在客户端挂载，默认标准模式会出现一次首屏切换；要求零闪烁的站点可在 `head` 内联脚本处理。
+
+### 首页右侧展示（可选）
+
+首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏：
+
+```yaml
+heroAside:
+  title: 一条任务的一生
+  steps:
+    - role: 你
+      text: 说出需求
+    - role: AI
+      text: 出方案并落成任务档
+  note: 方案 → 任务档 → 归档
+```
+
+步骤由各站自填，组件只负责编号、角色标签、连接线与末步强调；也可以继续用 `hero.image` 或自写组件替换。
+模板共五个文件，`check` 逐个校验、`write` 一并写入：
+
+| 文件 | 作用 | 站点可定制 |
+| --- | --- | --- |
+| `index.ts` | 扩展默认主题并挂载 Layout | 可，覆盖前自动备份 |
+| `Layout.vue` | 顶栏开关与首页 hero 插槽 | 可，覆盖前自动备份 |
+| `components/WidthToggle.vue` | 宽窄开关与偏好存储 | 否，按模板覆盖 |
+| `components/HeroAside.vue` | 首页右侧流程卡渲染 | 否，按模板覆盖 |
+| `custom.css` | 品牌段 + 公共视觉规则 | 品牌段保留，公共段逐字一致 |
+
+⚠️ 定制边界：颜色与间距走品牌段；宽度默认值走 `themeConfig.fxri.defaultWidth`；右侧内容走首页 `heroAside` 或 `hero.image`。
+组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
+
+⚠️ 从 2.2 / 2.3 升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、`components/WidthToggle.vue` 与 `components/HeroAside.vue`，
+否则 `docs theme check` 会报缺少文件；品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
+下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
 
 ⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 行宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；
 需要站点差异时只改品牌段里的 `--fx-accent` / `--fx-accent-strong` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，

@@ -18,6 +18,91 @@
 /* fxri-docs-theme:brand-end */
 /* 以下为公共视觉规则：由 toolkit 统一分发，逐字一致，勿手改 */
 
+/* 宽度体系：整站两种宽度模式，默认宽屏 */
+:root {
+  --fxri-shell: 1440px;
+  --fxri-frame: calc(var(--fxri-shell) - 64px);
+  --vp-layout-max-width: var(--fxri-shell);
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --fxri-shell: 1600px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --fxri-shell: 1728px;
+  }
+}
+
+/* 标准模式：外壳、首页与文档页整体收窄 */
+html.fx-standard {
+  --fxri-shell: 1280px;
+}
+
+/* 顶栏开关排在亮暗切换左侧，竖线由外观按钮自带的 ::before 提供 */
+.VPNavBar .content-body > .fx-width-switch {
+  order: 1;
+}
+
+.VPNavBar .content-body > .appearance {
+  order: 2;
+}
+
+.VPNavBar .content-body > .social-links {
+  order: 3;
+}
+
+.VPNavBar .content-body > .extra {
+  order: 4;
+}
+
+/* 首页三段与顶栏同框：水平留白与顶栏 wrapper 一致，容器上限取顶栏内容区 */
+html .VPHome .VPHero,
+html .VPHome .VPFeatures {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+html .VPHome .vp-doc.container {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+@media (min-width: 768px) {
+  html .VPHome .VPHero,
+  html .VPHome .VPFeatures,
+  html .VPHome .vp-doc.container {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+html .VPHome .VPHero .container,
+html .VPHome .VPFeatures .container {
+  max-width: var(--fxri-frame);
+}
+
+/* 首页正文容器自带水平内边距，上限取外壳宽度，内容边缘才与顶栏对齐 */
+html .VPHome .vp-doc.container {
+  max-width: var(--fxri-shell);
+}
+
+/* 文档页：整体框架与顶栏同宽，正文随侧栏与目录之间的可用宽度 */
+html .Layout .VPDoc .container,
+html .Layout .VPDoc:not(.has-sidebar) .container {
+  max-width: var(--fxri-frame);
+}
+
+html .Layout .VPDoc .content-container,
+html .Layout .VPDoc.has-aside .content-container,
+html .Layout .VPDoc:not(.has-sidebar) .content-container,
+html .Layout .VPDoc:not(.has-sidebar) .content {
+  max-width: none;
+}
+
 /* 中性色：画布、表面与文字；亮暗只换值，映射只写一次 */
 :root {
   --fx-bg: #ffffff;
@@ -77,6 +162,11 @@
 /* 首页 hero：只约束正文行宽 */
 .VPHero .text {
   max-width: 720px;
+}
+
+/* 首页 hero 右侧自定义展示：取消默认图片的位移，避免与文案列重叠 */
+html .VPHome .VPHero:has(.fx-hero-aside) .image-container {
+  transform: none;
 }
 
 /* 特性卡片：描边 + 悬浮反馈，打在卡片本体而非网格单元，避免各站间距不一致 */
