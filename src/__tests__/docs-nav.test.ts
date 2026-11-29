@@ -1,7 +1,7 @@
 // 文档站导航校验：数据契约优先，每条规则至少一正一反
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { checkDocsNav, CONFIG_FILES, isDirectoryLinkWithoutSlash } from "../docs/nav"
 import { tempDir } from "./helpers"
 
@@ -36,8 +36,29 @@ function longPage(): string {
   return `${Array.from({ length: 301 }, (_, index) => `第 ${index} 行`).join("\n")}\n`
 }
 
+// 按导航数据补齐目标页：新链接规则要求站内链接都有对应页面
+function ensurePages(node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const item of node) ensurePages(item)
+    return
+  }
+  if (typeof node !== "object" || node === null) return
+  const record = node as Record<string, unknown>
+  if (typeof record.link === "string") {
+    const target = record.link.split("#")[0] as string
+    if (target && !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith("//")) {
+      const rel = target.startsWith("/") ? target.slice(1) : target
+      const file = rel.endsWith("/") || rel === "" ? join(rel, "index.md") : `${rel}.md`
+      const full = join(dir, file)
+      mkdirSync(dirname(full), { recursive: true })
+      if (!existsSync(full)) writeFileSync(full, "# 页面\n")
+    }
+  }
+  for (const value of Object.values(record)) ensurePages(value)
+}
+
 // 写入站点数据、404 页与引用数据的站点配置
-function writeSite(nav: unknown, notFound = "---\nsearch: false\n---\n\n# 页面未找到\n"): void {
+function writeSite(nav: unknown, notFound = "---\nsearch: false\n---\n\n# 页面未找到\n", createPages = true): void {
   writeFileSync(join(dir, "site-nav.json"), JSON.stringify(nav, null, 2))
   writeFileSync(join(dir, "404.md"), notFound)
   mkdirSync(join(dir, ".vitepress"), { recursive: true })
@@ -45,6 +66,7 @@ function writeSite(nav: unknown, notFound = "---\nsearch: false\n---\n\n# 页面
     join(dir, ".vitepress", "config.mts"),
     "import siteNav from '../site-nav.json'\nexport default { themeConfig: { nav: siteNav.nav, sidebar: siteNav.sidebar } }\n",
   )
+  if (createPages) ensurePages(nav)
 }
 
 // 取问题 id 集合，断言不必依赖文案详略
@@ -315,6 +337,54 @@ describe("checkDocsNav", () => {
   it("站点配置候选文件名清单无重复项", () => {
     expect(new Set(CONFIG_FILES).size).toBe(CONFIG_FILES.length)
     expect(CONFIG_FILES[0]).toBe("config.mts")
+  })
+})
+
+// 站内链接：存在性与目录页尾斜杠；外链与锚点不参与
+describe("docs nav：站内链接", () => {
+  it("缺页报 nav/link-missing", () => {
+    writeSite(
+      {
+        nav: [{ text: "快速开始", link: "/start" }, { text: "帮助", items: [{ text: "常见问题", link: "/missing" }] }],
+        sidebar: [{ text: "开始", items: [{ text: "首页", link: "/" }] }],
+      },
+      undefined,
+      false,
+    )
+    writeFileSync(join(dir, "start.md"), "# 快速开始\n")
+    writeFileSync(join(dir, "index.md"), "# 首页\n")
+    expect(ids()).toContain("nav/link-missing")
+  })
+
+  it("目录页缺尾斜杠报 nav/link-slash", () => {
+    writeSite(
+      {
+        nav: [{ text: "快速开始", link: "/start" }, { text: "帮助", items: [{ text: "常见问题", link: "/guide" }] }],
+        sidebar: [{ text: "开始", items: [{ text: "首页", link: "/" }] }],
+      },
+      undefined,
+      false,
+    )
+    writeFileSync(join(dir, "start.md"), "# 快速开始\n")
+    writeFileSync(join(dir, "index.md"), "# 首页\n")
+    mkdirSync(join(dir, "guide"), { recursive: true })
+    writeFileSync(join(dir, "guide", "index.md"), "# 指南\n")
+    expect(ids()).toContain("nav/link-slash")
+  })
+
+  it("目录页带尾斜杠、外链与纯锚点放行", () => {
+    writeSite(
+      {
+        nav: [{ text: "快速开始", link: "/start" }, { text: "帮助", link: "/guide/" }],
+        sidebar: [{ text: "开始", items: [{ text: "外部", link: "https://example.com" }, { text: "锚点", link: "#local" }] }],
+      },
+      undefined,
+      false,
+    )
+    writeFileSync(join(dir, "start.md"), "# 快速开始\n")
+    mkdirSync(join(dir, "guide"), { recursive: true })
+    writeFileSync(join(dir, "guide", "index.md"), "# 指南\n")
+    expect(ids().filter((id) => id.startsWith("nav/link-"))).toEqual([])
   })
 })
 

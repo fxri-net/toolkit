@@ -57,6 +57,8 @@ export default defineConfig({
 | `nav/not-found-page` | error | 缺少 `docs/404.md`，或其 frontmatter 缺 `search: false` |
 | `nav/config-not-wired` | error | 站点配置未引用 `site-nav.json`，数据不会生效 |
 | `nav/page-size` | warn | 单页超过 300 行（`changelog.md` 除外）；只统计本仓自身页面，依赖与产物目录下的 md 不计入 |
+| `nav/link-missing` | error | 站内链接找不到目标页（页面缺失或路径写错） |
+| `nav/link-slash` | error | 目录页链接未以 `/` 结尾（VitePress 会补 `.html`） |
 | `dist/sitemap-missing` | error | 产物缺少 `sitemap.xml` |
 | `dist/sitemap-404` | error | `sitemap.xml` 含 404 页 |
 | `dist/not-found-title` | error | `docs/404.md` 缺一级标题，无法断言搜索索引 |
@@ -157,6 +159,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs nav check` | 1.4.0 | 接线断言 `nav/config-not-wired` | 1.16.12 |
 | `docs nav check` | 1.4.1 | 侧栏分组允许 `collapsed`（VitePress 官方字段） | 1.16.13 |
 | `docs nav check` | 1.5.0 | 分组名长度改按显示单位计（CJK 按字、空格分词语言按词），配置键改为 `maxGroupUnits` | 1.17.7 |
+| `docs nav check` | 1.5.1 | 校验站内链接存在性与目录页尾斜杠 | 2.0.13 |
 | `docs dist check` | 1.0.0 | 初版规则 | 1.16.11 |
 | `docs dist check` | 1.1.0 | sitemap 可降级；产物目录与搜索实现可配 | 1.16.12 |
 | `docs titles check` | 1.0.0 | 初版规则：页面 title/H1 与目录表文案 | 2.0.10 |

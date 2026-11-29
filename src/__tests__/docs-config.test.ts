@@ -1,7 +1,7 @@
 // 文档站校验配置：三层 .toolkitrc 的 docs 段解析、默认值回落与规则覆盖
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { resolveDocsCheckConfig } from "../docs/config"
 import { DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_TITLES } from "../docs/config"
@@ -36,21 +36,40 @@ function writeConfig(content: unknown): void {
   resetToolkitConfigCache()
 }
 
+// 按导航数据补齐目标页：链接存在性规则要求站内链接都有对应页面
+function ensurePages(node: unknown, docsDir: string): void {
+  if (Array.isArray(node)) {
+    for (const item of node) ensurePages(item, docsDir)
+    return
+  }
+  if (typeof node !== "object" || node === null) return
+  const record = node as Record<string, unknown>
+  if (typeof record.link === "string") {
+    const target = record.link.split("#")[0] as string
+    if (target && !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith("//")) {
+      const rel = target.startsWith("/") ? target.slice(1) : target
+      const file = rel.endsWith("/") || rel === "" ? join(rel, "index.md") : `${rel}.md`
+      const full = join(docsDir, file)
+      mkdirSync(dirname(full), { recursive: true })
+      if (!existsSync(full)) writeFileSync(full, "# 页面\n", "utf8")
+    }
+  }
+  for (const value of Object.values(record)) ensurePages(value, docsDir)
+}
+
 // 建一个合法最小站点，供规则覆盖用例使用
 function writeSite(navItems: unknown[]): string {
   const docsDir = join(project, "docs")
   mkdirSync(docsDir, { recursive: true })
-  writeFileSync(
-    join(docsDir, "site-nav.json"),
-    JSON.stringify({
-      nav: navItems,
-      sidebar: [{ text: "开始", items: [{ text: "首页", link: "/" }] }],
-    }),
-    "utf8",
-  )
+  const site = {
+    nav: navItems,
+    sidebar: [{ text: "开始", items: [{ text: "首页", link: "/" }] }],
+  }
+  writeFileSync(join(docsDir, "site-nav.json"), JSON.stringify(site), "utf8")
   writeFileSync(join(docsDir, "404.md"), "---\nsearch: false\n---\n\n# 页面未找到\n", "utf8")
   mkdirSync(join(docsDir, ".vitepress"), { recursive: true })
   writeFileSync(join(docsDir, ".vitepress", "config.mts"), "import siteNav from '../site-nav.json'\nexport default { themeConfig: siteNav }\n", "utf8")
+  ensurePages(site, docsDir)
   return docsDir
 }
 

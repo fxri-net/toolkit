@@ -15,7 +15,8 @@ import type { DocsProblem, ProblemLevel } from "./types"
 // 1.4.0：新增配置接线断言（数据文件未被站点配置引用时报错）
 // 1.4.1：侧栏分组允许 collapsed（VitePress 官方字段）
 // 1.5.0：分组名长度改按显示单位计（CJK 按字、空格分词语言按词），配置键改为 maxGroupUnits
-export const NAV_RULES_VERSION = "1.5.0"
+// 1.5.1：导航站内链接校验存在性与目录页尾斜杠（patch）
+export const NAV_RULES_VERSION = "1.5.1"
 
 // 校验结果：navCount / sidebarCount 供人类输出汇总，localeCount 标明语言包数量
 export interface NavCheckResult {
@@ -208,6 +209,37 @@ function collectNavGroupNames(items: NavItemLike[], depth = 0, out: string[] = [
   return out
 }
 
+// 站内链接收集：导航、侧栏与多语言语言包都可能嵌套对象 / 数组
+function collectNavLinks(node: unknown, out: string[] = []): string[] {
+  if (Array.isArray(node)) {
+    for (const item of node) collectNavLinks(item, out)
+    return out
+  }
+  if (typeof node !== "object" || node === null) return out
+  const record = node as Record<string, unknown>
+  if (typeof record.link === "string") out.push(record.link)
+  for (const value of Object.values(record)) collectNavLinks(value, out)
+  return out
+}
+
+// 站内链接校验：页面存在性 + 目录页尾斜杠；外链与纯锚点跳过，锚点交给渲染测试
+function navLinkProblem(docsDir: string, href: string): { id: string; message: string } | null {
+  const rawTarget = href.split("#")[0] ?? ""
+  if (rawTarget === "" || /^[a-z][a-z0-9+.-]*:/i.test(rawTarget) || rawTarget.startsWith("//")) return null
+  const base = join(docsDir, rawTarget.replace(/^\/+/, ""))
+  const page = `${base}.md`
+  const index = join(base, "index.md")
+  if (rawTarget.endsWith("/")) {
+    if (existsSync(index)) return null
+    return { id: "nav/link-missing", message: `链接「${href}」指向的目录页不存在（补 ${displayPath(index)}，或改正 site-nav.json 的 link）` }
+  }
+  if (existsSync(page)) return null
+  if (existsSync(index)) {
+    return { id: "nav/link-slash", message: `链接「${href}」指向目录页但缺少尾斜杠，VitePress 会补 .html（改为「${rawTarget}/」，或指向具体页面）` }
+  }
+  return { id: "nav/link-missing", message: `链接「${href}」指向的页面不存在（补 ${displayPath(page)}，或改正 site-nav.json 的 link）` }
+}
+
 // 站点配置候选文件名：VitePress 支持 .mts / .ts / .mjs / .js，按此顺序取首个命中
 export const CONFIG_FILES = ["config.mts", "config.ts", "config.mjs", "config.js"]
 
@@ -360,6 +392,12 @@ export function checkDocsNav(
           `${tag}分组名「${name}」为 ${units} 个显示单位，超过 ${config.maxGroupUnits} 个（缩短 site-nav.json 该项 text，或运行 toolkit config set docs.nav.maxGroupUnits <n> --layer project）`,
         )
       }
+    }
+
+    // 站内链接：存在性与目录页尾斜杠；外链与锚点不参与
+    for (const href of new Set([...collectNavLinks(nav), ...collectNavLinks(locale.sidebar)])) {
+      const issue = navLinkProblem(docsDir, href)
+      if (issue) add(issue.id, `${tag}${issue.message}`)
     }
   }
 
