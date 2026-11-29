@@ -133,6 +133,16 @@ describe("工作区根路由壳：agent 检测", () => {
     expect(detectWorkspaceAgent(plain, undefined, {})).toEqual({ agent: "generic", detectedBy: "未识别" })
   })
 
+  it("workspace.agent 只认全局 / 本地层，项目层配置不参与", () => {
+    const emptyHome = tempDir("fxts-tk-wshell-agent-")
+    fixtures.push(emptyHome)
+    setHomeDirForTest(emptyHome)
+    writeFileSync(join(emptyHome, ".toolkitrc.json"), JSON.stringify({ workspace: { agent: "gemini" } }), "utf8")
+    const root = makeContainer({ a: {} })
+    writeFileSync(join(root, ".toolkitrc.json"), JSON.stringify({ workspace: { agent: "claude" } }), "utf8")
+    expect(detectWorkspaceAgent(root, undefined, {})).toEqual({ agent: "gemini", detectedBy: "workspace.agent 配置" })
+  })
+
   it("非法与暂不支持的 agent 报错", () => {
     expect(() => detectWorkspaceAgent("/tmp", "bogus")).toThrow("不支持的 agent")
     expect(() => detectWorkspaceAgent("/tmp", "cursor")).toThrow("暂不支持 Cursor")

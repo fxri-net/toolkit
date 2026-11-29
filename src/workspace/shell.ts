@@ -1,13 +1,15 @@
 // 工作区根路由壳：区块渲染、合并、agent 检测与指针映射的唯一实现
 // 根 AGENTS.md 只放路由与纪律，各 agent 薄指针只指向该区块，不复制项目规范正文
-import { existsSync } from "node:fs"
-import { isAbsolute, join, relative, sep } from "node:path"
-import { loadToolkitConfig } from "../config"
+import { existsSync, mkdirSync } from "node:fs"
+import { dirname, isAbsolute, join, relative, sep } from "node:path"
+import { inspectConfigLayers, loadToolkitConfig } from "../config"
 import { contractVersionState, type ContractVersion } from "../contract-version"
 import { ENV_AGENT } from "../env"
 import { readTextFile } from "../read-text"
 import { findProjects, isProjectRoot } from "../scope/project-root"
 import { detectAgent } from "../usage/sessions"
+import { writeFileAtomic } from "../write-atomic"
+import { WORKSPACE_AGENT_ALIASES, WORKSPACE_AGENT_VALUES, type WorkspaceAgent } from "./agents"
 import { isWorkspaceContainer, readWorkspaceMarker } from "./marker"
 
 // 区块标识：所有平台共用的逻辑名；自由命名文件加 toolkit- 前缀
@@ -18,23 +20,8 @@ export const WORKSPACE_BLOCK_END = "<!-- toolkit-workspace:end -->"
 export const WORKSPACE_POINTER_START = "<!-- toolkit-workspace-pointer:start -->"
 export const WORKSPACE_POINTER_END = "<!-- toolkit-workspace-pointer:end -->"
 
-// 首版支持的 agent：Cursor 需 .mdc frontmatter，留到二期
-export type WorkspaceAgent = "trae" | "claude" | "codex" | "copilot" | "gemini" | "generic"
-
-// 显式 --agent 允许的取值：trae-cn 与 claude-code 归一到同族
-const AGENT_VALUES: Record<string, WorkspaceAgent> = {
-  trae: "trae",
-  "trae-cn": "trae",
-  claude: "claude",
-  "claude-code": "claude",
-  codex: "codex",
-  copilot: "copilot",
-  gemini: "gemini",
-  generic: "generic",
-}
-
 // 显式取值帮助文案：命令 help 与报错共用一份
-export const WORKSPACE_AGENT_VALUES = ["trae", "trae-cn", "claude", "codex", "copilot", "gemini", "generic"]
+export { WORKSPACE_AGENT_VALUES, type WorkspaceAgent }
 
 // 工作区根路由壳错误：调用方统一打印中文原因并以失败退出
 export class WorkspaceShellError extends Error {}
@@ -183,12 +170,23 @@ export function upsertBlock(
 function normalizeAgent(value: string): WorkspaceAgent {
   const key = value.trim().toLowerCase()
   if (key === "cursor") throw new WorkspaceShellError("暂不支持 Cursor 规则格式（需要 .mdc frontmatter），可先用 generic 只写 AGENTS.md")
-  const agent = AGENT_VALUES[key]
+  const agent = WORKSPACE_AGENT_ALIASES[key]
   if (!agent) throw new WorkspaceShellError(`不支持的 agent「${value}」；可选：${WORKSPACE_AGENT_VALUES.join(" / ")}`)
   return agent
 }
 
-// 检测当前 agent：显式 > 环境变量 > 会话变量 > 项目目录 > home 配置目录 > generic
+// 读取 workspace.agent：只认全局层与本地层，项目层配置不参与，避免团队仓库强行指定 agent
+function savedWorkspaceAgent(root: string): string | undefined {
+  const layers = inspectConfigLayers(root)
+  for (const record of [layers.local, layers.global]) {
+    const section = record.config?.workspace
+    const agent = section && typeof section === "object" ? (section as Record<string, unknown>).agent : undefined
+    if (typeof agent === "string" && agent.trim() !== "") return agent
+  }
+  return undefined
+}
+
+// 检测当前 agent：显式 > 环境变量 > workspace.agent 配置 > 会话变量 > 项目目录 > home 配置目录 > generic
 export function detectWorkspaceAgent(
   root: string,
   explicit?: string,
@@ -197,6 +195,8 @@ export function detectWorkspaceAgent(
   if (explicit !== undefined && explicit.trim() !== "") return { agent: normalizeAgent(explicit), detectedBy: "显式指定" }
   const configured = env[ENV_AGENT]?.trim()
   if (configured) return { agent: normalizeAgent(configured), detectedBy: "环境变量" }
+  const saved = savedWorkspaceAgent(root)
+  if (saved !== undefined) return { agent: normalizeAgent(saved), detectedBy: "workspace.agent 配置" }
   if (env.TRAE_SESSION_ID) return { agent: "trae", detectedBy: "会话变量" }
   if (env.CLAUDE_SESSION_ID || env.CLAUDE_CONFIG_DIR) return { agent: "claude", detectedBy: "会话变量" }
   if (existsSync(join(root, ".trae"))) return { agent: "trae", detectedBy: "项目目录" }
@@ -260,6 +260,16 @@ export function planWorkspaceInit(root: string, options: { agent?: string } = {}
     pointerFile: pointer.file,
     pointerAction,
     pointerContent,
+  }
+}
+
+// 应用计划：只写有变化的文件；workspace init 与 task init --workspace 共用同一份落盘逻辑
+export function applyWorkspaceInitPlan(plan: WorkspaceInitPlan): void {
+  if (plan.agentsAction !== "unchanged") writeFileAtomic(plan.agentsFile, plan.agentsContent)
+  if (plan.pointerFile && plan.pointerContent && plan.pointerAction !== "none" && plan.pointerAction !== "unchanged") {
+    const file = join(plan.root, plan.pointerFile)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileAtomic(file, plan.pointerContent)
   }
 }
 

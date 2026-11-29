@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { tempDir } from "./helpers"
@@ -236,5 +236,27 @@ describe("工作区根路由壳（CLI 契约）", () => {
     expect(noYes.code).toBe(2)
     expect(noYes.err.join("\n")).toContain("非交互环境")
     expect(existsSync(join(repo, ".toolkit-workspace.json"))).toBe(false)
+  })
+
+  it("task init --workspace 同时生成根路由壳", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    makeRepo("ws", "b")
+
+    const dry = await runCli(["task", "init", "--workspace", "--dry-run", "--cwd", ws])
+    expect(dry.code).toBe(0)
+    expect(dry.out.join("\n")).toContain("根路由壳")
+    expect(existsSync(join(ws, "AGENTS.md"))).toBe(false)
+
+    const real = await runCli(["task", "init", "--workspace", "--cwd", ws])
+    expect(real.code).toBe(0)
+    expect(existsSync(join(ws, "AGENTS.md"))).toBe(true)
+  })
+
+  it("workspace init 显式 agent 写入 workspace.agent", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    const result = await runCli(["workspace", "init", "--agent", "trae", "--yes", "--cwd", ws])
+    expect(result.code).toBe(0)
+    const config = JSON.parse(readFileSync(join(home, ".toolkitrc.json"), "utf8")) as { workspace: { agent: string } }
+    expect(config.workspace.agent).toBe("trae")
   })
 })

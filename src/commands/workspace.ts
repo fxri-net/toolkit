@@ -1,10 +1,11 @@
 // 工作区命令：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
 // 结构性隔离的入口：容器会话只做跨项目汇总，规范与写入按项目会话生效
-import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { existsSync, readdirSync, statSync } from "node:fs"
+import { join, resolve } from "node:path"
 import type { Command } from "commander"
 import { foldHome } from "../config-status"
 import { askConfirm } from "../cli-ui"
+import { writeConfigKey } from "../config-edit"
 import { PROJECT_SKILL_DIRS } from "../conventions/entry"
 import { EXIT } from "../exit-codes"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -22,6 +23,7 @@ import { writeFileAtomic } from "../write-atomic"
 import {
   WORKSPACE_AGENT_VALUES,
   WORKSPACE_SCHEMA_VERSION,
+  applyWorkspaceInitPlan,
   inspectWorkspaceShell,
   planWorkspaceInit,
   tasksDirOf,
@@ -207,11 +209,17 @@ async function writeWorkspaceShell(
       return false
     }
   }
-  if (plan.agentsAction !== "unchanged") writeFileAtomic(plan.agentsFile, plan.agentsContent)
-  if (plan.pointerFile && plan.pointerContent && plan.pointerAction !== "none" && plan.pointerAction !== "unchanged") {
-    const file = join(plan.root, plan.pointerFile)
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileAtomic(file, plan.pointerContent)
+  if (plan.agentsAction !== "unchanged" || (plan.pointerFile && plan.pointerAction !== "none" && plan.pointerAction !== "unchanged")) {
+    applyWorkspaceInitPlan(plan)
+  }
+  // 显式 / 环境变量确认的 agent 记住到全局配置；home 猜测不落盘，避免记错
+  if (plan.agent !== "generic" && (plan.detectedBy === "显式指定" || plan.detectedBy === "环境变量")) {
+    try {
+      writeConfigKey("global", "workspace.agent", plan.agent, plan.root)
+      console.error(line.hint(`已记住 workspace.agent：${plan.agent}`))
+    } catch (error) {
+      console.error(`⚠️ 未能记住 workspace.agent：${(error as Error).message}`)
+    }
   }
   return true
 }

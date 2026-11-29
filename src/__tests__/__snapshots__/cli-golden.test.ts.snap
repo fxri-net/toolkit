@@ -69,7 +69,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-base-safety 0.1.10
   fxri-plan-recap 1.7.19
   fxri-plan-review 1.1.12
-  fxri-plan-task 1.13.52
+  fxri-plan-task 1.13.53
   fxri-release-changelog 1.4.15
   fxri-test-tty 0.1.6
   fxri-writing-docs 0.2.29
@@ -252,6 +252,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   skillDelivery.default：未配置（默认 full）
   projectSkill.mode：未配置（默认 skills）
   projectSkill.targets：未配置
+  workspace.agent：未配置
   activation.mode：未配置（默认 all）
   docs.nav.dir：未配置（默认 docs）
   docs.nav.maxItems：未配置（默认 5）
@@ -286,7 +287,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   usage.upload.protocol：未配置（默认 webhook）
   usage.upload.endpoint：未配置
   usage.upload.batchSize：未配置（默认 100）
-共 48 个可写键；写入用 toolkit config set <key> <value>
+共 49 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -385,6 +386,12 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "key": "projectSkill.targets",
         "type": "stringList",
         "summary": "项目技能安装目录（逗号分隔）",
+        "source": null
+      },
+      {
+        "key": "workspace.agent",
+        "type": "enum",
+        "summary": "工作区根路由壳使用的 agent 平台",
         "source": null
       },
       {
@@ -1637,7 +1644,7 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.52、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
+技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.53、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
 内容闸门：未开启（全文安装）
 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
@@ -1718,7 +1725,7 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.52、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
+项目面 · 技能版本：fxri-base-adoption@0.1.23、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.53、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
 项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理
 项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）
 项目面 · 启用后默认安装 core 技能（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task

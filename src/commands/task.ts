@@ -30,6 +30,7 @@ import { getCheckWarnings, printJson, resolveLanguages, splitMulti } from "./sha
 import { line, style } from "../term-style"
 import { ENV_CHECK_WARN } from "../env"
 import { initWorkspace, type InitAction, type InitReport } from "../tasks/init"
+import { applyWorkspaceInitPlan, planWorkspaceInit } from "../workspace/shell"
 import { INIT_LINKS } from "../links"
 
 // tasks 域公共选项：目录、脱敏、软告警与严格模式
@@ -575,6 +576,27 @@ export function registerTasksCommands(program: Command): void {
       } catch (e) {
         failed += 1
         console.error(`⚠️ 初始化失败：${(e as Error).message}`)
+      }
+    }
+    // 根壳联动：容器根完成项目初始化后，按检测到的 agent 生成/刷新根路由壳
+    const info = resolveProject(process.cwd())
+    if (info.source === "workspace") {
+      try {
+        const plan = planWorkspaceInit(info.root)
+        const changed =
+          plan.agentsAction !== "unchanged" ||
+          Boolean(plan.pointerFile && plan.pointerAction !== "none" && plan.pointerAction !== "unchanged")
+        if (changed) {
+          if (options.dryRun) {
+            console.log(line.hint(`[预演] 根路由壳：AGENTS.md ${plan.agentsAction}${plan.pointerFile ? `；${plan.pointerFile} ${plan.pointerAction}` : ""}`))
+          } else {
+            applyWorkspaceInitPlan(plan)
+            console.log(line.ok(`已刷新根路由壳：AGENTS.md ${plan.agentsAction}${plan.pointerFile ? `；${plan.pointerFile} ${plan.pointerAction}` : ""}`))
+          }
+        }
+      } catch (error) {
+        failed += 1
+        console.error(`⚠️ 根路由壳刷新失败：${(error as Error).message}`)
       }
     }
     console.log(`汇总：${repos.length} 个仓库，失败 ${failed} 个`)

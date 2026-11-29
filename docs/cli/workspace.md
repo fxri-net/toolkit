@@ -69,7 +69,8 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | Gemini CLI | `GEMINI.md` 区块 |
 | Codex / 未识别 | 无（直接读 `AGENTS.md`） |
 
-- 识别优先级：`--agent` > `FX_TOOLKIT_AGENT` > 会话变量 > 项目目录 > home 配置目录 > 未识别。
+- 识别优先级：`--agent` > `FX_TOOLKIT_AGENT` > `workspace.agent` 配置 > 会话变量 > 项目目录 > home 配置目录 > 未识别。
+- 显式 / 环境变量确认的 agent 会写入全局 `workspace.agent`；该键仅允许全局 / 本地层，项目层写入会被拒绝。
 - 区块内 `schemaVersion: 1.0`；结构变更才升版，项目增删不升版。
 - 只更新当前 agent 的区块，不删除其他 agent 指针；区块外用户内容保留。
 - 未识别时只写 `AGENTS.md` 并提示 `--agent`；非法值直接报错，不静默回落。

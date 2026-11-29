@@ -106,6 +106,7 @@
   "skillInstall":  { "mode": "skills" },
   "skillDelivery": { "default": "full", "rules": [] },
   "projectSkill":  { "mode": "skills" },
+  "workspace":     { "agent": "trae" },
   "usage":         { "enabled": false, "sources": {}, "skills": {}, "capture": {}, "storage": {}, "upload": {} },
   "docs":          { "nav": {}, "dist": {}, "rules": {} },
   "activation":    { "mode": "all", "include": [], "exclude": [], "markers": { "include": [], "exclude": [] }, "gitRemotes": [] },
@@ -115,6 +116,9 @@
 ```
 
 ⚠️ `usage` 段只读全局层 `~/.toolkitrc.json`；项目层与本地层误写只告警、不生效，避免克隆仓库后被动开启采集。
+
+⚠️ `workspace.agent` 用于选择根路由壳的平台（取值见 [工作区](./cli/workspace)），仅允许**全局层 / 本地层**；
+项目层写入会被拒绝，避免团队仓库强行指定 agent。
 
 ⚠️ `privacy.localPaths` 默认关闭（`off`）：任务写盘与归档都不做路径归一、扫描也不执行；改成告警（`warn`）/ 阻断（`error`）后才把盘符与用户主目录路径归一为
 `<本机>/…/末段`、`~/…/末段`，并由 [隐私体检](./cli/privacy) 按档位决定提示或阻断。开源仓库可开启，业务仓库通常保持默认，以便归档保留本地路径。

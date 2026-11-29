@@ -8,6 +8,8 @@ import { DEFAULT_USAGE_CONFIG, DEFAULT_USAGE_DIR_LABEL } from "./usage/config"
 import { DELIVERY_MODES } from "./skills/delivery"
 // 枚举取值单源：本机路径档位由隐私域模块持有
 import { LOCAL_PATH_LEVELS } from "./privacy/paths"
+// 枚举取值单源：工作区 agent 由工作区域模块持有
+import { WORKSPACE_AGENT_VALUES } from "./workspace/agents"
 
 // 写入层标识：与 scope/config-file.ts 的三层命名一致
 export type ConfigKeyLayer = "global" | "project" | "local"
@@ -41,6 +43,8 @@ const ALL_LAYERS: readonly ConfigKeyLayer[] = ["global", "project", "local"]
 const GLOBAL_ONLY: readonly ConfigKeyLayer[] = ["global"]
 // 仅项目层：团队共享偏好（projectSkill）
 const PROJECT_ONLY: readonly ConfigKeyLayer[] = ["project"]
+// 仅全局 / 本地层：个人与机器偏好，禁止随项目仓库分发
+const GLOBAL_OR_LOCAL: readonly ConfigKeyLayer[] = ["global", "local"]
 
 // 键表：段名与顶层对象一致（单数），字段路径与各域读取实现逐字对应
 const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
@@ -93,6 +97,15 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
   // 技能安装偏好（项目面）
   { key: "projectSkill.mode", type: "enum", values: ["skills", "package"], summary: "项目技能安装形态", defaultLayer: "project", writableLayers: PROJECT_ONLY },
   { key: "projectSkill.targets", type: "stringList", summary: "项目技能安装目录（逗号分隔）", defaultLayer: "project", writableLayers: PROJECT_ONLY },
+  // 工作区根路由壳
+  {
+    key: "workspace.agent",
+    type: "enum",
+    values: WORKSPACE_AGENT_VALUES,
+    summary: "工作区根路由壳使用的 agent 平台",
+    defaultLayer: "global",
+    writableLayers: GLOBAL_OR_LOCAL,
+  },
   // 作用域
   {
     key: "activation.mode",

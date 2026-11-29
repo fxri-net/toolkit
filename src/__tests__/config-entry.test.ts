@@ -42,10 +42,11 @@ describe("配置键元数据", () => {
     }
   })
 
-  it("层级约束：usage 仅全局层、projectSkill 仅项目层", () => {
+  it("层级约束：usage 仅全局层、projectSkill 仅项目层、workspace.agent 仅全局 / 本地层", () => {
     expect(getConfigKey("usage.enabled")?.writableLayers).toEqual(["global"])
     expect(getConfigKey("projectSkill.mode")?.writableLayers).toEqual(["project"])
     expect(getConfigKey("skillInstall.mode")?.writableLayers).toEqual(["global"])
+    expect(getConfigKey("workspace.agent")?.writableLayers).toEqual(["global", "local"])
   })
 
   it("用户主目录不作为项目根：项目层 / 本地层写入被拒绝", () => {

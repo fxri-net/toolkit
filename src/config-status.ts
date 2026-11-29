@@ -77,6 +77,7 @@ export const CONFIG_KNOWN_SECTIONS: readonly string[] = [
   "skillInstall",
   "skillDelivery",
   "projectSkill",
+  "workspace",
   "usage",
   "docs",
   "activation",
