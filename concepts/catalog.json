@@ -39,7 +39,7 @@
       "variants": [
         { "id": "single-step-list", "name": "单一步骤清单", "summary": "所有步骤由一份脚本定义，CI 只调用入口。" },
         { "id": "preflight", "name": "预检模式", "summary": "只跑静态与仓库自检，提前发现结构问题。" },
-        { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动文件跳过无关步骤，保留全量入口。" }
+        { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动面跳过无关步骤，保留全量入口；本地取未推送批次，CI 取事件 diff。" }
       ],
       "related": ["coverage-tiers", "docs-quality", "build-trigger"],
       "adoption": {
@@ -95,7 +95,7 @@
       "triggers": ["覆盖率数字虚高", "编排层被迫写单测", "按改动行算覆盖率", "分层要求覆盖率"],
       "signals": ["覆盖率数字很高但没有断言行为", "命令注册层被要求写单测"],
       "variants": [
-        { "id": "changed-lines", "name": "改动行覆盖", "summary": "只对本次改动的核心源文件要求阈值。" },
+        { "id": "changed-lines", "name": "改动行覆盖", "summary": "只对改动面内的核心源文件要求阈值；本地取未推送批次，CI 取事件 diff。" },
         { "id": "exempt-layer", "name": "编排层豁免", "summary": "命令注册、输出文案与交互向导等编排代码不参与改动行判定。" },
         { "id": "global-floor", "name": "全局下限", "summary": "流水线保留全局最低线，本地按改动面采集。" }
       ],
@@ -158,7 +158,7 @@
       "related": ["quality-gate", "coverage-tiers"],
       "adoption": {
         "prerequisites": ["明确产物由哪些文件决定"],
-        "steps": [{ "title": "列触发面", "detail": "把源码、构建配置与依赖列为触发面，其余改动跳过构建。" }],
+        "steps": [{ "title": "列触发面", "detail": "把源码、构建配置与依赖列为触发面，其余改动跳过构建；触发面按改动面口径：本地取未推送批次，CI 取事件 diff。" }],
         "files": []
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
@@ -183,7 +183,7 @@
       "related": ["coverage-tiers", "quality-gate"],
       "adoption": {
         "prerequisites": ["识别交互与契约边界"],
-        "steps": [{ "title": "分层补测", "detail": "核心逻辑用单元测试，命令输出用契约测试，交互用终端测试。" }],
+        "steps": [{ "title": "分层补测", "detail": "核心逻辑用单元测试，命令输出用契约测试，交互用终端测试；补测优先覆盖改动面，本地取未推送批次、CI 取事件 diff。" }],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
@@ -437,7 +437,7 @@
       ],
       "related": ["three-way-consistency", "quality-gate"],
       "adoption": {
-        "prerequisites": ["使用变更说明文件或等价机制", "确认发布渠道与不可逆边界"],
+        "prerequisites": ["使用变更说明文件或等价机制", "发布批次由变更说明文件定义，不等于未推送提交", "确认发布渠道与不可逆边界"],
         "steps": [
           { "title": "确认边界", "detail": "确认发布与标签不可回滚，发布、打标签与推送逐次授权；已发布内容只做事实更正，不追溯改写。" },
           { "title": "固化链路", "detail": "按消费变更说明、门禁、提交、标签、发布、推送的顺序执行。" }

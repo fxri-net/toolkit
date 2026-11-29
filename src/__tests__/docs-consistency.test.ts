@@ -174,6 +174,32 @@ describe("文档一致性：版本登记", () => {
     expect(multi?.summary).toContain("未推送改动")
     expect(multi?.adoption.steps.some((step) => step.title === "定对象与范围")).toBe(true)
   })
+
+  // 改动面口径与发布批次边界：四个改动面概念共用同一口径，发版批次不按未推送提交推断
+  it("改动面口径与发布批次边界落档齐全", () => {
+    const surface = readDoc("skills/fxri-base-adoption/references/change-surface.md")
+    for (const phrase of ["未推送批次", "事件 diff", "无改动面"]) {
+      expect(surface, `change-surface 缺少「${phrase}」`).toContain(phrase)
+    }
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{
+        id: string
+        variants: Array<{ id: string; summary: string }>
+        adoption: { prerequisites: string[]; steps: Array<{ detail: string }> }
+      }>
+    }
+    const concept = (id: string) => catalog.concepts.find((item) => item.id === id)
+    for (const [id, variant] of [
+      ["quality-gate", "changed-surface"],
+      ["coverage-tiers", "changed-lines"],
+    ] as const) {
+      const summary = concept(id)?.variants.find((item) => item.id === variant)?.summary ?? ""
+      expect(summary, `${id} 的改动面变体缺少未推送批次口径`).toContain("未推送批次")
+    }
+    expect(concept("build-trigger")?.adoption.steps.map((step) => step.detail).join("\n")).toContain("改动面")
+    expect(concept("test-tiers")?.adoption.steps.map((step) => step.detail).join("\n")).toContain("改动面")
+    expect(concept("release-pipeline")?.adoption.prerequisites.join("\n")).toContain("不等于未推送提交")
+  })
 })
 
 // 站点更新日志主页的期望内容：直接调用镜像脚本的转换函数，不在测试内复刻同一份逻辑
