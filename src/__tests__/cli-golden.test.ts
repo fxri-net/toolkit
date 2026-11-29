@@ -333,7 +333,7 @@ describe("各域行为与错误路径", () => {
     ["tasks check 全部通过", ["task", "check", "--dir", join(sandbox, "clean-tasks")]],
     ["tasks normalize", ["task", "normalize"]],
     ["tasks stats", ["task", "stats"]],
-    ["tasks 导出缺参数", ["task", "export"]],
+    ["tasks 导出到标准输出", ["task", "export"]],
     ["changelog audit", ["release", "audit"]],
     ["changelog mirror 校验", ["release", "mirror", "--check"]],
     ["conventions status", ["convention", "status"]],

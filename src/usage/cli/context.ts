@@ -240,14 +240,8 @@ export function normalizeImportedEvent(raw: unknown): SkillUsageEvent | null {
   return event
 }
 
-// 解析导入文件：JSON 数组 / { events } 与 JSONL 两种形态
-export function parseImportFile(file: string, format: string): SkillUsageEvent[] | null {
-  if (!existsSync(file)) {
-    console.error(`⚠️ 导入文件不存在：${file}`)
-    process.exitCode = 1
-    return null
-  }
-  const content = readFileSync(file, "utf8")
+// 解析导入内容：JSON 数组 / { events } 与 JSONL 两种形态；供文件与标准输入共用
+export function parseImportContent(content: string, format: string): SkillUsageEvent[] | null {
   const rawItems: unknown[] = []
   if (format === "jsonl") {
     for (const line of content.split(/\r?\n/)) {
@@ -283,5 +277,15 @@ export function parseImportFile(file: string, format: string): SkillUsageEvent[]
     else console.warn("⚠️ 跳过缺少必要字段的事件记录")
   }
   return events
+}
+
+// 解析导入文件：JSON 数组 / { events } 与 JSONL 两种形态
+export function parseImportFile(file: string, format: string): SkillUsageEvent[] | null {
+  if (!existsSync(file)) {
+    console.error(`⚠️ 导入文件不存在：${file}`)
+    process.exitCode = 1
+    return null
+  }
+  return parseImportContent(readFileSync(file, "utf8"), format)
 }
 

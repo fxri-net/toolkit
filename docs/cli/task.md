@@ -20,7 +20,7 @@ toolkit task normalize            # 检查归档块（默认只读）
 toolkit task normalize --fix      # 修复归档问题
 toolkit task stats                # 周期统计：完成周期 / 滞留 / 吞吐
 toolkit task stats --format json  # 统计结果 JSON 输出
-toolkit task export 报表.xlsx     # 导出任务（按扩展名识别 csv / xlsx / json）
+toolkit task export 报表.xlsx     # 导出任务（写文件按扩展名识别 csv / xlsx / json）
 toolkit task import 需求清单.csv --dry-run # 导入预演
 toolkit task add --title "命令分组" --scope cli --yes # 新建任务档（TTY 无参进入交互；非 TTY 须 --yes）
 toolkit task update 命令分组 --status 进行中 --yes # 改状态 / 字段；终态须同时给 --completed
@@ -49,14 +49,15 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 | `check` | 校验 active 任务、规范载体、入口壳、运行时产物忽略、变更集与文件卫生（只报不改） |
 | `normalize` | 检查并修复归档块；`--fix` 修复，`--check` 显式声明只读 |
 | `stats` | 周期统计（人用视图，不落盘） |
-| `export <path>` | 导出到文件（按扩展名识别 csv / xlsx / json） |
-| `import <file>` | 从文件导入任务；`--target` 指定 active / archive |
+| `export [path]` | 导出任务：省略路径或 `-` 输出到标准输出；写文件时按扩展名识别 csv / xlsx / json，可用 `--format` 覆盖 |
+| `import [file]` | 从文件或标准输入导入任务；`--target` 指定 active / archive，`--on-conflict` 控制同名文件处理 |
 
 不带子命令时输出待完成看板，末尾汇总与 `stats` 共用同一维度；任务正文的 `> 批次：第 N 批（共 M 批）` 行会被解析进「按批次」汇总。
 
 `task add` 交互的影响范围默认取自项目内最近一条任务（含归档），读不到时回落 `cli`；负责人默认取 git 用户名。
 
-机器可读只在 `list` / `stats`（`--format json`）与 `export` 提供；`check` / `archive` / `normalize` 为文本报告，不支持 `--format json`。
+机器可读只在 `list` / `stats`（`--format json`）与 `export`（`--format json` 或标准输出）提供；
+`check` / `archive` / `normalize` 为文本报告，不支持 `--format json`。
 
 ### init
 
@@ -174,18 +175,33 @@ toolkit task --view active --status 待办,进行中,阻塞
 
 | 子命令 | 说明 |
 | --- | --- |
-| `export <path>` | 按扩展名驱动：`.csv`（UTF-8 BOM 超集列）/ `.xlsx`（三 sheet）/ `.json`（`{ schemaVersion: "1.0", summary, items }`）；目录不存在自动创建；支持 `--view` 与过滤参数 |
-| `import <file>` | 从 `.csv`/`.xlsx`/`.json` 导入；`--target active`（默认，生成任务文件）/ `--target archive`（直接写归档块）；`--dry-run` 预演；`--owner`/`--scope` 作为导入行缺失字段的默认值 |
+| `export [path]` | 导出任务。路径省略或传 `-` 输出到标准输出；写文件时按扩展名驱动：`.csv`（UTF-8 BOM 超集列）/ `.xlsx`（三 sheet）/ `.json`（`{ schemaVersion: "1.0", summary, items }`），`--format` 可覆盖扩展名；目录不存在自动创建；支持 `--view` 与过滤参数 |
+| `import [file]` | 从文件或标准输入（`-`）导入；`--format` 指定来源格式（标准输入必填）；`--target active`（默认，生成任务文件）/ `--target archive`（直接写归档块）；`--dry-run` 预演；`--owner`/`--scope` 作为导入行缺失字段的默认值；`--on-conflict rename/skip` 控制同名任务文件处理 |
 
-`--format json` 只用于 `task` 总览与 `task stats` 的 stdout（报告类走统一信封，数据在 `data`）；
-导出文件是数据流例外，格式由 `export <path>` 的扩展名决定，`.json` 仍为 `{ schemaVersion: "1.0", summary, items }`。
+终端交互下两条命令都支持无参向导：`toolkit task export` 依次选择输出位置（终端 / 文件）、格式与视图；
+`toolkit task import` 依次填写文件、目标与冲突策略，写盘前确认（`--yes` 跳过确认）。非交互环境不进入向导：
+`export` 省略路径时直接输出 JSON，`import` 必须给出文件或 `-`。
+
+```bash
+toolkit task export                         # 标准输出 JSON（可管道给 jq 或 task import）
+toolkit task export - --format csv          # 标准输出 CSV
+toolkit task export 数据.txt --format json  # 扩展名不可用时用 --format 指定
+toolkit task import - --format json         # 从标准输入导入
+toolkit task import 需求清单.csv --on-conflict skip
+```
+
+标准输出与写文件的内容逐字一致（CSV 含 UTF-8 BOM），`task export | task import - --format json` 可直接串联；
+`xlsx` 为二进制，不能输出到终端。数据写标准输出时状态提示改走 stderr，避免污染管道。
+
+`--format json` 用于 `task` 总览与 `task stats` 时是报告类输出（统一信封，数据在 `data`）；
+`task export` 的 JSON 是数据流例外，仍为 `{ schemaVersion: "1.0", summary, items }`，不套信封。
 
 导出产物含派生列「搁置天数」（JSON items 为 `heldDays` / `heldDaysApprox`，非搁置行为空；归档 sheet 不含）：由正文「搁置日期」计算，
 导入端不识别该列、按未知列忽略，不写入任何任务字段。
 
 导入细节：兼容本工具三种导出产物（JSON 另兼容裸数组格式）；XLSX 自动跳过名为「汇总」的 sheet、支持表头不在首行；表头自动识别中英文别名（不区分大小写），
 `.toolkitrc.json` 的 `task.importColumns` 自定义映射优先级最高；
-文件名冲突自动追加序号不覆盖；带完成时间的行状态非终结态时自动置「已完成」并告警；
+同名任务文件默认追加序号不覆盖，`--on-conflict skip` 改为跳过并告警；带完成时间的行状态非终结态时自动置「已完成」并告警；
 范围列含顿号/逗号/括号时提示按单值写入、多值请用半角加号（只提示不自动转换）。
 导入上限：文件不超过 20 MB、数据行不超过 2 万行；超限直接报错，不进入解析。
 `--target archive` 时，已放弃记录若来源未提供正文或正文缺 `> 放弃原因：`，合并为一条软告警（受 `--no-warn` 控制，不阻断导入）。

@@ -194,7 +194,7 @@
 `code` 与 `extend.exitCode` 分离：`code` 只表达报告结论，`extend.exitCode` 才是进程退出码。
 例如 `status` 不带 `--check` 时报告含 error，仍为 `code=422`、`extend.exitCode=0`。
 
-数据流输出不套信封：`usage data export`、`task export <path>` 与 `release changeset` 透传保持原格式；
+数据流输出不套信封：`usage data export`、`task export`（写文件或标准输出）与 `release changeset` 透传保持原格式；
 业务错误仍写 stderr 并保留原退出码，不在 stdout 输出半截 JSON。
 
 文本表格、报告数据行与规则正文同样不着色，便于复制与日志比对；交互菜单由组件库自行渲染，不在本约定内。

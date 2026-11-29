@@ -12,8 +12,9 @@ import { checkStagedActiveTasks } from "../tasks/staged"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, updateTask } from "../tasks/edit"
 import { inferScopeDefault } from "../tasks/scope-default"
-import { isInteractive, reportCancelled, runInteractive } from "../prompts"
-import { askInput } from "../cli-ui"
+import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
+import { askConfirm, askInput, askSelect } from "../cli-ui"
+import { todayCompact } from "../date"
 import { EXIT } from "../exit-codes"
 import type { TaskView, TaskFilter, ImportTarget } from "../tasks/types"
 import { ALL_STATUSES } from "../tasks/types"
@@ -311,36 +312,180 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
-  // 导出：按视图与过滤导出到文件，格式由扩展名决定
-  async function runTasksExport(path: string, options: TasksQueryOptions): Promise<void> {
+  // 导出向导：无参数且处于交互终端时，逐步补齐输出位置、格式与视图（ESC 取消）
+  async function runExportWizard(): Promise<{ target?: string; format?: string; view?: TaskView } | null> {
+    const destination = await askSelect<"stdout" | "file">({
+      message: "导出到哪里？",
+      choices: [
+        { name: "打印到终端（标准输出）", value: "stdout" },
+        { name: "保存为文件", value: "file" },
+      ],
+      default: "stdout",
+    })
+    if (destination === null) return null
+    // 终端不能承载二进制：stdout 只提供文本格式
+    const formats: Array<{ name: string; value: "csv" | "json" | "xlsx" }> =
+      destination === "stdout"
+        ? [
+            { name: "JSON", value: "json" },
+            { name: "CSV", value: "csv" },
+          ]
+        : [
+            { name: "JSON", value: "json" },
+            { name: "CSV", value: "csv" },
+            { name: "XLSX", value: "xlsx" },
+          ]
+    const format = await askSelect<"csv" | "json" | "xlsx">({ message: "导出格式？", choices: formats, default: "json" })
+    if (format === null) return null
+    let target: string | undefined
+    if (destination === "file") {
+      const path = await askInput({ message: "文件路径", default: `tasks-${todayCompact()}.${format}` })
+      if (path === null || !path.trim()) return null
+      target = path.trim()
+    }
+    const view = await askSelect<TaskView>({
+      message: "导出哪些任务？",
+      choices: [
+        { name: "待完成", value: "active" },
+        { name: "已归档", value: "archived" },
+        { name: "全部", value: "all" },
+      ],
+      default: "active",
+    })
+    if (view === null) return null
+    return { target, format, view }
+  }
+
+  // 导出：路径可选（省略或 - 输出到标准输出），格式按 --format 或扩展名决定
+  async function runTasksExport(targetArg: string | undefined, options: TasksQueryOptions): Promise<void> {
     const ctx = resolveTasksContext(options)
     if (!ctx) return
-    const view = resolveTaskView(options.view, "active")
+    let target = targetArg
+    let format = options.format
+    let viewValue = options.view
+    // 裸命令进入向导：终端交互时补齐选项，脚本场景直接走标准输出（缺省 json）
+    if (!target && !format && isInteractive()) {
+      try {
+        const choice = await runExportWizard()
+        if (!choice) {
+          reportCancelled()
+          return
+        }
+        target = choice.target
+        format = choice.format
+        viewValue = choice.view
+      } catch (e) {
+        if (exitOnPromptCancel(e)) return
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+        return
+      }
+    }
+    const view = resolveTaskView(viewValue, "active")
     if (!view) return
     const filter = buildTaskFilter(options)
     if (!filter) return
     try {
       const { rows, summary } = queryTasks(ctx.dir, view, filter)
-      await exportTasks(path, rows, summary, ctx.redact)
-      console.log(line.ok(`已导出 ${rows.length} 个任务 → ${style.accent(path)}`))
+      const result = await exportTasks(target, rows, summary, ctx.redact, { format })
+      if (result.file) {
+        console.log(line.ok(`已导出 ${result.count} 个任务 → ${style.accent(result.file)}`))
+      } else {
+        // 数据已在 stdout，状态提示走 stderr，避免污染管道
+        console.error(line.hint(`已输出 ${result.count} 个任务的 ${result.format.toUpperCase()} 到标准输出`))
+      }
     } catch (e) {
       console.error(`⚠️ 操作失败：${(e as Error).message}`)
       process.exitCode = 1
     }
   }
 
-  // 导入：独立动作，兼容自定义列映射与目标视图
+  // 导入向导：无参数且处于交互终端时，补齐文件、目标与冲突策略
+  async function runImportWizard(): Promise<{ file: string; target: ImportTarget; onConflict: "rename" | "skip" } | null> {
+    const file = await askInput({ message: "导入文件路径（csv / xlsx / json）" })
+    if (file === null || !file.trim()) return null
+    const target = await askSelect<ImportTarget>({
+      message: "导入到哪个目标？",
+      choices: [
+        { name: "待完成任务（active）", value: "active" },
+        { name: "归档记录（archive）", value: "archive" },
+      ],
+      default: "active",
+    })
+    if (target === null) return null
+    let onConflict: "rename" | "skip" = "rename"
+    if (target === "active") {
+      const conflict = await askSelect<"rename" | "skip">({
+        message: "同名任务文件如何处置？",
+        choices: [
+          { name: "保留两份（文件名追加序号）", value: "rename" },
+          { name: "跳过同名文件", value: "skip" },
+        ],
+        default: "rename",
+      })
+      if (conflict === null) return null
+      onConflict = conflict
+    }
+    return { file: file.trim(), target, onConflict }
+  }
+
+  // 导入：文件可选（- 从标准输入），格式按 --format 或扩展名决定
   async function runTasksImport(
-    file: string,
-    options: TasksCommonOptions & { target?: string; dryRun?: boolean; owner?: string; scope?: string },
+    fileArg: string | undefined,
+    options: TasksCommonOptions & {
+      target?: string
+      dryRun?: boolean
+      owner?: string
+      scope?: string
+      format?: string
+      onConflict?: string
+      yes?: boolean
+    },
   ): Promise<void> {
     const ctx = resolveTasksContext(options)
     if (!ctx) return
     const section = getConfigSection("task")
     const custom = section?.importColumns && typeof section.importColumns === "object" ? (section.importColumns as Record<string, string>) : undefined
-    const target = options.target ?? "active"
+    let file = fileArg
+    let target = options.target ?? "active"
+    let onConflict = options.onConflict ?? "rename"
+    if (!file) {
+      if (!isInteractive()) {
+        console.error("⚠️ 非交互环境需指定导入文件，或用 - 从标准输入读取并加 --format")
+        process.exitCode = INTERACTIVE_EXIT
+        return
+      }
+      try {
+        const choice = await runImportWizard()
+        if (!choice) {
+          reportCancelled()
+          return
+        }
+        file = choice.file
+        target = choice.target
+        onConflict = choice.onConflict
+        // 向导补齐后写盘前确认：--yes 可直接跳过
+        if (!options.yes) {
+          const ok = await askConfirm({ message: `将导入 ${file} 到 ${target}，继续？`, default: true })
+          if (ok !== true) {
+            reportCancelled()
+            return
+          }
+        }
+      } catch (e) {
+        if (exitOnPromptCancel(e)) return
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+        return
+      }
+    }
     if (!["active", "archive"].includes(target)) {
       console.error(`⚠️ 非法导入目标「${target}」，仅支持 active / archive`)
+      process.exitCode = 1
+      return
+    }
+    if (!["rename", "skip"].includes(onConflict)) {
+      console.error(`⚠️ 非法冲突策略「${onConflict}」，仅支持 rename / skip`)
       process.exitCode = 1
       return
     }
@@ -351,6 +496,8 @@ export function registerTasksCommands(program: Command): void {
         target: target as ImportTarget,
         dryRun: Boolean(options.dryRun),
         importColumns: custom,
+        format: options.format as "csv" | "xlsx" | "json" | undefined,
+        onConflict: onConflict as "rename" | "skip",
       })
     } catch (e) {
       console.error(`⚠️ 导入失败：${(e as Error).message}`)
@@ -645,21 +792,38 @@ export function registerTasksCommands(program: Command): void {
       runTasksStats(options)
     })
 
-  addTasksFilterOptions(addTasksCommonOptions(tasksCmd.command("export").description("导出任务到文件（.csv / .xlsx / .json）")))
-    .argument("<path>", "导出文件路径")
-    .action(async (path: string, options: TasksQueryOptions) => {
+  addTasksFilterOptions(addTasksCommonOptions(tasksCmd.command("export").description("导出任务（文件或标准输出；csv / xlsx / json）")))
+    .argument("[path]", "导出文件路径；省略或 - 输出到标准输出（缺省 json）")
+    .option("--format <format>", "导出格式：csv / xlsx / json（缺省按扩展名；标准输出缺省 json）")
+    .action(async (path: string | undefined, options: TasksQueryOptions) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       await runTasksExport(path, options)
     })
 
-  addTasksCommonOptions(tasksCmd.command("import").description("从文件导入任务（.csv / .xlsx / .json）"))
-    .argument("<file>", "导入文件路径")
+  addTasksCommonOptions(tasksCmd.command("import").description("从文件或标准输入导入任务（csv / xlsx / json）"))
+    .argument("[file]", "导入文件路径；- 从标准输入读取")
+    .option("--format <format>", "来源格式：csv / xlsx / json（缺省按扩展名；标准输入必填）")
     .option("--target <target>", "导入目标：active / archive（默认 active）")
     .option("--owner <name>", "导入时统一赋值负责人")
     .option("--scope <scope>", "导入时统一赋值范围")
+    .option("--on-conflict <mode>", "同名任务文件冲突策略：rename / skip（默认 rename）")
+    .option("--yes", "向导补齐后跳过写入前确认")
     .option("--dry-run", "预演（只预览，不落盘）")
-    .action(async (file: string, options: TasksCommonOptions & { target?: string; dryRun?: boolean; owner?: string; scope?: string }) => {
-      if (!(await ensureProjectSelected())) return
-      await runTasksImport(file, options)
-    })
+    .action(
+      async (
+        file: string | undefined,
+        options: TasksCommonOptions & {
+          target?: string
+          dryRun?: boolean
+          owner?: string
+          scope?: string
+          format?: string
+          onConflict?: string
+          yes?: boolean
+        },
+      ) => {
+        if (!(await ensureProjectSelected())) return
+        await runTasksImport(file, options)
+      },
+    )
 }

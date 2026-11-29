@@ -1832,21 +1832,67 @@ exports[`各域行为与错误路径 > tasks stats JSON 1`] = `
 `;
 
 exports[`各域行为与错误路径 > tasks 导出 JSON 1`] = `
-"退出码：1
+"退出码：0
 --- stdout ---
-
+✔ 已导出 2 个任务 → out/tasks.json
 --- stderr ---
-⚠️ 未知选项「--format」。
-运行 toolkit --help 查看可用命令"
+"
 `;
 
-exports[`各域行为与错误路径 > tasks 导出缺参数 1`] = `
-"退出码：1
+exports[`各域行为与错误路径 > tasks 导出到标准输出 1`] = `
+"退出码：0
 --- stdout ---
-
+{
+  "schemaVersion": "1.0",
+  "summary": {
+    "total": 2,
+    "byStatus": {
+      "进行中": 1,
+      "已完成": 1
+    },
+    "byOwner": {
+      "唐启云": 2
+    },
+    "byScope": {
+      "toolkit": 2
+    },
+    "byBatch": {
+      "未分批": 2
+    }
+  },
+  "items": [
+    {
+      "view": "active",
+      "title": "基线示例进行中任务",
+      "status": "进行中",
+      "owner": "唐启云",
+      "scope": "toolkit",
+      "created": "20261110",
+      "updated": "20261111",
+      "completed": "",
+      "depends": [],
+      "file": "active/202611/20261110-唐启云-基线示例进行中任务.md",
+      "heldDays": null,
+      "heldDaysApprox": false
+    },
+    {
+      "view": "active",
+      "title": "基线示例已完成任务",
+      "status": "已完成",
+      "owner": "唐启云",
+      "scope": "toolkit",
+      "created": "20261109",
+      "updated": "20261111",
+      "completed": "2026-11-11 10:00",
+      "depends": [],
+      "file": "active/202611/20261111-唐启云-基线示例已完成任务.md",
+      "heldDays": null,
+      "heldDaysApprox": false
+    }
+  ]
+}
 --- stderr ---
-⚠️ 缺少必填参数「path」。
-运行 toolkit --help 查看可用命令"
+已输出 2 个任务的 JSON 到标准输出"
 `;
 
 exports[`各域行为与错误路径 > tasks 总览 1`] = `
@@ -2679,8 +2725,8 @@ Commands:
   check [options]          校验任务区：规则与变更集写法，存在错误时退出码 1
   normalize [options]      任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   stats [options]          任务统计：周期 / 滞留 / 吞吐
-  export [options] <path>  导出任务到文件（.csv / .xlsx / .json）
-  import [options] <file>  从文件导入任务（.csv / .xlsx / .json）
+  export [options] [path]  导出任务（文件或标准输出；csv / xlsx / json）
+  import [options] [file]  从文件或标准输入导入任务（csv / xlsx / json）
 
 --- stderr ---
 "

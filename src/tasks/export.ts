@@ -153,19 +153,54 @@ async function toXLSXBuffer(rows: TaskRow[], summary: TaskSummary, redact = true
   return Buffer.from(await wb.xlsx.writeBuffer())
 }
 
-// 导出入口：按扩展名写文件（.csv/.xlsx/.json），其余扩展名报错；原子写避免中断残留半截文件
-export async function exportTasks(file: string, rows: TaskRow[], summary: TaskSummary, redact = true): Promise<void> {
-  const ext = file.split(".").pop()?.toLowerCase()
-  if (ext === "csv") {
-    ensureExportDir(file)
-    writeFileAtomic(file, toCSV(rows, redact))
-  } else if (ext === "json") {
-    ensureExportDir(file)
-    writeFileAtomic(file, toJSON(rows, summary, redact))
-  } else if (ext === "xlsx") {
-    ensureExportDir(file)
-    writeFileAtomic(file, await toXLSXBuffer(rows, summary, redact))
-  } else {
-    throw new Error(`不支持的导出格式「${ext || ""}」，仅支持 .csv / .xlsx / .json`)
+// 导出格式与目标解析：路径缺省或 `-` 表示标准输出，格式缺省按扩展名、stdout 缺省 json
+export type TaskExportFormat = "csv" | "json" | "xlsx"
+
+const EXPORT_FORMATS: readonly TaskExportFormat[] = ["csv", "json", "xlsx"]
+
+// 解析导出目标：显式 --format 优先于扩展名；stdout 不接受二进制 xlsx
+export function resolveExportTarget(
+  target: string | undefined,
+  format: string | undefined,
+): { format: TaskExportFormat; file: string | null } {
+  if (format !== undefined && !EXPORT_FORMATS.includes(format as TaskExportFormat)) {
+    throw new Error(`不支持的导出格式「${format}」，仅支持 csv / json / xlsx`)
   }
+  const stdout = !target || target === "-"
+  if (format === undefined) {
+    if (stdout) return { format: "json", file: null }
+    const ext = target.split(".").pop()?.toLowerCase() ?? ""
+    if (!EXPORT_FORMATS.includes(ext as TaskExportFormat)) {
+      throw new Error(`无法从扩展名识别导出格式「${ext}」，请用 --format 指定 csv / json / xlsx`)
+    }
+    return { format: ext as TaskExportFormat, file: target }
+  }
+  if (stdout && format === "xlsx") throw new Error("xlsx 为二进制格式，不能输出到终端；请指定文件路径")
+  return { format: format as TaskExportFormat, file: stdout ? null : target }
+}
+
+// 生成导出内容：文本格式直接返回字符串，xlsx 返回工作簿 Buffer
+async function renderExport(format: TaskExportFormat, rows: TaskRow[], summary: TaskSummary, redact: boolean): Promise<string | Buffer> {
+  if (format === "csv") return toCSV(rows, redact)
+  if (format === "json") return toJSON(rows, summary, redact)
+  return toXLSXBuffer(rows, summary, redact)
+}
+
+// 导出入口：按解析结果写文件或标准输出（标准输出与文件内容逐字一致，可直接回读导入）
+export async function exportTasks(
+  target: string | undefined,
+  rows: TaskRow[],
+  summary: TaskSummary,
+  redact = true,
+  options: { format?: string } = {},
+): Promise<{ format: TaskExportFormat; file: string | null; count: number }> {
+  const resolved = resolveExportTarget(target, options.format)
+  const content = await renderExport(resolved.format, rows, summary, redact)
+  if (resolved.file === null) {
+    process.stdout.write(content)
+    return { ...resolved, count: rows.length }
+  }
+  ensureExportDir(resolved.file)
+  writeFileAtomic(resolved.file, content)
+  return { ...resolved, count: rows.length }
 }

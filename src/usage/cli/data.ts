@@ -2,10 +2,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import type { Command } from "commander"
-import { askConfirm } from "../../cli-ui"
+import { askConfirm, askInput, askSelect } from "../../cli-ui"
 import { assertJsonFormat, jsonEnvelope } from "../../json-output"
-import { INTERACTIVE_EXIT, isInteractive, reportCancelled } from "../../prompts"
+import { INTERACTIVE_EXIT, exitOnPromptCancel, isInteractive, reportCancelled } from "../../prompts"
 import { line } from "../../term-style"
+import { todayCompact } from "../../date"
 import { USAGE_EVENT_VERSION } from "../types"
 import { AGENT_ADAPTERS } from "../adapters"
 import { processHookEvent } from "../ingest"
@@ -16,14 +17,14 @@ import { flushQueue } from "../flush"
 import { recordSkills } from "../record"
 import { eventsToCsv, eventsToJsonl, filterEvents, summarize, unusedSkills } from "../stats"
 import { appendEvent, dedupeStore, purgeEvents, readAllEvents, readIndex, rebuildIndex } from "../store"
-import { createContext, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, splitNames } from "./context"
+import { createContext, parseImportContent, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, splitNames } from "./context"
 
 
 // 导出事件：csv / json / jsonl，缺省打印到 stdout；菜单与 export 子命令共用
-export function exportUsageEvents(options: { type?: string; out?: string; since?: string; dir?: string }): void {
-  const format = options.type ?? "json"
+export function exportUsageEvents(options: { type?: string; format?: string; out?: string; path?: string; since?: string; dir?: string }): void {
+  const format = options.format ?? options.type ?? "json"
   if (!["csv", "json", "jsonl"].includes(format)) {
-    console.error("⚠️ --type 取值须为 csv / json / jsonl")
+    console.error("⚠️ --format 取值须为 csv / json / jsonl")
     process.exitCode = 1
     return
   }
@@ -32,14 +33,78 @@ export function exportUsageEvents(options: { type?: string; out?: string; since?
   const { paths } = createContext(options.dir)
   const events = filterEvents(readAllEvents(paths), { since })
   const content = format === "csv" ? eventsToCsv(events) : format === "jsonl" ? eventsToJsonl(events) : `${JSON.stringify({ schemaVersion: USAGE_EVENT_VERSION, events }, null, 2)}\n`
-  if (!options.out) {
+  // 位置参数与 --out 等价；省略或 - 表示标准输出
+  const target = options.path ?? options.out
+  if (!target || target === "-") {
     process.stdout.write(content)
     return
   }
-  const out = resolve(options.out)
+  const out = resolve(target)
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, content, "utf8")
   console.log(line.ok(`已导出 ${events.length} 条 → ${out}`))
+}
+
+// 读取标准输入文本：事件导入与文件导入共用同一解析器
+async function readStdinText(): Promise<string> {
+  const chunks: Buffer[] = []
+  for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+  return Buffer.concat(chunks).toString("utf8")
+}
+
+// 导出向导：无参数且处于交互终端时补齐格式、目的地与起始时间
+async function runUsageExportWizard(): Promise<{ format: string; out?: string; since?: string } | null> {
+  const format = await askSelect<"json" | "csv" | "jsonl">({
+    message: "导出格式？",
+    choices: [
+      { name: "JSON", value: "json" },
+      { name: "CSV", value: "csv" },
+      { name: "JSONL", value: "jsonl" },
+    ],
+    default: "json",
+  })
+  if (format === null) return null
+  const destination = await askSelect<"stdout" | "file">({
+    message: "输出到哪里？",
+    choices: [
+      { name: "打印到终端（标准输出）", value: "stdout" },
+      { name: "保存为文件", value: "file" },
+    ],
+    default: "stdout",
+  })
+  if (destination === null) return null
+  let out: string | undefined
+  if (destination === "file") {
+    const path = await askInput({ message: "输出文件路径", default: `usage-events-${todayCompact()}.${format}` })
+    if (path === null || !path.trim()) return null
+    out = path.trim()
+  }
+  const since = await askInput({ message: "起始时间（30d / 24h / 60m / YYYY-MM-DD，留空表示全部）", default: "" })
+  if (since === null) return null
+  return { format, out, since: since.trim() || undefined }
+}
+
+// 导入向导：无参数且处于交互终端时补齐来源、格式与 transcript 归属
+async function runUsageImportWizard(): Promise<{ file: string; format: "json" | "jsonl" | "transcript"; agent?: string } | null> {
+  const file = await askInput({ message: "导入文件路径（或输入 - 从标准输入读取）" })
+  if (file === null || !file.trim()) return null
+  const format = await askSelect<"json" | "jsonl" | "transcript">({
+    message: "文件格式？",
+    choices: [
+      { name: "JSONL（每行一个事件，推荐）", value: "jsonl" },
+      { name: "JSON（数组或 { events }）", value: "json" },
+      { name: "会话记录 transcript", value: "transcript" },
+    ],
+    default: "jsonl",
+  })
+  if (format === null) return null
+  let agent: string | undefined
+  if (format === "transcript") {
+    const answer = await askInput({ message: "归属 Agent", default: "claude" })
+    if (answer === null) return null
+    agent = answer.trim() || "claude"
+  }
+  return { file: file.trim(), format, agent }
 }
 
 // 清理事件：按保留期或全部；菜单与 purge 子命令共用
@@ -141,77 +206,136 @@ export function registerUsageStatsCommands(show: Command): void {
 
 // 事件数据：导出 / 导入 / 去重 / 清理 / 重建 / 体检；上报与补录保留在 usage 顶层
 export function registerUsageDataCommands(data: Command, usage: Command): void {
-    // 导出：CSV / JSON / JSONL
+    // 导出：CSV / JSON / JSONL；省略路径或 - 打印到标准输出
     data
       .command("export")
       .description("导出事件（csv / json / jsonl）")
-      .option("--type <format>", "导出格式：csv / json / jsonl（默认 json）")
-      .option("--out <path>", "输出文件（缺省打印到 stdout）")
+      .argument("[path]", "输出文件；省略或 - 输出到标准输出")
+      .option("--format <format>", "导出格式：csv / json / jsonl（默认 json）")
+      .option("--type <format>", "导出格式（--format 的旧写法）")
+      .option("--out <path>", "输出文件（与位置参数等价）")
       .option("--since <value>", "起始时间")
       .option("--dir <path>", "本次使用的数据目录")
-      .action((options: { type?: string; out?: string; since?: string; dir?: string }) => {
-        exportUsageEvents(options)
-      })
-
-    // 导入：JSON / JSONL / transcript；transcript 从 Claude 或通用会话记录提取 tool_use
-    data
-      .command("import")
-      .description("导入事件（json / jsonl / transcript）")
-      .option("--type <format>", "导入格式：json / jsonl / transcript（默认 jsonl）")
-      .option("--file <path>", "导入文件")
-      .option("--agent <name>", "transcript 归属 Agent（默认 claude）")
-      .option("--dir <path>", "本次使用的数据目录")
-      .option("--dry-run", "只预览，不写入")
-      .action((options: { type?: string; file?: string; agent?: string; dir?: string; dryRun?: boolean }) => {
-        const format = options.type ?? "jsonl"
-        if (!["json", "jsonl", "transcript"].includes(format)) {
-          console.error("⚠️ --type 取值须为 json / jsonl / transcript")
-          process.exitCode = 1
-          return
-        }
-        if (!options.file) {
-          console.error("⚠️ 缺少 --file")
-          process.exitCode = 1
-          return
-        }
-        const { config, paths } = createContext(options.dir)
-        if (format === "transcript") {
-          const file = resolve(options.file)
-          if (!existsSync(file)) {
-            console.error(`⚠️ 导入文件不存在：${file}`)
+      .action(async (path: string | undefined, options: { type?: string; format?: string; out?: string; since?: string; dir?: string }) => {
+        let payload = { ...options, path }
+        // 裸命令进入向导：终端交互时补齐选项，脚本场景保持直接输出
+        if (!path && !options.out && !options.type && !options.format && !options.since && isInteractive()) {
+          try {
+            const choice = await runUsageExportWizard()
+            if (!choice) {
+              reportCancelled()
+              return
+            }
+            payload = { ...options, path: choice.out, format: choice.format, since: choice.since }
+          } catch (e) {
+            if (exitOnPromptCancel(e)) return
+            console.error(`⚠️ ${(e as Error).message}`)
             process.exitCode = 1
             return
           }
-          const parsed = parseTranscript(readFileSync(file, "utf8"), { agent: options.agent ?? "claude" })
+        }
+        exportUsageEvents(payload)
+      })
+
+    // 导入：JSON / JSONL / transcript；位置参数与 --file 等价，- 从标准输入读取
+    data
+      .command("import")
+      .description("导入事件（json / jsonl / transcript）")
+      .argument("[file]", "导入文件；- 从标准输入读取")
+      .option("--format <format>", "导入格式：json / jsonl / transcript（默认 jsonl）")
+      .option("--type <format>", "导入格式（--format 的旧写法）")
+      .option("--file <path>", "导入文件（与位置参数等价）")
+      .option("--agent <name>", "transcript 归属 Agent（默认 claude）")
+      .option("--yes", "向导模式下跳过确认")
+      .option("--dir <path>", "本次使用的数据目录")
+      .option("--dry-run", "只预览，不写入")
+      .action(
+        async (
+          fileArg: string | undefined,
+          options: { type?: string; format?: string; file?: string; agent?: string; dir?: string; dryRun?: boolean; yes?: boolean },
+        ) => {
+          let format = options.format ?? options.type ?? "jsonl"
+          let file = fileArg ?? options.file
+          let agent = options.agent
+          if (!file) {
+            if (!isInteractive()) {
+              console.error("⚠️ 非交互环境需指定导入文件，或用 - 从标准输入读取")
+              process.exitCode = INTERACTIVE_EXIT
+              return
+            }
+            try {
+              const choice = await runUsageImportWizard()
+              if (!choice) {
+                reportCancelled()
+                return
+              }
+              file = choice.file
+              format = choice.format
+              agent = choice.agent
+              if (!options.yes) {
+                const ok = await askConfirm({ message: `将导入 ${file}（${format}），继续？`, default: true })
+                if (ok !== true) {
+                  reportCancelled()
+                  return
+                }
+              }
+            } catch (e) {
+              if (exitOnPromptCancel(e)) return
+              console.error(`⚠️ ${(e as Error).message}`)
+              process.exitCode = 1
+              return
+            }
+          }
+          if (!["json", "jsonl", "transcript"].includes(format)) {
+            console.error("⚠️ --format 取值须为 json / jsonl / transcript")
+            process.exitCode = 1
+            return
+          }
+          const { config, paths } = createContext(options.dir)
+          if (format === "transcript") {
+            let content: string
+            if (file === "-") {
+              content = await readStdinText()
+            } else {
+              const resolved = resolve(file)
+              if (!existsSync(resolved)) {
+                console.error(`⚠️ 导入文件不存在：${resolved}`)
+                process.exitCode = 1
+                return
+              }
+              content = readFileSync(resolved, "utf8")
+            }
+            const parsed = parseTranscript(content, { agent: agent ?? "claude" })
+            let written = 0
+            let skipped = 0
+            for (const event of parsed) {
+              if (options.dryRun) {
+                written += 1
+                continue
+              }
+              const result = processHookEvent(event, config, paths)
+              if (result.status === "written") written += 1
+              else if (result.status !== "cached") skipped += 1
+            }
+            console.log(options.dryRun ? line.hint(`预演：${written} 条，跳过 ${skipped} 条`) : line.ok(`导入：${written} 条，跳过 ${skipped} 条`))
+            return
+          }
+          const events = file === "-" ? parseImportContent(await readStdinText(), format) : parseImportFile(resolve(file), format)
+          if (!events) return
           let written = 0
-          let skipped = 0
-          for (const event of parsed) {
+          let duplicate = 0
+          for (const event of events) {
             if (options.dryRun) {
               written += 1
               continue
             }
-            const result = processHookEvent(event, config, paths)
-            if (result.status === "written") written += 1
-            else if (result.status !== "cached") skipped += 1
+            const result = appendEvent(paths, event, config)
+            if (result.written) written += 1
+            else duplicate += 1
           }
-          console.log(options.dryRun ? line.hint(`预演：${written} 条，跳过 ${skipped} 条`) : line.ok(`导入：${written} 条，跳过 ${skipped} 条`))
-          return
-        }
-        const events = parseImportFile(resolve(options.file), format)
-        if (!events) return
-        let written = 0
-        let duplicate = 0
-        for (const event of events) {
-          if (options.dryRun) {
-            written += 1
-            continue
-          }
-          const result = appendEvent(paths, event, config)
-          if (result.written) written += 1
-          else duplicate += 1
-        }
-        console.log(options.dryRun ? line.hint(`预演：${written} 条，重复 ${duplicate} 条`) : line.ok(`导入：${written} 条，重复 ${duplicate} 条`))
-      })
+          console.log(options.dryRun ? line.hint(`预演：${written} 条，重复 ${duplicate} 条`) : line.ok(`导入：${written} 条，重复 ${duplicate} 条`))
+        },
+      )
 
     // 内部命令：消费队列并补齐明细，供后台 worker 与惰性兜底调用
     usage

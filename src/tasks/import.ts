@@ -25,6 +25,38 @@ const require = createRequire(import.meta.url)
 const MAX_IMPORT_BYTES = 20 * 1024 * 1024
 const MAX_IMPORT_ROWS = 20000
 
+// 来源格式：显式 --format 优先，其次扩展名；标准输入必须显式指定
+function resolveImportFormat(source: string, format?: string): "csv" | "xlsx" | "json" {
+  const supported = ["csv", "xlsx", "json"] as const
+  if (format) {
+    if (!(supported as readonly string[]).includes(format)) {
+      throw new Error(`不支持的导入格式「${format}」，仅支持 csv / xlsx / json`)
+    }
+    return format as "csv" | "xlsx" | "json"
+  }
+  if (source === "-") throw new Error("从标准输入导入需用 --format 指定格式（csv / xlsx / json）")
+  const ext = source.split(".").pop()?.toLowerCase() ?? ""
+  if (!(supported as readonly string[]).includes(ext)) {
+    throw new Error(`无法识别导入格式「${ext}」，请用 --format 指定 csv / xlsx / json`)
+  }
+  return ext as "csv" | "xlsx" | "json"
+}
+
+// 读取标准输入原始字节：与文件同口径限制体积，超限立即中止
+async function readStdin(): Promise<Buffer> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of process.stdin) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    size += buf.length
+    if (size > MAX_IMPORT_BYTES) {
+      throw new Error(`导入内容过大：超过 ${MAX_IMPORT_BYTES / 1024 / 1024} MB（上限 20 MB）`)
+    }
+    chunks.push(buf)
+  }
+  return Buffer.concat(chunks)
+}
+
 // 内置列别名表：列名（小写后匹配）→ 标准字段；空字符串 = 元信息列（忽略）
 const COLUMN_ALIASES: Record<string, string> = {
   // 任务名
@@ -149,12 +181,13 @@ function readRowsWorksheet(ws: any, custom: Record<string, string>): Record<stri
   return found
 }
 
-// XLSX 读取：遍历数据 sheet（跳过汇总），各自定位表头合并记录
-async function readRowsXLSX(file: string, custom: Record<string, string>): Promise<Record<string, string>[]> {
+// XLSX 读取：遍历数据 sheet（跳过汇总），各自定位表头合并记录；支持文件路径与标准输入缓冲
+async function readRowsXLSX(input: string | Buffer, custom: Record<string, string>): Promise<Record<string, string>[]> {
   // exceljs 为 CJS 运行时依赖，类型与模块 namespace 有差异，显式 any 规避
   const ExcelJS: any = require("exceljs")
   const wb = new ExcelJS.Workbook()
-  await wb.xlsx.readFile(file)
+  if (typeof input === "string") await wb.xlsx.readFile(input)
+  else await wb.xlsx.load(input)
   const out: Record<string, string>[] = []
   for (const ws of wb.worksheets) {
     if (ws.name.includes("汇总")) continue
@@ -275,15 +308,25 @@ interface TaskWrite {
   extra: Record<string, string>
 }
 
-// 生成 active 任务文件（冲突自动追加序号从 -1 起，不覆盖）
-function writeActiveTask(tasksDir: string, t: TaskWrite, dryRun: boolean, warnings: string[]): string {
+// 生成 active 任务文件：默认冲突自动追加序号；skip 策略下同名文件跳过并返回 null
+function writeActiveTask(
+  tasksDir: string,
+  t: TaskWrite,
+  dryRun: boolean,
+  warnings: string[],
+  onConflict: "rename" | "skip",
+): string | null {
   const created = t.created || todayCompact()
   const monthDir = join(tasksDir, "active", created.slice(0, 6))
   const { brief: slug, truncated } = taskBrief(t.title)
   if (truncated) warnings.push(`任务「${t.title}」标题过长，文件名已截断`)
   const base = `${created}-${t.owner}-${slug}`
-  let seq = 1
   let file = join(monthDir, `${base}.md`)
+  if (onConflict === "skip" && existsSync(file)) {
+    warnings.push(`任务「${t.title}」同名文件已存在，按冲突策略跳过：${displayRel(tasksDir, file)}`)
+    return null
+  }
+  let seq = 1
   while (existsSync(file)) file = join(monthDir, `${base}-${seq++}.md`)
   const content = [
     "---",
@@ -356,28 +399,31 @@ function writeArchiveGroup(tasksDir: string, date: string, incoming: ArchiveBloc
   writeFileAtomic(file, normalized.text)
 }
 
-// 导入主入口：file 扩展名决定解析方式（csv/xlsx/json），返回创建/跳过统计
-export async function importTasks(file: string, tasksDir = ".tasks", options: ImportOptions = {}): Promise<ImportResult> {
+// 导入主入口：来源格式由 --format 或扩展名决定（csv/xlsx/json），`-` 从标准输入读取
+export async function importTasks(source: string, tasksDir = ".tasks", options: ImportOptions = {}): Promise<ImportResult> {
   const dryRun = !!options.dryRun
   const warnings: string[] = []
   // 自定义列映射与内置别名一致按小写匹配（列名不区分大小写），避免英文大写键失效
   const custom = Object.fromEntries(Object.entries(options.importColumns ?? {}).map(([k, v]) => [String(k).trim().toLowerCase(), String(v)]))
-  const ext = file.split(".").pop()?.toLowerCase()
-  if (ext !== "csv" && ext !== "xlsx" && ext !== "json") {
-    throw new Error(`不支持的导入格式「${ext || ""}」，仅支持 .csv / .xlsx / .json`)
+  const format = resolveImportFormat(source, options.format)
+  const fromStdin = source === "-"
+  // 体积检查在读入之前：超大输入直接拒绝，不进解析器
+  const stdin = fromStdin ? await readStdin() : null
+  if (!fromStdin) {
+    const size = existsSync(source) ? statSync(source).size : 0
+    if (size > MAX_IMPORT_BYTES) {
+      throw new Error(`导入文件过大：${(size / 1024 / 1024).toFixed(1)} MB（上限 20 MB）`)
+    }
   }
-  // 体积检查在读入之前：超大文件直接拒绝，不进解析器
-  const size = existsSync(file) ? statSync(file).size : 0
-  if (size > MAX_IMPORT_BYTES) {
-    throw new Error(`导入文件过大：${(size / 1024 / 1024).toFixed(1)} MB（上限 20 MB）`)
-  }
+  // 标准输入无 BOM 处理通道时由解析器各自剥离；JSON 解析前统一剥离避免首字符异常
+  const stdinText = stdin ? stripBom(stdin.toString("utf8")) : ""
   let records: Record<string, string>[]
-  if (ext === "csv") {
-    records = readRowsCSV(readTextFile(file), custom)
-  } else if (ext === "xlsx") {
-    records = await readRowsXLSX(file, custom)
+  if (format === "csv") {
+    records = readRowsCSV(stdin ? stdinText : readTextFile(source), custom)
+  } else if (format === "xlsx") {
+    records = await readRowsXLSX(stdin ?? source, custom)
   } else {
-    records = readRowsJSON(readTextFile(file), custom)
+    records = readRowsJSON(stdin ? stdinText : readTextFile(source), custom)
   }
   if (records.length > MAX_IMPORT_ROWS) {
     throw new Error(`导入行数过多：${records.length} 行（上限 ${MAX_IMPORT_ROWS} 行）`)
@@ -429,7 +475,12 @@ export async function importTasks(file: string, tasksDir = ".tasks", options: Im
         const rel = displayRel(tasksDir, archiveFilePath(tasksDir, built.date))
         console.log(dryRun ? `[预演] 将写入归档 → ${rel}` : line.ok(`已写入归档 → ${rel}`))
       } else {
-        const targetFile = writeActiveTask(tasksDir, t, dryRun, warnings)
+        const targetFile = writeActiveTask(tasksDir, t, dryRun, warnings, options.onConflict ?? "rename")
+        // skip 策略命中同名文件：不创建也不计入成功，告警已在写入函数登记
+        if (targetFile === null) {
+          skipped++
+          continue
+        }
         const rel = displayRel(tasksDir, targetFile)
         console.log(dryRun ? `[预演] 将创建 → ${rel}` : line.ok(`已创建 → ${rel}`))
       }

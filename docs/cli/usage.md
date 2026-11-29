@@ -40,8 +40,8 @@ toolkit usage data doctor
 
 | 子命令 | 说明 | 主要选项 |
 | --- | --- | --- |
-| `data export` | 导出事件 | `--type csv\|json\|jsonl`、`--out`、`--since`、`--dir` |
-| `data import` | 导入事件或 transcript | `--type json\|jsonl\|transcript`、`--file`、`--agent`、`--dry-run`、`--dir` |
+| `data export` | 导出事件 | `[path]`（省略或 `-` 输出到标准输出）、`--format csv\|json\|jsonl`、`--out`、`--since`、`--dir` |
+| `data import` | 导入事件或 transcript | `[file]`（`-` 从标准输入）、`--format json\|jsonl\|transcript`、`--file`、`--agent`、`--yes`、`--dry-run`、`--dir` |
 | `data dedupe` | 压缩重复事件并重建索引 | `--dir` |
 | `data purge` | 按保留期或全部清理 | `--older-than 30d`、`--all`、`--yes`、`--dry-run`、`--dir` |
 | `data rebuild` | 从事件文件重建索引 | `--dir` |
@@ -131,12 +131,16 @@ toolkit usage data doctor
    升级后重跑 `usage setup hooks install` 即可把存量旧形态刷成新形态，`usage setup hooks status` / `usage data doctor` 会提示形态过期。
 - `include` 空列表等同 `none`；`exclude` 只列出要排除的技能。
 - 触发词默认不采集；开启后截断 200 字并复用全局脱敏规则。
-- `usage data export` 输出的是已落盘事件，属数据流例外，不套统一信封；触发词是否出现取决于采集开关。
+- `usage data export` 输出的是已落盘事件，属数据流例外，不套统一信封；省略路径或传 `-` 打印到标准输出，
+  终端交互下无参调用进入向导（格式 / 目的地 / 起始时间），非交互保持直接输出。
 - `usage data doctor` 只诊断不自动修复；索引不一致时用 `usage data rebuild`，重复事件用 `usage data dedupe`。跨适配器重复按 `(sessionId, toolUseId)` 计数。
 - `usage data doctor --format json` 的诊断项位于 `data.items`，形如 `{ code, level, message }[]`：`code` 供脚本断言，
    `level` 区分必须处理（`warn`）与提示（`info`）；同批问题同时映射到顶层 `issues[]`（`scope` 取 `code`）。
   文本模式分别以 ⚠️ / ℹ️ 前缀输出。
-- `usage data import --type transcript` 从 Claude 或通用会话记录提取 `tool_use` 块；时间以导入时刻为准，不还原原始会话时间。
+- `usage data import` 的位置参数与 `--file` 等价，`-` 从标准输入读取；`--format` 为推荐写法，`--type` 保留为旧写法；
+  终端交互下无参调用进入向导并在写入前确认，`--yes` 跳过确认。
+- `usage data import --format transcript`（旧写法 `--type transcript`）从 Claude 或通用会话记录提取 `tool_use` 块；
+  时间以导入时刻为准，不还原原始会话时间。
 
 ## 相关页面
 

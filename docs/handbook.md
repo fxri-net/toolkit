@@ -87,10 +87,15 @@
 # 导出：按扩展名自动识别格式（.csv 带 BOM，Excel 直开；.xlsx 三 sheet；.json 结构化）
 toolkit task export 归档报表.xlsx --view archived
 
+# 省略路径或传 - 时打印到终端，可直接管道给导入
+toolkit task export | toolkit task import - --format json
+
 # 导入：先预演核对，再正式导入
 toolkit task import 需求清单.csv --dry-run
 toolkit task import 需求清单.csv --target active
 ```
+
+- 交互终端下两条命令都可无参运行，按向导选择输出位置、格式、目标与冲突策略；脚本场景保持参数化
 
 - 表头写常见叫法即可（「任务名/负责人/状态/截止日期」），中英文别名自动识别
 - 落盘自动脱敏：手机号、邮箱、密钥等掩码后再写归档

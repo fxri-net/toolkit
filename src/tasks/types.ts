@@ -124,6 +124,10 @@ export interface ImportOptions {
   dryRun?: boolean
   // 自定义表头列映射：列名 -> 标准字段（优先级高于内置别名表）
   importColumns?: Record<string, string>
+  // 来源格式：从标准输入读取或扩展名不可用时显式指定
+  format?: "csv" | "xlsx" | "json"
+  // 同名任务文件冲突策略：rename 追加序号（默认）/ skip 跳过
+  onConflict?: "rename" | "skip"
 }
 
 // 导入结果
