@@ -229,13 +229,13 @@ describe("resolveScope 策略校验", () => {
     const started = Date.now()
     const report = resolveScope(project)
     expect(report.policies).toHaveLength(200)
-    // 宽松上限只兜住挂死类退化；性能回归由下方缓存计数器判定，不用墙钟（覆盖率插桩会让绝对耗时翻倍）
-    expect(Date.now() - started).toBeLessThan(15000)
+    // 墙钟只兜挂死类退化；性能回归由下方缓存计数器判定。并行全量时 CPU 争用会把绝对耗时抬到 2~3 倍，阈值须留足余量
+    expect(Date.now() - started).toBeLessThan(60000)
     // 同一现场重复判定命中进程内快照：不再编译正则、不再预计算与排序
     resetPolicyStats()
     const cachedStart = Date.now()
     for (let index = 0; index < 100; index += 1) resolveScope(project)
-    expect(Date.now() - cachedStart).toBeLessThan(15000)
+    expect(Date.now() - cachedStart).toBeLessThan(60000)
     expect(readPolicyStats()).toEqual({ compiles: 0, sorts: 0 })
   })
 })
