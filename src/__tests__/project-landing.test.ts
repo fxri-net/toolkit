@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { setHomeDirForTest } from "../config"
 import { assertConfigLayerWritable, configFileForLayer } from "../config-edit"
+import { canonicalPath } from "../git-ignore"
 import { projectOverrideError, setProjectOverride } from "../scope/project-root"
 import { resolveProjectTargets } from "../skills/source/targets"
 import { tempDir } from "./helpers"
@@ -35,7 +36,7 @@ describe("项目面落点", () => {
   it("子目录执行时项目面目标取仓库根", () => {
     const sub = join(repo, "src", "deep")
     mkdirSync(sub, { recursive: true })
-    expect(resolveProjectTargets(sub).root).toBe(repo)
+    expect(resolveProjectTargets(sub).root).toBe(canonicalPath(repo))
   })
 
   it("工作区无法唯一推断时拒绝写项目层配置", () => {

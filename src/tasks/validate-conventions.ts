@@ -87,7 +87,7 @@ function projectHygieneIssues(cwd: string): CheckIssue[] {
   const issues: CheckIssue[] = []
   // 当前目录同样取磁盘真实形态再与项目根比对：短名 / 软链书写形态与 git 返回的根形态不一致时会被误判为「分裂产物」
   const origin = canonicalPath(resolve(cwd))
-  if (normalizePathForCompare(origin) !== normalizePathForCompare(info.root)) {
+  if (normalizePathForCompare(origin) !== normalizePathForCompare(canonicalPath(info.root))) {
     const stray = [".tasks", ".toolkit"].filter((name) => existsSync(join(origin, name)))
     if (stray.length > 0) {
       const list = stray.map((name) => `${name}/`).join(" / ")

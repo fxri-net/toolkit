@@ -318,7 +318,7 @@ function detectLegacyLandings(cwd: string): UpgradeItem[] {
   // 与项目根同一形态再比对：短名 / 软链书写形态不同但指向同一目录时不能误报旧落点
   const origin = canonicalPath(resolve(cwd))
   const root = findProjectRoot(cwd)
-  if (isHomeDirectory(origin) || normalizePathForCompare(origin) === normalizePathForCompare(root)) return []
+  if (isHomeDirectory(origin) || normalizePathForCompare(origin) === normalizePathForCompare(canonicalPath(root))) return []
   const stray = [".tasks", ".toolkit", CONFIG_LOCAL_FILE].filter((name) => existsSync(join(origin, name)))
   if (stray.length === 0) return []
   return [
