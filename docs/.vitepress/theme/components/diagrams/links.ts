@@ -57,7 +57,7 @@ export const JOURNEY_LINKS: DiagramLink[] = [
   { id: "distill", label: "规范沉淀", to: "/cli/convention", note: "能力终点" }
 ]
 
-// 五件套：写下什么 → 提炼什么 → 怎么让 AI 照做 → 在哪生效
+// 五类资产：写下什么 → 提炼什么 → 怎么让 AI 照做 → 在哪生效
 export const MODEL_LINKS: DiagramLink[] = [
   { id: "task", label: "任务文件", to: "/cli/task", note: "写下决策与交付" },
   { id: "conventions", label: "规范载体", to: "/cli/convention", note: "从任务提炼规范" },

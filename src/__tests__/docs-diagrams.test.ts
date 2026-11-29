@@ -7,7 +7,7 @@ import { createMarkdownRenderer } from "vitepress"
 import { COMMAND_REGISTRY } from "../command-registry"
 import { JOURNEY_LINKS, MODEL_LINKS, PIPELINE_LAYERS } from "../../docs/.vitepress/theme/components/diagrams/links"
 
-// 图示节点合集：三层结构 + 任务旅程 + 五件套
+// 图示节点合集：三层结构 + 任务旅程 + 五类资产
 const DIAGRAM_LINKS = [...PIPELINE_LAYERS.flatMap((layer) => layer.nodes), ...JOURNEY_LINKS, ...MODEL_LINKS]
 
 // 站内路径转文档文件：/cli/task → docs/cli/task.md；无扩展名时优先 .md，再退目录 index.md

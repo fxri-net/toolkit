@@ -411,8 +411,50 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   }
 }
 
-/* 表格卡片化：窄屏按行拆成「标签 + 值」卡片 */
+/* 横向滚动提示：仅窄屏且表格确实溢出时显示 */
+.vp-doc .fx-table-scroll-hint {
+  display: none;
+}
+
+/* 表格三形态：2 列键值、3–4 列行卡片、5 列以上横向滚动 */
 @media (max-width: 768px) {
+  /* 键值表：保留表格布局，左键右值，用细分隔线代替卡片 */
+  .vp-doc table.fx-table-kv thead {
+    display: none;
+  }
+
+  .vp-doc table.fx-table-kv {
+    display: table;
+    width: 100%;
+  }
+
+  .vp-doc table.fx-table-kv tr {
+    border-top: 0;
+    border-bottom: 1px solid var(--fx-border);
+  }
+
+  .vp-doc table.fx-table-kv tr:last-child {
+    border-bottom: 0;
+  }
+
+  .vp-doc table.fx-table-kv td {
+    padding: 7px 0;
+    border: 0;
+    vertical-align: top;
+  }
+
+  .vp-doc table.fx-table-kv td:first-child {
+    width: 38%;
+    padding-right: 12px;
+    color: var(--vp-c-text-1);
+    font-weight: 600;
+  }
+
+  .vp-doc table.fx-table-kv td:last-child {
+    color: var(--vp-c-text-2);
+  }
+
+  /* 行卡片：首列作标题，其余字段标签在上、值在下 */
   .vp-doc table.fx-table-cards {
     display: block;
     border: 0;
@@ -423,48 +465,122 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   }
 
   .vp-doc table.fx-table-cards tbody,
-  .vp-doc table.fx-table-cards tr,
-  .vp-doc table.fx-table-cards td {
+  .vp-doc table.fx-table-cards tr {
     display: block;
     width: 100%;
   }
 
   .vp-doc table.fx-table-cards tr {
-    margin-bottom: 10px;
-    padding: 4px 0;
+    margin-bottom: 8px;
+    padding: 10px 12px;
     border: 1px solid var(--fx-border);
     border-radius: 10px;
     background: var(--vp-c-bg);
   }
 
   .vp-doc table.fx-table-cards td {
-    display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: 10px;
-    padding: 6px 14px;
+    display: block;
+    padding: 2px 0;
     border: 0;
     text-align: left;
   }
 
   .vp-doc table.fx-table-cards td::before {
     content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
     color: var(--vp-c-text-3);
     font-size: 12px;
+    line-height: 18px;
     font-weight: 600;
   }
 
-  /* 宽表：横向滚动 + 首列吸附 */
-  .vp-doc table.fx-table-scroll {
-    display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  .vp-doc table.fx-table-cards td:first-child {
+    font-size: 14px;
+    font-weight: 600;
   }
 
-  .vp-doc table.fx-table-scroll th:first-child,
-  .vp-doc table.fx-table-scroll td:first-child {
+  /* 首列已是行标识，不再重复标签 */
+  .vp-doc table.fx-table-cards td:first-child::before {
+    display: none;
+  }
+
+  /* 横向滚动：外层容器负责滚动，表格保持 table 布局，首列吸附 */
+  .vp-doc .fx-table-scroll {
+    margin: 12px 0;
+    border: 1px solid var(--fx-border);
+    border-radius: 10px;
+    background: var(--vp-c-bg);
+  }
+
+  .vp-doc .fx-table-scroll-body {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    /* 仅当一侧可滚动时显示渐隐阴影 */
+    background:
+      linear-gradient(to right, var(--vp-c-bg) 30%, transparent) left center / 32px 100% no-repeat local,
+      linear-gradient(to left, var(--vp-c-bg) 30%, transparent) right center / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) left center / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) right center / 12px 100% no-repeat scroll;
+  }
+
+  .vp-doc .fx-table-scroll-body:focus-visible {
+    outline: 2px solid var(--fx-accent, #4f5bd5);
+    outline-offset: 2px;
+  }
+
+  .vp-doc .fx-table-scroll table {
+    display: table;
+    width: 100%;
+    min-width: 640px;
+    margin: 0;
+    border: 0;
+  }
+
+  .vp-doc .fx-table-scroll th:first-child,
+  .vp-doc .fx-table-scroll td:first-child {
     position: sticky;
     left: 0;
     z-index: 1;
     background: var(--vp-c-bg);
+    box-shadow: 1px 0 0 var(--fx-border);
+  }
+
+  .vp-doc .fx-table-scroll-hint {
+    display: none;
+  }
+
+  .vp-doc .fx-table-scroll.fx-scrollable .fx-table-scroll-hint {
+    display: block;
+    padding: 6px 10px;
+    border-top: 1px solid var(--fx-border);
+    color: var(--vp-c-text-3);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  /* 单元格内代码可换行，长命令不再撑破卡片 */
+  .vp-doc table.fx-table-cards code,
+  .vp-doc table.fx-table-kv code,
+  .vp-doc :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+
+  /* 代码块与图示：仅当可横向滚动时显示两侧渐隐 */
+  .vp-doc div[class*="language-"] pre {
+    background:
+      linear-gradient(to right, var(--vp-code-block-bg, var(--fx-bg-alt)) 30%, transparent) left center / 32px 100% no-repeat local,
+      linear-gradient(to left, var(--vp-code-block-bg, var(--fx-bg-alt)) 30%, transparent) right center / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) left center / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) right center / 12px 100% no-repeat scroll,
+      var(--vp-code-block-bg, var(--fx-bg-alt));
+  }
+
+  .vp-doc .fx-diagram {
+    background:
+      linear-gradient(to right, var(--fx-bg) 30%, transparent) left center / 32px 100% no-repeat local,
+      linear-gradient(to left, var(--fx-bg) 30%, transparent) right center / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) left center / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) right center / 12px 100% no-repeat scroll;
   }
 }

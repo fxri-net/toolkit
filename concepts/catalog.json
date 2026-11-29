@@ -122,7 +122,7 @@
         { "id": "title-nav", "name": "标题与导航", "summary": "页面标题、索引顺序与侧栏保持一致。" },
         { "id": "dead-link", "name": "死链与索引", "summary": "构建时发现死链，404 页不进索引。" },
         { "id": "wide-layout", "name": "整站宽窄切换", "summary": "顶栏、首页与文档页共用同一框架宽度；顶栏开关在宽屏与窄屏间切换，默认宽度可配，首页双栏左自适应右按比例，内容边界始终与顶栏对齐。" },
-        { "id": "responsive", "name": "响应式文档站", "summary": "按断点重排排版、卡片与代码块；窄屏表格按列数卡片化或横向滚动并吸附首列，双端都可读。" }
+        { "id": "responsive", "name": "响应式文档站", "summary": "按断点重排排版、卡片与代码块；窄屏表格按列数分键值行、行卡片与横向滚动三形态，双端都可读。" }
       ],
       "related": ["three-way-consistency", "quality-gate"],
       "adoption": {
