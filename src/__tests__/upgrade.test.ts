@@ -1,5 +1,5 @@
 // 升级迁移单测：配置 / 工程文件改写、计划检测与备份恢复
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { execSync } from "node:child_process"
 import { afterEach, describe, expect, it } from "vitest"
@@ -553,6 +553,18 @@ describe("项目根落点与嵌套仓库检测", () => {
     mkdirSync(sub, { recursive: true })
 
     expect(detectUpgradeItems(sub, ["project"]).some((entry) => entry.id === "project-file:legacy-landing")).toBe(false)
+  })
+
+  // 链接别名与真实路径指向同一目录：两侧须先归一再比较，否则本机即复现 CI 的误报
+  it("链接别名指向项目根时不误报旧落点", { timeout: 15000 }, () => {
+    const root = makeProject({})
+    execSync("git init -q", { cwd: root })
+    mkdirSync(join(root, ".tasks"), { recursive: true })
+    const alias = join(tempDir("fxts-tk-alias-"), "link")
+    symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir")
+
+    expect(detectUpgradeItems(alias, ["project"]).some((entry) => entry.id === "project-file:legacy-landing")).toBe(false)
+    rmSync(alias, { recursive: true, force: true })
   })
 
   it("项目根内嵌独立仓库时提示确认纳管方式", { timeout: 20000 }, () => {

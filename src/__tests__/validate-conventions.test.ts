@@ -2,7 +2,7 @@
 // 入口层告警：壳标记与当前 toolkit 不一致 / 壳被 gitignore 覆盖；均软告警，不读条文内容
 import { describe, it, expect } from "vitest"
 import { execSync } from "node:child_process"
-import { writeFileSync, mkdirSync, rmSync } from "node:fs"
+import { writeFileSync, mkdirSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { validateTasks } from "../tasks/validate"
 import { CARRIER_MARKER, HISTORY_TABLE_HEADER, HISTORY_TITLE, INDEX_TABLE_LINES, idOf } from "../conventions/format"
@@ -568,6 +568,18 @@ describe("项目产物卫生告警", () => {
     const warns = warnTexts(join(repo, ".tasks"), sub).filter((m) => m.includes("疑似分裂的项目产物"))
     expect(warns).toHaveLength(1)
     expect(warns[0]).toContain("--project")
+    rmSync(repo, { recursive: true, force: true })
+  })
+
+  it("从链接别名执行时不误报分裂产物", { timeout: 20000 }, () => {
+    const repo = makeRepo("fxts-tk-conv-alias-")
+    const alias = join(tempDir("fxts-tk-conv-link-"), "link")
+    symlinkSync(repo, alias, process.platform === "win32" ? "junction" : "dir")
+
+    // 当前目录按别名归一、项目根按真实形态归一，两侧一致才不告警
+    const warns = warnTexts(join(repo, ".tasks"), alias).filter((m) => m.includes("疑似分裂的项目产物"))
+    expect(warns).toEqual([])
+    rmSync(alias, { recursive: true, force: true })
     rmSync(repo, { recursive: true, force: true })
   })
 

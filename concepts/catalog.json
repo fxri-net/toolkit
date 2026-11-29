@@ -614,13 +614,13 @@
       "variants": [
         { "id": "adapter", "name": "适配层", "summary": "路径、命令与 shell 差异集中到适配模块。" },
         { "id": "ci-matrix", "name": "CI 矩阵", "summary": "关键平台各有回归入口。" },
-        { "id": "path-identity", "name": "路径同一性", "summary": "同一磁盘资源两侧先取真实形态再比；测试期望同归一，覆盖短名与链接别名。" },
+        { "id": "path-identity", "name": "路径同一性", "summary": "同一磁盘资源两侧先取真实形态再比；测试用目录链接与短名别名覆盖，本地即可复现跨 runner 差异。" },
         { "id": "tty-noise", "name": "终端噪声", "summary": "交互测试处理不同终端的噪声差异。" }
       ],
       "related": ["test-tiers", "quality-gate"],
       "adoption": {
         "prerequisites": ["列出支持的平台"],
-        "steps": [{ "title": "抽适配层", "detail": "把平台分支收进适配模块，业务逻辑不出现平台判断；同一磁盘资源两侧先取真实形态，测试期望同归一。" }],
+        "steps": [{ "title": "抽适配层", "detail": "把平台分支收进适配模块，业务逻辑不出现平台判断；同一磁盘资源两侧先取真实形态，测试期望同归一，并用目录链接别名在本地复现短名 / 软链差异。" }],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
