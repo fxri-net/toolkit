@@ -130,6 +130,7 @@ toolkit task check --project ../api  # 指定基准仓库，绕开工作区判�
 3. `toolkit task check` 报分裂产物 / 嵌套仓库：按上表合并或声明，命令不会替你搬。
 4. 任务区不在本仓：查本地层 `task.dir`，相对路径按项目根解析。
 5. 容器会话改代码被提示只读：进入该项目单独开会话，或加 `--project`；规范不会从容器根注入。
+6. 根路由壳过期：运行 `toolkit workspace init --check` 查看原因，按提示重跑 `workspace init`。
 
 ## 相关页面
 

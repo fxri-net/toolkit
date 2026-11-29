@@ -21,6 +21,7 @@ import { writeFileAtomic } from "../write-atomic"
 import {
   WORKSPACE_AGENT_VALUES,
   WORKSPACE_SCHEMA_VERSION,
+  inspectWorkspaceShell,
   planWorkspaceInit,
   tasksDirOf,
 } from "../workspace/shell"
@@ -213,14 +214,77 @@ async function writeWorkspaceShell(
   return true
 }
 
+// 根路由壳状态文案：status 与 --check 共用
+function shellStateLabel(state: "up-to-date" | "drift" | "missing" | "not-applicable"): string {
+  if (state === "up-to-date") return "已同步"
+  if (state === "drift") return "已过期"
+  if (state === "missing") return "缺失"
+  return "不适用"
+}
+
+// --check：只读检测，不写文件；内容漂移 / 缺失退出 1，仅环境差异不失败
+export function runWorkspaceCheck(options: { agent?: string; format?: string }): void {
+  if (!assertJsonFormat(options.format)) return
+  const info = resolveProject(process.cwd())
+  if (info.source !== "workspace") {
+    if (options.format === "json") {
+      printJson(
+        jsonEnvelope({
+          command: "workspace init",
+          data: {
+            check: true,
+            state: "not-applicable",
+            issues: [],
+            agent: "generic",
+            detectedBy: "当前目录不是多仓工作区容器",
+            schemaVersion: null,
+            agentsFile: null,
+            pointerFile: null,
+            truncated: false,
+          },
+        }),
+      )
+      return
+    }
+    console.log("根路由壳：不适用（当前目录不是多仓工作区容器）")
+    return
+  }
+  let inspection: ReturnType<typeof inspectWorkspaceShell>
+  try {
+    inspection = inspectWorkspaceShell(info.root, { agent: options.agent })
+  } catch (error) {
+    console.error(`⚠️ ${(error as Error).message}`)
+    process.exitCode = 1
+    return
+  }
+  const failed = inspection.state === "drift" || inspection.state === "missing"
+  if (options.format === "json") {
+    printJson(jsonEnvelope({ command: "workspace init", data: { check: true, ...inspection }, exitCode: failed ? 1 : 0 }))
+  } else {
+    console.log(`根路由壳：${shellStateLabel(inspection.state)}`)
+    console.log(`agent：${agentLabel(inspection.agent)}（${inspection.detectedBy}）`)
+    for (const issue of inspection.issues) {
+      console.log(`  ${issue.level === "error" ? "✖" : "⚠️"} ${issue.message}`)
+    }
+    if (inspection.pointerFile) console.log(`指针：${inspection.pointerFile}`)
+    if (failed) console.log(line.hint("运行 toolkit workspace init 刷新根路由壳"))
+  }
+  if (failed) process.exitCode = 1
+}
+
 // init：生成/刷新根路由壳；dry-run 只预览，实际写入受 --yes / TTY 确认约束
 export async function runWorkspaceInit(options: {
   agent?: string
+  check?: boolean
   dryRun?: boolean
   yes?: boolean
   format?: string
 }): Promise<void> {
   if (!assertJsonFormat(options.format)) return
+  if (options.check) {
+    runWorkspaceCheck(options)
+    return
+  }
   const info = resolveProject(process.cwd())
   if (info.source !== "workspace") {
     console.error("⚠️ 当前目录不是多仓工作区容器；请进入容器根再运行（根目录本身是项目时不生成根路由壳）")
@@ -308,12 +372,13 @@ export function registerWorkspaceCommands(program: Command): void {
     })
   workspace
     .command("init")
-    .description("生成/刷新根路由壳（按当前 agent 只生成对应薄指针）")
+    .description("生成/刷新根路由壳（--check 只读检测是否过期）")
     .option("--agent <name>", `指定 agent：${WORKSPACE_AGENT_VALUES.join(" / ")}`)
+    .option("--check", "只读检测根路由壳是否过期；过期退出 1")
     .option("--dry-run", "只预览，不写盘")
     .option("--yes", "跳过写前确认（非交互环境必填）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action(async (options: { agent?: string; dryRun?: boolean; yes?: boolean; format?: string }) => {
+    .action(async (options: { agent?: string; check?: boolean; dryRun?: boolean; yes?: boolean; format?: string }) => {
       await runWorkspaceInit(options)
     })
 }

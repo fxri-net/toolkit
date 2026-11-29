@@ -58,8 +58,7 @@ export interface WorkspaceAgentPointer {
 }
 
 // 工作区初始化计划：dry-run 与实际写入共用同一份期望内容
-export interface WorkspaceInitPlan {
-  root: string
+export interface WorkspaceInitPlan {  root: string
   agent: WorkspaceAgent
   detectedBy: string
   projects: WorkspaceProjectEntry[]
@@ -258,5 +257,122 @@ export function planWorkspaceInit(root: string, options: { agent?: string } = {}
     pointerFile: pointer.file,
     pointerAction,
     pointerContent,
+  }
+}
+
+// 漂移问题：code 供机器判断，message 供文本与 JSON 直接展示
+export interface WorkspaceShellIssue {
+  code: string
+  level: "error" | "warn"
+  message: string
+}
+
+// 根路由壳体检结果：state 是结论，issues 给出原因与级别
+export interface WorkspaceShellInspection {
+  root: string
+  state: "up-to-date" | "drift" | "missing" | "not-applicable"
+  issues: WorkspaceShellIssue[]
+  agent: WorkspaceAgent
+  detectedBy: string
+  schemaVersion: string | null
+  agentsFile: string
+  pointerFile: string | null
+  truncated: boolean
+}
+
+// 从区块中提取项目行：用于区分项目增删与入口变化
+function projectLinesOf(block: string): string[] {
+  return block.split(/\r?\n/).filter((line) => line.startsWith("- `"))
+}
+
+// 项目行中的项目名：行格式固定为 `- \`name\` → ...`
+function projectNamesOf(lines: string[]): string[] {
+  return lines.map((line) => /^- `([^`]+)`/.exec(line)?.[1] ?? "").filter(Boolean)
+}
+
+// 体检根路由壳：只读，不写任何文件；not-applicable 表示容器根已是项目或没有项目
+export function inspectWorkspaceShell(root: string, options: { agent?: string } = {}): WorkspaceShellInspection {
+  const detection = detectWorkspaceAgent(root, options.agent)
+  const agentsFile = join(root, "AGENTS.md")
+  const pointer = pointerForAgent(detection.agent)
+  let collected: ReturnType<typeof collectWorkspaceProjects>
+  try {
+    collected = collectWorkspaceProjects(root)
+  } catch {
+    return {
+      root,
+      state: "not-applicable",
+      issues: [],
+      agent: detection.agent,
+      detectedBy: detection.detectedBy,
+      schemaVersion: null,
+      agentsFile,
+      pointerFile: pointer.file,
+      truncated: false,
+    }
+  }
+  const issues: WorkspaceShellIssue[] = []
+  if (collected.truncated) issues.push({ code: "truncated", level: "warn", message: "项目数量达到发现上限，无法完整判断" })
+  const text = existsSync(agentsFile) ? readTextFile(agentsFile) : ""
+  let located: ReturnType<typeof locateBlock> = null
+  try {
+    located = text ? locateBlock(text, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END) : null
+  } catch (error) {
+    issues.push({ code: "marker-broken", level: "error", message: (error as Error).message })
+  }
+  let schemaVersion: string | null = null
+  if (!located && !issues.some((item) => item.code === "marker-broken")) {
+    issues.push({ code: "missing", level: "error", message: "根 AGENTS.md 缺少 toolkit-workspace 区块" })
+  }
+  if (located) {
+    schemaVersion = blockSchema(text)
+    const versionState = schemaVersion === null ? "legacy" : contractVersionState(schemaVersion, WORKSPACE_SCHEMA_VERSION)
+    if (versionState === "legacy") issues.push({ code: "schema-outdated", level: "error", message: "根路由壳版本落后或缺失，需重跑 workspace init" })
+    if (versionState === "newer") issues.push({ code: "schema-unknown", level: "warn", message: "根路由壳版本高于当前 toolkit，未覆盖" })
+    if (versionState === "unknown") issues.push({ code: "schema-unknown", level: "error", message: "根路由壳版本无法识别，需手工检查" })
+    if (versionState !== "newer" && versionState !== "unknown") {
+      const actual = text.slice(located.start, located.end).replace(/\r\n/g, "\n").trim()
+      const expected = renderWorkspaceBlock(collected.projects).replace(/\r\n/g, "\n").trim()
+      if (actual !== expected) {
+        const actualLines = projectLinesOf(actual)
+        const expectedLines = projectLinesOf(expected)
+        const namesDiffer = JSON.stringify(projectNamesOf(actualLines)) !== JSON.stringify(projectNamesOf(expectedLines))
+        if (namesDiffer) issues.push({ code: "projects-changed", level: "error", message: "项目清单已变化，需重跑 workspace init" })
+        else if (JSON.stringify(actualLines) !== JSON.stringify(expectedLines)) {
+          issues.push({ code: "entry-changed", level: "error", message: "项目规范入口已变化，需重跑 workspace init" })
+        } else {
+          issues.push({ code: "content-changed", level: "error", message: "根路由壳内容已变化，需重跑 workspace init" })
+        }
+      }
+    }
+  }
+  if (pointer.file) {
+    const pointerFile = join(root, pointer.file)
+    if (!existsSync(pointerFile)) {
+      issues.push({ code: "pointer-missing", level: "warn", message: `当前 agent 的薄指针不存在：${pointer.file}` })
+    } else {
+      const pointerText = readTextFile(pointerFile)
+      try {
+        if (!locateBlock(pointerText, WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)) {
+          issues.push({ code: "pointer-missing", level: "warn", message: `薄指针缺少生成区块：${pointer.file}` })
+        }
+      } catch (error) {
+        issues.push({ code: "pointer-drift", level: "error", message: `${pointer.file}：${(error as Error).message}` })
+      }
+    }
+  }
+  const hasError = issues.some((item) => item.level === "error")
+  const markerBroken = issues.some((item) => item.code === "marker-broken")
+  const state = !located && !markerBroken ? "missing" : hasError ? "drift" : "up-to-date"
+  return {
+    root,
+    state,
+    issues,
+    agent: detection.agent,
+    detectedBy: detection.detectedBy,
+    schemaVersion,
+    agentsFile,
+    pointerFile: pointer.file,
+    truncated: collected.truncated,
   }
 }

@@ -27,7 +27,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "workspace", stage: "current" },
   { path: "workspace open", params: "[project] [--format json]", stage: "current" },
   { path: "workspace context", params: "[--format json]", stage: "current" },
-  { path: "workspace init", params: "[--agent <name>] [--dry-run] [--yes] [--format json]", stage: "current" },
+  { path: "workspace init", params: "[--agent <name>] [--check] [--dry-run] [--yes] [--format json]", stage: "current" },
   { path: "upgrade", stage: "current" },
 
   { path: "trash", stage: "current" },

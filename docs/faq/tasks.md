@@ -105,7 +105,8 @@ v2 有标记与稳定 ID 但无归档面，v1 连标记都没有。
 ## 容器根的 AGENTS.md 路由壳是什么？
 
 `toolkit workspace init` 生成，只含项目清单与「进项目先读其规范入口」的纪律，不含任何项目规范正文；
-按当前 agent 只生成对应的薄指针，未识别时只写 `AGENTS.md`。项目增删或指针切换后重跑一次即可。
+按当前 agent 只生成对应的薄指针，未识别时只写 `AGENTS.md`。项目增删或指针切换后重跑一次即可；
+过期用 `toolkit workspace init --check` 检测，内容漂移退出 `1`。
 
 ## 之前建出的 `.tasks` / `.toolkit` 成了旧落点，怎么处理？
 

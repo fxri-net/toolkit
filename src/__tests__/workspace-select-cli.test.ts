@@ -170,4 +170,30 @@ describe("工作区根路由壳（CLI 契约）", () => {
     expect(none.code).toBe(1)
     expect(none.err.join("\n")).toContain("不是多仓工作区容器")
   })
+
+  it("--check 只读检测漂移，项目变化后退出 1", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    await runCli(["workspace", "init", "--agent", "generic", "--yes", "--cwd", ws])
+    const synced = await runCli(["workspace", "init", "--check", "--agent", "generic", "--format", "json", "--cwd", ws])
+    expect(synced.code).toBe(0)
+    const syncedPayload = JSON.parse(synced.out.join("\n")) as { data: { state: string } }
+    expect(syncedPayload.data.state).toBe("up-to-date")
+
+    mkdirSync(join(ws, "b", ".git"), { recursive: true })
+    const drift = await runCli(["workspace", "init", "--check", "--agent", "generic", "--cwd", ws])
+    expect(drift.code).toBe(1)
+    expect(drift.out.join("\n") + drift.err.join("\n")).toContain("项目清单已变化")
+  })
+
+  it("status 在容器现场显示根路由壳状态", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    await runCli(["workspace", "init", "--agent", "generic", "--yes", "--cwd", ws])
+    const text = await runCli(["status", "--cwd", ws])
+    expect(text.code).toBe(0)
+    expect(text.out.join("\n")).toContain("根路由壳：已同步")
+
+    const json = await runCli(["status", "--format", "json", "--cwd", ws])
+    const payload = JSON.parse(json.out.join("\n")) as { data: { workspaceShell: { state: string } } }
+    expect(payload.data.workspaceShell.state).toBe("up-to-date")
+  })
 })

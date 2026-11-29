@@ -1,6 +1,6 @@
 // 工作区根路由壳单测：区块合并、agent 检测、项目入口与版本兼容
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { setHomeDirForTest } from "../config"
 import { ENV_AGENT } from "../env"
@@ -14,6 +14,7 @@ import {
   WorkspaceShellError,
   collectWorkspaceProjects,
   detectWorkspaceAgent,
+  inspectWorkspaceShell,
   planWorkspaceInit,
   renderPointerBlock,
   renderWorkspaceBlock,
@@ -161,5 +162,78 @@ describe("工作区根路由壳：初始化计划", () => {
       "utf8",
     )
     expect(planWorkspaceInit(root, { agent: "generic" }).agentsAction).toBe("update")
+  })
+})
+
+// 按计划落盘：仅供体检用例构造已生成现场
+function writePlan(root: string, agent: "generic" | "trae"): void {
+  const plan = planWorkspaceInit(root, { agent })
+  writeFileSync(plan.agentsFile, plan.agentsContent, "utf8")
+  if (plan.pointerFile && plan.pointerContent) {
+    const file = join(root, plan.pointerFile)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, plan.pointerContent, "utf8")
+  }
+}
+
+describe("工作区根路由壳：过期检测", () => {
+  it("已同步、缺失、项目变化与入口变化", () => {
+    const root = makeContainer({ a: {} })
+    expect(inspectWorkspaceShell(root, { agent: "generic" }).state).toBe("missing")
+    writePlan(root, "generic")
+    expect(inspectWorkspaceShell(root, { agent: "generic" }).state).toBe("up-to-date")
+
+    mkdirSync(join(root, "b", ".git"), { recursive: true })
+    const added = inspectWorkspaceShell(root, { agent: "generic" })
+    expect(added.state).toBe("drift")
+    expect(added.issues.some((issue) => issue.code === "projects-changed")).toBe(true)
+
+    rmSync(join(root, "b"), { recursive: true, force: true })
+    writePlan(root, "generic")
+    mkdirSync(join(root, "a", ".tasks", "conventions"), { recursive: true })
+    writeFileSync(join(root, "a", ".tasks", "conventions", "index.md"), "# index", "utf8")
+    const entry = inspectWorkspaceShell(root, { agent: "generic" })
+    expect(entry.state).toBe("drift")
+    expect(entry.issues.some((issue) => issue.code === "entry-changed")).toBe(true)
+  })
+
+  it("标记损坏、版本落后与版本超前", () => {
+    const broken = makeContainer({ a: {} })
+    writeFileSync(join(broken, "AGENTS.md"), WORKSPACE_BLOCK_START, "utf8")
+    const brokenResult = inspectWorkspaceShell(broken, { agent: "generic" })
+    expect(brokenResult.state).toBe("drift")
+    expect(brokenResult.issues.some((issue) => issue.code === "marker-broken")).toBe(true)
+
+    const legacy = makeContainer({ a: {} })
+    writeFileSync(
+      join(legacy, "AGENTS.md"),
+      `${WORKSPACE_BLOCK_START}\nschemaVersion: 0.9\n${WORKSPACE_BLOCK_END}\n`,
+      "utf8",
+    )
+    expect(inspectWorkspaceShell(legacy, { agent: "generic" }).issues.some((issue) => issue.code === "schema-outdated")).toBe(true)
+
+    const newer = makeContainer({ a: {} })
+    writeFileSync(
+      join(newer, "AGENTS.md"),
+      `${WORKSPACE_BLOCK_START}\nschemaVersion: 2.0\n${WORKSPACE_BLOCK_END}\n`,
+      "utf8",
+    )
+    const newerResult = inspectWorkspaceShell(newer, { agent: "generic" })
+    expect(newerResult.state).toBe("up-to-date")
+    expect(newerResult.issues.some((issue) => issue.code === "schema-unknown" && issue.level === "warn")).toBe(true)
+  })
+
+  it("指针缺失仅告警，不判过期；容器根是项目时不适用", () => {
+    const root = makeContainer({ a: {} })
+    const plan = planWorkspaceInit(root, { agent: "trae" })
+    writeFileSync(plan.agentsFile, plan.agentsContent, "utf8")
+    const result = inspectWorkspaceShell(root, { agent: "trae" })
+    expect(result.state).toBe("up-to-date")
+    expect(result.issues.some((issue) => issue.code === "pointer-missing" && issue.level === "warn")).toBe(true)
+
+    const repo = tempDir("fxts-tk-wshell-repo2-")
+    fixtures.push(repo)
+    mkdirSync(join(repo, ".git"))
+    expect(inspectWorkspaceShell(repo, { agent: "generic" }).state).toBe("not-applicable")
   })
 })

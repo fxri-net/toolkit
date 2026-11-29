@@ -28,6 +28,8 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 多仓工作区按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）推断命中时，按该项目出整体状态，依据写「多仓工作区 · 唯一…」并提示可用 `--project` 覆盖；
 推断不出则列出候选（含未提交改动数与是否已初始化）。发现触顶（限深 6 层 / 上限 200）时提示清单已截断。
 容器会话另追加一行只读口径：规范与写入按项目会话生效，改代码请进入项目单独开会话。
+容器现场还会显示 `根路由壳：已同步 / 缺失 / 已过期`；`--format json` 的 `data.workspaceShell` 同源，
+可用 `toolkit workspace init --check` 作 CI 漂移门。
 JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，
 工作区现场另带 `project.workspace`（项目清单）与 `project.workspaceTruncated`（触顶标记）。
 

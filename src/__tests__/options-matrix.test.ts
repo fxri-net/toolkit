@@ -1278,4 +1278,10 @@ describe("workspace init 选项采纳", () => {
     expect(noYes.code).toBe(2)
     expect(noYes.err.join("\n")).toContain("非交互环境")
   })
+
+  it("--check 只读且不要求 --yes", async () => {
+    const r = await runCli(["workspace", "init", "--check", "--cwd", cfgDir])
+    expect(r.code).toBe(0)
+    expect(r.log.join("\n")).toContain("不适用")
+  })
 })

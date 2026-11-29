@@ -30,6 +30,19 @@ toolkit workspace init --dry-run             # 只预览，不写盘
 toolkit workspace init --agent claude --yes  # 显式指定 agent 并写入
 ```
 
+```bash
+toolkit workspace init --check  # 只读检测是否过期
+```
+
+## 漂移检测（--check）
+
+`workspace init --check` 只读重算期望区块并与磁盘比对，不写任何文件：
+
+- 内容漂移 / 缺失 / 标记损坏 / 版本落后：退出 `1`，提示重跑 `workspace init`。
+- 当前 agent 指针缺失、项目发现触顶：仅告警，退出 `0`，避免团队不同 agent 互相卡 CI。
+- 容器根是项目或没有项目：不适用，退出 `0`。
+- 区块版本高于当前 toolkit：仅告警、不覆盖。
+
 ## 生成根路由壳（init）
 
 `init` 生成根 `AGENTS.md` 的 `toolkit-workspace` 区块，并按当前 agent 只生成对应薄指针；区块只含路由与纪律，不含任何项目规范正文。
@@ -63,7 +76,7 @@ toolkit workspace init --agent claude --yes  # 显式指定 agent 并写入
 | --- | --- |
 | `open [project]` | 指定项目路径；缺省取当前目录。容器多候选时列清单，不置失败退出 |
 | `context` | 只读上下文；容器内逐项目输出，单项目输出自身 |
-| `init` | 生成/刷新根路由壳；`--dry-run` 只预览，`--yes` 非交互写入，`--agent` 指定平台 |
+| `init` | 生成/刷新根路由壳；`--check` 只读检测，`--dry-run` 预览，`--yes` 非交互写入，`--agent` 指定平台 |
 | `--format <format>` | 仅支持 `json`；非法值报错并按失败退出 |
 | `--project <path>` | 全局参数，指定项目根；与 `context` 同用 |
 
@@ -78,6 +91,8 @@ toolkit workspace init --agent claude --yes  # 显式指定 agent 并写入
 
 `workspace init` 的 `data` 另含：`agent` / `detectedBy` / `schemaVersion` / `projects[]`（`name` / `entry`）/
 `files[]`（`path` / `action`）/ `written`；`--dry-run` 时附 `agentsContent` / `pointerContent`。
+`--check` 的 `data` 含 `state`（`up-to-date` / `drift` / `missing` / `not-applicable`）与
+`issues[]`（`code` / `level` / `message`）。
 
 ⚠️ 文本模式把 home 前缀折叠为 `~/…`；`--format json` 保留绝对路径供脚本定位。
 

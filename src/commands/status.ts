@@ -13,6 +13,7 @@ import {
 } from "../scope/project-root"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line } from "../term-style"
+import { inspectWorkspaceShell, type WorkspaceShellInspection } from "../workspace/shell"
 import { printJson } from "./shared"
 
 export interface StatusOptions {
@@ -48,13 +49,41 @@ function projectLine(report: StatusReport, inference: WorkspaceChoice | null): s
   return `项目根：${foldHome(report.project.root)}（依据：${basis}）`
 }
 
+// 根路由壳状态行：容器现场才出现；只提示，不改变 status 退出码
+function shellLine(shell: WorkspaceShellInspection): string {
+  const label =
+    shell.state === "up-to-date" ? "已同步" : shell.state === "drift" ? "已过期" : shell.state === "missing" ? "缺失" : "不适用"
+  const detail = shell.issues.map((issue) => issue.message)
+  return `根路由壳：${label}${detail.length > 0 ? `（${detail.join("；")}）` : ""}`
+}
+
+// 体检失败不让 status 崩溃：转成一条 error 级现场，仍按只读展示
+function inspectShellSafe(root: string): WorkspaceShellInspection {
+  try {
+    return inspectWorkspaceShell(root)
+  } catch (error) {
+    return {
+      root,
+      state: "drift",
+      issues: [{ code: "inspect-failed", level: "error", message: (error as Error).message }],
+      agent: "generic",
+      detectedBy: "未识别",
+      schemaVersion: null,
+      agentsFile: "",
+      pointerFile: null,
+      truncated: false,
+    }
+  }
+}
+
 // 文本报告：一句话结论 + 逐区块摘要 + 待处理项；路径折叠 home 前缀避免泄露本机目录结构
-function printStatusText(report: StatusReport, inference: WorkspaceChoice | null): void {
+function printStatusText(report: StatusReport, inference: WorkspaceChoice | null, shell: WorkspaceShellInspection | null): void {
   // 多仓工作区未推断出唯一项目：不在工作区根聚合，列出候选（附改动数与初始化状态）与选择方式
   if (report.project.source === "workspace") {
     console.log(`toolkit status ${report.version}`)
     console.log(`起点：${foldHome(report.cwd)}`)
     console.log(projectLine(report, null))
+    if (shell) console.log(shellLine(shell))
     console.log("")
     console.log("当前目录是多仓工作区（自身无仓库），无法唯一确定项目：")
     for (const repoLine of workspaceRepoLines(report.project.workspace ?? [], true)) console.log(repoLine)
@@ -67,6 +96,7 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
   if (!report.initialized) {
     console.log(`当前目录未初始化：未找到任务区 ${report.tasksDir}`)
     console.log(projectLine(report, inference))
+    if (shell) console.log(shellLine(shell))
     if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
     console.log(line.hint("下一步：运行 toolkit task init 创建任务区、规范载体与技能入口层"))
     return
@@ -74,6 +104,7 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
   console.log(`toolkit status ${report.version}`)
   console.log(`起点：${foldHome(report.cwd)}`)
   console.log(projectLine(report, inference))
+  if (shell) console.log(shellLine(shell))
   if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
   console.log("")
   report.sections.forEach((section) => {
@@ -96,6 +127,7 @@ export function runStatus(options: StatusOptions, version: string): void {
   if (!assertJsonFormat(options.format)) return
   // 多仓工作区：唯一信号命中时按该仓库出整体状态；推断不出保持候选清单（只读，不改退出码）
   const origin = resolveProject(process.cwd())
+  const shell = origin.source === "workspace" ? inspectShellSafe(origin.root) : null
   const inference = origin.source === "workspace" ? inferWorkspaceProject(origin) : null
   if (inference) setProjectOverride(inference.root)
   const report = collectStatus(version)
@@ -110,6 +142,7 @@ export function runStatus(options: StatusOptions, version: string): void {
           cwd: report.cwd,
           tasksDir: report.tasksDir,
           project: report.project,
+          workspaceShell: shell,
           sections: report.sections,
           deprecated: report.deprecated,
           runtimeHits: report.runtimeHits,
@@ -120,7 +153,7 @@ export function runStatus(options: StatusOptions, version: string): void {
       }),
     )
   } else {
-    printStatusText(report, inference)
+    printStatusText(report, inference, shell)
   }
   if (options.check && !report.ok) process.exitCode = 1
 }
