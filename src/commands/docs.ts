@@ -1,8 +1,8 @@
 // docs 命令：文档站主题、导航与产物校验的注册入口与打印
 import { existsSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import type { Command } from "commander"
-import { checkDocsTheme, writeDocsTheme } from "../docs/theme"
+import { checkDocsTheme, checkDocsWiring, writeDocsTheme, type ThemeWiringResult } from "../docs/theme"
 import { checkDocsDist, DIST_RULES_VERSION } from "../docs/dist"
 import { checkDocsNav, NAV_RULES_VERSION } from "../docs/nav"
 import { checkDocsTitles, TITLES_RULES_VERSION } from "../docs/titles"
@@ -37,6 +37,8 @@ export function registerDocsCommands(program: Command): void {
     } catch (e) {
       theme = { ok: false, problems: [(e as Error).message] }
     }
+    // 接线缺失只提示不阻断：主题文件一致但站点未注册插件时，首帧仍会切换
+    const wiring = checkDocsWiring(docsDir)
     const nav = checkDocsNav(docsDir, { config: config.nav, rules: config.rules })
     const dist = checkDocsDist(docsDir, { config: config.dist, rules: config.rules })
     const titles = checkDocsTitles(docsDir, { config: config.titles, rules: config.rules })
@@ -44,6 +46,7 @@ export function registerDocsCommands(program: Command): void {
     if (options.format === "json") {
       const issues: JsonIssue[] = [
         ...theme.problems.map((message) => ({ level: "error" as const, scope: "theme", message })),
+        ...wiring.problems.map((message) => ({ level: "warn" as const, scope: "theme-wiring", message })),
         ...toDocsIssues(nav.problems),
         ...toDocsIssues(dist.problems),
         ...toDocsIssues(titles.problems),
@@ -53,6 +56,7 @@ export function registerDocsCommands(program: Command): void {
           command: "docs check",
           data: {
             theme,
+            wiring: { checked: wiring.checked, problems: wiring.problems },
             nav: { ok: nav.ok, ruleVersion: NAV_RULES_VERSION, problems: nav.problems },
             dist: { ok: dist.ok, skipped: dist.skipped, ruleVersion: DIST_RULES_VERSION, problems: dist.problems },
             titles: { ok: titles.ok, ruleVersion: TITLES_RULES_VERSION, pageCount: titles.pageCount, tableCount: titles.tableCount, problems: titles.problems },
@@ -64,6 +68,7 @@ export function registerDocsCommands(program: Command): void {
     } else {
       console.log(theme.ok ? line.ok("主题校验通过") : `⚠️ 主题校验失败（${theme.problems.length} 项）`)
       for (const problem of theme.problems) console.error(`  ✖ ${problem}`)
+      printWiring(wiring)
       if (nav.ok) console.log(line.ok(`导航校验通过：顶栏 ${nav.navCount} 项、侧栏 ${nav.sidebarCount} 组`))
       else console.error(`⚠️ 导航校验失败（${nav.problems.filter((problem) => problem.level === "error").length} 项）`)
       printDocsProblems(nav.problems)
@@ -95,19 +100,22 @@ export function registerDocsCommands(program: Command): void {
     .option("--dir <path>", `主题目录（默认 ${THEME_DIR}）`)
     .action((options: { dir?: string }) => {
       const themeDir = resolve(options.dir ?? THEME_DIR)
+      // 主题目录固定为 <文档目录>/.vitepress/theme，两级 dirname 回到文档目录
+      const wiring = checkDocsWiring(dirname(dirname(themeDir)))
       try {
         const result = checkDocsTheme(themeDir)
         if (result.ok) {
           console.log(line.ok(`主题一致：${style.accent(themeDir)}`))
-          return
+        } else {
+          console.error(`⚠️ 主题与模板不一致（${result.problems.length} 项）`)
+          for (const problem of result.problems) console.error(`  - ${problem}`)
+          process.exitCode = 1
         }
-        console.error(`⚠️ 主题与模板不一致（${result.problems.length} 项）`)
-        for (const problem of result.problems) console.error(`  - ${problem}`)
-        process.exitCode = 1
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
       }
+      printWiring(wiring)
     })
 
   themeCmd
@@ -122,6 +130,9 @@ export function registerDocsCommands(program: Command): void {
         for (const file of result.written) console.log(line.ok(`写入：${style.accent(file)}`))
         for (const file of result.kept) console.log(line.hint(`保留品牌段：${file}`))
         for (const file of result.backups) console.log(line.hint(`已备份原文件：${file}`))
+        // 只写主题文件不改站点配置：结束时提醒接线，缺失项直接给可复制片段
+        console.log(line.hint("接线提醒：站点配置需注册 fxriMarkdownTables 与 widthInitHeadEntry，未接线时表格与宽度仍会首屏切换"))
+        printWiring(checkDocsWiring(dirname(dirname(themeDir))))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -136,6 +147,15 @@ export function registerDocsCommands(program: Command): void {
     for (const problem of problems) {
       const mark = problem.level === "warn" ? "⚠️" : "✖"
       console.error(`  ${mark} [${problem.id}] ${problem.message}（${problem.file}）`)
+    }
+  }
+
+  // 接线提示：每条首行是说明，其余行是可复制的配置片段；只提示不改变退出码
+  function printWiring(wiring: ThemeWiringResult): void {
+    for (const problem of wiring.problems) {
+      const [title, ...snippet] = problem.split("\n")
+      console.log(`⚠️ ${title ?? ""}`)
+      for (const text of snippet) console.log(text)
     }
   }
 

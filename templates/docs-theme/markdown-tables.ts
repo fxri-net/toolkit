@@ -28,23 +28,22 @@ interface MarkdownToken {
 
 interface MarkdownState {
   tokens: MarkdownToken[]
-  Token: new (type: string, tag: string, nesting: number) => MarkdownToken
+  // nesting 在 markdown-it 内为窄联合类型，这里放宽以便与真实 Token 构造签名兼容
+  Token: new (type: string, tag: string, nesting: any) => MarkdownToken
 }
+
+// 渲染规则：只声明 table_open 用到的签名，避免引入未安装的 markdown-it 类型包
+type RenderRule = (
+  tokens: MarkdownToken[],
+  index: number,
+  options: unknown,
+  env: unknown,
+  self: { renderToken(tokens: MarkdownToken[], index: number, options: unknown): string },
+) => string
 
 interface MarkdownRenderer {
   core: { ruler: { push(name: string, fn: (state: MarkdownState) => void): void } }
-  renderer: {
-    rules: Record<
-      string,
-      (
-        tokens: MarkdownToken[],
-        index: number,
-        options: unknown,
-        env: unknown,
-        self: { renderToken(tokens: MarkdownToken[], index: number, options: unknown): string },
-      ) => string
-    >
-  }
+  renderer: { rules: Record<string, unknown> }
 }
 
 // 取行内令牌的纯文本：兼容普通文本与行内代码，其他行内元素只取其文字
@@ -115,7 +114,8 @@ function wrapperHtml(layout: TableLayout, columns: number): { open: string; clos
 // 构建期表格插件：静态表格直接输出终态 DOM，客户端无需再改写结构
 export function fxriMarkdownTables(md: MarkdownRenderer): void {
   // VitePress 默认把 table_open 渲染成固定标签并丢弃令牌属性；改为按属性输出，同时保留键盘可聚焦
-  md.renderer.rules.table_open = (tokens, index, options, _env, self) => {
+  const rules = md.renderer.rules as Record<string, RenderRule | undefined>
+  rules.table_open = (tokens, index, options, _env, self) => {
     tokens[index]?.attrSet("tabindex", "0")
     return self.renderToken(tokens, index, options)
   }

@@ -2,7 +2,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { checkDocsTheme, writeDocsTheme, THEME_VERSION } from "../docs/theme"
+import { checkDocsTheme, checkDocsWiring, writeDocsTheme, THEME_VERSION } from "../docs/theme"
+import { DEFAULT_WIDTH, widthInitHeadEntry, widthInitScript } from "../../templates/docs-theme/width-init"
 import { tempDir } from "./helpers"
 
 // 临时主题目录：每个用例独立，避免互相污染
@@ -177,5 +178,43 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     expect(result.ok).toBe(false)
     expect(result.problems.join("\n")).toContain("模板版本标记与 THEME_VERSION 不一致")
     rmSync(templateDir, { recursive: true, force: true })
+  })
+})
+
+describe("默认宽度单源与站点接线", () => {
+  it("默认宽度只由 DEFAULT_WIDTH 决定，head 条目复用同一默认值", () => {
+    expect(DEFAULT_WIDTH).toBe("wide")
+    expect(widthInitScript()).toBe(widthInitScript(DEFAULT_WIDTH))
+    expect(widthInitHeadEntry()).toEqual(["script", {}, widthInitScript()])
+  })
+
+  it("站点配置注册表格插件与宽度脚本时无接线告警", () => {
+    mkdirSync(join(dir, ".vitepress"), { recursive: true })
+    writeFileSync(
+      join(dir, ".vitepress", "config.mts"),
+      [
+        'import { fxriMarkdownTables } from "./theme/markdown-tables"',
+        'import { widthInitHeadEntry } from "./theme/width-init"',
+        "export default {",
+        "  markdown: { config: (md) => md.use(fxriMarkdownTables) },",
+        "  head: [widthInitHeadEntry()],",
+        "}",
+      ].join("\n"),
+    )
+    expect(checkDocsWiring(dir)).toEqual({ checked: true, problems: [] })
+  })
+
+  it("缺少注册时给出可复制片段", () => {
+    mkdirSync(join(dir, ".vitepress"), { recursive: true })
+    writeFileSync(join(dir, ".vitepress", "config.mts"), "export default {}\n")
+    const result = checkDocsWiring(dir)
+    expect(result.checked).toBe(true)
+    expect(result.problems).toHaveLength(2)
+    expect(result.problems.join("\n")).toContain('import { fxriMarkdownTables } from "./theme/markdown-tables"')
+    expect(result.problems.join("\n")).toContain('import { widthInitHeadEntry } from "./theme/width-init"')
+  })
+
+  it("未找到站点配置时跳过接线检查", () => {
+    expect(checkDocsWiring(dir)).toEqual({ checked: false, problems: [] })
   })
 })

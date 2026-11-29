@@ -60,6 +60,38 @@ export interface ThemeWriteResult {
   backups: string[]
 }
 
+// 站点配置候选：VitePress 支持的常见配置文件（按优先级查找）
+const SITE_CONFIG_FILES = ["config.ts", "config.mts", "config.js", "config.mjs"] as const
+
+// 接线检查结果：未找到站点配置时 checked=false，problems 只作提示、不参与主题一致性判定
+export interface ThemeWiringResult {
+  checked: boolean
+  problems: string[]
+}
+
+// 检查站点配置接线：表格插件与宽度初始化脚本缺失时给出可复制片段，避免只刷主题文件不接线
+export function checkDocsWiring(docsDir: string): ThemeWiringResult {
+  const configFile = SITE_CONFIG_FILES.map((name) => join(docsDir, ".vitepress", name)).find((file) => existsSync(file))
+  if (!configFile) return { checked: false, problems: [] }
+  const source = normalize(readTextFile(configFile))
+  const problems: string[] = []
+  if (!/md\.use\(\s*fxriMarkdownTables\s*\)/.test(source)) {
+    problems.push(
+      `站点配置未注册表格插件，移动端表格仍会出现一次切换（${configFile}）：\n` +
+        `    import { fxriMarkdownTables } from "./theme/markdown-tables"\n` +
+        `    markdown: { config: (md) => md.use(fxriMarkdownTables) }`,
+    )
+  }
+  if (!/widthInit(?:Script|HeadEntry)\s*\(/.test(source)) {
+    problems.push(
+      `站点配置 head 未接入宽度初始化脚本，窄屏默认或本地偏好会出现首屏切换（${configFile}）：\n` +
+        `    import { widthInitHeadEntry } from "./theme/width-init"\n` +
+        `    head: [widthInitHeadEntry()]`,
+    )
+  }
+  return { checked: true, problems }
+}
+
 // 覆盖前备份站点文件：同秒多次写入时追加序号，避免备份互相覆盖
 function backupFile(filePath: string): string {
   const now = new Date()

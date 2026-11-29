@@ -43,9 +43,12 @@
 - 首页 frontmatter 写 `heroAside`（`title` / `steps[]` / `note`），组件负责编号、角色标签、连接线与末步强调，内容由站点自填；
 - 未配置时不提供插槽，hero 保持单栏；不能用无条件插槽，否则会被判定为双栏、正文被挤窄；
 - 双栏用 grid：左侧 `minmax(0, 1fr)` 自适应填满，右侧 `minmax(320px, 34%)` 按比例分配，列间距 48；< 960 隐藏右侧卡片；
-- 默认宽度由 `themeConfig.fxri.defaultWidth` 决定：缺省 `wide`（推荐），可改 `narrow`，本地选择优先；
-- `html` 类由 `theme/width-init.ts` 的 `widthInitScript(defaultWidth)` 生成 head 内联脚本，在首次绘制前应用；
-  站点在 `head` 注册后，默认窄屏与本地窄屏偏好都不再出现首屏切换；未接入时仍会有一次切换。
+- 默认宽度只由 `theme/width-init.ts` 的 `DEFAULT_WIDTH` 决定（缺省 `wide`，可改 `narrow`），
+  `themeConfig.fxri.defaultWidth` 与 head 条目都引用同一常量，不在站点配置另写字面量；
+- `html` 类由 `widthInitHeadEntry()` 生成的 head 条目在首次绘制前应用（需要自组装标签时用 `widthInitScript()`）；
+  站点在 `head` 接入后，默认窄屏与本地窄屏偏好都不再出现首屏切换；未接入时仍会有一次切换；
+- `docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables` 与宽度脚本，缺失只告警并给可复制片段；
+  `docs theme write` 结束时同样打印接线提醒。
 
 ## 下游接入
 
@@ -56,7 +59,8 @@ toolkit docs theme check   # 校验入口与组件全文一致、公共段逐字
 
 - 从 2.4 及更早版本升级须跑一次 `write` 补齐 `Layout.vue`、`components/WidthToggle.vue`、
   `components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `check` 报缺少文件；
-  再按 `docs theme` 文档在站点配置注册 `fxriMarkdownTables` 与 `widthInitScript`，消除表格与宽度的首帧切换；
+  再按 `docs theme` 文档在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，消除表格与宽度的首帧切换；
+  漏注册时 `check` 与 `write` 都会提示，不必等页面闪一次才发现；
 - `index.ts` / `Layout.vue` 被站点改过时写入前自动备份，`WidthToggle.vue` 按模板原样覆盖；
 - 品牌段仍可覆写 `--fxri-shell` / `--fxri-frame`；旧变量 `--fxri-home` / `--fxri-home-content` 已移除，覆写过可直接删。
 
@@ -67,7 +71,7 @@ toolkit docs theme check   # 校验入口与组件全文一致、公共段逐字
 - 首页正文漏内边距：容器上限对了但 padding 不同，窄屏模式下比顶栏少 32，肉眼差一条边。
 - 窄屏模式过窄：1280 框架下侧栏 272 + 目录 256 + 内边距后正文约 590，若站点目录更长可再调宽度，但不要退化成正文单独收窄。
 - 开关排序：只把组件塞进插槽不设 `order`，会跑到亮暗按钮右侧；竖线要么复用 `::before`，要么统一自绘，不能两套并存。
-- 首屏闪烁：选了窄屏模式的用户刷新时会先见宽屏——接入 `widthInitScript` 的 head 内联脚本后消失，不要再靠挂载后改类硬扛。
+- 首屏闪烁：选了窄屏模式的用户刷新时会先见宽屏——接入 `widthInitHeadEntry` 生成的 head 内联脚本后消失，不要再靠挂载后改类硬扛。
 - 组件缺失或漂移：只刷 `custom.css` 不补组件，`check` 报缺少文件；手改组件会被下一次 `write` 覆盖。
 - 无条件提供 hero 插槽：没配置也会把 hero 判成双栏，右侧空着、正文变窄；插槽必须按配置存在。
 - 把业务文案写进模板组件：分发出去会污染其他站点；组件只做通用渲染，内容走 frontmatter。

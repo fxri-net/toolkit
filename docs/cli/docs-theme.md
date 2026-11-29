@@ -17,8 +17,8 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 
 | 子命令 | 行为 |
 | --- | --- |
-| `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1 |
-| `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖 |
+| `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1。另检查站点配置接线：`markdown.config` 未注册 `fxriMarkdownTables` 或 `head` 未接入 `widthInitHeadEntry` / `widthInitScript` 时只告警并给可复制片段，不改退出码 |
+| `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，站点配置缺注册项时直接给出片段 |
 
 模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.5 */` 标记版本
 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
@@ -42,20 +42,22 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 顶栏开关是文字内置的滑杆开关：滑杆位置与底色表示状态，宽屏用浅品牌底、窄屏用中性底，左侧另有竖线隔离；
 偏好写入 `localStorage` 的 `fxri-site-width`，本地选择优先于站点默认；< 1024px 视口隐藏。
 
-默认宽度通过 `themeConfig.fxri.defaultWidth` 设置：缺省 `wide`（推荐），改成 `narrow` 可让全站默认收窄。
+默认宽度只由 `theme/width-init.ts` 的 `DEFAULT_WIDTH` 决定（缺省 `wide`，可改 `narrow`），
+`themeConfig.fxri.defaultWidth` 与 head 脚本都引用它，不在站点配置里另写一份字面量。
 `html` 类若只在客户端挂载后添加，默认窄屏或本地选了窄屏的访客会看到一次「先宽后窄」的首屏切换；
-用 `theme/width-init.ts` 生成 head 内联脚本即可在首次绘制前应用：
+用 `widthInitHeadEntry()` 生成 head 条目即可在首次绘制前应用，需要自组装标签时改用 `widthInitScript()`：
 
 ```ts
-import { widthInitScript } from "./theme/width-init"
+import { DEFAULT_WIDTH, widthInitHeadEntry } from "./theme/width-init"
 
 export default defineConfig({
-  themeConfig: { fxri: { defaultWidth: "wide" } },
-  head: [["script", {}, widthInitScript("wide")]],
+  themeConfig: { fxri: { defaultWidth: DEFAULT_WIDTH } },
+  head: [widthInitHeadEntry()],
 })
 ```
 
-脚本读取 `localStorage` 的 `fxri-site-width`，无本地选择时回落到传入的默认值；`WidthToggle.vue` 与它共用同一存储键。
+脚本读取 `localStorage` 的 `fxri-site-width`，无本地选择时回落到 `DEFAULT_WIDTH`；`WidthToggle.vue` 与它共用同一存储键。
+`docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables`、是否接入宽度脚本，缺失只告警；`docs theme write` 结束时也会打印接线提醒。
 
 ### 首页右侧展示（可选）
 
@@ -118,16 +120,17 @@ export default defineConfig({
 | `components/HeroAside.vue` | 首页右侧流程卡渲染 | 否，按模板覆盖 |
 | `components/ResponsiveTables.vue` | 动态表格的运行时兜底与宽表可聚焦 | 否，按模板覆盖 |
 | `markdown-tables.ts` | 构建期表格增强插件（列数判定、外壳、字段标签） | 否，按模板覆盖 |
-| `width-init.ts` | 宽度偏好首帧初始化（head 内联脚本生成器） | 否，按模板覆盖 |
+| `width-init.ts` | 宽度偏好首帧初始化（`DEFAULT_WIDTH`、head 内联脚本与 head 条目生成） | 否，按模板覆盖 |
 | `custom.css` | 品牌段 + 公共视觉规则 | 品牌段保留，公共段逐字一致 |
 
-⚠️ 定制边界：颜色与间距走品牌段；宽度默认值走 `themeConfig.fxri.defaultWidth`；右侧内容走首页 `heroAside` 或 `hero.image`。
+⚠️ 定制边界：颜色与间距走品牌段；宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，
+即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。
 组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
 ⚠️ 从 2.4 及更早版本升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、
 `components/WidthToggle.vue`、`components/HeroAside.vue`、`components/ResponsiveTables.vue`、
 `markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件。
-再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitScript`，否则首帧仍会切换一次；
+再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，否则首帧仍会切换一次；
 品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
 下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
 

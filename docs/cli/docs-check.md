@@ -126,7 +126,8 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 
 ⚠️ 类型非法或枚举取值不认识的键按未写处理并回落默认，不产出半截配置；存在规则覆盖时命令会打印覆盖清单。
 
-⚠️ `docs theme` 没有规则 id，不参与 `docs.rules` 覆盖；主题模板的一致性仍由其自身命令判定。
+⚠️ `docs theme` 没有规则 id，不参与 `docs.rules` 覆盖；主题模板一致性由 `docs theme check` 判定，
+站点接线（表格插件与宽度脚本）缺失只给 `theme-wiring` 告警、不影响退出码。
 
 ## 数据结构
 

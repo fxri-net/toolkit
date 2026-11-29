@@ -2,7 +2,7 @@ import { defineConfig, type DefaultTheme } from "vitepress"
 import { DESCRIPTION } from "../../src/about"
 import siteNav from "../site-nav.json"
 import { fxriMarkdownTables } from "./theme/markdown-tables"
-import { widthInitScript } from "./theme/width-init"
+import { DEFAULT_WIDTH, widthInitHeadEntry } from "./theme/width-init"
 
 // 站点基础路径：默认按 GitHub Pages 子路径 /toolkit/，其他部署场景经 VITEPRESS_BASE 环境变量覆盖
 const base = process.env.VITEPRESS_BASE || "/toolkit/"
@@ -31,8 +31,8 @@ export default defineConfig({
     config: (md) => md.use(fxriMarkdownTables),
   },
   head: [
-    // 宽度偏好在首次绘制前应用，避免挂载后才收窄造成闪变
-    ["script", {}, widthInitScript("wide")],
+    // 宽度偏好在首次绘制前应用；默认值与 themeConfig 共用 width-init 的 DEFAULT_WIDTH
+    widthInitHeadEntry(),
     ["link", { rel: "icon", href: `${base}logo.png` }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: "方弦工具集" }],
@@ -50,8 +50,8 @@ export default defineConfig({
     transformItems: (items) => items.filter((item) => !/(^|\/)404(\.html)?$/.test(item.url)),
   },
   themeConfig: {
-    // 整站宽度默认值：宽屏（推荐）；可改为 narrow，用户本地选择优先
-    fxri: { defaultWidth: "wide" },
+    // 整站宽度默认值：取 width-init 的 DEFAULT_WIDTH（默认 wide），用户本地选择优先
+    fxri: { defaultWidth: DEFAULT_WIDTH },
     // 导航栏 logo（字符串路径由 VitePress 自动拼接 base 前缀）
     logo: "/logo.png",
     // 导航与侧栏的唯一真源：docs/site-nav.json（toolkit docs nav check 按同一份数据校验）
