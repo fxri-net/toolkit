@@ -39,8 +39,6 @@ const config = computed<HeroAsideConfig | undefined>(() => {
 <style scoped>
 .fx-hero-aside {
   width: 100%;
-  max-width: 420px;
-  margin-left: auto;
   padding: 20px 22px;
   border: 1px solid var(--fx-border, var(--vp-c-divider));
   border-radius: 16px;

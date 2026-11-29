@@ -48,7 +48,9 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 ### 首页右侧展示（可选）
 
 首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏。
-双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48；< 960px 隐藏右侧卡片。
+双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48。
+左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。
+< 960px 改单列，流程卡铺满显示在按钮下方；自定义展示下隐藏默认图片的装饰底（`image-bg`）。
 
 ```yaml
 heroAside:
@@ -62,21 +64,32 @@ heroAside:
 ```
 
 步骤由各站自填，组件只负责编号、角色标签、连接线与末步强调；也可以继续用 `hero.image` 或自写组件替换。
-模板共五个文件，`check` 逐个校验、`write` 一并写入：
+
+### 响应式与表格
+
+公共段按 390 / 640 / 768 / 960 / 1280 / 1600 断点适配：标题与代码块流体字号、卡片 1 / 2 / 4 列、代码块块内横滑、图示可横滑。
+
+表格由 `components/ResponsiveTables.vue` 在渲染后标注：列数不超过 6 的表格在 ≤ 768px 卡片化（每行拆成「标签 + 值」），
+超过 6 列或含长代码的表格保留横向滚动并吸附首列；无表头、嵌套表格与 `<details>` 内的表格不改写。
+表格语义通过 `role` 补回，读屏仍按表格解析。
+
+模板共六个文件，`check` 逐个校验、`write` 一并写入：
 
 | 文件 | 作用 | 站点可定制 |
 | --- | --- | --- |
 | `index.ts` | 扩展默认主题并挂载 Layout | 可，覆盖前自动备份 |
-| `Layout.vue` | 顶栏开关与首页 hero 插槽 | 可，覆盖前自动备份 |
+| `Layout.vue` | 顶栏开关、首页 hero 插槽与表格增强 | 可，覆盖前自动备份 |
 | `components/WidthToggle.vue` | 宽窄开关与偏好存储 | 否，按模板覆盖 |
 | `components/HeroAside.vue` | 首页右侧流程卡渲染 | 否，按模板覆盖 |
+| `components/ResponsiveTables.vue` | 窄屏表格卡片化与宽表横滑 | 否，按模板覆盖 |
 | `custom.css` | 品牌段 + 公共视觉规则 | 品牌段保留，公共段逐字一致 |
 
 ⚠️ 定制边界：颜色与间距走品牌段；宽度默认值走 `themeConfig.fxri.defaultWidth`；右侧内容走首页 `heroAside` 或 `hero.image`。
 组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
-⚠️ 从 2.2 / 2.3 升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、`components/WidthToggle.vue` 与 `components/HeroAside.vue`，
-否则 `docs theme check` 会报缺少文件；品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
+⚠️ 从 2.2 / 2.3 升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、`components/WidthToggle.vue`、
+`components/HeroAside.vue` 与 `components/ResponsiveTables.vue`，否则 `docs theme check` 会报缺少文件；
+品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
 下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
 
 ⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 行宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；

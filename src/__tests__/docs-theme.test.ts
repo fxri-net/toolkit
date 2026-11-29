@@ -19,7 +19,7 @@ afterEach(() => {
 describe("writeDocsTheme / checkDocsTheme", () => {
   it("空目录写入后校验通过，生成入口、切换组件与样式", () => {
     const result = writeDocsTheme(dir)
-    expect(result.written).toHaveLength(5)
+    expect(result.written).toHaveLength(6)
     expect(checkDocsTheme(dir)).toEqual({ ok: true, problems: [] })
   })
 
@@ -155,7 +155,13 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     const templateDir = tempDir("fxts-tk-docs-theme-tpl-")
     const realTemplate = join(process.cwd(), "templates", "docs-theme")
     mkdirSync(join(templateDir, "components"), { recursive: true })
-    for (const file of ["index.ts", "Layout.vue", "components/WidthToggle.vue", "components/HeroAside.vue"]) {
+    for (const file of [
+      "index.ts",
+      "Layout.vue",
+      "components/WidthToggle.vue",
+      "components/HeroAside.vue",
+      "components/ResponsiveTables.vue",
+    ]) {
       writeFileSync(join(templateDir, file), readFileSync(join(realTemplate, file), "utf8"))
     }
     const staleCss = readFileSync(join(realTemplate, "custom.css"), "utf8").replace(

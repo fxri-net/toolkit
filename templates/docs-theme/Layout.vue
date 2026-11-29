@@ -4,6 +4,7 @@ import { computed } from "vue"
 import DefaultTheme from "vitepress/theme"
 import { useData } from "vitepress"
 import HeroAside from "./components/HeroAside.vue"
+import ResponsiveTables from "./components/ResponsiveTables.vue"
 import WidthToggle from "./components/WidthToggle.vue"
 
 const { frontmatter } = useData()
@@ -21,4 +22,5 @@ const hasHeroAside = computed(() => Boolean((frontmatter.value as { heroAside?: 
       <HeroAside />
     </template>
   </DefaultTheme.Layout>
+  <ResponsiveTables />
 </template>

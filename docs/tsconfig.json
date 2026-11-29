@@ -10,6 +10,7 @@
   "files": [
     ".vitepress/theme/Layout.vue",
     ".vitepress/theme/components/HeroAside.vue",
+    ".vitepress/theme/components/ResponsiveTables.vue",
     ".vitepress/theme/components/RuleComposer.vue",
     ".vitepress/theme/components/WidthToggle.vue",
     ".vitepress/theme/components/diagrams/ConceptMap.vue",

@@ -310,9 +310,45 @@ html .VPHome .VPHero:has(.fx-hero-aside) .image-container {
   transform: none;
 }
 
+/* 自定义展示不再需要默认图片的装饰底，避免留下空元素 */
+html .VPHome .VPHero:has(.fx-hero-aside) .image-bg {
+  display: none;
+}
+
+/* 标题与摘要随左列铺满，无自定义图片时不居中 */
+html .VPHome .VPHero:has(.fx-hero-aside) .container {
+  text-align: left;
+}
+
+html .VPHome .VPHero:has(.fx-hero-aside) .name,
+html .VPHome .VPHero:has(.fx-hero-aside) .text,
+html .VPHome .VPHero:has(.fx-hero-aside) .tagline {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+html .VPHome .VPHero:has(.fx-hero-aside) .actions {
+  justify-content: flex-start;
+}
+
 @media (max-width: 959px) {
+  html .VPHome .VPHero:has(.fx-hero-aside) .container {
+    display: flex;
+    flex-direction: column;
+    row-gap: 24px;
+  }
+
   html .VPHome .VPHero:has(.fx-hero-aside) .image {
-    display: none;
+    display: block;
+    order: 3;
+    width: 100%;
+    margin: 0;
+  }
+
+  html .VPHome .VPHero:has(.fx-hero-aside) .image-container {
+    width: 100%;
+    height: auto;
   }
 }
 
@@ -436,5 +472,118 @@ html .VPHome .VPHero:has(.fx-hero-aside) .image-container {
   .VPFeature:hover {
     transition: none;
     transform: none;
+  }
+}
+
+/* 响应式：移动端排版、卡片、代码块与表格双形态 */
+.vp-doc h1 {
+  font-size: clamp(28px, 4vw, 40px);
+}
+
+.vp-doc h2 {
+  font-size: clamp(22px, 2.6vw, 28px);
+}
+
+.vp-doc h3 {
+  font-size: clamp(18px, 2vw, 22px);
+}
+
+@media (max-width: 639px) {
+  .VPFeatures .item {
+    width: 100%;
+  }
+
+  .VPFeatures .VPFeature .details {
+    min-height: 66px;
+  }
+
+  /* 移动端 hero 标题按视口缩放，避免固定字号把词拆开 */
+  .VPHero .name,
+  .VPHero .text {
+    font-size: clamp(26px, 7.4vw, 34px);
+    line-height: 1.25;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .VPFeatures .item {
+    width: 50%;
+  }
+}
+
+@media (max-width: 767px) {
+  .vp-doc div[class*="language-"] {
+    font-size: 12.5px;
+  }
+
+  .vp-doc div[class*="language-"] pre {
+    padding: 12px 0;
+  }
+
+  .vp-doc img,
+  .fx-diagram {
+    max-width: 100%;
+  }
+
+  .fx-diagram {
+    overflow-x: auto;
+  }
+}
+
+/* 表格卡片化：窄屏按行拆成「标签 + 值」卡片 */
+@media (max-width: 768px) {
+  .vp-doc table.fx-table-cards {
+    display: block;
+    border: 0;
+  }
+
+  .vp-doc table.fx-table-cards thead {
+    display: none;
+  }
+
+  .vp-doc table.fx-table-cards tbody,
+  .vp-doc table.fx-table-cards tr,
+  .vp-doc table.fx-table-cards td {
+    display: block;
+    width: 100%;
+  }
+
+  .vp-doc table.fx-table-cards tr {
+    margin-bottom: 10px;
+    padding: 4px 0;
+    border: 1px solid var(--fx-border);
+    border-radius: 10px;
+    background: var(--vp-c-bg);
+  }
+
+  .vp-doc table.fx-table-cards td {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 10px;
+    padding: 6px 14px;
+    border: 0;
+    text-align: left;
+  }
+
+  .vp-doc table.fx-table-cards td::before {
+    content: attr(data-label);
+    color: var(--vp-c-text-3);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* 宽表：横向滚动 + 首列吸附 */
+  .vp-doc table.fx-table-scroll {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .vp-doc table.fx-table-scroll th:first-child,
+  .vp-doc table.fx-table-scroll td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--vp-c-bg);
   }
 }

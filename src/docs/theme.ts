@@ -12,7 +12,11 @@ const HEADER = `/* fxri-docs-theme: ${THEME_VERSION} */`
 // 站点可能定制的入口文件：覆盖前先备份，避免 docs theme write 静默丢改动
 const ROOT_FILES = ["index.ts", "Layout.vue"] as const
 // 框架组件：随模板原样覆盖，站点差异只写在品牌段
-const COMPONENT_FILES = ["components/WidthToggle.vue", "components/HeroAside.vue"] as const
+const COMPONENT_FILES = [
+  "components/WidthToggle.vue",
+  "components/HeroAside.vue",
+  "components/ResponsiveTables.vue",
+] as const
 // 任一合法版本标记都可解析（兼容早期的整数式 v1）：升级时据此保留品牌段，再由 --check 判定版本是否落后
 const HEADER_PATTERN = /^\/\* fxri-docs-theme: (?:v\d+|\d+\.\d+) \*\/$/
 const BRAND_START = "/* fxri-docs-theme:brand-start */"
