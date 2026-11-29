@@ -16,7 +16,7 @@ title: AI 技能包与项目级激活
 | `fxri-plan-recap` | 1.7.19 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
 | `fxri-release-changelog` | 1.4.15 | changesets 发版与多语言 CHANGELOG 维护 | optional |
 | `fxri-writing-skill` | 1.0.11 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
-| `fxri-writing-docs` | 0.2.30 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
+| `fxri-writing-docs` | 0.2.31 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、文案可读性）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
 | `fxri-base-encoding` | 1.2.14 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
 | `fxri-base-safety` | 0.1.10 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
 | `fxri-base-adoption` | 0.1.23 | 概念目录与能力采纳：按动作域触发（整理历史、文档排序、多版本验证等），读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
@@ -43,7 +43,7 @@ title: AI 技能包与项目级激活
 
 默认**软链**（Windows 用 junction）。⚠️ 软链落点是**写入穿透**形态：改落点文件即改真源，要改技能内容请改真源。
 
-**项目面分发（`--scope project`）**：真源落 `<仓库根>/.agents/skills/`（完整副本），其余已存在候选目录各放每个技能一份**项目面薄壳**指向真源，避免多目录重复；
+**项目面分发（`--scope project`）**：真源放在 `<仓库根>/.agents/skills/`（完整副本），其余已存在的候选目录，每个技能各放一份指向真源的**项目面薄壳**，避免多目录重复；
 按 `skillDelivery` 判定为 `gated` 的技能在候选目录落**入口壳**（正文由 `toolkit scope guard` 读项目真源副本），`off` 不落产物。
 归属账写 `<仓库根>/.toolkit/state.json`，`prepare` 钩子在 `pnpm install` 时自动刷新，队友 clone 即用。
 候选目录清单、逐技能现场状态与卸载口径见 [技能分发](../cli/skill)。

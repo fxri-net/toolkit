@@ -44,7 +44,7 @@ yarn global add @fxri/toolkit  # yarn 1.x；2+ 无全局安装，改用 yarn dlx
 bun add -g @fxri/toolkit       # bun
 ```
 
-升级用同一条安装命令即可。各管理器的全局安装语法并不同一（yarn 1.x 是 `global add`、2+ 没有全局安装），上表按管理器列出可直接复制的形式。
+升级用同一条安装命令即可。各包管理器的全局安装语法并不统一（yarn 1.x 是 `global add`，2+ 没有全局安装），上表按管理器列出可直接复制的命令。
 
 配合全局技能分发（`toolkit skill install`）与全局规则组合（`toolkit rule compose`），一次配置所有项目直接可用。
 
@@ -63,7 +63,7 @@ pnpm add -D @fxri/toolkit
 - 装后命令前加 `pnpm exec`（npm 用户 `npx toolkit`）；本方式不解决版本一致性，团队仍应锁定同一个全局版本
 
 没有全局安装的包管理器（yarn 2+ 等）：`yarn add -D @fxri/toolkit` 后跑 `yarn toolkit skill install --scope project`，
-技能真源落 `<仓库根>/.agents/skills/`，随仓库入库、队友 clone 即用；临时执行可用 `yarn dlx @fxri/toolkit <命令>`。
+技能真源放在 `<仓库根>/.agents/skills/`，随仓库一起入库、队友 clone 后即可使用；临时执行可用 `yarn dlx @fxri/toolkit <命令>`。
 技能落点与包管理器的「全局」概念无关，换管理器不影响技能位置。
 
 ### 方式三：不安装、临时执行
@@ -146,7 +146,7 @@ toolkit skill mount ~/work         # 在父目录下的项目里做项目面安�
 ```
 
 - 旧 `activation` 字段的判定顺序：排除规则 → 排除标记 → 启用标记 → git 远端 → 白名单；不配置即全域生效
-- 策略规则（条件 + 技能维度）按层 → 具体度 → `deny` > `allow` → 后写覆盖取唯一命中；旧字段编译为同层策略后一并比较
+- 策略规则（条件 + 技能维度）依次比较配置层、具体度、`deny` 优先于 `allow`、后写覆盖，最后只取唯一命中；旧字段会编译成同层策略，再一起参与比较
 - 需要「技能壳还在、正文只在激活项目加载」时，用 `skillDelivery` 规则或 `skill install --gate`；矩阵限制的技能会自动如此。要绝对干净则用 `skill mount`
 - 命令契约见[作用域](./cli/scope)，配置字段见[作用域配置](./config/activation)
 

@@ -47,7 +47,7 @@ toolkit skill install --mode package --source https://github.com/fxri-net/playbo
 
 ## 安全提示
 
-只安装可信来源。技能正文会被 agent 读取，来源内容等同可执行指令面；远程来源应优先使用 HTTPS 或 SSH，并用版本标签锁定，避免默认分支漂移。
+只安装可信来源。技能正文会被 agent 读取，远程来源的内容会被 agent 当作指令执行；远程来源应优先使用 HTTPS 或 SSH，并用版本标签锁定，避免默认分支漂移。
 
 ## 相关页面
 

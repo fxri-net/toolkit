@@ -141,9 +141,9 @@
 
 `init` / `skill` / `convention` / `config` / `docs` / `usage` / `rule` 域不提供，清单见各域的选项表。
 
-**批量参数**：目标集合是命令主语时省略参数即全部（如 `skill source refresh`）。
+**批量参数**：当目标集合就是命令主语时，省略参数即表示全部（如 `skill source refresh`）。
 
-否则须显式 `--all`（如 `usage data purge --all`、`skill install --all`、`skill bump --all`）；非交互环境批量写入还须 `--yes`。
+否则须显式 `--all`（如 `usage data purge --all`、`skill install --all`）；非交互环境批量写入还须 `--yes`。
 
 开关为**双向三档**，优先级从高到低：CLI 参数 > 环境变量 > 配置文件 > 默认开启。
 

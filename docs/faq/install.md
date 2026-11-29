@@ -25,7 +25,7 @@ title: 安装与环境
 
 ## 项目内装的技能放在哪、队友 clone 后要重装吗？
 
-项目面分发（`toolkit skill install --scope project`；`--scope` 缺省时项目内装的 CLI 会自动走此面）只保留**一份唯一真源**：`<仓库根>/.agents/skills/`。
+项目面分发（`toolkit skill install --scope project`；`--scope` 缺省时项目内装的 CLI 会自动走此面）只保留**一份真源**：`<仓库根>/.agents/skills/`。
 **用户主目录不作为项目根**：在 `~` 下缺省按全局面处理，显式 `--scope project` 报错——home 下的 `.agents/skills` 与全局面 canonical 目录同址，按项目面写入会互相覆盖。
 其余**已存在**的候选目录各放**每个技能一个** `SKILL.md` 薄壳，description 从真源派生、正文指明真源路径与版本标记，不重复承载内容。
 某个候选目录不存在就不凭空创建，候选目录清单见 [配置参考 · 作用域与安装面](../config/skill#作用域与安装面)。真源、薄壳与归属账（`<仓库根>/.toolkit/state.json`）都要**入库**。
@@ -99,7 +99,7 @@ toolkit skill install --force   # 把各目标下的同名旧副本重建为软�
 
 `--force` 只解除「同名非本包产物」的跳过判定，按默认形态重建未登记目录；本包以 `--copy` 装出且已登记的副本不受影响。
 
-⚠️ 迁移后别再用上游更新：`pnpm dlx skills update -g`（npm 用户 `npx skills update -g`）会写回实体副本，冲突复发；`skills-lock.json` 已无维护方，可删除。
+⚠️ 迁移后别再用上游更新：`pnpm dlx skills update -g`（npm 用户 `npx skills update -g`）会写回实体副本，冲突复发；`skills-lock.json` 已经没有维护者，可以删除。
 
 ## 卸载工具时 skills 怎么办？
 

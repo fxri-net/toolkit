@@ -20,9 +20,9 @@ AI 参与开发后，方案与决策散落在对话记录里，会话一关什�
 发版 CHANGELOG 还要人肉维护多语言。本工具把这条链路沉淀为**仓库内可检索、可校验、可归档的文件**——人离开会话，记忆留在仓库里。
 AI 负责执行、校验与归档，人负责确认方案、选择与验收；工具与技能按同一套规范协作。
 
-三层能力覆盖全链路：**协作过程可校验**（任务、规范载体、整体状态）、**能力可分发**（技能包、全局规则、作用域、使用统计）、
-**交付可治理**（多语言 CHANGELOG、文档站校验、隐私脱敏、升级迁移）。落到命令域：协作侧 `task` / `convention` / `status`，
-分发侧 `skill` / `rule` / `scope` / `usage` / `concept`，交付侧 `release` / `docs`，隐私脱敏与版本迁移贯穿其中。
+三层能力覆盖全链路：**协作过程可校验**，包括任务、规范载体与整体状态；**能力可分发**，包括技能包、全局规则、作用域与使用统计；
+**交付可治理**，包括多语言 CHANGELOG、文档站校验、隐私脱敏与升级迁移。对应到命令：协作侧是 `task` / `convention` / `status`，
+分发侧是 `skill` / `rule` / `scope` / `usage` / `concept`，交付侧是 `release` / `docs`，隐私脱敏与版本迁移贯穿其中。
 
 - **零依赖 AI 技能包（skills）**：方案落盘、会话收尾、发版 CHANGELOG 等工作流沉淀为 Agent Skills，不绑定任何 AI 工具；skills 可以独立工作，
   CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq/install.md#工具和-skills-都得装吗)）
@@ -60,7 +60,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 能力 | 适用场景 | 文档 |
 | --- | --- | --- |
 | 本机接入（setup） | 一条命令完成技能安装、全局规则配置与生效范围设置（交互向导，不初始化任务区） | [CLI 参考](./docs/cli/setup.md) |
-| 任务管理（task） | 方案落盘、总览过滤、校验归档、导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide/tasks.md#任务文件规范) |
+| 任务管理（task） | 把方案落盘、过滤总览、校验归档，并支持导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide/tasks.md#任务文件规范) |
 | 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions-规范沉淀地) |
 | 整体状态（status） | 一条命令汇总任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项；多仓工作区按改动自动选仓；`--check` 存在错误级问题时退出 1，可作自查门禁 | [CLI 参考](./docs/cli/status.md) |
 | 工作区（workspace） | 按会话单位查看项目清单、项目根与项目上下文；`init` 可按当前 agent 生成根路由壳，容器会话只读汇总，规范与写入按项目会话生效 | [CLI 参考](./docs/cli/workspace.md) |
@@ -74,7 +74,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 概念目录（concept） | 按场景查看可迁移的工程概念与采纳步骤，概念本体不绑定工具；本仓参考实现单独登记，JSON 输出供 AI 读取 | [CLI 参考](./docs/cli/concept.md) |
 | 隐私体检（privacy） | 扫描并归一仓库内的本机绝对路径，按档位告警或阻断 | [CLI 参考](./docs/cli/privacy.md) · [配置参考](./docs/config/redact.md) |
 | 配置体检（config） | 三层（全局 / 项目 / 本地）定制脱敏、告警、导入列映射、语言表；`toolkit config status` 只读查看生效情况与来源 | [CLI 参考](./docs/cli/config.md) · [配置参考](./docs/config.md) |
-| 升级迁移（upgrade） | 旧工程与本机契约数据一键迁移：三层配置、工程脚本、技能旧名、规范载体与状态 / 事件版本；支持预演、复检、备份恢复 | [升级迁移](./docs/cli/upgrade.md) |
+| 升级迁移（upgrade） | 旧工程与本机契约数据一键迁移，涵盖三层配置、工程脚本、技能旧名、规范载体，以及状态与事件的版本；支持预演、复检与备份恢复 | [升级迁移](./docs/cli/upgrade.md) |
 | 回收站（trash） | 用户可见删除先入项目内回收站，可列出、恢复、按策略清理与统计 | [CLI 参考](./docs/cli/trash.md) |
 | Node API | 把上述能力嵌进脚本或平台 | [API 参考](./docs/api.md) |
 
@@ -127,8 +127,8 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
   旧段名 `skillsInstall` / `projectSkills` 仍可读，`toolkit task init` 会自动重写
 - **外部来源**：`--source <name|path>` 临时纳入（已登记来源名、目录或 Git 地址；副本、只写本次），
   加 `--save [name]` 登记为永久来源（默认软链）；`toolkit skill source` 查看 / 注销来源
-- **作用域**：`--scope project` 换项目面——真源落 `<仓库根>/.agents/skills/`、其余候选目录落项目面薄壳，
-  随 git 入库后队友 clone 靠 `toolkit task init` 写入的 `prepare` 钩子自动刷新已有产物（不新增技能）
+- **作用域**：`--scope project` 换到项目面——真源放在 `<仓库根>/.agents/skills/`，其余候选目录各放一份项目面薄壳；
+  随 git 入库后，队友 clone 时由 `toolkit task init` 写入的 `prepare` 钩子自动刷新已有产物（不新增技能）
 
 - [fxri-plan-task](./skills/fxri-plan-task/SKILL.md)：方案确认后落盘为任务文件（任务分解与纯展示计划表、一次建完全部任务档、check、归档 + 任务级规范沉淀为强制终点）
 - [fxri-release-changelog](./skills/fxri-release-changelog/SKILL.md)：发版时创建变更集、格式化多语言 CHANGELOG
@@ -136,7 +136,7 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
 - [fxri-plan-review](./skills/fxri-plan-review/SKILL.md)：复核已落档任务拆分，输出新增疏漏与建议，按后续是否落档标记
 - [fxri-base-encoding](./skills/fxri-base-encoding/SKILL.md)：文本字节形态基线（文件、管道、命令行、API 请求体，含临时脚本与一次性命令），
   非 ASCII 文本丢失 / 乱码与首行报错的定位与修复
-- [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、导航短别名、顶栏与 404、代码块注释对齐）
+- [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、文案可读性、导航短别名、顶栏与 404、代码块注释对齐）
 - [fxri-writing-skill](./skills/fxri-writing-skill/SKILL.md)：技能编写规范（统一骨架、references 拆分、安全边界，机械校验交给 lint 与 bump）
 - [fxri-test-tty](./skills/fxri-test-tty/SKILL.md)：交互路径真终端测试（PTY 驱动按键序列，断言退出码、落盘产物与沙箱隔离）
 - [fxri-base-adoption](./skills/fxri-base-adoption/SKILL.md)：概念目录与能力采纳（读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入）

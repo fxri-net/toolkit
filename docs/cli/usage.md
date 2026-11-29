@@ -23,7 +23,7 @@ toolkit usage config capture --trigger
 toolkit usage data doctor
 ```
 
-`usage enable` / `usage disable` 已由 `toolkit config set usage.enabled true|false` 取代，不保留两套生命周期入口；
+`usage enable` / `usage disable` 已由 `toolkit config set usage.enabled true|false` 取代，不再保留两套启停入口；
 旧写法仍可用，命中时由 CLI 提示迁移到 `config set`。其余旧子命令同理：`usage info` → `usage show`、
 `usage stats` → `usage show stats`、`usage doctor` → `usage data doctor`，命中时给出弃用提示。
 
@@ -116,7 +116,7 @@ toolkit usage data doctor
   `usage setup hooks status` 以本地时间显示各 Agent 最近触发记录，`--all` 可一并列出本机未安装的 Agent（查残留配置）。
 - `record` 只统计 toolkit 管理的技能（包内一方与 toolkit 登记来源），且必须命中 `usage` 配置（总开关、来源、技能范围）；未托管技能与未命中配置的技能静默忽略。
    规则路径不产生触发词与参数，这两类字段由后台反查会话记录补齐。
-- **异步消费**：`record` 只入队，随后由派生 worker 或下一次 `usage` 命令消费；
+- **异步消费**：`record` 只入队，随后由派生的后台 worker 或下一次 `usage` 命令处理；
   `usage show stats` 可能有数秒到一条命令的延迟，`usage show` 的「队列」行显示积压条数。反查失败只丢明细字段，技能名与次数照常落盘。
 - **明细缺失的三个原因**：该 Agent 会话记录不可读（Trae 不落可读文件）、会话格式尚未适配（dsh 为 v4 事件流）、或记录已过期 / 被清理。
    补救见 [Agent 接入 · 拿不到明细时的补救](../usage/agent-integration#拿不到明细时的补救)：`usage log` 手工补录、改用 Hook 通道。

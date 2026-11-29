@@ -3,7 +3,7 @@ name: fxri-writing-docs
 description: 文档写作与文档站规范：只要是写给人看的文档——README、docs/ 下手写页、站点导航与页面——都归这里。只要本次交付落在文档域就加载：新建或改写文档页；调整分类、导航、标题、索引或站内链接；写命令示例与代码块；新建或改版文档站。用户没点名文档规范也算；进入后按首屏分诊取用，没有对应条款直接退出，不必读完。唯一不覆盖：配图与视觉设计、部署流水线；docs/ 下的计划、规格与笔记按任务记录处理。
 license: MIT
 metadata:
-  version: "0.2.30"
+  version: "0.2.31"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.2.30（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.2.31（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -30,7 +30,7 @@ metadata:
 
 | 你在做什么 | 读哪节 / 哪篇 |
 | --- | --- |
-| 首页、快速开始、操作手册的正文 | 本文件「页面写作」+ `references/page-copy.md` |
+| 首页、快速开始、操作手册的正文 | 本文件「页面写作」+ `references/page-copy.md`（含「中文可读性」） |
 | 页面标题、索引、行内引用 | `references/page-copy.md` |
 | 分类、顶栏、侧栏、404、导航锚点 | `references/site-structure.md` |
 | 调整站宽窄切换、顶栏开关与框架宽度 | `references/layout-width.md` |
@@ -56,6 +56,8 @@ metadata:
 4. **术语统一**：同一对象全站一个叫法，译名固定一组；不混用同义词与英文缩写。
 5. **参考与叙事分离**：参数表、码表、边界条件下沉参考页；叙事页只留为什么与怎么做。
 6. **篇幅**：单页超过 300 行或同时承载两类读者即拆；`changelog.md` 等生成镜像不拆。
+7. **像人说话**：修饰词放到动词前，并列项带出动作，压缩词首次出现写全；一句分号不超过 2 个。
+   细则与反例见 `references/page-copy.md` 的「中文可读性」。
 
 标题与引用、索引口径见 `references/page-copy.md`。
 
@@ -100,3 +102,5 @@ metadata:
 - 标题写成「标识（显示名）」，索引与正文引用又各用一套写法。
 - 导航锚点指向不存在的小节，标题改名后静默失效。
 - 参数表与叙事混在同一页，读者要滚很久才找到当前要做的一步。
+- 把修饰词堆在名词后面（如「待完成看板默认」「任务区默认 `.tasks/`」），读者要回头断句才知道谁默认。
+- 首页 frontmatter 的摘要以反引号开头或含半角「: 」，构建时报 `bad indentation of a sequence entry`。

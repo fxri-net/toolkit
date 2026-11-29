@@ -54,7 +54,7 @@ title: 任务与流程
 ## 多人同一天归档，`pull` 时归档文件冲突了怎么办？
 
 归档文件按完成日期聚合成单一文件（`archive/{YYYYMM}/{YYYYMMDD}.md`），多人同天归档、各自先提交后拉取时 git 会在同一文件留下冲突标记。
-**不用手工逐块合并**：跑 `toolkit task normalize --fix`，按并集去重 + 完成时间降序确定性收敛（丢弃 diff3 base 段与全部标记行），`task check` 也会先把这类文件报出来。
+**不用手工逐块合并**：跑 `toolkit task normalize --fix`，按并集去重、按完成时间降序排列（丢弃 diff3 base 段与冲突标记行），`task check` 也会先报出这类文件。
 若由 AI 代为推送与拉取，让其冲突后直接执行该命令即可。机制见[完整攻略 · 归档规则要点](../guide/tasks#归档规则要点)。
 
 ## 项目里已有历史的 `.tasks/conventions.md`，怎么升级到新形态？
