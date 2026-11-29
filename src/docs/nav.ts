@@ -176,6 +176,12 @@ function displayUnits(text: string): number {
   return units
 }
 
+// 站内目录页链接须以 / 结尾：VitePress 对非斜杠链接补 .html，目录页产物会不可达
+export function isDirectoryLinkWithoutSlash(href: string, resolvedPage: string): boolean {
+  const rawTarget = href.split("#")[0] ?? ""
+  return resolvedPage.endsWith("/index.md") && !rawTarget.endsWith("/")
+}
+
 // 报告路径：优先仓库根相对形态，越出当前目录时退回绝对路径（统一正斜杠）
 function displayPath(abs: string): string {
   const rel = relative(process.cwd(), abs).split("\\").join("/")

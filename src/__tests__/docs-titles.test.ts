@@ -151,7 +151,7 @@ describe("docs titles：首页特性卡片", () => {
     expect(result.ok).toBe(false)
   })
 
-  it("features 的空行与注释跳过，绝对路径与目录 index 均可解析", () => {
+  it("features 的空行与注释跳过，绝对路径与目录 index（尾斜杠）均可解析", () => {
     write("target.md", page("目标页", "目标页"))
     write("dir/index.md", page("目录页", "目录页"))
     write("index.md", [
@@ -162,12 +162,25 @@ describe("docs titles：首页特性卡片", () => {
       "  # 注释行",
       "",
       ...feature("/target", "查看目标"),
-      ...feature("./dir", "查看目录"),
+      ...feature("./dir/", "查看目录"),
       "---",
       "",
       "# 首页",
       "",
     ].join("\n"))
+    expect(checkDocsTitles(docs).problems).toEqual([])
+  })
+
+  it("目录页链接缺尾斜杠时报 home/feature-link（VitePress 会补 .html）", () => {
+    write("dir/index.md", page("目录页", "目录页"))
+    write("index.md", home(feature("./dir", "查看目录")))
+    const result = checkDocsTitles(docs)
+    expect(ids(result)).toContain("home/feature-link")
+    expect(result.problems.find((problem) => problem.id === "home/feature-link")?.message).toContain("须以 / 结尾")
+  })
+
+  it("外链跳过站内页面解析", () => {
+    write("index.md", home(feature("https://example.com/doc", "外部文档")))
     expect(checkDocsTitles(docs).problems).toEqual([])
   })
 
@@ -196,5 +209,36 @@ describe("docs titles：首页特性卡片", () => {
     expect(result.ok).toBe(true)
     expect(result.problems.every((problem) => problem.id === "home/feature-link" && problem.level === "warn")).toBe(true)
     expect(result.problems).toHaveLength(2)
+  })
+})
+
+// 首页 hero 按钮：actions 的每项是否带 link，站内链接是否指向存在的页面
+describe("docs titles：首页 hero 按钮", () => {
+  function action(link: string | null): string[] {
+    return ["    - theme: brand", "      text: 查看", ...(link === null ? [] : [`      link: ${link}`])]
+  }
+
+  function homeHero(...items: string[][]): string {
+    return ["---", "layout: home", "title: 首页", "hero:", "  name: 首页", "  actions:", ...items.flat(), "---", "", "# 首页", ""].join("\n")
+  }
+
+  it("按钮 link 指向存在的页面时通过", () => {
+    write("target.md", page("目标页", "目标页"))
+    write("dir/index.md", page("目录页", "目录页"))
+    write("index.md", homeHero(action("./target"), action("./dir/")))
+    expect(checkDocsTitles(docs).problems).toEqual([])
+  })
+
+  it("缺 link、目录页缺尾斜杠、目标页不存在分别报 home/hero-link", () => {
+    write("dir/index.md", page("目录页", "目录页"))
+    write("index.md", homeHero(action(null), action("./dir"), action("./missing")))
+    const result = checkDocsTitles(docs)
+    expect(ids(result)).toEqual(["home/hero-link", "home/hero-link", "home/hero-link"])
+    expect(result.problems[1]?.message).toContain("须以 / 结尾")
+  })
+
+  it("外链跳过站内页面解析", () => {
+    write("index.md", homeHero(action("https://example.com/doc")))
+    expect(checkDocsTitles(docs).problems).toEqual([])
   })
 })

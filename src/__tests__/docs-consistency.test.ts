@@ -7,6 +7,7 @@ import { listBuiltinRuleNames } from "../privacy/redact"
 import { DESCRIPTION } from "../about"
 import { buildDocPages } from "../changelog/doc"
 import { composeRules, loadRuleset } from "../rules"
+import { isDirectoryLinkWithoutSlash } from "../docs/nav"
 
 // 提取文档「内置规则：」起的规则名清单（名称以反引号包裹，括号内为补充说明）
 // 清单可写成导语行 + 紧随的列表项，读到首个空行即止；单行清单同样适用
@@ -141,13 +142,19 @@ describe("文档一致性：站内链接目标与锚点可解析", () => {
       ...collectMarkdown("skills", []),
     ]
     const anchorsOf = new Map<string, Set<string>>()
+    const h1Of = new Map<string, string>()
     const htmlOf = new Map<string, string>()
     for (const file of files) {
       const html = md.render(readFileSync(join(process.cwd(), file), "utf8"))
       htmlOf.set(file, html)
       anchorsOf.set(file, new Set([...html.matchAll(/<h[1-6][^>]*\sid="([^"]*)"/g)].map((m) => m[1] as string)))
+      const h1 = /<h1[^>]*\sid="([^"]*)"/.exec(html)?.[1]
+      if (h1) h1Of.set(file, h1)
     }
     const problems: string[] = []
+    // 相对链接按所在文件目录解析（README 写 ./docs/x.md、docs 内写 ./x.md、skills 子目录同理）；
+    // 以 / 开头的站内绝对链接按站点根解析——本站 srcDir 即 docs/，故落到 docs/ 下
+    const toRepoPath = (fromFile: string, p: string) => normalize(p.startsWith("/") ? join("docs", p.slice(1)) : join(dirname(fromFile), p)).replace(/\\/g, "/")
     for (const file of files) {
       for (const matched of (htmlOf.get(file) as string).matchAll(/href="([^"]*)"/g)) {
         // markdown-it 会把链接里的非 ASCII 百分号编码，先还原再比对
@@ -163,10 +170,8 @@ describe("文档一致性：站内链接目标与锚点可解析", () => {
         // 渲染器把站内链接统一改写为 .html（原 .md 与无扩展名资源皆然），去掉查询串后剥离 .html 还原原写法
         const target = (rawTarget as string).split("?")[0] as string
         const cleanTarget = target.replace(/\.html$/i, "")
-        // 纯锚点链接的目标页即当前页；相对链接按所在文件目录解析（README 写 ./docs/x.md、docs 内写 ./x.md、
-        // skills 子目录同理）；以 / 开头的站内绝对链接按站点根解析——本站 srcDir 即 docs/，故落到 docs/ 下
-        const toRepoPath = (p: string) => normalize(p.startsWith("/") ? join("docs", p.slice(1)) : join(dirname(file), p)).replace(/\\/g, "/")
-        const page = cleanTarget === "" ? file : toRepoPath(cleanTarget)
+        // 纯锚点链接的目标页即当前页
+        const page = cleanTarget === "" ? file : toRepoPath(file, cleanTarget)
         const resolved = resolvePage(page, anchorsOf)
         if (!resolved) {
           // 非 md 资源（LICENSE / 图片等）随磁盘存在性放行；真正断链（路径打错或页面被删）即失败
@@ -197,6 +202,35 @@ describe("文档一致性：站内链接目标与锚点可解析", () => {
         }
       }
     }
+    // H1 自锚点只检查源码里的显式链接：渲染器会为每个标题生成 header-anchor，
+    // 那是标题自身的一部分，不是作者写的链接
+    for (const file of files) {
+      let fence = false
+      for (const line of readFileSync(join(process.cwd(), file), "utf8").replace(/\r\n/g, "\n").split("\n")) {
+        if (/^\s*(```|~~~)/.test(line)) {
+          fence = !fence
+          continue
+        }
+        if (fence) continue
+        for (const matched of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+          const raw = matched[1] as string
+          if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) continue
+          const [rawTarget, anchor] = raw.split("#")
+          if (!rawTarget || !anchor) continue
+          const resolved = resolvePage(toRepoPath(file, rawTarget), anchorsOf)
+          if (!resolved) continue
+          let decoded = anchor
+          try {
+            decoded = decodeURIComponent(anchor)
+          } catch {
+            continue
+          }
+          if (decoded === h1Of.get(resolved)) {
+            problems.push(`${file}：链接「${raw}」的锚点等于目标页 H1，改为页面链接`)
+          }
+        }
+      }
+    }
     expect(problems).toEqual([])
   })
 })
@@ -224,6 +258,11 @@ describe("文档一致性：站点导航与侧边栏链接目标存在", () => {
       const resolved = resolvePage(page, anchorsOf)
       if (!resolved) {
         problems.push(`docs/site-nav.json：导航链接「${href}」指向的页面 ${page} 不存在`)
+        continue
+      }
+      // VitePress 对非 / 结尾的站内链接补 .html，目录页必须显式以 / 结尾，否则产物不可达
+      if (isDirectoryLinkWithoutSlash(href, resolved)) {
+        problems.push(`docs/site-nav.json：导航链接「${href}」指向目录页，须以 / 结尾（VitePress 会补 .html）`)
         continue
       }
       // 导航允许指向页内小节锚点，但锚点须真实存在：写错或标题改名后未同步导航即静默失效

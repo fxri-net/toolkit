@@ -87,7 +87,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | [内部推广](./docs/adoption.md) | 组织内推广：一句话介绍、讲稿、试点方案与决策者问答 |
 | [操作手册](./docs/handbook.md) | 日常照着做：每个场景该说什么、做什么 |
 | [多目录与工作区](./docs/multi-project.md) | 子目录执行、多仓与多层目录：自动选仓与旧落点处置 |
-| [完整攻略](./docs/guide/) | 日常使用：工作流、Git 纳管、项目级激活、多语言 CHANGELOG |
+| [完整攻略](./docs/guide/index.md) | 日常使用：工作流、Git 纳管、项目级激活、多语言 CHANGELOG |
 | [概念清单](./docs/concepts.md) | 按场景浏览可迁移的工程概念与采纳档位 |
 | [CLI 参考](./docs/cli.md) | 查命令、参数、默认值、退出码 |
 | [配置参考](./docs/config.md) | 查配置文件字段（全局 / 项目 / 本地三层） |
@@ -98,7 +98,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | [技能使用情况规则](./docs/rules/usage.md) | 启用本机使用统计后，约束 AI 不重复补记、不外传数据 |
 | [技能使用情况概览](./docs/usage/index.md) | 启用后可查技能调用次数、触发词与采集边界 |
 | [v1 → v2 升级](./docs/upgrade-v2.md) | 从 1.x 迁移：一键迁移与手工兜底 |
-| [常见问题](./docs/faq/) | 遇到问题先来这里找 |
+| [常见问题](./docs/faq/index.md) | 遇到问题先来这里找 |
 | [更新日志](./docs/changelog.md) | 查各版本变更内容 |
 | [完整文档站](https://fxri-net.github.io/toolkit/) | 在线阅读体验 |
 
@@ -139,7 +139,7 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
 - [fxri-test-tty](./skills/fxri-test-tty/SKILL.md)：交互路径真终端测试（PTY 驱动按键序列，断言退出码、落盘产物与沙箱隔离）
 - [fxri-base-adoption](./skills/fxri-base-adoption/SKILL.md)：概念目录与能力采纳（读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入）
 
-skills 与工具的关系、只在公司项目激活等说明见 [常见问题](./docs/faq/) 与 [完整攻略](./docs/guide/skills.md#ai-技能包-skills)。
+skills 与工具的关系、只在公司项目激活等说明见 [常见问题](./docs/faq/index.md) 与 [完整攻略](./docs/guide/skills.md#ai-技能包-skills)。
 
 ## 📦 安装
 

@@ -66,7 +66,8 @@ export default defineConfig({
 | `title/h1-missing` | error | 声明了 `title` 但缺少一级标题；`layout: home` 豁免 |
 | `title/index-label` | error | 目录表链接文案 ≠ 目标页标题 |
 | `title/index-target` | error | 目录表链接指向的文件不存在 |
-| `home/feature-link` | error | 首页 `features` 的卡片缺少 `link` 或 `linkText`，或 `link` 找不到目标页（锚点不校验） |
+| `home/feature-link` | error | 首页 `features` 的卡片缺少 `link` 或 `linkText`，或 `link` 找不到目标页（目录页须以 `/` 结尾；锚点不校验） |
+| `home/hero-link` | error | 首页 `hero.actions` 的按钮缺少 `link`，或 `link` 找不到目标页（目录页须以 `/` 结尾；外链跳过） |
 
 每条问题的 `message` 自带修复动作：写明要改的文件 / 行与目标形态，可用 CLI 的直接附 `toolkit config set` 或重跑命令。
 
@@ -160,6 +161,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs dist check` | 1.1.0 | sitemap 可降级；产物目录与搜索实现可配 | 1.16.12 |
 | `docs titles check` | 1.0.0 | 初版规则：页面 title/H1 与目录表文案 | 2.0.10 |
 | `docs titles check` | 1.0.1 | 首页特性卡片须带 `link` / `linkText`，且 `link` 指向存在的页面 | 2.0.13 |
+| `docs titles check` | 1.0.2 | 目录页链接须以 `/` 结尾；新增首页 hero 按钮链接校验 `home/hero-link` | 2.0.13 |
 
 ## 相关页面
 

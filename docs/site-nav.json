@@ -9,7 +9,7 @@
         { "text": "内部推广", "link": "/adoption" },
         { "text": "操作手册", "link": "/handbook" },
         { "text": "项目级激活", "link": "/guide/skills#项目级激活模板" },
-        { "text": "完整攻略", "link": "/guide" }
+        { "text": "完整攻略", "link": "/guide/" }
       ]
     },
     {
@@ -36,7 +36,7 @@
     {
       "text": "帮助",
       "items": [
-        { "text": "常见问题", "link": "/faq" },
+        { "text": "常见问题", "link": "/faq/" },
         { "text": "更新日志", "link": "/changelog" }
       ]
     }
@@ -61,7 +61,7 @@
         { "text": "项目级激活", "link": "/guide/skills#项目级激活模板" },
         {
           "text": "完整攻略",
-          "link": "/guide",
+          "link": "/guide/",
           "collapsed": false,
           "items": [
             { "text": "任务与方案", "link": "/guide/tasks" },
@@ -170,7 +170,7 @@
       "items": [
         {
           "text": "常见问题",
-          "link": "/faq",
+          "link": "/faq/",
           "collapsed": false,
           "items": [
             { "text": "安装与环境", "link": "/faq/install" },

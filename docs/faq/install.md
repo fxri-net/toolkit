@@ -12,9 +12,10 @@ title: 安装与环境
 
 ## 全局装还是每个项目里装？
 
-**官方只推荐全局安装**：`pnpm add -g @fxri/toolkit` 后跑一次 `toolkit setup`，所有项目共用；升级同一条命令，软链技能随包更新（见「升级后要注意什么」）。
+**官方只推荐全局安装**：`pnpm add -g @fxri/toolkit` 后跑一次 `toolkit setup`，所有项目共用；升级同一条命令，软链技能随包更新
+（见[发版与升级 · 升级后要注意什么](./release#升级后要注意什么)）。
 团队一致性靠纪律：约定锁定全局版本 `pnpm add -g @fxri/toolkit@X.Y.Z`，下个稳定版全员统一升级。
-项目内安装（devDependency）仅作特殊环境兜底、官方不推荐；只想在公司项目生效见下文「只在公司项目激活」。
+项目内安装（devDependency）仅作特殊环境兜底、官方不推荐；只想在公司项目生效见[技能与规则 · 项目级激活](./skills)。
 
 ## 我只想当技能包管理器，不想装自带技能？
 
@@ -32,7 +33,7 @@ title: 安装与环境
 现场用 `toolkit skill status --scope project` 查，清理用 `toolkit skill uninstall --scope project --all`（只摘本包登记的产物）。
 
 ⚠️ 发布型包要把这些产物加入 `files` 白名单或 `.npmignore`，否则 `npm` 无 `.npmignore` 时可能被打进包。
-`toolkit task init` 会提示但不代改，完整说明见[完整攻略 · Git 纳管范围](../guide/git#git-纳管范围)。
+`toolkit task init` 会提示但不代改，完整说明见[完整攻略 · Git 纳管范围](../guide/git)。
 
 ## 用 nvm 切了 Node 版本，全局装的 toolkit 不见了？
 

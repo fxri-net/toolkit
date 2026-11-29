@@ -8,7 +8,7 @@ title: 常见问题
 
 ## 解决什么问题
 
-快速开始讲最短路径、完整攻略讲全流程，但真实使用中的疑问是碎片化的。本篇按「问题 → 答案」直给；同一事实只在真源页维护一次，细节指回真源。没找到答案可去提问：
+快速开始讲最短路径、完整攻略讲全流程，但真实使用中的疑问是碎片化的。本组页面按「问题 → 答案」直给；同一事实只在真源页维护一次，细节指回真源。没找到答案可去提问：
 
 - [GitHub Issues](https://github.com/fxri-net/toolkit/issues)
 - [Gitee Issues](https://gitee.com/fxri/toolkit/issues)

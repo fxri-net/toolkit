@@ -777,7 +777,7 @@ describe("目标树补全与横切参数", () => {
     expect(r.code).toBe(0)
     const parsed = JSON.parse(r.log.join("\n")) as { command?: string; data?: { ruleVersion?: string; problems?: unknown[] } }
     expect(parsed.command).toBe("docs titles check")
-    expect(parsed.data?.ruleVersion).toBe("1.0.1")
+    expect(parsed.data?.ruleVersion).toBe("1.0.2")
     expect(parsed.data?.problems).toEqual([])
   })
 

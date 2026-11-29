@@ -2,5 +2,5 @@
 export const INIT_LINKS = {
   site: "https://fxri-net.github.io/toolkit/",
   gettingStarted: "https://fxri-net.github.io/toolkit/getting-started",
-  guide: "https://fxri-net.github.io/toolkit/guide",
+  guide: "https://fxri-net.github.io/toolkit/guide/",
 }

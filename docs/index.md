@@ -29,13 +29,13 @@ hero:
       link: ./overview
     - theme: alt
       text: 完整攻略
-      link: ./guide
+      link: ./guide/
 
 features:
   - icon: ✅
     title: 协作 · 方案落盘即约束
     details: AI 把确认过的方案落成任务档，含背景、步骤、影响范围与验证；校验、归档与沉淀自动完成。
-    link: ./guide
+    link: ./guide/
     linkText: 查看工作流
   - icon: 📐
     title: 协作 · 规范载体可校验

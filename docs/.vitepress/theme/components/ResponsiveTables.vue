@@ -9,7 +9,9 @@ const CARD_COLUMN_LIMIT = 6
 
 const route = useRoute()
 let observer: MutationObserver | undefined
+let resizeObserver: ResizeObserver | undefined
 const scrollWrappers = new Set<HTMLElement>()
+const wideShells = new Set<HTMLElement>()
 
 // 只在确实溢出时显示滑动提示，避免窄表出现误导文案
 function updateScrollHint(wrapper: HTMLElement): void {
@@ -18,13 +20,34 @@ function updateScrollHint(wrapper: HTMLElement): void {
   wrapper.classList.toggle("fx-scrollable", body.scrollWidth > body.clientWidth + 1)
 }
 
-function updateScrollHints(): void {
+// 宽表外壳仅在桌面且实际溢出时可聚焦：移动端记录卡与宽屏无溢出都不应产生假焦点
+function updateWideShell(wrapper: HTMLElement): void {
+  const focusable = window.matchMedia("(min-width: 769px)").matches && wrapper.scrollWidth > wrapper.clientWidth + 1
+  if (focusable) {
+    wrapper.tabIndex = 0
+    wrapper.setAttribute("role", "region")
+    wrapper.setAttribute("aria-label", "表格，可横向滚动查看")
+    return
+  }
+  wrapper.removeAttribute("tabindex")
+  wrapper.removeAttribute("role")
+  wrapper.removeAttribute("aria-label")
+}
+
+function updateScrollStates(): void {
   for (const wrapper of [...scrollWrappers]) {
     if (!wrapper.isConnected) {
       scrollWrappers.delete(wrapper)
       continue
     }
     updateScrollHint(wrapper)
+  }
+  for (const wrapper of [...wideShells]) {
+    if (!wrapper.isConnected) {
+      wideShells.delete(wrapper)
+      continue
+    }
+    updateWideShell(wrapper)
   }
 }
 
@@ -35,9 +58,8 @@ function wrapTable(table: HTMLTableElement, wide = false): void {
   const shell = document.createElement("div")
   shell.className = wide ? "fx-table fx-table-wide" : "fx-table"
   if (wide) {
-    shell.tabIndex = 0
-    shell.setAttribute("role", "region")
-    shell.setAttribute("aria-label", "表格，可横向滚动查看")
+    wideShells.add(shell)
+    resizeObserver?.observe(shell)
   }
   parent.insertBefore(shell, table)
   shell.appendChild(table)
@@ -105,15 +127,20 @@ function annotate(): void {
 async function refresh(): Promise<void> {
   await nextTick()
   annotate()
-  updateScrollHints()
+  updateScrollStates()
 }
 
 onMounted(() => {
+  resizeObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.target instanceof HTMLElement) updateWideShell(entry.target)
+    }
+  })
   refresh()
   // 内容页内动态插入的表格（如复制按钮、展开块）也要覆盖
   observer = new MutationObserver(() => annotate())
   observer.observe(document.body, { childList: true, subtree: true })
-  window.addEventListener("resize", updateScrollHints)
+  window.addEventListener("resize", updateScrollStates)
 })
 
 watch(
@@ -125,7 +152,8 @@ watch(
 
 onBeforeUnmount(() => {
   observer?.disconnect()
-  window.removeEventListener("resize", updateScrollHints)
+  resizeObserver?.disconnect()
+  window.removeEventListener("resize", updateScrollStates)
 })
 </script>
 

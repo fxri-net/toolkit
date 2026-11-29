@@ -8,7 +8,7 @@ import { DEFAULT_DOCS_TITLES, effectiveLevel, type DocsTitlesConfig, type RuleSe
 import type { DocsProblem } from "./types"
 
 // 规则版本：规则或识别口径变更时递增（与包版本无关）
-export const TITLES_RULES_VERSION = "1.0.1"
+export const TITLES_RULES_VERSION = "1.0.2"
 
 // 校验结果：pageCount / tableCount 供人类输出汇总
 export interface TitlesCheckResult {
@@ -209,11 +209,25 @@ function homeFeatureItems(fm: string): HomeFeatureItem[] | null {
   return items
 }
 
-// 站内页面解析：相对 docs 根定位（index.md 即 docs 根），支持 ./ 与 / 前缀
+// 外链判据：带协议或协议相对的链接不参与站内页面解析
+function isExternalLink(href: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")
+}
+
+// 站内页面解析：与 VitePress 归一保持一致——目录页须以 / 结尾，其余按页面文件补 .md
 function resolveHomeTarget(docsDir: string, href: string): string | null {
   const clean = href.split("#")[0] as string
   const base = clean.startsWith("/") ? join(docsDir, clean.replace(/^\/+/, "")) : resolve(docsDir, clean)
-  return [base, `${base}.md`, join(base, "index.md")].find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null
+  if (clean === "") {
+    const index = join(docsDir, "index.md")
+    return existsSync(index) && statSync(index).isFile() ? index : null
+  }
+  if (clean.endsWith("/")) {
+    const index = join(base, "index.md")
+    return existsSync(index) && statSync(index).isFile() ? index : null
+  }
+  const page = `${base}.md`
+  return existsSync(page) && statSync(page).isFile() ? page : null
 }
 
 // 首页特性卡片校验：缺链接、缺文案、目标页不存在均报错；无 features 段或空数组视为通过
@@ -235,8 +249,57 @@ function checkHomeFeatures(docsDir: string, file: string, text: string, rules: R
   items.forEach((item, index) => {
     const label = `features 第 ${index + 1} 项`
     if (!item.link) add(`${label}缺少 link（为该卡片补 link 指向站内页面）`)
-    else if (!resolveHomeTarget(docsDir, item.link)) add(`${label}的 link「${item.link}」找不到目标页（改为 docs 下真实页面）`)
+    else if (!isExternalLink(item.link) && !resolveHomeTarget(docsDir, item.link)) add(`${label}的 link「${item.link}」找不到目标页（目录页链接须以 / 结尾，其余指向 docs 下真实页面）`)
     if (!item.linkText) add(`${label}缺少 linkText（补一句链接文案，如「查看文档」）`)
+  })
+}
+
+// 首页 hero 按钮：actions 数组的每项须有 link，站内 link 须指向存在的页面
+interface HomeHeroItem {
+  link?: string
+  text?: string
+}
+
+// 解析块状 hero.actions：返回 null 表示没有 actions 段
+function homeHeroItems(fm: string): HomeHeroItem[] | null {
+  const lines = fm.split("\n")
+  const hero = lines.findIndex((line) => /^hero:/.test(line))
+  if (hero < 0) return null
+  const actions = lines.findIndex((line, index) => index > hero && /^\s+actions:/.test(line))
+  if (actions < 0) return null
+  const items: HomeHeroItem[] = []
+  let current: HomeHeroItem | null = null
+  for (const line of lines.slice(actions + 1)) {
+    if (line.trim() === "") continue
+    if (/^\S/.test(line)) break
+    if (/^\s*-\s+/.test(line)) {
+      current = {}
+      items.push(current)
+      continue
+    }
+    if (!current) continue
+    const link = /^\s+link:\s*(.+?)\s*$/.exec(line)
+    if (link) current.link = (link[1] ?? "").replace(/^["']|["']$/g, "")
+    const text = /^\s+text:\s*(.+?)\s*$/.exec(line)
+    if (text) current.text = (text[1] ?? "").replace(/^["']|["']$/g, "")
+  }
+  return items
+}
+
+// 首页 hero 校验：缺 link、目录页缺尾斜杠、目标页不存在均报 home/hero-link
+function checkHomeHero(docsDir: string, file: string, text: string, rules: Record<string, RuleSetting>, problems: DocsProblem[]): void {
+  const fm = frontmatter(text)
+  const items = homeHeroItems(fm)
+  if (!items) return
+  const display = displayPath(file)
+  const add = (message: string): void => {
+    const level = effectiveLevel(rules, "home/hero-link", "error")
+    if (level) problems.push({ id: "home/hero-link", level, file: display, message })
+  }
+  items.forEach((item, index) => {
+    const label = `hero actions 第 ${index + 1} 项`
+    if (!item.link) add(`${label}缺少 link（为该按钮补 link 指向站内页面）`)
+    else if (!isExternalLink(item.link) && !resolveHomeTarget(docsDir, item.link)) add(`${label}的 link「${item.link}」找不到目标页（目录页链接须以 / 结尾，其余指向 docs 下真实页面）`)
   })
 }
 
@@ -273,7 +336,11 @@ export function checkDocsTitles(docsDir: string, options: TitlesCheckOptions = {
   }
 
   const homeIndex = join(docsDir, "index.md")
-  if (existsSync(homeIndex)) checkHomeFeatures(docsDir, homeIndex, readTextFile(homeIndex).replace(/\r\n/g, "\n"), rules, problems)
+  if (existsSync(homeIndex)) {
+    const homeText = readTextFile(homeIndex).replace(/\r\n/g, "\n")
+    checkHomeFeatures(docsDir, homeIndex, homeText, rules, problems)
+    checkHomeHero(docsDir, homeIndex, homeText, rules, problems)
+  }
 
   return { ok: !problems.some((problem) => problem.level === "error"), pageCount: pages.length + extras.length, tableCount, problems }
 }

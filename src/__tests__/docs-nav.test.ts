@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { checkDocsNav, CONFIG_FILES } from "../docs/nav"
+import { checkDocsNav, CONFIG_FILES, isDirectoryLinkWithoutSlash } from "../docs/nav"
 import { tempDir } from "./helpers"
 
 // 临时文档目录：每个用例独立，避免互相污染
@@ -315,5 +315,15 @@ describe("checkDocsNav", () => {
   it("站点配置候选文件名清单无重复项", () => {
     expect(new Set(CONFIG_FILES).size).toBe(CONFIG_FILES.length)
     expect(CONFIG_FILES[0]).toBe("config.mts")
+  })
+})
+
+// 目录页链接尾斜杠：VitePress 对非斜杠链接补 .html，目录页产物会不可达
+describe("docs nav：目录页链接形态", () => {
+  it("目录页缺尾斜杠判为不合规，带斜杠与具体页面放行", () => {
+    expect(isDirectoryLinkWithoutSlash("/guide", "docs/guide/index.md")).toBe(true)
+    expect(isDirectoryLinkWithoutSlash("/guide/", "docs/guide/index.md")).toBe(false)
+    expect(isDirectoryLinkWithoutSlash("/guide/tasks", "docs/guide/tasks.md")).toBe(false)
+    expect(isDirectoryLinkWithoutSlash("/guide/#小节", "docs/guide/index.md")).toBe(false)
   })
 })
