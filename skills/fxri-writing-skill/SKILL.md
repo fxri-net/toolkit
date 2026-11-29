@@ -3,7 +3,7 @@ name: fxri-writing-skill
 description: 技能工程：新建或修改任何技能的入口、描述、触发词、结构、版本与 references 拆分，也负责技能文案评审与跨仓规范迁入。只要本次要新增技能、改 SKILL.md 或 references、调触发描述、递增版本、拆档，就加载；他包技能按其所在包的规则执行。进入后按写作流程取用，与技能无关则直接退出。唯一不覆盖：任务建档、发版与普通项目文档。
 license: MIT
 metadata:
-  version: "1.0.8"
+  version: "1.0.9"
   tier: optional
   previousNames: ["fxri-skill-authoring"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 技能编写规范
 
-> 本技能版本 1.0.8（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.0.9（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -56,7 +56,8 @@ metadata:
 
 反模式：把条款清单搬进描述、排除项多于准入项、只覆盖显式话术、在旧句后追加「另含…」「⚠️ 注意区分…」、自我削弱（如「被动语义触发为主」）。单条 ≤400 字，硬上限 1024。
 
-- 概念目录里的高频动作词（如整理历史、文档排序、多版本验证）必须同步进负责该域的技能 description；只写 `metadata.triggers` 不算，它不承担加载前路由。
+加载前路由只由 `description` 承担，`metadata.triggers` 是加载后的检索语料，不能替代路由。这条只约束新增技能与主动修改触发面；
+复核既有技能时不因外部词汇清单改写既有 description，同一份技能多次复核应得到同一结论。
 
 ## 正文怎么分层
 
