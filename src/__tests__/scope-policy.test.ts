@@ -331,17 +331,19 @@ describe("compilePolicies 校验与性能", () => {
       effect: index % 2 === 0 ? "deny" : "allow",
       skills: index % 7 === 0 ? { mode: "allowlist" as const, allow: ["fxri-*"] } : undefined,
     }))
+    resetPolicyStats()
     const set = compilePolicies(policies, ROOT)
     expect(set.policies).toHaveLength(200)
+    // 加载期确实完成编译与排序（计数器非零），下方判定期归零才不是空断言
+    expect(readPolicyStats().sorts).toBe(1)
+    expect(readPolicyStats().compiles).toBeGreaterThan(0)
     resetPolicyStats()
-    const started = Date.now()
     for (let index = 0; index < 10000; index += 1) {
       decidePolicy(
         set,
         context({ cwd: `${ROOT}/group${index % 10}/src`, skill: "fxri-plan-review", markers: new Set(["m"]) }),
       )
     }
-    expect(Date.now() - started).toBeLessThan(5000)
     expect(readPolicyStats()).toEqual({ compiles: 0, sorts: 0 })
   })
 })

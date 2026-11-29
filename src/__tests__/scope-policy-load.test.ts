@@ -226,16 +226,15 @@ describe("resolveScope 策略校验", () => {
       effect: index % 2 === 0 ? "deny" : "allow",
     }))
     writeGlobal({ policies })
-    const started = Date.now()
+    // 首次加载：每条策略的唯一路径规则各编译一次，整批排序一次
+    resetPolicyStats()
     const report = resolveScope(project)
     expect(report.policies).toHaveLength(200)
-    // 墙钟只兜挂死类退化；性能回归由下方缓存计数器判定。并行全量时 CPU 争用会把绝对耗时抬到 2~3 倍，阈值须留足余量
-    expect(Date.now() - started).toBeLessThan(60000)
-    // 同一现场重复判定命中进程内快照：不再编译正则、不再预计算与排序
+    expect(readPolicyStats()).toEqual({ compiles: 200, sorts: 1 })
+    // 同一现场重复判定命中进程内快照：不再编译正则、不再预计算与排序；只认计数器，不依赖墙钟
     resetPolicyStats()
-    const cachedStart = Date.now()
     for (let index = 0; index < 100; index += 1) resolveScope(project)
-    expect(Date.now() - cachedStart).toBeLessThan(60000)
+    expect(resolveScope(project).policies).toHaveLength(200)
     expect(readPolicyStats()).toEqual({ compiles: 0, sorts: 0 })
   })
 })
