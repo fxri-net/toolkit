@@ -1,4 +1,5 @@
 import { defineConfig, type DefaultTheme } from "vitepress"
+import type { Plugin } from "vite"
 import { DESCRIPTION } from "../../src/about"
 import siteNav from "../site-nav.json"
 import { fxriMarkdownTables } from "./theme/markdown-tables"
@@ -15,6 +16,39 @@ const githubRepo = "https://github.com/fxri-net/toolkit"
 // 不进仓库源码）
 const siteUrl = process.env.SITE_URL || "https://fxri-net.github.io" + base
 const repo = process.env.REPO_URL || githubRepo
+
+// 构建体积预算：常规 chunk 超过 500KB 仍告警；本地搜索索引单块按 900KB 预算单独放行
+const CHUNK_WARN_LIMIT = 500 * 1024
+const SEARCH_INDEX_BUDGET = 900 * 1024
+
+// 体积守卫：搜索索引由 VitePress 生成为单个懒加载块，无法按业务代码拆分；
+// 其他 chunk 仍按 500KB 告警，搜索索引超过预算直接失败，避免全局阈值掩盖回归。
+function chunkBudgetPlugin(): Plugin {
+  let isSsr = false
+  return {
+    name: "fxri-chunk-budget",
+    apply: "build",
+    configResolved(config) {
+      isSsr = Boolean(config.build.ssr)
+    },
+    generateBundle(_options, bundle) {
+      if (isSsr) return
+      for (const [fileName, output] of Object.entries(bundle)) {
+        if (output.type !== "chunk") continue
+        const size = Buffer.byteLength(output.code, "utf8")
+        if (fileName.includes("localSearchIndex")) {
+          if (size > SEARCH_INDEX_BUDGET) {
+            this.error(`本地搜索索引 ${fileName} 超过 ${SEARCH_INDEX_BUDGET / 1024}KB 预算：请排除超长页面或调整预算`)
+          }
+          continue
+        }
+        if (size > CHUNK_WARN_LIMIT) {
+          this.warn(`chunk ${fileName} 超过 ${CHUNK_WARN_LIMIT / 1024}KB（${Math.round(size / 1024)}KB）`)
+        }
+      }
+    },
+  }
+}
 
 export default defineConfig({
   lang: "zh-CN",
@@ -48,6 +82,13 @@ export default defineConfig({
     hostname: siteUrl,
     // 兼容 cleanUrls 与默认 .html 两种产物写法；url 可能是绝对地址、带前导斜杠或裸路径
     transformItems: (items) => items.filter((item) => !/(^|\/)404(\.html)?$/.test(item.url)),
+  },
+  // 本地搜索索引按预算单独放行；其他 chunk 由 chunkBudgetPlugin 按 500KB 告警
+  vite: {
+    plugins: [chunkBudgetPlugin()],
+    build: {
+      chunkSizeWarningLimit: SEARCH_INDEX_BUDGET / 1024,
+    },
   },
   themeConfig: {
     // 整站宽度默认值：取 width-init 的 DEFAULT_WIDTH（默认 wide），用户本地选择优先
