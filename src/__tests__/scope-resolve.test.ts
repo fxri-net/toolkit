@@ -296,7 +296,8 @@ describe("resolveProject", () => {
     mkdirSync(sub, { recursive: true })
     writeFileSync(join(project, ".toolkitrc.json"), "{}")
     const native = realpathSync.native(project)
-    expect(resolveProject(project).root).toBe(resolveProject(native).root)
+    // 解析结果按契约保留入参书写形态（短名 / 长名各自原样返回），同一目录以真实形态比对
+    expect(canonicalPath(resolveProject(project).root)).toBe(canonicalPath(resolveProject(native).root))
     expect(findProjectRoot(project)).toBe(findProjectRoot(native))
   })
 })
