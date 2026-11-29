@@ -1,6 +1,6 @@
 // 测试临时目录守卫（C-57）：测试代码不得直接接触系统临时目录，只能走 helpers.tempDir / tempPath；
 // 从入口保证前缀统一为 fxts-tk-，新测试无法再自起一套命名而躲过统一清理
-import { readdirSync, readFileSync } from "node:fs"
+import { readdirSync, readFileSync, realpathSync } from "node:fs"
 import { join, relative } from "node:path"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
@@ -155,6 +155,11 @@ describe("测试临时目录守卫", () => {
 
   it("非 fxts-tk- 前缀在入口处直接抛错", () => {
     expect(() => tempDir("my-suite-")).toThrow(/fxts-tk-/)
+  })
+
+  it("tempDir 返回磁盘真实形态，与 CLI canonical 路径同轴", () => {
+    const dir = tempDir("fxts-tk-realpath-")
+    expect(dir).toBe(realpathSync(dir))
   })
 
   it("hoisted 白名单文件允许 TEMP 拼沙箱，其他文件不允许", () => {

@@ -1,6 +1,6 @@
 // 测试夹具公共 helper（N5）：临时任务目录、active 任务文件、归档块文件生成，
 // 供各 spec 复用，避免每个测试文件重复实现 mkdtemp + 手拼 frontmatter/归档块
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs"
+import { mkdtempSync, realpathSync, writeFileSync, mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { trackTempDir } from "./temp-registry"
@@ -15,10 +15,11 @@ function assertTempPrefix(prefix: string): void {
   }
 }
 
-// 创建随机临时目录并返回路径；登记后由文件结束与进程退出兜底清理
+// 创建随机临时目录并返回真实路径；登记后由文件结束与进程退出兜底清理
+// 必须取 realpath：CLI 与生产逻辑按磁盘真实形态比较，原始 mkdtemp 路径在 Windows 8.3 短名 / macOS /private 下会与输出不一致
 export function tempDir(prefix = TEMP_PREFIX): string {
   assertTempPrefix(prefix)
-  return trackTempDir(mkdtempSync(join(tmpdir(), prefix)))
+  return trackTempDir(realpathSync(mkdtempSync(join(tmpdir(), prefix))))
 }
 
 // 生成一个不存在的唯一路径（不建目录）：供 vi.hoisted 沙箱与「路径不存在」用例使用
