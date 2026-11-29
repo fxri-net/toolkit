@@ -126,6 +126,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "docs nav", stage: "current" },
   { path: "docs nav check", stage: "current" },
   { path: "docs nav init", stage: "current" },
+  { path: "docs nav format", stage: "current" },
   { path: "docs dist", stage: "current" },
   { path: "docs dist check", stage: "current" },
   { path: "docs titles", stage: "current" },

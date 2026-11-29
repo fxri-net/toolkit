@@ -3,6 +3,9 @@
     "localPaths": "error"
   },
   "docs": {
+    "nav": {
+      "itemFormat": "compact"
+    },
     "titles": {
       "extraFiles": ["README.md"]
     }

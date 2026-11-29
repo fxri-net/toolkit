@@ -4,12 +4,16 @@ import { dirname, join, resolve } from "node:path"
 import type { Command } from "commander"
 import { checkDocsTheme, checkDocsWiring, writeDocsTheme, type ThemeWiringResult } from "../docs/theme"
 import { checkDocsDist, DIST_RULES_VERSION } from "../docs/dist"
-import { checkDocsNav, NAV_RULES_VERSION } from "../docs/nav"
+import { checkDocsNav, NAV_RULES_VERSION, siteNavFile } from "../docs/nav"
 import { checkDocsTitles, TITLES_RULES_VERSION } from "../docs/titles"
+import { formatSiteNavText, isCompactSiteNavText } from "../docs/nav-format"
 import { migrateSiteNav } from "../docs/migrate"
 import { overriddenRules, resolveDocsCheckConfig } from "../docs/config"
 import type { DocsProblem } from "../docs/types"
 import { assertJsonFormat, jsonEnvelope, type JsonIssue } from "../json-output"
+import { readTextFile } from "../read-text"
+import { writeFileAtomic } from "../write-atomic"
+import { confirmWrite } from "../cli-ui"
 import { printJson } from "./shared"
 import { line, style } from "../term-style"
 
@@ -166,7 +170,7 @@ export function registerDocsCommands(program: Command): void {
     console.log(line.hint(`规则覆盖（来自 .toolkitrc）：${ids.map((id) => `${id}=${rules[id]}`).join("、")}`))
   }
 
-  const navCmd = docsCmd.command("nav").description("文档站导航：按 site-nav.json 校验顶栏、侧栏、命名与页面体量")
+  const navCmd = docsCmd.command("nav").description("文档站导航：校验、初始化与紧凑排版规范化")
   navCmd.action(() => {
     navCmd.help()
   })
@@ -190,6 +194,63 @@ export function registerDocsCommands(program: Command): void {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
       }
+    })
+
+  navCmd
+    .command("format")
+    .description("规范化 docs/site-nav.json 排版：叶子对象一行，分组与数组多行")
+    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
+    .option("--dry-run", "只预览，不写入任何文件")
+    .option("--yes", "跳过确认")
+    .action(async (options: { dir?: string; dryRun?: boolean; yes?: boolean }) => {
+      // 项目自有格式化配置优先：显式 project 或探测到 Prettier 时让位，不强行改写
+      const config = resolveDocsCheckConfig()
+      if (config.nav.itemFormat === "project") {
+        console.log(
+          line.hint("检测到项目自有格式化配置，跳过导航排版规范化；如需强制紧凑，运行 toolkit config set docs.nav.itemFormat compact --layer project"),
+        )
+        return
+      }
+      const file = siteNavFile(resolve(options.dir ?? config.nav.dir))
+      if (!existsSync(file)) {
+        console.error(`⚠️ 未找到 ${file}`)
+        process.exitCode = 1
+        return
+      }
+      let data: unknown
+      let raw = ""
+      try {
+        raw = readTextFile(file)
+        data = JSON.parse(raw) as unknown
+      } catch (e) {
+        console.error(`⚠️ site-nav.json 解析失败：${(e as Error).message}`)
+        process.exitCode = 1
+        return
+      }
+      // 已是目标格式时不写盘，保持幂等
+      if (isCompactSiteNavText(raw, data)) {
+        console.log(line.ok(`已是紧凑格式，未修改：${style.accent(file)}`))
+        return
+      }
+      // 非交互环境须显式 --yes：避免脚本里静默卡在确认
+      if (!process.stdout.isTTY && !options.yes && !options.dryRun) {
+        console.error("⚠️ 非交互环境请加 --yes 后重试（预览用 --dry-run）")
+        process.exitCode = 1
+        return
+      }
+      const confirmed = await confirmWrite({
+        title: "即将规范化导航排版：",
+        lines: [`文件：${file}`, "规则：叶子对象一行，含 items 的分组与数组多行"],
+        yes: options.yes,
+        dryRun: options.dryRun,
+      })
+      if (!confirmed) {
+        // --dry-run 已在 confirmWrite 内打印预演提示，不再重复输出取消文案
+        if (!options.dryRun) console.log(line.hint("已取消，未修改任何文件"))
+        return
+      }
+      writeFileAtomic(file, formatSiteNavText(data))
+      console.log(line.ok(`已规范化：${style.accent(file)}`))
     })
 
   navCmd

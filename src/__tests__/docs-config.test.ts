@@ -1,5 +1,5 @@
 // 文档站校验配置：三层 .toolkitrc 的 docs 段解析、默认值回落与规则覆盖
-import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
@@ -7,6 +7,7 @@ import { resolveDocsCheckConfig } from "../docs/config"
 import { DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_TITLES } from "../docs/config"
 import { checkDocsNav } from "../docs/nav"
 import { checkDocsDist } from "../docs/dist"
+import { formatSiteNavText } from "../docs/nav-format"
 import { tempDir } from "./helpers"
 
 const cwd = process.cwd()
@@ -65,7 +66,7 @@ function writeSite(navItems: unknown[]): string {
     nav: navItems,
     sidebar: [{ text: "开始", items: [{ text: "首页", link: "/" }] }],
   }
-  writeFileSync(join(docsDir, "site-nav.json"), JSON.stringify(site), "utf8")
+  writeFileSync(join(docsDir, "site-nav.json"), formatSiteNavText(site), "utf8")
   writeFileSync(join(docsDir, "404.md"), "---\nsearch: false\n---\n\n# 页面未找到\n", "utf8")
   mkdirSync(join(docsDir, ".vitepress"), { recursive: true })
   writeFileSync(join(docsDir, ".vitepress", "config.mts"), "import siteNav from '../site-nav.json'\nexport default { themeConfig: siteNav }\n", "utf8")
@@ -117,6 +118,24 @@ describe("resolveDocsCheckConfig", () => {
     expect(resolveDocsCheckConfig().nav.maxGroupUnits).toBe(6)
     writeConfig({ docs: { nav: {} } })
     expect(resolveDocsCheckConfig().nav.maxGroupUnits).toBe(DEFAULT_DOCS_NAV.maxGroupUnits)
+  })
+
+  it("排版口径：显式值优先，未配置时探测 Prettier，非法值告警后回落", () => {
+    writeConfig({ docs: { nav: { itemFormat: "project" } } })
+    expect(resolveDocsCheckConfig().nav.itemFormat).toBe("project")
+
+    writeFileSync(join(project, ".prettierrc"), "{}\n", "utf8")
+    resetToolkitConfigCache()
+    expect(resolveDocsCheckConfig().nav.itemFormat).toBe("project")
+
+    writeConfig({ docs: { nav: { itemFormat: "compact" } } })
+    expect(resolveDocsCheckConfig().nav.itemFormat).toBe("compact")
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    writeConfig({ docs: { nav: { itemFormat: "flow" } } })
+    expect(resolveDocsCheckConfig().nav.itemFormat).toBe("compact")
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("docs.nav.itemFormat"))
+    warn.mockRestore()
   })
 
   it("类型非法与非法枚举回落默认，不产生半截配置", () => {

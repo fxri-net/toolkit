@@ -6,6 +6,7 @@ import { walkFiles } from "../fs-scope"
 import { readTextFile } from "../read-text"
 import { skillsPackageDir } from "../skills"
 import { DEFAULT_DOCS_NAV, effectiveLevel, type DocsNavConfig, type RuleSetting } from "./config"
+import { isCompactSiteNavText } from "./nav-format"
 import type { DocsProblem, ProblemLevel } from "./types"
 
 // 规则版本：规则或结构变更时递增（与包版本无关），供下游门禁比对与 --format json 输出
@@ -16,7 +17,8 @@ import type { DocsProblem, ProblemLevel } from "./types"
 // 1.4.1：侧栏分组允许 collapsed（VitePress 官方字段）
 // 1.5.0：分组名长度改按显示单位计（CJK 按字、空格分词语言按词），配置键改为 maxGroupUnits
 // 1.5.1：导航站内链接校验存在性与目录页尾斜杠（patch）
-export const NAV_RULES_VERSION = "1.5.1"
+// 1.6.0：新增导航排版规则 nav/item-format（叶子对象一行，项目自有格式化配置时跳过）
+export const NAV_RULES_VERSION = "1.6.0"
 
 // 校验结果：navCount / sidebarCount 供人类输出汇总，localeCount 标明语言包数量
 export interface NavCheckResult {
@@ -316,8 +318,9 @@ export function checkDocsNav(
   }
 
   let data: unknown
+  const rawNav = readTextFile(navFile)
   try {
-    data = JSON.parse(readTextFile(navFile)) as unknown
+    data = JSON.parse(rawNav) as unknown
   } catch (e) {
     add("nav/schema-invalid", `site-nav.json 解析失败：${(e as Error).message}`)
     return failed()
@@ -339,6 +342,15 @@ export function checkDocsNav(
 
   // 数据接线：site-nav.json 存在但站点配置未引用时，数据等于没生效
   addWiringProblem(add, docsDir)
+
+  // 排版规则：结构合法后比对原始文本，避免结构错误时叠加噪音；project 模式交给项目格式化工具
+  if (config.itemFormat === "compact" && !isCompactSiteNavText(rawNav, data)) {
+    add(
+      "nav/item-format",
+      "site-nav.json 排版不是紧凑格式：叶子对象须写在一行（运行 toolkit docs nav format 规范化；项目自有格式化配置时，运行 toolkit config set docs.nav.itemFormat project --layer project 让位）",
+      "warn",
+    )
+  }
 
   // 站点数据两种形态：单语言（nav + sidebar）或语言包（locales.<键> 各自一套）
   const root = data as { nav?: NavItemLike[]; sidebar?: SidebarLike; locales?: Record<string, LocaleEntry> }

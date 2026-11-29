@@ -1,10 +1,14 @@
 // 文档站校验配置：docs 段取自三层 .toolkitrc（全局 / 项目 / 本地），不配置即规范默认值
 // 默认值即规范主张，站点配置属显式偏离；命令输出会列出被覆盖的规则，避免让人误以为规范变了
 import { getConfigSection } from "../config"
+import { hasProjectPrettierConfig } from "./nav-format"
 import type { ProblemLevel } from "./types"
 
 // 规则取值：off 关闭，error / warn 覆盖默认级别
 export type RuleSetting = ProblemLevel | "off"
+
+// 导航排版：compact 强制紧凑（叶子对象一行），project 跟随项目自有格式化配置
+export type SiteNavItemFormat = "compact" | "project"
 
 // sitemap 缺失时的处置：默认报错，站点有意禁用 sitemap 时可降为告警或跳过
 export type SitemapPolicy = "error" | "warn" | "off"
@@ -27,6 +31,8 @@ export interface DocsNavConfig {
   helpChildren: string[]
   maxPageLines: number
   pageSizeExclude: string[]
+  // 排版口径：未显式配置时探测项目 Prettier 配置
+  itemFormat: SiteNavItemFormat
   locales: Record<string, DocsLocaleExpect>
 }
 
@@ -62,6 +68,7 @@ export const DEFAULT_DOCS_NAV: Readonly<DocsNavConfig> = {
   maxPageLines: 300,
   // 条目按文件名或相对文档目录的路径前缀匹配；changelog/ 覆盖按主版本分页的归档目录
   pageSizeExclude: ["changelog.md", "changelog/"],
+  itemFormat: "compact",
   locales: {},
 }
 
@@ -121,6 +128,25 @@ function resolveGroupUnits(section: Record<string, unknown>): number {
   return positiveInt(section.maxGroupUnits, legacy)
 }
 
+// 非法取值告警去重：同一进程内同一取值只提示一次，避免每次取配置都刷屏
+const warnedItemFormats = new Set<string>()
+
+// 排版口径解析：显式值优先；未配置时探测项目 Prettier；非法值告警后按 compact 回落
+function resolveItemFormat(value: unknown): SiteNavItemFormat {
+  if (value === "compact" || value === "project") return value
+  if (value !== undefined) {
+    const shown = typeof value === "string" ? value : JSON.stringify(value)
+    if (!warnedItemFormats.has(shown)) {
+      warnedItemFormats.add(shown)
+      console.warn(
+        `⚠️ 忽略 docs.nav.itemFormat「${shown}」：取值须为 紧凑（compact）/ 跟随项目（project），已按紧凑（compact）处理；可用 toolkit config set docs.nav.itemFormat <compact|project> 修正`,
+      )
+    }
+    return "compact"
+  }
+  return hasProjectPrettierConfig(process.cwd()) ? "project" : "compact"
+}
+
 // 解析导航配置：逐字段取配置值，缺省落默认
 function resolveNav(section: Record<string, unknown>): DocsNavConfig {
   return {
@@ -132,6 +158,7 @@ function resolveNav(section: Record<string, unknown>): DocsNavConfig {
     helpChildren: textList(section.helpChildren, DEFAULT_DOCS_NAV.helpChildren),
     maxPageLines: positiveInt(section.maxPageLines, DEFAULT_DOCS_NAV.maxPageLines),
     pageSizeExclude: textList(section.pageSizeExclude, DEFAULT_DOCS_NAV.pageSizeExclude),
+    itemFormat: resolveItemFormat(section.itemFormat),
     locales: resolveLocales(section.locales),
   }
 }

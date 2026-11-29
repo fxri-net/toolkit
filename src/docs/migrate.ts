@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import { siteNavFile } from "./nav"
+import { formatSiteNavText } from "./nav-format"
 
 // 迁移结果：写入路径与条目数，供调用方如实汇报
 export interface MigrateResult {
@@ -193,6 +194,6 @@ export function migrateSiteNav(docsDir: string, options: { configFile?: string; 
   if (!Array.isArray(nav)) throw new Error("nav 字段不是数组，无法迁移")
   const sidebar = parseValue(new Scanner(source, locate(source, "sidebar")))
 
-  writeFileAtomic(target, `${JSON.stringify({ nav, sidebar }, null, 2)}\n`)
+  writeFileAtomic(target, formatSiteNavText({ nav, sidebar }))
   return { file: target, navCount: nav.length, sidebarCount: countSidebar(sidebar) }
 }

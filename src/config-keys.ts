@@ -123,6 +123,14 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     writableLayers: ALL_LAYERS,
   },
   { key: "docs.nav.maxPageLines", type: "number", min: 1, summary: "单页行数上限", defaultLayer: "project", writableLayers: ALL_LAYERS },
+  {
+    key: "docs.nav.itemFormat",
+    type: "enum",
+    values: ["compact", "project"],
+    summary: "导航排版：紧凑或跟随项目格式化配置",
+    defaultLayer: "project",
+    writableLayers: ALL_LAYERS,
+  },
   // 文档站产物
   { key: "docs.dist.dir", type: "string", summary: "产物目录（相对文档目录）", defaultLayer: "project", writableLayers: ALL_LAYERS },
   {
@@ -222,6 +230,7 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
   "docs.nav.helpChildren": [...DEFAULT_DOCS_NAV.helpChildren],
   "docs.nav.pageSizeExclude": [...DEFAULT_DOCS_NAV.pageSizeExclude],
   "docs.nav.maxPageLines": DEFAULT_DOCS_NAV.maxPageLines,
+  "docs.nav.itemFormat": DEFAULT_DOCS_NAV.itemFormat,
   "docs.dist.dir": DEFAULT_DOCS_DIST.dir,
   "docs.dist.sitemap": DEFAULT_DOCS_DIST.sitemap,
   "docs.dist.searchProvider": DEFAULT_DOCS_DIST.searchProvider,

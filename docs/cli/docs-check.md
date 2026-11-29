@@ -7,16 +7,19 @@ title: 文档站校验（docs nav / docs dist / docs titles）
 > 按同一份数据契约校验导航结构、构建产物与页面标题文案；规则随包分发，各站点不再各自维护校验脚本。
 
 ```bash
-toolkit docs nav check               # 校验 docs/site-nav.json 的结构与导航规则
-toolkit docs                         # 默认全量校验：主题 + 导航 + 产物
-toolkit docs check                   # 与裸 docs 等价的显式写法
-toolkit docs nav check --format json # 机器可读输出（含规则版本）
-toolkit docs nav check --dir <path>  # 指定文档目录（缺省 docs）
-toolkit docs nav init                # 从站点配置抽取 nav / sidebar 生成 site-nav.json
-toolkit docs nav init --force        # 已存在 site-nav.json 时覆盖
-toolkit docs dist check              # 校验构建产物：404 不进 sitemap 与站内搜索索引
-toolkit docs dist check --format json # 机器可读输出（含规则版本与跳过标记）
-toolkit docs titles check            # 校验页面 title/H1、目录表文案与首页卡片链接
+toolkit docs nav check                 # 校验 docs/site-nav.json 的结构与导航规则
+toolkit docs                           # 默认全量校验：主题 + 导航 + 产物
+toolkit docs check                     # 与裸 docs 等价的显式写法
+toolkit docs nav check --format json   # 机器可读输出（含规则版本）
+toolkit docs nav check --dir <path>    # 指定文档目录（缺省 docs）
+toolkit docs nav init                  # 从站点配置抽取 nav / sidebar 生成 site-nav.json
+toolkit docs nav init --force          # 已存在 site-nav.json 时覆盖
+toolkit docs nav format                # 规范化 site-nav.json 排版：叶子对象一行、分组与数组多行
+toolkit docs nav format --dry-run      # 只预览，不写入
+toolkit docs nav format --yes          # 跳过确认
+toolkit docs dist check                # 校验构建产物：404 不进 sitemap 与站内搜索索引
+toolkit docs dist check --format json  # 机器可读输出（含规则版本与跳过标记）
+toolkit docs titles check              # 校验页面 title/H1、目录表文案与首页卡片链接
 toolkit docs titles check --dir <path> # 指定文档目录（缺省 docs）
 ```
 
@@ -43,12 +46,22 @@ export default defineConfig({
 
 ⚠️ 文件缺失时命令报错并提示迁移，不会回退去解析 `config.mts`：源码解析对写法敏感，跨 VitePress 版本不稳定。
 
+## 排版
+
+默认紧凑排版：叶子对象写一行（`{ "text": "快速开始", "link": "/getting-started" },`），含 `items` 的分组、数组与对象形态侧栏多行，2 空格缩进，文件末尾换行。
+`toolkit docs nav init` 直接输出该格式；已有文件用 `toolkit docs nav format` 规范化，已是目标格式时不重写。
+
+项目自有格式化配置优先：`.toolkitrc` 的 `docs.nav.itemFormat` 可设 `compact`（强制紧凑）或 `project`（跟随项目风格）。
+未显式配置时，从运行目录向上探测 Prettier 配置（`.prettierrc*`、`prettier.config.*`、`package.json` 的 `prettier` 字段）；
+命中即按 `project` 处理，排版规则与 `nav format` 都跳过。
+
 ## 规则清单
 
 | 规则 id | 级别 | 判定 |
 | --- | --- | --- |
 | `nav/file-missing` | error | 未找到 `docs/site-nav.json` |
 | `nav/schema-invalid` | error | 结构不符 schema |
+| `nav/item-format` | warn | `site-nav.json` 排版不是紧凑格式（叶子对象未写在一行）；项目自有格式化配置或 `docs.nav.itemFormat=project` 时跳过 |
 | `nav/max-items` | error | 顶栏一级项超过 5 个 |
 | `nav/first-item` | error | 首项不是「快速开始」 |
 | `nav/last-item` | error | 末项不是「帮助」 |
@@ -115,6 +128,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs.nav.firstItem` / `lastItem` | 快速开始 / 帮助 | 顶栏首末项文案 |
 | `docs.nav.helpChildren` | 常见问题、更新日志 | 末项下拉的必备项 |
 | `docs.nav.maxPageLines` | `300` | 单页体量告警阈值 |
+| `docs.nav.itemFormat` | `compact` | 导航排版：`compact` 强制紧凑 / `project` 跟随项目格式化配置 |
 | `docs.nav.pageSizeExclude` | `["changelog.md", "changelog/"]` | 不参与体量告警的文件或目录前缀（如 `changelog/` 整目录豁免） |
 | `docs.nav.locales` | `{}` | 各语言包的首末项与帮助必备项，未声明则跳过语言相关规则 |
 | `docs.dist.dir` | `.vitepress/dist` | 产物目录，相对文档目录 |
@@ -161,6 +175,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs nav check` | 1.4.1 | 侧栏分组允许 `collapsed`（VitePress 官方字段） | 1.16.13 |
 | `docs nav check` | 1.5.0 | 分组名长度改按显示单位计（CJK 按字、空格分词语言按词），配置键改为 `maxGroupUnits` | 1.17.7 |
 | `docs nav check` | 1.5.1 | 校验站内链接存在性与目录页尾斜杠 | 2.0.13 |
+| `docs nav check` | 1.6.0 | 新增导航排版规则 `nav/item-format`（叶子对象一行，项目自有格式化配置时跳过） | 2.0.15 |
 | `docs dist check` | 1.0.0 | 初版规则 | 1.16.11 |
 | `docs dist check` | 1.1.0 | sitemap 可降级；产物目录与搜索实现可配 | 1.16.12 |
 | `docs titles check` | 1.0.0 | 初版规则：页面 title/H1 与目录表文案 | 2.0.10 |

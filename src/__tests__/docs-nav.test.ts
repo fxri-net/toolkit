@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { checkDocsNav, CONFIG_FILES, isDirectoryLinkWithoutSlash } from "../docs/nav"
+import { formatSiteNavText } from "../docs/nav-format"
 import { tempDir } from "./helpers"
 
 // 临时文档目录：每个用例独立，避免互相污染
@@ -59,7 +60,7 @@ function ensurePages(node: unknown): void {
 
 // 写入站点数据、404 页与引用数据的站点配置
 function writeSite(nav: unknown, notFound = "---\nsearch: false\n---\n\n# 页面未找到\n", createPages = true): void {
-  writeFileSync(join(dir, "site-nav.json"), JSON.stringify(nav, null, 2))
+  writeFileSync(join(dir, "site-nav.json"), formatSiteNavText(nav))
   writeFileSync(join(dir, "404.md"), notFound)
   mkdirSync(join(dir, ".vitepress"), { recursive: true })
   writeFileSync(
@@ -82,6 +83,24 @@ describe("checkDocsNav", () => {
     expect(result.problems).toEqual([])
     expect(result.navCount).toBe(2)
     expect(result.sidebarCount).toBe(1)
+  })
+
+  it("多行叶子对象报 nav/item-format 告警，紧凑与 CRLF 换行不报", () => {
+    writeSite(MINIMAL)
+    writeFileSync(join(dir, "site-nav.json"), `${JSON.stringify(MINIMAL, null, 2)}\n`)
+    const problem = checkDocsNav(dir).problems.find((item) => item.id === "nav/item-format")
+    expect(problem?.level).toBe("warn")
+    expect(problem?.message).toContain("toolkit docs nav format")
+
+    writeFileSync(join(dir, "site-nav.json"), formatSiteNavText(MINIMAL).replace(/\n/g, "\r\n"))
+    expect(ids()).not.toContain("nav/item-format")
+  })
+
+  it("itemFormat 为 project 或规则关闭时跳过排版规则", () => {
+    writeSite(MINIMAL)
+    writeFileSync(join(dir, "site-nav.json"), `${JSON.stringify(MINIMAL, null, 2)}\n`)
+    expect(checkDocsNav(dir, { config: { itemFormat: "project" } }).problems.map((problem) => problem.id)).not.toContain("nav/item-format")
+    expect(checkDocsNav(dir, { rules: { "nav/item-format": "off" } }).problems.map((problem) => problem.id)).not.toContain("nav/item-format")
   })
 
   it("缺少 site-nav.json 时提示迁移，不静默回退源码解析", () => {

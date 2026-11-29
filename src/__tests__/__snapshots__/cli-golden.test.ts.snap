@@ -72,7 +72,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-plan-task 1.13.49
   fxri-release-changelog 1.4.15
   fxri-test-tty 0.1.6
-  fxri-writing-docs 0.2.28
+  fxri-writing-docs 0.2.29
   fxri-writing-skill 1.0.11
 
 概念（32）：
@@ -124,7 +124,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   rule：list、compose、reset、check、sync
   convention：status、upgrade、format
   release：status、bump、changelog、mirror、publish、audit、changeset、changeset add、changeset list、changeset status、changeset init、changeset pre、changeset tag
-  docs：check、theme、theme check、theme write、nav、nav check、nav init、dist、dist check、titles、titles check
+  docs：check、theme、theme check、theme write、nav、nav check、nav init、nav format、dist、dist check、titles、titles check
   usage：show、show stats、data、data export、data import、data dedupe、data rebuild、data purge、data doctor、config、config channel、config origins、config scope、config capture、config storage、config upload、config upload setup、config upload status、config upload send、setup、setup init、setup uninstall、setup hooks、setup hooks install、setup hooks remove、setup hooks status、flush、ingest、record、log
   scope：status、allow、deny、remove、default、reset、profile、guard
 按需深入：toolkit skill list / toolkit concept show <名称|id> / toolkit <命令> --help；本简报不落盘
@@ -261,6 +261,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   docs.nav.helpChildren：未配置（默认 常见问题、更新日志）
   docs.nav.pageSizeExclude：未配置（默认 changelog.md、changelog/）
   docs.nav.maxPageLines：未配置（默认 300）
+  docs.nav.itemFormat：未配置（默认 compact）
   docs.dist.dir：未配置（默认 .vitepress/dist）
   docs.dist.sitemap：未配置（默认 error）
   docs.dist.searchProvider：未配置（默认 local）
@@ -285,7 +286,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   usage.upload.protocol：未配置（默认 webhook）
   usage.upload.endpoint：未配置
   usage.upload.batchSize：未配置（默认 100）
-共 47 个可写键；写入用 toolkit config set <key> <value>
+共 48 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -438,6 +439,12 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "key": "docs.nav.maxPageLines",
         "type": "number",
         "summary": "单页行数上限",
+        "source": null
+      },
+      {
+        "key": "docs.nav.itemFormat",
+        "type": "enum",
+        "summary": "导航排版：紧凑或跟随项目格式化配置",
         "source": null
       },
       {
@@ -619,12 +626,13 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   docs.nav.helpChildren：未写
   docs.nav.pageSizeExclude：未写
   docs.nav.maxPageLines：未写
+  docs.nav.itemFormat：未写
   docs.dist.dir：未写
   docs.dist.sitemap：未写
   docs.dist.searchProvider：未写
   docs.titles.extraFiles：未写
   docs.titles.exclude：未写
-共 25 个项目层可写键；写入用 toolkit config set <key> <value>
+共 26 个项目层可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -1629,7 +1637,7 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.49、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.11
+技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.49、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
 内容闸门：未开启（全文安装）
 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
@@ -1710,7 +1718,7 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.49、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.11
+项目面 · 技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.49、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.29、fxri-writing-skill@1.0.11
 项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理
 项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）
 项目面 · 启用后默认安装 core 技能（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
@@ -2460,14 +2468,15 @@ exports[`帮助与版本口径 > docs nav 帮助 1`] = `
 --- stdout ---
 Usage: toolkit docs nav [options] [command]
 
-文档站导航：按 site-nav.json 校验顶栏、侧栏、命名与页面体量
+文档站导航：校验、初始化与紧凑排版规范化
 
 Options:
-  -h, --help       显示帮助
+  -h, --help        显示帮助
 
 Commands:
-  init [options]   从站点配置抽取 nav / sidebar 生成 docs/site-nav.json（一次性迁移助手）
-  check [options]  校验 docs/site-nav.json 的结构与导航规则（数据单一真源，不解析站点配置）
+  init [options]    从站点配置抽取 nav / sidebar 生成 docs/site-nav.json（一次性迁移助手）
+  format [options]  规范化 docs/site-nav.json 排版：叶子对象一行，分组与数组多行
+  check [options]   校验 docs/site-nav.json 的结构与导航规则（数据单一真源，不解析站点配置）
 
 --- stderr ---
 "
@@ -2505,7 +2514,7 @@ Options:
 
 Commands:
   theme [options] [command]   统一文档站主题：校验或写入（公共规则随包分发，品牌段由各站自留）
-  nav [options] [command]     文档站导航：按 site-nav.json 校验顶栏、侧栏、命名与页面体量
+  nav [options] [command]     文档站导航：校验、初始化与紧凑排版规范化
   dist [options] [command]    文档站产物：校验 404 不进站点地图与站内搜索索引（需先构建）
   titles [options] [command]  文档站标题与索引：页面 title/H1 一致、目录表链接文案等于目标页标题
   check [options]             文档站全量校验：主题 + 导航 + 产物 + 标题与索引（默认动作）

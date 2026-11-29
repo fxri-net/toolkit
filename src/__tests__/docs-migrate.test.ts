@@ -48,12 +48,17 @@ const config = defineConfig({
     const result = migrateSiteNav(dir)
     expect(result.navCount).toBe(3)
     expect(result.sidebarCount).toBe(2)
-    const data = JSON.parse(readFileSync(join(dir, "site-nav.json"), "utf8")) as {
+    const raw = readFileSync(join(dir, "site-nav.json"), "utf8")
+    const data = JSON.parse(raw) as {
       nav: Array<{ text: string; items?: unknown[] }>
       sidebar: Record<string, unknown[]>
     }
     expect(data.nav[1]?.items).toHaveLength(1)
     expect(data.sidebar["/" as string]).toHaveLength(1)
+    // 生成物默认紧凑：叶子对象一行，分组对象与数组多行
+    expect(raw).toContain('    { "text": "快速开始", "link": "/start" },')
+    expect(raw).toContain('      "text": "参考",')
+    expect(raw.endsWith("\n")).toBe(true)
   })
 
   it("动态写法无法迁移时报错，且不落盘", () => {
