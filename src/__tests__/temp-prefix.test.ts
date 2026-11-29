@@ -159,7 +159,7 @@ describe("测试临时目录守卫", () => {
 
   it("tempDir 返回磁盘真实形态，与 CLI canonical 路径同轴", () => {
     const dir = tempDir("fxts-tk-realpath-")
-    expect(dir).toBe(realpathSync(dir))
+    expect(dir).toBe(realpathSync.native(dir))
   })
 
   it("hoisted 白名单文件允许 TEMP 拼沙箱，其他文件不允许", () => {
