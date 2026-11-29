@@ -60,6 +60,12 @@ export interface WorkspaceRepo {
   initialized: boolean
 }
 
+// 发现时被跳过的目录：code 为系统错误码，用于区分权限不足与正常竞态
+export interface WorkspaceSkip {
+  dir: string
+  code: string
+}
+
 // 解析结果：root 为派生全部落点的基准，source 供状态输出与排查，gitRoot 仅在命中仓库时给出
 export interface ProjectInfo {
   root: string
@@ -68,6 +74,8 @@ export interface ProjectInfo {
   workspace?: WorkspaceRepo[]
   // 递归发现被上限截断：调用方据此提示，不静默当完整清单
   workspaceTruncated?: boolean
+  // 递归发现中不可读的目录：清单可能不完整，调用方据此提示
+  workspaceSkipped?: WorkspaceSkip[]
 }
 
 // 显式覆盖：CLI --project 与 FX_TOOLKIT_PROJECT 共用同一入口，优先级高于一切推断
@@ -91,16 +99,22 @@ export interface FoundProject extends WorkspaceRepo {
 export function findProjects(
   start: string,
   options: { allowProjectRoot?: boolean } = {},
-): { projects: FoundProject[]; truncated: boolean } {
+): { projects: FoundProject[]; truncated: boolean; skipped: WorkspaceSkip[] } {
   const projects: FoundProject[] = []
+  const skipped: WorkspaceSkip[] = []
   let truncated = false
-  if (isProjectRoot(start) && !options.allowProjectRoot && !isWorkspaceContainer(start)) return { projects, truncated }
+  if (isProjectRoot(start) && !options.allowProjectRoot && !isWorkspaceContainer(start)) {
+    return { projects, truncated, skipped }
+  }
   const walk = (dir: string, depth: number): void => {
     if (truncated || depth > PROJECT_SCAN_MAX_DEPTH) return
     let entries
     try {
       entries = readdirSync(dir, { withFileTypes: true })
-    } catch {
+    } catch (error) {
+      // ENOENT 是扫描途中被删的正常竞态；其余错误让清单可能不完整，必须上报
+      const code = (error as NodeJS.ErrnoException).code ?? "UNKNOWN"
+      if (code !== "ENOENT") skipped.push({ dir, code })
       return
     }
     for (const entry of entries) {
@@ -118,7 +132,7 @@ export function findProjects(
     }
   }
   walk(start, 1)
-  return { projects, truncated }
+  return { projects, truncated, skipped }
 }
 
 // 是否已有工具产物：工作区推断的「已初始化」信号
@@ -159,13 +173,14 @@ export function resolveProject(start = process.cwd()): ProjectInfo {
   if (forced) return { root: origin, source: "override", gitRoot: findGitRoot(origin) }
   // 容器标记优先于 git：根目录带 .git 但仍显式声明为容器时，继续向下发现项目
   if (isWorkspaceContainer(origin)) {
-    const { projects, truncated } = findProjects(origin, { allowProjectRoot: true })
+    const { projects, truncated, skipped } = findProjects(origin, { allowProjectRoot: true })
     return {
       root: origin,
       source: "workspace",
       gitRoot: null,
       workspace: projects.map(({ dir, initialized }) => ({ dir, initialized })),
       workspaceTruncated: truncated || undefined,
+      workspaceSkipped: skipped.length > 0 ? skipped : undefined,
     }
   }
   const repo = probeRepo(origin)
@@ -187,10 +202,17 @@ export function resolveProject(start = process.cwd()): ProjectInfo {
   }
   // 工作区：home 与盘根不参与（避免把用户目录误判为多仓工作区）；任意层级递归发现
   if (!isHomeDirectory(origin) && dirname(origin) !== origin) {
-    const { projects, truncated } = findProjects(origin)
+    const { projects, truncated, skipped } = findProjects(origin)
     if (projects.length > 0) {
       const workspace = projects.map(({ dir, initialized }) => ({ dir, initialized }))
-      return { root: origin, source: "workspace", gitRoot: null, workspace, workspaceTruncated: truncated || undefined }
+      return {
+        root: origin,
+        source: "workspace",
+        gitRoot: null,
+        workspace,
+        workspaceTruncated: truncated || undefined,
+        workspaceSkipped: skipped.length > 0 ? skipped : undefined,
+      }
     }
   }
   return { root: origin, source: "cwd", gitRoot: null }
@@ -254,6 +276,24 @@ export function workspaceRepoLines(repos: WorkspaceRepo[], detailed = false): st
         : ""
     return `  - ${repo.dir}${mark}`
   })
+}
+
+// 不可读目录文案：清单、init 与 status 共用，避免各处措辞漂移
+export function workspaceSkipLines(skipped: WorkspaceSkip[]): string[] {
+  return skipped.map((item) => `  - ${item.dir}（${skipReason(item.code)}）`)
+}
+
+// 错误码中文释义：权限类优先说明原因，其余保留系统码供排查
+function skipReason(code: string): string {
+  if (code === "EACCES" || code === "EPERM") return "无读取权限"
+  if (code === "EBUSY") return "目录被占用"
+  return code
+}
+
+// 不可读目录汇总提示：为空返回 null，调用方只在非空时输出
+export function workspaceSkipNotice(skipped: WorkspaceSkip[] | undefined): string | null {
+  if (!skipped || skipped.length === 0) return null
+  return `有 ${skipped.length} 个目录不可读，项目清单可能不完整：`
 }
 
 // 写路径选仓（同步版）：工作区按唯一信号推断并落到全局 override；推断不出抛出带候选的错误

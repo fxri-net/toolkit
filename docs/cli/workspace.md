@@ -53,7 +53,7 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 `workspace init --check` 只读重算期望区块并与磁盘比对，不写任何文件：
 
 - 内容漂移 / 缺失 / 标记损坏 / 版本落后：退出 `1`，提示重跑 `workspace init`。
-- 当前 agent 指针缺失、项目发现触顶：仅告警，退出 `0`，避免团队不同 agent 互相卡 CI。
+- 当前 agent 指针缺失、项目发现触顶、存在不可读目录（`projects-unreadable`）：仅告警，退出 `0`，避免团队不同 agent 互相卡 CI。
 - 容器根是项目或没有项目：不适用，退出 `0`。
 - 区块版本高于当前 toolkit：仅告警、不覆盖。
 
@@ -105,10 +105,12 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `conventions{dir,index,exists}` / `rules[]` / `skillDirs[]` |
 
 `workspace init` 的 `data` 另含：`agent` / `detectedBy` / `schemaVersion` / `projects[]`（`name` / `entry`）/
-`files[]`（`path` / `action`）/ `written`；`--dry-run` 时附 `agentsContent` / `pointerContent`。
+`files[]`（`path` / `action`）/ `written` / `skipped[]`（不可读目录的 `dir` / `code`）；
+`--dry-run` 时附 `agentsContent` / `pointerContent`。
 `--check` 的 `data` 含 `state`（`up-to-date` / `drift` / `missing` / `not-applicable`）与
 `issues[]`（`code` / `level` / `message`）。
 `--adopt` 的 `data` 含 `adopt` / `root` / `marker` / `projects[]` / `written`。
+`workspace context`、`--check` 与 `--adopt` 同含 `skipped[]`（不可读目录的 `dir` / `code`，无则空数组）。
 
 ⚠️ 文本模式把 home 前缀折叠为 `~/…`；`--format json` 保留绝对路径供脚本定位。
 

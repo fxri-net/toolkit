@@ -16,6 +16,8 @@ import {
   inferWorkspaceProject,
   resolveProject,
   workspaceRepoLines,
+  workspaceSkipLines,
+  workspaceSkipNotice,
   type ProjectInfo,
 } from "../scope/project-root"
 import { line } from "../term-style"
@@ -86,6 +88,14 @@ function printContext(context: ProjectContext): void {
   console.log(`项目面技能：${context.skillDirs.length > 0 ? context.skillDirs.join("、") : "无"}`)
 }
 
+// 不可读目录提示：清单类输出共用，只告警不阻断
+function printWorkspaceSkips(skipped: ProjectInfo["workspaceSkipped"]): void {
+  const notice = workspaceSkipNotice(skipped)
+  if (!notice || !skipped) return
+  console.log(`⚠️ ${notice}`)
+  for (const item of workspaceSkipLines(skipped)) console.log(item)
+}
+
 // 裸命令视图：容器列清单并说明只读口径，项目则打印项目根与来源
 export function runWorkspaceView(): void {
   const info = resolveProject(process.cwd())
@@ -93,6 +103,7 @@ export function runWorkspaceView(): void {
     console.log("当前目录是多仓工作区（容器）：")
     for (const repoLine of workspaceRepoLines(info.workspace ?? [], false)) console.log(repoLine)
     if (info.workspaceTruncated) console.log(line.hint("项目数量达到发现上限，清单已截断；可进入更小的目录再查看"))
+    printWorkspaceSkips(info.workspaceSkipped)
     console.log(line.hint("容器会话只读汇总：规范与写入按项目会话生效；用 toolkit workspace open <项目> 取项目根"))
     return
   }
@@ -153,11 +164,12 @@ export function runWorkspaceContext(options: { format?: string }): void {
     printJson(
       jsonEnvelope({
         command: "workspace context",
-        data: { root: info.root, source: info.source, projects: contexts },
+        data: { root: info.root, source: info.source, projects: contexts, skipped: info.workspaceSkipped ?? [] },
       }),
     )
     return
   }
+  if (info.source === "workspace") printWorkspaceSkips(info.workspaceSkipped)
   if (contexts.length === 1) {
     printContext(contexts[0]!)
     return
@@ -315,7 +327,15 @@ export async function runWorkspaceAdopt(options: { dryRun?: boolean; yes?: boole
       printJson(
         jsonEnvelope({
           command: "workspace init",
-          data: { adopt: true, root, marker: WORKSPACE_MARKER_FILE, projects, dryRun: Boolean(options.dryRun), written },
+          data: {
+            adopt: true,
+            root,
+            marker: WORKSPACE_MARKER_FILE,
+            projects,
+            skipped: found.skipped,
+            dryRun: Boolean(options.dryRun),
+            written,
+          },
         }),
       )
       return
@@ -324,6 +344,7 @@ export async function runWorkspaceAdopt(options: { dryRun?: boolean; yes?: boole
     console.log(`${written ? "已创建" : "将创建"}容器标记：${WORKSPACE_MARKER_FILE}`)
     console.log(`下级项目：${projects.length} 个`)
     for (const project of projects) console.log(`  - ${foldHome(project)}`)
+    printWorkspaceSkips(found.skipped)
     if (written) console.log(line.hint("下一步运行 toolkit workspace init 生成根路由壳"))
   }
   if (options.dryRun) {
@@ -394,6 +415,7 @@ export async function runWorkspaceInit(options: {
           schemaVersion: WORKSPACE_SCHEMA_VERSION,
           projects: plan.projects.map((item) => ({ name: item.name, entry: item.entry })),
           truncated: plan.truncated,
+          skipped: plan.skipped,
           dryRun: Boolean(options.dryRun),
           written,
           files: [
@@ -410,6 +432,7 @@ export async function runWorkspaceInit(options: {
   console.log(`根目录：${foldHome(plan.root)}（工作区）`)
   console.log(`agent：${agentLabel(plan.agent)}（${plan.detectedBy}）`)
   console.log(`项目：${plan.projects.length} 个${plan.truncated ? "（清单已截断）" : ""}`)
+  printWorkspaceSkips(plan.skipped)
   console.log(`AGENTS.md：${actionLabel(plan.agentsAction)}`)
   console.log(`指针：${plan.pointerFile ? `${plan.pointerFile}（${actionLabel(plan.pointerAction)}）` : "无（AGENTS.md 直接承载）"}`)
   if (options.dryRun) {

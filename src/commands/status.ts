@@ -72,6 +72,7 @@ function inspectShellSafe(root: string): WorkspaceShellInspection {
       agentsFile: "",
       pointerFile: null,
       truncated: false,
+      skipped: [],
     }
   }
 }

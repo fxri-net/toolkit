@@ -6,7 +6,7 @@ import { inspectConfigLayers, loadToolkitConfig } from "../config"
 import { contractVersionState, type ContractVersion } from "../contract-version"
 import { ENV_AGENT } from "../env"
 import { readTextFile } from "../read-text"
-import { findProjects, isProjectRoot } from "../scope/project-root"
+import { findProjects, isProjectRoot, workspaceSkipNotice, type WorkspaceSkip } from "../scope/project-root"
 import { detectAgent } from "../usage/sessions"
 import { writeFileAtomic } from "../write-atomic"
 import { WORKSPACE_AGENT_ALIASES, WORKSPACE_AGENT_VALUES, type WorkspaceAgent } from "./agents"
@@ -51,6 +51,8 @@ export interface WorkspaceInitPlan {  root: string
   detectedBy: string
   projects: WorkspaceProjectEntry[]
   truncated: boolean
+  // 发现时不可读的目录：项目清单可能不完整
+  skipped: WorkspaceSkip[]
   agentsFile: string
   agentsAction: "create" | "update" | "unchanged"
   agentsContent: string
@@ -75,7 +77,7 @@ export function tasksDirOf(root: string): string {
 }
 
 // 发现项目并计算每个项目的规范入口：conventions 索引优先，其次项目根 AGENTS.md
-export function collectWorkspaceProjects(root: string): { projects: WorkspaceProjectEntry[]; truncated: boolean } {
+export function collectWorkspaceProjects(root: string): { projects: WorkspaceProjectEntry[]; truncated: boolean; skipped: WorkspaceSkip[] } {
   if (isProjectRoot(root) && !isWorkspaceContainer(root)) throw new WorkspaceShellError("根目录本身是项目，不是多仓工作区容器")
   const found = findProjects(root)
   if (found.projects.length === 0) throw new WorkspaceShellError("当前目录下方没有可识别的项目，无法生成根路由壳")
@@ -86,7 +88,7 @@ export function collectWorkspaceProjects(root: string): { projects: WorkspacePro
     const entry = existsSync(index) ? displayPath(root, index) : existsSync(agents) ? displayPath(root, agents) : null
     return { root: dir, name: displayPath(root, dir), entry }
   })
-  return { projects, truncated: found.truncated }
+  return { projects, truncated: found.truncated, skipped: found.skipped }
 }
 
 // 渲染根路由区块：只含路由与纪律，不含任何项目规范正文
@@ -224,7 +226,7 @@ export function planWorkspaceInit(root: string, options: { agent?: string } = {}
   const marker = readWorkspaceMarker(root)
   if (marker.present && !marker.valid) throw new WorkspaceShellError(`容器标记异常：${marker.reason ?? "无法识别"}`)
   const detection = detectWorkspaceAgent(root, options.agent)
-  const { projects, truncated } = collectWorkspaceProjects(root)
+  const { projects, truncated, skipped } = collectWorkspaceProjects(root)
   const agentsFile = join(root, "AGENTS.md")
   const agentsExists = existsSync(agentsFile)
   const current = agentsExists ? readTextFile(agentsFile) : ""
@@ -254,6 +256,7 @@ export function planWorkspaceInit(root: string, options: { agent?: string } = {}
     detectedBy: detection.detectedBy,
     projects,
     truncated,
+    skipped,
     agentsFile,
     agentsAction: !agentsExists ? "create" : agentsMerged.action === "unchanged" ? "unchanged" : "update",
     agentsContent: agentsMerged.content,
@@ -291,6 +294,7 @@ export interface WorkspaceShellInspection {
   agentsFile: string
   pointerFile: string | null
   truncated: boolean
+  skipped: WorkspaceSkip[]
 }
 
 // 从区块中提取项目行：用于区分项目增删与入口变化
@@ -322,6 +326,7 @@ export function inspectWorkspaceShell(root: string, options: { agent?: string } 
       agentsFile,
       pointerFile: pointer.file,
       truncated: false,
+      skipped: [],
     }
   }
   const issues: WorkspaceShellIssue[] = []
@@ -330,6 +335,11 @@ export function inspectWorkspaceShell(root: string, options: { agent?: string } 
     issues.push({ code: "marker-invalid", level: "error", message: `容器标记异常：${marker.reason ?? "无法识别"}` })
   }
   if (collected.truncated) issues.push({ code: "truncated", level: "warn", message: "项目数量达到发现上限，无法完整判断" })
+  const skipNotice = workspaceSkipNotice(collected.skipped)
+  if (skipNotice) {
+    const dirs = collected.skipped.map((item) => displayPath(root, item.dir)).join("、")
+    issues.push({ code: "projects-unreadable", level: "warn", message: `${skipNotice}${dirs}` })
+  }
   const text = existsSync(agentsFile) ? readTextFile(agentsFile) : ""
   let located: ReturnType<typeof locateBlock> = null
   try {
@@ -393,5 +403,6 @@ export function inspectWorkspaceShell(root: string, options: { agent?: string } 
     agentsFile,
     pointerFile: pointer.file,
     truncated: collected.truncated,
+    skipped: collected.skipped,
   }
 }

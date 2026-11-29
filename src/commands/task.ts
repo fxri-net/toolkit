@@ -22,7 +22,7 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { resolveEnabled } from "../switch"
 import { resolveTasksDir, getConfigSection } from "../config"
 import { resolveTasksPath } from "../tasks/paths"
-import { findProjects, resolveProject } from "../scope/project-root"
+import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -549,7 +549,14 @@ export function registerTasksCommands(program: Command): void {
   function workspaceReposOrExit(): string[] | null {
     const info = resolveProject(process.cwd())
     const start = info.source === "workspace" ? info.root : info.gitRoot
-    const projects = start ? findProjects(start).projects : []
+    const found = start ? findProjects(start) : null
+    const projects = found?.projects ?? []
+    // 不可读目录会让批量范围缺失但不阻断：先告警再继续
+    const notice = workspaceSkipNotice(found?.skipped)
+    if (notice && found) {
+      console.error(`⚠️ ${notice}`)
+      for (const item of workspaceSkipLines(found.skipped)) console.error(item)
+    }
     if (!start || projects.length === 0) {
       console.error("⚠️ --workspace 需要下方存在独立项目：当前目录既不是多仓工作区，也没有可批量处理的子项目")
       process.exitCode = 1
