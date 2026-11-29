@@ -298,7 +298,10 @@ describe("resolveProject", () => {
     const native = realpathSync.native(project)
     // 解析结果按契约保留入参书写形态（短名 / 长名各自原样返回），同一目录以真实形态比对
     expect(canonicalPath(resolveProject(project).root)).toBe(canonicalPath(resolveProject(native).root))
-    expect(findProjectRoot(project)).toBe(findProjectRoot(native))
+    const rootByAlias = findProjectRoot(project)
+    const rootByNative = findProjectRoot(native)
+    if (!rootByAlias || !rootByNative) throw new Error("项目根解析结果为空")
+    expect(canonicalPath(rootByAlias)).toBe(canonicalPath(rootByNative))
   })
 })
 
