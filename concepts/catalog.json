@@ -418,13 +418,14 @@
       "problem": "发版靠记忆，版本号与日志不一致。",
       "value": ["发版步骤固定", "日志与包内容一致"],
       "adoptionLevel": "tooling",
-      "triggers": ["发版靠记忆", "版本号和日志不一致", "把发版步骤固定", "生成更新日志"],
-      "signals": ["版本号与日志对不上", "发版步骤每次不同"],
+      "triggers": ["发版靠记忆", "版本号和日志不一致", "把发版步骤固定", "生成更新日志", "版本号连跳"],
+      "signals": ["版本号与日志对不上", "发版步骤每次不同", "同一兼容标记在本地反复升次版本，发布前已连跳多级"],
       "variants": [
         { "id": "change-note", "name": "变更说明", "summary": "逐条记录用户可感知变化并声明版本类型。" },
         { "id": "net-change", "name": "净变更合并", "summary": "同对象多次改动合并为最终效果。" },
         { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" },
-        { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" }
+        { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" },
+        { "id": "two-part-version", "name": "两段式批次版本", "summary": "兼容标记只分主次版本：同一未发布批次内同影响改动共享一次递增，结构不兼容才升主版本；不把两段式版本当改动计数器。" }
       ],
       "related": ["three-way-consistency", "quality-gate"],
       "adoption": {
