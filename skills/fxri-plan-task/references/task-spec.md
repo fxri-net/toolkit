@@ -159,7 +159,7 @@ scope: app            # 影响范围；只标本仓内的端 / 面（跨仓库�
 
 1. 确认任务 status 为终结态且 `completed` 已填；`已完成` 档必须有有效执行授权
    （`> 执行授权：用户原句「…」` 或 `> 执行授权：无需执行（仅评估/记录）`），
-   缺失或待补时用 `toolkit task update <键> --exec-auth "…"` 补齐（`task archive` 拒绝归档，`task check` 记 error）
+   缺失或待补时用 `toolkit task update <键> --exec-auth "全部开始，按计划执行"` 补齐（`task archive` 拒绝归档，`task check` 记 error）
 2. 计算目标文件 `archive/{completed 的 YYYYMM}/{completed 的 YYYYMMDD}.md`
 3. 读取已有归档文件（不存在则新建含文件头），把任务块加入
 4. 全文件按 `completed` 降序重排，块间补 `---` 分隔

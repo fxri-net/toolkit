@@ -14,7 +14,10 @@ export interface ExecAuthState {
 export function isValidExecAuthValue(value: string): boolean {
   const text = value.trim()
   if (text === "" || text === "（待补）") return false
-  if (text.startsWith("用户原句「") && text.endsWith("」")) return true
+  if (text.startsWith("用户原句「") && text.endsWith("」")) {
+    const inner = text.slice("用户原句「".length, -1).trim()
+    return inner !== "" && inner !== "…"
+  }
   return text.startsWith("无需执行")
 }
 
@@ -98,5 +101,5 @@ export function setExecAuthInBody(body: string, value: string): string {
 
 // 缺标记提示：给出可直接复制的补齐命令
 export function execAuthHint(key: string): string {
-  return `运行 toolkit task update ${key} --exec-auth "用户原句「…」" 补齐；无执行动作写 --exec-auth "无需执行（仅评估/记录）"`
+  return `运行 toolkit task update ${key} --exec-auth "全部开始，按计划执行" 补齐；无执行动作写 --exec-auth "无需执行（仅评估/记录）"`
 }

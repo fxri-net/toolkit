@@ -9,6 +9,8 @@ describe("执行授权校验器", () => {
     expect(isValidExecAuthValue("（待补）")).toBe(false)
     expect(isValidExecAuthValue("")).toBe(false)
     expect(isValidExecAuthValue("用户原句执行")).toBe(false)
+    expect(isValidExecAuthValue("用户原句「」")).toBe(false)
+    expect(isValidExecAuthValue("用户原句「…」")).toBe(false)
   })
 
   it("读取首个执行授权并跳过代码块", () => {
@@ -23,6 +25,7 @@ describe("执行授权校验器", () => {
     expect(renderExecAuth("用户原句「执行」")).toBe("> 执行授权：用户原句「执行」")
     expect(renderExecAuth("无需执行（仅评估/记录）")).toBe("> 执行授权：无需执行（仅评估/记录）")
     expect(() => renderExecAuth("（待补）")).toThrow("待补")
+    expect(() => renderExecAuth("用户原句「…」")).toThrow("格式无效")
     expect(() => renderExecAuth("  ")).toThrow("不能为空")
   })
 
@@ -36,7 +39,9 @@ describe("执行授权校验器", () => {
     expect(lines.indexOf("> 执行授权：用户原句「执行」")).toBe(lines.indexOf("> 授权：用户原句「方案」") + 1)
   })
 
-  it("提示带任务唯一键", () => {
-    expect(execAuthHint("20261130-唐启云-任务")).toContain("toolkit task update 20261130-唐启云-任务 --exec-auth")
+  it("提示带任务唯一键且不含占位符", () => {
+    const hint = execAuthHint("20261130-唐启云-任务")
+    expect(hint).toContain("toolkit task update 20261130-唐启云-任务 --exec-auth")
+    expect(hint).not.toContain("…")
   })
 })

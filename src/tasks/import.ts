@@ -510,7 +510,7 @@ export async function importTasks(source: string, tasksDir = ".tasks", options: 
     }
     if (noExecAuth.length > 0) {
       warnings.push(
-        `已完成但缺有效执行授权的 ${noExecAuth.length} 条记录：${noExecAuth.join("、")}（用 toolkit task update <唯一键> --exec-auth "…" 补齐；无执行动作写 无需执行（仅评估/记录））`,
+        `已完成但缺有效执行授权的 ${noExecAuth.length} 条记录：${noExecAuth.join("、")}（用 toolkit task update <唯一键> --exec-auth "全部开始，按计划执行" 补齐；无执行动作写 无需执行（仅评估/记录））`,
       )
     }
   } finally {
