@@ -1621,7 +1621,7 @@ export function registerSkillsCommands(program: Command): void {
     .argument("[type]", "patch / minor / major（缺省 patch）")
     .option("--all", "批量递增技能目录下的全部技能")
     .option("--dir <path>", "技能目录（可重复；缺省为本包 skills/）", collectDir, [])
-    .option("--sync-tables [files...]", "递增后同步技能表版本列（缺省 skills/README.md 与 docs/guide.md；外部目录须显式传文件）")
+    .option("--sync-tables [files...]", "递增后同步技能表版本列（缺省 skills/README.md 与 docs/guide/skills.md；外部目录须显式传文件）")
     .option("--set <version>", "直接设定版本（与递增类型互斥）")
     .option("--from <source>", "两处版本不一致时的取值源头：frontmatter / body（缺省报错）")
     .option("--dry-run", "只打印变更，不写盘")
@@ -1634,7 +1634,7 @@ export function registerSkillsCommands(program: Command): void {
         "",
         "外部仓用法：toolkit skill bump --dir skills --all patch",
         "两处版本不一致时默认报错；用 --from frontmatter|body 显式选择源头后再递增",
-        "--sync-tables 缺省同步 skills/README.md 与 docs/guide.md；外部目录须显式传文件",
+        "--sync-tables 缺省同步 skills/README.md 与 docs/guide/skills.md；外部目录须显式传文件",
       ].join("\n"),
     )
     .action(async (name: string | undefined, type: string | undefined, options: { all?: boolean; dir?: string[]; syncTables?: boolean | string[]; set?: string; from?: string; dryRun?: boolean; yes?: boolean; json?: boolean; format?: string }) => {
@@ -1694,7 +1694,7 @@ export function registerSkillsCommands(program: Command): void {
           const external = options.dir !== undefined && options.dir.length > 0
           if (explicit.length > 0) tableFiles = explicit.map((file) => resolve(process.cwd(), file))
           else if (external) tableSkipReason = "外部技能目录需显式传 --sync-tables <file...>"
-          else tableFiles = [join(process.cwd(), "skills/README.md"), join(process.cwd(), "docs/guide.md")]
+          else tableFiles = [join(process.cwd(), "skills/README.md"), join(process.cwd(), "docs/guide/skills.md")]
         }
         const tables = tableFiles.length > 0 ? syncSkillTables(tableFiles, results.map((item) => ({ name: item.name, version: item.to })), { dryRun: options.dryRun }) : []
         if (options.json || options.format === "json") printJson(jsonEnvelope({ command: "skill bump", data: { dryRun: Boolean(options.dryRun), skills: results, tables, tableSkipReason } }))

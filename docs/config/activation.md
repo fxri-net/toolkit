@@ -148,4 +148,4 @@ title: 作用域配置（activation / policies）
 ## 相关页面
 
 - 命令：[作用域](../cli/scope) · [技能分发](../cli/skill)
-- 参考：[配置参考](../config) · [常见问题](../faq)
+- 参考：[配置参考](../config) · [常见问题](../faq/)

@@ -282,4 +282,4 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 
 ## 相关页面
 
-- 参考：[完整攻略 · AI 技能包](../guide#ai-技能包-skills) · [技能来源](./skill-sources) · [配置参考 · 技能分发偏好](../config/skill)
+- 参考：[完整攻略 · AI 技能包](../guide/skills#ai-技能包-skills) · [技能来源](./skill-sources) · [配置参考 · 技能分发偏好](../config/skill)

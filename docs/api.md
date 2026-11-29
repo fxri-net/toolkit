@@ -145,4 +145,4 @@ redactText("联系 someone@example.com", true) // → "联系 s*****@*****.com"
 
 ## 相关页面
 
-- 参考：[CLI 参考](./cli) · [任务文件规范](./guide#任务文件规范)
+- 参考：[CLI 参考](./cli) · [任务文件规范](./guide/tasks#任务文件规范)

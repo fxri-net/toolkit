@@ -53,4 +53,4 @@ title: 技能来源（skill source）
 
 ## 相关页面
 
-- 参考：[技能分发](./skill) · [配置参考 · skillInstall](../config/skill) · [完整攻略 · AI 技能包](../guide#ai-技能包-skills)
+- 参考：[技能分发](./skill) · [配置参考 · skillInstall](../config/skill) · [完整攻略 · AI 技能包](../guide/skills#ai-技能包-skills)

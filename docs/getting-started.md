@@ -4,7 +4,7 @@
 > 不确定自己属于哪类？先看[适用场景](./scenarios)对号入座，再回来按本节操作。
 
 本工具用一套**纯 Markdown 任务文件 + 一条 CLI**，把方案、决策与规范留在仓库里，而不是随会话消失；
-发版 CHANGELOG 的写法见[完整攻略 · 多语言 CHANGELOG](./guide#多语言-changelog)。
+发版 CHANGELOG 的写法见[完整攻略 · 多语言 CHANGELOG](./guide/release#多语言-changelog)。
 
 ## 30 秒上手
 
@@ -18,7 +18,7 @@ toolkit setup              # 接入本机：装技能、配规则、设生效范
 
 想看一眼进度时问一句「现在有哪些没做完的任务」。确实需要手工兜底时，等价命令是
 `toolkit task init`（初始化）、`toolkit task check`（校验）、`toolkit task archive`（归档），
-文件名与 frontmatter 规范见[完整攻略 · 任务文件规范](./guide#任务文件规范)。
+文件名与 frontmatter 规范见[完整攻略 · 任务文件规范](./guide/tasks#任务文件规范)。
 
 > 已装过旧版本：升级 CLI 后让 AI 在项目里跑 `toolkit upgrade`，把旧工程与本机契约数据迁到当前版本（自带预览与确认）；随时可让 AI 跑 `toolkit status` 自查。
 
@@ -113,9 +113,9 @@ toolkit skill install --scope project  # （可选、不推荐）项目面分发
 - **外部来源**：`--source <name|path>` 临时纳入（已登记来源名、目录或 Git 地址），`--save` 登记为永久来源
 
 也可用上游安装器（技能走 GitHub 拉取，与 CLI 两条供应链，易版本漂移）：`pnpm dlx skills add fxri-net/toolkit --global`。
-完整选项与现场体检见[完整攻略 · AI 技能包](./guide#ai-技能包-skills)，命令契约见 [技能分发](./cli/skill)。
+完整选项与现场体检见[完整攻略 · AI 技能包](./guide/skills#ai-技能包-skills)，命令契约见 [技能分发](./cli/skill)。
 
-GitHub 拉不下来？国内网络走 [Gitee 镜像渠道](./faq#国内网络优先走哪条渠道)，内网 / 离线安装见 [FAQ · 内网或离线环境怎么装](./faq#内网或离线环境怎么装)。
+GitHub 拉不下来？国内网络走 [Gitee 镜像渠道](./faq/install#国内网络优先走哪条渠道)，内网 / 离线安装见 [FAQ · 内网或离线环境怎么装](./faq/install#内网或离线环境怎么装)。
 
 ## 几个术语，先说人话
 
@@ -194,4 +194,4 @@ toolkit rule compose   # 交互式选择预设或自定义模块，选完自动�
 
 ## 相关页面
 
-- 参考：[适用场景](./scenarios) · [操作手册](./handbook) · [完整攻略](./guide) · [CLI 参考](./cli) · [配置参考](./config) · [常见问题](./faq)
+- 参考：[适用场景](./scenarios) · [操作手册](./handbook) · [完整攻略](./guide/) · [CLI 参考](./cli) · [配置参考](./config) · [常见问题](./faq/)

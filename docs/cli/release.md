@@ -104,4 +104,4 @@ toolkit release mirror --dry-run     # 预演：只列出将写入与清理的�
 
 ## 相关页面
 
-- 参考：[完整攻略 · 多语言 CHANGELOG](../guide#多语言-changelog) · [配置参考 · 语言与镜像](../config/changelog)
+- 参考：[完整攻略 · 多语言 CHANGELOG](../guide/release#多语言-changelog) · [配置参考 · 语言与镜像](../config/changelog)

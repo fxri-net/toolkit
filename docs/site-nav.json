@@ -8,7 +8,7 @@
         { "text": "适用场景", "link": "/scenarios" },
         { "text": "内部推广", "link": "/adoption" },
         { "text": "操作手册", "link": "/handbook" },
-        { "text": "项目级激活", "link": "/guide#项目级激活模板" },
+        { "text": "项目级激活", "link": "/guide/skills#项目级激活模板" },
         { "text": "完整攻略", "link": "/guide" }
       ]
     },
@@ -58,8 +58,19 @@
         { "text": "内部推广", "link": "/adoption" },
         { "text": "操作手册", "link": "/handbook" },
         { "text": "多目录与工作区", "link": "/multi-project" },
-        { "text": "项目级激活", "link": "/guide#项目级激活模板" },
-        { "text": "完整攻略", "link": "/guide" }
+        { "text": "项目级激活", "link": "/guide/skills#项目级激活模板" },
+        {
+          "text": "完整攻略",
+          "link": "/guide",
+          "collapsed": false,
+          "items": [
+            { "text": "任务与方案", "link": "/guide/tasks" },
+            { "text": "Git 纳管", "link": "/guide/git" },
+            { "text": "会话与规范", "link": "/guide/sessions" },
+            { "text": "AI 技能包", "link": "/guide/skills" },
+            { "text": "发布与升级", "link": "/guide/release" }
+          ]
+        }
       ]
     },
     {
@@ -162,10 +173,10 @@
           "link": "/faq",
           "collapsed": false,
           "items": [
-            { "text": "安装与环境", "link": "/faq#安装与环境" },
-            { "text": "技能与规则", "link": "/faq#技能与规则" },
-            { "text": "任务与流程", "link": "/faq#任务与流程" },
-            { "text": "发版与升级", "link": "/faq#发版与升级" }
+            { "text": "安装与环境", "link": "/faq/install" },
+            { "text": "技能与规则", "link": "/faq/skills" },
+            { "text": "任务与流程", "link": "/faq/tasks" },
+            { "text": "发版与升级", "link": "/faq/release" }
           ]
         },
         { "text": "更新日志", "link": "/changelog" }

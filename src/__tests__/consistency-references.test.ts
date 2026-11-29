@@ -38,7 +38,7 @@ function createFixture(references: Record<string, string>): string {
   const files: Record<string, string> = {
     "skills/fxri-demo/SKILL.md": skillDoc,
     "skills/README.md": skillTable,
-    "docs/guide.md": skillTable,
+    "docs/guide/skills.md": skillTable,
   }
   for (const [rel, content] of Object.entries(references)) files[rel] = content
   for (const [rel, content] of Object.entries(files)) {

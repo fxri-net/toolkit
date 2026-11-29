@@ -195,4 +195,4 @@ toolkit task --view active --status 待办,进行中,阻塞
 
 ## 相关页面
 
-- 参考：[完整攻略 · 任务文件规范](../guide#任务文件规范) · [退出码](./exit-codes)
+- 参考：[完整攻略 · 任务文件规范](../guide/tasks#任务文件规范) · [退出码](./exit-codes)

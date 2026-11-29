@@ -29,11 +29,16 @@ function updateScrollHints(): void {
 }
 
 // 普通表：只加外壳，桌面数据表与移动记录列表共用同一份 DOM
-function wrapTable(table: HTMLTableElement): void {
+function wrapTable(table: HTMLTableElement, wide = false): void {
   const parent = table.parentElement
   if (!parent || parent.classList.contains("fx-table")) return
   const shell = document.createElement("div")
-  shell.className = "fx-table"
+  shell.className = wide ? "fx-table fx-table-wide" : "fx-table"
+  if (wide) {
+    shell.tabIndex = 0
+    shell.setAttribute("role", "region")
+    shell.setAttribute("aria-label", "表格，可横向滚动查看")
+  }
   parent.insertBefore(shell, table)
   shell.appendChild(table)
 }
@@ -90,7 +95,7 @@ function annotate(): void {
       table.setAttribute("role", "table")
       for (const row of Array.from(table.rows)) row.setAttribute("role", "row")
       for (const cell of Array.from(table.querySelectorAll("th, td"))) cell.setAttribute("role", "cell")
-      wrapTable(table)
+      wrapTable(table, headers.length >= 5)
     } else {
       wrapScrollable(table)
     }

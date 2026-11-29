@@ -262,4 +262,4 @@ cwd 位于安装根内 → `project`；cwd 位于包内 → `global`，其余 �
 
 ## 相关页面
 
-- 参考：[配置参考总览](../config) · [技能分发](../cli/skill) · [完整攻略 · AI 技能包](../guide#ai-技能包-skills)
+- 参考：[配置参考总览](../config) · [技能分发](../cli/skill) · [完整攻略 · AI 技能包](../guide/skills#ai-技能包-skills)

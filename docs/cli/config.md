@@ -99,4 +99,4 @@ toolkit config status --cwd <path>       # 指定向上查找的起始目录（�
 
 ## 相关页面
 
-- 参考：[配置参考](../config) · [完整攻略 · Git 纳管范围](../guide#git-纳管范围)
+- 参考：[配置参考](../config) · [完整攻略 · Git 纳管范围](../guide/git#git-纳管范围)

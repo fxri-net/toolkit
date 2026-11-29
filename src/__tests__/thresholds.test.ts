@@ -51,7 +51,7 @@ describe("文档引用的阈值与代码常量一致", () => {
 
   it("跨时区容差：任务文档、攻略与技能", () => {
     expect(doc("docs/cli/task.md")).toContain(`超过 ${tzHours}`)
-    expect(doc("docs/guide.md")).toContain(`超过 ${tzHours}`)
+    expect(doc("docs/guide/tasks.md")).toContain(`超过 ${tzHours}`)
     expect(doc("skills/fxri-plan-recap/SKILL.md")).toContain(tzHours)
     expect(doc("skills/fxri-plan-task/references/task-spec.md")).toContain(`UTC+${MAX_UTC_OFFSET_HOURS}`)
   })

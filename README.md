@@ -25,7 +25,7 @@ AI 负责执行、校验与归档，人负责确认方案、选择与验收；�
 分发侧 `skill` / `rule` / `scope` / `usage` / `concept`，交付侧 `release` / `docs`，隐私脱敏与版本迁移贯穿其中。
 
 - **零依赖 AI 技能包（skills）**：方案落盘、会话收尾、发版 CHANGELOG 等工作流沉淀为 Agent Skills，不绑定任何 AI 工具；skills 可以独立工作，
-  CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq.md#工具和-skills-都得装吗)）
+  CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq/install.md#工具和-skills-都得装吗)）
 - **不懂 AI 也能用**：任务管理与多语言 CHANGELOG 是纯 CLI 能力；术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语-先说人话)）
 
 ## 🚀 30 秒上手
@@ -60,10 +60,10 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 能力 | 适用场景 | 文档 |
 | --- | --- | --- |
 | 本机接入（setup） | 一条命令完成技能安装、全局规则配置与生效范围设置（交互向导，不初始化任务区） | [CLI 参考](./docs/cli/setup.md) |
-| 任务管理（task） | 方案落盘、总览过滤、校验归档、导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide.md#任务文件规范) |
-| 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide.md#conventions-规范沉淀地) |
+| 任务管理（task） | 方案落盘、总览过滤、校验归档、导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide/tasks.md#任务文件规范) |
+| 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions-规范沉淀地) |
 | 整体状态（status） | 一条命令汇总任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项；多仓工作区按改动自动选仓；`--check` 存在错误级问题时退出 1，可作自查门禁 | [CLI 参考](./docs/cli/status.md) |
-| 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide.md#ai-技能包-skills) · [常见问题](./docs/faq.md#工具和-skills-都得装吗) |
+| 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md#ai-技能包-skills) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
 | 全局规则（rule） | 按模块组合、排序与复制 AI 全局规则（含提交信息、技能使用情况等模块），预设与缓存随包分发 | [CLI 参考](./docs/cli/rule.md) |
 | 作用域（scope） | 按项目 / 目录决定技能是否生效：策略规则、白名单 / 黑名单、标记与 git 远端；默认全域；技能矩阵与内容闸门联动 | [CLI 参考](./docs/cli/scope.md) · [配置参考](./docs/config/activation.md) |
 | 技能使用情况（usage） | 统计技能调用次数、触发词与结果；默认关闭、不联网、数据只留本机 | [CLI 参考](./docs/cli/usage.md) · [技能使用情况概览](./docs/usage/index.md) |
@@ -87,7 +87,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | [内部推广](./docs/adoption.md) | 组织内推广：一句话介绍、讲稿、试点方案与决策者问答 |
 | [操作手册](./docs/handbook.md) | 日常照着做：每个场景该说什么、做什么 |
 | [多目录与工作区](./docs/multi-project.md) | 子目录执行、多仓与多层目录：自动选仓与旧落点处置 |
-| [完整攻略](./docs/guide.md) | 日常使用：工作流、Git 纳管、项目级激活、多语言 CHANGELOG |
+| [完整攻略](./docs/guide/) | 日常使用：工作流、Git 纳管、项目级激活、多语言 CHANGELOG |
 | [概念清单](./docs/concepts.md) | 按场景浏览可迁移的工程概念与采纳档位 |
 | [CLI 参考](./docs/cli.md) | 查命令、参数、默认值、退出码 |
 | [配置参考](./docs/config.md) | 查配置文件字段（全局 / 项目 / 本地三层） |
@@ -98,7 +98,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | [技能使用情况规则](./docs/rules/usage.md) | 启用本机使用统计后，约束 AI 不重复补记、不外传数据 |
 | [技能使用情况概览](./docs/usage/index.md) | 启用后可查技能调用次数、触发词与采集边界 |
 | [v1 → v2 升级](./docs/upgrade-v2.md) | 从 1.x 迁移：一键迁移与手工兜底 |
-| [常见问题](./docs/faq.md) | 遇到问题先来这里找 |
+| [常见问题](./docs/faq/) | 遇到问题先来这里找 |
 | [更新日志](./docs/changelog.md) | 查各版本变更内容 |
 | [完整文档站](https://fxri-net.github.io/toolkit/) | 在线阅读体验 |
 
@@ -139,7 +139,7 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
 - [fxri-test-tty](./skills/fxri-test-tty/SKILL.md)：交互路径真终端测试（PTY 驱动按键序列，断言退出码、落盘产物与沙箱隔离）
 - [fxri-base-adoption](./skills/fxri-base-adoption/SKILL.md)：概念目录与能力采纳（读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入）
 
-skills 与工具的关系、只在公司项目激活等说明见 [常见问题](./docs/faq.md) 与 [完整攻略](./docs/guide.md#ai-技能包-skills)。
+skills 与工具的关系、只在公司项目激活等说明见 [常见问题](./docs/faq/) 与 [完整攻略](./docs/guide/skills.md#ai-技能包-skills)。
 
 ## 📦 安装
 
@@ -158,7 +158,7 @@ npm / yarn / bun 用户与各方式对比见 [快速开始 · 完整安装](./do
 
 ## ⚙️ 环境要求
 
-- 运行环境 Node.js >= 18.17.0（Node 18 已 EOL，仅保证可运行，见 [常见问题](./docs/faq.md#node-18-能用吗)）
+- 运行环境 Node.js >= 18.17.0（Node 18 已 EOL，仅保证可运行，见 [常见问题](./docs/faq/install.md#node-18-能用吗)）
 - 开发本仓库 Node.js >= 20.19（以 `.node-version` 为准）
 
 ## 📄 版权信息

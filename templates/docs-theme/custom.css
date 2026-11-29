@@ -536,6 +536,18 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   border: 0;
 }
 
+/* 5 列以上宽表：桌面壳内横滑，保持列宽可读，不固定首列 */
+@media (min-width: 769px) {
+  .vp-doc .fx-table.fx-table-wide > table {
+    min-width: 760px;
+  }
+
+  .vp-doc .fx-table.fx-table-wide:focus-visible {
+    outline: 2px solid var(--fx-accent, #4f5bd5);
+    outline-offset: 2px;
+  }
+}
+
 .vp-doc .fx-table tr {
   border-top: 0;
 }

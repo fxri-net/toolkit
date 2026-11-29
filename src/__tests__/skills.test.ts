@@ -236,10 +236,10 @@ function resolveSkillRef(skillDir: string, doc: string, ref: string): string | n
 }
 
 describe("技能作者侧核对清单项门禁", () => {
-  it("两张技能版本表与 SKILL.md 真源版本一致（skills/README.md、docs/guide.md）", () => {
+  it("两张技能版本表与 SKILL.md 真源版本一致（skills/README.md、docs/guide/skills.md）", () => {
     const truth = new Map(listPackageSkills().map((s) => [s.name, s.version]))
     expect(truth.size).toBeGreaterThan(0)
-    for (const file of ["skills/README.md", "docs/guide.md"]) {
+    for (const file of ["skills/README.md", "docs/guide/skills.md"]) {
       const table = skillTableRows(file)
       // 行数守卫：整表被删或改名时逐项比对本会失去意义，须先卡住规模
       expect(table.size, `${file} 技能表行数与包内技能数不一致`).toBe(truth.size)
@@ -296,14 +296,14 @@ describe("技能作者侧核对清单项门禁", () => {
     }
   })
 
-  it("两张技能表的用途列逐字一致（skills/README.md ↔ docs/guide.md）", () => {
+  it("两张技能表的用途列逐字一致（skills/README.md ↔ docs/guide/skills.md）", () => {
     const readme = skillTableRows("skills/README.md")
-    const guide = skillTableRows("docs/guide.md")
+    const guide = skillTableRows("docs/guide/skills.md")
     expect(readme.size).toBeGreaterThan(0)
     // 行数守卫：整表被删或改名时逐项比对本会失去意义，须先卡住规模
-    expect(guide.size, "docs/guide.md 技能表行数与 skills/README.md 不一致").toBe(readme.size)
+    expect(guide.size, "docs/guide/skills.md 技能表行数与 skills/README.md 不一致").toBe(readme.size)
     for (const [name, row] of readme) {
-      expect(guide.get(name)?.usage, `docs/guide.md 中 ${name} 的用途描述与 skills/README.md 不一致`).toBe(row.usage)
+      expect(guide.get(name)?.usage, `docs/guide/skills.md 中 ${name} 的用途描述与 skills/README.md 不一致`).toBe(row.usage)
     }
   })
 

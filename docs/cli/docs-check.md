@@ -163,4 +163,4 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 
 ## 相关页面
 
-- 参考：[文档站主题](./docs-theme) · [退出码](./exit-codes) · [完整攻略 · 文档站部署](../guide#文档站部署)
+- 参考：[文档站主题](./docs-theme) · [退出码](./exit-codes) · [完整攻略 · 文档站部署](../guide/release#文档站部署)

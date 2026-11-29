@@ -806,7 +806,7 @@ describe("目标树补全与横切参数", () => {
       "--dry-run",
       "--sync-tables",
       join(originalCwd, "skills/README.md"),
-      join(originalCwd, "docs/guide.md"),
+      join(originalCwd, "docs/guide/skills.md"),
       "--format",
       "json",
     ])

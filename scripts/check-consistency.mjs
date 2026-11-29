@@ -71,7 +71,7 @@ function skillTableRows(file) {
 }
 
 // 两张技能表：名称集合、版本、层级、用途列行内代码必须与真源一致
-const tableFiles = ["skills/README.md", "docs/guide.md"]
+const tableFiles = ["skills/README.md", "docs/guide/skills.md"]
 for (const file of tableFiles) {
   const rows = skillTableRows(file)
   if (rows.length === 0) {

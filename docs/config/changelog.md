@@ -62,4 +62,4 @@ title: 语言与镜像（changelog / changelogDoc）
 
 ## 相关页面
 
-- 参考：[配置参考总览](../config) · [完整攻略 · 多语言 CHANGELOG](../guide#多语言-changelog) · [发版与更新日志](../cli/release)
+- 参考：[配置参考总览](../config) · [完整攻略 · 多语言 CHANGELOG](../guide/release#多语言-changelog) · [发版与更新日志](../cli/release)

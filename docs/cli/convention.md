@@ -45,7 +45,7 @@ toolkit convention format --format json        # JSON 输出：status、目录�
 `common.md` 不再是恒读面，只是跨面原则所在的一个普通分册。
 
 载体结构（v1 / v2 / v3 形态、三分区、稳定 ID、`history.md` / `retired.md`）与读写细则见[完整攻略 · conventions/：
-规范沉淀地](../guide#conventions-规范沉淀地)。
+规范沉淀地](../guide/sessions#conventions-规范沉淀地)。
 
 ## 存量载体归一
 
@@ -64,4 +64,4 @@ toolkit convention format --format json        # JSON 输出：status、目录�
 
 ## 相关页面
 
-- 参考：[完整攻略 · conventions/](../guide#conventions-规范沉淀地) · [完整攻略 · 存量规范载体迁移](../guide#存量规范载体迁移)
+- 参考：[完整攻略 · conventions/](../guide/sessions#conventions-规范沉淀地) · [完整攻略 · 存量规范载体迁移](../guide/sessions#存量规范载体迁移)
