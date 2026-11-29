@@ -147,6 +147,33 @@ describe("文档一致性：版本登记", () => {
     expect(details).toContain("执行期记录")
     expect(details).toContain("清理备份与执行期记录")
   })
+
+  // 多版本测试与多方一致默认只作用于未推送批次；默认对象、空批次与全仓搜索边界缺一即失败
+  it("多版本测试与多方一致的默认作用对象落档齐全", () => {
+    const versionMatrix = readDoc("skills/fxri-base-adoption/references/version-matrix.md")
+    for (const phrase of ["未推送批次", "最终树", "无对象可测"]) {
+      expect(versionMatrix, `version-matrix 缺少「${phrase}」`).toContain(phrase)
+    }
+    const multiFace = readDoc("skills/fxri-base-adoption/references/multi-face.md")
+    for (const phrase of ["未推送改动", "全仓", "无对象可查"]) {
+      expect(multiFace, `multi-face 缺少「${phrase}」`).toContain(phrase)
+    }
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{
+        id: string
+        aliases: string[]
+        summary: string
+        adoption: { steps: Array<{ title: string }> }
+      }>
+    }
+    const version = catalog.concepts.find((item) => item.id === "version-matrix-testing")
+    expect(version?.summary).toContain("未推送批次")
+    expect(version?.adoption.steps.some((step) => step.title === "定对象与范围")).toBe(true)
+    const multi = catalog.concepts.find((item) => item.id === "three-way-consistency")
+    expect(multi?.aliases).toContain("多方一致")
+    expect(multi?.summary).toContain("未推送改动")
+    expect(multi?.adoption.steps.some((step) => step.title === "定对象与范围")).toBe(true)
+  })
 })
 
 // 站点更新日志主页的期望内容：直接调用镜像脚本的转换函数，不在测试内复刻同一份逻辑

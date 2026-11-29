@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 概念采纳：任何「某类做法怎么落地 / 要不要引入某种工程实践」的请求都归这里——整理提交历史（含评估未推送提交哪些值得整合、执行前按整理口径检查）、写质量门禁、多面一致、脱敏、安全删除、文档排序、多版本验证、任务生命周期、项目根与作用域等；也含工具选型与「这工具能给项目什么」。只要用户提到上述动作、描述命中概念现象，或遇到不熟悉的做法、非常规流程、拿不准该怎么落地，就加载；用户没点名概念目录也算。进入后按场景给候选与成本，再由用户选择并逐步采纳。唯一不覆盖：直接编写业务代码与任务建档。
 license: MIT
 metadata:
-  version: "0.1.18"
+  version: "0.1.19"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.18（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.1.19（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -46,6 +46,8 @@ metadata:
    只要即将执行 rebase / squash / amend / filter 等 git 历史改写，必须先加载 `history-compaction`，
    完成范围、备份、呈现方式与版本重判确认；未加载不得动手。
    开始前提示不可逆风险（本地可恢复、远端强推不可撤销）；结束后询问是否清理备份与执行期记录，未确认不删。
+   多版本测试、多方一致等动作同样默认作用于当前分支未推送批次（含工作区改动）；已推送、指定范围或全量须用户显式要求，
+   起点只缩小范围，空批次要明确说明。
 6. **取步骤**：执行 `toolkit concept show <id> --format json`，按 `adoption.steps` 逐步落地；`reference` 字段是本仓实现，只在用户已装本工具时作对照。
 7. **先预览后写入**：涉及写入 / 删除 / 覆盖时先列出目标并披露不可恢复部分；用户确认后再执行。
 8. **验收**：跑项目自己的门禁；失败按步骤回滚。
@@ -64,3 +66,5 @@ metadata:
 - 本仓参考实现：包内 `concepts/reference.json`（可选，需安装本工具）。
 - 命令：`toolkit concept list`、`toolkit concept show <id>`。
 - 历史整理校验命令：[history-check.md](./references/history-check.md)。
+- 多版本测试口径：[version-matrix.md](./references/version-matrix.md)。
+- 多方一致走查口径：[multi-face.md](./references/multi-face.md)。
