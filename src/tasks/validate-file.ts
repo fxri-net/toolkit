@@ -253,6 +253,38 @@ function heldSectionIssues(name: string, lines: string[], fmEnd: number, status:
   return issues
 }
 
+const SCOPE_HEADING_RE = /^##\s+影响范围\s*$/
+const SPEC_FACE_RE = /^\s*[-*+]\s*规范面\s*[：:]/
+
+// 影响范围规范面（软告警）：已写影响范围时须逐项给出规范面结论，
+// 避免「文档 / 技能 / 变更集 / 概念 / 规则锚点」只在被追问后补
+function specFaceIssues(name: string, lines: string[], fmEnd: number): CheckIssue[] {
+  const issues: CheckIssue[] = []
+  let head = -1
+  for (let i = fmEnd; i < lines.length; i += 1) {
+    if (SCOPE_HEADING_RE.test(lines[i] ?? "")) {
+      head = i
+      break
+    }
+  }
+  if (head < 0) return issues
+  let end = lines.length
+  for (let i = head + 1; i < lines.length; i += 1) {
+    if (H2_RE.test(lines[i] ?? "")) {
+      end = i
+      break
+    }
+  }
+  if (lines.slice(head + 1, end).some((line) => SPEC_FACE_RE.test(line))) return issues
+  issues.push({
+    level: "warn",
+    file: name,
+    line: head + 1,
+    message: "影响范围缺少「规范面」结论：补一行 - 规范面：能力自身 / 文档 / 技能 / 变更集 / 规则锚点 / 概念 / 载体 逐项标注 已同步 或 无触达（理由）",
+  })
+  return issues
+}
+
 // 阻塞节规范：三行固定（阻塞原因 / 解除条件 / 阻塞日期），解除后保留并追加解除记录
 const BLOCK_LABELS = ["阻塞原因", "解除条件", "阻塞日期"] as const
 const BLOCK_HEADING_RE = /^##\s+阻塞\s*$/
@@ -590,6 +622,9 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
 
   // 阻塞节：仅约束当前处于阻塞的档，非阻塞档保留该节不校验
   issues.push(...blockSectionIssues(name, lines, fmEnd, fm.status ?? ""))
+
+  // 影响范围规范面：写了影响范围就须给各规范面的结论，避免只在被追问时补
+  issues.push(...specFaceIssues(name, lines, fmEnd))
 
   return issues
 }

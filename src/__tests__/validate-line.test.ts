@@ -25,4 +25,21 @@ describe("CheckIssue.line 行号定位", () => {
     expect(hit?.line).toBeUndefined()
     rmSync(dir, { recursive: true, force: true })
   })
+
+  it("影响范围缺少规范面结论时给出软告警", () => {
+    const dir = makeTasksDir("fxts-tk-face-")
+    writeActiveTask(dir, "20260903-唐启云-规范面.md", { body: "## 影响范围\n\n- 代码：src/a.ts" })
+    const hit = validateTasks(dir).issues.find((i) => i.message.includes("规范面"))
+    expect(hit?.level).toBe("warn")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("影响范围带规范面结论时不告警", () => {
+    const dir = makeTasksDir("fxts-tk-face-")
+    writeActiveTask(dir, "20260903-唐启云-规范面.md", {
+      body: "## 影响范围\n\n- 规范面：能力自身 已覆盖；文档 无触达；技能 无触达；变更集 patch；规则锚点 无触达；概念 无触达；载体 无触达",
+    })
+    expect(validateTasks(dir).issues.some((i) => i.message.includes("规范面"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
 })
