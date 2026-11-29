@@ -54,7 +54,7 @@ features:
     linkText: 查看任务管理
   - icon: 📁
     title: 协作 · 多目录与工作区
-    details: 在子目录执行或混排多个仓库时，AI 自动选仓，产物统一落在项目根。
+    details: 在子目录执行或混排多个仓库时，按唯一信号自动选仓，产物统一落在项目根；容器会话只读汇总，规范与写入按项目会话生效。
     link: ./multi-project
     linkText: 查看多目录
   - icon: 📋
