@@ -1,5 +1,70 @@
 # 方弦工具集
 
+## 2.0.14
+
+> 2026-11-30 发布
+
+### ✨ 新增功能
+
+- `toolkit capability` 能力复读命令，分组列出规则模块、技能、概念与命令组，支持 `--brief` 与 `--format json`
+- `fxri-plan-task` 增加指令分解与授权台账参考，综合指令拆 `R1…Rn` 并逐条记录授权类型
+- `fxri-writing-skill` 明确技能可独立安装，跨技能引用必须带「技能源」兜底，不写无兜底的越界路径
+- `fxri-writing-skill` 明确通用技能规范实现中立，不写具体产品名 / 命令 / 包内路径
+- `task check` 对已写「影响范围」但缺「规范面」结论的 active 任务给出软告警，作为被动兜底
+- `task export` 路径可选，省略或 `-` 输出到标准输出，`--format` 可覆盖扩展名
+- `task import` 支持 `-` 从标准输入读取与 `--on-conflict rename/skip`，同名任务文件可按策略跳过
+- `task export` / `task import` 在交互终端无参调用时进入向导，导入在写盘前确认（`--yes` 跳过）
+- `usage data export` 支持位置参数与 `--format`、无参向导；`usage data import` 支持位置参数、`-` 标准输入与 `--format`（`--type` / `--file` 保留为旧写法）
+- 文档站主题 2.5，表格列数判定、外壳与字段标签在构建期完成，宽度偏好用 head 内联脚本在首帧前应用，消除刷新时的一次性样式跳变
+- 主题新增 `markdown-tables.ts` 与 `width-init.ts`（随 `docs theme write` 写入），并提供 `fxriMarkdownTables` 与 `widthInitScript` 配置助手
+- 概念目录加入「首帧稳定」，覆盖构建期定终态、首帧前初始化与占位不跳动
+- 发版前 CI 预检提醒（有 CI 与发布渠道且存在未推送提交时）
+- CI 基线概念包，补跨平台路径同一性与计数器断言变体
+- `width-init.ts` 导出 `DEFAULT_WIDTH` 与 `widthInitHeadEntry`，站点配置的默认宽度与 head 条目共用同一来源
+
+### 🔧 功能调整
+
+- 未排期任务归档后「计划位置」统一写「已归档」，保留前置 / 后继；已排期保持原值
+- `fxri-plan-recap` 恢复流程先跑 `toolkit capability --brief` 复读能力，覆盖新会话、上下文压缩后与长任务开工前
+- 任务档模板与 `task add` 生成的档增加「授权」行，计划表固定列改为需求 ID / 原始指令 / 任务 / 授权类型 / 状态
+- `fxri-plan-review` 复核清单增加多需求拆分与授权复用检查
+- `fxri-base-safety` 要求不可逆动作前引用授权原句、对象与范围，无引用视为未授权
+- `task export --format` 与扩展名不一致时告警并写明实际格式
+- `xlsx` 仅在标准输出为终端时拒绝，重定向到文件允许
+- `usage data export/import` 的 `--format`/`--type`、位置参数/`--out`/`--file` 冲突时告警并写明生效项
+- 任务与使用数据的导入向导在 `--dry-run` 下使用「预演导入」确认文案
+- C-49 检查覆盖裸 `fxri-*/references/` 引用；补齐 plan-task / plan-review / base-safety / release-changelog 的降级说明
+- `docs/guide/skills.md` 修正 `core` 必装表述，补跨技能引用降级说明
+- `fxri-base-adoption` 标明概念目录依赖 `@fxri/toolkit` 包，单技能安装时需先安装工具
+- `fxri-plan-review` 补 `fxri-plan-task` 文件级降级说明
+- `skills/README.md` 与 `docs/guide/skills.md` 提示包级资源依赖与单技能安装边界
+- `fxri-plan-task` 增加技能前置与发版时序纪律，校验阶段要求同类失败一次修完并核对已推送运行
+- `fxri-plan-review` 复核清单新增回归可失败性检查
+- `fxri-plan-recap` 收尾链路补验证闭环与 `release bump` 时序
+- `fxri-base-safety` 路径类回归用例必须能在本地制造失败
+- 跨技能引用与包级资源依赖改为通用形态，只保留角色化降级路径
+- `docs theme check` 检查站点配置是否注册 `fxriMarkdownTables` 与宽度初始化脚本，缺失只告警并给可复制片段
+- `docs theme write` 结束时打印接线提醒，缺注册项时直接给出片段
+- `usage data import` 按扩展名推断 json / jsonl，标准输入必须显式 `--format`，不再默认 jsonl
+- JSON 导入剥离 BOM，文件与标准输入同口径
+
+### ⚡ 优化改进
+
+- 跨平台路径同一性补链接别名回归用例，本地即可复现短名 / 软链等价目录的归一问题，避免只在特定 runner 暴露
+- 测试期望路径同步归一，补短名 / 软链等价路径回归用例
+- `skill-distribution` 增加 `independent-install` 变体；C-66 / C-67 按技能已承载退休入载体归档
+- `check-consistency` 增加通用技能规范中立性检查
+- 首页特性卡链接间距与表格 / 小标题刻度统一
+
+### 🐛 问题修复
+
+- 路径比较统一取磁盘真实形态，避免 Windows 短名 / macOS 软链导致 active 暂存漏检、分裂产物误告警与旧落点误报
+
+### 📝 文档更新
+
+- 归档说明补充计划位置归一规则
+- 规范对照新增 `- 规范面：…` 一行写法，逐项标注 已同步 / 无触达（理由），主动填写为硬要求
+
 ## 2.0.13
 
 > 2026-11-29 发布
