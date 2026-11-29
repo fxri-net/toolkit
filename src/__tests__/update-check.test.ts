@@ -41,6 +41,7 @@ import {
   runUpdateCheckWorker,
   shouldShowUpdateHint,
   UPDATE_CHECK_WORKER_ARG,
+  updateCheckWorkerSpawnOptions,
 } from "../update-check"
 import { fetchLatestVersion, versionGt } from "../version"
 import { spawn } from "node:child_process"
@@ -373,6 +374,28 @@ describe("emitVersionHint 提示渠道与例外", () => {
     expect(readHintTiming().checkedAt).toBe(1700000000000)
     useConfig({ updateCheck: { channels: { cli: { notify: "off" } } } })
     expect(readHintTiming().nextHintAt).toBeNull()
+  })
+})
+
+describe("后台 worker 启动参数", () => {
+  it("切到临时目录，不继承项目工作目录", () => {
+    const options = updateCheckWorkerSpawnOptions()
+    expect(options).toMatchObject({ detached: true, stdio: "ignore", windowsHide: true })
+    expect(options.cwd).toBe(sandbox)
+    expect(options.cwd).not.toBe(process.cwd())
+  })
+
+  it("缓存过期时派生的 worker 使用临时目录", () => {
+    writeCache({ latest: "", lastCheckedAt: 0 })
+    captureOutput()
+    emitVersionHint("2.0.12", { argv: [], exitCode: 0 })
+    expect(mockedSpawn).toHaveBeenCalledTimes(1)
+    expect(mockedSpawn.mock.calls[0]?.[2]).toMatchObject({
+      cwd: sandbox,
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    })
   })
 })
 

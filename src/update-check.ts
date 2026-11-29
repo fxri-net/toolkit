@@ -450,16 +450,22 @@ export function formatUpdateHint(latest: string, current: string): string {
   return line.hint(`提示：toolkit ${latest} 可用（当前 ${current}），运行 pnpm add -g @fxri/toolkit 升级后请开新会话。`)
 }
 
+// 后台 worker 启动参数：显式切到临时目录，避免继承项目工作目录造成占用
+export function updateCheckWorkerSpawnOptions(): {
+  cwd: string
+  detached: true
+  stdio: "ignore"
+  windowsHide: true
+} {
+  return { cwd: tmpdir(), detached: true, stdio: "ignore", windowsHide: true }
+}
+
 // 派生后台 worker：detached + stdio ignore + unref，父进程照常退出、子进程独立完成刷新
 function spawnUpdateCheckWorker(): void {
   const entry = process.argv[1]
   if (!entry) return
   try {
-    const child = spawn(process.execPath, [entry, UPDATE_CHECK_WORKER_ARG], {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    })
+    const child = spawn(process.execPath, [entry, UPDATE_CHECK_WORKER_ARG], updateCheckWorkerSpawnOptions())
     child.unref()
   } catch {
     // 派生失败忽略：升级检查不阻塞主流程
