@@ -156,8 +156,8 @@
   }
 }
 
-/* 标准模式：外壳、首页与文档页整体收窄 */
-html.fx-standard {
+/* 窄屏模式：外壳、首页与文档页整体收窄 */
+html.fx-narrow {
   --fxri-shell: 1280px;
 }
 
@@ -283,9 +283,37 @@ html .Layout .VPDoc:not(.has-sidebar) .content {
   max-width: 720px;
 }
 
-/* 首页 hero 右侧自定义展示：取消默认图片的位移，避免与文案列重叠 */
+/* 首页 hero 双栏：左侧自适应填满，右侧按比例分配；窄视口隐藏卡片 */
+html .VPHome .VPHero:has(.fx-hero-aside) .container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 34%);
+  column-gap: 48px;
+  align-items: center;
+}
+
+html .VPHome .VPHero:has(.fx-hero-aside) .main {
+  width: auto;
+  max-width: none;
+}
+
+html .VPHome .VPHero:has(.fx-hero-aside) .text {
+  max-width: none;
+}
+
+html .VPHome .VPHero:has(.fx-hero-aside) .image {
+  width: auto;
+}
+
 html .VPHome .VPHero:has(.fx-hero-aside) .image-container {
+  width: 100%;
+  height: auto;
   transform: none;
+}
+
+@media (max-width: 959px) {
+  html .VPHome .VPHero:has(.fx-hero-aside) .image {
+    display: none;
+  }
 }
 
 /* 特性卡片：描边 + 悬浮反馈，打在卡片本体而非网格单元，避免各站间距不一致 */

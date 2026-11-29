@@ -3,10 +3,23 @@ layout: home
 # 首页无正文 h1，显式给 title 避免浏览器标签出现「方弦工具集 - 方弦工具集」重复
 title: 把 AI 协作沉淀为工程资产
 
+heroAside:
+  title: 一条任务的一生
+  steps:
+    - role: 你
+      text: 说出需求
+    - role: AI
+      text: 出方案并落成任务档
+    - role: 你 + AI
+      text: 你确认后 AI 执行
+    - role: 工具
+      text: 校验 → 归档 → 沉淀
+  note: 方案 → 任务档 → 门禁 → 归档
+
 hero:
   name: 方弦工具集
   text: 把 AI 协作沉淀为工程资产
-  tagline: 专为多人 + AI 跨项目协作打造。方案与交付离开对话、进入仓库：可校验、可分发、可迁移。
+  tagline: 专为多人 + AI 跨项目协作打造。AI 把方案与交付从对话带进仓库：可校验、可分发、可迁移。
   actions:
     - theme: brand
       text: 30 秒上手
@@ -21,82 +34,82 @@ hero:
 features:
   - icon: ✅
     title: 协作 · 方案落盘即约束
-    details: 方案确认即落盘为任务文件，校验、归档与规范沉淀全自动。
+    details: AI 把确认过的方案落成任务档，含背景、步骤、影响范围与验证；校验、归档与沉淀自动完成。
     link: ./guide
     linkText: 查看工作流
   - icon: 📐
     title: 协作 · 规范载体可校验
-    details: 把任务里提炼的规范收进可检索载体，支持升级与体检。
+    details: AI 从任务里提炼规范，收进可检索的载体；载体可升级、可体检，规则不靠人记。
     link: ./cli/convention
     linkText: 查看规范载体
   - icon: 🔒
     title: 协作 · 多人协作不互踩
-    details: 任务唯一键与归档锁，多人多 AI 同时维护不互相覆盖。
+    details: 任务用唯一键与归档锁隔离，多人、多 AI 同时写入也不会互相覆盖。
     link: ./cli/task
     linkText: 查看任务规范
   - icon: 📊
     title: 协作 · 全目录总览与统计
-    details: 一条命令扫全目录，按状态、负责人与日期过滤并导出。
+    details: 一条命令扫全目录，按状态、负责人与日期过滤；结果可导出，进度不用逐个翻文件。
     link: ./cli/task
     linkText: 查看任务管理
   - icon: 📁
     title: 协作 · 多目录与工作区
-    details: 子目录执行与多仓混排时自动选仓，产物统一落项目根。
+    details: 在子目录执行或混排多个仓库时，AI 自动选仓，产物统一落在项目根。
     link: ./multi-project
     linkText: 查看多目录
   - icon: 📋
     title: 协作 · 一眼自查
-    details: 一条命令汇总任务、技能、配置与文档站状态，可当门禁。
+    details: 一条命令汇总任务、技能、配置与文档站状态；可接进 CI 当门禁，异常先于发布暴露。
     link: ./cli/status
     linkText: 查看状态
   - icon: 🧩
     title: 分发 · AI 技能包
-    details: 零依赖 Agent Skills，一份内容分发到各 agent。
+    details: 零依赖 Agent Skills，一份内容分发到各 agent；升级只需替换技能源。
     link: ./cli/skill
     linkText: 查看技能分发
   - icon: 💡
     title: 分发 · 概念目录可采纳
-    details: 按场景浏览可迁移的工程概念与采纳步骤，本体不绑定工具。
+    details: 按场景浏览可迁移的工程概念与采纳步骤；概念本体不绑定工具，换工具也能复用。
     link: ./concepts
     linkText: 查看概念清单
   - icon: 🧭
     title: 分发 · 全局规则可组合
-    details: 按模块组合、排序并复制 AI 全局规则，升级后重新组合即同步。
+    details: 按模块组合、排序并复制 AI 全局规则；升级后重新组合即可同步，快照不漂移。
     link: ./cli/rule
     linkText: 查看规则组合
   - icon: 🎯
     title: 分发 · 作用域按目录生效
-    details: 按目录、标记或 git 远端限定生效范围，默认全域。
+    details: 按目录、项目标记或 git 远端限定技能生效范围，默认全域，跨项目不乱套。
     link: ./cli/scope
     linkText: 查看作用域
   - icon: 📈
     title: 分发 · 技能使用有据可查
-    details: 统计技能在哪些会话、被哪句话触发，数据只留本机。
+    details: 统计技能被哪些会话、哪句话触发；数据只留本机，默认关闭，开启后可导出。
     link: ./cli/usage
     linkText: 查看使用统计
   - icon: 🌍
     title: 治理 · 多语言日志
-    details: 变更集按类型分组生成多语言更新日志，分组标题可本地化。
+    details: 变更集按类型分组生成多语言更新日志，分组标题可本地化，发版记录自动成稿。
     link: ./cli/release
     linkText: 查看发版
   - icon: 🛡️
     title: 治理 · 隐私脱敏
-    details: 任务与日志落盘前自动掩码邮箱、手机号与密钥。
+    details: 任务与日志落盘前自动掩码邮箱、手机号与密钥，敏感信息不进仓库。
     link: ./cli/privacy
     linkText: 查看隐私体检
   - icon: 🌐
     title: 治理 · 文档站工程化
-    details: 主题、导航与构建产物按随包规则校验，漂移可发现。
+    details: 主题、导航与构建产物按随包规则校验；跨仓样式漂移与死链会被检查出来。
     link: ./cli/docs-theme
     linkText: 查看文档站主题
   - icon: 🔄
     title: 治理 · 升级迁移可回滚
-    details: 旧配置、技能旧名与契约数据一次迁移，预演与回滚齐备。
+    details: 旧配置、技能旧名与契约数据一次迁移；先预演再落盘，失败可按备份回滚。
     link: ./cli/upgrade
     linkText: 查看升级迁移
   - icon: 🧰
     title: 治理 · 配置体检
-    details: 三层配置的生效值与来源一目了然，改动前可预演。
+    details: 三层配置的生效值与来源一目了然；改动前可预演，避免改了不生效。
     link: ./cli/config
     linkText: 查看配置体检
 ---
@@ -142,7 +155,7 @@ toolkit setup  # 装技能、配规则、设生效范围（交互向导，可在
 内网方案与完整步骤见[快速开始](./getting-started#完整安装)。进入项目后技能会自行初始化任务区与规范载体，手工兜底用 `toolkit task init`。
 官方只推荐全局安装：团队约定锁定全局版本，下个稳定版全员统一升级；工具面向任意本地项目目录，不绑定语言、框架与包管理器。
 
-已装过旧版本：升级 CLI 后在项目内跑 `toolkit upgrade`，把旧工程与本机契约数据迁到当前版本（自带预览与确认）；`toolkit status` 可自查。
+已装过旧版本：升级 CLI 后让 AI 在项目里跑 `toolkit upgrade`，把旧工程与本机契约数据迁到当前版本（自带预览与确认）；随时可让 AI 跑 `toolkit status` 自查。
 
 详细步骤见[快速开始](./getting-started)。
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 整站宽窄切换：默认宽屏（可在 themeConfig.fxri.defaultWidth 改为 standard）
+// 整站宽窄切换：默认宽屏（可在 themeConfig.fxri.defaultWidth 改为 narrow）
 import { computed, onMounted, ref } from "vue"
 import { useData } from "vitepress"
 
@@ -7,29 +7,29 @@ const STORAGE_KEY = "fxri-site-width"
 
 const { theme } = useData()
 // 站点默认宽度：未配置时按推荐值宽屏
-const defaultStandard = computed(() => {
-  const fxri = (theme.value as { fxri?: { defaultWidth?: "wide" | "standard" } }).fxri
-  return fxri?.defaultWidth === "standard"
+const defaultNarrow = computed(() => {
+  const fxri = (theme.value as { fxri?: { defaultWidth?: "wide" | "narrow" } }).fxri
+  return fxri?.defaultWidth === "narrow"
 })
 
-// 当前是否标准模式；本地已保存的用户选择优先于站点默认
-const standard = ref(false)
+// 当前是否窄屏；本地已保存的用户选择优先于站点默认
+const narrow = ref(false)
 
 // 同步根元素类，公共段据此切换整站框架宽度
 function apply(value: boolean): void {
-  standard.value = value
-  document.documentElement.classList.toggle("fx-standard", value)
+  narrow.value = value
+  document.documentElement.classList.toggle("fx-narrow", value)
 }
 
 onMounted(() => {
   const stored = window.localStorage.getItem(STORAGE_KEY)
-  apply(stored ? stored === "standard" : defaultStandard.value)
+  apply(stored ? stored === "narrow" : defaultNarrow.value)
 })
 
 function toggleWidth(): void {
-  const next = !standard.value
+  const next = !narrow.value
   apply(next)
-  window.localStorage.setItem(STORAGE_KEY, next ? "standard" : "wide")
+  window.localStorage.setItem(STORAGE_KEY, next ? "narrow" : "wide")
 }
 </script>
 
@@ -39,12 +39,12 @@ function toggleWidth(): void {
       class="fx-width-switch-track"
       type="button"
       role="switch"
-      :aria-checked="!standard"
-      :aria-label="standard ? '切换到宽屏' : '切换到标准'"
-      :title="standard ? '切换到宽屏' : '切换到标准'"
+      :aria-checked="!narrow"
+      :aria-label="narrow ? '切换到宽屏' : '切换到窄屏'"
+      :title="narrow ? '切换到宽屏' : '切换到窄屏'"
       @click="toggleWidth"
     >
-      <span class="fx-width-switch-text">{{ standard ? "标准" : "宽屏" }}</span>
+      <span class="fx-width-switch-text">{{ narrow ? "窄屏" : "宽屏" }}</span>
       <span class="fx-width-switch-knob" />
     </button>
   </div>
@@ -61,8 +61,7 @@ function toggleWidth(): void {
   border-left: 1px solid var(--vp-c-divider);
 }
 
-/* 文字内置的滑杆开关：宽屏用浅品牌底，标准用中性底，保持低饱和 */
-/* 全部状态瞬时生效：底色、文字与滑杆都不做过渡，避免切换到标准模式时残留宽屏观感 */
+/* 文字内置的滑杆开关：宽屏用浅品牌底，窄屏用中性底，保持低饱和 */
 .fx-width-switch-track {
   position: relative;
   width: 64px;
@@ -85,7 +84,7 @@ function toggleWidth(): void {
   outline-offset: 2px;
 }
 
-/* 文字随状态瞬时换边，避免出现「先宽屏后标准」的过渡动画 */
+/* 文字随状态瞬时换边，避免出现「先宽屏后窄屏」的过渡动画 */
 .fx-width-switch-text {
   position: absolute;
   top: 0;

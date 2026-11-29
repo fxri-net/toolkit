@@ -15,7 +15,7 @@ import ModelMap from './.vitepress/theme/components/diagrams/ModelMap.vue'
 
 ## 一句话
 
-把对话里的方案变成仓库里可校验的资产，再把做法分发给 AI——循环跑起来之后，换人不换做法、换会话不丢上下文。
+AI 把对话里的方案变成仓库里可校验的资产，再把做法分发给下一个会话——循环跑起来之后，换人不换做法、换会话不丢上下文。
 
 ## 一张图看懂
 

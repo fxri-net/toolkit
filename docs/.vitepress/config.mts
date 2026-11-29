@@ -42,7 +42,7 @@ export default defineConfig({
     transformItems: (items) => items.filter((item) => !/(^|\/)404(\.html)?$/.test(item.url)),
   },
   themeConfig: {
-    // 整站宽度默认值：宽屏（推荐）；可改为 standard，用户本地选择优先
+    // 整站宽度默认值：宽屏（推荐）；可改为 narrow，用户本地选择优先
     fxri: { defaultWidth: "wide" },
     // 导航栏 logo（字符串路径由 VitePress 自动拼接 base 前缀）
     logo: "/logo.png",
@@ -79,5 +79,5 @@ export default defineConfig({
     returnToTopLabel: "回到顶部",
     sidebarMenuLabel: "菜单",
     socialLinks: [{ icon: "github", link: githubRepo }],
-  } as DefaultTheme.Config & { fxri?: { defaultWidth?: "wide" | "standard" } },
+  } as DefaultTheme.Config & { fxri?: { defaultWidth?: "wide" | "narrow" } },
 })
