@@ -208,3 +208,21 @@ describe("guard 读取项目真源", () => {
     expect(result.content).not.toBe(buildSkillGateShell("fxri-plan-task", ""))
   })
 })
+
+describe("未启用项目面的状态口径", () => {
+  it("无归属账且无项目层选择集时不报缺失，默认名单只作启用预览", () => {
+    const report = projectSkillsStatus(project)
+    expect(report.enabled).toBe(false)
+    expect(report.pending).toEqual([])
+    expect(report.dirs.flatMap((dir) => dir.items).some((item) => item.state === "missing")).toBe(false)
+    // 默认 core 名单仍保留，供启用预览展示
+    expect(report.selection.length).toBeGreaterThan(0)
+  })
+
+  it("保存项目层选择集后按已启用口径报缺失", () => {
+    writeProjectConfig({ projectSkill: { selection: ["fxri-plan-task"] } })
+    const report = projectSkillsStatus(project)
+    expect(report.enabled).toBe(true)
+    expect(report.pending.some((item) => item.name === "fxri-plan-task")).toBe(true)
+  })
+})

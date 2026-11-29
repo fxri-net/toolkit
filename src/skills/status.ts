@@ -31,6 +31,7 @@ import {
   type ExistingKind,
 } from "./source"
 import { projectStateFile, readProjectState, readSkillsState, skillsStateFile } from "./state"
+import { hasProjectSkillAdoption } from "./install/project"
 import { resolveSavedProjectSelection, resolveSavedSelection, type SelectionSkill } from "./selection"
 import { readProjectSkillsConfig, readSkillsDeliveryConfig, readSkillsInstallConfig } from "./config"
 import { resolveDelivery, type DeliveryDecision, type DeliveryMode } from "./delivery"
@@ -458,6 +459,8 @@ function shellItemState(file: string, skill: { name: string; dir: string }, sour
 export function projectSkillsStatus(cwd = process.cwd()): ProjectStatusReport {
   const targets = resolveProjectTargets(cwd)
   const root = targets.root
+  // 与 install --check 同口径：无归属账、无项目层选择集即视为未启用项目面
+  const enabled = hasProjectSkillAdoption(root)
   const state = readProjectState(root)
   const config = readProjectSkillsConfig(root)
   const { refs, sources } = collectStatusSources(state)
@@ -473,7 +476,8 @@ export function projectSkillsStatus(cwd = process.cwd()): ProjectStatusReport {
     : mode === "package"
       ? []
       : allNames.filter((name) => refs.get(name)!.tier === "core")
-  const baseSelected = new Set(selection)
+  // 未启用项目面时，默认 core 名单只作启用预览，不参与缺失判定
+  const baseSelected = new Set(enabled ? selection : [])
   // 分发形态：项目面读全局 + 项目 + 本地层，与安装共用同一解析器
   const deliveryConfig = readSkillsDeliveryConfig("project", root)
   const policyContext = loadPolicyDeliveryContext(root)
@@ -595,6 +599,7 @@ export function projectSkillsStatus(cwd = process.cwd()): ProjectStatusReport {
     versionMismatches: findSkillVersionMismatches(packageSkills),
     stateFile: toRepoRel(root, projectStateFile(root)),
     stateExists: Boolean(state),
+    enabled,
     dirs,
     missingDirs: targets.missingDirs,
   }

@@ -92,7 +92,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
   动作后汇总「完成 / 跳过 / 失败」，有失败时给出重试命令
 - `--dry-run` 只输出分发计划（标明全局层 / 项目层），不写文件
 - 用户可见删除默认进项目内回收站；`--no-trash` 才永久删除（含被替换旧产物与 `--prune` 清理项）
-- `--check` 只报告待收敛项，有漂移时退出码 1；不进入交互。项目面既无归属账、又无项目层选择集，且未显式传 `--skills` 时，不把核心技能算作缺失（只走全局技能的仓库不误报）
+- `--check` 只报告待收敛项，有漂移时退出码 1；不进入交互。项目面既无归属账、又无项目层选择集，且未显式传 `--skills` 时，不把核心技能算作缺失（与 `skill status` 同口径）
 - `--refresh` 只收敛已存在的项目面产物，不新增技能、不改选择集；不进入交互，非 TTY / CI 只打印漂移
 - `skill reconcile`：按当前配置把已装产物的形态对齐到矩阵，不改选择集、不新增技能；
   `--scope project|global|all`、`--skills`、`--dry-run` 可选，零差异时报「产物已一致」，未收敛条目非 0 退出
@@ -125,7 +125,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 - **逐目标状态**：软链正常 / 软链悬空 / 软链指向其他版本 / 副本已同步 / 副本已漂移（本包登记副本与真源不一致）/
   入口壳已过期（与当前版本不一致）/ 形态不符（现场产物与目标分发形态不一致）/ 缺失（仅指已选择但缺失）/
   同名冲突（同名非本包产物）/ 未选择但已安装（单列提示，不计入问题）/ 残留（目标形态为 `off`，用 `install --prune` 清理）
-- **分发形态**：按 `skillDelivery` 推导；`off` 的技能不参与缺失统计，其既有产物单列残留
+- **分发形态**：按 `skillDelivery` 推导；`off` 的技能不参与缺失统计，其既有产物单列残留；项目面未启用时默认 `core` 仅作预览，不报缺失
 - 来源中已无此名的悬空条目（改名后未声明曾用名）：`install` 无法补齐，汇总时给出含实际名字的 `uninstall` 命令
 - **健康目标折叠为一行**（`<目标>：<目录>　N 项正常`），仅含问题项或未选择产物的目标逐条展开
 - 末尾汇总需处理条目并按型给出指引：缺失 / 悬空 / 指向其他版本 / 副本漂移 / 入口壳过期用 `install` 补齐，
@@ -139,7 +139,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
   - 只报告不删除；给出含实际名字的 `uninstall` 命令
 - **矩阵联动**：仅项目面评估，全局面不评估并说明；矩阵限制的技能已按策略推导自动进入入口壳
 - **推导解释**：`status --explain <技能>` 逐级打印各层命中与被压规则，文本与 JSON 同源
-- **待收敛**：汇总可由 `install` 修复的偏差（含来源不可解析条目）；JSON 带 `pending` 数组
+- **待收敛**：汇总可由 `install` 修复的偏差（含来源不可解析条目）；JSON 带 `pending` 数组；未启用项目面时为空
 - **canonical 共读**：本机已安装且经 canonical 共读的 agent（按探测路径判定）另单列一行说明其读取主目标、无需单独写入
 - 项目面按[作用域与安装面](../config/skill#作用域与安装面)节体检
 - `--format json` 输出机器可读报告到 stdout（含 `scope`、`versionStatus`、`linkage`、`selection` 与 `targetSelection`）
@@ -220,6 +220,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 | `install` / `status` / `uninstall` | `scope`（本次实际作用域）、`dryRun`（区分预演与实跑）；报告主体按 `global` / `project` 分面承载，未执行的面为 `null` |
 | `install` / `status` | `mode`（当前安装模式）、`selection`（技能选择集）、`targetSelection`（目标选择集） |
 | `status` | 两面报告另含 `skillVersions`（各技能真源版本）与 `skillVersionsFromState` |
+| `status` | 项目面报告另含 `enabled`（是否已启用技能副本；`false` 时默认名单只作预览，不产生缺失与待收敛） |
 | `status` | `linkage` 为矩阵联动结论，全局面为 `null`，与文本提示同口径 |
 | `list` | `all`（是否含未安装）、`skills`（逐条 `name` / `summary` / `version` / `form` / `targets` / `installed`） |
 

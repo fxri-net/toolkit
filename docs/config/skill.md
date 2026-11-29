@@ -151,6 +151,7 @@ title: 技能分发偏好（skills）
 
 ⚠️ **仅认项目层**：`projectSkill` 只从项目层 `.toolkitrc.json` 读取；写在全局层或本地层时告警并忽略。项目面与全局面的选择集相互独立，`--scope all` 时两面共用本次交互结果。
 **用户主目录不作为项目根**：在 `~` 下不会写入 `projectSkill`，也不会把项目面配置落进全局文件；项目面安装请进入仓库。
+**未启用不等于异常**：无 `.toolkit/state.json` 且未保存 `selection` 时，status 与 `install --check` 均按未启用处理，默认 `core` 仅作预览，不报缺失与待收敛。
 
 ## 安装目标选择
 

@@ -497,6 +497,8 @@ export interface ProjectStatusReport {
   versionMismatches: SkillVersionMismatch[]
   stateFile: string
   stateExists: boolean
+  // 项目面是否已启用技能副本（有归属账或项目层选择集）；未启用时默认名单只作预览，不计缺失与待收敛
+  enabled: boolean
   dirs: ProjectDirStatus[]
   // 未命中的候选目录（仓库根相对）：该 agent 目录尚不在库，需要时可按需补齐
   missingDirs: string[]

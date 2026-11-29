@@ -730,18 +730,25 @@ function printProjectStatusReport(report: ProjectStatusReport): void {
   console.log(`项目面 · 项目根：${report.root}`)
   console.log(`项目面 · 技能真源：${report.sourceDir}`)
   console.log(`项目面 · 技能版本：${skillVersionLine(report)}`)
-  if (report.delivery.gated > 0 || report.delivery.off > 0) {
-    console.log(
-      `项目面 · 分发形态（本次选择）：全文 ${report.delivery.full} / 入口壳 ${report.delivery.gated} / 不安装 ${report.delivery.off}`,
-    )
+  if (!report.enabled) {
+    // 未启用项目面：默认 core 名单只作启用预览，不参与缺失判定（与 install --check 同口径）
+    console.log(`项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理`)
+    console.log(line.hint(`项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）`))
+    console.log(`项目面 · 启用后默认安装 core 技能（${report.selection.length}）：${report.selection.join("、") || "无"}`)
+  } else {
+    if (report.delivery.gated > 0 || report.delivery.off > 0) {
+      console.log(
+        `项目面 · 分发形态（本次选择）：全文 ${report.delivery.full} / 入口壳 ${report.delivery.gated} / 不安装 ${report.delivery.off}`,
+      )
+    }
+    console.log(`项目面 · 选择集（${report.selection.length}）：${report.selection.join("、") || "无"}`)
+    // 与全局面同口径：来源内存在但未选择的技能给出汇总，零选择时不刷清单
+    const unselectedProjectSkills = report.selection.length > 0 ? findUnselectedSkills(report) : []
+    for (const item of unselectedProjectSkills) {
+      console.log(`来源 ${item.source} 内未选择（不在选择集，也不计入问题）：${item.names.join("、")}`)
+    }
+    console.log(`项目面 · 目录选择集：${report.targetSelection.length > 0 ? report.targetSelection.join("、") : "全部已存在候选目录（未保存过目录选择）"}`)
   }
-  console.log(`项目面 · 选择集（${report.selection.length}）：${report.selection.join("、") || "无"}`)
-  // 与全局面同口径：来源内存在但未选择的技能给出汇总，零选择时不刷清单
-  const unselectedProjectSkills = report.selection.length > 0 ? findUnselectedSkills(report) : []
-  for (const item of unselectedProjectSkills) {
-    console.log(`来源 ${item.source} 内未选择（不在选择集，也不计入问题）：${item.names.join("、")}`)
-  }
-  console.log(`项目面 · 目录选择集：${report.targetSelection.length > 0 ? report.targetSelection.join("、") : "全部已存在候选目录（未保存过目录选择）"}`)
   for (const m of report.versionMismatches) {
     console.warn(`⚠️ 技能版本双写位不一致：${m.name}（frontmatter ${m.frontmatter} / 正文 ${m.body || "未声明"}；运行 toolkit skill bump ${m.name} patch 同步）`)
   }
@@ -762,6 +769,8 @@ function printProjectStatusReport(report: ProjectStatusReport): void {
     console.log("")
     // 健康目录折叠为一行，避免目标多时把真正的问题淹没在噪音里（完整信息另见 --format json）
     if (bad.length === 0 && unselected.length === 0 && residues.length === 0) {
+      // 未启用项目面且目录内无产物：不打印空目录行，避免「0 项正常」误导为已检查通过
+      if (!report.enabled && d.items.length === 0) continue
       console.log(`${head}　${d.items.length} 项正常`)
       continue
     }
@@ -776,7 +785,8 @@ function printProjectStatusReport(report: ProjectStatusReport): void {
     const ok = d.items.length - bad.length - unselected.length - residues.length
     if (ok > 0) console.log(`  其余 ${ok} 项正常`)
   }
-  if (report.missingDirs.length > 0) {
+  // 未启用项目面时不提示补齐候选目录：补齐才有意义的目录清单只对已启用仓库展示
+  if (report.enabled && report.missingDirs.length > 0) {
     console.log("")
     console.log(`项目面 · 未命中的候选目录 ${report.missingDirs.length} 个（需要时补齐后提交）：`)
     for (const dir of report.missingDirs) console.log(`  toolkit skill install --scope project --dir ${dir}`)
@@ -785,7 +795,9 @@ function printProjectStatusReport(report: ProjectStatusReport): void {
   console.log(
     problems > 0
       ? line.error(`项目面共 ${problems} 处需处理：漂移 / 缺失用 toolkit skill install --scope project 补齐，同名冲突加 --force`)
-      : line.ok("项目面所有已纳入的目录均正常"),
+      : report.enabled
+        ? line.ok("项目面所有已纳入的目录均正常")
+        : line.ok("项目面未启用技能副本，未发现待处理项"),
   )
   if (unselectedCount > 0) {
     console.log(line.hint(`项目面未选择但已安装 ${unselectedCount} 项：保留不影响使用，需要清理时运行 toolkit skill install --scope project --prune`))
