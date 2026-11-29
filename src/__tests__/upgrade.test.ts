@@ -558,7 +558,8 @@ describe("项目根落点与嵌套仓库检测", () => {
   // 链接别名与真实路径指向同一目录：两侧须先归一再比较，否则本机即复现 CI 的误报
   it("链接别名指向项目根时不误报旧落点", { timeout: 15000 }, () => {
     const root = makeProject({})
-    execSync("git init -q", { cwd: root })
+    // 不用 git：marker 分支原样返回别名书写形态，本机才能复现 CI 上「短名 / 长名」两种形态
+    writeFileSync(join(root, ".toolkitrc.json"), "{}")
     mkdirSync(join(root, ".tasks"), { recursive: true })
     const alias = join(tempDir("fxts-tk-alias-"), "link")
     symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir")

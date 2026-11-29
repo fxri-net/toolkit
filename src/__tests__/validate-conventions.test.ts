@@ -572,7 +572,10 @@ describe("项目产物卫生告警", () => {
   })
 
   it("从链接别名执行时不误报分裂产物", { timeout: 20000 }, () => {
-    const repo = makeRepo("fxts-tk-conv-alias-")
+    // 不用 git：marker 分支原样返回别名书写形态，本机才能复现 CI 上「短名 / 长名」两种形态
+    const repo = makeTmp("fxts-tk-conv-alias-")
+    mkdirSync(join(repo, ".tasks", "active"), { recursive: true })
+    writeFileSync(join(repo, ".toolkitrc.json"), "{}")
     const alias = join(tempDir("fxts-tk-conv-link-"), "link")
     symlinkSync(repo, alias, process.platform === "win32" ? "junction" : "dir")
 
