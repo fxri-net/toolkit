@@ -17,7 +17,7 @@
 
 | ID | 规则 | 当前语义 | 归属 | 单一事实源 |
 | --- | --- | --- | --- | --- |
-| C-2 | 能力终点与授权 | 任务收尾时：归档 + 沉淀为终点；写操作默认拒绝、只认闸门确认（对象唯一 + 方案定稿 + 肯定答复），仅选择方向的选项不算确认、开工类选项按肯定答复，只读按意图判；需求句的「改成 X」按派生面判定，多文件或含文档 / 技能同步不算授权；提交 / 发版 / 推送按规则或另起闸门 | common | [ai.md](../../docs/rules/ai.md) 稳定纪律、[preferences.md](../../templates/rules/preferences.md) |
+| C-2 | 能力终点与授权 | 任务收尾与写操作前：归档 + 沉淀为终点，写操作默认拒绝、只认闸门确认，只读按意图、「改成 X」按派生面判定；提交 / 发版 / 推送另起闸门 | common | [ai.md](../../docs/rules/ai.md) 稳定纪律、[preferences.md](../../templates/rules/preferences.md) |
 | C-6 | 细节只进 skills | 写全局规则快照时：只做薄引用，可变流程细节只进 skills；`preferences` 只收真正个性化、可整体删除的偏好，仅明确覆盖时才成对，不为每条默认值造第二条 | common | [AGENTS.md](../../AGENTS.md) 质量门 5 |
 | C-7 | 触达核对前置 | 改能力或措辞前：先 grep 全仓定位触达点并另列仓库外平台侧（仓库简介 / social preview / npm 页），影响范围逐篇核对；触达面清单以 `scripts/touch-surface.mjs` 为单源 | common | [AGENTS.md](../../AGENTS.md) 质量门 2、`scripts/touch-surface.mjs` |
 | C-13 | 验收含类型与静态检查 | 定验收时：类型检查与静态检查属 `pnpm verify` 步骤，不得用 lint / build 替代 | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
@@ -55,7 +55,7 @@
 | C-58 | 使用者文案口径 | 写使用者页面时：主语是工具、命令只进一次性接入或参考页、日常动作写结果、本仓纪律不写成义务 | docs | [docs.md](./docs.md) C-58 |
 | C-59 | 规则文本收件人 | 写规则模块或规则页可复制块时：收件人是 AI，凡指向用户的授权、确认与选择一律写「用户」，`你` 只用于给 AI 定角色 | common | [common.md](./common.md) C-59 |
 | C-60 | 能力变更多面一致 | 能力变更归档前：按面清单逐面核对并标注已同步 / 无触达；最少两方即成立，本仓面含能力自身、文档、skills、concepts、变更集、规则锚点、conventions | common | [AGENTS.md](../../AGENTS.md) 质量门 |
-| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 `MAJOR.MINOR` 两位，用 `schemaVersion` 不用整数 `schema`；各契约独立递增，同一未发布批次同影响只升一次、更高影响升级；读取兼容旧整数，磁盘旧写法由 `toolkit upgrade` 重写 | common | [common.md](./common.md) C-61 |
+| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 `MAJOR.MINOR` 两位并用 `schemaVersion`；各契约独立递增，同批次同影响只升一次；读取兼容旧写法 | common | [common.md](./common.md) C-61 |
 | C-62 | 极简入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
 | C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) C-63 |
 | C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有可核验的交付物改动即可，类型不作限定（仓库文件只是其中一类）；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) C-64 |
