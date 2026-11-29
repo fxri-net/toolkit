@@ -19,7 +19,7 @@ afterEach(() => {
 describe("writeDocsTheme / checkDocsTheme", () => {
   it("空目录写入后校验通过，生成入口、切换组件与样式", () => {
     const result = writeDocsTheme(dir)
-    expect(result.written).toHaveLength(6)
+    expect(result.written).toHaveLength(8)
     expect(checkDocsTheme(dir)).toEqual({ ok: true, problems: [] })
   })
 
@@ -46,7 +46,7 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     const layoutPath = join(dir, "Layout.vue")
     writeFileSync(layoutPath, `${readFileSync(layoutPath, "utf8")}\n<!-- custom -->\n`)
     const togglePath = join(dir, "components", "WidthToggle.vue")
-    writeFileSync(togglePath, readFileSync(togglePath, "utf8").replace("fxri-site-width", "fxri-width"))
+    writeFileSync(togglePath, `${readFileSync(togglePath, "utf8")}\n<!-- custom -->\n`)
 
     const drifted = checkDocsTheme(dir)
     expect(drifted.ok).toBe(false)
@@ -161,6 +161,8 @@ describe("writeDocsTheme / checkDocsTheme", () => {
       "components/WidthToggle.vue",
       "components/HeroAside.vue",
       "components/ResponsiveTables.vue",
+      "markdown-tables.ts",
+      "width-init.ts",
     ]) {
       writeFileSync(join(templateDir, file), readFileSync(join(realTemplate, file), "utf8"))
     }

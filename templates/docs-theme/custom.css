@@ -1,4 +1,4 @@
-/* fxri-docs-theme: 2.4 */
+/* fxri-docs-theme: 2.5 */
 /* fxri-docs-theme:brand-start */
 /* 本站品牌与装饰：唯一允许各站不同的区段，--write 会原样保留 */
 :root {
@@ -759,7 +759,8 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
     border: 0;
   }
 
-  .vp-doc .fx-table-scroll.fx-scrollable .fx-table-scroll-hint {
+  /* 横滑提示恒显示，避免挂载后才出现造成纵向跳动 */
+  .vp-doc .fx-table-scroll .fx-table-scroll-hint {
     display: block;
     padding: var(--fx-space-2) var(--fx-space-3);
     border-bottom: 1px solid var(--fx-border);

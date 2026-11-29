@@ -20,7 +20,7 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 | `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1 |
 | `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖 |
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.4 */` 标记版本
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.5 */` 标记版本
 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
 `brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
 
@@ -43,7 +43,19 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 偏好写入 `localStorage` 的 `fxri-site-width`，本地选择优先于站点默认；< 1024px 视口隐藏。
 
 默认宽度通过 `themeConfig.fxri.defaultWidth` 设置：缺省 `wide`（推荐），改成 `narrow` 可让全站默认收窄。
-`html` 类只能在客户端挂载，默认窄屏模式会出现一次首屏切换；要求零闪烁的站点可在 `head` 内联脚本处理。
+`html` 类若只在客户端挂载后添加，默认窄屏或本地选了窄屏的访客会看到一次「先宽后窄」的首屏切换；
+用 `theme/width-init.ts` 生成 head 内联脚本即可在首次绘制前应用：
+
+```ts
+import { widthInitScript } from "./theme/width-init"
+
+export default defineConfig({
+  themeConfig: { fxri: { defaultWidth: "wide" } },
+  head: [["script", {}, widthInitScript("wide")]],
+})
+```
+
+脚本读取 `localStorage` 的 `fxri-site-width`，无本地选择时回落到传入的默认值；`WidthToggle.vue` 与它共用同一存储键。
 
 ### 首页右侧展示（可选）
 
@@ -75,6 +87,20 @@ heroAside:
 仅当桌面且实际溢出时外壳可聚焦，移动端记录卡与无溢出的宽屏不产生假焦点。
 无表头、嵌套表格不改写，记录卡通过 `role` 补回表格语义。
 
+列数判定、外壳与字段标签由 `theme/markdown-tables.ts` 在构建期写入，首帧即为移动端最终形态；
+在站点配置注册插件后生效（`docs theme write` 只写主题文件，不改站点配置）：
+
+```ts
+import { fxriMarkdownTables } from "./theme/markdown-tables"
+
+export default defineConfig({
+  markdown: { config: (md) => md.use(fxriMarkdownTables) },
+})
+```
+
+未注册时由 `ResponsiveTables.vue` 在客户端兜底改写，功能一致但会出现一次「桌面表格 → 移动端记录列表」的切换；
+运行期兜底仍保留，用于覆盖组件内动态渲染的表格。
+
 ### 间距与表面
 
 公共段提供 `--fx-space-1` 至 `--fx-space-7`（4 / 8 / 12 / 16 / 24 / 32 / 48），内外边距优先从刻度取值；图标、最小高与行高等结构性尺寸不在此限。
@@ -82,7 +108,7 @@ heroAside:
 统一外边距、内边距与圆角，内部首尾 margin 清零。移动端表面元素一律内缩、左右与正文对齐，折叠块 summary 最小高 44px。
 窄屏顶栏「更多」菜单去掉负外边距，768px 不再出现横向滚动。
 
-模板共六个文件，`check` 逐个校验、`write` 一并写入：
+模板共八个文件，`check` 逐个校验、`write` 一并写入：
 
 | 文件 | 作用 | 站点可定制 |
 | --- | --- | --- |
@@ -90,14 +116,18 @@ heroAside:
 | `Layout.vue` | 顶栏开关、首页 hero 插槽与表格增强 | 可，覆盖前自动备份 |
 | `components/WidthToggle.vue` | 宽窄开关与偏好存储 | 否，按模板覆盖 |
 | `components/HeroAside.vue` | 首页右侧流程卡渲染 | 否，按模板覆盖 |
-| `components/ResponsiveTables.vue` | 窄屏表格卡片化与宽表横滑 | 否，按模板覆盖 |
+| `components/ResponsiveTables.vue` | 动态表格的运行时兜底与宽表可聚焦 | 否，按模板覆盖 |
+| `markdown-tables.ts` | 构建期表格增强插件（列数判定、外壳、字段标签） | 否，按模板覆盖 |
+| `width-init.ts` | 宽度偏好首帧初始化（head 内联脚本生成器） | 否，按模板覆盖 |
 | `custom.css` | 品牌段 + 公共视觉规则 | 品牌段保留，公共段逐字一致 |
 
 ⚠️ 定制边界：颜色与间距走品牌段；宽度默认值走 `themeConfig.fxri.defaultWidth`；右侧内容走首页 `heroAside` 或 `hero.image`。
 组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
-⚠️ 从 2.4 之前的版本升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、`components/WidthToggle.vue`、
-`components/HeroAside.vue` 与 `components/ResponsiveTables.vue`，否则 `docs theme check` 会报缺少文件；
+⚠️ 从 2.4 及更早版本升级：跑一次 `toolkit docs theme write` 补齐 `Layout.vue`、
+`components/WidthToggle.vue`、`components/HeroAside.vue`、`components/ResponsiveTables.vue`、
+`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件。
+再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitScript`，否则首帧仍会切换一次；
 品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
 下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
 

@@ -29,6 +29,7 @@
     "build-trigger": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
     "output-contract": { "commands": ["toolkit status"], "skills": [], "templates": [], "checks": [] },
     "cross-platform": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml"] },
+    "first-paint-stability": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },
     "license-attribution": { "commands": [], "skills": [], "templates": [], "checks": ["LICENSE"] },
     "history-compaction": { "commands": [], "skills": ["fxri-plan-recap"], "templates": [], "checks": [] }
   }

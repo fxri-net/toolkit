@@ -830,6 +830,35 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["六个主版本实测后把环境要求从模糊的主版本改为具体补丁号"]
+    },
+    {
+      "id": "first-paint-stability",
+      "name": "首帧稳定",
+      "aliases": ["首屏闪变", "样式跳变", "首帧一致"],
+      "category": "engineering",
+      "summary": "能预先算出的结构与状态在首次绘制前就位，客户端只兜底动态内容。",
+      "problem": "先输出通用结构，挂载后再改写样式或状态，用户看到一次可见跳变。",
+      "value": ["首帧即最终形态", "无布局跳动"],
+      "adoptionLevel": "generic",
+      "triggers": ["刷新时样式闪一下", "先桌面后移动", "挂载后才生效", "首屏跳动"],
+      "signals": ["首屏呈现依赖客户端脚本", "状态类在挂载后添加"],
+      "variants": [
+        { "id": "build-time", "name": "构建期定终态", "summary": "按内容特征在构建阶段生成最终结构与属性，运行时只处理动态插入部分。" },
+        { "id": "early-init", "name": "首帧前初始化", "summary": "用户偏好等客户端状态用阻断式内联脚本在首次绘制前应用。" },
+        { "id": "reserve-space", "name": "占位不跳动", "summary": "可能后出现的提示与控件预留位置，或随静态产物常显。" }
+      ],
+      "related": ["output-contract", "cross-platform"],
+      "adoption": {
+        "prerequisites": ["能区分静态内容与运行时插入内容"],
+        "steps": [
+          { "title": "静态化", "detail": "能预先算出的结构、类名与字段标签在构建期写入；运行时只补动态插入的部分。" },
+          { "title": "前置状态", "detail": "用户偏好等客户端状态用阻断式内联脚本提前应用，不依赖组件挂载。" },
+          { "title": "验收首帧", "detail": "用慢速网络与刷新验证首帧即终态，并保留无脚本时的可读回退。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["响应式表格在构建期输出移动端结构；宽度偏好在首次绘制前加类"]
     }
   ],
   "bundles": [

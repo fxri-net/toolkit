@@ -2,8 +2,7 @@
 // 整站宽窄切换：默认宽屏（可在 themeConfig.fxri.defaultWidth 改为 narrow）
 import { computed, onMounted, ref } from "vue"
 import { useData } from "vitepress"
-
-const STORAGE_KEY = "fxri-site-width"
+import { WIDTH_STORAGE_KEY } from "../width-init"
 
 const { theme } = useData()
 // 站点默认宽度：未配置时按推荐值宽屏
@@ -22,14 +21,14 @@ function apply(value: boolean): void {
 }
 
 onMounted(() => {
-  const stored = window.localStorage.getItem(STORAGE_KEY)
+  const stored = window.localStorage.getItem(WIDTH_STORAGE_KEY)
   apply(stored ? stored === "narrow" : defaultNarrow.value)
 })
 
 function toggleWidth(): void {
   const next = !narrow.value
   apply(next)
-  window.localStorage.setItem(STORAGE_KEY, next ? "narrow" : "wide")
+  window.localStorage.setItem(WIDTH_STORAGE_KEY, next ? "narrow" : "wide")
 }
 </script>
 

@@ -6,16 +6,19 @@ import { writeFileAtomic } from "../write-atomic"
 import { skillsPackageDir } from "../skills"
 
 // 模板版本：公共规则变更时递增（视觉调整升次版本，标记格式或品牌段语义变更升主版本）
-export const THEME_VERSION = "2.4"
+export const THEME_VERSION = "2.5"
 
 const HEADER = `/* fxri-docs-theme: ${THEME_VERSION} */`
 // 站点可能定制的入口文件：覆盖前先备份，避免 docs theme write 静默丢改动
 const ROOT_FILES = ["index.ts", "Layout.vue"] as const
-// 框架组件：随模板原样覆盖，站点差异只写在品牌段
+// 框架组件与构建期辅助：随模板原样覆盖，站点差异只写在品牌段
 const COMPONENT_FILES = [
   "components/WidthToggle.vue",
   "components/HeroAside.vue",
   "components/ResponsiveTables.vue",
+  // 表格构建期增强与宽度首帧初始化：均被配置或组件直接引用
+  "markdown-tables.ts",
+  "width-init.ts",
 ] as const
 // 任一合法版本标记都可解析（兼容早期的整数式 v1）：升级时据此保留品牌段，再由 --check 判定版本是否落后
 const HEADER_PATTERN = /^\/\* fxri-docs-theme: (?:v\d+|\d+\.\d+) \*\/$/

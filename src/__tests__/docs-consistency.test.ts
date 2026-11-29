@@ -217,6 +217,12 @@ describe("文档一致性：版本登记", () => {
     expect(hasVariant("release-pipeline", "ci-preflight")).toBe(true)
     expect(hasVariant("cross-platform", "path-identity")).toBe(true)
     expect(hasVariant("quality-gate", "counter-assertions")).toBe(true)
+    // 首帧稳定：构建期定终态与首帧前初始化两种变体，文档与技能同步引用
+    expect(hasVariant("first-paint-stability", "build-time")).toBe(true)
+    expect(hasVariant("first-paint-stability", "early-init")).toBe(true)
+    expect(readDoc("docs/cli/docs-theme.md")).toContain("fxriMarkdownTables")
+    expect(readDoc("docs/cli/docs-theme.md")).toContain("widthInitScript")
+    expect(readDoc("skills/fxri-writing-docs/references/responsive.md")).toContain("markdown-tables.ts")
     expect(catalog.bundles.find((item) => item.id === "ci-baseline")?.concepts).toEqual([
       "quality-gate",
       "cross-platform",

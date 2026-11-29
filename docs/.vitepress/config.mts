@@ -1,6 +1,8 @@
 import { defineConfig, type DefaultTheme } from "vitepress"
 import { DESCRIPTION } from "../../src/about"
 import siteNav from "../site-nav.json"
+import { fxriMarkdownTables } from "./theme/markdown-tables"
+import { widthInitScript } from "./theme/width-init"
 
 // 站点基础路径：默认按 GitHub Pages 子路径 /toolkit/，其他部署场景经 VITEPRESS_BASE 环境变量覆盖
 const base = process.env.VITEPRESS_BASE || "/toolkit/"
@@ -24,7 +26,13 @@ export default defineConfig({
   base,
   // 顶级开关：按 git 提交时间生成「最后更新于」（themeConfig.lastUpdated 仅控制文案）
   lastUpdated: true,
+  // 表格在构建期完成移动端结构改写，首帧即终态；运行时组件只兜底动态插入的表格
+  markdown: {
+    config: (md) => md.use(fxriMarkdownTables),
+  },
   head: [
+    // 宽度偏好在首次绘制前应用，避免挂载后才收窄造成闪变
+    ["script", {}, widthInitScript("wide")],
     ["link", { rel: "icon", href: `${base}logo.png` }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: "方弦工具集" }],
