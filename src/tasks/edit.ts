@@ -55,6 +55,7 @@ function readTemplate(): string {
     "# 任务标题",
     "",
     "> 计划位置：待排期；前置：无；后继：无",
+    "> 授权：（待补）",
     "",
     "## 背景",
     "",
@@ -121,6 +122,8 @@ export function createTask(input: AddTaskInput): { file: string; content: string
     .replace("# 任务标题", `# ${input.title}`)
   // 计划位置行：显式给出时原样写入，否则标注待排期
   content = content.replace(/> 计划位置：.*$/m, input.plan?.trim() || "> 计划位置：待排期；前置：无；后继：无")
+  // 授权行：模板占位统一写待补，由建档人回填用户原句摘要
+  content = content.replace("<用户原句摘要>", "（待补）")
   // 依赖：替换空数组或模板占位
   content = content.replace(/^depends_on:.*$/m, `depends_on: ${JSON.stringify(input.dependsOn ?? [])}`)
   // 正文占位：换成自包含骨架

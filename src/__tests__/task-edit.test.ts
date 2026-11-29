@@ -41,6 +41,7 @@ describe("createTask：按模板建档", () => {
     expect(content).toContain('depends_on: ["上游任务"]')
     expect(content).toContain("scope: cli")
     expect(content).toContain("# 命令分组与低频下沉")
+    expect(content).toContain("> 授权：（待补）")
     expect(content).toContain("## 实施方案")
     expect(content).toContain("## 完成情况")
   })
