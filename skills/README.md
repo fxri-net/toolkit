@@ -10,14 +10,14 @@ Cursor、Codex、Gemini CLI 等兼容 agent 按需加载。
 | 技能 | 版本 | 用途 | 层级 |
 | --- | --- | --- | --- |
 | [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.13.48 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.1.11 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
+| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.1.12 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
 | [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.7.19 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
 | [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.15 | changesets 发版与多语言 CHANGELOG 维护 | optional |
 | [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.0.11 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
 | [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.2.28 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
 | [fxri-base-encoding](./fxri-base-encoding/SKILL.md) | 1.2.14 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
 | [fxri-base-safety](./fxri-base-safety/SKILL.md) | 0.1.10 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
-| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.20 | 概念目录与能力采纳：按动作域触发（整理历史、文档排序、多版本验证等），读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
+| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.21 | 概念目录与能力采纳：按动作域触发（整理历史、文档排序、多版本验证等），读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
 | [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.1.6 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
 
 表中按能力族（`plan` / `release` / `writing` / `base` / `test`）分组排列，族名与归属见 [namespaces.json](./namespaces.json)；
@@ -99,6 +99,7 @@ pnpm dlx skills list / update / remove                       # 查看 / 升级 /
 
 - 项目级安装默认写 `.agents/skills/` 并对各 agent 目录建立符号链接；需要锁定时把生成的 `skills-lock.json` 提交进仓库；单人多项目加 `-g` 全局安装（官方推荐）
 - 内置命令已覆盖的场景优先用方式一：方式二的技能走 GitHub、CLI 走 npm，两条供应链易出现版本漂移
+- 部分技能依赖包级资源（概念目录、模板、schema、命名登记表）；用方式二只装单个技能时，先确认这些资源可见，否则该技能的关键步骤不可用
 - ⚠️ 两条路径不要混用：上游安装器把技能落成**实体副本**，且不在本包状态文件 `~/.agents/.toolkit-skills.json` 的登记内，
    内置命令会把它判为「同名非本包产物」——混用后 `toolkit skill status` 报「同名冲突」，
    且再跑一次 `pnpm dlx skills update -g` 会把 `~/.agents/skills/` 重写回实体副本，冲突复发

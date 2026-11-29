@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 概念采纳：任何「某类做法怎么落地 / 要不要引入某种工程实践」的请求都归这里——整理提交历史（含评估未推送提交哪些值得整合、执行前按整理口径检查）、写质量门禁、多面一致、脱敏、安全删除、文档排序、多版本验证、任务生命周期、项目根与作用域等；也含工具选型与「这工具能给项目什么」。只要用户提到上述动作、描述命中概念现象，或遇到不熟悉的做法、非常规流程、拿不准该怎么落地，就加载；用户没点名概念目录也算。进入后按场景给候选与成本，再由用户选择并逐步采纳。唯一不覆盖：直接编写业务代码与任务建档。
 license: MIT
 metadata:
-  version: "0.1.20"
+  version: "0.1.21"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.20（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.1.21（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -34,7 +34,8 @@ metadata:
 ## 工作流
 
 1. **取目录**：执行 `toolkit concept list`（人读以 `名称（id）` 呈现），需要结构化数据时加 `--format json`；
-   没有 CLI 时读包内 `concepts/catalog.json`。概念本体不含具体工具，可直接用于任意项目。
+   已安装 @fxri/toolkit 包时读包内 `concepts/catalog.json`；只装技能目录而无包时无法列出概念，需先安装工具或改用项目内概念清单。
+   概念本体不含具体工具，可直接用于任意项目。
 2. **筛选**：按 `triggers`（用户口语示例，非闭集）、`signals`、别名与当前项目特征缩小候选，不要求逐字命中、按语义判断；可用 `toolkit concept list --match <词>` 先做字面辅助。
 3. **给选项**：列 2-4 个候选，逐项写清解决什么问题、要改哪些文件、成本与风险、是否可逆。
 4. **等选择**：由用户拍板，不替用户决定是否引入；带默认值的变体先让用户选择，未选择才用默认。
@@ -62,7 +63,7 @@ metadata:
 
 ## 参考
 
-- 概念本体：包内 `concepts/catalog.json`（随包分发，不依赖外网）。
+- 概念本体：`@fxri/toolkit` 包内 `concepts/catalog.json`（随包分发，不依赖外网；仅装技能目录时不可用）。
 - 本仓参考实现：包内 `concepts/reference.json`（可选，需安装本工具）。
 - 命令：`toolkit concept list`、`toolkit concept show <id>`。
 - 历史整理校验命令：[history-check.md](./references/history-check.md)。
