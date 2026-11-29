@@ -220,7 +220,7 @@
       "name": "安全删除",
       "aliases": ["删除边界"],
       "category": "safety",
-      "summary": "删除必须限定允许根与受保护根，优先可恢复。",
+      "summary": "删除必须限定允许根与受保护根，可恢复优先；不可恢复部分须事前披露并确认。",
       "problem": "脚本在错误目录执行删除，越过项目边界。",
       "value": ["删除不会越界", "误删可恢复"],
       "adoptionLevel": "tooling",
@@ -235,7 +235,7 @@
       ],
       "related": ["path-boundary"],
       "adoption": {
-        "prerequisites": ["列出所有删除入口"],
+        "prerequisites": ["列出所有删除入口", "不可恢复删除单独授权，披露影响对象与回滚方式"],
         "steps": [{ "title": "收敛删除入口", "detail": "所有递归删除走同一守卫函数，先校验根再删除。" }],
         "files": []
       },
@@ -374,7 +374,7 @@
       "name": "方案先行与授权",
       "aliases": ["先方案后动手"],
       "category": "collaboration",
-      "summary": "先出结构化方案，方案定稿且范围唯一后才执行写操作。",
+      "summary": "先出结构化方案，方案定稿且范围唯一后才执行写操作；发布、推送、删除、改写历史等不可逆动作逐次授权，不继承上一张闸门。",
       "problem": "AI 未确认就改文件，方向错了再回滚。",
       "value": ["改动前先对齐", "不可逆动作有披露"],
       "adoptionLevel": "generic",
@@ -387,7 +387,7 @@
       ],
       "related": ["task-lifecycle", "conventions-carrier"],
       "adoption": {
-        "prerequisites": ["团队接受写前确认"],
+        "prerequisites": ["团队接受写前确认", "不可逆动作可枚举并与授权范围对应"],
         "steps": [{ "title": "写进技能", "detail": "把方案模板、授权判据与不可逆披露写进 AI 技能，而不是靠口头。" }],
         "files": []
       },
