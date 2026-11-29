@@ -490,7 +490,8 @@
         { "id": "link-copy", "name": "软链与副本", "summary": "优先软链，失败降级副本。" },
         { "id": "gate", "name": "内容闸门", "summary": "按技能矩阵只发入口壳或全文。" },
         { "id": "source", "name": "来源登记", "summary": "外部来源可登记、刷新与注销。" },
-        { "id": "rename", "name": "改名迁移", "summary": "改名后按旧名登记迁移选择集与旧产物。" }
+        { "id": "rename", "name": "改名迁移", "summary": "改名后按旧名登记迁移选择集与旧产物。" },
+        { "id": "independent-install", "name": "独立安装", "summary": "单个单元可独立安装与卸载；跨单元引用必须在缺失时降级，不假设全套存在。" }
       ],
       "related": ["agent-catalog-adapters", "scope"],
       "adoption": {

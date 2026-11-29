@@ -3,7 +3,7 @@ name: fxri-writing-skill
 description: 技能工程：新建或修改任何技能的入口、描述、触发词、结构、版本与 references 拆分，也负责技能文案评审与跨仓规范迁入。只要本次要新增技能、改 SKILL.md 或 references、调触发描述、递增版本、拆档，就加载；他包技能按其所在包的规则执行。进入后按写作流程取用，与技能无关则直接退出。唯一不覆盖：任务建档、发版与普通项目文档。
 license: MIT
 metadata:
-  version: "1.0.9"
+  version: "1.0.10"
   tier: optional
   previousNames: ["fxri-skill-authoring"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 技能编写规范
 
-> 本技能版本 1.0.9（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.0.10（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -37,7 +37,8 @@ metadata:
    `metadata.author` / `metadata.source`，以及 `metadata.type`（`profile` / `practice` / `template`）、`metadata.scope` 与
    `metadata.triggers`；正文首部写一行「本技能版本 x.y.z」，与 frontmatter 保持同值。
 4. **拆分 references**：入口接近体量上限、或某类读者只需其中一段时再拆；拆出的文件必须在入口或同技能文档内被引用，
-   引用用相对路径，不指向技能目录之外。不为「以后可能用到」提前拆档。
+   引用用相对路径。技能可单独安装：跨技能引用只写技能名 + `toolkit skill status` 的「技能源」目录兜底，不写无兜底的越界路径。
+   不为「以后可能用到」提前拆档。
 5. **把可机械检出的规则交给工具**：命名族与元数据、字段、两处版本一致、篇幅、references 可达性、敏感信息与版本递增，
    统一由 `toolkit skill lint` 判定；技能正文只写判断口径，不复制阈值、正则或字段清单的判定实现。
 6. **版本独立递增**：技能内容变更时用 `toolkit skill bump` 同时改写两处版本声明；技能版本不跟随产品包版本，
@@ -64,6 +65,15 @@ metadata:
 - 首屏 30 行内给：定位一句、分诊表（我在做什么 → 读哪节 / 哪篇）、退出条件。
 - 每次都要用的判据与最短步骤留在入口；只在少数分支需要的细节下沉 `references/`。
 - 下沉判据：该节 ≥30 行、只在少数分支需要、自身完整可独立读，三条同时满足才拆；不为凑篇幅拆档。
+
+## 跨技能引用与独立安装
+
+技能按选择集安装，任意技能（含 `core`）都能单独存在；正文不得假设兄弟技能已安装。
+
+- 需要兄弟技能的口径时，写技能名与要读的文件名，并给兜底：未安装时读 `toolkit skill status` 打印的「技能源」目录下同名文件。
+- 必须写相对路径时，整篇须有「技能源 / 包内真源」兜底句；无兜底的 `../fxri-*/` 路径按门禁失败处理。
+- 必要口径很短时直接自包含摘要，不把兄弟技能正文当唯一入口。
+- 反例：把 `../fxri-plan-task/references/task-spec.md` 当唯一真源；写「见 fxri-plan-review 技能」却不给未安装时的降级路径。
 
 ## 不做
 

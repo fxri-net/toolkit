@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次要写或改变更集、抬版本、写 CHANGELOG、打标签、发布、推送，或用户说发一版、出个版本、记一下这次改动，就加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常 commit message 撰写与 git 提交操作。
 license: MIT
 metadata:
-  version: "1.4.14"
+  version: "1.4.15"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.14（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.4.15（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -34,6 +34,8 @@ metadata:
 | 写变更集条目、发布前合并净变更 | 本文件「changesets 流程」 | §4 多语言扩展 |
 | 格式化 CHANGELOG、条目归类 | `references/changelog-format.md` §1–§2 | §3 净变更合并 |
 | 无 changesets 项目手工维护 | `references/changelog-format.md` §1–§4 | — |
+
+文中引用 `fxri-plan-task` / `fxri-plan-recap` 时，若未单独安装，读 `toolkit skill status` 打印的「技能源」目录下同名文件。
 
 ## 前置检查
 

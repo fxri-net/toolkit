@@ -207,8 +207,8 @@ for (const name of skillNames) {
       }
       errors.push(`${file} 链接目标不存在：${target}`)
     }
-    // 兄弟技能行内引用：允许，但整篇须有兜底句
-    const siblingInline = [...text.matchAll(/`(\.\.\/fxri-[^`]+)`/g)].map((match) => match[1])
+    // 兄弟技能行内引用：允许，但整篇须有兜底句；带 ../ 与裸 fxri-*/references 两种写法都算
+    const siblingInline = [...text.matchAll(/`((?:\.\.\/)*fxri-[a-z][a-z0-9-]*\/[^`]+\.md)`/g)].map((match) => match[1])
     if (siblingInline.length > 0 && !SIBLING_FALLBACK.test(text)) {
       errors.push(`${file} 的兄弟技能引用 ${siblingInline[0]} 缺少「技能源 / 包内真源」兜底（C-49）`)
     }
