@@ -3,7 +3,7 @@ name: fxri-base-safety
 description: 不可逆动作安全：凡是可能让内容不可恢复的操作——删除、清理、覆盖、迁移、卸载、改写 git 历史、删分支或标签、强制推送、用旧版本盖新版本——都归这里。只要本次要做上述任一动作，或用户说顺手清一下、恢复成上一版，就加载；用户没点名安全也算。进入后按动作类型取用，只读查询与无删除风险的改码直接退出。唯一不覆盖：发版授权与提交信息撰写。
 license: MIT
 metadata:
-  version: "0.1.5"
+  version: "0.1.6"
   tier: core
   previousNames: ["fxri-code-safety"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 破坏性操作安全
 
-> 本技能版本 0.1.5（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.1.6（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -60,6 +60,9 @@ metadata:
 - 改写 git 历史（rebase / amend / filter）、强制推送、删除分支或标签、用旧版本覆盖新版本，按不可逆动作处理：先确认范围，默认只处理未推送内容，已推送内容须用户明确要求才纳入。
 - 本地可恢复与远程不可恢复分开披露：本地改写可用 reflog 或备份分支恢复，远程强推与已发布内容不可撤销。
 - 改写前建独立备份或标签并记录基线；备份与 reflog 在用户确认前不得清理。
+- 改写前先按 `fxri-base-adoption` 的
+  [历史整理操作口径](../fxri-base-adoption/references/history-compaction.md)
+  完成范围、备份、呈现与版本重判确认；本技能只负责安全约束，不替代整理步骤。
 
 ## 执行前检查
 

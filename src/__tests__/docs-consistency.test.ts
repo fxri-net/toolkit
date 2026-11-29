@@ -70,6 +70,15 @@ describe("文档一致性：规划态与执行态分离", () => {
     }
   })
 
+  // 20:15 的整理历史走了「先评估、后批准执行」路径，未加载整理口径；description 与执行前检查须同时覆盖
+  it("历史整理执行前必须加载整理口径，评估类请求同样覆盖", () => {
+    const adoption = readDoc("skills/fxri-base-adoption/SKILL.md")
+    expect(adoption, "adoption description 未覆盖评估未推送提交").toContain("评估未推送")
+    expect(adoption, "adoption 未写执行前强制加载").toContain("执行前检查")
+    expect(adoption, "adoption 未指向 history-compaction").toContain("history-compaction")
+    expect(readDoc("skills/fxri-base-safety/SKILL.md"), "safety 未指向 history-compaction").toContain("history-compaction")
+  })
+
   it("发版技能写明不可逆动作逐次授权与会话级授权的有效期", () => {
     const text = readDoc("skills/fxri-release-changelog/SKILL.md")
     expect(text).toContain("逐次授权")
