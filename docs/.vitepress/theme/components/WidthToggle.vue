@@ -121,7 +121,7 @@ function toggleWidth(): void {
 }
 
 /* 窄视口两种模式没有差异，隐藏入口 */
-@media (max-width: 959px) {
+@media (max-width: 1023px) {
   .fx-width-switch {
     display: none;
   }

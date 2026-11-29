@@ -36,7 +36,7 @@
 - 竖线复用外观按钮自带的 `::before` 分隔，不要额外画边框，避免双线；
 - 形态是文字内置的滑杆开关：滑杆位置与底色表示状态「宽屏 / 窄屏」，宽屏用浅品牌底、窄屏用中性底，不用重色；
 - 左侧另有竖线隔离，首页与文档页都显示；状态切换瞬时生效，不加过渡动画；
-- 偏好写入 `localStorage` 的 `fxri-site-width`（`wide` / `narrow`），默认 `wide`；< 960px 隐藏。
+- 偏好写入 `localStorage` 的 `fxri-site-width`（`wide` / `narrow`），默认 `wide`；< 1024px 隐藏。
 
 ## 可选：首页 hero 右侧展示
 

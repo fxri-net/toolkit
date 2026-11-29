@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// 表格三形态：2 列键值、3–4 列行卡片、5 列以上横向滚动；改写只发生在渲染后的 DOM
+// 表格呈现：桌面数据表外壳，移动端 2 列定义行 / 3–6 列记录卡，>6 列才横滑兜底
 import { nextTick, onBeforeUnmount, onMounted, watch } from "vue"
 import { useRoute } from "vitepress"
 
-// 列数阈值：不超过 2 列用键值行，不超过 4 列用行卡片，其余横向滚动
+// 列数阈值：不超过 2 列用定义行，不超过 6 列用记录卡，其余横滑兜底
 const KV_COLUMN_LIMIT = 2
-const CARD_COLUMN_LIMIT = 4
+const CARD_COLUMN_LIMIT = 6
 
 const route = useRoute()
 let observer: MutationObserver | undefined
@@ -28,25 +28,35 @@ function updateScrollHints(): void {
   }
 }
 
-// 横向滚动：外层容器负责滚动，表格保持 table 布局，首列吸附
+// 普通表：只加外壳，桌面数据表与移动记录列表共用同一份 DOM
+function wrapTable(table: HTMLTableElement): void {
+  const parent = table.parentElement
+  if (!parent || parent.classList.contains("fx-table")) return
+  const shell = document.createElement("div")
+  shell.className = "fx-table"
+  parent.insertBefore(shell, table)
+  shell.appendChild(table)
+}
+
+// 横滑兜底：仅 >6 列使用，提示放在滚动区上方
 function wrapScrollable(table: HTMLTableElement): void {
   const parent = table.parentElement
-  if (!parent || parent.classList.contains("fx-table-scroll")) return
-  const wrapper = document.createElement("div")
-  wrapper.className = "fx-table-scroll"
+  if (!parent || parent.classList.contains("fx-table")) return
+  const shell = document.createElement("div")
+  shell.className = "fx-table fx-table-scroll"
+  const hint = document.createElement("span")
+  hint.className = "fx-table-scroll-hint"
+  hint.textContent = "左右滑动查看"
   const body = document.createElement("div")
   body.className = "fx-table-scroll-body"
   body.tabIndex = 0
   body.setAttribute("role", "region")
   body.setAttribute("aria-label", "表格，可左右滑动查看")
-  const hint = document.createElement("span")
-  hint.className = "fx-table-scroll-hint"
-  hint.textContent = "左右滑动查看"
-  parent.insertBefore(wrapper, table)
+  parent.insertBefore(shell, table)
   body.appendChild(table)
-  wrapper.append(body, hint)
-  scrollWrappers.add(wrapper)
-  window.requestAnimationFrame(() => updateScrollHint(wrapper))
+  shell.append(hint, body)
+  scrollWrappers.add(shell)
+  window.requestAnimationFrame(() => updateScrollHint(shell))
 }
 
 function annotate(): void {
@@ -73,12 +83,14 @@ function annotate(): void {
     table.dataset.fxResponsive = "done"
     if (headers.length <= KV_COLUMN_LIMIT) {
       table.classList.add("fx-table-kv")
+      wrapTable(table)
     } else if (headers.length <= CARD_COLUMN_LIMIT) {
       table.classList.add("fx-table-cards")
-      // 卡片化会改变 display，显式补回表格语义
+      // 记录卡会改变 display，显式补回表格语义
       table.setAttribute("role", "table")
       for (const row of Array.from(table.rows)) row.setAttribute("role", "row")
       for (const cell of Array.from(table.querySelectorAll("th, td"))) cell.setAttribute("role", "cell")
+      wrapTable(table)
     } else {
       wrapScrollable(table)
     }

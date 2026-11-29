@@ -25,6 +25,17 @@
   --vp-layout-max-width: var(--fxri-shell);
 }
 
+/* 间距刻度：所有内外边距只从这里取值 */
+:root {
+  --fx-space-1: 4px;
+  --fx-space-2: 8px;
+  --fx-space-3: 12px;
+  --fx-space-4: 16px;
+  --fx-space-5: 24px;
+  --fx-space-6: 32px;
+  --fx-space-7: 48px;
+}
+
 @media (min-width: 1600px) {
   :root {
     --fxri-shell: 1600px;
@@ -57,6 +68,18 @@ html.fx-narrow {
 
 .VPNavBar .content-body > .extra {
   order: 4;
+}
+
+/* 窄屏「更多」菜单内收并裁掉顶栏多余宽度，避免 768px 横向溢出 */
+@media (max-width: 1023px) {
+  .VPNavBar {
+    overflow-x: clip;
+  }
+
+  .VPNavBar .content-body > .VPNavBarExtra {
+    margin-right: 12px;
+    right: 12px;
+  }
 }
 
 /* 首页三段与顶栏同框：水平留白与顶栏 wrapper 一致，容器上限取顶栏内容区 */
@@ -254,15 +277,15 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   border-radius: 8px;
 }
 
-/* 特性卡片骨架：标题 1 行、摘要 2 行、链接贴底；内距 18/20，行距 6/10 */
+/* 特性卡片骨架：标题 1 行、摘要 2 行、链接贴底；内距 20，行距 8 */
 .VPFeatures .VPFeature .box {
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: auto 1fr auto;
   column-gap: 10px;
-  row-gap: 6px;
+  row-gap: var(--fx-space-2);
   align-items: start;
-  padding: 18px 20px;
+  padding: var(--fx-space-5);
 }
 
 /* 图标列固定 30px：link-text 是新增网格项，auto 列会被它的宽度撑大，把标题挤窄换行 */
@@ -296,7 +319,7 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 .VPFeatures .VPFeature .link-text {
   grid-column: 1 / -1;
   align-self: end;
-  padding-top: 6px;
+  padding-top: var(--fx-space-2);
 }
 
 /* 卡片间距 18 → 14：与外框一起收紧整体留白 */
@@ -314,9 +337,38 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   padding: 8px 14px;
 }
 
-/* 代码：块圆角与中性行内代码底色 */
+/* 背景表面：统一外边距 + 内边距 + 圆角，内部首尾不再叠加 */
 .vp-doc div[class*="language-"] {
+  margin: var(--fx-space-5) 0;
   border-radius: 8px;
+}
+
+.vp-doc div[class*="language-"] pre {
+  padding: var(--fx-space-5) 0;
+}
+
+.vp-doc .custom-block {
+  margin: var(--fx-space-5) 0;
+  padding: var(--fx-space-3) var(--fx-space-4);
+  border-radius: 12px;
+}
+
+.vp-doc .custom-block > :first-child {
+  margin-top: 0;
+}
+
+.vp-doc .custom-block > :last-child {
+  margin-bottom: 0;
+}
+
+.vp-doc .custom-block.details summary {
+  min-height: 44px;
+  margin: 0 0 var(--fx-space-1);
+  padding: var(--fx-space-2) 0;
+}
+
+.vp-doc img {
+  margin: var(--fx-space-5) 0;
 }
 
 .vp-doc :not(pre) > code {
@@ -356,22 +408,62 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   }
 }
 
-/* 响应式：移动端排版、卡片、代码块与表格双形态 */
+/* 文字流：标题、段落、列表、引用只设块间外边距 */
 .vp-doc h1 {
   font-size: clamp(28px, 4vw, 40px);
 }
 
 .vp-doc h2 {
+  margin-top: var(--fx-space-7);
+  margin-bottom: var(--fx-space-4);
+  padding-top: var(--fx-space-5);
   font-size: clamp(22px, 2.6vw, 28px);
 }
 
 .vp-doc h3 {
+  margin-top: var(--fx-space-6);
+  margin-bottom: var(--fx-space-2);
   font-size: clamp(18px, 2vw, 22px);
+}
+
+.vp-doc h4,
+.vp-doc h5,
+.vp-doc h6 {
+  margin-top: var(--fx-space-5);
+  margin-bottom: 6px;
+}
+
+.vp-doc p {
+  margin: var(--fx-space-4) 0;
+}
+
+.vp-doc ul,
+.vp-doc ol {
+  margin: var(--fx-space-4) 0;
+  padding-left: 20px;
+}
+
+.vp-doc li + li {
+  margin-top: var(--fx-space-2);
+}
+
+.vp-doc blockquote {
+  margin: var(--fx-space-5) 0;
+  padding: var(--fx-space-1) var(--fx-space-4);
+  border-left: 3px solid var(--fx-accent);
+}
+
+.vp-doc blockquote > p {
+  margin: 0;
 }
 
 @media (max-width: 639px) {
   .VPFeatures .item {
     width: 100%;
+  }
+
+  .VPFeatures .VPFeature .box {
+    padding: var(--fx-space-4);
   }
 
   .VPFeatures .VPFeature .details {
@@ -393,12 +485,28 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
 }
 
 @media (max-width: 767px) {
+  .vp-doc h2 {
+    margin-top: var(--fx-space-6);
+    margin-bottom: var(--fx-space-3);
+    padding-top: var(--fx-space-4);
+  }
+
+  .vp-doc h3 {
+    margin-top: var(--fx-space-5);
+    margin-bottom: 6px;
+  }
+
   .vp-doc div[class*="language-"] {
+    margin: var(--fx-space-4) 0;
     font-size: 12.5px;
   }
 
   .vp-doc div[class*="language-"] pre {
-    padding: 12px 0;
+    padding: var(--fx-space-4) 0;
+  }
+
+  .vp-doc .custom-block {
+    margin: var(--fx-space-4) 0;
   }
 
   .vp-doc img,
@@ -411,111 +519,213 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
   }
 }
 
-/* 横向滚动提示：仅窄屏且表格确实溢出时显示 */
+/* 表格：桌面数据表外壳；移动端定义行与记录卡；>6 列才横滑兜底 */
+.vp-doc .fx-table {
+  margin: var(--fx-space-5) 0;
+  border: 1px solid var(--fx-border);
+  border-radius: 12px;
+  background: var(--vp-c-bg);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.vp-doc .fx-table > table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border: 0;
+}
+
+.vp-doc .fx-table tr {
+  border-top: 0;
+}
+
+.vp-doc .fx-table th,
+.vp-doc .fx-table td {
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--fx-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.vp-doc .fx-table thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  background: var(--fx-bg-alt);
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.vp-doc .fx-table tbody tr {
+  background-color: transparent;
+  transition: background-color 0.15s ease-out;
+}
+
+.vp-doc .fx-table tbody tr:hover {
+  background: var(--fx-accent-soft);
+}
+
+.vp-doc .fx-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.vp-doc .fx-table tbody td {
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.vp-doc .fx-table tbody td:first-child {
+  color: var(--vp-c-text-1);
+  font-weight: 600;
+}
+
+/* 2 列键值表：标签列略窄，值列留白 */
+.vp-doc .fx-table table.fx-table-kv th:first-child,
+.vp-doc .fx-table table.fx-table-kv td:first-child {
+  width: 34%;
+}
+
+/* 行内代码 chip：与正文区分 */
+.vp-doc .fx-table code {
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.92em;
+}
+
+/* 横滑兜底：仅 >6 列出现 */
 .vp-doc .fx-table-scroll-hint {
   display: none;
 }
 
-/* 表格三形态：2 列键值、3–4 列行卡片、5 列以上横向滚动 */
 @media (max-width: 768px) {
-  /* 键值表：保留表格布局，左键右值，用细分隔线代替卡片 */
-  .vp-doc table.fx-table-kv thead {
-    display: none;
+  /* 移动端去掉外壳，所有表共用记录列表骨架 */
+  .vp-doc .fx-table {
+    margin: var(--fx-space-4) 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
   }
 
-  .vp-doc table.fx-table-kv {
+  .vp-doc .fx-table > table {
     display: table;
     width: 100%;
   }
 
-  .vp-doc table.fx-table-kv tr {
-    border-top: 0;
+  /* 2 列：左标签右值 */
+  .vp-doc .fx-table table.fx-table-kv thead {
+    display: none;
+  }
+
+  .vp-doc .fx-table table.fx-table-kv tr {
     border-bottom: 1px solid var(--fx-border);
   }
 
-  .vp-doc table.fx-table-kv tr:last-child {
+  .vp-doc .fx-table table.fx-table-kv tr:last-child {
     border-bottom: 0;
   }
 
-  .vp-doc table.fx-table-kv td {
-    padding: 7px 0;
+  .vp-doc .fx-table table.fx-table-kv td {
+    padding: 10px 0;
     border: 0;
+    font-size: 14px;
+    line-height: 22px;
     vertical-align: top;
   }
 
-  .vp-doc table.fx-table-kv td:first-child {
-    width: 38%;
+  .vp-doc .fx-table table.fx-table-kv td:first-child {
+    width: 36%;
     padding-right: 12px;
-    color: var(--vp-c-text-1);
+    color: var(--vp-c-text-3);
+    font-size: 12px;
+    line-height: 20px;
     font-weight: 600;
   }
 
-  .vp-doc table.fx-table-kv td:last-child {
-    color: var(--vp-c-text-2);
+  .vp-doc .fx-table table.fx-table-kv td:last-child {
+    color: var(--vp-c-text-1);
   }
 
-  /* 行卡片：首列作标题，其余字段标签在上、值在下 */
-  .vp-doc table.fx-table-cards {
+  /* 3–6 列：记录卡，字段标签与值同行 */
+  .vp-doc .fx-table table.fx-table-cards {
     display: block;
     border: 0;
   }
 
-  .vp-doc table.fx-table-cards thead {
+  .vp-doc .fx-table table.fx-table-cards thead {
     display: none;
   }
 
-  .vp-doc table.fx-table-cards tbody,
-  .vp-doc table.fx-table-cards tr {
+  .vp-doc .fx-table table.fx-table-cards tbody {
     display: block;
-    width: 100%;
   }
 
-  .vp-doc table.fx-table-cards tr {
+  .vp-doc .fx-table table.fx-table-cards tr {
+    display: block;
     margin-bottom: 8px;
-    padding: 10px 12px;
+    padding: 12px 14px;
     border: 1px solid var(--fx-border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--vp-c-bg);
   }
 
-  .vp-doc table.fx-table-cards td {
+  .vp-doc .fx-table table.fx-table-cards td {
+    position: relative;
     display: block;
-    padding: 2px 0;
+    min-width: 0;
+    padding: 3px 0 3px 82px;
     border: 0;
+    color: var(--vp-c-text-2);
+    font-size: 14px;
+    line-height: 22px;
     text-align: left;
   }
 
-  .vp-doc table.fx-table-cards td::before {
+  .vp-doc .fx-table table.fx-table-cards td::before {
     content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
+    position: absolute;
+    left: 0;
+    top: 3px;
+    width: 72px;
     color: var(--vp-c-text-3);
     font-size: 12px;
-    line-height: 18px;
+    line-height: 20px;
     font-weight: 600;
   }
 
-  .vp-doc table.fx-table-cards td:first-child {
-    font-size: 14px;
+  .vp-doc .fx-table table.fx-table-cards td:first-child {
+    display: block;
+    padding: 0 0 6px;
+    color: var(--vp-c-text-1);
+    font-size: 15px;
+    line-height: 22px;
     font-weight: 600;
   }
 
-  /* 首列已是行标识，不再重复标签 */
-  .vp-doc table.fx-table-cards td:first-child::before {
+  .vp-doc .fx-table table.fx-table-cards td:first-child::before {
     display: none;
   }
 
-  /* 横向滚动：外层容器负责滚动，表格保持 table 布局，首列吸附 */
-  .vp-doc .fx-table-scroll {
-    margin: 12px 0;
+  .vp-doc .fx-table table.fx-table-cards td > * {
+    margin: 0;
+  }
+
+  /* >6 列才保留横滑兜底 */
+  .vp-doc .fx-table.fx-table-scroll {
     border: 1px solid var(--fx-border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--vp-c-bg);
   }
 
   .vp-doc .fx-table-scroll-body {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
     /* 仅当一侧可滚动时显示渐隐阴影 */
     background:
       linear-gradient(to right, var(--vp-c-bg) 30%, transparent) left center / 32px 100% no-repeat local,
@@ -537,29 +747,16 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
     border: 0;
   }
 
-  .vp-doc .fx-table-scroll th:first-child,
-  .vp-doc .fx-table-scroll td:first-child {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--vp-c-bg);
-    box-shadow: 1px 0 0 var(--fx-border);
-  }
-
-  .vp-doc .fx-table-scroll-hint {
-    display: none;
-  }
-
   .vp-doc .fx-table-scroll.fx-scrollable .fx-table-scroll-hint {
     display: block;
     padding: 6px 10px;
-    border-top: 1px solid var(--fx-border);
+    border-bottom: 1px solid var(--fx-border);
     color: var(--vp-c-text-3);
     font-size: 12px;
     text-align: center;
   }
 
-  /* 单元格内代码可换行，长命令不再撑破卡片 */
+  /* 单元格内代码可换行，长命令不撑破记录卡 */
   .vp-doc table.fx-table-cards code,
   .vp-doc table.fx-table-kv code,
   .vp-doc :not(pre) > code {
@@ -584,3 +781,5 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
       radial-gradient(farthest-side at 100% 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) right center / 12px 100% no-repeat scroll;
   }
 }
+
+
