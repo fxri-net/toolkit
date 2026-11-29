@@ -2,6 +2,7 @@
 // 性能口径：未传 --staged 不进入；非 git 仓库不启动 git；命中仓库时只调用一次 git diff
 import { execFileSync } from "node:child_process"
 import { resolve } from "node:path"
+import { canonicalPath } from "../git-ignore"
 import { findGitRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 
@@ -21,7 +22,8 @@ export function checkStagedActiveTasks(options: { taskDir: string; cwd?: string 
   // CI 检出后暂存区恒空，直接短路：不遍历目录、不启动 git
   const pipeline = process.env[PIPELINE_ENV] ?? ""
   if (pipeline !== "" && pipeline !== "0") return []
-  const cwd = options.cwd ?? process.cwd()
+  // cwd 先取磁盘真实形态：Windows 8.3 短名 / macOS 软链前缀与 git 返回的仓库根形态不一致，直接拼接会导致 active 目录误判
+  const cwd = canonicalPath(options.cwd ?? process.cwd())
   const root = findGitRoot(cwd)
   if (!root) return []
   let output: string

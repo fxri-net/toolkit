@@ -9,7 +9,7 @@ import { conventionsStatus } from "../conventions/status"
 import { readTextFile } from "../read-text"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { findChildRepos } from "../scope/project-root"
-import { normalizePathForCompare } from "../git-ignore"
+import { canonicalPath, normalizePathForCompare } from "../git-ignore"
 import { SKILL_SECTION_LAYERS } from "../skills/config"
 import { planConfigContent, layerLabel } from "./config-plan"
 import { detectDataItems } from "./data"
@@ -315,7 +315,8 @@ function detectCi(cwd: string): UpgradeItem[] {
 // 旧落点：落点统一到项目根之前，在子目录执行会留下任务区 / 运行态目录 / 本地配置
 // 与项目根不一致时列出供人工合并；只提示，不自动搬移或删除
 function detectLegacyLandings(cwd: string): UpgradeItem[] {
-  const origin = resolve(cwd)
+  // 与项目根同一形态再比对：短名 / 软链书写形态不同但指向同一目录时不能误报旧落点
+  const origin = canonicalPath(resolve(cwd))
   const root = findProjectRoot(cwd)
   if (isHomeDirectory(origin) || normalizePathForCompare(origin) === normalizePathForCompare(root)) return []
   const stray = [".tasks", ".toolkit", CONFIG_LOCAL_FILE].filter((name) => existsSync(join(origin, name)))

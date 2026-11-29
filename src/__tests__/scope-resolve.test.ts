@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { execSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
+import { canonicalPath } from "../git-ignore"
 import { findProjectRoot, resolveProject, resolveScope, resetScopeCache, selectWritableProject, setProjectOverride } from "../scope"
 import { tempDir } from "./helpers"
 
@@ -233,7 +234,7 @@ describe("findProjectRoot", () => {
     mkdirSync(sub, { recursive: true })
     execSync("git init -q", { cwd: parent })
     writeFileSync(join(repo, ".toolkitrc.json"), "{}")
-    expect(findProjectRoot(sub)).toBe(parent)
+    expect(findProjectRoot(sub)).toBe(canonicalPath(parent))
   })
 
   it("盘根无项目标志时回落起点", () => {
@@ -252,7 +253,7 @@ describe("resolveProject", () => {
     expect(info.source).toBe("git")
     expect(info.gitRoot).toBe(info.root)
     // 子目录执行也回到工作树根（同盘符下前缀一致即可，避开 macOS 临时目录软链差异）
-    expect(sub.startsWith(info.root)).toBe(true)
+    expect(canonicalPath(sub).startsWith(info.root)).toBe(true)
     expect(findProjectRoot(sub)).toBe(info.root)
   })
 
@@ -286,7 +287,17 @@ describe("resolveProject", () => {
 
     const info = resolveProject(wt)
     expect(info.source).toBe("git")
-    expect(info.root).toBe(resolve(wt))
+    expect(info.root).toBe(canonicalPath(resolve(wt)))
+  })
+
+  // 短名 / 软链书写形态与磁盘真实形态指向同一目录：解析结果必须一致，防止只在特定 runner 暴露
+  it("短名 / 软链书写形态解析出同一项目根", { timeout: 15000 }, () => {
+    const sub = join(project, "alias", "src")
+    mkdirSync(sub, { recursive: true })
+    writeFileSync(join(project, ".toolkitrc.json"), "{}")
+    const native = realpathSync.native(project)
+    expect(resolveProject(project).root).toBe(resolveProject(native).root)
+    expect(findProjectRoot(project)).toBe(findProjectRoot(native))
   })
 })
 
@@ -334,7 +345,7 @@ describe("工作区与显式覆盖", () => {
     const info = resolveProject(ws)
     expect(info.source).toBe("override")
     expect(info.root).toBe(join(ws, "fe"))
-    expect(info.gitRoot).toBe(resolve(join(ws, "fe")))
+    expect(info.gitRoot).toBe(canonicalPath(resolve(join(ws, "fe"))))
   })
 
   it("工作区选仓：唯一脏仓命中并落到 override，全歧义则抛错", { timeout: 20000 }, () => {

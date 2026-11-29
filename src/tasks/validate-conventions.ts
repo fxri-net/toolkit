@@ -8,7 +8,7 @@ import { detectShapeDefects } from "../conventions/shape"
 import { findEntryShells, ignoredShellAlert, isCurrentEntryVersion, mismatchedShellAlert, staleShellAlert } from "../conventions/entry"
 import { resolveCarrierRoot } from "../conventions/status"
 import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
-import { gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, normalizePathForCompare, probeRepo, trackedSet } from "../git-ignore"
+import { canonicalPath, gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, normalizePathForCompare, probeRepo, trackedSet } from "../git-ignore"
 import { findChildRepos, resolveProject } from "../scope/project-root"
 import { IGNORE_GROUPS } from "./init"
 import { displayRel } from "./paths"
@@ -85,7 +85,8 @@ function projectHygieneIssues(cwd: string): CheckIssue[] {
   const info = resolveProject(cwd)
   if (info.source === "workspace") return []
   const issues: CheckIssue[] = []
-  const origin = resolve(cwd)
+  // 当前目录同样取磁盘真实形态再与项目根比对：短名 / 软链书写形态与 git 返回的根形态不一致时会被误判为「分裂产物」
+  const origin = canonicalPath(resolve(cwd))
   if (normalizePathForCompare(origin) !== normalizePathForCompare(info.root)) {
     const stray = [".tasks", ".toolkit"].filter((name) => existsSync(join(origin, name)))
     if (stray.length > 0) {

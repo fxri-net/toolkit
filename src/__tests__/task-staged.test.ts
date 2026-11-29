@@ -1,6 +1,6 @@
 // active 任务暂存检查：任务目录配置感知、放行变量、暂存删除与重命名不误报
 import { execFileSync } from "node:child_process"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { ALLOW_ACTIVE_TASKS_ENV, checkStagedActiveTasks } from "../tasks/staged"
@@ -58,6 +58,18 @@ describe("active 任务暂存检查", () => {
     git(root, ["reset", "-q"])
     git(root, ["add", "src/a.ts"])
     expect(checkStagedActiveTasks({ cwd: root, taskDir: "work/tasks" })).toEqual([])
+  })
+
+  // 回归：Windows 8.3 短名 / macOS 软链前缀与 git 返回的仓库根形态不同，也必须命中
+  it("cwd 短名 / 软链形态与真实形态不一致时仍命中", () => {
+    const root = repo()
+    put(root, ".tasks/active/e.md")
+    git(root, ["add", "."])
+    for (const cwd of [root, realpathSync.native(root)]) {
+      expect(checkStagedActiveTasks({ cwd, taskDir: ".tasks" }).map((item) => item.file)).toEqual([
+        ".tasks/active/e.md",
+      ])
+    }
   })
 
   it("默认 .tasks 布局同样生效", () => {
