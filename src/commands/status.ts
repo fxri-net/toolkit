@@ -3,6 +3,7 @@ import type { Command } from "commander"
 import { collectStatus, type StatusReport, type StatusSection } from "../status"
 import { foldHome, foldHomeInText } from "../config-status"
 import {
+  PROJECT_SOURCE_LABELS,
   WORKSPACE_BASIS_LABELS,
   inferWorkspaceProject,
   resolveProject,
@@ -40,20 +41,10 @@ function conclusion(report: StatusReport): string {
   return "结论：整体健康，未发现问题"
 }
 
-// 解析依据的中文名：与 project-root 的 source 取值一一对应
-const SOURCE_LABELS: Record<StatusReport["project"]["source"], string> = {
-  override: "显式指定",
-  git: "git 工作树",
-  config: "项目配置",
-  marker: "项目标志目录",
-  workspace: "多仓工作区",
-  cwd: "当前目录",
-}
-
 // 项目根行：所有命令落点与体检的基准，agent 依此判断自己在哪个项目内
 // 工作区按唯一信号推断命中时，依据写推断口径，避免误标成「显式指定」
 function projectLine(report: StatusReport, inference: WorkspaceChoice | null): string {
-  const basis = inference ? `多仓工作区 · ${WORKSPACE_BASIS_LABELS[inference.basis]}` : SOURCE_LABELS[report.project.source]
+  const basis = inference ? `多仓工作区 · ${WORKSPACE_BASIS_LABELS[inference.basis]}` : PROJECT_SOURCE_LABELS[report.project.source]
   return `项目根：${foldHome(report.project.root)}（依据：${basis}）`
 }
 
@@ -69,6 +60,8 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     for (const repoLine of workspaceRepoLines(report.project.workspace ?? [], true)) console.log(repoLine)
     if (report.project.workspaceTruncated) console.log(line.hint("项目数量达到发现上限，清单已截断；可进入更小的目录再查看"))
     console.log(line.hint("进入其中一个仓库执行，或加 --project <路径> 指定项目根"))
+    // 结构性隔离：容器会话按只读汇总使用，规范与写入按项目会话生效
+    console.log(line.hint("容器会话按只读汇总使用：规范与写入按项目会话生效，改代码请进入项目单独开会话"))
     return
   }
   if (!report.initialized) {

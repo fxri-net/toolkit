@@ -8,19 +8,20 @@
 
 | 命令 | 用途 | 常用子命令 | 分页 |
 | --- | --- | --- | --- |
-| `toolkit setup` | 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区） | — | [本机接入](./cli/setup) |
+| `toolkit setup` | 本机接入：安装技能、配置全局规则与生效范围（不初始化任务区） | — | [本机接入](./cli/setup) |
 | `toolkit task` | 任务管理：初始化、总览、建档、更新、归档、校验、归一、统计、导入导出 | `init` / `add` / `update` / `archive` / `check` / `normalize` / `stats` / `export` / `import` | [任务管理](./cli/task) |
 | `toolkit status` | 整体状态：只读聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项 | — | [整体状态](./cli/status) |
-| `toolkit capability` | 能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源） | — | [能力复读](./cli/capability) |
+| `toolkit workspace` | 工作区：按会话单位查看项目清单与项目上下文（只读） | `open` / `context` | [工作区](./cli/workspace) |
+| `toolkit capability` | 能力复读：分组列出规则模块、技能、概念与命令组 | — | [能力复读](./cli/capability) |
 | `toolkit rule` | 全局规则：列出模块、组合输出、锚点校验与缓存管理 | `list` / `compose` / `reset` / `check` / `sync` | [全局规则](./cli/rule) |
 | `toolkit scope` | 作用域：按项目 / 目录判定技能是否生效（默认全域生效） | `status` / `allow` / `deny` / `remove` / `default` / `reset` / `profile` / `guard`（裸命令进交互，详见 scope 页） | [作用域](./cli/scope) |
-| `toolkit skill` | AI 技能分发：安装、分发预览、状态、卸载、来源与版本 | `install` / `status` / `uninstall` / `source` / `bump` / `lint` / `reconcile` / `list` | [技能分发](./cli/skill) · [技能校验](./cli/skill-lint) · [技能版本递增](./cli/skill-bump) · [技能来源](./cli/skill-sources) |
-| `toolkit usage` | 技能使用情况：开关、统计、导出与诊断（默认关闭） | `show` / `data` / `config` / `setup` / `record` | [技能使用情况](./cli/usage) |
-| `toolkit convention` | 规范载体：结构升级、表格与索引单元格归一、只读体检 | `upgrade` / `status` / `format` | [规范载体](./cli/convention) |
-| `toolkit release` | 多语言 CHANGELOG 与发版（封装 changesets，默认 `status`） | `status` / `bump` / `changelog` / `mirror` / `publish` / `audit` / `changeset` | [发版与更新日志](./cli/release) |
-| `toolkit upgrade` | 旧工程与本机契约数据统一入口升级：配置段名、工程脚本、技能旧名、规范载体、状态与事件版本，含预演、复检与恢复 | — | [升级迁移](./cli/upgrade) |
-| `toolkit trash` | 项目内回收站：查看、恢复与清理用户可见删除 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
-| `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤（本仓参考实现单独登记） | `list` / `show` | [概念目录](./cli/concept) |
+| `toolkit skill` | AI 技能分发：安装、状态、卸载、来源与版本 | `install` / `status` / `uninstall` / `source` / `bump` / `lint` | [技能分发](./cli/skill) · [技能校验](./cli/skill-lint) |
+| `toolkit usage` | 技能使用情况：开关、统计与导出 | `show` / `data` / `config` / `setup` / `record` | [技能使用情况](./cli/usage) |
+| `toolkit convention` | 规范载体：结构升级、单元格归一与只读体检 | `upgrade` / `status` / `format` | [规范载体](./cli/convention) |
+| `toolkit release` | 多语言 CHANGELOG 与发版 | `status` / `bump` / `changelog` / `mirror` / `publish` / `audit` / `changeset` | [发版与更新日志](./cli/release) |
+| `toolkit upgrade` | 旧工程与本机契约数据升级：配置、脚本、技能旧名、规范载体与版本，含预演与复检 | — | [升级迁移](./cli/upgrade) |
+| `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
+| `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤 | `list` / `show` | [概念目录](./cli/concept) |
 | `toolkit config` | 配置唯一写入口（键清单 + 分层写入）与只读体检 | `list` / `get` / `set` / `unset` / `status` | [配置体检](./cli/config) |
 | `toolkit privacy` | 隐私体检：本机绝对路径扫描与归一（按项目档位） | `scan` | [隐私体检](./cli/privacy) |
 | `toolkit docs` | 文档站全量校验（默认）、主题写入与分项校验 | `check` / `theme` / `nav` / `dist` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
@@ -53,6 +54,7 @@
 | --- | --- | --- | --- | --- |
 | `toolkit setup` | 本机接入向导 | 提示改用 `--yes`，按无交互退出码结束 | 无 | 无 |
 | `toolkit task` | 打印任务总览（默认视图） | 同左，退出 0 | 无 | `list` / `stats --format json`、`export` |
+| `toolkit workspace` | 项目清单与项目根 | 同左，退出 0 | 无 | `context --format json` |
 | `toolkit rule` | 打印本域帮助 | 同左，退出 0 | 无 | `list` / `compose --format json` |
 | `toolkit scope` | 状态优先向导 | 输出状态摘要与子命令提示，退出 0 | `--interactive`（无终端时按无交互退出码结束，见[退出码](./cli/exit-codes)） | `status --format json` |
 | `toolkit skill` | 打印本域帮助 | 同左，退出 0 | `skill mount` 需交互（非 TTY 退 2） | 多数子命令 `--format json`（`mount` 等除外） |

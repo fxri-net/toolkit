@@ -80,3 +80,46 @@ describe("多层工作区选仓（CLI 契约）", () => {
     expect(text).toContain("--project")
   })
 })
+
+describe("工作区只读命令（CLI 契约）", () => {
+  it("workspace context 在容器内逐项目输出上下文，JSON 可解析", { timeout: 30000 }, async () => {
+    const a = makeRepo("ws", "a")
+    makeRepo("ws", "b")
+    writeFileSync(join(a, "AGENTS.md"), "# a\n")
+    mkdirSync(join(a, ".tasks", "conventions"), { recursive: true })
+    writeFileSync(join(a, ".tasks", "conventions", "index.md"), "# index\n")
+    mkdirSync(join(a, ".agents", "skills"), { recursive: true })
+
+    const { code, out } = await runCli(["workspace", "context", "--format", "json", "--cwd", ws])
+    expect(code).toBe(0)
+    const payload = JSON.parse(out.join("\n")) as {
+      data: {
+        projects: Array<{
+          root: string
+          rules: Array<{ path: string }>
+          conventions: { exists: boolean }
+          skillDirs: string[]
+        }>
+      }
+    }
+    expect(payload.data.projects).toHaveLength(2)
+    const project = payload.data.projects.find((item) => item.root.endsWith("a"))!
+    expect(project.rules.map((rule) => rule.path)).toContain("AGENTS.md")
+    expect(project.conventions.exists).toBe(true)
+    expect(project.skillDirs).toContain(".agents/skills")
+  })
+
+  it("workspace open 输出项目根；容器多候选时列清单但不阻断", { timeout: 30000 }, async () => {
+    const a = makeRepo("ws", "a")
+    makeRepo("ws", "b")
+
+    const opened = await runCli(["workspace", "open", a, "--format", "json", "--cwd", ws])
+    expect(opened.code).toBe(0)
+    const payload = JSON.parse(opened.out.join("\n")) as { data: { project: { root: string } } }
+    expect(payload.data.project.root).toBe(a)
+
+    const ambiguous = await runCli(["workspace", "open", "--cwd", ws])
+    expect(ambiguous.code).toBe(0)
+    expect(ambiguous.err.join("\n")).toContain("无法唯一确定项目")
+  })
+})

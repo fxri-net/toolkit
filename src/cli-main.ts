@@ -28,6 +28,7 @@ export async function runCli(version: string): Promise<void> {
     { formatCommanderError },
     { DESCRIPTION },
     { registerStatusCommands },
+    { registerWorkspaceCommands },
     { registerSetupCommands },
     { registerUpgradeCommands },
     { registerSkillsCommands },
@@ -56,6 +57,7 @@ export async function runCli(version: string): Promise<void> {
     import("./errors"),
     import("./about"),
     import("./commands/status"),
+    import("./commands/workspace"),
     import("./commands/setup"),
     import("./commands/upgrade"),
     import("./commands/skill"),
@@ -194,6 +196,8 @@ export async function runCli(version: string): Promise<void> {
 
   // 整体状态聚合：放在各域之前注册，便于日常自查入口排在命令清单首位
   registerStatusCommands(program, version)
+  // 工作区只读视图：按会话单位查看项目清单与上下文，不落任何产物
+  registerWorkspaceCommands(program)
 
   // setup 与 skills 域：命令注册与打印移入 ./commands 下的独立模块
   registerSetupCommands(program)

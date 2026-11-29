@@ -24,6 +24,9 @@
 自定义任务目录（`task.dir`）的相对路径以**项目根**为基准（git 工作树根或项目标志目录），在仓库子目录执行与仓库根执行结果一致。
 1 级 = 用户给 agent 的会话目录 = 命令执行起点（`cwd` 或 `--cwd`）；需固定起点时用 `--cwd <会话目录>`，不读取 agent 私有环境变量猜测。
 
+**结构性隔离（会话单位）**：规范与写入按项目会话生效；容器会话按只读汇总使用（`toolkit workspace` / `workspace context`），
+改代码进入项目单独会话或加 `--project`；容器根只放路由与纪律，不承载任何项目规范条文。
+
 `index.md` 首行为形态标记（`<!-- toolkit-conventions: v3 -->`），索引表首列是稳定 ID（`C-<n>`）；无标记的 v1、标记为 `v2` 的旧形态仍合法、
 `check` 不告警，可用 `toolkit convention upgrade` 升级。载体结构见 `conventions-spec.md`，
 端名规则与分层读写判定见 `conventions-maintenance.md`；存量迁移、

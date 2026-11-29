@@ -63,6 +63,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 任务管理（task） | 方案落盘、总览过滤、校验归档、导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide/tasks.md#任务文件规范) |
 | 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions-规范沉淀地) |
 | 整体状态（status） | 一条命令汇总任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项；多仓工作区按改动自动选仓；`--check` 存在错误级问题时退出 1，可作自查门禁 | [CLI 参考](./docs/cli/status.md) |
+| 工作区（workspace） | 按会话单位查看项目清单、项目根与项目上下文（任务区、规范载体入口、规则、项目面技能）；容器会话只读汇总，规范与写入按项目会话生效 | [CLI 参考](./docs/cli/workspace.md) |
 | 能力复读（capability） | 分组列出规则模块、技能、概念与命令组，新会话与上下文压缩后快速校准可用能力；支持 `--brief` 与 JSON | [CLI 参考](./docs/cli/capability.md) |
 | 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md#ai-技能包-skills) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
 | 全局规则（rule） | 按模块组合、排序与复制 AI 全局规则（含提交信息、技能使用情况等模块），预设与缓存随包分发 | [CLI 参考](./docs/cli/rule.md) |

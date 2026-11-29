@@ -53,7 +53,7 @@ exports[`各域行为与错误路径 > --project 与 --workspace 互斥 1`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 32、命令组 16
+能力简报：规则模块 6、技能 10、概念 32、命令组 17
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -69,7 +69,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-base-safety 0.1.10
   fxri-plan-recap 1.7.19
   fxri-plan-review 1.1.12
-  fxri-plan-task 1.13.48
+  fxri-plan-task 1.13.49
   fxri-release-changelog 1.4.15
   fxri-test-tty 0.1.6
   fxri-writing-docs 0.2.28
@@ -109,9 +109,10 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   version-matrix-testing｜多版本环境测试
   first-paint-stability｜首帧稳定
 
-命令组（16）：
+命令组（17）：
   setup
   status
+  workspace：open、context
   upgrade
   trash：list、restore、prune、stats
   concept：list、show
@@ -1628,7 +1629,7 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.48、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.11
+技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.49、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.11
 内容闸门：未开启（全文安装）
 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
@@ -1709,7 +1710,7 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.48、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.11
+项目面 · 技能版本：fxri-base-adoption@0.1.21、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.10、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.12、fxri-plan-task@1.13.49、fxri-release-changelog@1.4.15、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.11
 项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理
 项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）
 项目面 · 启用后默认安装 core 技能（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
@@ -2537,6 +2538,7 @@ Options:
 
 Commands:
   status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
+  workspace [options] [command]   工作区：按会话单位查看项目清单与项目上下文（只读）
   setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
   upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
                                   状态与事件数据，支持预览、复检与恢复
@@ -2852,6 +2854,7 @@ Options:
 
 Commands:
   status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
+  workspace [options] [command]   工作区：按会话单位查看项目清单与项目上下文（只读）
   setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
   upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
                                   状态与事件数据，支持预览、复检与恢复
@@ -2904,6 +2907,7 @@ Options:
 
 Commands:
   status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
+  workspace [options] [command]   工作区：按会话单位查看项目清单与项目上下文（只读）
   setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
   upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
                                   状态与事件数据，支持预览、复检与恢复

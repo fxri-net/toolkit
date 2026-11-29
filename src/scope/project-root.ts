@@ -43,6 +43,16 @@ export function isHomeDirectory(input: string): boolean {
 // 项目根来源：显式覆盖 / git 工作树 / 项目配置 / 项目标志目录 / 工作区（多仓并列） / 起点目录（无任何标志）
 export type ProjectSource = "override" | "git" | "config" | "marker" | "workspace" | "cwd"
 
+// 来源中文名：状态输出与 workspace 命令共用一套措辞，避免两处翻译漂移
+export const PROJECT_SOURCE_LABELS: Record<ProjectSource, string> = {
+  override: "显式指定",
+  git: "git 工作树",
+  config: "项目配置",
+  marker: "项目标志目录",
+  workspace: "多仓工作区",
+  cwd: "当前目录",
+}
+
 // 工作区候选仓库：initialized 表示已存在工具产物（.toolkit/state.json 或 .tasks）
 export interface WorkspaceRepo {
   dir: string

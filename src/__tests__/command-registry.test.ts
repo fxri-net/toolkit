@@ -3,6 +3,7 @@ import { Command } from "commander"
 import { describe, expect, it } from "vitest"
 import { COMMAND_REGISTRY } from "../command-registry"
 import { registerStatusCommands } from "../commands/status"
+import { registerWorkspaceCommands } from "../commands/workspace"
 import { registerSetupCommands } from "../commands/setup"
 import { registerUpgradeCommands } from "../commands/upgrade"
 import { registerSkillsCommands } from "../commands/skill"
@@ -23,6 +24,7 @@ import { registerUsageCommands } from "../usage/commands"
 function buildProgram(): Command {
   const program = new Command().name("toolkit")
   registerStatusCommands(program, "0.0.0")
+  registerWorkspaceCommands(program)
   registerSetupCommands(program)
   registerUpgradeCommands(program)
   registerTrashCommands(program)

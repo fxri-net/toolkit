@@ -681,8 +681,9 @@ export function registerScopeCommands(program: Command): void {
   scopeCmd
     .command("guard <skill>")
     .description("按当前目录作用域输出技能正文（未激活时退出码 3，stdout 为空）")
-    .action((skill: string) => {
-      process.exitCode = runGuard(skill)
+    .option("--at <dir>", "以指定目录为判定起点（不改变进程 cwd）")
+    .action((skill: string, options: { at?: string }) => {
+      process.exitCode = runGuard(skill, options.at)
     })
 
   // 写入命令的公共条件选项：出现任一条件即写策略，否则写目录名单

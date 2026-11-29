@@ -24,6 +24,9 @@ export interface CommandEntry {
 export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "setup", stage: "current" },
   { path: "status", stage: "current" },
+  { path: "workspace", stage: "current" },
+  { path: "workspace open", params: "[project] [--format json]", stage: "current" },
+  { path: "workspace context", params: "[--format json]", stage: "current" },
   { path: "upgrade", stage: "current" },
 
   { path: "trash", stage: "current" },

@@ -1,7 +1,7 @@
 // 内容闸门 guard：按当前目录作用域决定是否下发技能正文
 // stdout 只放正文（未激活时为空），原因与诊断一律走 stderr；只读，不写缓存
-import { existsSync } from "node:fs"
-import { basename, join } from "node:path"
+import { existsSync, statSync } from "node:fs"
+import { basename, join, resolve } from "node:path"
 import { readTextFile } from "../read-text"
 import { skillsSourceDir } from "../skills/source/package"
 import { readSkillsState } from "../skills/state"
@@ -83,12 +83,21 @@ export function resolveGuard(name: string, startDir = process.cwd()): GuardResul
   }
 }
 
-// 执行 guard 命令并返回退出码：0 激活、3 未激活、1 技能名非法或读取失败
-// stdout 只放正文，参考文件目录与未激活原因走 stderr
-export function runGuard(name: string): number {
+// 执行 guard 命令并返回退出码：0 激活、3 未激活、1 技能名非法 / 目录非法 / 读取失败
+// stdout 只放正文，参考文件目录与未激活原因走 stderr；--at 可指定判定目录，不改变进程 cwd
+export function runGuard(name: string, at?: string): number {
+  let startDir: string | undefined
+  if (at !== undefined) {
+    const target = resolve(at)
+    if (!existsSync(target) || !statSync(target).isDirectory()) {
+      console.error(`⚠️ --at 指向的路径不存在或不是目录：${at}`)
+      return 1
+    }
+    startDir = target
+  }
   let result: GuardResult
   try {
-    result = resolveGuard(name)
+    result = resolveGuard(name, startDir)
   } catch (error) {
     console.error(`⚠️ ${(error as Error).message}`)
     return 1

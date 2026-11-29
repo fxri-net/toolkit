@@ -43,6 +43,7 @@ toolkit scope reset --what policies --dry-run # 只清策略（预演）
 toolkit scope profile front --allow "fxri-*"  # 写入技能档案
 toolkit skill mount ~/work --dry-run          # 批量项目面安装：先预览（由 scope mount 迁入）
 toolkit scope guard fxri-plan-task            # 内容闸门：按当前目录作用域输出技能正文（未激活按未激活退出码结束）
+toolkit scope guard fxri-plan-task --at ~/work/project # 以指定项目为判定起点（不改变进程 cwd）
 ```
 
 `allow` / `deny` 按是否出现条件选项自动分流：无条件选项时写目录名单，出现任一条件选项时写策略。
@@ -111,6 +112,7 @@ toolkit scope guard fxri-plan-task            # 内容闸门：按当前目录�
   旧键 `skillInstall.gate` / `metadata.gate: false` 仍读时兼容，新配置用 `skillDelivery`
 - `toolkit scope guard <技能名>` 读取当前目录的作用域判定：**激活时**把真源 `SKILL.md` 正文写到 stdout。
   guard 已包含目录判定，无需先跑 `scope status`；`status` 用于排查与解释，建议同目录同会话只查一次。
+  `--at <目录>` 以指定目录为判定起点（不改变进程 cwd），供容器会话按项目查询；路径不存在或不是目录时退出 `1`。
   **未激活或策略声明该目录不安装（`delivery: off`）时** stdout 为空、原因写 stderr 并以**未激活退出码**结束（见[退出码](./exit-codes)）
   形态按目录解析：`full` 与 `gated` 都输出正文，区别只在安装产物是全文还是入口壳
 - 输出契约：stdout 只放正文（供 AI 直接消费），参考文件目录与诊断一律走 stderr；只读，不写缓存

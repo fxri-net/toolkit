@@ -282,6 +282,24 @@ describe("guard 契约", () => {
     expect(io.err()).toContain("技能名非法")
   })
 
+  it("--at 按指定目录判定，路径非法时退出码 1", () => {
+    const allowed = join(home, "allowed")
+    const denied = join(home, "denied")
+    mkdirSync(allowed, { recursive: true })
+    mkdirSync(denied, { recursive: true })
+    writeFileSync(
+      join(home, ".toolkitrc.json"),
+      JSON.stringify({ policies: [{ id: "deny-d", effect: "deny", when: { paths: [denied] } }] }),
+    )
+    resetToolkitConfigCache()
+    resetScopeCache()
+    const io = capture()
+    expect(runGuard("fxri-plan-task", allowed)).toBe(0)
+    expect(runGuard("fxri-plan-task", denied)).toBe(3)
+    expect(runGuard("fxri-plan-task", join(home, "missing"))).toBe(1)
+    expect(io.err()).toContain("--at 指向的路径不存在")
+  })
+
   it("多个来源共享同一目录时按条目合并，已装闸门壳不误报同名冲突", () => {
     writeFileSync(
       join(home, ".toolkitrc.json"),
