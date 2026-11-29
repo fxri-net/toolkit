@@ -619,6 +619,13 @@ describe("initWorkspace .gitignore 处理", () => {
     expect(countExact(content, ".toolkitrc.*.bak")).toBe(1)
     expect(countExact(content, ".toolkitrc.json.bak")).toBe(0)
   })
+
+  // 仓库根忽略是历史整理过程档不入库的最后一道防线：清理脚本误删该行会让整理痕迹被提交
+  it("源仓库根 .gitignore 持续忽略 .toolkit/backup/ 及其下过程档", () => {
+    const lines = readFileSync(join(process.cwd(), ".gitignore"), "utf8").split(/\r?\n/)
+    expect(lines).toContain(".toolkit/backup/")
+    expect(isIgnoredByRules(lines, ".toolkit/backup/history-redo-20261129-2207.md")).toBe(true)
+  })
 })
 
 describe("initWorkspace .prettierignore 托管", () => {

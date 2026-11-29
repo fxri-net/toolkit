@@ -10,7 +10,7 @@ title: Git 纳管范围
 | `.agents/skills/` 等技能目录（真源 + 别名薄壳） | ✅ 必须 | 队友 clone 即用、无需逐台重装 |
 | `.toolkit/state.json` | ✅ 必须 | 项目态技能归属账，供刷新与清理定位 |
 | `.toolkit/trash/` | ❌ 忽略 | 项目内回收站：运行时产物，恢复与清理由 `toolkit trash` 管理 |
-| `.toolkit/backup/` | ❌ 忽略 | 迁移备份：可回滚点，不随 git 分发 |
+| `.toolkit/backup/` | ❌ 忽略 | 迁移备份与历史整理过程档：可回滚点与执行期记录，均不入库、不随 git 分发 |
 | `.toolkit/skills.lock` | ❌ 忽略 | 技能操作并发锁：机器与进程相关，残留即孤儿文件 |
 | `.toolkit/*.bak` | ❌ 忽略 | 状态文件写盘前的旧副本，真源已在库 |
 | `.toolkitrc.json` | ✅ 建议 | 团队统一脱敏、告警、语言配置 |
