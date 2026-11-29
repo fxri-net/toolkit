@@ -32,6 +32,13 @@ function resolveImportFormat(source: string, format?: string): "csv" | "xlsx" | 
     if (!(supported as readonly string[]).includes(format)) {
       throw new Error(`不支持的导入格式「${format}」，仅支持 csv / xlsx / json`)
     }
+    // 显式格式与扩展名不一致时提示实际解析方式，避免静默按 --format 覆盖
+    if (source !== "-") {
+      const ext = source.split(".").pop()?.toLowerCase() ?? ""
+      if ((supported as readonly string[]).includes(ext) && ext !== format) {
+        console.warn(`⚠️ --format ${format} 与扩展名 .${ext} 不一致，按 --format 解析`)
+      }
+    }
     return format as "csv" | "xlsx" | "json"
   }
   if (source === "-") throw new Error("从标准输入导入需用 --format 指定格式（csv / xlsx / json）")

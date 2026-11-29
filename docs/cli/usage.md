@@ -139,7 +139,8 @@ toolkit usage data doctor
   文本模式分别以 ⚠️ / ℹ️ 前缀输出。
 - `usage data import` 的位置参数与 `--file` 等价，`-` 从标准输入读取；`--format` 为推荐写法，`--type` 保留为旧写法；
   格式按扩展名推断（`.json` / `.jsonl` / `.ndjson`），标准输入必须显式指定 `--format`；JSON 导入兼容 BOM。
-  终端交互下无参调用进入向导并在写入前确认，`--yes` 跳过确认。
+  位置参数与 `--out` / `--file`、`--format` 与 `--type` 冲突时告警并写明生效项。
+  终端交互下无参调用进入向导并在写入前确认，`--yes` 跳过确认；`--dry-run` 时确认文案为「预演导入」。
 - `usage data import --format transcript`（旧写法 `--type transcript`）从 Claude 或通用会话记录提取 `tool_use` 块；
   时间以导入时刻为准，不还原原始会话时间。
 

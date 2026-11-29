@@ -192,7 +192,8 @@ toolkit task import 需求清单.csv --on-conflict skip
 ```
 
 标准输出与写文件的内容逐字一致（CSV 含 UTF-8 BOM），`task export | task import - --format json` 可直接串联；
-`xlsx` 为二进制，不能输出到终端。数据写标准输出时状态提示改走 stderr，避免污染管道。
+`xlsx` 为二进制：直出终端会拒绝，重定向到文件允许；`--format` 与扩展名不一致时告警并写明实际格式。
+数据写标准输出时状态提示改走 stderr，避免污染管道。
 
 `--format json` 用于 `task` 总览与 `task stats` 时是报告类输出（统一信封，数据在 `data`）；
 `task export` 的 JSON 是数据流例外，仍为 `{ schemaVersion: "1.0", summary, items }`，不套信封。

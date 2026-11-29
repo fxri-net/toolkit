@@ -464,9 +464,10 @@ export function registerTasksCommands(program: Command): void {
         file = choice.file
         target = choice.target
         onConflict = choice.onConflict
-        // 向导补齐后写盘前确认：--yes 可直接跳过
+        // 向导补齐后写盘前确认：--yes 可直接跳过；预演用「预演导入」文案
         if (!options.yes) {
-          const ok = await askConfirm({ message: `将导入 ${file} 到 ${target}，继续？`, default: true })
+          const action = options.dryRun ? "预演导入" : "导入"
+          const ok = await askConfirm({ message: `将${action} ${file} 到 ${target}，继续？`, default: true })
           if (ok !== true) {
             reportCancelled()
             return

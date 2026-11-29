@@ -162,7 +162,7 @@ const EXPORT_FORMATS: readonly TaskExportFormat[] = ["csv", "json", "xlsx"]
 export function resolveExportTarget(
   target: string | undefined,
   format: string | undefined,
-): { format: TaskExportFormat; file: string | null } {
+): { format: TaskExportFormat; file: string | null; warning?: string } {
   if (format !== undefined && !EXPORT_FORMATS.includes(format as TaskExportFormat)) {
     throw new Error(`不支持的导出格式「${format}」，仅支持 csv / json / xlsx`)
   }
@@ -175,8 +175,12 @@ export function resolveExportTarget(
     }
     return { format: ext as TaskExportFormat, file: target }
   }
-  if (stdout && format === "xlsx") throw new Error("xlsx 为二进制格式，不能输出到终端；请指定文件路径")
-  return { format: format as TaskExportFormat, file: stdout ? null : target }
+  const extFormat = stdout ? undefined : target.split(".").pop()?.toLowerCase()
+  const warning =
+    extFormat && EXPORT_FORMATS.includes(extFormat as TaskExportFormat) && extFormat !== format
+      ? `--format ${format} 覆盖扩展名 .${extFormat}（实际写出 ${format} 内容）`
+      : undefined
+  return { format: format as TaskExportFormat, file: stdout ? null : target, warning }
 }
 
 // 生成导出内容：文本格式直接返回字符串，xlsx 返回工作簿 Buffer
@@ -195,6 +199,11 @@ export async function exportTasks(
   options: { format?: string } = {},
 ): Promise<{ format: TaskExportFormat; file: string | null; count: number }> {
   const resolved = resolveExportTarget(target, options.format)
+  if (resolved.warning) console.warn(`⚠️ ${resolved.warning}`)
+  // xlsx 为二进制：仅在终端直出时拒绝，重定向到文件允许
+  if (resolved.file === null && resolved.format === "xlsx" && process.stdout.isTTY) {
+    throw new Error("xlsx 为二进制格式，不能输出到终端；请重定向到文件或改用 --format csv / json")
+  }
   const content = await renderExport(resolved.format, rows, summary, redact)
   if (resolved.file === null) {
     process.stdout.write(content)

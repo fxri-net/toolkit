@@ -22,6 +22,9 @@ import { createContext, parseImportContent, parseImportFile, parseOlderThanDays,
 
 // 导出事件：csv / json / jsonl，缺省打印到 stdout；菜单与 export 子命令共用
 export function exportUsageEvents(options: { type?: string; format?: string; out?: string; path?: string; since?: string; dir?: string }): void {
+  // 冲突取值显式告警：位置参数优先于 --out，--format 优先于 --type
+  if (options.format && options.type && options.format !== options.type) console.warn("⚠️ --format 优先于 --type，已忽略 --type")
+  if (options.path && options.out && resolve(options.path) !== resolve(options.out)) console.warn("⚠️ 位置参数优先于 --out，已忽略 --out")
   const format = options.format ?? options.type ?? "json"
   if (!["csv", "json", "jsonl"].includes(format)) {
     console.error("⚠️ --format 取值须为 csv / json / jsonl")
@@ -254,6 +257,8 @@ export function registerUsageDataCommands(data: Command, usage: Command): void {
           fileArg: string | undefined,
           options: { type?: string; format?: string; file?: string; agent?: string; dir?: string; dryRun?: boolean; yes?: boolean },
         ) => {
+          if (fileArg && options.file && resolve(fileArg) !== resolve(options.file)) console.warn("⚠️ 位置参数优先于 --file，已忽略 --file")
+          if (options.format && options.type && options.format !== options.type) console.warn("⚠️ --format 优先于 --type，已忽略 --type")
           let format = options.format ?? options.type
           let file = fileArg ?? options.file
           let agent = options.agent
@@ -273,7 +278,8 @@ export function registerUsageDataCommands(data: Command, usage: Command): void {
               format = choice.format
               agent = choice.agent
               if (!options.yes) {
-                const ok = await askConfirm({ message: `将导入 ${file}（${format}），继续？`, default: true })
+                const action = options.dryRun ? "预演导入" : "导入"
+                const ok = await askConfirm({ message: `将${action} ${file}（${format}），继续？`, default: true })
                 if (ok !== true) {
                   reportCancelled()
                   return

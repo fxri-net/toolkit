@@ -52,10 +52,25 @@ describe("导出目标与格式解析", () => {
     expect(resolveExportTarget("out.data", "json")).toEqual({ format: "json", file: "out.data" })
   })
 
-  it("未知扩展名、非法格式与 xlsx 标准输出均报错", () => {
+  it("未知扩展名与非法格式报错；xlsx 标准输出在非终端允许", () => {
     expect(() => resolveExportTarget("out.data", undefined)).toThrow(/无法从扩展名识别/)
     expect(() => resolveExportTarget("out.csv", "yaml")).toThrow(/不支持的导出格式/)
-    expect(() => resolveExportTarget(undefined, "xlsx")).toThrow(/不能输出到终端/)
+    expect(resolveExportTarget(undefined, "xlsx")).toEqual({ format: "xlsx", file: null })
+  })
+
+  it("--format 与扩展名不一致时给出覆盖告警", () => {
+    const result = resolveExportTarget("out.csv", "json")
+    expect(result.warning).toContain("覆盖扩展名")
+  })
+
+  it("xlsx 直出终端时拒绝，重定向允许", async () => {
+    // 测试环境 stdout 无 isTTY 属性：临时定义后清理
+    Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true })
+    try {
+      await expect(exportTasks(undefined, [], summary, true, { format: "xlsx" })).rejects.toThrow(/不能输出到终端/)
+    } finally {
+      delete (process.stdout as unknown as { isTTY?: boolean }).isTTY
+    }
   })
 
   it("省略路径时把同格式内容写到标准输出", async () => {
