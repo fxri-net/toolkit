@@ -138,6 +138,7 @@ toolkit usage data doctor
    `level` 区分必须处理（`warn`）与提示（`info`）；同批问题同时映射到顶层 `issues[]`（`scope` 取 `code`）。
   文本模式分别以 ⚠️ / ℹ️ 前缀输出。
 - `usage data import` 的位置参数与 `--file` 等价，`-` 从标准输入读取；`--format` 为推荐写法，`--type` 保留为旧写法；
+  格式按扩展名推断（`.json` / `.jsonl` / `.ndjson`），标准输入必须显式指定 `--format`；JSON 导入兼容 BOM。
   终端交互下无参调用进入向导并在写入前确认，`--yes` 跳过确认。
 - `usage data import --format transcript`（旧写法 `--type transcript`）从 Claude 或通用会话记录提取 `tool_use` 块；
   时间以导入时刻为准，不还原原始会话时间。

@@ -17,7 +17,7 @@ import { flushQueue } from "../flush"
 import { recordSkills } from "../record"
 import { eventsToCsv, eventsToJsonl, filterEvents, summarize, unusedSkills } from "../stats"
 import { appendEvent, dedupeStore, purgeEvents, readAllEvents, readIndex, rebuildIndex } from "../store"
-import { createContext, parseImportContent, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, splitNames } from "./context"
+import { createContext, parseImportContent, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, resolveImportFormat, splitNames } from "./context"
 
 
 // 导出事件：csv / json / jsonl，缺省打印到 stdout；菜单与 export 子命令共用
@@ -254,7 +254,7 @@ export function registerUsageDataCommands(data: Command, usage: Command): void {
           fileArg: string | undefined,
           options: { type?: string; format?: string; file?: string; agent?: string; dir?: string; dryRun?: boolean; yes?: boolean },
         ) => {
-          let format = options.format ?? options.type ?? "jsonl"
+          let format = options.format ?? options.type
           let file = fileArg ?? options.file
           let agent = options.agent
           if (!file) {
@@ -286,8 +286,15 @@ export function registerUsageDataCommands(data: Command, usage: Command): void {
               return
             }
           }
-          if (!["json", "jsonl", "transcript"].includes(format)) {
-            console.error("⚠️ --format 取值须为 json / jsonl / transcript")
+          if (file === "-" && process.stdin.isTTY) {
+            console.error("⚠️ 从标准输入导入需重定向输入（如 cat events.jsonl | toolkit usage data import - --format jsonl）")
+            process.exitCode = 1
+            return
+          }
+          try {
+            format = resolveImportFormat(file, format)
+          } catch (e) {
+            console.error(`⚠️ ${(e as Error).message}`)
             process.exitCode = 1
             return
           }

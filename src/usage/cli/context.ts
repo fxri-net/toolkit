@@ -11,6 +11,7 @@ import { queueCount } from "../queue"
 import { loadUsageConfig, resolveUsageDir, usageConfigPath } from "../config"
 import { parseSince, summarize } from "../stats"
 import { listEventFiles, readAllEvents, readIndex, usagePaths } from "../store"
+import { stripBom } from "../../read-text"
 import { readLastHookError } from "../ingest"
 import type { SkillUsageEvent, UsageConfig, UsageSkillSource } from "../types"
 
@@ -240,8 +241,25 @@ export function normalizeImportedEvent(raw: unknown): SkillUsageEvent | null {
   return event
 }
 
+// 导入来源格式：显式 --format 优先；文件按扩展名推断；标准输入必须显式指定，不再默认 jsonl
+export function resolveImportFormat(file: string | undefined, explicit?: string): "json" | "jsonl" | "transcript" {
+  const allowed = ["json", "jsonl", "transcript"] as const
+  if (explicit) {
+    if (!(allowed as readonly string[]).includes(explicit)) {
+      throw new Error(`不支持的导入格式「${explicit}」，仅支持 json / jsonl / transcript`)
+    }
+    return explicit as "json" | "jsonl" | "transcript"
+  }
+  if (!file || file === "-") throw new Error("从标准输入导入需用 --format 指定格式（json / jsonl / transcript）")
+  const ext = file.split(".").pop()?.toLowerCase() ?? ""
+  if (ext === "json") return "json"
+  if (ext === "jsonl" || ext === "ndjson") return "jsonl"
+  throw new Error(`无法从扩展名识别导入格式「${ext}」，请用 --format 指定 json / jsonl / transcript`)
+}
+
 // 解析导入内容：JSON 数组 / { events } 与 JSONL 两种形态；供文件与标准输入共用
 export function parseImportContent(content: string, format: string): SkillUsageEvent[] | null {
+  content = stripBom(content)
   const rawItems: unknown[] = []
   if (format === "jsonl") {
     for (const line of content.split(/\r?\n/)) {
