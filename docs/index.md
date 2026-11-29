@@ -49,7 +49,7 @@ features:
     linkText: 查看任务规范
   - icon: 📊
     title: 协作 · 全目录总览与统计
-    details: 一条命令扫全目录，按状态、负责人与日期过滤；结果可导出，进度不用逐个翻文件。
+    details: 一条命令扫全任务区，按状态、负责人与日期过滤；结果可导出，进度不用逐个翻文件。
     link: ./cli/task
     linkText: 查看任务管理
   - icon: 📁
@@ -94,7 +94,7 @@ features:
     linkText: 查看发版
   - icon: 🛡️
     title: 治理 · 隐私脱敏
-    details: 任务与日志落盘前自动掩码邮箱、手机号与密钥，敏感信息不进仓库。
+    details: 任务归档与更新日志落盘前按规则掩码邮箱、手机号与密钥，减少敏感信息入库。
     link: ./cli/privacy
     linkText: 查看隐私体检
   - icon: 🌐
@@ -109,7 +109,7 @@ features:
     linkText: 查看升级迁移
   - icon: 🧰
     title: 治理 · 配置体检
-    details: 三层配置的生效值与来源一目了然；改动前可预演，避免改了不生效。
+    details: 三层配置的来源与生效情况一目了然；查具体值用 config get --explain，改动前可预演。
     link: ./cli/config
     linkText: 查看配置体检
 ---
