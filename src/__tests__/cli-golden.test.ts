@@ -370,6 +370,7 @@ describe("各域行为与错误路径", () => {
     ["skills status", ["skill", "status", "--scope", "global"]],
     ["skills status --path", ["skill", "status", "--path"]],
     ["docs theme 校验", ["docs", "theme", "check"]],
+    ["capability 简报", ["capability", "--brief"]],
     ["usage show", ["usage", "show"]],
     ["usage show stats", ["usage", "show", "stats"]],
     ["usage data doctor", ["usage", "data", "doctor"]],

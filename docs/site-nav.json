@@ -85,6 +85,7 @@
             { "text": "本机接入", "link": "/cli/setup" },
             { "text": "任务区", "link": "/cli/task" },
             { "text": "整体状态", "link": "/cli/status" },
+            { "text": "能力复读", "link": "/cli/capability" },
             { "text": "全局规则", "link": "/cli/rule" },
             { "text": "作用域", "link": "/cli/scope" },
             {

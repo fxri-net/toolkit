@@ -50,6 +50,87 @@ exports[`各域行为与错误路径 > --project 与 --workspace 互斥 1`] = `
 ⚠️ --project 与 --workspace 互斥：指定单一项目根时不能批量执行工作区"
 `;
 
+exports[`各域行为与错误路径 > capability 简报 1`] = `
+"退出码：0
+--- stdout ---
+能力简报：规则模块 6、技能 10、概念 32、命令组 16
+
+规则模块（6）：
+  core｜角色定位与代码规范
+  output｜输出要求
+  workflow｜工作流与方案落盘
+  preferences｜可裁剪偏好
+  commit｜提交信息规则
+  usage｜技能使用情况
+
+技能（10）：
+  fxri-base-adoption 0.1.20
+  fxri-base-encoding 1.2.14
+  fxri-base-safety 0.1.7
+  fxri-plan-recap 1.7.18
+  fxri-plan-review 1.1.8
+  fxri-plan-task 1.13.45
+  fxri-release-changelog 1.4.14
+  fxri-test-tty 0.1.6
+  fxri-writing-docs 0.2.28
+  fxri-writing-skill 1.0.9
+
+概念（32）：
+  single-source｜单一真源
+  quality-gate｜质量门禁
+  three-way-consistency｜多方一致
+  coverage-tiers｜覆盖率分层
+  docs-quality｜文档质量门
+  build-trigger｜构建触发面
+  test-tiers｜测试分层
+  atomic-idempotent｜原子写与幂等
+  safe-delete｜安全删除
+  migration-backup｜迁移备份
+  privacy-redaction｜隐私脱敏
+  path-boundary｜路径边界
+  task-lifecycle｜任务生命周期
+  conventions-carrier｜规范载体
+  plan-first-authorization｜方案先行与授权
+  minimal-entry｜极简入口
+  release-pipeline｜发版链路
+  agent-catalog-adapters｜agent 清单与适配器
+  skill-distribution｜技能分发
+  scope｜作用域
+  config-layers｜配置分层
+  output-contract｜输出契约
+  fail-loud｜降级不静默
+  cross-platform｜多系统基线
+  encoding-eol｜文本编码与行尾
+  license-attribution｜许可与署名
+  project-root｜项目根解析
+  external-deliverable｜外部交付物任务
+  history-compaction｜提交历史压缩
+  practicality-first｜实用性优先排序
+  version-matrix-testing｜多版本环境测试
+  first-paint-stability｜首帧稳定
+
+命令组（16）：
+  setup
+  status
+  upgrade
+  trash：list、restore、prune、stats
+  concept：list、show
+  capability
+  config：list、get、set、unset、status
+  privacy：scan
+  task：init、list、add、update、check、archive、normalize、stats、export、import
+  skill：install、list、status、uninstall、reconcile、mount、source、source notify、source refresh、source remove、lint、bump
+  rule：list、compose、reset、check、sync
+  convention：status、upgrade、format
+  release：status、bump、changelog、mirror、publish、audit、changeset、changeset add、changeset list、changeset status、changeset init、changeset pre、changeset tag
+  docs：check、theme、theme check、theme write、nav、nav check、nav init、dist、dist check、titles、titles check
+  usage：show、show stats、data、data export、data import、data dedupe、data rebuild、data purge、data doctor、config、config channel、config origins、config scope、config capture、config storage、config upload、config upload setup、config upload status、config upload send、setup、setup init、setup uninstall、setup hooks、setup hooks install、setup hooks remove、setup hooks status、flush、ingest、record、log
+  scope：status、allow、deny、remove、default、reset、profile、guard
+按需深入：toolkit skill list / toolkit concept show <名称|id> / toolkit <命令> --help；本简报不落盘
+--- stderr ---
+"
+`;
+
 exports[`各域行为与错误路径 > changelog audit 1`] = `
 "退出码：0
 --- stdout ---
@@ -1547,7 +1628,7 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@0.1.20、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.7、fxri-plan-recap@1.7.17、fxri-plan-review@1.1.8、fxri-plan-task@1.13.45、fxri-release-changelog@1.4.14、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.9
+技能版本：fxri-base-adoption@0.1.20、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.7、fxri-plan-recap@1.7.18、fxri-plan-review@1.1.8、fxri-plan-task@1.13.45、fxri-release-changelog@1.4.14、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.9
 内容闸门：未开启（全文安装）
 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
@@ -1628,7 +1709,7 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@0.1.20、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.7、fxri-plan-recap@1.7.17、fxri-plan-review@1.1.8、fxri-plan-task@1.13.45、fxri-release-changelog@1.4.14、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.9
+项目面 · 技能版本：fxri-base-adoption@0.1.20、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.7、fxri-plan-recap@1.7.18、fxri-plan-review@1.1.8、fxri-plan-task@1.13.45、fxri-release-changelog@1.4.14、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.28、fxri-writing-skill@1.0.9
 项目面 · 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
 项目面 · 目录选择集：全部已存在候选目录（未保存过目录选择）
@@ -2500,6 +2581,7 @@ Commands:
   scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
+  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
   usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
   help [command]                  显示帮助
 
@@ -2814,6 +2896,7 @@ Commands:
   scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
+  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
   usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
   help [command]                  显示帮助
 
@@ -2865,6 +2948,7 @@ Commands:
   scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
+  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
   usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
   help [command]                  显示帮助
 

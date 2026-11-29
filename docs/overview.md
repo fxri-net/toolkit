@@ -32,6 +32,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 | `toolkit setup` | 本机接入：技能、规则、生效范围 | `setup` | [本机接入](./cli/setup) |
 | `toolkit task` | 任务管理：建档、校验、归档、统计 | `task` | [任务管理](./cli/task) |
 | `toolkit status` | 整体状态只读聚合 | `status` | [整体状态](./cli/status) |
+| `toolkit capability` | 能力复读：规则、技能、概念与命令组 | — | [能力复读](./cli/capability) |
 | `toolkit rule` | 全局规则组合与缓存 | `rule` | [全局规则](./cli/rule) |
 | `toolkit scope` | 按目录决定技能是否生效 | `scope` | [作用域](./cli/scope) |
 | `toolkit skill` | 技能分发、校验、版本与来源 | `skill` | [技能分发](./cli/skill) |

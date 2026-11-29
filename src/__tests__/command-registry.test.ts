@@ -9,6 +9,7 @@ import { registerSkillsCommands } from "../commands/skill"
 import { registerTasksCommands } from "../commands/task"
 import { registerTrashCommands } from "../commands/trash"
 import { registerConceptCommands } from "../commands/concept"
+import { registerCapabilityCommands } from "../commands/capability"
 import { registerChangelogCommands } from "../commands/release"
 import { registerConventionsCommands } from "../commands/convention"
 import { registerConfigCommands } from "../commands/config"
@@ -26,6 +27,7 @@ function buildProgram(): Command {
   registerUpgradeCommands(program)
   registerTrashCommands(program)
   registerConceptCommands(program)
+  registerCapabilityCommands(program)
   registerSkillsCommands(program)
   registerConventionsCommands(program)
   registerConfigCommands(program)

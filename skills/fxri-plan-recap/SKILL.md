@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 工作记忆的生命周期管理：会话收尾时把整场会话的任务完整建档归档，新会话开场按三层恢复现场，也可批量修正历史任务时间。只要用户说今天先到这、收个尾、归档本次会话、把结论记下来、恢复上下文、继续上次、上次做到哪，或要修正历史归档时间，就加载；用户没点名记忆管理也算。进入后按模式取用，不涉收尾或恢复则直接退出。唯一不覆盖：会话中途的常规建档（归任务生命周期技能）。
 license: MIT
 metadata:
-  version: "1.7.17"
+  version: "1.7.18"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,12 +15,13 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.7.17（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.7.18（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
 - **沉淀**（模式一）：会话接近尾声，用户表达收尾意图（今天先到这 / 收个尾 / 把结论记下来 / 归档本次会话）；同一任务重复归档时先按唯一键归一去重
-- **恢复**（模式二）：新会话开场，用户表达接续意图（恢复上下文 / 继续上次 / 上次做到哪了）
+- **恢复**（模式二）：新会话开场，用户表达接续意图（恢复上下文 / 继续上次 / 上次做到哪了）；
+  上下文压缩后或长任务开工前同样先按模式二复读能力与现场
 - **修正**（模式三）：用户发现历史任务时间不准，要批量修正；低代码 / 平台配置类会话同样适用——任务不要求仓库文件，交付物在外部系统时按外部交付物口径记录平台、对象与回滚
 - ⚠️ 触发识别靠语义不靠字面（意图与示例见 frontmatter `description`，非穷举）：「收个尾」可能指收尾工作也可能指会话收尾，结合上下文判断，无法判断时问用户
 - 不使用：会话中途的常规方案建档（fxri-plan-task）、与交接无关的技术总结、日常对话
@@ -36,7 +37,7 @@ metadata:
 | 你在做什么 | 必读 | 可跳过 |
 | --- | --- | --- |
 | 收尾沉淀 | 本文件 R1–R3、规范提炼子流程、模式一 | 模式二 / 三 |
-| 开场恢复 | 本文件 R1 / R2 + `references/mode-2-recovery.md` | 模式一 / 三 |
+| 开场恢复 | 先 `toolkit capability --brief`，再读本文件 R1 / R2 + `references/mode-2-recovery.md` | 模式一 / 三 |
 | 批量修正历史时间 | 本文件 R1 + `references/mode-3-time-fix.md` | 模式一 / 二 |
 | 收尾 / 恢复时 `task check` 报可修复告警 | `../fxri-plan-task/references/warning-actions.md` | 其余 |
 | 读写 conventions 载体 | 本文件 R3 + `../fxri-plan-task/references/conventions-spec.md`、`conventions-maintenance.md` | 其余 |

@@ -11,6 +11,7 @@
 | `toolkit setup` | 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区） | — | [本机接入](./cli/setup) |
 | `toolkit task` | 任务管理：初始化、总览、建档、更新、归档、校验、归一、统计、导入导出 | `init` / `add` / `update` / `archive` / `check` / `normalize` / `stats` / `export` / `import` | [任务管理](./cli/task) |
 | `toolkit status` | 整体状态：只读聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项 | — | [整体状态](./cli/status) |
+| `toolkit capability` | 能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源） | — | [能力复读](./cli/capability) |
 | `toolkit rule` | 全局规则：列出模块、组合输出、锚点校验与缓存管理 | `list` / `compose` / `reset` / `check` / `sync` | [全局规则](./cli/rule) |
 | `toolkit scope` | 作用域：按项目 / 目录判定技能是否生效（默认全域生效） | `status` / `allow` / `deny` / `remove` / `default` / `reset` / `profile` / `guard`（裸命令进交互，详见 scope 页） | [作用域](./cli/scope) |
 | `toolkit skill` | AI 技能分发：安装、分发预览、状态、卸载、来源与版本 | `install` / `status` / `uninstall` / `source` / `bump` / `lint` / `reconcile` / `list` | [技能分发](./cli/skill) · [技能校验](./cli/skill-lint) · [技能版本递增](./cli/skill-bump) · [技能来源](./cli/skill-sources) |
@@ -32,7 +33,7 @@
 | 新项目接入 | `toolkit setup` → `toolkit config status`（任务区由技能在项目内调 `toolkit task init`） |
 | 日常任务 | `toolkit task` 看板 → `toolkit task check` 校验 → `toolkit task archive` 归档 |
 | 整体自查 | `toolkit status` 一次看全貌（`--check` 有 error 时退出 1；`--format json` 供脚本） |
-| 新会话恢复 | `toolkit status`（或 `toolkit task --view all` + `toolkit convention status`） |
+| 新会话恢复 | `toolkit capability --brief` → `toolkit status`（或 `toolkit task --view all` + `toolkit convention status`） |
 | 技能升级 / 换装 | `toolkit skill status` → `toolkit skill install`（外部来源见 `skill source`） |
 | 看分发形态会怎么落 | `toolkit skill install --dry-run`（只读预览，不写文件） |
 | 复制全局规则 | `toolkit rule compose`（按需 `--preset` / `--module`，`--copy` 直接进剪贴板） |

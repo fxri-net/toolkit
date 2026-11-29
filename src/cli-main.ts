@@ -41,6 +41,7 @@ export async function runCli(version: string): Promise<void> {
     { registerScopeCommands },
     { registerTrashCommands },
     { registerConceptCommands },
+    { registerCapabilityCommands },
     { setTrashContext },
     { removedCommandHint, rewriteDeprecatedArgv, recordDeprecationHits },
     { projectOverrideError, setProjectOverride },
@@ -68,6 +69,7 @@ export async function runCli(version: string): Promise<void> {
     import("./commands/scope"),
     import("./commands/trash"),
     import("./commands/concept"),
+    import("./commands/capability"),
     import("./trash/store"),
     import("./command-registry"),
     import("./scope/project-root"),
@@ -213,6 +215,8 @@ export async function runCli(version: string): Promise<void> {
   registerTrashCommands(program)
   // 概念目录：给 AI 读取的概念清单与采纳步骤
   registerConceptCommands(program)
+  // 能力复读：新会话与上下文压缩后校准规则 / 技能 / 概念 / 命令组
+  registerCapabilityCommands(program)
 
   // 使用情况域：技能使用统计（默认关闭，本地存储）
   registerUsageCommands(program)

@@ -11,7 +11,7 @@ Cursor、Codex、Gemini CLI 等兼容 agent 按需加载。
 | --- | --- | --- | --- |
 | [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.13.45 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
 | [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.1.8 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
-| [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.7.17 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.7.18 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
 | [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.14 | changesets 发版与多语言 CHANGELOG 维护 | optional |
 | [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.0.9 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
 | [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.2.28 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
