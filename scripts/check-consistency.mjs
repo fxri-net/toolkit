@@ -215,6 +215,38 @@ for (const name of skillNames) {
   }
 }
 
+// 通用技能规范中立性：writing-skill 面向所有技能包，正文不得出现某产品的命令、路径与包内文件名
+// 去 frontmatter（name / source 属本包登记）与版本行（随包分发声明），其余正文按实现中立检查
+function stripFrontmatter(text) {
+  const normalized = text.replace(/\r\n/g, "\n")
+  if (!normalized.startsWith("---\n")) return normalized
+  const end = normalized.indexOf("\n---", 4)
+  return end === -1 ? normalized : normalized.slice(end + 4)
+}
+
+const NEUTRAL_SKILL = "skills/fxri-writing-skill"
+if (existsSync(join(root, NEUTRAL_SKILL))) {
+  for (const file of skillMarkdowns(NEUTRAL_SKILL)) {
+    if (!/(^|\/)(SKILL\.md|references\/.+\.md)$/.test(file)) continue
+    const body = stripFrontmatter(read(file))
+      .split("\n")
+      .filter((line) => !line.startsWith("> 本技能版本"))
+      .join("\n")
+    const forbidden = [
+      { pattern: /\btoolkit\b/i, label: "产品名 toolkit" },
+      { pattern: /\.\.\/fxri-/i, label: "兄弟技能相对路径" },
+      { pattern: /fxri-[a-z]/i, label: "具体技能名 / 族前缀" },
+      { pattern: /namespaces\.json/i, label: "包内文件名 namespaces.json" },
+    ]
+    for (const item of forbidden) {
+      const hit = item.pattern.exec(body)
+      if (!hit) continue
+      errors.push(`${file} 的通用技能规范出现${item.label}「${hit[0]}」：改写为实现中立表述`)
+      break
+    }
+  }
+}
+
 // 站点导航锚点：site-nav.json 不在 docs-consistency 的 markdown 链接校验面内，锚点写错或标题改名会让深链静默失效
 const NAV_FILE = "docs/site-nav.json"
 
@@ -635,6 +667,7 @@ function fixHint(error) {
   if (/开工闸门关键短语|反问后.*视为确认/.test(error)) {
     return "按默认拒绝 + 闸门确认模型改写 skills/fxri-plan-task/references/gate-auth.md"
   }
+  if (/通用技能规范出现/.test(error)) return "改为实现中立表述：用所在包 / 技能源目录 / 版本工具等角色词，不写产品名、命令与包内路径"
   if (/版本双写位不一致|未声明 metadata\.version/.test(error)) return "运行 toolkit skill bump <技能名> patch 同步 frontmatter 与正文两处版本"
   if (/技能表|skills\/README\.md|docs\/guide\.md/.test(error)) {
     return "以 skills/<名>/SKILL.md 为准改该表对应行；版本先跑 toolkit skill bump <名> patch 再同步"
