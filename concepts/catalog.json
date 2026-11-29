@@ -533,8 +533,7 @@
       "signals": ["同一配置在不同项目不同", "不知道值来自哪一层"],
       "variants": [
         { "id": "priority", "name": "优先级", "summary": "本地覆盖项目，项目覆盖全局。" },
-        { "id": "explain", "name": "来源解释", "summary": "读取时展示值的定义位置。" },
-        { "id": "degrade", "name": "降级告警", "summary": "显式值无法采纳时告警并说明回落。" }
+        { "id": "explain", "name": "来源解释", "summary": "读取时展示值的定义位置。" }
       ],
       "related": ["output-contract", "scope"],
       "adoption": {
@@ -569,6 +568,31 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": false },
       "examples": ["机器可读输出固定信封，退出码集中定义"]
+    },
+    {
+      "id": "fail-loud",
+      "name": "降级不静默",
+      "aliases": ["静默失败", "降级告警"],
+      "category": "platform",
+      "summary": "显式输入无法采纳时不静默：能继续就告警说明回落，不能继续就报错退出。",
+      "problem": "用户显式给出的值被悄悄忽略，实际用了默认值却无人知晓。",
+      "value": ["失败可观测", "回落有据可查"],
+      "adoptionLevel": "generic",
+      "triggers": ["参数不生效也不报错", "配置被静默忽略", "回落默认值没提示", "部分选项非法怎么处理"],
+      "signals": ["用户以为配置生效，实际用的是默认值", "非法值被悄悄剔除"],
+      "variants": [
+        { "id": "warn-fallback", "name": "告警回落", "summary": "能继续执行时告警并说明回落目标。" },
+        { "id": "hard-fail", "name": "报错退出", "summary": "无法继续时以非 0 退出，不假装成功。" },
+        { "id": "channel-split", "name": "通道分离", "summary": "诊断走 stderr，stdout 只留机器可读数据。" }
+      ],
+      "related": ["output-contract", "config-layers"],
+      "adoption": {
+        "prerequisites": ["列出全部显式输入与默认值"],
+        "steps": [{ "title": "逐项定口径", "detail": "为每个可降级点写明可继续 / 不可继续的判定、告警文案与退出码。" }],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["未知选项值回落默认值时在 stderr 告警"]
     },
     {
       "id": "cross-platform",
