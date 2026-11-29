@@ -59,6 +59,49 @@ describe("completed 未来时间检测", () => {
   })
 })
 
+describe("授权一致性校验", () => {
+  // 建已完成任务：正文可带授权行与执行授权行
+  function withAuth(body: string): string {
+    const dir = tempDir("fxts-tk-auth-")
+    mkdirSync(join(dir, "active", "209901"), { recursive: true })
+    writeFileSync(
+      join(dir, "active", "209901", "20990101-唐启云-授权校验.md"),
+      `---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2026-01-01 10:00'\ndepends_on: []\nscope: x\n---\n\n# t\n\n${body}\n`,
+      "utf8",
+    )
+    return dir
+  }
+  const authIssues = (dir: string) => validateTasks(dir).issues.filter((i) => i.message.includes("执行授权"))
+
+  it("已完成但缺少有效执行授权时判 error", () => {
+    const dir = withAuth("> 授权：用户原句「方案可以」——仅落档与复核，未进入执行")
+    expect(authIssues(dir).some((i) => i.level === "error")).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("补记用户原句后通过", () => {
+    const dir = withAuth("> 授权：用户原句「方案可以」\n> 执行授权：用户原句「执行」")
+    expect(authIssues(dir)).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("无需执行（仅评估/记录）视为有效", () => {
+    const dir = withAuth("> 授权：用户原句「方案可以」\n> 执行授权：无需执行（仅评估/记录）")
+    expect(authIssues(dir)).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("待补占位与代码块里的执行授权都不算有效", () => {
+    const pending = withAuth("> 授权：用户原句「方案可以」\n> 执行授权：（待补）")
+    expect(authIssues(pending).some((i) => i.level === "error")).toBe(true)
+    rmSync(pending, { recursive: true, force: true })
+
+    const fenced = withAuth("> 授权：用户原句「方案可以」\n\n```\n> 执行授权：用户原句「执行」\n```")
+    expect(authIssues(fenced).some((i) => i.level === "error")).toBe(true)
+    rmSync(fenced, { recursive: true, force: true })
+  })
+})
+
 describe("isBeyondTzFuture 跨时区容差边界", () => {
   // 固定基准取本地整分时刻，避免渲染截断秒导致取整误差
   const now = new Date(2026, 5, 15, 12, 0, 0, 0).getTime()

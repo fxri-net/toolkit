@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 任务生命周期管理：从方案确认到任务归档的全过程——拆解任务、出计划表、逐仓建档、状态流转、开工闸门、规范载体迁移升级、归档与沉淀。只要本次工作要产生可核验、可回滚的交付物，或用户提到拆任务、建档、落盘、归档、任务跟踪、规范升级，就加载；用户没点名任务管理也算。进入后按首屏分诊取用，没有对应条款直接退出。唯一不覆盖：纯讨论、单命令微操作与会话整场收尾。
 license: MIT
 metadata:
-  version: "1.13.53"
+  version: "1.13.55"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.13.53（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.13.55（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -141,6 +141,7 @@ metadata:
 ### 5. 归档
 
 按 `task-spec.md` 的手工归档步骤执行，可 `toolkit task archive` 自动化；⚠️ 项目若有触达比对脚本，须在**归档前**跑完——归档删除 active 源文件后比对只能空转，无脚本则跳过。
+归档前须有有效执行授权；缺失时用 `task update --exec-auth` 补齐。
 
 ### 5.5 任务级规范沉淀（归档后执行）
 

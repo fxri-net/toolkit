@@ -13,6 +13,7 @@ import { normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, render
 import type { ArchiveBlockInfo } from "./archive-block"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
+import { execAuthHint, hasValidExecAuth } from "./auth"
 
 // 删除空目录，并从父目录往上递归清理，直到 stopDir 或遇到非空目录（archive/normalize 共用，供错月迁移后清空目录）
 export function removeEmptyDirs(dir: string, stopDir: string) {
@@ -56,6 +57,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
   // 收集本次可归档的任务（状态已终结且带完成时间）
   const doneTasks: Array<{ file: string; name: string; title: string; owner: string; status: string; scope: string; completed: string; body: string }> = []
   const skipped: string[] = []
+  const blocked: string[] = []
   for (const file of files) {
     // 统一换行为 LF：正文可能携带 CRLF（Windows 编辑器写入），若不归一，写盘时 `\n → eol` 会把已有 `\r\n` 二次转换成 `\r\r\n`
     const content = readFileSync(file, "utf8").replace(/\r\n?/g, "\n")
@@ -72,6 +74,16 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
             : `跳过 ${basename(file, ".md")}：缺少 completed 完成时间`,
         ),
       )
+      continue
+    }
+    // 归档前最后一道授权校验：已完成档没有有效执行授权时不得固化进归档
+    const taskName = basename(file, ".md")
+    if (fm.status === "已完成" && !hasValidExecAuth(content)) {
+      if (options.task === taskName) {
+        throw new Error(`任务已完成但缺少有效执行授权：${taskName}。${execAuthHint(taskName)}`)
+      }
+      blocked.push(taskName)
+      console.log(line.hint(`跳过 ${taskName}：已完成但缺少有效执行授权；${execAuthHint(taskName)}`))
       continue
     }
     doneTasks.push({
@@ -99,7 +111,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
 
   if (doneTasks.length === 0) {
     console.log(line.hint("本次无可归档任务"))
-    return { archived: 0, skipped, warnings }
+    return { archived: 0, skipped, warnings, blocked }
   }
 
   // 逐任务提交的配套提示：一次归档多个任务容易顺手合成一个提交，只提示不阻断
@@ -258,7 +270,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
     if (dryRun) console.log(`[预演] 共 ${doneTasks.length} 个任务可归档（未落盘）`)
     else if (failures.length > 0) console.log(line.error(`共归档 ${archivedOk} 个任务，失败 ${failures.length} 个`))
     else console.log(line.ok(`共归档 ${archivedOk} 个任务`))
-    return { archived: dryRun ? doneTasks.length : archivedOk, skipped, warnings }
+    return { archived: dryRun ? doneTasks.length : archivedOk, skipped, warnings, blocked }
   } finally {
     // 释放归档锁
     if (lockFd !== null) {

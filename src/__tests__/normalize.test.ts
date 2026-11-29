@@ -332,7 +332,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     mkdirSync(join(dir, "active", "202609"), { recursive: true })
     writeFileSync(
       join(dir, "active", "202609", "20260904-唐启云-done.md"),
-      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n",
+      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 执行授权：用户原句「执行」\n",
       "utf8",
     )
     return { dir, date: "2026-09-04" }
@@ -511,7 +511,7 @@ describe("未来时间检测", () => {
     mkdirSync(join(dir, "active", "209901"), { recursive: true })
     writeFileSync(
       join(dir, "active", "209901", "20990101-唐启云-future.md"),
-      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2099-01-01 00:00'\ndepends_on: []\nscope: 测\n---\n\n# future\n",
+      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2099-01-01 00:00'\ndepends_on: []\nscope: 测\n---\n\n# future\n\n> 执行授权：用户原句「执行」\n",
       "utf8",
     )
     const res = archiveTasks(dir)
@@ -533,7 +533,7 @@ describe("未来时间检测", () => {
     mkdirSync(join(dir, "active", compact.slice(0, 6)), { recursive: true })
     writeFileSync(
       join(dir, "active", compact.slice(0, 6), `${compact}-唐启云-tolerant.md`),
-      `---\nowner: 唐启云\nstatus: 已完成\ncreated: ${compact}\nupdated: ${compact}\ncompleted: '${completed}'\ndepends_on: []\nscope: 测\n---\n\n# tolerant\n`,
+      `---\nowner: 唐启云\nstatus: 已完成\ncreated: ${compact}\nupdated: ${compact}\ncompleted: '${completed}'\ndepends_on: []\nscope: 测\n---\n\n# tolerant\n\n> 执行授权：用户原句「执行」\n`,
       "utf8",
     )
     const res = archiveTasks(dir)
@@ -574,7 +574,7 @@ describe("换行风格回归", () => {
   function withCrlfBody(): string {
     const dir = makeDir()
     mkdirSync(join(dir, "active", "202609"), { recursive: true })
-    const fm = "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n正文第一行\n\n正文第二行\n"
+    const fm = "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 执行授权：用户原句「执行」\n\n正文第一行\n\n正文第二行\n"
     writeFileSync(join(dir, "active", "202609", "20260904-唐启云-crlf.md"), fm.replace(/\n/g, "\r\n"), "utf8")
     return dir
   }

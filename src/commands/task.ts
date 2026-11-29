@@ -219,6 +219,11 @@ export function registerTasksCommands(program: Command): void {
     const dryRun = Boolean(options.dryRun)
     try {
       const result = archiveTasks(ctx.dir, ctx.redact, { dryRun, warn: ctx.warn, task: options.task })
+      // 授权行未补记执行授权：已完成的档被拒绝归档，按失败退出，避免固化落档时点状态
+      if (!dryRun && result.blocked && result.blocked.length > 0) {
+        console.error(`⚠️ ${result.blocked.length} 个任务因授权行未补记执行授权未归档：${result.blocked.join("、")}`)
+        process.exitCode = 1
+      }
       // 软告警：归档了任务但无待发布变更集（仅真实归档时提示，预演不提示）
       if (ctx.warn && !dryRun && result.archived > 0 && !hasPendingChangeset()) {
         console.warn(`⚠️ ${style.warn("本次归档了任务，但 .changeset 无待发布变更集，")}${style.hint("如需发版请先创建变更集")}`)
@@ -756,9 +761,10 @@ export function registerTasksCommands(program: Command): void {
     .option("--scope <scope>", "影响范围（单值）")
     .option("--depends-on <keys...>", "依赖的任务唯一键（可多个；传空清除）")
     .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm（终态必填）")
+    .option("--exec-auth <sentence>", "执行授权原句；写入「> 执行授权：用户原句「…」」，无执行动作写 无需执行（仅评估/记录）")
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
-    .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; dryRun?: boolean; yes?: boolean }) => {
+    .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; execAuth?: string; dryRun?: boolean; yes?: boolean }) => {
       if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
       // 非交互环境才要求 --yes：TTY 下直接按显式参数写入
@@ -776,6 +782,7 @@ export function registerTasksCommands(program: Command): void {
           scope: options.scope,
           dependsOn: options.dependsOn,
           completed: options.completed,
+          execAuth: options.execAuth,
           dryRun: options.dryRun,
         })
         if (options.dryRun) console.log(line.hint(`[预演] 将更新：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))

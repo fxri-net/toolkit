@@ -1,0 +1,102 @@
+// 执行授权标记：已完成任务必须给出有效执行结论，check / archive / update / import 共用本校验
+// 有效值只有两类：用户原句「…」或 无需执行（仅评估/记录）；空值与待补占位均视为无效
+
+export const EXEC_AUTH_PREFIX = "> 执行授权："
+
+// 单条执行授权：line 为 1 基行号；valid 表示取值是否可采纳
+export interface ExecAuthState {
+  line: number | null
+  value: string
+  valid: boolean
+}
+
+// 取值合法性：必须明确表达「已执行」或「无需执行」，拒绝空值与模板占位
+export function isValidExecAuthValue(value: string): boolean {
+  const text = value.trim()
+  if (text === "" || text === "（待补）") return false
+  if (text.startsWith("用户原句「") && text.endsWith("」")) return true
+  return text.startsWith("无需执行")
+}
+
+// 扫描正文中的所有执行授权行：跳过 fenced code block，避免示例文本被误认
+function collectExecAuths(content: string): Array<{ line: number; value: string }> {
+  const found: Array<{ line: number; value: string }> = []
+  const lines = content.split(/\r?\n/)
+  let fence: string | null = null
+  for (let i = 0; i < lines.length; i += 1) {
+    const text = lines[i] ?? ""
+    const fenceHit = /^\s*(`{3,}|~{3,})/.exec(text)
+    if (fenceHit) {
+      const marker = (fenceHit[1] ?? "").startsWith("`") ? "`" : "~"
+      fence = fence === null ? marker : fence === marker ? null : fence
+      continue
+    }
+    if (fence !== null) continue
+    const hit = /^\s*>\s*执行授权\s*[：:]\s*(.*)$/.exec(text)
+    if (hit) found.push({ line: i + 1, value: (hit[1] ?? "").trim() })
+  }
+  return found
+}
+
+// 读取首个执行授权行；没有则 line=null、valid=false
+export function readExecAuth(content: string): ExecAuthState {
+  const first = collectExecAuths(content)[0]
+  if (!first) return { line: null, value: "", valid: false }
+  return { line: first.line, value: first.value, valid: isValidExecAuthValue(first.value) }
+}
+
+// 是否存在任意一条有效执行授权：允许多行时以任一有效为准
+export function hasValidExecAuth(content: string): boolean {
+  return collectExecAuths(content).some((item) => isValidExecAuthValue(item.value))
+}
+
+// 渲染写入行：裸原句自动包成 用户原句「…」；已带前缀的原样保留
+export function renderExecAuth(value: string): string {
+  const text = value.trim()
+  if (!text) throw new Error("执行授权不能为空")
+  if (text === "（待补）") throw new Error("执行授权不能是模板占位「（待补）」")
+  const rendered = /^(用户原句|无需执行)/.test(text) ? text : `用户原句「${text}」`
+  if (!isValidExecAuthValue(rendered)) {
+    throw new Error(`执行授权格式无效：${rendered}；应写 用户原句「…」或 无需执行（仅评估/记录）`)
+  }
+  return `${EXEC_AUTH_PREFIX}${rendered}`
+}
+
+// 在正文中写入或替换执行授权行：优先替换已有行，否则插到授权行 / 计划位置 / H1 之后
+export function setExecAuthInBody(body: string, value: string): string {
+  const rendered = renderExecAuth(value)
+  const lines = body.split(/\r?\n/)
+  let fence: string | null = null
+  let authAt = -1
+  let planAt = -1
+  let titleAt = -1
+  for (let i = 0; i < lines.length; i += 1) {
+    const text = lines[i] ?? ""
+    const fenceHit = /^\s*(`{3,}|~{3,})/.exec(text)
+    if (fenceHit) {
+      const marker = (fenceHit[1] ?? "").startsWith("`") ? "`" : "~"
+      fence = fence === null ? marker : fence === marker ? null : fence
+      continue
+    }
+    if (fence !== null) continue
+    if (/^\s*>\s*执行授权\s*[：:]/.test(text)) {
+      lines[i] = rendered
+      return lines.join("\n")
+    }
+    if (authAt < 0 && /^\s*>\s*授权\s*[：:]/.test(text)) authAt = i
+    if (planAt < 0 && /^\s*>\s*计划位置\s*[：:]/.test(text)) planAt = i
+    if (titleAt < 0 && /^#\s+/.test(text)) titleAt = i
+  }
+  const at = authAt >= 0 ? authAt : planAt >= 0 ? planAt : titleAt
+  if (at >= 0) {
+    lines.splice(at + 1, 0, rendered)
+  } else {
+    lines.unshift(rendered)
+  }
+  return lines.join("\n")
+}
+
+// 缺标记提示：给出可直接复制的补齐命令
+export function execAuthHint(key: string): string {
+  return `运行 toolkit task update ${key} --exec-auth "用户原句「…」" 补齐；无执行动作写 --exec-auth "无需执行（仅评估/记录）"`
+}

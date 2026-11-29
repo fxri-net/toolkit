@@ -42,6 +42,7 @@ describe("createTask：按模板建档", () => {
     expect(content).toContain("scope: cli")
     expect(content).toContain("# 命令分组与低频下沉")
     expect(content).toContain("> 授权：（待补）")
+    expect(content).toContain("> 执行授权：（待补）")
     expect(content).toContain("## 实施方案")
     expect(content).toContain("## 完成情况")
   })
@@ -69,11 +70,19 @@ describe("updateTask：改字段与状态约束", () => {
   it("终态必须提供 completed，非终态清空 completed", () => {
     const created = createTask({ dir, title: "更新目标", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     expect(() => updateTask({ dir, key: "更新目标", status: "已完成", now: new Date("2026-11-21T11:00:00") })).toThrow("--completed")
-    updateTask({ dir, key: "更新目标", status: "已完成", completed: "2026-11-21 11:00", now: new Date("2026-11-21T11:00:00") })
+    updateTask({
+      dir,
+      key: "更新目标",
+      status: "已完成",
+      completed: "2026-11-21 11:00",
+      execAuth: "执行",
+      now: new Date("2026-11-21T11:00:00"),
+    })
     let content = readFileSync(created.file, "utf8")
     expect(content).toContain("status: 已完成")
     expect(content).toContain('completed: "2026-11-21 11:00"')
     expect(content).toContain("updated: 20261121")
+    expect(content).toContain("> 执行授权：用户原句「执行」")
 
     updateTask({ dir, key: "更新目标", status: "待办", now: new Date("2026-11-21T12:00:00") })
     content = readFileSync(created.file, "utf8")
@@ -93,6 +102,22 @@ describe("updateTask：改字段与状态约束", () => {
     createTask({ dir, title: "非法状态", owner: "测试员", scope: "cli" })
     expect(() => updateTask({ dir, key: "非法状态", status: "不存在的状态" })).toThrow("非法状态")
   })
+
+  it("转已完成必须有执行授权；--exec-auth 写入且可替换", () => {
+    const created = createTask({ dir, title: "授权目标", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
+    expect(() =>
+      updateTask({ dir, key: "授权目标", status: "已完成", completed: "2026-11-21 11:00", now: new Date("2026-11-21T11:00:00") }),
+    ).toThrow("执行授权")
+
+    updateTask({ dir, key: "授权目标", execAuth: "全部开始，按计划执行", now: new Date("2026-11-21T11:00:00") })
+    let content = readFileSync(created.file, "utf8")
+    expect(content).toContain("> 执行授权：用户原句「全部开始，按计划执行」")
+
+    updateTask({ dir, key: "授权目标", execAuth: "无需执行（仅评估/记录）", now: new Date("2026-11-21T11:05:00") })
+    content = readFileSync(created.file, "utf8")
+    expect(content).toContain("> 执行授权：无需执行（仅评估/记录）")
+    expect(content).not.toContain("全部开始，按计划执行")
+  })
 })
 
 describe("updateTask：从搁置转出时删除搁置节", () => {
@@ -110,7 +135,7 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
   it("转已完成同样删节", () => {
     const created = createTask({ dir, title: "唤醒完成", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     markHeld("唤醒完成")
-    updateTask({ dir, key: "唤醒完成", status: "已完成", completed: "2026-11-21 11:00", now: new Date("2026-11-21T11:00:00") })
+    updateTask({ dir, key: "唤醒完成", status: "已完成", completed: "2026-11-21 11:00", execAuth: "执行", now: new Date("2026-11-21T11:00:00") })
     expect(readFileSync(created.file, "utf8")).not.toContain("## 搁置")
   })
 
