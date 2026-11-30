@@ -261,6 +261,44 @@ function resolvePage(page: string, anchorsOf: Map<string, Set<string>>): string 
   return null
 }
 
+// README 由 GitHub / GitLab 渲染，锚点规则与文档站不同：
+// 去标点、空白转连字符，数字开头不加 VitePress 的 `_` 前缀。
+// 其余根 Markdown（AGENTS / SPEC / CHANGELOG）沿用原有 VitePress 口径，不在此处扩大范围。
+function usesGithubAnchors(file: string): boolean {
+  return file === "README.md"
+}
+
+function githubSlug(text: string): string {
+  return text
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-")
+}
+
+function githubAnchorsOfFile(markdown: string): Set<string> {
+  const seen = new Map<string, number>()
+  const anchors = new Set<string>()
+  let fence = false
+  for (const line of markdown.replace(/\r\n/g, "\n").split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fence = !fence
+      continue
+    }
+    if (fence) continue
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)?.[1]
+    if (!heading) continue
+    const base = githubSlug(heading)
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    anchors.add(count === 0 ? base : `${base}-${count}`)
+  }
+  return anchors
+}
+
 // 导航数据已抽为 docs/site-nav.json（单一真源）：结构与命名规则由 `toolkit docs nav check` 校验，
 // 此处只保留无法机检的旧称呼清理，避免同一事实两处维护
 describe("文档一致性：导航文案", () => {
@@ -287,15 +325,21 @@ describe("文档一致性：站内链接目标与锚点可解析", () => {
       ...collectMarkdown("skills", []),
     ]
     const anchorsOf = new Map<string, Set<string>>()
+    const githubAnchors = new Map<string, Set<string>>()
     const h1Of = new Map<string, string>()
     const htmlOf = new Map<string, string>()
     for (const file of files) {
-      const html = md.render(readFileSync(join(process.cwd(), file), "utf8"))
+      const source = readFileSync(join(process.cwd(), file), "utf8")
+      const html = md.render(source)
       htmlOf.set(file, html)
       anchorsOf.set(file, new Set([...html.matchAll(/<h[1-6][^>]*\sid="([^"]*)"/g)].map((m) => m[1] as string)))
+      githubAnchors.set(file, githubAnchorsOfFile(source))
       const h1 = /<h1[^>]*\sid="([^"]*)"/.exec(html)?.[1]
       if (h1) h1Of.set(file, h1)
     }
+    // README 按 GitHub / GitLab 锚点校验；docs/ 与 skills/ 仍按 VitePress
+    const anchorsFor = (fromFile: string, target: string): Set<string> =>
+      (usesGithubAnchors(fromFile) ? githubAnchors : anchorsOf).get(target) as Set<string>
     const problems: string[] = []
     // 相对链接按所在文件目录解析（README 写 ./docs/x.md、docs 内写 ./x.md、skills 子目录同理）；
     // 以 / 开头的站内绝对链接按站点根解析——本站 srcDir 即 docs/，故落到 docs/ 下
@@ -315,6 +359,8 @@ describe("文档一致性：站内链接目标与锚点可解析", () => {
         // 渲染器把站内链接统一改写为 .html（原 .md 与无扩展名资源皆然），去掉查询串后剥离 .html 还原原写法
         const target = (rawTarget as string).split("?")[0] as string
         const cleanTarget = target.replace(/\.html$/i, "")
+        // README 的纯锚点 href 由渲染器为标题自动生成，不是作者写的链接；README 没有手写自锚点，跳过以免误判
+        if (usesGithubAnchors(file) && cleanTarget === "") continue
         // 纯锚点链接的目标页即当前页
         const page = cleanTarget === "" ? file : toRepoPath(file, cleanTarget)
         const resolved = resolvePage(page, anchorsOf)
@@ -324,7 +370,7 @@ describe("文档一致性：站内链接目标与锚点可解析", () => {
           problems.push(`${file}：链接「${href}」指向的页面 ${page} 不存在`)
           continue
         }
-        if (anchor && !anchorsOf.get(resolved)!.has(anchor)) {
+        if (anchor && !anchorsFor(file, resolved).has(anchor)) {
           problems.push(`${file}：链接「${href}」的锚点在 ${resolved} 中不存在`)
         }
       }
@@ -370,13 +416,22 @@ describe("文档一致性：站内链接目标与锚点可解析", () => {
           } catch {
             continue
           }
-          if (decoded === h1Of.get(resolved)) {
+          if (!usesGithubAnchors(file) && decoded === h1Of.get(resolved)) {
             problems.push(`${file}：链接「${raw}」的锚点等于目标页 H1，改为页面链接`)
           }
         }
       }
     }
     expect(problems).toEqual([])
+  })
+})
+
+describe("文档一致性：根 Markdown 的锚点规则", () => {
+  it("按 GitHub / GitLab 规则去标点，数字开头不保留 VitePress 的 _ 前缀", () => {
+    expect(githubSlug("几个术语，先说人话")).toBe("几个术语先说人话")
+    expect(githubSlug("30 秒上手")).toBe("30-秒上手")
+    expect(githubSlug("conventions/：规范沉淀地")).toBe("conventions规范沉淀地")
+    expect(githubSlug("工具和 skills 都得装吗？")).toBe("工具和-skills-都得装吗")
   })
 })
 

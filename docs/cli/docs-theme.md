@@ -152,7 +152,7 @@ export default defineConfig({
 
 | 平台 | 站点 | 方式 |
 | --- | --- | --- |
-| GitHub Pages | https://fxri-net.github.io/toolkit/ | `deploy-docs.yml` workflow，push main 自动构建部署（`VITEPRESS_BASE=/toolkit/`） |
+| GitHub Pages | https://fxri-net.github.io/toolkit/ | `deploy-docs.yml` workflow，push main 自动构建部署（默认 `/toolkit/`，可用 `VITEPRESS_BASE` 覆盖） |
 
 构建统一为 `pnpm docs:build`，站点根路径由 `VITEPRESS_BASE` 适配；
 默认「在 GitHub 上编辑此页」与 sitemap / og 回链 GitHub 主仓库，值经 `SITE_URL` / `REPO_URL` 环境变量注入，不写进仓库源码。

@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![文档站](https://img.shields.io/badge/docs-fxri--net.github.io%2Ftoolkit-blueviolet)](https://fxri-net.github.io/toolkit/)
 
-> 国内网络建议优先 [Gitee 镜像](https://gitee.com/fxri/toolkit)（与 GitHub 同源同步，仓库/文档/issues/skills 全渠道可用）。
+> 国内网络建议优先 [Gitee 镜像](https://gitee.com/fxri/toolkit)（与 GitHub 同源同步，仓库、issues 与 skills 可用；在线文档站以 GitHub Pages 为准）。
 > 问题反馈走 [GitHub Issues](https://github.com/fxri-net/toolkit/issues)，
 > 或 [Gitee Issues](https://gitee.com/fxri/toolkit/issues)。
 
@@ -26,7 +26,7 @@ AI 负责执行、校验与归档，人负责确认方案、选择与验收；�
 
 - **零依赖 AI 技能包（skills）**：方案落盘、会话收尾、发版 CHANGELOG 等工作流沉淀为 Agent Skills，不绑定任何 AI 工具；skills 可以独立工作，
   CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq/install.md#工具和-skills-都得装吗)）
-- **不懂 AI 也能用**：任务管理与多语言 CHANGELOG 是纯 CLI 能力；术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语-先说人话)）
+- **不懂 AI 也能用**：任务管理与多语言 CHANGELOG 是纯 CLI 能力；术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语先说人话)）
 
 ## 🚀 30 秒上手
 
@@ -37,7 +37,7 @@ pnpm add -g @fxri/toolkit  # npm 用户 npm add -g @fxri/toolkit
 toolkit setup              # 装技能、配规则、设生效范围（交互向导，任意目录可执行）
 ```
 
-其他包管理器写法与完整步骤见 [快速开始](./docs/getting-started.md#_30-秒上手)。
+其他包管理器写法与完整步骤见 [快速开始](./docs/getting-started.md#30-秒上手)。
 
 进入项目后技能会自行初始化任务区与规范载体；需要手工兜底时执行 `toolkit task init`。
 
@@ -61,7 +61,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | --- | --- | --- |
 | 本机接入（setup） | 一条命令完成技能安装、全局规则配置与生效范围设置（交互向导，不初始化任务区） | [CLI 参考](./docs/cli/setup.md) |
 | 任务管理（task） | 把方案落盘、过滤总览、校验归档，并支持导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide/tasks.md#任务文件规范) |
-| 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions-规范沉淀地) |
+| 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions规范沉淀地) |
 | 整体状态（status） | 一条命令汇总任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项；多仓工作区按改动自动选仓；`--check` 存在错误级问题时退出 1，可作自查门禁 | [CLI 参考](./docs/cli/status.md) |
 | 工作区（workspace） | 按会话单位查看项目清单、项目根与项目上下文；`init` 可按当前 agent 生成根路由壳，容器会话只读汇总，规范与写入按项目会话生效 | [CLI 参考](./docs/cli/workspace.md) |
 | 能力复读（capability） | 分组列出规则模块、技能、概念与命令组，新会话与上下文压缩后快速校准可用能力；支持 `--brief` 与 JSON | [CLI 参考](./docs/cli/capability.md) |
