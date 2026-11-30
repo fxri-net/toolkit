@@ -63,6 +63,7 @@
     "test:coverage": "vitest run --coverage --coverage.reporter=text --exclude \"src/__tests__/warn-threshold.test.ts\"",
     "test:repo-guard": "vitest run src/__tests__/warn-threshold.test.ts",
     "verify": "node scripts/verify.mjs",
+    "check:derived": "node scripts/check-derived.mjs",
     "changeset": "changeset",
     "sync:changelog-doc": "node dist/cli.js release mirror",
     "sync:docs-rules": "node scripts/generate-docs-rules.mjs",

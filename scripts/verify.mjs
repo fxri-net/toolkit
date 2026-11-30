@@ -272,18 +272,10 @@ const parallelSteps = [
   { label: "类型检查", tool: "tsc", args: ["--noEmit", "--incremental", "--tsBuildInfoFile", join(root, ".toolkit-verify", "tsconfig.tsbuildinfo"), "-p", "tsconfig.typecheck.json"] },
   // 文档站类型检查：VitePress 构建只转译不类型检查，?raw / JSON / .vue 导入需 vue-tsc 兜住
   { label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip },
-  // 文档规则数据由 templates/rules 生成，检查生成物未漂移
-  { label: "文档规则产物同步", args: ["scripts/generate-docs-rules.mjs", "--check"] },
-  // 升级页命令对照表由命令注册表生成，检查生成段未漂移
-  { label: "升级页命令对照同步", args: ["scripts/generate-upgrade-table.mjs", "--check"] },
-  // 项目面候选目录表由 PROJECT_SKILL_DIRS 生成，检查生成段未漂移
-  { label: "技能候选目录同步", args: ["scripts/generate-skill-dirs.mjs", "--check"] },
-  // 环境变量清单由 src/env.ts 生成，检查生成段未漂移
-  { label: "环境变量清单同步", args: ["scripts/generate-env-table.mjs", "--check"] },
+  // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
+  { label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
   // 退出码数值唯一来源：阻止 src 下重新出现 2 / 3 / 130 字面量
   { label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"] },
-  // 退出码文档表由 src/exit-codes.ts 生成，检查生成段未漂移
-  { label: "退出码文档同步", args: ["scripts/generate-exit-codes.mjs", "--check"] },
   // 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务触达路径存在
   { label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"] },
   // 仓库自检：src 下除 safe-remove 与缓存白名单外，禁止裸递归删除
@@ -490,10 +482,13 @@ if (testsOnly) {
   process.exit(0)
 }
 
-// 本地自动修复：先修可修项再判定（流水线与 --full 不改写工作区）；改动了文件时提示复核 diff
+// 本地自动修复：先同步派生文件、再修静态问题，改动了工作区时提示复核 diff（流水线与 --full 不改写工作区）
 if (isCI || full) {
-  console.log("\n⊘ 静态检查（自动修复）（流水线或 --full 口径，不改写工作区，跳过）")
+  console.log("\n⊘ 自动修复（流水线或 --full 口径，不改写工作区，跳过）")
 } else {
+  console.log("\n▶ 派生同步（自动修复）")
+  const sync = spawnSync(process.execPath, ["scripts/check-derived.mjs", "--fix", "--quiet"], { cwd: root, stdio: "inherit" })
+  if (sync.error) console.error(`✖ 派生同步执行失败：${sync.error.message}`)
   const before = workingTreeState()
   console.log("\n▶ 静态检查（自动修复）")
   const fix = spawnSync("eslint", [".", "--fix"], { cwd: root, stdio: "inherit", shell: isWindows })
