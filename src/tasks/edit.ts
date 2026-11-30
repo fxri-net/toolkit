@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { userInfo } from "node:os"
 import { basename, join } from "node:path"
 import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
-import { execAuthHint, hasValidExecAuth, setExecAuthInBody } from "./auth"
+import { startProofHint, hasValidStartProof, setStartProofInBody } from "./auth"
 import { isSingleSegmentName } from "../safe-remove"
 import { skillsPackageDir } from "../skills/source/package"
 import { ALL_STATUSES, DONE_STATUSES, type TaskStatus } from "./types"
@@ -56,8 +56,8 @@ function readTemplate(): string {
     "# 任务标题",
     "",
     "> 计划位置：待排期；前置：无；后继：无",
-    "> 授权：（待补）",
-    "> 执行授权：（待补）",
+    "> 需求来源：（待补）",
+    "> 开工凭据：（待补）",
     "",
     "## 背景",
     "",
@@ -174,8 +174,8 @@ export interface UpdateTaskInput {
   scope?: string
   dependsOn?: string[]
   completed?: string
-  // 执行授权原句：写入或替换正文的「> 执行授权：」行；无执行动作写「无需执行（仅评估/记录）」
-  execAuth?: string
+  // 开工凭据原句：写入或替换正文的「> 开工凭据：」行；无执行动作写「无需执行（仅评估/记录）」
+  startProof?: string
   dryRun?: boolean
   now?: Date
 }
@@ -278,17 +278,17 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
 
   // 从「搁置」转出时自动删节，避免过期摘要随任务进入归档；转「已放弃」保留该节作终结理由
   let body = raw.slice(match[0].length)
-  // 执行授权：写入或替换正文行；已完成档必须有效，否则拒绝转态
-  if (input.execAuth !== undefined) {
+  // 开工凭据：写入或替换正文行；已完成档必须有效，否则拒绝转态
+  if (input.startProof !== undefined) {
     const before = body
-    body = setExecAuthInBody(body, input.execAuth)
+    body = setStartProofInBody(body, input.startProof)
     if (body !== before) changes.push("exec-auth")
   }
   if (input.status !== undefined && previousStatus === "搁置" && input.status !== "已放弃") {
     body = stripHeldSection(body)
   }
-  if (input.status === "已完成" && !hasValidExecAuth(body)) {
-    throw new Error(`状态改为「已完成」需要有效执行授权：${execAuthHint(input.key)}`)
+  if (input.status === "已完成" && !hasValidStartProof(body)) {
+    throw new Error(`状态改为「已完成」需要有效开工凭据：${startProofHint(input.key)}`)
   }
 
   const content = `${match[1]}${lines.join("\n")}${match[3]}${body}`

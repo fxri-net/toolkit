@@ -1,5 +1,5 @@
 ---
-"@fxri/toolkit": minor
+"@fxri/toolkit": patch
 ---
 
 - 新增：`toolkit task archive merge` 渲染合并记录（`## 过程摘要`，次数与编号自动重排、重复执行幂等），`--drop-absorbed` 同时删除被吸收块

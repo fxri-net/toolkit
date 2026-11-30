@@ -46,7 +46,7 @@ export interface ArchiveResult {
   archived: number
   skipped: string[]
   warnings: string[]
-  // 因授权行未补记执行授权而未归档的任务：调用方据此置失败退出码
+  // 因授权行未补记开工凭据而未归档的任务：调用方据此置失败退出码
   blocked?: string[]
 }
 

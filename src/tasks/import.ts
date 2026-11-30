@@ -18,7 +18,7 @@ import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
 import { displayRel } from "./paths"
 import { taskBrief } from "./name"
-import { hasValidExecAuth } from "./auth"
+import { hasValidStartProof } from "./auth"
 
 const require = createRequire(import.meta.url)
 
@@ -445,8 +445,8 @@ export async function importTasks(source: string, tasksDir = ".tasks", options: 
   let skipped = 0
   // 归档目标的放弃理由缺失记录：循环内只收集，循环外合并为一条告警，避免逐条刷屏
   const noAbandonReason: string[] = []
-  // 已完成记录缺执行授权：导入不阻断，后续 check / archive 会拦
-  const noExecAuth: string[] = []
+  // 已完成记录缺开工凭据：导入不阻断，后续 check / archive 会拦
+  const noStartProof: string[] = []
   const target = options.target ?? "active"
   // archive 目标按目标日期聚合，循环结束后逐日期整文件写一次（同日多记录不再逐条 read→render→write）
   const archiveGroups = new Map<string, ArchiveBlockInfo[]>()
@@ -478,7 +478,7 @@ export async function importTasks(source: string, tasksDir = ".tasks", options: 
         }
         // 归档后正文即成冻结记录：已放弃却无「> 放弃原因：」时登记，循环外统一告警
         if (t.status === "已放弃" && !/^\s*>\s*放弃原因\s*[：:]\s*\S/m.test(t.body)) noAbandonReason.push(t.title)
-        if (t.status === "已完成" && !hasValidExecAuth(t.body)) noExecAuth.push(t.title)
+        if (t.status === "已完成" && !hasValidStartProof(t.body)) noStartProof.push(t.title)
         // 同日期同标题以记录中的最后一条为准（与 renderArchiveFile 的「后写覆盖」口径一致）
         const group = archiveGroups.get(built.date)
         if (group) group.push(built.block)
@@ -493,7 +493,7 @@ export async function importTasks(source: string, tasksDir = ".tasks", options: 
           continue
         }
         const rel = displayRel(tasksDir, targetFile)
-        if (t.status === "已完成" && !hasValidExecAuth(t.body)) noExecAuth.push(t.title)
+        if (t.status === "已完成" && !hasValidStartProof(t.body)) noStartProof.push(t.title)
         console.log(dryRun ? `[预演] 将创建 → ${rel}` : line.ok(`已创建 → ${rel}`))
       }
       created++
@@ -508,9 +508,9 @@ export async function importTasks(source: string, tasksDir = ".tasks", options: 
         `已放弃但来源未提供正文或正文缺「> 放弃原因：」的 ${noAbandonReason.length} 条记录：${noAbandonReason.join("、")}`,
       )
     }
-    if (noExecAuth.length > 0) {
+    if (noStartProof.length > 0) {
       warnings.push(
-        `已完成但缺有效执行授权的 ${noExecAuth.length} 条记录：${noExecAuth.join("、")}（用 toolkit task update <唯一键> --exec-auth "全部开始，按计划执行" 补齐；无执行动作写 无需执行（仅评估/记录））`,
+        `已完成但缺有效开工凭据的 ${noStartProof.length} 条记录：${noStartProof.join("、")}（用 toolkit task update <唯一键> --start-proof "全部开始，按计划执行" 补齐；无执行动作写 无需执行（仅评估/记录））`,
       )
     }
   } finally {

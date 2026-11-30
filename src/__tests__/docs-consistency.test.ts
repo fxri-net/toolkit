@@ -56,11 +56,11 @@ describe("文档一致性：任务粒度与发版范围条款", () => {
 })
 
 describe("文档一致性：规划态与执行态分离", () => {
-  it("规则层与建档技能都区分「方案确认」与「执行授权」", () => {
+  it("规则层与建档技能都区分「方案确认」与「开工凭据」", () => {
     for (const file of ["docs/rules/ai.md", "skills/fxri-plan-task/SKILL.md"]) {
       const text = readDoc(file)
       expect(text, `${file} 缺少方案确认的表述`).toContain("方案确认")
-      expect(text, `${file} 缺少执行授权的表述`).toContain("执行授权")
+      expect(text, `${file} 缺少开工凭据的表述`).toContain("开工凭据")
     }
   })
 

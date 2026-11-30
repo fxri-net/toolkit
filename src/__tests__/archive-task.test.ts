@@ -11,7 +11,7 @@ function taskDir(): string {
 }
 
 // 写 active 任务：status / completed / 正文可按用例覆盖
-function putTask(dir: string, name: string, status = "已完成", completed = "2026-11-12 10:00", body = "> 执行授权：用户原句「执行」"): void {
+function putTask(dir: string, name: string, status = "已完成", completed = "2026-11-12 10:00", body = "> 开工凭据：用户原句「执行」"): void {
   mkdirSync(join(dir, "active", "202611"), { recursive: true })
   const content = [
     "---",
@@ -65,7 +65,7 @@ describe("tasks archive --task", () => {
   it("已完成但授权行仍写未进入执行时拒绝归档", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 授权：用户原句「方案可以」——仅落档与复核，未进入执行")
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
       const result = archiveTasks(dir, false)
       expect(result.blocked).toContain(KEY_A)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
@@ -75,7 +75,7 @@ describe("tasks archive --task", () => {
     }
   })
 
-  it("补记执行授权后可正常归档", () => {
+  it("补记开工凭据后可正常归档", () => {
     const dir = taskDir()
     try {
       putTask(
@@ -83,7 +83,7 @@ describe("tasks archive --task", () => {
         KEY_A,
         "已完成",
         "2026-11-12 10:00",
-        "> 授权：用户原句「方案可以」——仅落档与复核，未进入执行\n> 执行授权：用户原句「执行」",
+        "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行\n> 开工凭据：用户原句「执行」",
       )
       const result = archiveTasks(dir, false)
       expect(result.blocked).toEqual([])
@@ -97,8 +97,8 @@ describe("tasks archive --task", () => {
   it("单任务归档遇到未补记授权时报错", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 授权：用户原句「方案可以」——仅落档与复核，未进入执行")
-      expect(() => archiveTasks(dir, false, { task: KEY_A })).toThrow(/执行授权/)
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
+      expect(() => archiveTasks(dir, false, { task: KEY_A })).toThrow(/开工凭据/)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -108,8 +108,8 @@ describe("tasks archive --task", () => {
   it("缺少授权行、待补占位与代码块示例都不能通过", () => {
     const cases = [
       "> 计划位置：第 1 个（共 1 个）；前置：无；后继：无",
-      "> 授权：用户原句「方案可以」\n> 执行授权：（待补）",
-      "> 授权：用户原句「方案可以」\n\n```\n> 执行授权：用户原句「执行」\n```",
+      "> 需求来源：用户原句「方案可以」\n> 开工凭据：（待补）",
+      "> 需求来源：用户原句「方案可以」\n\n```\n> 开工凭据：用户原句「执行」\n```",
     ]
     for (const body of cases) {
       const dir = taskDir()
@@ -127,7 +127,7 @@ describe("tasks archive --task", () => {
   it("无需执行（仅评估/记录）可正常归档", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 授权：用户原句「方案可以」\n> 执行授权：无需执行（仅评估/记录）")
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 需求来源：用户原句「方案可以」\n> 开工凭据：无需执行（仅评估/记录）")
       const result = archiveTasks(dir, false)
       expect(result.archived).toBe(1)
       expect(result.blocked).toEqual([])
@@ -139,7 +139,7 @@ describe("tasks archive --task", () => {
   it("未排期任务归档后计划位置写已归档", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 计划位置：待排期；前置：无；后继：无\n> 执行授权：用户原句「执行」")
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 计划位置：待排期；前置：无；后继：无\n> 开工凭据：用户原句「执行」")
       archiveTasks(dir, false, { task: KEY_A })
       const archived = readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")
       expect(archived).toContain("计划位置：已归档；前置：无；后继：无")
@@ -230,7 +230,7 @@ describe("归档软告警：已放弃缺放弃原因", () => {
 })
 
 describe("归档软告警：残留搁置节", () => {
-  const HELD_BODY = "> 执行授权：用户原句「执行」\n\n## 搁置\n\n- 搁置原因：等待契约\n- 重启条件：契约冻结\n- 进度锚点：方案已定稿\n- 搁置日期：2026-11-10\n"
+  const HELD_BODY = "> 开工凭据：用户原句「执行」\n\n## 搁置\n\n- 搁置原因：等待契约\n- 重启条件：契约冻结\n- 进度锚点：方案已定稿\n- 搁置日期：2026-11-10\n"
 
   it("已完成档残留搁置节时告警且照常归档", () => {
     const dir = taskDir()

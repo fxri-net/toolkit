@@ -13,7 +13,7 @@ import { normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, render
 import type { ArchiveBlockInfo } from "./archive-block"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
-import { execAuthHint, hasValidExecAuth } from "./auth"
+import { startProofHint, hasValidStartProof } from "./auth"
 
 // 删除空目录，并从父目录往上递归清理，直到 stopDir 或遇到非空目录（archive/normalize 共用，供错月迁移后清空目录）
 export function removeEmptyDirs(dir: string, stopDir: string) {
@@ -76,14 +76,14 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       )
       continue
     }
-    // 归档前最后一道授权校验：已完成档没有有效执行授权时不得固化进归档
+    // 归档前最后一道授权校验：已完成档没有有效开工凭据时不得固化进归档
     const taskName = basename(file, ".md")
-    if (fm.status === "已完成" && !hasValidExecAuth(content)) {
+    if (fm.status === "已完成" && !hasValidStartProof(content)) {
       if (options.task === taskName) {
-        throw new Error(`任务已完成但缺少有效执行授权：${taskName}。${execAuthHint(taskName)}`)
+        throw new Error(`任务已完成但缺少有效开工凭据：${taskName}。${startProofHint(taskName)}`)
       }
       blocked.push(taskName)
-      console.log(line.hint(`跳过 ${taskName}：已完成但缺少有效执行授权；${execAuthHint(taskName)}`))
+      console.log(line.hint(`跳过 ${taskName}：已完成但缺少有效开工凭据；${startProofHint(taskName)}`))
       continue
     }
     doneTasks.push({
