@@ -112,7 +112,7 @@ describe("文档一致性：版本登记", () => {
     for (const [file, constant, command] of [
       ["src/docs/nav.ts", "NAV_RULES_VERSION", "docs nav check"],
       ["src/docs/titles.ts", "TITLES_RULES_VERSION", "docs titles check"],
-      ["src/docs/dist.ts", "DIST_RULES_VERSION", "docs dist check"],
+      ["src/docs/dist.ts", "DIST_RULES_VERSION", "docs check"],
     ] as const) {
       const version = pick(file, new RegExp(`${constant} = "([^"]+)"`))
       expect(version, `${constant} 格式非法`).toMatch(/^\d+\.\d+\.\d+$/)

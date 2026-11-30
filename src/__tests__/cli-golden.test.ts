@@ -306,7 +306,6 @@ describe("帮助与版本口径", () => {
     ["docs 帮助", ["docs", "--help"]],
     ["docs theme 帮助", ["docs", "theme", "--help"]],
     ["docs nav 帮助", ["docs", "nav", "--help"]],
-    ["docs dist 帮助", ["docs", "dist", "--help"]],
     ["setup 帮助", ["setup", "--help"]],
   ]
   for (const [name, args] of cases) {

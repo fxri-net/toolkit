@@ -24,7 +24,7 @@
 | `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤 | `list` / `show` | [概念目录](./cli/concept) |
 | `toolkit config` | 配置唯一写入口（键清单 + 分层写入）与只读体检 | `list` / `get` / `set` / `unset` / `status` | [配置体检](./cli/config) |
 | `toolkit privacy` | 隐私体检：本机路径扫描与归一 | `scan` | [隐私体检](./cli/privacy) |
-| `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `dist` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
+| `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
 | `toolkit help` | 显示帮助 | — | — |
 
 ## 按场景找命令
@@ -46,7 +46,7 @@
 | 发版 | `toolkit release bump` → `pnpm verify` → 打标签发布 |
 | 看技能用了多少次 | `toolkit usage show stats`（`--by session` / `--by trigger` / `--limit`） |
 | 文档站主题漂移 | `toolkit docs theme check` |
-| 文档站导航或产物不合规 | `toolkit docs nav check` / `toolkit docs dist check` |
+| 文档站导航或产物不合规 | `toolkit docs nav check` / `toolkit docs check` |
 
 ## 裸命令入口
 
@@ -198,7 +198,7 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 
 - `status` / `usage show` 只汇总现状，退出码恒 0；`toolkit status --check` 例外——存在 error 级问题时退出 1
 - `usage data doctor` 输出问题与修复建议，退出码恒 0
-- `check`（`task check`、`docs theme check`、`docs nav check`、`docs dist check`）发现问题时退出 1，可直接作为门禁步骤
+- `check`（`task check`、`docs theme check`、`docs nav check`、`docs check`）发现问题时退出 1，可直接作为门禁步骤
 
 ## 相关页面
 

@@ -55,7 +55,7 @@ export function checkDocsDist(
     if (config.sitemap !== "off") {
       add(
         "dist/sitemap-missing",
-        "缺少 sitemap.xml 产物（确认站点已开启 sitemap 后重新构建并重跑 toolkit docs dist；有意不生成时运行 toolkit config set docs.dist.sitemap off --layer project 关闭该断言）",
+        "缺少 sitemap.xml 产物（确认站点已开启 sitemap 后重新构建并重跑 toolkit docs check；有意不生成时运行 toolkit config set docs.dist.sitemap off --layer project 关闭该断言）",
         config.sitemap,
         displayPath(sitemapFile),
       )
@@ -68,7 +68,7 @@ export function checkDocsDist(
     if (hits.length > 0) {
       add(
         "dist/sitemap-404",
-        `sitemap.xml 含 404 页：${hits.join("、")}（在 .vitepress/config 的 sitemap.transformItems 过滤 404 路由，重建后重跑 toolkit docs dist）`,
+        `sitemap.xml 含 404 页：${hits.join("、")}（在 .vitepress/config 的 sitemap.transformItems 过滤 404 路由，重建后重跑 toolkit docs check）`,
         "error",
         displayPath(sitemapFile),
       )
@@ -97,7 +97,7 @@ export function checkDocsDist(
         if (readTextFile(join(chunksDir, name)).includes(title)) {
           add(
             "dist/search-404",
-            `搜索索引 ${name} 含 404 页内容（${title}）：在 docs/404.md frontmatter 补 search: false，重建后重跑 toolkit docs dist`,
+            `搜索索引 ${name} 含 404 页内容（${title}）：在 docs/404.md frontmatter 补 search: false，重建后重跑 toolkit docs check`,
             "error",
             displayPath(join(chunksDir, name)),
           )

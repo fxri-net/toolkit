@@ -127,7 +127,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   rule：list、compose、reset、check、sync
   convention：status、upgrade、format
   release：status、bump、changelog、mirror、publish、audit、changeset、changeset add、changeset list、changeset status、changeset init、changeset pre、changeset tag
-  docs：check、theme、theme check、theme write、nav、nav check、nav init、nav format、dist、dist check、titles、titles check
+  docs：check、theme、theme check、theme write、nav、nav check、nav init、nav format、titles、titles check
   usage：show、show stats、data、data export、data import、data dedupe、data rebuild、data purge、data doctor、config、config channel、config origins、config scope、config capture、config storage、config upload、config upload setup、config upload status、config upload send、setup、setup init、setup uninstall、setup hooks、setup hooks install、setup hooks remove、setup hooks status、flush、ingest、record、log
   scope：status、allow、deny、remove、default、reset、profile、guard
 按需深入：toolkit skill list / toolkit concept show <名称|id> / toolkit <命令> --help；本简报不落盘
@@ -970,11 +970,12 @@ exports[`各域行为与错误路径 > docs theme 校验 1`] = `
 `;
 
 exports[`各域行为与错误路径 > docs 产物校验 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-跳过文档站产物校验：未找到 .vitepress/dist（需先执行文档站构建）
+
 --- stderr ---
-"
+⚠️ 命令「docs」期望 0 个参数，实际收到 2 个。
+运行 toolkit --help 查看可用命令"
 `;
 
 exports[`各域行为与错误路径 > docs 导航校验 1`] = `
@@ -2461,23 +2462,6 @@ Commands:
 "
 `;
 
-exports[`帮助与版本口径 > docs dist 帮助 1`] = `
-"退出码：0
---- stdout ---
-Usage: toolkit docs dist [options] [command]
-
-文档站产物：校验 404 不进站点地图与站内搜索索引（需先构建）
-
-Options:
-  -h, --help       显示帮助
-
-Commands:
-  check [options]  校验构建产物：404 页不进 sitemap 与站内搜索索引（产物缺失时跳过）
-
---- stderr ---
-"
-`;
-
 exports[`帮助与版本口径 > docs nav 帮助 1`] = `
 "退出码：0
 --- stdout ---
@@ -2530,7 +2514,6 @@ Options:
 Commands:
   theme [options] [command]   统一文档站主题：校验或写入（公共规则随包分发，品牌段由各站自留）
   nav [options] [command]     文档站导航：校验、初始化与紧凑排版规范化
-  dist [options] [command]    文档站产物：校验 404 不进站点地图与站内搜索索引（需先构建）
   titles [options] [command]  文档站标题与索引：页面 title/H1 一致、目录表链接文案等于目标页标题
   check [options]             文档站全量校验：主题 + 导航 + 产物 + 标题与索引（默认动作）
 

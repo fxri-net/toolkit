@@ -351,14 +351,13 @@ const buildSteps = [
 const tailSteps = [
   // 仓库自检：与最近版本 tag 比对整句，提示可能被删掉的事实（只告警不阻断）
   { label: "文档无损（整句比对）", args: ["scripts/check-doc-loss.mjs"] },
-  // 导航校验读 docs/site-nav.json，规则随包分发（不依赖文档构建产物）
-  { label: "文档站导航规范（结构 / 命名 / 顶栏 / 侧栏）", args: ["dist/cli.js", "docs", "nav", "check"], env: cliEnv },
-  // 标题与索引校验由产品命令承担：页面 title/H1 与目录表文案同源，不再在 check-consistency 内复刻
-  { label: "文档站标题与索引（title/H1 与目录表文案）", args: ["dist/cli.js", "docs", "titles", "check"], env: cliEnv },
+  // 文档站全量校验：主题 + 导航 + 标题与索引 + 产物（产物一项依赖上面的文档构建），
+  // 原先分列的 nav / titles 两项已并入本条，避免同一站点被反复扫
+  { label: "文档站全量校验（主题 / 导航 / 产物 / 标题与索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
   // 镜像校验依赖 dist/cli.js，须置于构建之后；仅本仓自举产物，不依赖全局工具
   { label: "CHANGELOG 镜像一致（release mirror --check）", args: ["dist/cli.js", "release", "mirror", "--check"], env: cliEnv },
-  // 产物断言依赖上一步 dist 与文档构建，跳过文档构建时一并跳过
-  { label: "文档站产物（404 排除站点地图与搜索索引）", args: ["dist/cli.js", "docs", "dist", "check"], skip: docsSkip, env: cliEnv },
+  // 产物断言依赖上一步 dist 与文档构建，跳过文档构建时一并跳过；产物规则已并入 docs check
+  { label: "文档站产物（404 排除站点地图与搜索索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
   { label: "CLI 冒烟 --help", args: ["dist/cli.js", "--help"], env: cliEnv },
   { label: "CLI 冒烟 task --help", args: ["dist/cli.js", "task", "--help"], env: cliEnv },
   { label: "CLI 冒烟 release --help", args: ["dist/cli.js", "release", "--help"], env: cliEnv },

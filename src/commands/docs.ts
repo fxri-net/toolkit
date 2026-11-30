@@ -286,45 +286,6 @@ export function registerDocsCommands(program: Command): void {
       if (!result.ok) process.exitCode = 1
     })
 
-  const distCmd = docsCmd.command("dist").description("文档站产物：校验 404 不进站点地图与站内搜索索引（需先构建）")
-  distCmd.action(() => {
-    distCmd.help()
-  })
-
-  distCmd
-    .command("check")
-    .description("校验构建产物：404 页不进 sitemap 与站内搜索索引（产物缺失时跳过）")
-    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
-    .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { dir?: string; format?: string }) => {
-      if (!assertJsonFormat(options.format)) return
-      // 目录优先级：CLI --dir > 配置 docs.nav.dir 所在文档目录 > 默认 docs
-      const config = resolveDocsCheckConfig()
-      const result = checkDocsDist(resolve(options.dir ?? config.nav.dir), { config: config.dist, rules: config.rules })
-      if (options.format === "json") {
-        printJson(
-          jsonEnvelope({
-            command: "docs dist check",
-            data: { ruleVersion: DIST_RULES_VERSION, skipped: result.skipped, problems: result.problems },
-            issues: toDocsIssues(result.problems),
-            exitCode: result.ok ? 0 : 1,
-          }),
-        )
-      } else if (result.skipped) {
-        console.log(line.hint(`跳过文档站产物校验：未找到 ${config.dist.dir}（需先执行文档站构建）`))
-      } else if (result.ok) {
-        // 未跑搜索索引断言时如实说明，不宣称未校验的项通过
-        console.log(line.ok(result.searchChecked ? "文档站产物校验通过：sitemap 不含 404、搜索索引不含 404 页" : "文档站产物校验通过：sitemap 不含 404（未校验搜索索引）"))
-      } else {
-        console.error(`⚠️ 文档站产物校验失败（${result.problems.filter((problem) => problem.level === "error").length} 项）`)
-      }
-      if (options.format !== "json") {
-        printDocsProblems(result.problems)
-        printRuleOverrides(config.rules)
-      }
-      if (!result.ok) process.exitCode = 1
-    })
-
   const titlesCmd = docsCmd.command("titles").description("文档站标题与索引：页面 title/H1 一致、目录表链接文案等于目标页标题")
   titlesCmd.action(() => {
     titlesCmd.help()

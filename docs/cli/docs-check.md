@@ -1,30 +1,28 @@
 ---
-title: 文档站校验（docs nav / docs dist / docs titles）
+title: 文档站校验（docs theme / docs nav / docs titles）
 ---
 
-# 文档站校验（docs nav / docs dist / docs titles）
+# 文档站校验（docs theme / docs nav / docs titles）
 
 > 按同一份数据契约校验导航结构、构建产物与页面标题文案；规则随包分发，各站点不再各自维护校验脚本。
 
 ```bash
-toolkit docs nav check                 # 校验 docs/site-nav.json 的结构与导航规则
-toolkit docs                           # 默认全量校验：主题 + 导航 + 产物
-toolkit docs check                     # 与裸 docs 等价的显式写法
-toolkit docs nav check --format json   # 机器可读输出（含规则版本）
-toolkit docs nav check --dir <path>    # 指定文档目录（缺省 docs）
-toolkit docs nav init                  # 从站点配置抽取 nav / sidebar 生成 site-nav.json
-toolkit docs nav init --force          # 已存在 site-nav.json 时覆盖
-toolkit docs nav format                # 规范化 site-nav.json 排版：叶子对象一行、分组与数组多行
-toolkit docs nav format --dry-run      # 只预览，不写入
-toolkit docs nav format --yes          # 跳过确认
-toolkit docs dist check                # 校验构建产物：404 不进 sitemap 与站内搜索索引
-toolkit docs dist check --format json  # 机器可读输出（含规则版本与跳过标记）
-toolkit docs titles check              # 校验页面 title/H1、目录表文案与首页卡片链接
+toolkit docs nav check                # 校验 docs/site-nav.json 的结构与导航规则
+toolkit docs                          # 默认全量校验：主题 + 导航 + 产物
+toolkit docs check                    # 与裸 docs 等价的显式写法
+toolkit docs nav check --format json  # 机器可读输出（含规则版本）
+toolkit docs nav check --dir <path>   # 指定文档目录（缺省 docs）
+toolkit docs nav init                 # 从站点配置抽取 nav / sidebar 生成 site-nav.json
+toolkit docs nav init --force         # 已存在 site-nav.json 时覆盖
+toolkit docs nav format               # 规范化 site-nav.json 排版：叶子对象一行、分组与数组多行
+toolkit docs nav format --dry-run     # 只预览，不写入
+toolkit docs nav format --yes         # 跳过确认
+toolkit docs titles check             # 校验页面 title/H1、目录表文案与首页卡片链接
 toolkit docs titles check --dir <path> # 指定文档目录（缺省 docs）
 ```
 
 裸 `toolkit docs` / `toolkit docs check` 执行主题 + 导航 + 产物 + 标题与索引全量校验。
-裸 `toolkit docs nav` / `toolkit docs dist` / `toolkit docs titles` 打印各自子命令帮助（列出 `check`）。
+裸 `toolkit docs nav` / `toolkit docs titles` 打印各自子命令帮助（列出 `check`）。
 
 ## 数据单一真源
 
@@ -153,7 +151,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 
 - 存在 error 级问题退出 1，仅 warn 退出 0。
 - 未检测到 `docs/` 目录时，裸 `toolkit docs` 跳过并退出 0；`docs/` 存在但缺主题或 `site-nav.json` 时按校验结论退出 1。
-- `docs dist check` 在产物目录缺失时跳过并退出 0，是否漏跑构建由调用方判断。
+- 全量校验在产物目录缺失时跳过产物一项并退出 0，是否漏跑构建由调用方判断。
 - `docs titles check` 在文档目录缺失时跳过并退出 0；文档目录存在时按校验结论退出。
 - `--format json` 走统一信封（字段见[输出约定](../cli#输出约定)）。
 - `nav check` / `dist check` / `titles check` 的 `data` 含 `ruleVersion` / `problems`。
@@ -176,8 +174,8 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs nav check` | 1.5.0 | 分组名长度改按显示单位计（CJK 按字、空格分词语言按词），配置键改为 `maxGroupUnits` | 1.17.7 |
 | `docs nav check` | 1.5.1 | 校验站内链接存在性与目录页尾斜杠 | 2.0.13 |
 | `docs nav check` | 1.6.0 | 新增导航排版规则 `nav/item-format`（叶子对象一行，项目自有格式化配置时跳过） | 2.0.15 |
-| `docs dist check` | 1.0.0 | 初版规则 | 1.16.11 |
-| `docs dist check` | 1.1.0 | sitemap 可降级；产物目录与搜索实现可配 | 1.16.12 |
+| `docs check` | 1.0.0 | 初版规则 | 1.16.11 |
+| `docs check` | 1.1.0 | sitemap 可降级；产物目录与搜索实现可配 | 1.16.12 |
 | `docs titles check` | 1.0.0 | 初版规则：页面 title/H1 与目录表文案 | 2.0.10 |
 | `docs titles check` | 1.0.1 | 首页特性卡片须带 `link` / `linkText`，且 `link` 指向存在的页面 | 2.0.13 |
 | `docs titles check` | 1.0.2 | 目录页链接须以 `/` 结尾；新增首页 hero 按钮链接校验 `home/hero-link` | 2.0.13 |
