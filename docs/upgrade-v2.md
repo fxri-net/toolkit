@@ -36,18 +36,18 @@ title: v1 → v2 升级
 <!-- toolkit:command-table:start -->
 | 旧路径 | 新路径 |
 | --- | --- |
-| `toolkit tasks` | `toolkit task` |
-| `toolkit skills` | `toolkit skill` |
-| `toolkit skills path` | `toolkit skill status --path` |
-| `toolkit skills gate` | `toolkit config get\|set skillDelivery.default` |
-| `toolkit skills sources` | `toolkit skill source` |
-| `toolkit rules` | `toolkit rule` |
-| `toolkit conventions` | `toolkit convention` |
 | `toolkit changelog` | `toolkit release` |
-| `toolkit changelog version` | `toolkit release bump` |
-| `toolkit changelog format` | `toolkit release changelog` |
-| `toolkit changelog doc` | `toolkit release mirror` |
 | `toolkit changelog add` | `toolkit release changeset add` |
+| `toolkit changelog doc` | `toolkit release mirror` |
+| `toolkit changelog format` | `toolkit release changelog` |
+| `toolkit changelog version` | `toolkit release bump` |
+| `toolkit conventions` | `toolkit convention` |
+| `toolkit rules` | `toolkit rule` |
+| `toolkit skills` | `toolkit skill` |
+| `toolkit skills gate` | `toolkit config get\|set skillDelivery.default` |
+| `toolkit skills path` | `toolkit skill status --path` |
+| `toolkit skills sources` | `toolkit skill source` |
+| `toolkit tasks` | `toolkit task` |
 <!-- toolkit:command-table:end -->
 
 ## 技能新旧名对照

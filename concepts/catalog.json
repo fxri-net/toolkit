@@ -2,6 +2,64 @@
   "schemaVersion": "1.2",
   "concepts": [
     {
+      "id": "ordering-by-surface",
+      "name": "按面定序",
+      "aliases": ["清单排序", "排序维度", "按面排序"],
+      "category": "engineering",
+      "summary": "同一份清单只用一个排序维度：参考面按稳定键、发现面按任务、主题面按组序、相关度面按重要性、生成物交给生成器。",
+      "problem": "顺序靠随手追加，读者无法预测、多人合并易冲突，同一对象在不同面还各有一套顺序。",
+      "value": ["新增位置可预测", "同一对象跨面同序", "顺序漂移可被检查"],
+      "adoptionLevel": "generic",
+      "triggers": ["清单顺序怎么排", "新条目放哪里", "帮助顺序乱了", "目录顺序不一致", "按什么排序"],
+      "signals": ["新条目总在末尾", "同一组对象两处顺序不同", "排序靠个人习惯"],
+      "variants": [
+        { "id": "reference-key", "name": "参考序", "summary": "按稳定标识升序（命令名 / 技能名 / id / 编号），读者按名字找。" },
+        { "id": "discovery-journey", "name": "发现序", "summary": "按用户任务与使用频率，组序在一处声明，如帮助与导航。" },
+        { "id": "thematic", "name": "主题序", "summary": "按读者任务分组，组序在页面声明，组内按参考序。" },
+        { "id": "relevance", "name": "相关度与格式约定", "summary": "按重要性或格式社区约定排，如包元数据与技能族，不套字母序。" },
+        { "id": "generated", "name": "生成序", "summary": "由生成器决定，禁止手排。" },
+        { "id": "registry-keys", "name": "对象注册表", "summary": "JSON 键、配置键、环境变量按稳定键升序，键序也是顺序。" }
+      ],
+      "related": ["single-source", "practicality-first", "three-way-consistency"],
+      "adoption": {
+        "prerequisites": ["能判断清单是给按名字找还是按任务走", "能指出每个对象的稳定标识"],
+        "steps": [
+          { "title": "定类型", "detail": "生成物交给生成器；按名字找用参考序；按任务走用主题序；包元数据与技能族用相关度序。" },
+          { "title": "定键", "detail": "参考序取稳定 ASCII 标识；对象注册表同样按键升序；相关度清单按声明维度；纯中文清单归主题序。" },
+          { "title": "跨面同源", "detail": "同一对象出现在多处时，抽取唯一声明表，或加跨面顺序校验。" },
+          { "title": "加校验", "detail": "把顺序写成不可绕过的检查；新增条目按维度插入，不追加到末尾。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["帮助里的子命令按名称升序，概念目录按分类内 id 升序"]
+    },
+    {
+      "id": "test-tiers",
+      "name": "测试分层",
+      "aliases": ["测试策略"],
+      "category": "engineering",
+      "summary": "单元、契约、快照与真终端测试各守一层，按风险选择。",
+      "problem": "所有测试都写成单元测试，交互与契约问题漏检。",
+      "value": ["不同风险有对应测试", "测试运行时间可控"],
+      "adoptionLevel": "tooling",
+      "triggers": ["交互路径没人测", "只测内部函数", "按风险分层测试", "补契约与真终端测试"],
+      "signals": ["交互路径无人测", "只测内部函数不测输出契约"],
+      "variants": [
+        { "id": "contract", "name": "契约测试", "summary": "断言命令输出、结构化返回与退出码。" },
+        { "id": "snapshot", "name": "快照", "summary": "锁定长文本与帮助输出。" },
+        { "id": "tty", "name": "真终端", "summary": "用伪终端驱动交互路径，断言按键与落盘。" }
+      ],
+      "related": ["coverage-tiers", "quality-gate"],
+      "adoption": {
+        "prerequisites": ["识别交互与契约边界"],
+        "steps": [{ "title": "分层补测", "detail": "核心逻辑用单元测试，命令输出用契约测试，交互用终端测试；补测优先覆盖改动面，本地取未推送批次、CI 取事件 diff。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["命令输出用契约测试，交互路径用真终端测试"]
+    },
+    {
       "id": "single-source",
       "name": "单一真源",
       "aliases": ["SSOT", "单源"],
@@ -24,6 +82,294 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["版本号只写在一处，更新日志与文档由它派生"]
+    },
+    {
+      "id": "coverage-tiers",
+      "name": "覆盖率分层",
+      "aliases": ["覆盖率门禁"],
+      "category": "engineering",
+      "summary": "核心域按改动行要求覆盖率，编排层由契约测试守，不搞一刀切。",
+      "problem": "全员追一个总覆盖率数字，编排与文案层被迫写无意义测试。",
+      "value": ["核心逻辑有真实覆盖", "编排层用契约测试守住"],
+      "adoptionLevel": "tooling",
+      "triggers": ["覆盖率数字虚高", "编排层被迫写单测", "按改动行算覆盖率", "分层要求覆盖率"],
+      "signals": ["覆盖率数字很高但没有断言行为", "命令注册层被要求写单测"],
+      "variants": [
+        { "id": "changed-lines", "name": "改动行覆盖", "summary": "只对改动面内的核心源文件要求阈值；本地取未推送批次，CI 取事件 diff。" },
+        { "id": "exempt-layer", "name": "编排层豁免", "summary": "命令注册、输出文案与交互向导等编排代码不参与改动行判定。" },
+        { "id": "global-floor", "name": "全局下限", "summary": "流水线保留全局最低线，本地按改动面采集。" }
+      ],
+      "related": ["quality-gate", "test-tiers"],
+      "adoption": {
+        "prerequisites": ["能区分核心域与编排层"],
+        "steps": [{ "title": "定义分层", "detail": "列出核心域前缀与豁免层，阈值只在一处维护。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["核心模块改动行覆盖 ≥80%，编排层不参与改动行判定"]
+    },
+    {
+      "id": "build-trigger",
+      "name": "构建触发面",
+      "aliases": ["构建跳过"],
+      "category": "engineering",
+      "summary": "只有影响产物的文件才触发构建，测试与文档改动复用既有产物。",
+      "problem": "每次改文档都重新构建，等待时间无谓增加。",
+      "value": ["缩短本地验收", "构建结果仍由源码决定"],
+      "adoptionLevel": "tooling",
+      "triggers": ["只改文档也全量构建", "构建太慢", "按改动跳过构建", "产物缺失时强制构建"],
+      "signals": ["只改测试却触发完整构建", "构建产物明明未受影响"],
+      "variants": [
+        { "id": "test-inert", "name": "测试不触发", "summary": "测试文件改动不触发构建。" },
+        { "id": "artifact-exists", "name": "产物存在性", "summary": "产物缺失时无条件构建。" },
+        { "id": "cache-reuse", "name": "缓存复用", "summary": "依赖未变时跳过安装。" }
+      ],
+      "related": ["quality-gate", "coverage-tiers"],
+      "adoption": {
+        "prerequisites": ["明确产物由哪些文件决定"],
+        "steps": [{ "title": "列触发面", "detail": "把源码、构建配置与依赖列为触发面，其余改动跳过构建；触发面按改动面口径：本地取未推送批次，CI 取事件 diff。" }],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["只改测试文件时跳过构建，产物缺失时强制构建"]
+    },
+    {
+      "id": "first-paint-stability",
+      "name": "首帧稳定",
+      "aliases": ["首屏闪变", "样式跳变", "首帧一致"],
+      "category": "engineering",
+      "summary": "能预先算出的结构与状态在首次绘制前就位，客户端只兜底动态内容。",
+      "problem": "先输出通用结构，挂载后再改写样式或状态，用户看到一次可见跳变。",
+      "value": ["首帧即最终形态", "无布局跳动"],
+      "adoptionLevel": "generic",
+      "triggers": ["刷新时样式闪一下", "先桌面后移动", "挂载后才生效", "首屏跳动"],
+      "signals": ["首屏呈现依赖客户端脚本", "状态类在挂载后添加"],
+      "variants": [
+        { "id": "build-time", "name": "构建期定终态", "summary": "按内容特征在构建阶段生成最终结构与属性，运行时只处理动态插入部分。" },
+        { "id": "early-init", "name": "首帧前初始化", "summary": "用户偏好等客户端状态用阻断式内联脚本在首次绘制前应用。" },
+        { "id": "reserve-space", "name": "占位不跳动", "summary": "可能后出现的提示与控件预留位置，或随静态产物常显。" }
+      ],
+      "related": ["output-contract", "cross-platform"],
+      "adoption": {
+        "prerequisites": ["能区分静态内容与运行时插入内容"],
+        "steps": [
+          { "title": "静态化", "detail": "能预先算出的结构、类名与字段标签在构建期写入；运行时只补动态插入的部分。" },
+          { "title": "前置状态", "detail": "用户偏好等客户端状态用阻断式内联脚本提前应用，不依赖组件挂载。" },
+          { "title": "验收首帧", "detail": "用慢速网络与刷新验证首帧即终态，并保留无脚本时的可读回退。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["响应式表格在构建期输出移动端结构；宽度偏好在首次绘制前加类"]
+    },
+    {
+      "id": "project-root",
+      "name": "项目根解析",
+      "aliases": ["workspace root", "项目边界"],
+      "category": "engineering",
+      "summary": "多目录并行开发时，用一条可解释的判定链确定「这是哪个项目」，产物、状态与体检都从该根派生。",
+      "problem": "各命令各自按当前目录或自己的猜测定位项目，产物与忽略规则落在不同目录，状态被拆成多套。",
+      "value": ["多目录与 monorepo 下结论一致", "落点可解释、可覆盖、可排查"],
+      "adoptionLevel": "tooling",
+      "triggers": ["产物落到子目录", "不知道命令在哪个项目执行", "多仓自动选仓", "项目根判断错了"],
+      "signals": ["同一工程在不同子目录执行得到不同产物位置", "运行时产物未被忽略规则覆盖"],
+      "variants": [
+        { "id": "marker-upward", "name": "标志向上查找", "summary": "以仓库或工具标志为边界，向最近祖先定位项目根。" },
+        { "id": "workspace-multi-repo", "name": "多仓工作区", "summary": "父目录无仓库时按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）自动选仓，歧义再交互选择。" },
+        { "id": "container-vs-project", "name": "容器与项目", "summary": "任意层级都可能是纯文件夹或仓库：容器只作分层与发现，项目才承载产物；发现到仓库即停止。" },
+        { "id": "declared-container", "name": "显式容器声明", "summary": "根目录本身是仓库时，用显式声明把该目录降为容器，子目录继续作为项目发现。" }
+      ],
+      "related": ["single-source", "config-layers"],
+      "adoption": {
+        "prerequisites": ["明确项目边界标志（仓库 / 配置文件 / 产物目录）"],
+        "steps": [
+          { "title": "统一解析", "detail": "把落点、状态与体检全部改为从解析结果派生，并在状态输出中打印判定依据。" },
+          { "title": "递归发现与推断", "detail": "向下递归找出全部项目（跳过隐藏目录与依赖目录），只在唯一信号成立时自动选中，否则交人工选择。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "medium", "reversible": true },
+      "examples": ["在 monorepo 子目录执行命令，产物仍落在仓库根并被同一份忽略规则覆盖", "多层容器里只有叶子是仓库，命令自动选中唯一有改动的项目并打印依据"]
+    },
+    {
+      "id": "atomic-idempotent",
+      "name": "原子写与幂等",
+      "aliases": ["幂等写入"],
+      "category": "engineering",
+      "summary": "写失败不留半成品，重复执行结果一致。",
+      "problem": "写到一半失败留下损坏文件，重跑又产生重复内容。",
+      "value": ["失败可重试", "重复执行不改字节"],
+      "adoptionLevel": "tooling",
+      "triggers": ["写盘写一半失败", "重复执行产生重复数据", "改成可重复执行", "失败不留半成品"],
+      "signals": ["中断后留下临时文件", "第二次执行产生重复段落"],
+      "variants": [
+        { "id": "tmp-rename", "name": "临时文件加改名", "summary": "同目录写临时文件后原子改名。" },
+        { "id": "byte-stable", "name": "字节稳定", "summary": "重复执行不改变文件字节。" },
+        { "id": "lock", "name": "锁", "summary": "并发写同一区时用锁或陈旧判定。" }
+      ],
+      "related": ["single-source", "path-boundary"],
+      "adoption": {
+        "prerequisites": ["识别需要重复执行的写入口"],
+        "steps": [{ "title": "原子化", "detail": "先写临时文件再改名；已有内容按标记块幂等更新。" }],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["配置写入先落临时文件，再改名覆盖"]
+    },
+    {
+      "id": "self-hosting",
+      "name": "自举",
+      "aliases": ["吃自己的狗粮", "源优先", "dogfooding"],
+      "category": "engineering",
+      "summary": "开发工具本身时优先用仓库内最新能力，不复用可能过期的已安装副本。",
+      "problem": "改完能力却用旧副本验证，行为与源码不一致，容易误判成缺陷或漏检。",
+      "value": ["验证对象就是最新源码", "升级后不出现两级版本打架"],
+      "adoptionLevel": "generic",
+      "triggers": ["改完工具还用旧版验证", "全局副本与仓库不一致", "自举开发", "源仓库怎么验证"],
+      "signals": ["本地改了源码却跑全局命令", "技能文案与仓库里读到的不一致"],
+      "variants": [
+        { "id": "source-first", "name": "源优先", "summary": "开发与验证一律从仓库产物或源文件执行，不依赖已安装副本。" },
+        { "id": "version-align", "name": "版本对齐", "summary": "分发副本的版本以仓库声明为准，不一致先重装再验证。" },
+        { "id": "copy-degrade", "name": "副本降级", "summary": "只能用副本时显式说明其版本落后，并在结论里注明依据。" }
+      ],
+      "related": ["skill-distribution", "single-source"],
+      "adoption": {
+        "prerequisites": ["能区分仓库源与安装副本", "仓库有可直接执行的入口"],
+        "steps": [
+          { "title": "先跑源", "detail": "开发与验证优先使用仓库内的最新入口或产物，改完先重建再执行。" },
+          { "title": "再对副本", "detail": "需要验证分发效果时才安装副本，并比对版本与内容是否与源一致。" },
+          { "title": "写明依据", "detail": "结论注明用的是源还是副本；副本落后时说明差异，不把旧行为当现状。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["改完技能直接读仓库内文件核对，而不是查已安装的旧副本"]
+    },
+    {
+      "id": "three-way-consistency",
+      "name": "多方一致",
+      "aliases": ["三方一致", "多方一致", "多面一致", "能力文档技能一致"],
+      "category": "delivery",
+      "summary": "至少两个面（能力、文档、技能等）保持同步；面清单按项目声明；默认只走查未推送改动触达的面，旧名与引用搜索仍覆盖全仓。",
+      "problem": "代码已改，文档或技能仍描述旧行为。",
+      "value": ["用户看到的就是实际行为", "升级后不出现过期说明"],
+      "adoptionLevel": "tooling",
+      "triggers": ["三方一致", "多面一致", "全面排查一致性", "能力与文档对不上", "改名", "旧名残留", "文档没跟上"],
+      "signals": ["命令帮助与文档不一致", "技能版本与正文声明不一致", "目录引用了已不存在的入口"],
+      "variants": [
+        { "id": "unpushed-delta", "name": "未推送改动（默认对象）", "summary": "默认只走查当前分支未推送改动（含工作区改动）触达的面；旧名与引用搜索仍覆盖全仓。" },
+        { "id": "version-double-write", "name": "版本双写", "summary": "同一版本在两处各写一次，由检查比对是否一致。" },
+        { "id": "touch-surface", "name": "触达面清单", "summary": "列出受影响的面，逐面核对并标注已同步或无触达。" },
+        { "id": "surface-list", "name": "面清单", "summary": "每个项目声明自己需要同步的面，最少两方即可成立。" },
+        { "id": "anchor", "name": "更新锚点", "summary": "规则页与快照首行记录更新时间，便于自查是否落后。" },
+        { "id": "full-surface-rename", "name": "全链路改名", "summary": "改名时一次列全名称出现的面——命令、契约 / schema、技能触发词、测试、文档与变更说明——并 grep 旧名确认零残留。" }
+      ],
+      "related": ["single-source", "quality-gate", "docs-quality"],
+      "adoption": {
+        "prerequisites": ["能列出能力对应的面（最少两方）", "能确定当前分支未推送改动范围；门禁里的自动化检查仍全量执行"],
+        "steps": [
+          { "title": "定对象与范围", "detail": "默认对象是当前分支未推送改动（含工作区改动）；已推送内容与全仓审计须用户显式要求；改名类先全仓搜索旧名，搜索范围不随对象缩小；门禁里的自动化检查不因该默认而缩小。" },
+          { "title": "建一致性检查", "detail": "把版本、用途列、引用路径与触达面做成可执行检查，接入统一门禁。" },
+          { "title": "全面走查", "detail": "先 grep 旧措辞定位全部触达点，再逐面标注已同步或无触达，最后核对变更说明与规则更新时间锚点。" },
+          { "title": "变更即传播", "detail": "能力或逻辑改完立即逐面同步文档、技能与变更说明，漏同步当场补，不把「等用户再派文案任务」当常态。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["两处版本声明不一致时检查失败", "文档引用了已删除的入口时测试失败"]
+    },
+    {
+      "id": "release-pipeline",
+      "name": "发版链路",
+      "aliases": ["发版", "版本发布", "更新日志"],
+      "category": "delivery",
+      "summary": "变更说明到版本号、更新日志、标签与发布的全链路可回放。发布与标签不可回滚，须逐次授权；已发布内容视为不可变快照。",
+      "problem": "发版靠记忆，版本号与日志不一致。",
+      "value": ["发版步骤固定", "日志与包内容一致"],
+      "adoptionLevel": "tooling",
+      "triggers": ["发版靠记忆", "版本号和日志不一致", "把发版步骤固定", "生成更新日志", "版本号连跳"],
+      "signals": ["版本号与日志对不上", "发版步骤每次不同", "同一兼容标记在本地反复升次版本，发布前已连跳多级"],
+      "variants": [
+        { "id": "change-note", "name": "变更说明", "summary": "逐条记录用户可感知变化并声明版本类型。" },
+        { "id": "net-change", "name": "净变更合并", "summary": "同对象多次改动合并为最终效果。" },
+        { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" },
+        { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" },
+        { "id": "ci-preflight", "name": "发布前 CI 预检", "summary": "有 CI 与发布渠道且有未推送提交时，先推同一提交跑 CI，绿后再发布；无 CI 或已绿不提醒。" },
+        { "id": "two-part-version", "name": "两段式批次版本", "summary": "兼容标记只分主次版本：同一未发布批次内同影响改动共享一次递增，结构不兼容才升主版本；不把两段式版本当改动计数器。" }
+      ],
+      "related": ["three-way-consistency", "quality-gate"],
+      "adoption": {
+        "prerequisites": ["使用变更说明文件或等价机制", "发布批次由变更说明文件定义，不等于未推送提交", "确认发布渠道与不可逆边界"],
+        "steps": [
+          { "title": "确认边界", "detail": "确认发布与标签不可回滚，发布、打标签与推送逐次授权；已发布内容只做事实更正，不追溯改写。" },
+          { "title": "发布前 CI 预检", "detail": "项目同时有 CI 与发布渠道、且存在未推送提交时，发布前提醒先推送同一提交跑 CI；无 CI、不在推送触发、无未推送或用户明确跳过时不提醒。" },
+          { "title": "固化链路", "detail": "按消费变更说明、门禁、提交、标签、发布、推送的顺序执行。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "medium", "reversible": false },
+      "examples": ["发版脚本生成版本块并同步文档站镜像"]
+    },
+    {
+      "id": "derived-sync",
+      "name": "派生点同步",
+      "aliases": ["派生产物", "生成物同步", "改一处同步多处"],
+      "category": "delivery",
+      "summary": "改了源头就按清单一次补齐派生产物，把发现时机从门禁提前到动手前。",
+      "problem": "源头与派生位置分散维护，改完只记得改一处，其余位置要等门禁报错才逐个发现。",
+      "value": ["一次补齐，减少重复跑检查", "派生面可见，不再靠记忆"],
+      "adoptionLevel": "generic",
+      "triggers": ["改一处漏了别处", "门禁反复报缺文件", "派生产物怎么同步", "生成物与源头不一致"],
+      "signals": ["改完要连跑几次检查才通过", "同一次改动分几批补文件", "手改生成物后又忘了同步"],
+      "variants": [
+        { "id": "generated-first", "name": "生成优先", "summary": "能由源头算出的产物一律交给生成器，检查只验漂移。" },
+        { "id": "checklist-first", "name": "清单前置", "summary": "无法自动生成的派生位置列成映射清单，动手前先对照。" },
+        { "id": "gate-fallback", "name": "门禁兜底", "summary": "可机械校验的派生点放进门禁，作为最后一道而不是第一道发现机制。" }
+      ],
+      "related": ["single-source", "quality-gate", "three-way-consistency"],
+      "adoption": {
+        "prerequisites": ["能说清每处派生位置由谁生成或由谁校验"],
+        "steps": [
+          { "title": "列派生面", "detail": "从一个源头出发，列出所有必须同步的位置：生成物、清单、索引、示例与说明。" },
+          { "title": "能生成就生成", "detail": "可由源头算出的产物改由生成器写出，检查模式只负责发现漂移。" },
+          { "title": "不能生成就列清单", "detail": "其余位置写成「触发面 → 派生点」映射，附精确同步命令。" },
+          { "title": "前置自检", "detail": "动手前跑一次轻量自检，把缺口一次补齐，再进入完整检查。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["改命令清单后，同步升级说明、帮助快照与总览表一次完成"]
+    },
+    {
+      "id": "docs-quality",
+      "name": "文档质量门",
+      "aliases": ["文档检查"],
+      "category": "delivery",
+      "summary": "把行宽、分号、标题、死链与索引一致性做成可执行检查。",
+      "problem": "文档靠人工 review，格式与死链问题反复出现。",
+      "value": ["文档问题提前暴露", "索引与导航不漂移"],
+      "adoptionLevel": "tooling",
+      "triggers": ["文档死链", "目录和导航对不上", "给文档加检查", "文档格式总出错", "大屏两侧空白太大", "文档站太窄", "顶栏和内容不一样宽", "首页比顶栏窄", "手机上看表格很难受", "移动端排版乱"],
+      "signals": ["文档站出现死链", "目录与导航不一致", "大屏上内容只占中间一小块", "顶栏与内容左右边界不齐"],
+      "variants": [
+        { "id": "readability", "name": "可读性阈值", "summary": "限制单行长度、分号数与页面体量。" },
+        { "id": "title-nav", "name": "标题与导航", "summary": "页面标题、索引顺序与侧栏保持一致。" },
+        { "id": "dead-link", "name": "死链与索引", "summary": "构建时发现死链，404 页不进索引。" },
+        { "id": "wide-layout", "name": "整站宽窄切换", "summary": "顶栏、首页与文档页共用同一框架宽度；顶栏开关在宽屏与窄屏间切换，默认宽度可配，首页双栏左自适应右按比例，内容边界始终与顶栏对齐。" },
+        { "id": "responsive", "name": "响应式文档站", "summary": "按断点重排排版、卡片与代码块；窄屏表格按列数分定义行、记录卡与横向滚动兜底，双端都可读。" },
+        { "id": "spacing", "name": "间距分层", "summary": "文字流只设块间外边距，背景表面统一外边距、内边距与圆角。" }
+      ],
+      "related": ["three-way-consistency", "quality-gate"],
+      "adoption": {
+        "prerequisites": ["文档站有稳定构建入口"],
+        "steps": [
+          { "title": "接入文档检查", "detail": "先做死链与标题检查，再加行宽与索引顺序。" },
+          { "title": "整站定宽", "detail": "先定顶栏外壳宽度，再让首页与文档页框架取同一宽度；整站开关切换宽屏与窄屏两档框架，不单独收窄正文或给单页开特例。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["新增页面未进索引与导航时检查失败"]
     },
     {
       "id": "quality-gate",
@@ -84,170 +430,6 @@
       "examples": ["写操作须出示一句回应当前闸门的原话，出示不了就重出闸门", "豁免清单为空时，新增对象默认纳入检查"]
     },
     {
-      "id": "three-way-consistency",
-      "name": "多方一致",
-      "aliases": ["三方一致", "多方一致", "多面一致", "能力文档技能一致"],
-      "category": "delivery",
-      "summary": "至少两个面（能力、文档、技能等）保持同步；面清单按项目声明；默认只走查未推送改动触达的面，旧名与引用搜索仍覆盖全仓。",
-      "problem": "代码已改，文档或技能仍描述旧行为。",
-      "value": ["用户看到的就是实际行为", "升级后不出现过期说明"],
-      "adoptionLevel": "tooling",
-      "triggers": ["三方一致", "多面一致", "全面排查一致性", "能力与文档对不上", "改名", "旧名残留", "文档没跟上"],
-      "signals": ["命令帮助与文档不一致", "技能版本与正文声明不一致", "目录引用了已不存在的入口"],
-      "variants": [
-        { "id": "unpushed-delta", "name": "未推送改动（默认对象）", "summary": "默认只走查当前分支未推送改动（含工作区改动）触达的面；旧名与引用搜索仍覆盖全仓。" },
-        { "id": "version-double-write", "name": "版本双写", "summary": "同一版本在两处各写一次，由检查比对是否一致。" },
-        { "id": "touch-surface", "name": "触达面清单", "summary": "列出受影响的面，逐面核对并标注已同步或无触达。" },
-        { "id": "surface-list", "name": "面清单", "summary": "每个项目声明自己需要同步的面，最少两方即可成立。" },
-        { "id": "anchor", "name": "更新锚点", "summary": "规则页与快照首行记录更新时间，便于自查是否落后。" },
-        { "id": "full-surface-rename", "name": "全链路改名", "summary": "改名时一次列全名称出现的面——命令、契约 / schema、技能触发词、测试、文档与变更说明——并 grep 旧名确认零残留。" }
-      ],
-      "related": ["single-source", "quality-gate", "docs-quality"],
-      "adoption": {
-        "prerequisites": ["能列出能力对应的面（最少两方）", "能确定当前分支未推送改动范围；门禁里的自动化检查仍全量执行"],
-        "steps": [
-          { "title": "定对象与范围", "detail": "默认对象是当前分支未推送改动（含工作区改动）；已推送内容与全仓审计须用户显式要求；改名类先全仓搜索旧名，搜索范围不随对象缩小；门禁里的自动化检查不因该默认而缩小。" },
-          { "title": "建一致性检查", "detail": "把版本、用途列、引用路径与触达面做成可执行检查，接入统一门禁。" },
-          { "title": "全面走查", "detail": "先 grep 旧措辞定位全部触达点，再逐面标注已同步或无触达，最后核对变更说明与规则更新时间锚点。" },
-          { "title": "变更即传播", "detail": "能力或逻辑改完立即逐面同步文档、技能与变更说明，漏同步当场补，不把「等用户再派文案任务」当常态。" }
-        ],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["两处版本声明不一致时检查失败", "文档引用了已删除的入口时测试失败"]
-    },
-    {
-      "id": "coverage-tiers",
-      "name": "覆盖率分层",
-      "aliases": ["覆盖率门禁"],
-      "category": "engineering",
-      "summary": "核心域按改动行要求覆盖率，编排层由契约测试守，不搞一刀切。",
-      "problem": "全员追一个总覆盖率数字，编排与文案层被迫写无意义测试。",
-      "value": ["核心逻辑有真实覆盖", "编排层用契约测试守住"],
-      "adoptionLevel": "tooling",
-      "triggers": ["覆盖率数字虚高", "编排层被迫写单测", "按改动行算覆盖率", "分层要求覆盖率"],
-      "signals": ["覆盖率数字很高但没有断言行为", "命令注册层被要求写单测"],
-      "variants": [
-        { "id": "changed-lines", "name": "改动行覆盖", "summary": "只对改动面内的核心源文件要求阈值；本地取未推送批次，CI 取事件 diff。" },
-        { "id": "exempt-layer", "name": "编排层豁免", "summary": "命令注册、输出文案与交互向导等编排代码不参与改动行判定。" },
-        { "id": "global-floor", "name": "全局下限", "summary": "流水线保留全局最低线，本地按改动面采集。" }
-      ],
-      "related": ["quality-gate", "test-tiers"],
-      "adoption": {
-        "prerequisites": ["能区分核心域与编排层"],
-        "steps": [{ "title": "定义分层", "detail": "列出核心域前缀与豁免层，阈值只在一处维护。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["核心模块改动行覆盖 ≥80%，编排层不参与改动行判定"]
-    },
-    {
-      "id": "docs-quality",
-      "name": "文档质量门",
-      "aliases": ["文档检查"],
-      "category": "delivery",
-      "summary": "把行宽、分号、标题、死链与索引一致性做成可执行检查。",
-      "problem": "文档靠人工 review，格式与死链问题反复出现。",
-      "value": ["文档问题提前暴露", "索引与导航不漂移"],
-      "adoptionLevel": "tooling",
-      "triggers": ["文档死链", "目录和导航对不上", "给文档加检查", "文档格式总出错", "大屏两侧空白太大", "文档站太窄", "顶栏和内容不一样宽", "首页比顶栏窄", "手机上看表格很难受", "移动端排版乱"],
-      "signals": ["文档站出现死链", "目录与导航不一致", "大屏上内容只占中间一小块", "顶栏与内容左右边界不齐"],
-      "variants": [
-        { "id": "readability", "name": "可读性阈值", "summary": "限制单行长度、分号数与页面体量。" },
-        { "id": "title-nav", "name": "标题与导航", "summary": "页面标题、索引顺序与侧栏保持一致。" },
-        { "id": "dead-link", "name": "死链与索引", "summary": "构建时发现死链，404 页不进索引。" },
-        { "id": "wide-layout", "name": "整站宽窄切换", "summary": "顶栏、首页与文档页共用同一框架宽度；顶栏开关在宽屏与窄屏间切换，默认宽度可配，首页双栏左自适应右按比例，内容边界始终与顶栏对齐。" },
-        { "id": "responsive", "name": "响应式文档站", "summary": "按断点重排排版、卡片与代码块；窄屏表格按列数分定义行、记录卡与横向滚动兜底，双端都可读。" },
-        { "id": "spacing", "name": "间距分层", "summary": "文字流只设块间外边距，背景表面统一外边距、内边距与圆角。" }
-      ],
-      "related": ["three-way-consistency", "quality-gate"],
-      "adoption": {
-        "prerequisites": ["文档站有稳定构建入口"],
-        "steps": [
-          { "title": "接入文档检查", "detail": "先做死链与标题检查，再加行宽与索引顺序。" },
-          { "title": "整站定宽", "detail": "先定顶栏外壳宽度，再让首页与文档页框架取同一宽度；整站开关切换宽屏与窄屏两档框架，不单独收窄正文或给单页开特例。" }
-        ],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["新增页面未进索引与导航时检查失败"]
-    },
-    {
-      "id": "build-trigger",
-      "name": "构建触发面",
-      "aliases": ["构建跳过"],
-      "category": "engineering",
-      "summary": "只有影响产物的文件才触发构建，测试与文档改动复用既有产物。",
-      "problem": "每次改文档都重新构建，等待时间无谓增加。",
-      "value": ["缩短本地验收", "构建结果仍由源码决定"],
-      "adoptionLevel": "tooling",
-      "triggers": ["只改文档也全量构建", "构建太慢", "按改动跳过构建", "产物缺失时强制构建"],
-      "signals": ["只改测试却触发完整构建", "构建产物明明未受影响"],
-      "variants": [
-        { "id": "test-inert", "name": "测试不触发", "summary": "测试文件改动不触发构建。" },
-        { "id": "artifact-exists", "name": "产物存在性", "summary": "产物缺失时无条件构建。" },
-        { "id": "cache-reuse", "name": "缓存复用", "summary": "依赖未变时跳过安装。" }
-      ],
-      "related": ["quality-gate", "coverage-tiers"],
-      "adoption": {
-        "prerequisites": ["明确产物由哪些文件决定"],
-        "steps": [{ "title": "列触发面", "detail": "把源码、构建配置与依赖列为触发面，其余改动跳过构建；触发面按改动面口径：本地取未推送批次，CI 取事件 diff。" }],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["只改测试文件时跳过构建，产物缺失时强制构建"]
-    },
-    {
-      "id": "test-tiers",
-      "name": "测试分层",
-      "aliases": ["测试策略"],
-      "category": "engineering",
-      "summary": "单元、契约、快照与真终端测试各守一层，按风险选择。",
-      "problem": "所有测试都写成单元测试，交互与契约问题漏检。",
-      "value": ["不同风险有对应测试", "测试运行时间可控"],
-      "adoptionLevel": "tooling",
-      "triggers": ["交互路径没人测", "只测内部函数", "按风险分层测试", "补契约与真终端测试"],
-      "signals": ["交互路径无人测", "只测内部函数不测输出契约"],
-      "variants": [
-        { "id": "contract", "name": "契约测试", "summary": "断言命令输出、结构化返回与退出码。" },
-        { "id": "snapshot", "name": "快照", "summary": "锁定长文本与帮助输出。" },
-        { "id": "tty", "name": "真终端", "summary": "用伪终端驱动交互路径，断言按键与落盘。" }
-      ],
-      "related": ["coverage-tiers", "quality-gate"],
-      "adoption": {
-        "prerequisites": ["识别交互与契约边界"],
-        "steps": [{ "title": "分层补测", "detail": "核心逻辑用单元测试，命令输出用契约测试，交互用终端测试；补测优先覆盖改动面，本地取未推送批次、CI 取事件 diff。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["命令输出用契约测试，交互路径用真终端测试"]
-    },
-    {
-      "id": "atomic-idempotent",
-      "name": "原子写与幂等",
-      "aliases": ["幂等写入"],
-      "category": "engineering",
-      "summary": "写失败不留半成品，重复执行结果一致。",
-      "problem": "写到一半失败留下损坏文件，重跑又产生重复内容。",
-      "value": ["失败可重试", "重复执行不改字节"],
-      "adoptionLevel": "tooling",
-      "triggers": ["写盘写一半失败", "重复执行产生重复数据", "改成可重复执行", "失败不留半成品"],
-      "signals": ["中断后留下临时文件", "第二次执行产生重复段落"],
-      "variants": [
-        { "id": "tmp-rename", "name": "临时文件加改名", "summary": "同目录写临时文件后原子改名。" },
-        { "id": "byte-stable", "name": "字节稳定", "summary": "重复执行不改变文件字节。" },
-        { "id": "lock", "name": "锁", "summary": "并发写同一区时用锁或陈旧判定。" }
-      ],
-      "related": ["single-source", "path-boundary"],
-      "adoption": {
-        "prerequisites": ["识别需要重复执行的写入口"],
-        "steps": [{ "title": "原子化", "detail": "先写临时文件再改名；已有内容按标记块幂等更新。" }],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["配置写入先落临时文件，再改名覆盖"]
-    },
-    {
       "id": "safe-delete",
       "name": "安全删除",
       "aliases": ["删除边界"],
@@ -273,6 +455,31 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["删除插件目录前校验目标位于项目根内"]
+    },
+    {
+      "id": "path-boundary",
+      "name": "路径边界",
+      "aliases": ["路径守卫"],
+      "category": "safety",
+      "summary": "所有写入与删除先过根校验、单段名校验与链接处理。",
+      "problem": "路径拼接被用户输入或清单内容穿越。",
+      "value": ["写删不越界", "异常路径有明确告警"],
+      "adoptionLevel": "tooling",
+      "triggers": ["产物跑到父目录", "写到了用户主目录", "限定写入范围", "路径越界校验"],
+      "signals": ["路径来自配置文件或清单", "路径中间可能含软链"],
+      "variants": [
+        { "id": "single-segment", "name": "单段名", "summary": "名称不得含分隔符或上级目录符号。" },
+        { "id": "realpath", "name": "真实路径", "summary": "存在时用真实路径比较，防软链逃逸。" },
+        { "id": "warn-skip", "name": "越界告警", "summary": "越界路径跳过并报告，不静默。" }
+      ],
+      "related": ["safe-delete", "privacy-redaction"],
+      "adoption": {
+        "prerequisites": ["列出接受外部路径的入口"],
+        "steps": [{ "title": "统一守卫", "detail": "写入与删除前调用同一根校验函数，越界告警并跳过。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["回收站恢复时校验目标仍在原根内"]
     },
     {
       "id": "migration-backup",
@@ -326,54 +533,29 @@
       "examples": ["提交前把本机绝对路径归一为占位形式"]
     },
     {
-      "id": "path-boundary",
-      "name": "路径边界",
-      "aliases": ["路径守卫"],
-      "category": "safety",
-      "summary": "所有写入与删除先过根校验、单段名校验与链接处理。",
-      "problem": "路径拼接被用户输入或清单内容穿越。",
-      "value": ["写删不越界", "异常路径有明确告警"],
-      "adoptionLevel": "tooling",
-      "triggers": ["产物跑到父目录", "写到了用户主目录", "限定写入范围", "路径越界校验"],
-      "signals": ["路径来自配置文件或清单", "路径中间可能含软链"],
-      "variants": [
-        { "id": "single-segment", "name": "单段名", "summary": "名称不得含分隔符或上级目录符号。" },
-        { "id": "realpath", "name": "真实路径", "summary": "存在时用真实路径比较，防软链逃逸。" },
-        { "id": "warn-skip", "name": "越界告警", "summary": "越界路径跳过并报告，不静默。" }
-      ],
-      "related": ["safe-delete", "privacy-redaction"],
-      "adoption": {
-        "prerequisites": ["列出接受外部路径的入口"],
-        "steps": [{ "title": "统一守卫", "detail": "写入与删除前调用同一根校验函数，越界告警并跳过。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["回收站恢复时校验目标仍在原根内"]
-    },
-    {
-      "id": "task-lifecycle",
-      "name": "任务生命周期",
-      "aliases": ["任务流", "建档归档"],
+      "id": "plan-first-authorization",
+      "name": "方案先行与授权",
+      "aliases": ["先方案后动手"],
       "category": "collaboration",
-      "summary": "方案确认后建档，按状态机推进，完成后归档并沉淀规范；归档记录不可变，验收晚于归档。",
-      "problem": "决策只留在对话里，会话结束就丢失。",
-      "value": ["任务可追踪", "决策与交付留在仓库"],
+      "summary": "先出结构化方案，方案定稿且范围唯一后才执行写操作；发布、推送、删除、改写历史等不可逆动作逐次授权，不继承上一张闸门。",
+      "problem": "AI 未确认就改文件，方向错了再回滚。",
+      "value": ["改动前先对齐", "不可逆动作有披露"],
       "adoptionLevel": "generic",
-      "triggers": ["方案定完就散", "谁在做做到哪", "把方案落成任务", "任务归档"],
-      "signals": ["多人多会话协作", "方案确认后没有落盘"],
+      "triggers": ["没说方案就动手", "AI 自己开工", "先给方案再执行", "规划态和执行态混了"],
+      "signals": ["AI 直接开动", "方案范围含糊"],
       "variants": [
-        { "id": "state-machine", "name": "状态机", "summary": "待办 / 进行中 / 阻塞 / 搁置 / 已完成 / 已放弃。" },
-        { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
-        { "id": "plan-table", "name": "计划表", "summary": "多任务先出顺序表，再逐任务建档。" }
+        { "id": "auth-criteria", "name": "授权判据", "summary": "执行指向明确、范围唯一、方案已定稿。" },
+        { "id": "micro-op", "name": "微操作", "summary": "单文件、单命令且无派生影响才可对象级执行。" },
+        { "id": "scope-reset", "name": "扩面回方案", "summary": "范围扩大时回到方案态重新确认。" }
       ],
-      "related": ["conventions-carrier", "plan-first-authorization"],
+      "related": ["task-lifecycle", "conventions-carrier"],
       "adoption": {
-        "prerequisites": ["团队接受任务文件入库"],
-        "steps": [{ "title": "初始化任务区", "detail": "建任务目录骨架与规范载体，约定建档、校验、归档方式；归档后跑门禁。" }],
+        "prerequisites": ["团队接受写前确认", "不可逆动作可枚举并与授权范围对应"],
+        "steps": [{ "title": "写进技能", "detail": "把方案模板、授权判据与不可逆披露写进 AI 技能，而不是靠口头。" }],
         "files": []
       },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["方案确认后建档，完成后归档并沉淀规范"]
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["方案列影响范围、验证与回滚后再请求执行"]
     },
     {
       "id": "conventions-carrier",
@@ -401,31 +583,6 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["把「删除先限定范围」提炼为一条稳定规范"]
-    },
-    {
-      "id": "plan-first-authorization",
-      "name": "方案先行与授权",
-      "aliases": ["先方案后动手"],
-      "category": "collaboration",
-      "summary": "先出结构化方案，方案定稿且范围唯一后才执行写操作；发布、推送、删除、改写历史等不可逆动作逐次授权，不继承上一张闸门。",
-      "problem": "AI 未确认就改文件，方向错了再回滚。",
-      "value": ["改动前先对齐", "不可逆动作有披露"],
-      "adoptionLevel": "generic",
-      "triggers": ["没说方案就动手", "AI 自己开工", "先给方案再执行", "规划态和执行态混了"],
-      "signals": ["AI 直接开动", "方案范围含糊"],
-      "variants": [
-        { "id": "auth-criteria", "name": "授权判据", "summary": "执行指向明确、范围唯一、方案已定稿。" },
-        { "id": "micro-op", "name": "微操作", "summary": "单文件、单命令且无派生影响才可对象级执行。" },
-        { "id": "scope-reset", "name": "扩面回方案", "summary": "范围扩大时回到方案态重新确认。" }
-      ],
-      "related": ["task-lifecycle", "conventions-carrier"],
-      "adoption": {
-        "prerequisites": ["团队接受写前确认", "不可逆动作可枚举并与授权范围对应"],
-        "steps": [{ "title": "写进技能", "detail": "把方案模板、授权判据与不可逆披露写进 AI 技能，而不是靠口头。" }],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["方案列影响范围、验证与回滚后再请求执行"]
     },
     {
       "id": "minimal-entry",
@@ -482,321 +639,29 @@
       "examples": ["父目录下并列多个仓库，会话根只列入口，进入项目后读取该项目规范", "根目录误建仓库时用显式容器声明覆盖仓库推断"]
     },
     {
-      "id": "release-pipeline",
-      "name": "发版链路",
-      "aliases": ["发版", "版本发布", "更新日志"],
-      "category": "delivery",
-      "summary": "变更说明到版本号、更新日志、标签与发布的全链路可回放。发布与标签不可回滚，须逐次授权；已发布内容视为不可变快照。",
-      "problem": "发版靠记忆，版本号与日志不一致。",
-      "value": ["发版步骤固定", "日志与包内容一致"],
-      "adoptionLevel": "tooling",
-      "triggers": ["发版靠记忆", "版本号和日志不一致", "把发版步骤固定", "生成更新日志", "版本号连跳"],
-      "signals": ["版本号与日志对不上", "发版步骤每次不同", "同一兼容标记在本地反复升次版本，发布前已连跳多级"],
-      "variants": [
-        { "id": "change-note", "name": "变更说明", "summary": "逐条记录用户可感知变化并声明版本类型。" },
-        { "id": "net-change", "name": "净变更合并", "summary": "同对象多次改动合并为最终效果。" },
-        { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" },
-        { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" },
-        { "id": "ci-preflight", "name": "发布前 CI 预检", "summary": "有 CI 与发布渠道且有未推送提交时，先推同一提交跑 CI，绿后再发布；无 CI 或已绿不提醒。" },
-        { "id": "two-part-version", "name": "两段式批次版本", "summary": "兼容标记只分主次版本：同一未发布批次内同影响改动共享一次递增，结构不兼容才升主版本；不把两段式版本当改动计数器。" }
-      ],
-      "related": ["three-way-consistency", "quality-gate"],
-      "adoption": {
-        "prerequisites": ["使用变更说明文件或等价机制", "发布批次由变更说明文件定义，不等于未推送提交", "确认发布渠道与不可逆边界"],
-        "steps": [
-          { "title": "确认边界", "detail": "确认发布与标签不可回滚，发布、打标签与推送逐次授权；已发布内容只做事实更正，不追溯改写。" },
-          { "title": "发布前 CI 预检", "detail": "项目同时有 CI 与发布渠道、且存在未推送提交时，发布前提醒先推送同一提交跑 CI；无 CI、不在推送触发、无未推送或用户明确跳过时不提醒。" },
-          { "title": "固化链路", "detail": "按消费变更说明、门禁、提交、标签、发布、推送的顺序执行。" }
-        ],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "medium", "reversible": false },
-      "examples": ["发版脚本生成版本块并同步文档站镜像"]
-    },
-    {
-      "id": "agent-catalog-adapters",
-      "name": "agent 清单与适配器",
-      "aliases": ["多 agent 适配"],
-      "category": "distribution",
-      "summary": "维护 agent 的全局与项目目录清单，并用适配器处理配置差异。",
-      "problem": "每个 agent 目录与配置格式不同，能力分发靠手工复制。",
-      "value": ["一处安装多处可用", "新 agent 可渐进接入"],
-      "adoptionLevel": "tooling",
-      "triggers": ["换 agent 要重配", "技能目录不一样", "维护 agent 清单", "适配新工具"],
-      "signals": ["团队混用多个 agent", "技能要复制到多个目录"],
-      "variants": [
-        { "id": "global-dir", "name": "全局目录", "summary": "按 agent 维护全局技能目录与环境变量。" },
-        { "id": "project-dir", "name": "项目目录", "summary": "项目级目录随仓库入库，团队共享。" },
-        { "id": "hook", "name": "Hook 适配", "summary": "按 agent 的 hook 配置格式写入与备份。" }
-      ],
-      "related": ["skill-distribution", "scope"],
-      "adoption": {
-        "prerequisites": ["列出团队使用的 agent"],
-        "steps": [{ "title": "建清单", "detail": "把目录、探测方式与环境变量集中成表，安装与状态共用。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["同一份技能内容链接到多个 agent 目录"]
-    },
-    {
-      "id": "skill-distribution",
-      "name": "技能分发",
-      "aliases": ["skills 安装"],
-      "category": "distribution",
-      "summary": "分发的产物要可归属、可校验、可回滚，安装与升级不留残留。",
-      "problem": "技能散落在各目录，升级后真假难辨。",
-      "value": ["安装与卸载可逆", "版本与内容可校验"],
-      "adoptionLevel": "tooling",
-      "triggers": ["技能要装到多台机器", "团队技能不一致", "一键分发技能", "技能升级后失效"],
-      "signals": ["不知道装了哪些技能", "升级后出现旧名残留"],
-      "variants": [
-        { "id": "link-copy", "name": "软链与副本", "summary": "优先软链，失败降级副本。" },
-        { "id": "gate", "name": "内容闸门", "summary": "按技能矩阵只发入口壳或全文。" },
-        { "id": "source", "name": "来源登记", "summary": "外部来源可登记、刷新与注销。" },
-        { "id": "rename", "name": "改名迁移", "summary": "改名后按旧名登记迁移选择集与旧产物。" },
-        { "id": "independent-install", "name": "独立安装", "summary": "单个单元可独立安装与卸载；跨单元引用必须在缺失时降级，不假设全套存在。" }
-      ],
-      "related": ["agent-catalog-adapters", "scope"],
-      "adoption": {
-        "prerequisites": ["技能有统一入口文件"],
-        "steps": [{ "title": "建账本", "detail": "安装时登记来源、目标目录与产物形态，卸载只清理归属产物。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["卸载只清理本包登记的产物"]
-    },
-    {
-      "id": "scope",
-      "name": "作用域",
-      "aliases": ["按目录生效"],
-      "category": "distribution",
-      "summary": "按目录名单、条件策略与技能档案决定技能是否生效。",
-      "problem": "同一台机器上不同项目需要不同技能集合。",
-      "value": ["按项目隔离", "策略可解释"],
-      "adoptionLevel": "tooling",
-      "triggers": ["技能在所有项目生效", "只想公司项目启用", "按目录决定生效", "排除某些项目"],
-      "signals": ["公司项目与个人项目要不同技能", "某些目录不应加载技能"],
-      "variants": [
-        { "id": "lists", "name": "名单", "summary": "允许 / 拒绝的目录名单。" },
-        { "id": "policy", "name": "条件策略", "summary": "按路径、标记、git 远端或技能矩阵设定。" },
-        { "id": "guard", "name": "guard", "summary": "未生效时以非 0 退出码阻断。" }
-      ],
-      "related": ["skill-distribution", "config-layers"],
-      "adoption": {
-        "prerequisites": ["确定生效判定依据"],
-        "steps": [{ "title": "建策略", "detail": "先写目录名单，再按需加条件策略与技能档案。" }],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["状态命令展示当前目录的生效判定"]
-    },
-    {
-      "id": "config-layers",
-      "name": "配置分层",
-      "aliases": ["三层配置"],
-      "category": "platform",
-      "summary": "全局、项目、本地三层覆盖，来源可解释。",
-      "problem": "配置散落，用户不知道某个值从哪来。",
-      "value": ["覆盖关系明确", "团队与个人配置分离"],
-      "adoptionLevel": "tooling",
-      "triggers": ["配置该放哪一层", "个人偏好污染团队配置", "三层配置覆盖", "配置来源查不清"],
-      "signals": ["同一配置在不同项目不同", "不知道值来自哪一层"],
-      "variants": [
-        { "id": "priority", "name": "优先级", "summary": "本地覆盖项目，项目覆盖全局。" },
-        { "id": "explain", "name": "来源解释", "summary": "读取时展示值的定义位置。" }
-      ],
-      "related": ["output-contract", "scope"],
-      "adoption": {
-        "prerequisites": ["列出可配置项与默认值"],
-        "steps": [{ "title": "建三层", "detail": "定义全局、项目、本地三层文件与覆盖顺序，读写都走同一入口。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["来源解释显示某个值来自项目层"]
-    },
-    {
-      "id": "output-contract",
-      "name": "输出契约",
-      "aliases": ["JSON 信封", "退出码"],
-      "category": "platform",
-      "summary": "机器可读输出固定信封与退出码，stdout 与 stderr 分离。",
-      "problem": "脚本解析 CLI 输出时字段不稳定，错误与数据混在一起。",
-      "value": ["脚本可稳定消费", "错误可区分"],
-      "adoptionLevel": "tooling",
-      "triggers": ["脚本解析输出不稳定", "错误和数据混在一起", "改成 JSON 输出", "统一退出码"],
-      "signals": ["输出字段在不同版本变化", "错误信息混进 stdout"],
-      "variants": [
-        { "id": "envelope", "name": "JSON 信封", "summary": "固定 command / code / message / data 等键。" },
-        { "id": "exit-code", "name": "退出码真源", "summary": "只允许 0 / 1 等约定码，集中定义。" },
-        { "id": "channels", "name": "通道分离", "summary": "stdout 只放数据，stderr 放诊断。" }
-      ],
-      "related": ["config-layers", "three-way-consistency"],
-      "adoption": {
-        "prerequisites": ["列出机器可读命令"],
-        "steps": [{ "title": "定契约", "detail": "固定信封键与退出码，文档只在一处维护，测试锁定输出。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": false },
-      "examples": ["机器可读输出固定信封，退出码集中定义"]
-    },
-    {
-      "id": "fail-loud",
-      "name": "降级不静默",
-      "aliases": ["静默失败", "降级告警"],
-      "category": "platform",
-      "summary": "显式输入无法采纳时不静默：能继续就告警说明回落，不能继续就报错退出。",
-      "problem": "用户显式给出的值被悄悄忽略，实际用了默认值却无人知晓。",
-      "value": ["失败可观测", "回落有据可查"],
-      "adoptionLevel": "generic",
-      "triggers": ["参数不生效也不报错", "配置被静默忽略", "回落默认值没提示", "部分选项非法怎么处理"],
-      "signals": ["用户以为配置生效，实际用的是默认值", "非法值被悄悄剔除"],
-      "variants": [
-        { "id": "warn-fallback", "name": "告警回落", "summary": "能继续执行时告警并说明回落目标。" },
-        { "id": "hard-fail", "name": "报错退出", "summary": "无法继续时以非 0 退出，不假装成功。" },
-        { "id": "channel-split", "name": "通道分离", "summary": "诊断走 stderr，stdout 只留机器可读数据。" }
-      ],
-      "related": ["output-contract", "config-layers"],
-      "adoption": {
-        "prerequisites": ["列出全部显式输入与默认值"],
-        "steps": [{ "title": "逐项定口径", "detail": "为每个可降级点写明可继续 / 不可继续的判定、告警文案与退出码。" }],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["未知选项值回落默认值时在 stderr 告警"]
-    },
-    {
-      "id": "cross-platform",
-      "name": "多系统基线",
-      "aliases": ["跨平台"],
-      "category": "platform",
-      "summary": "平台差异只进适配层，两平台各有测试。",
-      "problem": "业务逻辑里散落平台分支，单平台验证就发布。",
-      "value": ["Windows 与 POSIX 行为一致", "差异集中可测"],
-      "adoptionLevel": "tooling",
-      "triggers": ["只在 Windows 验证过", "路径分隔符出错", "两个平台都要测", "平台差异散落"],
-      "signals": ["只有本机平台验证", "路径与命令分支散落各处"],
-      "variants": [
-        { "id": "adapter", "name": "适配层", "summary": "路径、命令与 shell 差异集中到适配模块。" },
-        { "id": "ci-matrix", "name": "CI 矩阵", "summary": "关键平台各有回归入口。" },
-        { "id": "path-identity", "name": "路径同一性", "summary": "同一磁盘资源两侧先取真实形态再比；测试用目录链接与短名别名覆盖，本地即可复现跨 runner 差异。" },
-        { "id": "tty-noise", "name": "终端噪声", "summary": "交互测试处理不同终端的噪声差异。" }
-      ],
-      "related": ["test-tiers", "quality-gate"],
-      "adoption": {
-        "prerequisites": ["列出支持的平台"],
-        "steps": [{ "title": "抽适配层", "detail": "把平台分支收进适配模块，业务逻辑不出现平台判断；同一磁盘资源两侧先取真实形态，测试期望同归一，并用目录链接别名在本地复现短名 / 软链差异。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["两个平台各有路径与命令单测"]
-    },
-    {
-      "id": "encoding-eol",
-      "name": "文本编码与行尾",
-      "aliases": ["编码", "BOM", "CRLF"],
-      "category": "platform",
-      "summary": "写文本前先确定读取方的解码与字节形态，避免 BOM 与行尾错配。",
-      "problem": "非 ASCII 文本在管道或子进程里丢失或乱码。",
-      "value": ["跨边界文本不失真", "行尾稳定"],
-      "adoptionLevel": "generic",
-      "triggers": ["中文乱码", "文件带 BOM", "行尾不一致", "脚本编码问题"],
-      "signals": ["输出到文件后中文乱码", "Windows 上出现 CRLF 混入"],
-      "variants": [
-        { "id": "consumer-decode", "name": "读取方解码", "summary": "按读取方默认解码决定写入编码。" },
-        { "id": "bom", "name": "BOM", "summary": "明确是否需要 BOM，避免首行解析失败。" },
-        { "id": "eol", "name": "行尾", "summary": "按目标仓库统一 LF 或 CRLF。" }
-      ],
-      "related": ["atomic-idempotent", "cross-platform"],
-      "adoption": {
-        "prerequisites": ["识别文本经过的通道"],
-        "steps": [{ "title": "定字节形态", "detail": "写脚本与生成器前，先确认读取方解码、BOM 与行尾要求。" }],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["PowerShell 重定向写 UTF-16 导致下游乱码，改用 UTF-8"]
-    },
-    {
-      "id": "license-attribution",
-      "name": "许可与署名",
-      "aliases": ["第三方声明", "NOTICE"],
-      "category": "distribution",
-      "summary": "记录依赖与改编内容的许可证、版权行与分发范围。",
-      "problem": "搬了第三方内容却没有署名或许可文本。",
-      "value": ["合规可追溯", "用户知道来源"],
-      "adoptionLevel": "generic",
-      "triggers": ["抄来的代码没署名", "许可证不兼容", "补来源注释", "整理第三方许可"],
-      "signals": ["复制第三方代码或数据表", "包内缺少 NOTICE"],
-      "variants": [
-        { "id": "notices", "name": "第三方声明", "summary": "集中记录上游、版权、许可与改编范围。" },
-        { "id": "headers", "name": "来源注释", "summary": "在改编代码旁标注仓库、许可与版权行。" },
-        { "id": "files-whitelist", "name": "包白名单", "summary": "声明文件必须随包分发。" }
-      ],
-      "related": ["single-source", "docs-quality"],
-      "adoption": {
-        "prerequisites": ["盘点第三方来源"],
-        "steps": [{ "title": "补声明", "detail": "新增第三方声明文件并加入发布白名单，代码旁补来源注释。" }],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "medium", "reversible": false },
-      "examples": ["THIRD-PARTY-NOTICES.md 记录上游 MIT 与改编范围"]
-    },
-    {
-      "id": "project-root",
-      "name": "项目根解析",
-      "aliases": ["workspace root", "项目边界"],
-      "category": "engineering",
-      "summary": "多目录并行开发时，用一条可解释的判定链确定「这是哪个项目」，产物、状态与体检都从该根派生。",
-      "problem": "各命令各自按当前目录或自己的猜测定位项目，产物与忽略规则落在不同目录，状态被拆成多套。",
-      "value": ["多目录与 monorepo 下结论一致", "落点可解释、可覆盖、可排查"],
-      "adoptionLevel": "tooling",
-      "triggers": ["产物落到子目录", "不知道命令在哪个项目执行", "多仓自动选仓", "项目根判断错了"],
-      "signals": ["同一工程在不同子目录执行得到不同产物位置", "运行时产物未被忽略规则覆盖"],
-      "variants": [
-        { "id": "marker-upward", "name": "标志向上查找", "summary": "以仓库或工具标志为边界，向最近祖先定位项目根。" },
-        { "id": "workspace-multi-repo", "name": "多仓工作区", "summary": "父目录无仓库时按唯一信号（唯一项目 / 唯一有未提交改动 / 唯一已初始化）自动选仓，歧义再交互选择。" },
-        { "id": "container-vs-project", "name": "容器与项目", "summary": "任意层级都可能是纯文件夹或仓库：容器只作分层与发现，项目才承载产物；发现到仓库即停止。" },
-        { "id": "declared-container", "name": "显式容器声明", "summary": "根目录本身是仓库时，用显式声明把该目录降为容器，子目录继续作为项目发现。" }
-      ],
-      "related": ["single-source", "config-layers"],
-      "adoption": {
-        "prerequisites": ["明确项目边界标志（仓库 / 配置文件 / 产物目录）"],
-        "steps": [
-          { "title": "统一解析", "detail": "把落点、状态与体检全部改为从解析结果派生，并在状态输出中打印判定依据。" },
-          { "title": "递归发现与推断", "detail": "向下递归找出全部项目（跳过隐藏目录与依赖目录），只在唯一信号成立时自动选中，否则交人工选择。" }
-        ],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "medium", "reversible": true },
-      "examples": ["在 monorepo 子目录执行命令，产物仍落在仓库根并被同一份忽略规则覆盖", "多层容器里只有叶子是仓库，命令自动选中唯一有改动的项目并打印依据"]
-    },
-    {
-      "id": "external-deliverable",
-      "name": "外部交付物任务",
-      "aliases": ["低代码任务", "平台内变更", "无仓库交付"],
+      "id": "task-lifecycle",
+      "name": "任务生命周期",
+      "aliases": ["任务流", "建档归档"],
       "category": "collaboration",
-      "summary": "任务成立取决于「有决策 + 有交付」，不取决于仓库；交付物不在仓库里时（平台、设计稿、后台配置等，示例非穷举），记录平台、对象标识、变更摘要与回滚方式。",
-      "problem": "改动只发生在平台里，没有仓库文件，任务记录与协作流程被跳过。",
-      "value": ["平台类工作同样可追踪", "回滚有据可依"],
+      "summary": "方案确认后建档，按状态机推进，完成后归档并沉淀规范；归档记录不可变，验收晚于归档。",
+      "problem": "决策只留在对话里，会话结束就丢失。",
+      "value": ["任务可追踪", "决策与交付留在仓库"],
       "adoptionLevel": "generic",
-      "triggers": ["低代码应用", "配置表单", "后台配置", "平台对象变更", "后台配置变更", "设计稿交付", "低代码发布"],
-      "signals": ["改动只在平台里发生", "干活前先确认口径而不是先改代码"],
+      "triggers": ["方案定完就散", "谁在做做到哪", "把方案落成任务", "任务归档"],
+      "signals": ["多人多会话协作", "方案确认后没有落盘"],
       "variants": [
-        { "id": "platform-object", "name": "平台对象", "summary": "按平台、应用与对象标识登记变更，附发布与回滚方式。" },
-        { "id": "snapshot-export", "name": "导出快照", "summary": "平台能导出 DSL / JSON 时存快照，用于 diff 与回滚。" },
-        { "id": "change-checklist", "name": "变更清单", "summary": "不能导出时记录变更项、链接或截图与回滚步骤。" }
+        { "id": "state-machine", "name": "状态机", "summary": "待办 / 进行中 / 阻塞 / 搁置 / 已完成 / 已放弃。" },
+        { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
+        { "id": "plan-table", "name": "计划表", "summary": "多任务先出顺序表，再逐任务建档。" }
       ],
-      "related": ["task-lifecycle", "single-source", "migration-backup"],
+      "related": ["conventions-carrier", "plan-first-authorization"],
       "adoption": {
-        "prerequisites": ["确认交付物所在平台与对象标识"],
-        "steps": [
-          { "title": "定交付物", "detail": "把任务锚定到平台、应用与具体对象，写明本次要改什么。" },
-          { "title": "留轨迹", "detail": "能导出快照就存快照，不能导出就记变更清单、链接与回滚步骤。" },
-          { "title": "归档发布", "detail": "任务按既有生命周期归档；平台发布单独记录渠道、时刻与回滚方式。" }
-        ],
+        "prerequisites": ["团队接受任务文件入库"],
+        "steps": [{ "title": "初始化任务区", "detail": "建任务目录骨架与规范载体，约定建档、校验、归档方式；归档后跑门禁。" }],
         "files": []
       },
-      "cost": { "effort": "low", "risk": "medium", "reversible": true },
-      "examples": ["低代码应用改审批流：工作项记录应用、流程名、变更点与回滚步骤"]
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["方案确认后建档，完成后归档并沉淀规范"]
     },
     {
       "id": "history-compaction",
@@ -833,6 +698,92 @@
       },
       "cost": { "effort": "medium", "risk": "high", "reversible": true },
       "examples": ["轻量整理：把「先统一、后重设计」的两条文档提交并成一条，其余不动", "跨组整理：同一功能被其它提交隔开的几条合并为一条，归档按终态落点合并", "验证性整理：跑完门禁按备份恢复原历史，重写结果只留 reflog"]
+    },
+    {
+      "id": "external-deliverable",
+      "name": "外部交付物任务",
+      "aliases": ["低代码任务", "平台内变更", "无仓库交付"],
+      "category": "collaboration",
+      "summary": "任务成立取决于「有决策 + 有交付」，不取决于仓库；交付物不在仓库里时（平台、设计稿、后台配置等，示例非穷举），记录平台、对象标识、变更摘要与回滚方式。",
+      "problem": "改动只发生在平台里，没有仓库文件，任务记录与协作流程被跳过。",
+      "value": ["平台类工作同样可追踪", "回滚有据可依"],
+      "adoptionLevel": "generic",
+      "triggers": ["低代码应用", "配置表单", "后台配置", "平台对象变更", "后台配置变更", "设计稿交付", "低代码发布"],
+      "signals": ["改动只在平台里发生", "干活前先确认口径而不是先改代码"],
+      "variants": [
+        { "id": "platform-object", "name": "平台对象", "summary": "按平台、应用与对象标识登记变更，附发布与回滚方式。" },
+        { "id": "snapshot-export", "name": "导出快照", "summary": "平台能导出 DSL / JSON 时存快照，用于 diff 与回滚。" },
+        { "id": "change-checklist", "name": "变更清单", "summary": "不能导出时记录变更项、链接或截图与回滚步骤。" }
+      ],
+      "related": ["task-lifecycle", "single-source", "migration-backup"],
+      "adoption": {
+        "prerequisites": ["确认交付物所在平台与对象标识"],
+        "steps": [
+          { "title": "定交付物", "detail": "把任务锚定到平台、应用与具体对象，写明本次要改什么。" },
+          { "title": "留轨迹", "detail": "能导出快照就存快照，不能导出就记变更清单、链接与回滚步骤。" },
+          { "title": "归档发布", "detail": "任务按既有生命周期归档；平台发布单独记录渠道、时刻与回滚方式。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "medium", "reversible": true },
+      "examples": ["低代码应用改审批流：工作项记录应用、流程名、变更点与回滚步骤"]
+    },
+    {
+      "id": "distribution-first",
+      "name": "分发优先",
+      "aliases": ["通用上移", "能力落点", "只留项目特有"],
+      "category": "distribution",
+      "summary": "通用能力与经验默认随包分发，项目里只留特有参数与实例；上移前先过三问。",
+      "problem": "通用做法只写在某个项目里，换一个项目就要重讲一遍，经验无法复用。",
+      "value": ["同一经验一次沉淀、处处可用", "项目侧只维护自己的差异"],
+      "adoptionLevel": "generic",
+      "triggers": ["这套做法别的项目也能用", "经验只写在项目里", "要不要抽成通用能力", "能力放哪一层"],
+      "signals": ["多个项目重复写同一段流程说明", "项目文档里混着通用纪律与本地参数"],
+      "variants": [
+        { "id": "three-questions", "name": "三问判定", "summary": "换一个项目还成立吗、是否已有规则或技能承载、它是判据还是实例参数，三问都指向通用才上移。" },
+        { "id": "place-by-kind", "name": "按性质落点", "summary": "稳定纪律进规则，流程细节进技能，可迁移做法进概念，骨架进模板。" },
+        { "id": "instance-stays", "name": "实例留项", "summary": "命令名、路径与阈值等实例参数留在项目侧，通用层只写角色与判据。" }
+      ],
+      "related": ["single-source", "skill-distribution", "self-hosting"],
+      "adoption": {
+        "prerequisites": ["能指出这段经验在其它项目是否成立", "知道现有规则、技能与概念各承载什么"],
+        "steps": [
+          { "title": "过三问", "detail": "换项目是否成立、是否已有承载、是判据还是参数；任一为否就留在项目侧。" },
+          { "title": "选落点", "detail": "稳定纪律进规则，流程细节进技能，可迁移做法进概念，骨架进模板。" },
+          { "title": "抽参数", "detail": "把命令名、路径与阈值替换为角色词，项目侧只保留实例值。" },
+          { "title": "留指针", "detail": "项目侧改为薄引用指向通用层，不复制正文，避免两处漂移。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["把重复出现的验收纪律抽成通用规则，项目侧只留本仓命令"]
+    },
+    {
+      "id": "skill-distribution",
+      "name": "技能分发",
+      "aliases": ["skills 安装"],
+      "category": "distribution",
+      "summary": "分发的产物要可归属、可校验、可回滚，安装与升级不留残留。",
+      "problem": "技能散落在各目录，升级后真假难辨。",
+      "value": ["安装与卸载可逆", "版本与内容可校验"],
+      "adoptionLevel": "tooling",
+      "triggers": ["技能要装到多台机器", "团队技能不一致", "一键分发技能", "技能升级后失效"],
+      "signals": ["不知道装了哪些技能", "升级后出现旧名残留"],
+      "variants": [
+        { "id": "link-copy", "name": "软链与副本", "summary": "优先软链，失败降级副本。" },
+        { "id": "gate", "name": "内容闸门", "summary": "按技能矩阵只发入口壳或全文。" },
+        { "id": "source", "name": "来源登记", "summary": "外部来源可登记、刷新与注销。" },
+        { "id": "rename", "name": "改名迁移", "summary": "改名后按旧名登记迁移选择集与旧产物。" },
+        { "id": "independent-install", "name": "独立安装", "summary": "单个单元可独立安装与卸载；跨单元引用必须在缺失时降级，不假设全套存在。" }
+      ],
+      "related": ["agent-catalog-adapters", "scope"],
+      "adoption": {
+        "prerequisites": ["技能有统一入口文件"],
+        "steps": [{ "title": "建账本", "detail": "安装时登记来源、目标目录与产物形态，卸载只清理归属产物。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["卸载只清理本包登记的产物"]
     },
     {
       "id": "practicality-first",
@@ -895,6 +846,81 @@
       "examples": ["操作手册以「你说什么 → 会发生什么」为主键", "规则正文单独成块并注明「给执行者，无需通读」"]
     },
     {
+      "id": "license-attribution",
+      "name": "许可与署名",
+      "aliases": ["第三方声明", "NOTICE"],
+      "category": "distribution",
+      "summary": "记录依赖与改编内容的许可证、版权行与分发范围。",
+      "problem": "搬了第三方内容却没有署名或许可文本。",
+      "value": ["合规可追溯", "用户知道来源"],
+      "adoptionLevel": "generic",
+      "triggers": ["抄来的代码没署名", "许可证不兼容", "补来源注释", "整理第三方许可"],
+      "signals": ["复制第三方代码或数据表", "包内缺少 NOTICE"],
+      "variants": [
+        { "id": "notices", "name": "第三方声明", "summary": "集中记录上游、版权、许可与改编范围。" },
+        { "id": "headers", "name": "来源注释", "summary": "在改编代码旁标注仓库、许可与版权行。" },
+        { "id": "files-whitelist", "name": "包白名单", "summary": "声明文件必须随包分发。" }
+      ],
+      "related": ["single-source", "docs-quality"],
+      "adoption": {
+        "prerequisites": ["盘点第三方来源"],
+        "steps": [{ "title": "补声明", "detail": "新增第三方声明文件并加入发布白名单，代码旁补来源注释。" }],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "medium", "reversible": false },
+      "examples": ["THIRD-PARTY-NOTICES.md 记录上游 MIT 与改编范围"]
+    },
+    {
+      "id": "scope",
+      "name": "作用域",
+      "aliases": ["按目录生效"],
+      "category": "distribution",
+      "summary": "按目录名单、条件策略与技能档案决定技能是否生效。",
+      "problem": "同一台机器上不同项目需要不同技能集合。",
+      "value": ["按项目隔离", "策略可解释"],
+      "adoptionLevel": "tooling",
+      "triggers": ["技能在所有项目生效", "只想公司项目启用", "按目录决定生效", "排除某些项目"],
+      "signals": ["公司项目与个人项目要不同技能", "某些目录不应加载技能"],
+      "variants": [
+        { "id": "lists", "name": "名单", "summary": "允许 / 拒绝的目录名单。" },
+        { "id": "policy", "name": "条件策略", "summary": "按路径、标记、git 远端或技能矩阵设定。" },
+        { "id": "guard", "name": "guard", "summary": "未生效时以非 0 退出码阻断。" }
+      ],
+      "related": ["skill-distribution", "config-layers"],
+      "adoption": {
+        "prerequisites": ["确定生效判定依据"],
+        "steps": [{ "title": "建策略", "detail": "先写目录名单，再按需加条件策略与技能档案。" }],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["状态命令展示当前目录的生效判定"]
+    },
+    {
+      "id": "agent-catalog-adapters",
+      "name": "agent 清单与适配器",
+      "aliases": ["多 agent 适配"],
+      "category": "distribution",
+      "summary": "维护 agent 的全局与项目目录清单，并用适配器处理配置差异。",
+      "problem": "每个 agent 目录与配置格式不同，能力分发靠手工复制。",
+      "value": ["一处安装多处可用", "新 agent 可渐进接入"],
+      "adoptionLevel": "tooling",
+      "triggers": ["换 agent 要重配", "技能目录不一样", "维护 agent 清单", "适配新工具"],
+      "signals": ["团队混用多个 agent", "技能要复制到多个目录"],
+      "variants": [
+        { "id": "global-dir", "name": "全局目录", "summary": "按 agent 维护全局技能目录与环境变量。" },
+        { "id": "project-dir", "name": "项目目录", "summary": "项目级目录随仓库入库，团队共享。" },
+        { "id": "hook", "name": "Hook 适配", "summary": "按 agent 的 hook 配置格式写入与备份。" }
+      ],
+      "related": ["skill-distribution", "scope"],
+      "adoption": {
+        "prerequisites": ["列出团队使用的 agent"],
+        "steps": [{ "title": "建清单", "detail": "把目录、探测方式与环境变量集中成表，安装与状态共用。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["同一份技能内容链接到多个 agent 目录"]
+    },
+    {
       "id": "version-matrix-testing",
       "name": "多版本环境测试",
       "aliases": ["版本矩阵", "最低版本验证", "多环境回归"],
@@ -928,122 +954,129 @@
       "examples": ["六个主版本实测后把环境要求从模糊的主版本改为具体补丁号"]
     },
     {
-      "id": "first-paint-stability",
-      "name": "首帧稳定",
-      "aliases": ["首屏闪变", "样式跳变", "首帧一致"],
-      "category": "engineering",
-      "summary": "能预先算出的结构与状态在首次绘制前就位，客户端只兜底动态内容。",
-      "problem": "先输出通用结构，挂载后再改写样式或状态，用户看到一次可见跳变。",
-      "value": ["首帧即最终形态", "无布局跳动"],
-      "adoptionLevel": "generic",
-      "triggers": ["刷新时样式闪一下", "先桌面后移动", "挂载后才生效", "首屏跳动"],
-      "signals": ["首屏呈现依赖客户端脚本", "状态类在挂载后添加"],
+      "id": "cross-platform",
+      "name": "多系统基线",
+      "aliases": ["跨平台"],
+      "category": "platform",
+      "summary": "平台差异只进适配层，两平台各有测试。",
+      "problem": "业务逻辑里散落平台分支，单平台验证就发布。",
+      "value": ["Windows 与 POSIX 行为一致", "差异集中可测"],
+      "adoptionLevel": "tooling",
+      "triggers": ["只在 Windows 验证过", "路径分隔符出错", "两个平台都要测", "平台差异散落"],
+      "signals": ["只有本机平台验证", "路径与命令分支散落各处"],
       "variants": [
-        { "id": "build-time", "name": "构建期定终态", "summary": "按内容特征在构建阶段生成最终结构与属性，运行时只处理动态插入部分。" },
-        { "id": "early-init", "name": "首帧前初始化", "summary": "用户偏好等客户端状态用阻断式内联脚本在首次绘制前应用。" },
-        { "id": "reserve-space", "name": "占位不跳动", "summary": "可能后出现的提示与控件预留位置，或随静态产物常显。" }
+        { "id": "adapter", "name": "适配层", "summary": "路径、命令与 shell 差异集中到适配模块。" },
+        { "id": "ci-matrix", "name": "CI 矩阵", "summary": "关键平台各有回归入口。" },
+        { "id": "path-identity", "name": "路径同一性", "summary": "同一磁盘资源两侧先取真实形态再比；测试用目录链接与短名别名覆盖，本地即可复现跨 runner 差异。" },
+        { "id": "tty-noise", "name": "终端噪声", "summary": "交互测试处理不同终端的噪声差异。" }
       ],
-      "related": ["output-contract", "cross-platform"],
+      "related": ["test-tiers", "quality-gate"],
       "adoption": {
-        "prerequisites": ["能区分静态内容与运行时插入内容"],
-        "steps": [
-          { "title": "静态化", "detail": "能预先算出的结构、类名与字段标签在构建期写入；运行时只补动态插入的部分。" },
-          { "title": "前置状态", "detail": "用户偏好等客户端状态用阻断式内联脚本提前应用，不依赖组件挂载。" },
-          { "title": "验收首帧", "detail": "用慢速网络与刷新验证首帧即终态，并保留无脚本时的可读回退。" }
-        ],
+        "prerequisites": ["列出支持的平台"],
+        "steps": [{ "title": "抽适配层", "detail": "把平台分支收进适配模块，业务逻辑不出现平台判断；同一磁盘资源两侧先取真实形态，测试期望同归一，并用目录链接别名在本地复现短名 / 软链差异。" }],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["响应式表格在构建期输出移动端结构；宽度偏好在首次绘制前加类"]
+      "examples": ["两个平台各有路径与命令单测"]
     },
     {
-      "id": "derived-sync",
-      "name": "派生点同步",
-      "aliases": ["派生产物", "生成物同步", "改一处同步多处"],
-      "category": "delivery",
-      "summary": "改了源头就按清单一次补齐派生产物，把发现时机从门禁提前到动手前。",
-      "problem": "源头与派生位置分散维护，改完只记得改一处，其余位置要等门禁报错才逐个发现。",
-      "value": ["一次补齐，减少重复跑检查", "派生面可见，不再靠记忆"],
+      "id": "fail-loud",
+      "name": "降级不静默",
+      "aliases": ["静默失败", "降级告警"],
+      "category": "platform",
+      "summary": "显式输入无法采纳时不静默：能继续就告警说明回落，不能继续就报错退出。",
+      "problem": "用户显式给出的值被悄悄忽略，实际用了默认值却无人知晓。",
+      "value": ["失败可观测", "回落有据可查"],
       "adoptionLevel": "generic",
-      "triggers": ["改一处漏了别处", "门禁反复报缺文件", "派生产物怎么同步", "生成物与源头不一致"],
-      "signals": ["改完要连跑几次检查才通过", "同一次改动分几批补文件", "手改生成物后又忘了同步"],
+      "triggers": ["参数不生效也不报错", "配置被静默忽略", "回落默认值没提示", "部分选项非法怎么处理"],
+      "signals": ["用户以为配置生效，实际用的是默认值", "非法值被悄悄剔除"],
       "variants": [
-        { "id": "generated-first", "name": "生成优先", "summary": "能由源头算出的产物一律交给生成器，检查只验漂移。" },
-        { "id": "checklist-first", "name": "清单前置", "summary": "无法自动生成的派生位置列成映射清单，动手前先对照。" },
-        { "id": "gate-fallback", "name": "门禁兜底", "summary": "可机械校验的派生点放进门禁，作为最后一道而不是第一道发现机制。" }
+        { "id": "warn-fallback", "name": "告警回落", "summary": "能继续执行时告警并说明回落目标。" },
+        { "id": "hard-fail", "name": "报错退出", "summary": "无法继续时以非 0 退出，不假装成功。" },
+        { "id": "channel-split", "name": "通道分离", "summary": "诊断走 stderr，stdout 只留机器可读数据。" }
       ],
-      "related": ["single-source", "quality-gate", "three-way-consistency"],
+      "related": ["output-contract", "config-layers"],
       "adoption": {
-        "prerequisites": ["能说清每处派生位置由谁生成或由谁校验"],
-        "steps": [
-          { "title": "列派生面", "detail": "从一个源头出发，列出所有必须同步的位置：生成物、清单、索引、示例与说明。" },
-          { "title": "能生成就生成", "detail": "可由源头算出的产物改由生成器写出，检查模式只负责发现漂移。" },
-          { "title": "不能生成就列清单", "detail": "其余位置写成「触发面 → 派生点」映射，附精确同步命令。" },
-          { "title": "前置自检", "detail": "动手前跑一次轻量自检，把缺口一次补齐，再进入完整检查。" }
-        ],
+        "prerequisites": ["列出全部显式输入与默认值"],
+        "steps": [{ "title": "逐项定口径", "detail": "为每个可降级点写明可继续 / 不可继续的判定、告警文案与退出码。" }],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["未知选项值回落默认值时在 stderr 告警"]
+    },
+    {
+      "id": "config-layers",
+      "name": "配置分层",
+      "aliases": ["三层配置"],
+      "category": "platform",
+      "summary": "全局、项目、本地三层覆盖，来源可解释。",
+      "problem": "配置散落，用户不知道某个值从哪来。",
+      "value": ["覆盖关系明确", "团队与个人配置分离"],
+      "adoptionLevel": "tooling",
+      "triggers": ["配置该放哪一层", "个人偏好污染团队配置", "三层配置覆盖", "配置来源查不清"],
+      "signals": ["同一配置在不同项目不同", "不知道值来自哪一层"],
+      "variants": [
+        { "id": "priority", "name": "优先级", "summary": "本地覆盖项目，项目覆盖全局。" },
+        { "id": "explain", "name": "来源解释", "summary": "读取时展示值的定义位置。" }
+      ],
+      "related": ["output-contract", "scope"],
+      "adoption": {
+        "prerequisites": ["列出可配置项与默认值"],
+        "steps": [{ "title": "建三层", "detail": "定义全局、项目、本地三层文件与覆盖顺序，读写都走同一入口。" }],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["改命令清单后，同步升级说明、帮助快照与总览表一次完成"]
+      "examples": ["来源解释显示某个值来自项目层"]
     },
     {
-      "id": "self-hosting",
-      "name": "自举",
-      "aliases": ["吃自己的狗粮", "源优先", "dogfooding"],
-      "category": "engineering",
-      "summary": "开发工具本身时优先用仓库内最新能力，不复用可能过期的已安装副本。",
-      "problem": "改完能力却用旧副本验证，行为与源码不一致，容易误判成缺陷或漏检。",
-      "value": ["验证对象就是最新源码", "升级后不出现两级版本打架"],
-      "adoptionLevel": "generic",
-      "triggers": ["改完工具还用旧版验证", "全局副本与仓库不一致", "自举开发", "源仓库怎么验证"],
-      "signals": ["本地改了源码却跑全局命令", "技能文案与仓库里读到的不一致"],
+      "id": "output-contract",
+      "name": "输出契约",
+      "aliases": ["JSON 信封", "退出码"],
+      "category": "platform",
+      "summary": "机器可读输出固定信封与退出码，stdout 与 stderr 分离。",
+      "problem": "脚本解析 CLI 输出时字段不稳定，错误与数据混在一起。",
+      "value": ["脚本可稳定消费", "错误可区分"],
+      "adoptionLevel": "tooling",
+      "triggers": ["脚本解析输出不稳定", "错误和数据混在一起", "改成 JSON 输出", "统一退出码"],
+      "signals": ["输出字段在不同版本变化", "错误信息混进 stdout"],
       "variants": [
-        { "id": "source-first", "name": "源优先", "summary": "开发与验证一律从仓库产物或源文件执行，不依赖已安装副本。" },
-        { "id": "version-align", "name": "版本对齐", "summary": "分发副本的版本以仓库声明为准，不一致先重装再验证。" },
-        { "id": "copy-degrade", "name": "副本降级", "summary": "只能用副本时显式说明其版本落后，并在结论里注明依据。" }
+        { "id": "envelope", "name": "JSON 信封", "summary": "固定 command / code / message / data 等键。" },
+        { "id": "exit-code", "name": "退出码真源", "summary": "只允许 0 / 1 等约定码，集中定义。" },
+        { "id": "channels", "name": "通道分离", "summary": "stdout 只放数据，stderr 放诊断。" }
       ],
-      "related": ["skill-distribution", "single-source"],
+      "related": ["config-layers", "three-way-consistency"],
       "adoption": {
-        "prerequisites": ["能区分仓库源与安装副本", "仓库有可直接执行的入口"],
-        "steps": [
-          { "title": "先跑源", "detail": "开发与验证优先使用仓库内的最新入口或产物，改完先重建再执行。" },
-          { "title": "再对副本", "detail": "需要验证分发效果时才安装副本，并比对版本与内容是否与源一致。" },
-          { "title": "写明依据", "detail": "结论注明用的是源还是副本；副本落后时说明差异，不把旧行为当现状。" }
-        ],
+        "prerequisites": ["列出机器可读命令"],
+        "steps": [{ "title": "定契约", "detail": "固定信封键与退出码，文档只在一处维护，测试锁定输出。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": false },
+      "examples": ["机器可读输出固定信封，退出码集中定义"]
+    },
+    {
+      "id": "encoding-eol",
+      "name": "文本编码与行尾",
+      "aliases": ["编码", "BOM", "CRLF"],
+      "category": "platform",
+      "summary": "写文本前先确定读取方的解码与字节形态，避免 BOM 与行尾错配。",
+      "problem": "非 ASCII 文本在管道或子进程里丢失或乱码。",
+      "value": ["跨边界文本不失真", "行尾稳定"],
+      "adoptionLevel": "generic",
+      "triggers": ["中文乱码", "文件带 BOM", "行尾不一致", "脚本编码问题"],
+      "signals": ["输出到文件后中文乱码", "Windows 上出现 CRLF 混入"],
+      "variants": [
+        { "id": "consumer-decode", "name": "读取方解码", "summary": "按读取方默认解码决定写入编码。" },
+        { "id": "bom", "name": "BOM", "summary": "明确是否需要 BOM，避免首行解析失败。" },
+        { "id": "eol", "name": "行尾", "summary": "按目标仓库统一 LF 或 CRLF。" }
+      ],
+      "related": ["atomic-idempotent", "cross-platform"],
+      "adoption": {
+        "prerequisites": ["识别文本经过的通道"],
+        "steps": [{ "title": "定字节形态", "detail": "写脚本与生成器前，先确认读取方解码、BOM 与行尾要求。" }],
         "files": []
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["改完技能直接读仓库内文件核对，而不是查已安装的旧副本"]
-    },
-    {
-      "id": "distribution-first",
-      "name": "分发优先",
-      "aliases": ["通用上移", "能力落点", "只留项目特有"],
-      "category": "distribution",
-      "summary": "通用能力与经验默认随包分发，项目里只留特有参数与实例；上移前先过三问。",
-      "problem": "通用做法只写在某个项目里，换一个项目就要重讲一遍，经验无法复用。",
-      "value": ["同一经验一次沉淀、处处可用", "项目侧只维护自己的差异"],
-      "adoptionLevel": "generic",
-      "triggers": ["这套做法别的项目也能用", "经验只写在项目里", "要不要抽成通用能力", "能力放哪一层"],
-      "signals": ["多个项目重复写同一段流程说明", "项目文档里混着通用纪律与本地参数"],
-      "variants": [
-        { "id": "three-questions", "name": "三问判定", "summary": "换一个项目还成立吗、是否已有规则或技能承载、它是判据还是实例参数，三问都指向通用才上移。" },
-        { "id": "place-by-kind", "name": "按性质落点", "summary": "稳定纪律进规则，流程细节进技能，可迁移做法进概念，骨架进模板。" },
-        { "id": "instance-stays", "name": "实例留项", "summary": "命令名、路径与阈值等实例参数留在项目侧，通用层只写角色与判据。" }
-      ],
-      "related": ["single-source", "skill-distribution", "self-hosting"],
-      "adoption": {
-        "prerequisites": ["能指出这段经验在其它项目是否成立", "知道现有规则、技能与概念各承载什么"],
-        "steps": [
-          { "title": "过三问", "detail": "换项目是否成立、是否已有承载、是判据还是参数；任一为否就留在项目侧。" },
-          { "title": "选落点", "detail": "稳定纪律进规则，流程细节进技能，可迁移做法进概念，骨架进模板。" },
-          { "title": "抽参数", "detail": "把命令名、路径与阈值替换为角色词，项目侧只保留实例值。" },
-          { "title": "留指针", "detail": "项目侧改为薄引用指向通用层，不复制正文，避免两处漂移。" }
-        ],
-        "files": []
-      },
-      "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["把重复出现的验收纪律抽成通用规则，项目侧只留本仓命令"]
+      "examples": ["PowerShell 重定向写 UTF-16 导致下游乱码，改用 UTF-8"]
     }
   ],
   "bundles": [

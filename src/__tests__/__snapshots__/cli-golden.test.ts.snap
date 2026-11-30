@@ -53,7 +53,7 @@ exports[`各域行为与错误路径 > --project 与 --workspace 互斥 1`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 38、命令组 17
+能力简报：规则模块 6、技能 10、概念 39、命令组 17
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -72,67 +72,68 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-plan-task 1.13.61
   fxri-release-changelog 1.4.16
   fxri-test-tty 0.1.6
-  fxri-writing-docs 0.2.33
-  fxri-writing-skill 1.0.12
+  fxri-writing-docs 0.2.34
+  fxri-writing-skill 1.0.13
 
-概念（38）：
+概念（39）：
+  ordering-by-surface｜按面定序
+  test-tiers｜测试分层
   single-source｜单一真源
+  coverage-tiers｜覆盖率分层
+  build-trigger｜构建触发面
+  first-paint-stability｜首帧稳定
+  project-root｜项目根解析
+  atomic-idempotent｜原子写与幂等
+  self-hosting｜自举
+  three-way-consistency｜多方一致
+  release-pipeline｜发版链路
+  derived-sync｜派生点同步
+  docs-quality｜文档质量门
   quality-gate｜质量门禁
   admission-first｜准入优先
-  three-way-consistency｜多方一致
-  coverage-tiers｜覆盖率分层
-  docs-quality｜文档质量门
-  build-trigger｜构建触发面
-  test-tiers｜测试分层
-  atomic-idempotent｜原子写与幂等
   safe-delete｜安全删除
+  path-boundary｜路径边界
   migration-backup｜迁移备份
   privacy-redaction｜隐私脱敏
-  path-boundary｜路径边界
-  task-lifecycle｜任务生命周期
-  conventions-carrier｜规范载体
   plan-first-authorization｜方案先行与授权
+  conventions-carrier｜规范载体
   minimal-entry｜极简入口
   structural-isolation｜结构性隔离
-  release-pipeline｜发版链路
-  agent-catalog-adapters｜agent 清单与适配器
-  skill-distribution｜技能分发
-  scope｜作用域
-  config-layers｜配置分层
-  output-contract｜输出契约
-  fail-loud｜降级不静默
-  cross-platform｜多系统基线
-  encoding-eol｜文本编码与行尾
-  license-attribution｜许可与署名
-  project-root｜项目根解析
-  external-deliverable｜外部交付物任务
+  task-lifecycle｜任务生命周期
   history-compaction｜提交历史压缩
+  external-deliverable｜外部交付物任务
+  distribution-first｜分发优先
+  skill-distribution｜技能分发
   practicality-first｜实用性优先排序
   addressee-first｜收件人优先
+  license-attribution｜许可与署名
+  scope｜作用域
+  agent-catalog-adapters｜agent 清单与适配器
   version-matrix-testing｜多版本环境测试
-  first-paint-stability｜首帧稳定
-  derived-sync｜派生点同步
-  self-hosting｜自举
-  distribution-first｜分发优先
+  cross-platform｜多系统基线
+  fail-loud｜降级不静默
+  config-layers｜配置分层
+  output-contract｜输出契约
+  encoding-eol｜文本编码与行尾
 
 命令组（17）：
   setup
+  task：add、archive、archive check、archive materialize、archive merge、check、export、import、init、list、normalize、stats、update
   status
-  workspace：open、context、init
-  upgrade
-  trash：list、restore、prune、stats
-  concept：list、show
+  workspace：context、init、open
   capability
-  config：list、get、set、unset、status
+  rule：check、compose、list、reset、sync
+  scope：allow、default、deny、guard、profile、remove、reset、status
+  skill：bump、install、lint、list、mount、reconcile、source、source notify、source refresh、source remove、status、uninstall
+  usage：config、config capture、config channel、config origins、config scope、config storage、config upload、config upload send、config upload setup、config upload status、data、data dedupe、data doctor、data export、data import、data purge、data rebuild、flush、ingest、log、record、setup、setup hooks、setup hooks install、setup hooks remove、setup hooks status、setup init、setup uninstall、show、show stats
+  convention：format、status、upgrade
+  release：audit、bump、changelog、changeset、changeset add、changeset init、changeset list、changeset pre、changeset status、changeset tag、mirror、publish、status
+  upgrade
+  trash：list、prune、restore、stats
+  concept：list、show
+  config：get、list、set、status、unset
   privacy：scan
-  task：init、list、add、update、check、archive、archive merge、archive materialize、archive check、normalize、stats、export、import
-  skill：install、list、status、uninstall、reconcile、mount、source、source notify、source refresh、source remove、lint、bump
-  rule：list、compose、reset、check、sync
-  convention：status、upgrade、format
-  release：status、bump、changelog、mirror、publish、audit、changeset、changeset add、changeset list、changeset status、changeset init、changeset pre、changeset tag
-  docs：check、theme、theme check、theme write、nav、nav check、nav init、nav format、titles、titles check
-  usage：show、show stats、data、data export、data import、data dedupe、data rebuild、data purge、data doctor、config、config channel、config origins、config scope、config capture、config storage、config upload、config upload setup、config upload status、config upload send、setup、setup init、setup uninstall、setup hooks、setup hooks install、setup hooks remove、setup hooks status、flush、ingest、record、log
-  scope：status、allow、deny、remove、default、reset、profile、guard
+  docs：check、nav、nav check、nav format、nav init、theme、theme check、theme write、titles、titles check
 按需深入：toolkit skill list / toolkit concept show <名称|id> / toolkit <命令> --help；本简报不落盘
 --- stderr ---
 "
@@ -245,8 +246,8 @@ exports[`各域行为与错误路径 > config list 1`] = `
 "退出码：0
 --- stdout ---
   task.dir：.tasks（项目层）
-  redact.enabled：未配置（默认 true）
   redact.disable：未配置（默认 []）
+  redact.enabled：未配置（默认 true）
   privacy.localPaths：未配置（默认 off）
   check.warnings：未配置（默认 true）
   updateCheck.enabled：未配置（默认 true）
@@ -261,38 +262,38 @@ exports[`各域行为与错误路径 > config list 1`] = `
   workspace.agent：未配置
   activation.mode：未配置（默认 all）
   docs.nav.dir：未配置（默认 docs）
-  docs.nav.maxItems：未配置（默认 5）
-  docs.nav.maxGroupUnits：未配置（默认 4）
   docs.nav.firstItem：未配置（默认 快速开始）
-  docs.nav.lastItem：未配置（默认 帮助）
   docs.nav.helpChildren：未配置（默认 常见问题、更新日志）
-  docs.nav.pageSizeExclude：未配置（默认 changelog.md、changelog/）
-  docs.nav.maxPageLines：未配置（默认 300）
   docs.nav.itemFormat：未配置（默认 compact）
+  docs.nav.lastItem：未配置（默认 帮助）
+  docs.nav.maxGroupUnits：未配置（默认 4）
+  docs.nav.maxItems：未配置（默认 5）
+  docs.nav.maxPageLines：未配置（默认 300）
+  docs.nav.pageSizeExclude：未配置（默认 changelog.md、changelog/）
   docs.dist.dir：未配置（默认 .vitepress/dist）
-  docs.dist.sitemap：未配置（默认 error）
   docs.dist.searchProvider：未配置（默认 local）
-  docs.titles.extraFiles：未配置（默认 []）
+  docs.dist.sitemap：未配置（默认 error）
   docs.titles.exclude：未配置（默认 []）
-  usage.enabled：未配置（默认 false）
+  docs.titles.extraFiles：未配置（默认 []）
+  usage.capture.outcome：未配置（默认 false）
+  usage.capture.skillArgs：未配置（默认 false）
+  usage.capture.triggerPrompt：未配置（默认 false）
   usage.channel：未配置（默认 hook）
+  usage.enabled：未配置（默认 false）
+  usage.skills.exclude：未配置（默认 []）
+  usage.skills.include：未配置（默认 []）
+  usage.skills.mode：未配置（默认 none）
   usage.sources.firstParty：未配置（默认 false）
   usage.sources.thirdParty：未配置（默认 false）
   usage.sources.unmanaged：未配置（默认 false）
-  usage.skills.mode：未配置（默认 none）
-  usage.skills.include：未配置（默认 []）
-  usage.skills.exclude：未配置（默认 []）
-  usage.capture.triggerPrompt：未配置（默认 false）
-  usage.capture.skillArgs：未配置（默认 false）
-  usage.capture.outcome：未配置（默认 false）
   usage.storage.dir：未配置（默认 ~/.toolkit/usage）
-  usage.storage.rotation：未配置（默认 monthly）
-  usage.storage.retentionDays：未配置（默认 180）
   usage.storage.maxFileBytes：未配置（默认 8388608）
-  usage.upload.enabled：未配置（默认 false）
-  usage.upload.protocol：未配置（默认 webhook）
-  usage.upload.endpoint：未配置
+  usage.storage.retentionDays：未配置（默认 180）
+  usage.storage.rotation：未配置（默认 monthly）
   usage.upload.batchSize：未配置（默认 100）
+  usage.upload.enabled：未配置（默认 false）
+  usage.upload.endpoint：未配置
+  usage.upload.protocol：未配置（默认 webhook）
 共 49 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
@@ -317,15 +318,15 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": "project"
       },
       {
-        "key": "redact.enabled",
-        "type": "boolean",
-        "summary": "启用内置脱敏",
-        "source": null
-      },
-      {
         "key": "redact.disable",
         "type": "stringList",
         "summary": "按名禁用内置脱敏规则（逗号分隔）",
+        "source": null
+      },
+      {
+        "key": "redact.enabled",
+        "type": "boolean",
+        "summary": "启用内置脱敏",
         "source": null
       },
       {
@@ -413,27 +414,9 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "docs.nav.maxItems",
-        "type": "number",
-        "summary": "导航条目数上限",
-        "source": null
-      },
-      {
-        "key": "docs.nav.maxGroupUnits",
-        "type": "number",
-        "summary": "导航分组名长度上限",
-        "source": null
-      },
-      {
         "key": "docs.nav.firstItem",
         "type": "string",
         "summary": "导航首项名",
-        "source": null
-      },
-      {
-        "key": "docs.nav.lastItem",
-        "type": "string",
-        "summary": "导航末项名",
         "source": null
       },
       {
@@ -443,9 +426,27 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "docs.nav.pageSizeExclude",
-        "type": "stringList",
-        "summary": "不计入单页行数的文件或目录前缀（逗号分隔）",
+        "key": "docs.nav.itemFormat",
+        "type": "enum",
+        "summary": "导航排版：紧凑或跟随项目格式化配置",
+        "source": null
+      },
+      {
+        "key": "docs.nav.lastItem",
+        "type": "string",
+        "summary": "导航末项名",
+        "source": null
+      },
+      {
+        "key": "docs.nav.maxGroupUnits",
+        "type": "number",
+        "summary": "导航分组名长度上限",
+        "source": null
+      },
+      {
+        "key": "docs.nav.maxItems",
+        "type": "number",
+        "summary": "导航条目数上限",
         "source": null
       },
       {
@@ -455,9 +456,9 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "docs.nav.itemFormat",
-        "type": "enum",
-        "summary": "导航排版：紧凑或跟随项目格式化配置",
+        "key": "docs.nav.pageSizeExclude",
+        "type": "stringList",
+        "summary": "不计入单页行数的文件或目录前缀（逗号分隔）",
         "source": null
       },
       {
@@ -467,21 +468,15 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "docs.dist.sitemap",
-        "type": "enum",
-        "summary": "sitemap 缺失时的处置",
-        "source": null
-      },
-      {
         "key": "docs.dist.searchProvider",
         "type": "enum",
         "summary": "搜索实现",
         "source": null
       },
       {
-        "key": "docs.titles.extraFiles",
-        "type": "stringList",
-        "summary": "额外扫描的文件（相对仓库根，逗号分隔）",
+        "key": "docs.dist.sitemap",
+        "type": "enum",
+        "summary": "sitemap 缺失时的处置",
         "source": null
       },
       {
@@ -491,15 +486,57 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "usage.enabled",
+        "key": "docs.titles.extraFiles",
+        "type": "stringList",
+        "summary": "额外扫描的文件（相对仓库根，逗号分隔）",
+        "source": null
+      },
+      {
+        "key": "usage.capture.outcome",
         "type": "boolean",
-        "summary": "技能使用情况总开关",
+        "summary": "采集执行结果",
+        "source": null
+      },
+      {
+        "key": "usage.capture.skillArgs",
+        "type": "boolean",
+        "summary": "采集技能参数",
+        "source": null
+      },
+      {
+        "key": "usage.capture.triggerPrompt",
+        "type": "boolean",
+        "summary": "采集触发词",
         "source": null
       },
       {
         "key": "usage.channel",
         "type": "enum",
         "summary": "采集通道",
+        "source": null
+      },
+      {
+        "key": "usage.enabled",
+        "type": "boolean",
+        "summary": "技能使用情况总开关",
+        "source": null
+      },
+      {
+        "key": "usage.skills.exclude",
+        "type": "stringList",
+        "summary": "技能统计黑名单（逗号分隔）",
+        "source": null
+      },
+      {
+        "key": "usage.skills.include",
+        "type": "stringList",
+        "summary": "技能统计白名单（逗号分隔）",
+        "source": null
+      },
+      {
+        "key": "usage.skills.mode",
+        "type": "enum",
+        "summary": "技能统计范围模式",
         "source": null
       },
       {
@@ -521,57 +558,9 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "usage.skills.mode",
-        "type": "enum",
-        "summary": "技能统计范围模式",
-        "source": null
-      },
-      {
-        "key": "usage.skills.include",
-        "type": "stringList",
-        "summary": "技能统计白名单（逗号分隔）",
-        "source": null
-      },
-      {
-        "key": "usage.skills.exclude",
-        "type": "stringList",
-        "summary": "技能统计黑名单（逗号分隔）",
-        "source": null
-      },
-      {
-        "key": "usage.capture.triggerPrompt",
-        "type": "boolean",
-        "summary": "采集触发词",
-        "source": null
-      },
-      {
-        "key": "usage.capture.skillArgs",
-        "type": "boolean",
-        "summary": "采集技能参数",
-        "source": null
-      },
-      {
-        "key": "usage.capture.outcome",
-        "type": "boolean",
-        "summary": "采集执行结果",
-        "source": null
-      },
-      {
         "key": "usage.storage.dir",
         "type": "string",
         "summary": "事件数据目录",
-        "source": null
-      },
-      {
-        "key": "usage.storage.rotation",
-        "type": "enum",
-        "summary": "事件文件轮转方式",
-        "source": null
-      },
-      {
-        "key": "usage.storage.retentionDays",
-        "type": "number",
-        "summary": "事件保留天数",
         "source": null
       },
       {
@@ -581,15 +570,27 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "usage.upload.enabled",
-        "type": "boolean",
-        "summary": "上传事件到远端",
+        "key": "usage.storage.retentionDays",
+        "type": "number",
+        "summary": "事件保留天数",
         "source": null
       },
       {
-        "key": "usage.upload.protocol",
+        "key": "usage.storage.rotation",
         "type": "enum",
-        "summary": "上传协议",
+        "summary": "事件文件轮转方式",
+        "source": null
+      },
+      {
+        "key": "usage.upload.batchSize",
+        "type": "number",
+        "summary": "单批上传条数",
+        "source": null
+      },
+      {
+        "key": "usage.upload.enabled",
+        "type": "boolean",
+        "summary": "上传事件到远端",
         "source": null
       },
       {
@@ -599,9 +600,9 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "usage.upload.batchSize",
-        "type": "number",
-        "summary": "单批上传条数",
+        "key": "usage.upload.protocol",
+        "type": "enum",
+        "summary": "上传协议",
         "source": null
       }
     ]
@@ -620,8 +621,8 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
 "退出码：0
 --- stdout ---
   task.dir：.tasks
-  redact.enabled：未写
   redact.disable：未写
+  redact.enabled：未写
   privacy.localPaths：未写
   check.warnings：未写
   updateCheck.enabled：未写
@@ -632,19 +633,19 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   projectSkill.targets：未写
   activation.mode：未写
   docs.nav.dir：未写
-  docs.nav.maxItems：未写
-  docs.nav.maxGroupUnits：未写
   docs.nav.firstItem：未写
-  docs.nav.lastItem：未写
   docs.nav.helpChildren：未写
-  docs.nav.pageSizeExclude：未写
-  docs.nav.maxPageLines：未写
   docs.nav.itemFormat：未写
+  docs.nav.lastItem：未写
+  docs.nav.maxGroupUnits：未写
+  docs.nav.maxItems：未写
+  docs.nav.maxPageLines：未写
+  docs.nav.pageSizeExclude：未写
   docs.dist.dir：未写
-  docs.dist.sitemap：未写
   docs.dist.searchProvider：未写
-  docs.titles.extraFiles：未写
+  docs.dist.sitemap：未写
   docs.titles.exclude：未写
+  docs.titles.extraFiles：未写
 共 26 个项目层可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
@@ -826,11 +827,11 @@ Options:
   -h, --help                   显示帮助
 
 Commands:
-  list [options]               列出可写配置键：生效值与来源层（--layer 只看该层可写键）
   get [options] <key>          读取单个配置键（--explain 展示类型、可写层与三层覆盖链）
+  list [options]               列出可写配置键：生效值与来源层（--layer 只看该层可写键）
   set [options] <key> <value>  写入单个配置键（默认落该键的默认层；非交互环境须加 --yes）
-  unset [options] <key>        删除单个配置键（默认删该键的默认层；非交互环境须加 --yes）
   status [options]             配置分层只读体检：三层命中、来源层与环境变量层（只读，退出码恒 0）
+  unset [options] <key>        删除单个配置键（默认删该键的默认层；非交互环境须加 --yes）
 
 --- stderr ---
 "
@@ -931,10 +932,10 @@ Options:
   -h, --help         显示帮助
 
 Commands:
-  upgrade [options]  把 v1 / v2 规范载体升级为 v3（幂等，先判后写；异常态不写文件）
   format [options]   归一表格与索引单元格形态（幂等，跳过代码块；语义列只报不改）
   status [options]   规范载体只读体检：形态 / 索引 / 入口层三块（只报不改，体检不阻断、退出码恒 0；仅 --format
                      传非法值时按参数错误报错退出）
+  upgrade [options]  把 v1 / v2 规范载体升级为 v3（幂等，先判后写；异常态不写文件）
 
 --- stderr ---
 "
@@ -1323,9 +1324,9 @@ Options:
   -h, --help         显示帮助
 
 Commands:
-  list [options]     列出规则模块、预设与当前缓存选择
-  compose [options]  组合规则模块并输出（TTY 无参时交互选择；非 TTY 按缓存 > 推荐组合 recommended）
   check [options]    校验规则模块与规则页的更新锚点是否同源（只报不改）
+  compose [options]  组合规则模块并输出（TTY 无参时交互选择；非 TTY 按缓存 > 推荐组合 recommended）
+  list [options]     列出规则模块、预设与当前缓存选择
   reset [options]    清除规则组合缓存
   sync [options]     把提交信息规则同步到项目内 .trae/rules/git-commit-message.md（显式运行，不自动刷新）
 
@@ -1655,7 +1656,7 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.15、fxri-plan-task@1.13.61、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.33、fxri-writing-skill@1.0.12
+技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.15、fxri-plan-task@1.13.61、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.34、fxri-writing-skill@1.0.13
 内容闸门：未开启（全文安装）
 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
@@ -1707,18 +1708,18 @@ Options:
   -h, --help                    显示帮助
 
 Commands:
+  bump [options] [name] [type]  递增技能版本（两处版本声明同源改写；--all 批量、--set 直接设定、--dir
+                                支持外部目录）
   install [options]             安装技能（默认按现场判定作用域：仓库内写项目面副本 + 薄壳，否则写全局目录；包内
                                 skills/ 与 --source 外部来源统一处理）
+  lint [options] [dirs...]      校验技能规范（命名族 / 元数据 / frontmatter / 版本双写 / 篇幅 /
+                                references / 敏感信息 / 版本递增）
+  list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
+  reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
+  source [options] [command]    查看 / 刷新 / 注销外部技能来源，并管理来源提示频率
   status [options]              查看技能现场状态与真源版本（默认按现场判定作用域；含分发形态、待收敛、悬空 / 漂移 / 缺失
                                 / 同名冲突）
   uninstall [options]           卸载由本包安装的技能产物（默认按现场判定作用域；只清理归属账记载的条目，不碰用户自装技能）
-  lint [options] [dirs...]      校验技能规范（命名族 / 元数据 / frontmatter / 版本双写 / 篇幅 /
-                                references / 敏感信息 / 版本递增）
-  bump [options] [name] [type]  递增技能版本（两处版本声明同源改写；--all 批量、--set 直接设定、--dir
-                                支持外部目录）
-  source [options] [command]    查看 / 刷新 / 注销外部技能来源，并管理来源提示频率
-  reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
-  list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
 
 --- stderr ---
 "
@@ -1736,7 +1737,7 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.15、fxri-plan-task@1.13.61、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.33、fxri-writing-skill@1.0.12
+项目面 · 技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.15、fxri-plan-task@1.13.61、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.34、fxri-writing-skill@1.0.13
 项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理
 项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）
 项目面 · 启用后默认安装 core 技能（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
@@ -2248,9 +2249,9 @@ Options:
   -h, --help                 显示帮助
 
 Commands:
+  hooks [options] [command]  管理 Agent Hook（安装 / 状态 / 卸载）
   init [options]             初始化技能使用情况：选择 Agent、来源、字段与存储（执行即启用，默认统计一方与第三方技能）
   uninstall [options]        停用技能使用情况并卸载 Hook（默认保留本地事件）
-  hooks [options] [command]  管理 Agent Hook（安装 / 状态 / 卸载）
 
 --- stderr ---
 "
@@ -2395,13 +2396,13 @@ Options:
   -h, --help                     显示帮助
 
 Commands:
-  status [options]               待发布变更集概览（只读，不消费）
+  audit [options]                审计待发布变更集，列出需要合并的候选（只提示不改写）
   bump [options]                 消费变更集并生成新版本块，归一一遍历史块后同步文档镜像
   changelog [options]            按语言与类型归类重排 CHANGELOG 条目
+  changeset [options] [command]  变更集：add / list / status（底层 changesets）
   mirror [options]               生成或校验文档站 CHANGELOG 镜像页
   publish [options] [args...]    发布已升版产物（透传给 changesets publish）
-  audit [options]                审计待发布变更集，列出需要合并的候选（只提示不改写）
-  changeset [options] [command]  变更集：add / list / status（底层 changesets）
+  status [options]               待发布变更集概览（只读，不消费）
 
 --- stderr ---
 "
@@ -2418,11 +2419,11 @@ Options:
   -h, --help                   显示帮助
 
 Commands:
-  list [options]               列出可写配置键：生效值与来源层（--layer 只看该层可写键）
   get [options] <key>          读取单个配置键（--explain 展示类型、可写层与三层覆盖链）
+  list [options]               列出可写配置键：生效值与来源层（--layer 只看该层可写键）
   set [options] <key> <value>  写入单个配置键（默认落该键的默认层；非交互环境须加 --yes）
-  unset [options] <key>        删除单个配置键（默认删该键的默认层；非交互环境须加 --yes）
   status [options]             配置分层只读体检：三层命中、来源层与环境变量层（只读，退出码恒 0）
+  unset [options] <key>        删除单个配置键（默认删该键的默认层；非交互环境须加 --yes）
 
 --- stderr ---
 "
@@ -2456,10 +2457,10 @@ Options:
   -h, --help         显示帮助
 
 Commands:
-  upgrade [options]  把 v1 / v2 规范载体升级为 v3（幂等，先判后写；异常态不写文件）
   format [options]   归一表格与索引单元格形态（幂等，跳过代码块；语义列只报不改）
   status [options]   规范载体只读体检：形态 / 索引 / 入口层三块（只报不改，体检不阻断、退出码恒 0；仅 --format
                      传非法值时按参数错误报错退出）
+  upgrade [options]  把 v1 / v2 规范载体升级为 v3（幂等，先判后写；异常态不写文件）
 
 --- stderr ---
 "
@@ -2476,9 +2477,9 @@ Options:
   -h, --help        显示帮助
 
 Commands:
-  init [options]    从站点配置抽取 nav / sidebar 生成 docs/site-nav.json（一次性迁移助手）
-  format [options]  规范化 docs/site-nav.json 排版：叶子对象一行，分组与数组多行
   check [options]   校验 docs/site-nav.json 的结构与导航规则（数据单一真源，不解析站点配置）
+  format [options]  规范化 docs/site-nav.json 排版：叶子对象一行，分组与数组多行
+  init [options]    从站点配置抽取 nav / sidebar 生成 docs/site-nav.json（一次性迁移助手）
 
 --- stderr ---
 "
@@ -2515,10 +2516,10 @@ Options:
   -h, --help                  显示帮助
 
 Commands:
-  theme [options] [command]   统一文档站主题：校验或写入（公共规则随包分发，品牌段由各站自留）
-  nav [options] [command]     文档站导航：校验、初始化与紧凑排版规范化
-  titles [options] [command]  文档站标题与索引：页面 title/H1 一致、目录表链接文案等于目标页标题
   check [options]             文档站全量校验：主题 + 导航 + 产物 + 标题与索引（默认动作）
+  nav [options] [command]     文档站导航：校验、初始化与紧凑排版规范化
+  theme [options] [command]   统一文档站主题：校验或写入（公共规则随包分发，品牌段由各站自留）
+  titles [options] [command]  文档站标题与索引：页面 title/H1 一致、目录表链接文案等于目标页标题
 
 --- stderr ---
 "
@@ -2547,28 +2548,28 @@ Options:
   -h, --help                      显示帮助
 
 Commands:
+  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
+  task [options] [command]        任务管理
   status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
   workspace [options] [command]   工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
-  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
-  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
-                                  状态与事件数据，支持预览、复检与恢复
-  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
-                                  --source 外部来源统一管理）
-  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
-                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
-                                  只读体检三层配置文件
-  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
-                                  titles），另可按项校验与写入
-  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
-  task [options] [command]        任务管理
-  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
+  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
   rule [options] [command]        全局规则：列出模块、组合输出与缓存管理
   scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
+  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
+                                  --source 外部来源统一管理）
+  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
+                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
+  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
+  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
+                                  状态与事件数据，支持预览、复检与恢复
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
-  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
-  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
+                                  只读体检三层配置文件
+  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
+  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
+                                  titles），另可按项校验与写入
   help [command]                  显示帮助
 
 
@@ -2620,9 +2621,9 @@ Options:
   -h, --help         显示帮助
 
 Commands:
-  list [options]     列出规则模块、预设与当前缓存选择
-  compose [options]  组合规则模块并输出（TTY 无参时交互选择；非 TTY 按缓存 > 推荐组合 recommended）
   check [options]    校验规则模块与规则页的更新锚点是否同源（只报不改）
+  compose [options]  组合规则模块并输出（TTY 无参时交互选择；非 TTY 按缓存 > 推荐组合 recommended）
+  list [options]     列出规则模块、预设与当前缓存选择
   reset [options]    清除规则组合缓存
   sync [options]     把提交信息规则同步到项目内 .trae/rules/git-commit-message.md（显式运行，不自动刷新）
 
@@ -2743,18 +2744,18 @@ Options:
   -h, --help                    显示帮助
 
 Commands:
+  bump [options] [name] [type]  递增技能版本（两处版本声明同源改写；--all 批量、--set 直接设定、--dir
+                                支持外部目录）
   install [options]             安装技能（默认按现场判定作用域：仓库内写项目面副本 + 薄壳，否则写全局目录；包内
                                 skills/ 与 --source 外部来源统一处理）
+  lint [options] [dirs...]      校验技能规范（命名族 / 元数据 / frontmatter / 版本双写 / 篇幅 /
+                                references / 敏感信息 / 版本递增）
+  list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
+  reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
+  source [options] [command]    查看 / 刷新 / 注销外部技能来源，并管理来源提示频率
   status [options]              查看技能现场状态与真源版本（默认按现场判定作用域；含分发形态、待收敛、悬空 / 漂移 / 缺失
                                 / 同名冲突）
   uninstall [options]           卸载由本包安装的技能产物（默认按现场判定作用域；只清理归属账记载的条目，不碰用户自装技能）
-  lint [options] [dirs...]      校验技能规范（命名族 / 元数据 / frontmatter / 版本双写 / 篇幅 /
-                                references / 敏感信息 / 版本递增）
-  bump [options] [name] [type]  递增技能版本（两处版本声明同源改写；--all 批量、--set 直接设定、--dir
-                                支持外部目录）
-  source [options] [command]    查看 / 刷新 / 注销外部技能来源，并管理来源提示频率
-  reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
-  list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
 
 --- stderr ---
 "
@@ -2786,16 +2787,16 @@ Options:
   -h, --help                   显示帮助
 
 Commands:
-  init [options]               初始化项目任务区（生成 .tasks/ 骨架、规范载体与技能入口壳，补齐 .gitignore
-                               片段与 prepare 刷新钩子）
   add [options]                新建任务档（TTY 无参会交互补齐；非 TTY 须 --title 与 --yes）
-  update [options] <key>       更新任务字段与状态（非交互写入须 --yes）
   archive [options] [command]  归档已完成任务；子命令 merge / materialize / check 用于归档整理
   check [options]              校验任务区：规则与变更集写法，存在错误时退出码 1
-  normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
-  stats [options]              任务统计：周期 / 滞留 / 吞吐
   export [options] [path]      导出任务（文件或标准输出；csv / xlsx / json）
   import [options] [file]      从文件或标准输入导入任务（csv / xlsx / json）
+  init [options]               初始化项目任务区（生成 .tasks/ 骨架、规范载体与技能入口壳，补齐 .gitignore
+                               片段与 prepare 刷新钩子）
+  normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
+  stats [options]              任务统计：周期 / 滞留 / 吞吐
+  update [options] <key>       更新任务字段与状态（非交互写入须 --yes）
 
 --- stderr ---
 "
@@ -2836,11 +2837,11 @@ Options:
   -h, --help                  显示帮助
 
 Commands:
-  show [options] [command]    查看技能使用情况：开关、数据目录与事件计数
-  data [options] [command]    事件数据：导出 / 导入 / 去重 / 清理 / 重建索引
   config [options] [command]  采集配置：通道 / 来源 / 范围 / 字段 / 存储 / 上传
-  setup [options] [command]   生命周期：初始化 / 停用 / Hook 与交互向导
+  data [options] [command]    事件数据：导出 / 导入 / 去重 / 清理 / 重建索引
   record [options]            按全局规则上报一批技能调用（入队即返回，静默执行，失败不阻断任务）
+  setup [options] [command]   生命周期：初始化 / 停用 / Hook 与交互向导
+  show [options] [command]    查看技能使用情况：开关、数据目录与事件计数
 
 --- stderr ---
 "
@@ -2863,28 +2864,28 @@ Options:
   -h, --help                      显示帮助
 
 Commands:
+  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
+  task [options] [command]        任务管理
   status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
   workspace [options] [command]   工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
-  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
-  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
-                                  状态与事件数据，支持预览、复检与恢复
-  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
-                                  --source 外部来源统一管理）
-  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
-                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
-                                  只读体检三层配置文件
-  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
-                                  titles），另可按项校验与写入
-  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
-  task [options] [command]        任务管理
-  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
+  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
   rule [options] [command]        全局规则：列出模块、组合输出与缓存管理
   scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
+  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
+                                  --source 外部来源统一管理）
+  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
+                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
+  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
+  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
+                                  状态与事件数据，支持预览、复检与恢复
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
-  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
-  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
+                                  只读体检三层配置文件
+  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
+  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
+                                  titles），另可按项校验与写入
   help [command]                  显示帮助
 
 常用入口：
@@ -2916,28 +2917,28 @@ Options:
   -h, --help                      显示帮助
 
 Commands:
+  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
+  task [options] [command]        任务管理
   status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
   workspace [options] [command]   工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
-  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
-  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
-                                  状态与事件数据，支持预览、复检与恢复
-  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
-                                  --source 外部来源统一管理）
-  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
-                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
-                                  只读体检三层配置文件
-  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
-                                  titles），另可按项校验与写入
-  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
-  task [options] [command]        任务管理
-  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
+  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
   rule [options] [command]        全局规则：列出模块、组合输出与缓存管理
   scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
+  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
+                                  --source 外部来源统一管理）
+  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
+                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
+  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
+  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
+                                  状态与事件数据，支持预览、复检与恢复
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
-  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
-  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
+                                  只读体检三层配置文件
+  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
+  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
+                                  titles），另可按项校验与写入
   help [command]                  显示帮助
 
 

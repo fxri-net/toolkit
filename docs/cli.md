@@ -27,6 +27,9 @@
 | `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
 | `toolkit help` | 显示帮助 | — | — |
 
+命令清单顺序：顶层按固定域序（接入 → 任务 → 状态 → 工作区 → 能力 → 规则 → 作用域 → 技能 → 使用 → 载体 → 发版 → 升级 → 回收 → 概念 → 配置 → 隐私 → 文档），
+域内按名称升序；「常用子命令」列按使用频率排列，不参与排序。
+
 ## 按场景找命令
 
 | 你在做什么 | 用什么 |
@@ -129,9 +132,9 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 
 | 环境变量 | 环境变量 | 环境变量 |
 | --- | --- | --- |
-| `FX_TOOLKIT_REDACT` | `FX_TOOLKIT_NO_UPDATE_CHECK` | `FX_TOOLKIT_CHECK_WARN` |
-| `FX_TOOLKIT_DEBUG_UPDATE_CHECK` | `FX_TOOLKIT_USAGE_DIR` | `FX_TOOLKIT_USAGE_AGENT` |
-| `FX_TOOLKIT_USAGE_SESSION` | `FX_TOOLKIT_USAGE_NO_WORKER` | `FX_TOOLKIT_AGENT` |
+| `FX_TOOLKIT_AGENT` | `FX_TOOLKIT_CHECK_WARN` | `FX_TOOLKIT_DEBUG_UPDATE_CHECK` |
+| `FX_TOOLKIT_NO_UPDATE_CHECK` | `FX_TOOLKIT_REDACT` | `FX_TOOLKIT_USAGE_AGENT` |
+| `FX_TOOLKIT_USAGE_DIR` | `FX_TOOLKIT_USAGE_NO_WORKER` | `FX_TOOLKIT_USAGE_SESSION` |
 <!-- toolkit:env-vars:end -->
 
 旧名（如 `FX_REDACT`、`TOOLKIT_USAGE_DIR`）不再读取：命中时只在 stderr 提示一次，取值按新名或默认值处理。
