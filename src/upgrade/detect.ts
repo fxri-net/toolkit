@@ -16,6 +16,7 @@ import { detectDataItems } from "./data"
 import { readProjectState, readSkillsState, skillsStateFile, projectStateFile } from "../skills/state"
 import { LEGACY_PREPARE_SCRIPTS } from "../tasks/init"
 import type { UpgradeItem, UpgradeLayer } from "./types"
+import { scanLegacyTaskFields } from "../tasks/legacy-fields"
 
 // 旧技能名 → 当前技能名：与升级页对照表同源，用于识别历史安装产物
 export const LEGACY_SKILL_NAMES: Readonly<Record<string, string>> = {
@@ -193,6 +194,24 @@ export function tasksDirFor(cwd: string): string {
   const dir = loadToolkitConfig(cwd)?.task
   const configured = dir && typeof dir === "object" && !Array.isArray(dir) ? (dir as Record<string, unknown>).dir : undefined
   return typeof configured === "string" && configured ? resolve(cwd, configured) : join(cwd, ".tasks")
+}
+
+// 任务档旧字段名（> 授权：/ > 执行授权：）：项目层可自动改名；未命中不产项，避免每次升级都多扫一遍正文
+function detectTaskFieldLegacy(cwd: string): UpgradeItem[] {
+  const scan = scanLegacyTaskFields(tasksDirFor(cwd))
+  if (scan.files.length === 0) return []
+  return [
+    {
+      id: "project:task-field-legacy",
+      surface: "project-file",
+      layers: ["project"],
+      action: "把任务档旧字段名改为 需求来源 / 开工凭据",
+      risk: "low",
+      files: scan.files,
+      reason: `检测到 ${scan.lines} 行旧字段（> 授权：/ > 执行授权：）`,
+      status: "planned",
+    },
+  ]
 }
 
 // 规范载体检测：v1 / v2 可自动升级；旧单文件形态交人工
@@ -375,6 +394,7 @@ export function detectUpgradeItems(
   if (enabled.has("project")) {
     items.push(
       ...detectPackage(cwd),
+      ...detectTaskFieldLegacy(cwd),
       ...detectConventions(cwd),
       ...detectCi(cwd),
       ...detectLegacyLandings(cwd),

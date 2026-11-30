@@ -11,6 +11,7 @@ import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS } from "../date"
 import type { ArchiveBlockInfo } from "./archive-block"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { writeFileAtomic } from "../write-atomic"
+import { migrateLegacyTaskFields, scanLegacyTaskFields } from "./legacy-fields"
 
 // 归一化问题
 export interface NormalizeIssue {
@@ -25,6 +26,9 @@ export interface NormalizeResult {
   fixed: number
   // 去除 UTF-8 BOM 的文件数（与 fixed 分开计数，避免把「文件卫生」混进归档块修复数）
   bomFixed?: number
+  // 旧字段名迁移的行数与文件数（同样单列，避免与归档块修复数混算）
+  fieldsMigrated?: number
+  fieldsFiles?: number
 }
 
 // 元数据四字段
@@ -127,6 +131,14 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
   const archiveDir = join(tasksDir, "archive")
   const files = listTaskFiles(archiveDir)
   const issues: NormalizeIssue[] = []
+  // 旧字段名（> 授权：/ > 执行授权：）属可自动改名项：只报可修，不在此处写盘
+  for (const file of scanLegacyTaskFields(tasksDir).files) {
+    issues.push({
+      file: displayRel(tasksDir, file),
+      message: "旧字段名（> 授权：/ > 执行授权：）需改为 需求来源 / 开工凭据",
+      fixable: true,
+    })
+  }
   // 月份目录是链接时已跳过扫描：显式提示，避免归档文件静默不被检查
   for (const month of listLinkedMonthDirs(archiveDir)) {
     issues.push({
@@ -355,6 +367,9 @@ export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
     // 文件卫生：active 与 archive 下带 BOM 的任务档一并剥离，补上 check 只报不修的缺口
     const bomFixed = stripBomFiles([...files, ...listTaskFiles(join(tasksDir, "active"))])
 
+    // 旧字段名迁移：与归档归一化同批执行，先探测后改写，未命中的文件不写盘
+    const fields = migrateLegacyTaskFields(tasksDir)
+
     for (const file0 of files) {
       try {
         fixed += fixArchiveFile(tasksDir, archiveDir, file0, issues)
@@ -364,7 +379,7 @@ export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
       }
     }
 
-    return { issues, fixed, bomFixed }
+    return { issues, fixed, bomFixed, fieldsMigrated: fields.lines, fieldsFiles: fields.files.length }
   } finally {
     // 释放排他锁
     if (lockFd !== null) {

@@ -10,6 +10,7 @@ import { commandMigrationRows } from "../command-registry"
 import { findProjectRoot } from "../scope/paths"
 import { removeSkills } from "../skills/install/global"
 import { removeProjectSkills } from "../skills/install/project"
+import { migrateLegacyTaskFields } from "../tasks/legacy-fields"
 import { planConfigContent, type ConfigPlanOptions } from "./config-plan"
 import { applyDataItem } from "./data"
 import { legacySkillNames } from "./detect"
@@ -126,6 +127,12 @@ function applyItem(
     }
     const results = item.files.map((file) => rewriteConfigFile(file, { pruneLegacy: options.pruneLegacy, layer: item.layers[0], beforeWrite }))
     return { manual: results.flatMap((result) => result.manual) }
+  }
+  if (item.id === "project:task-field-legacy") {
+    // 旧字段名迁移：先探测已由检测层完成，这里只在命中项上写盘并纳入备份
+    session.capture(item.files)
+    migrateLegacyTaskFields(tasksDir)
+    return { manual: [] }
   }
   if (item.id === "project:package") {
     const captured = new Set<string>()

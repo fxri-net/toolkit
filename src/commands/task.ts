@@ -309,7 +309,8 @@ export function registerTasksCommands(program: Command): void {
       if (options.fix) {
         const result = fixArchive(ctx.dir)
         const bom = result.bomFixed ? `，去除 BOM ${result.bomFixed} 个文件` : ""
-        console.log(line.ok(`已修复 ${result.fixed} 处${bom}`))
+        const fields = result.fieldsMigrated ? `，迁移旧字段名 ${result.fieldsMigrated} 行（${result.fieldsFiles ?? 0} 个文件）` : ""
+        console.log(line.ok(`已修复 ${result.fixed} 处${bom}${fields}`))
         if (result.issues.length > 0) {
           console.log(line.hint("以下问题需手改："))
           printIssues(result.issues)

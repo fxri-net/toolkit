@@ -282,7 +282,7 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
   if (input.startProof !== undefined) {
     const before = body
     body = setStartProofInBody(body, input.startProof)
-    if (body !== before) changes.push("exec-auth")
+    if (body !== before) changes.push("start-proof")
   }
   if (input.status !== undefined && previousStatus === "搁置" && input.status !== "已放弃") {
     body = stripHeldSection(body)
