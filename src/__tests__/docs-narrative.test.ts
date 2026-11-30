@@ -9,6 +9,10 @@ const DOCS_DIR = join(process.cwd(), "docs")
 const REFERENCE_PREFIXES = ["cli/", "config", "api", "changelog/", "rules/", "usage/"]
 // 禁忌词：本仓开发纪律被写成使用者义务时的典型措辞
 const FORBIDDEN = ["核心纪律", "强制约束", "你必须", "建议开启"]
+// 入口叙事页：读者最可能先读的三页，须给出「对 AI 说什么」的委托路径
+const ENTRY_PAGES = ["index.md", "getting-started.md", "handbook.md"]
+// 委托路径标记：出现任一即说明该页给了可执行的委托语
+const DELEGATION_MARKS = ["对 AI 说", "你该说", "让 AI"]
 
 /**
  * 递归收集参与叙事口径检查的页面。
@@ -40,6 +44,15 @@ function scan(text: string): string[] {
   return FORBIDDEN.filter((word) => text.includes(word))
 }
 
+/**
+ * 在给定文本中查找委托语标记。
+ * @param text 页面正文
+ * @return 命中的委托语标记列表
+ */
+function delegationMarks(text: string): string[] {
+  return DELEGATION_MARKS.filter((mark) => text.includes(mark))
+}
+
 describe("文档叙事口径", () => {
   it("面向使用者的页面不含本仓纪律类表述", () => {
     const offenders: string[] = []
@@ -56,5 +69,15 @@ describe("文档叙事口径", () => {
       "你必须",
       "建议开启",
     ])
+  })
+
+  it("入口叙事页给出对 AI 说什么的委托路径", () => {
+    const offenders = ENTRY_PAGES.filter((rel) => delegationMarks(readFileSync(join(DOCS_DIR, rel), "utf8")).length === 0)
+    expect(offenders).toEqual([])
+  })
+
+  it("委托语扫描能识别标记（标记失效时本用例先红）", () => {
+    expect(delegationMarks("不需要懂命令，直接对 AI 说：把方案落盘")).toEqual(["对 AI 说"])
+    expect(delegationMarks("只列能力清单，没有告诉读者下一句该说什么")).toEqual([])
   })
 })

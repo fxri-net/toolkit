@@ -26,7 +26,8 @@ AI 负责执行、校验与归档，人负责确认方案、选择与验收；�
 
 - **零依赖 AI 技能包（skills）**：方案落盘、会话收尾、发版 CHANGELOG 等工作流沉淀为 Agent Skills，不绑定任何 AI 工具；skills 可以独立工作，
   CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq/install.md#工具和-skills-都得装吗)）
-- **不懂 AI 也能用**：任务管理与多语言 CHANGELOG 是纯 CLI 能力；术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语先说人话)）
+- **没有 AI 时也能用**：任务管理与多语言 CHANGELOG 有等价的纯 CLI 路径，属兜底通道；
+  术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语先说人话)）
 
 ## 🚀 30 秒上手
 
@@ -46,8 +47,8 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 > 本工具面向任意本地项目目录，不绑定语言、框架与包管理器；项目内安装仅作特殊环境兜底、官方不推荐
 > （见 [完整安装](./docs/getting-started.md#完整安装)）。
 
-之后：方案确认后由 AI 登记为 `.tasks/` 任务文件 → `toolkit task check` 校验 →
-完成后 `toolkit task archive` 归档并做规范沉淀。
+之后对 AI 说「把刚才确认的方案落盘为任务」，AI 会建档并跑校验；说「任务做完了，归档」，AI 会归档并做规范沉淀。
+手工兜底时才自己执行 `toolkit task check` / `toolkit task archive`，命令见 [任务管理](./docs/cli/task.md)。
 多任务 / 多仓方案先出纯展示计划表，确认后说「开始」即一次建完全部任务档并校验，再按序逐个交付提交。
 完整步骤见 [快速开始](./docs/getting-started.md)。按场景选路径见 [适用场景](./docs/scenarios.md)，整体结构见 [一图看懂](./docs/overview.md)。
 
@@ -136,7 +137,8 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
 - [fxri-plan-review](./skills/fxri-plan-review/SKILL.md)：复核已落档任务拆分，输出新增疏漏与建议，按后续是否落档标记
 - [fxri-base-encoding](./skills/fxri-base-encoding/SKILL.md)：文本字节形态基线（文件、管道、命令行、API 请求体，含临时脚本与一次性命令），
   非 ASCII 文本丢失 / 乱码与首行报错的定位与修复
-- [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、文案可读性、导航短别名、顶栏与 404、代码块注释对齐）
+- [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、
+  文案可读性、收件人与委托语、导航短别名、顶栏与 404、代码块注释对齐）
 - [fxri-writing-skill](./skills/fxri-writing-skill/SKILL.md)：技能编写规范（统一骨架、references 拆分、安全边界，机械校验交给 lint 与 bump）
 - [fxri-test-tty](./skills/fxri-test-tty/SKILL.md)：交互路径真终端测试（PTY 驱动按键序列，断言退出码、落盘产物与沙箱隔离）
 - [fxri-base-adoption](./skills/fxri-base-adoption/SKILL.md)：概念目录与能力采纳（读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入）

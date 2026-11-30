@@ -830,6 +830,38 @@
       "examples": ["把「30 秒上手」放在能力清单之前，长参数表下沉到参考页"]
     },
     {
+      "id": "addressee-first",
+      "name": "收件人优先",
+      "aliases": ["单一收件人", "委托优先", "文档收件人"],
+      "category": "distribution",
+      "summary": "每篇文档只对一类收件人说话——人按步骤操作、人向执行者委托、或执行者直接读取；同一篇不混写，面向调度者的页面以委托语为组织单位。",
+      "problem": "同一页同时对操作者讲步骤、对执行者讲规则，读者分不清这一步该自己做还是交给执行者做。",
+      "value": ["读者一眼判断该自己动手还是委托", "命令与规则各归其位，减少误读"],
+      "adoptionLevel": "generic",
+      "triggers": ["文档不知道是写给谁看的", "写给人还是写给执行者", "读者不知道该让执行者做什么", "文档偏教人自己操作"],
+      "signals": ["同一段前半句主语是执行者、后半句只剩裸命令", "规则正文与操作步骤混在一页", "读完知道有什么能力，却说不出该说什么"],
+      "variants": [
+        { "id": "single-addressee", "name": "单一收件人", "summary": "一篇只对一类读者说话；两类都要覆盖时拆页，或在页内用独立成块的区隔并注明无需通读。" },
+        { "id": "delegation-utterance", "name": "委托语目录", "summary": "面向调度者的页面以「说什么 → 会发生什么」为主键，不以能力清单或命令为主键。" },
+        { "id": "subject-chain", "name": "主语单一链", "summary": "流程句的施动者在一段内保持一致，转成裸命令前补齐归属。" },
+        { "id": "fallback-layering", "name": "主路径与兜底分层", "summary": "主路径写交给执行者会怎样，人工命令放兜底或一次性接入段并标注。" },
+        { "id": "machine-entry", "name": "机器可读入口", "summary": "执行者直接读取的正文单独成块或单独成篇，给稳定定位，不依赖叙事顺序。" }
+      ],
+      "related": ["practicality-first", "docs-quality", "three-way-consistency"],
+      "adoption": {
+        "prerequisites": ["能指认每篇文档的主要收件人", "确认执行者是自动代理还是人"],
+        "steps": [
+          { "title": "标收件人", "detail": "逐页标注收件人；一页命中两类时先拆页，拆不动再划独立区块。" },
+          { "title": "换组织单位", "detail": "面向调度者的页面改为按委托语编排，能力清单与命令降为附录。" },
+          { "title": "分层主路径", "detail": "主路径写执行者的行为，人工命令收进兜底或一次性接入段并写明适用时机。" },
+          { "title": "留机器入口", "detail": "给执行者一份可直接读取的正文与稳定定位，不要求它通读叙事页。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["操作手册以「你说什么 → 会发生什么」为主键", "规则正文单独成块并注明「给执行者，无需通读」"]
+    },
+    {
       "id": "version-matrix-testing",
       "name": "多版本环境测试",
       "aliases": ["版本矩阵", "最低版本验证", "多环境回归"],
@@ -895,7 +927,7 @@
   "bundles": [
     { "id": "ai-collaboration", "name": "AI 协作基线", "summary": "方案先行、任务生命周期与规范载体。", "concepts": ["plan-first-authorization", "task-lifecycle", "conventions-carrier"] },
     { "id": "delivery-gate", "name": "交付门禁", "summary": "统一门禁、多方一致、覆盖率与文档质量。", "concepts": ["quality-gate", "three-way-consistency", "coverage-tiers", "docs-quality"] },
-    { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查与多方一致。", "concepts": ["docs-quality", "three-way-consistency"] },
+    { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查、收件人与多方一致。", "concepts": ["docs-quality", "addressee-first", "three-way-consistency"] },
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },
     { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] },
     { "id": "iteration-governance", "name": "迭代治理", "summary": "提交历史、文档排序、多版本验证与多面一致。", "concepts": ["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"] },

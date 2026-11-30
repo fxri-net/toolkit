@@ -4,6 +4,7 @@
   "references": {
     "three-way-consistency": { "commands": ["toolkit skill lint", "toolkit task check"], "skills": ["fxri-plan-review"], "templates": [], "checks": [] },
     "docs-quality": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },
+    "addressee-first": { "commands": [], "skills": ["fxri-writing-docs"], "templates": [], "checks": ["src/__tests__/docs-narrative.test.ts"] },
     "test-tiers": { "commands": [], "skills": ["fxri-test-tty"], "templates": [], "checks": [] },
     "safe-delete": { "commands": ["toolkit trash"], "skills": ["fxri-base-safety"], "templates": [], "checks": [] },
     "migration-backup": { "commands": ["toolkit upgrade"], "skills": ["fxri-base-safety"], "templates": [], "checks": [] },
