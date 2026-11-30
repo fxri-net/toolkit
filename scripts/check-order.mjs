@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { checkAscending, checkConceptOrder, checkRegistryOrder, checkSameOrder } from "./order-logic.mjs"
 import { ORDER_POLICY } from "./order-policy.mjs"
+import { runOrderFix } from "./order-fix.mjs"
 
 const root = process.cwd()
 const errors = []
@@ -16,6 +17,12 @@ if (process.argv.includes("--list")) {
   const counts = ["auto", "manual", "generated"].map((kind) => `${kind} ${ORDER_POLICY.filter((item) => item.check === kind).length}`)
   console.log(`共 ${ORDER_POLICY.length} 个面（${counts.join("，")}）`)
   process.exit(0)
+}
+
+// --fix：只自动修正确定性面；命令注册表、命令总览、能力矩阵与概念页仍按提示插入
+if (process.argv.includes("--fix")) {
+  const changed = runOrderFix(root)
+  console.log(changed.length > 0 ? `已自动修正顺序：${changed.join("、")}` : "顺序已是目标状态，无需修正")
 }
 
 /**
