@@ -953,11 +953,41 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["响应式表格在构建期输出移动端结构；宽度偏好在首次绘制前加类"]
+    },
+    {
+      "id": "derived-sync",
+      "name": "派生点同步",
+      "aliases": ["派生产物", "生成物同步", "改一处同步多处"],
+      "category": "delivery",
+      "summary": "改了源头就按清单一次补齐派生产物，把发现时机从门禁提前到动手前。",
+      "problem": "源头与派生位置分散维护，改完只记得改一处，其余位置要等门禁报错才逐个发现。",
+      "value": ["一次补齐，减少重复跑检查", "派生面可见，不再靠记忆"],
+      "adoptionLevel": "generic",
+      "triggers": ["改一处漏了别处", "门禁反复报缺文件", "派生产物怎么同步", "生成物与源头不一致"],
+      "signals": ["改完要连跑几次检查才通过", "同一次改动分几批补文件", "手改生成物后又忘了同步"],
+      "variants": [
+        { "id": "generated-first", "name": "生成优先", "summary": "能由源头算出的产物一律交给生成器，检查只验漂移。" },
+        { "id": "checklist-first", "name": "清单前置", "summary": "无法自动生成的派生位置列成映射清单，动手前先对照。" },
+        { "id": "gate-fallback", "name": "门禁兜底", "summary": "可机械校验的派生点放进门禁，作为最后一道而不是第一道发现机制。" }
+      ],
+      "related": ["single-source", "quality-gate", "three-way-consistency"],
+      "adoption": {
+        "prerequisites": ["能说清每处派生位置由谁生成或由谁校验"],
+        "steps": [
+          { "title": "列派生面", "detail": "从一个源头出发，列出所有必须同步的位置：生成物、清单、索引、示例与说明。" },
+          { "title": "能生成就生成", "detail": "可由源头算出的产物改由生成器写出，检查模式只负责发现漂移。" },
+          { "title": "不能生成就列清单", "detail": "其余位置写成「触发面 → 派生点」映射，附精确同步命令。" },
+          { "title": "前置自检", "detail": "动手前跑一次轻量自检，把缺口一次补齐，再进入完整检查。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["改命令清单后，同步升级说明、帮助快照与总览表一次完成"]
     }
   ],
   "bundles": [
     { "id": "ai-collaboration", "name": "AI 协作基线", "summary": "方案先行、任务生命周期与规范载体。", "concepts": ["plan-first-authorization", "task-lifecycle", "conventions-carrier"] },
-    { "id": "delivery-gate", "name": "交付门禁", "summary": "统一门禁、多方一致、覆盖率与文档质量。", "concepts": ["quality-gate", "three-way-consistency", "coverage-tiers", "docs-quality"] },
+    { "id": "delivery-gate", "name": "交付门禁", "summary": "统一门禁、多方一致、覆盖率、文档质量与派生同步。", "concepts": ["quality-gate", "three-way-consistency", "coverage-tiers", "docs-quality", "derived-sync"] },
     { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查、收件人与多方一致。", "concepts": ["docs-quality", "addressee-first", "three-way-consistency"] },
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },
     { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] },

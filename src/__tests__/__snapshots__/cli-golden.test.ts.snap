@@ -3,7 +3,7 @@
 exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-11-29 00:46
+> 规则更新时间 2026-11-30 18:07
 
 你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
 
@@ -13,7 +13,7 @@ exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 - 新增代码必须严格匹配项目现有的命名、格式和架构风格
 - 开发过程中不要留下因需求来回改动产生的过程性解释注释，只保留描述最终代码逻辑的必要说明
 - 改动完成后跑项目既有的汇总验收命令（与 CI 同源的那一条），失败先修复再交付——不要只挑其中几步跑
-- 验证有上限：同一改动在提交前跑一次聚合门禁即可；失败则修复后重跑全量，通过后不再重复。已确认通过的检查，不因再次被询问而重跑；验证次数以交付需要为准，不为自我确认额外加跑
+- 验证有上限：一个任务的全量门禁只跑一次，位置固定在归档之后；归档前只做秒级派生点自检与任务档体检，不算门禁。派生点（生成物、版本表、快照、索引、变更集）在前置阶段一次补齐，不靠门禁逐轮报错；失败修复后重跑，通过后不再重复，已通过的检查不重跑
 - 面向用户的命令、表单与流程：先保证无参默认路径可用，能交互补齐或自动推断的不要求用户手填；给出的操作指引一律写成最短可执行形式
 - 脚本与文本文件按**读取方**定字节形态：\`.ps1\` / \`.sh\` / \`.bat\` 的 BOM 与行尾要求、跨进程 / 跨机器传递非 ASCII 文本的处置，
   一律遵循 \`fxri-base-encoding\` 技能（未装按上述要求手工核对）；写盘后复核首三字节与行尾，别只补产物不修产线
@@ -53,7 +53,7 @@ exports[`各域行为与错误路径 > --project 与 --workspace 互斥 1`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 35、命令组 17
+能力简报：规则模块 6、技能 10、概念 36、命令组 17
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -68,14 +68,14 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-base-encoding 1.2.14
   fxri-base-safety 0.1.11
   fxri-plan-recap 1.7.19
-  fxri-plan-review 1.1.14
-  fxri-plan-task 1.13.60
+  fxri-plan-review 1.1.15
+  fxri-plan-task 1.13.61
   fxri-release-changelog 1.4.16
   fxri-test-tty 0.1.6
   fxri-writing-docs 0.2.33
   fxri-writing-skill 1.0.12
 
-概念（35）：
+概念（36）：
   single-source｜单一真源
   quality-gate｜质量门禁
   admission-first｜准入优先
@@ -111,6 +111,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   addressee-first｜收件人优先
   version-matrix-testing｜多版本环境测试
   first-paint-stability｜首帧稳定
+  derived-sync｜派生点同步
 
 命令组（17）：
   setup
@@ -1025,7 +1026,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-11-30 16:39
+> 规则更新时间 2026-11-30 18:07
 
 你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
 
@@ -1035,7 +1036,7 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 - 新增代码必须严格匹配项目现有的命名、格式和架构风格
 - 开发过程中不要留下因需求来回改动产生的过程性解释注释，只保留描述最终代码逻辑的必要说明
 - 改动完成后跑项目既有的汇总验收命令（与 CI 同源的那一条），失败先修复再交付——不要只挑其中几步跑
-- 验证有上限：同一改动在提交前跑一次聚合门禁即可；失败则修复后重跑全量，通过后不再重复。已确认通过的检查，不因再次被询问而重跑；验证次数以交付需要为准，不为自我确认额外加跑
+- 验证有上限：一个任务的全量门禁只跑一次，位置固定在归档之后；归档前只做秒级派生点自检与任务档体检，不算门禁。派生点（生成物、版本表、快照、索引、变更集）在前置阶段一次补齐，不靠门禁逐轮报错；失败修复后重跑，通过后不再重复，已通过的检查不重跑
 - 面向用户的命令、表单与流程：先保证无参默认路径可用，能交互补齐或自动推断的不要求用户手填；给出的操作指引一律写成最短可执行形式
 - 脚本与文本文件按**读取方**定字节形态：\`.ps1\` / \`.sh\` / \`.bat\` 的 BOM 与行尾要求、跨进程 / 跨机器传递非 ASCII 文本的处置，
   一律遵循 \`fxri-base-encoding\` 技能（未装按上述要求手工核对）；写盘后复核首三字节与行尾，别只补产物不修产线
@@ -1134,7 +1135,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 "退出码：0
 --- stdout ---
 规则模块：
-    core     2026-11-29 00:46  角色定位与代码规范（recommended / full）
+    core     2026-11-30 18:07  角色定位与代码规范（recommended / full）
     output   2026-11-27 04:08  输出要求（recommended / full）
     workflow 2026-11-30 16:39  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
@@ -1217,7 +1218,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "角色定位与代码规范",
         "summary": "角色约束与代码规范：注释语言、复用、风格、验收与文本编码纪律",
         "file": "core.md",
-        "anchor": "2026-11-29 00:46",
+        "anchor": "2026-11-30 18:07",
         "presets": [
           "recommended",
           "full"
@@ -1652,7 +1653,7 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.14、fxri-plan-task@1.13.60、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.33、fxri-writing-skill@1.0.12
+技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.15、fxri-plan-task@1.13.61、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.33、fxri-writing-skill@1.0.12
 内容闸门：未开启（全文安装）
 选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
@@ -1733,7 +1734,7 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.14、fxri-plan-task@1.13.60、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.33、fxri-writing-skill@1.0.12
+项目面 · 技能版本：fxri-base-adoption@0.1.24、fxri-base-encoding@1.2.14、fxri-base-safety@0.1.11、fxri-plan-recap@1.7.19、fxri-plan-review@1.1.15、fxri-plan-task@1.13.61、fxri-release-changelog@1.4.16、fxri-test-tty@0.1.6、fxri-writing-docs@0.2.33、fxri-writing-skill@1.0.12
 项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理
 项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）
 项目面 · 启用后默认安装 core 技能（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
