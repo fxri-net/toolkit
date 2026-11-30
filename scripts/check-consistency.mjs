@@ -475,10 +475,18 @@ if (existsSync(join(root, "docs", "cli.md"))) {
       }
     }
   }
-  const termsSection = /## 术语表\n([\s\S]*?)\n## /.exec(cliDoc)?.[1] ?? ""
-  if (!termsSection) errors.push("docs/cli.md 缺少「术语表」小节：层 / 面 / 名单 / 预演等术语须有单一出处")
+  // 术语真源已迁到 docs/glossary.md：CLI 页只留指向，术语行须在词汇表页可查
+  const glossaryPath = join(root, "docs", "glossary.md")
+  const glossaryDoc = existsSync(glossaryPath) ? read("docs/glossary.md") : ""
+  const termsSection = /## CLI 参数与机器键\n([\s\S]*?)\n## /.exec(glossaryDoc)?.[1] ?? ""
+  if (existsSync(glossaryPath) && !termsSection) {
+    errors.push("docs/glossary.md 缺少「CLI 参数与机器键」小节：层 / 面 / 名单 / 预演等术语须有单一出处")
+  }
   for (const term of ["层", "面", "名单", "预演", "确认", "来源", "目标", "范围"]) {
-    if (termsSection && !termsSection.includes(`| ${term} |`)) errors.push(`docs/cli.md 术语表缺少「${term}」`)
+    if (termsSection && !termsSection.includes(`| ${term} |`)) errors.push(`docs/glossary.md 术语表缺少「${term}」`)
+  }
+  if (existsSync(glossaryPath) && !cliDoc.includes("./glossary#cli-参数与机器键")) {
+    errors.push("docs/cli.md 未指向术语真源（./glossary#cli-参数与机器键）")
   }
   // 退出码数值表以 docs/cli/exit-codes.md 为单一真源：cli.md 只引用，不重复维护表格
   if (!cliDoc.includes("./cli/exit-codes")) errors.push("docs/cli.md 未引用退出码单一真源（./cli/exit-codes）")

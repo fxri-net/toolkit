@@ -174,9 +174,9 @@ describe("规范一致性：站点导航锚点", () => {
 })
 
 // CLI 入口矩阵、术语表与退出码：缺小节或缺行即报 error；假现场没有 docs/cli.md 时跳过
-function cliDoc(options: { domains?: string[]; terms?: string[] } = {}): string {
+// 术语真源已迁到 docs/glossary.md：CLI 页只留指向，术语行在词汇表页校验
+function cliDoc(options: { domains?: string[] } = {}): string {
   const domains = options.domains ?? ["task", "skill", "rule", "config", "convention", "docs", "scope", "usage"]
-  const terms = options.terms ?? ["层", "面", "名单", "预演", "确认", "来源", "目标", "范围"]
   return [
     "# CLI 参考",
     "",
@@ -188,15 +188,32 @@ function cliDoc(options: { domains?: string[]; terms?: string[] } = {}): string 
     "",
     "## 术语表",
     "",
-    "| 术语 | 含义 |",
-    "| --- | --- |",
-    ...terms.map((term) => `| ${term} | 示例 |`),
+    "术语见[术语表 · CLI 参数与机器键](./glossary#cli-参数与机器键)。",
     "",
     "## 退出码",
     "",
     "退出码以[退出码与解析错误](./cli/exit-codes)为单一真源。",
     "",
     "## 相关页面",
+    "",
+  ].join("\n")
+}
+
+// 词汇表页：CLI 参数与机器键小节须含规定术语行
+function glossaryDoc(options: { terms?: string[] } = {}): string {
+  const terms = options.terms ?? ["层", "面", "名单", "预演", "确认", "来源", "目标", "范围"]
+  return [
+    "# 术语表（glossary）",
+    "",
+    "## CLI 参数与机器键",
+    "",
+    "| 术语 | 含义 | 出现位置 |",
+    "| --- | --- | --- |",
+    ...terms.map((term) => `| ${term} | 示例 | 示例 |`),
+    "",
+    "## 同义词边界",
+    "",
+    "- 示例。",
     "",
   ].join("\n")
 }
@@ -219,7 +236,7 @@ describe("规范一致性：CLI 入口矩阵与术语表", () => {
   const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n", "docs/cli/exit-codes.md": exitDoc, "src/command-registry.ts": registryFixture }
 
   it("入口矩阵、术语表与退出码单源齐全时通过", () => {
-    const root = createFixture({ ...base, "docs/cli.md": cliDoc() })
+    const root = createFixture({ ...base, "docs/cli.md": cliDoc(), "docs/glossary.md": glossaryDoc() })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(0)
   })
@@ -232,7 +249,11 @@ describe("规范一致性：CLI 入口矩阵与术语表", () => {
   })
 
   it("术语表缺术语时报 error", () => {
-    const root = createFixture({ ...base, "docs/cli.md": cliDoc({ terms: ["层", "面"] }) })
+    const root = createFixture({
+      ...base,
+      "docs/cli.md": cliDoc(),
+      "docs/glossary.md": glossaryDoc({ terms: ["层", "面"] }),
+    })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("术语表缺少「预演」")
