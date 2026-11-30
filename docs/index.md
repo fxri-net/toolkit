@@ -45,21 +45,21 @@ features:
   - icon: 🔒
     title: 协作 · 多人协作不互踩
     details: 每个任务都有唯一标识，归档时加锁；多人、多个 AI 并行处理，也不会互相覆盖。
-    link: ./cli/task
+    link: ./guide/tasks#归档规则要点
     linkText: 查看任务规范
   - icon: 📊
     title: 协作 · 任务区总览与统计
-    details: 默认打开待完成看板，加 `--view all` 可以连归档一起看；支持按状态、负责人和日期筛选，也能导出报表，不必逐个翻文件。
+    details: 默认打开待完成看板，需要时也能连归档一起看；支持按状态、负责人和日期筛选，也能导出报表，不必逐个翻文件。
     link: ./cli/task
     linkText: 查看任务管理
   - icon: 📁
     title: 协作 · 多目录与工作区
-    details: 在子目录或多仓目录里执行时，工具会自动找到对应项目，把生成的文件放回项目根；容器目录只做只读汇总，要改代码请进入项目会话。
+    details: 在子目录或多仓目录里执行时，工具会自动找到对应项目，把生成的文件放回项目根；容器目录只做只读汇总，项目规范与写入只在项目会话里生效。
     link: ./multi-project
     linkText: 查看工作区
   - icon: 📋
     title: 协作 · 一眼自查
-    details: 用 `toolkit status --check` 汇总任务、技能、配置和文档站的状态；发现问题时返回失败，可以直接接进 CI 当门禁。
+    details: 一次自查会汇总任务、技能、配置和文档站的状态；发现问题时返回失败，可以直接接进 CI 当门禁。
     link: ./cli/status
     linkText: 查看状态
   - icon: 🧩
@@ -95,8 +95,8 @@ features:
   - icon: 🛡️
     title: 治理 · 隐私脱敏
     details: 本机路径按档位扫描；任务归档和更新日志写入前，会按配置掩码邮箱、手机号和密钥。
-    link: ./cli/privacy
-    linkText: 查看隐私体检
+    link: ./config/redact
+    linkText: 查看脱敏配置
   - icon: 🌐
     title: 治理 · 文档站工程化
     details: 主题、导航和构建产物都有随包检查；跨仓样式漂移和死链会被提前发现。
@@ -109,7 +109,7 @@ features:
     linkText: 查看升级迁移
   - icon: 🧰
     title: 治理 · 配置体检
-    details: 全局、项目、本地三层配置的来源和生效情况一目了然；查具体值用 `config get --explain`，改动前可以先预览。
+    details: 全局、项目、本地三层配置的来源和生效情况一目了然；查具体值时能看到各层来源，改动前可以先预览。
     link: ./cli/config
     linkText: 查看配置体检
 ---
