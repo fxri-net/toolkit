@@ -173,6 +173,19 @@ scope: app            # 影响范围；只标本仓内的端 / 面（跨仓库�
 按步骤 3-5 取冲突两侧任务块**并集、去重**后重新降序写回，删除全部标记行与 base 段即可；
 可跑 `toolkit task normalize --fix` 自动完成（按并集去重 + 完成时间降序确定性解决，无需人工逐块合并）。
 
+### 归档整理（历史改写等场景）
+
+```bash
+toolkit task archive materialize --date <YYYYMMDD> --until "<YYYY-MM-DD HH:mm>" --out <归档文件>
+toolkit task archive merge --date <YYYYMMDD> --target <终态标题> --absorbed <被吸收标题> --conclusion <单句>
+toolkit task archive check --range <基线>..HEAD
+```
+
+- 归档块只由工具渲染（只搬整块与调顺序，不手改块内文字）：`materialize` 按完成时间截止物化（`--include` 改为点名块集合，块序仍由渲染器定）；
+  `merge` 渲染 `## 过程摘要`（次数与编号自动重排、幂等，`--drop-absorbed` 同时删块）；
+  `check` 校验落位（新增块置顶、时间不晚于提交、既有块只追加合并记录、不删块），有问题退出码 1。
+  一条提交只带自己业务的块；块序等于提交序，不得把早期块插到更晚提交的块之下。
+
 ## 5. 自查清单（校验）
 
 - [ ] frontmatter 存在且七字段齐全

@@ -1,11 +1,19 @@
 // tasks 命令：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出的注册入口与打印
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import type { Command } from "commander"
 import { renderTaskBoard } from "../tasks/list"
 import { queryTasks } from "../tasks/query"
 import { exportTasks, toJSONData } from "../tasks/export"
 import { importTasks } from "../tasks/import"
 import { archiveTasks } from "../tasks/archive"
+import {
+  archiveFilePath,
+  checkArchiveHistory,
+  materializeArchiveContent,
+  mergeArchiveContent,
+  readArchiveFile,
+} from "../tasks/archive-maintain"
 import { computeStats, renderStats } from "../tasks/stats"
 import { validateTasks, type CheckIssue } from "../tasks/validate"
 import { checkStagedActiveTasks } from "../tasks/staged"
@@ -793,12 +801,125 @@ export function registerTasksCommands(program: Command): void {
       }
     })
 
-  addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务"))
+  // 归档合并记录：把被吸收任务的条目渲染成 `## 过程摘要` 追加到终态块，重复执行幂等
+  function runArchiveMerge(
+    options: TasksCommonOptions & {
+      date: string
+      target: string
+      absorbed: string[]
+      conclusion: string[]
+      dropAbsorbed?: boolean
+      dryRun?: boolean
+    },
+  ): void {
+    const ctx = resolveTasksContext(options)
+    if (!ctx) return
+    try {
+      const file = archiveFilePath(ctx.dir, options.date)
+      if (!existsSync(file)) throw new Error(`归档文件不存在：${file}`)
+      const result = mergeArchiveContent(
+        readArchiveFile(file),
+        { target: options.target, absorbed: options.absorbed, conclusions: options.conclusion },
+        Boolean(options.dropAbsorbed),
+      )
+      const summary = result.added.length > 0 ? `新增 ${result.added.length} 条合并记录` : "合并记录已是最新，无需追加"
+      const dropNote = result.dropped.length > 0 ? `，删除被吸收块 ${result.dropped.length} 个` : ""
+      if (options.dryRun) {
+        console.log(line.hint(`（预演）${summary}${dropNote}`))
+        return
+      }
+      writeFileSync(file, result.text, "utf8")
+      console.log(line.ok(`已更新「${options.target}」所在归档：${summary}${dropNote}`))
+    } catch (e) {
+      console.error(`⚠️ 操作失败：${(e as Error).message}`)
+      process.exitCode = 1
+    }
+  }
+
+  // 按块物化：输出只含指定块的归档文本，块序与格式由渲染器决定
+  function runArchiveMaterialize(
+    options: TasksCommonOptions & { date: string; include: string[]; until?: string; out?: string },
+  ): void {
+    const ctx = resolveTasksContext(options)
+    if (!ctx) return
+    try {
+      const file = archiveFilePath(ctx.dir, options.date)
+      if (!existsSync(file)) throw new Error(`归档文件不存在：${file}`)
+      const include = options.include ?? []
+      if (include.length === 0 && !options.until) throw new Error("需指定 --include（点名任务）或 --until（按完成时间截止）")
+      const result = materializeArchiveContent(readArchiveFile(file), { include, until: options.until })
+      if (result.missing.length > 0) throw new Error(`归档中找不到任务：${result.missing.join("、")}`)
+      if (options.out) {
+        writeFileSync(options.out, result.text, "utf8")
+        console.log(line.ok(`已写出 ${options.out}`))
+        return
+      }
+      process.stdout.write(result.text)
+    } catch (e) {
+      console.error(`⚠️ 操作失败：${(e as Error).message}`)
+      process.exitCode = 1
+    }
+  }
+
+  // 历史落位校验：新增块连续置顶、完成时间不晚于提交时间、既有块只追加合并记录
+  function runArchiveHistoryCheck(options: TasksCommonOptions & { range: string; format?: string }): void {
+    const ctx = resolveTasksContext(options)
+    if (!ctx) return
+    if (!assertJsonFormat(options.format)) return
+    try {
+      // git 只认仓库相对路径的斜杠形态，Windows 下先归一，避免 pathspec 不匹配
+      const archiveDir = join(ctx.dir, "archive").replace(/\\/g, "/")
+      const issues = checkArchiveHistory(process.cwd(), options.range, archiveDir)
+      if (options.format === "json") {
+        printJson(jsonEnvelope({ command: "task archive check", data: { range: options.range, issues } }))
+      } else {
+        console.log(`归档落位检查：发现 ${issues.length} 处问题`)
+        for (const issue of issues) console.log(`  ${issue.commit} ${issue.file}：${issue.message}`)
+        if (issues.length === 0) console.log(line.ok("未发现问题"))
+      }
+      if (issues.length > 0) process.exitCode = 1
+    } catch (e) {
+      console.error(`⚠️ 操作失败：${(e as Error).message}`)
+      process.exitCode = 1
+    }
+  }
+
+  // 收集可重复传入的选项值（--absorbed / --conclusion / --include）
+  const collectValue = (value: string, previous: string[]): string[] => [...previous, value]
+
+  const archiveCmd = addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务；子命令 merge / materialize / check 用于归档整理"))
     .option("--dry-run", "预演（只预览，不落盘）")
     .option("--task <key>", "只归档指定任务（唯一键）")
     .action(async (options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
       if (!(await ensureProjectSelected())) return
       runTasksArchive(options)
+    })
+
+  addTasksCommonOptions(archiveCmd.command("merge").description("渲染合并记录：把被吸收任务写成 `## 过程摘要` 追加到终态块"))
+    .requiredOption("--date <date>", "归档日期（YYYYMMDD）")
+    .requiredOption("--target <title>", "终态任务标题（完整唯一键）")
+    .option("--absorbed <title>", "被吸收任务标题，可重复传入", collectValue, [])
+    .option("--conclusion <text>", "与 --absorbed 一一对应的单句结论", collectValue, [])
+    .option("--drop-absorbed", "同时删除被吸收块")
+    .option("--dry-run", "预演（只预览，不落盘）")
+    .action((options: TasksCommonOptions & Record<string, never>) => {
+      runArchiveMerge(options as never)
+    })
+
+  addTasksCommonOptions(archiveCmd.command("materialize").description("按块物化归档：输出只含指定块或截至某时刻的归档文本，块序由渲染器决定"))
+    .requiredOption("--date <date>", "归档日期（YYYYMMDD）")
+    .option("--include <title>", "要保留的任务标题，可重复传入", collectValue, [])
+    .option("--until <time>", "按完成时间截止（YYYY-MM-DD HH:mm）；与 --include 同时给出时以 --include 为准")
+    .option("--out <file>", "写出到文件；省略则打印到标准输出")
+    .action((options: TasksCommonOptions & Record<string, never>) => {
+      runArchiveMaterialize(options as never)
+    })
+
+  addTasksCommonOptions(archiveCmd.command("check").description("归档落位校验：新增块连续置顶、完成时间不晚于提交时间"))
+    .requiredOption("--range <range>", "提交范围（如 base..HEAD）")
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action((options: TasksCommonOptions & Record<string, never>) => {
+      runArchiveHistoryCheck(options as never)
     })
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))

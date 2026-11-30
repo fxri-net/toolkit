@@ -86,6 +86,25 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 - 已放弃但正文缺 `> 放弃原因：` 时软告警（受 `--no-warn` 控制），不阻断归档
 - 已完成任务正文仍残留 `## 搁置` 节时软告警（提示用 `task update` 改写状态触发自动删节；转 `已放弃` 时保留不计）
 
+### archive 整理子命令
+
+归档块只由工具渲染：历史整理时用它搬块、写合并记录、校验落位，不手改归档文本。
+
+```bash
+toolkit task archive merge --date 20261130 --target 20261130-甲-终态任务 \
+  --absorbed 20261130-甲-被吸收任务 --conclusion 并入终态 --drop-absorbed
+toolkit task archive materialize --date 20261130 --until "2026-11-30 12:00"
+toolkit task archive materialize --date 20261130 --include 20261130-甲-终态任务 --out <路径>
+toolkit task archive check --range 基线..HEAD
+```
+
+- `merge`：把被吸收任务渲染成 `## 过程摘要` 追加到终态块，条目写 `结论：完整被吸收标题 → 完整终态标题`，
+  次数与编号自动重排；重复执行幂等。`--drop-absorbed` 同时删除被吸收块，`--dry-run` 只预览。
+- `materialize`：输出只含指定块的归档文本，块序按完成时间降序、文件前言保留；`--until` 按完成时间截止，
+  与 `--include` 同时给出时以 `--include` 为准；默认写标准输出。
+- `check`：逐条提交校验落位——新增块须连续置顶、块完成时间不晚于提交时间、既有块只允许追加合并记录、不得删块；
+  存在问题即退出码 1，`--format json` 输出机器可读结果。需要 git 范围，不进 `pnpm verify`。
+
 ### check
 
 校验 active 任务与下列形态，只报不改：
