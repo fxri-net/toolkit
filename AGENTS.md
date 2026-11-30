@@ -30,6 +30,7 @@
    仅当明确覆盖某模块默认值时才成对书写——偏好模块写取值、被覆写模块写默认值，不为每条默认值强行造第二条。
    原因：全局规则是用户手动复制的快照，细节复述会让能力升级后用户侧规则失同步；
    收敛进 skills 后技能随包同源分发（与 CLI 同一发布批次），升级只需 `pnpm add -g @fxri/toolkit`（软链自动跟随，副本形式再跑一次 `toolkit skill install`）。
+   通用能力与经验默认沉淀到 skills / concepts / templates，本仓只留特有参数与实例；判定三问见概念「分发优先」（`toolkit concept show 分发优先`）。
 6. **规则层更新锚点**：`SPEC.md`、`templates/rules/*.md`（模块清单以 `templates/rules/ruleset.json` 为准）、
    `docs/rules/ai.md`、`docs/rules/commit.md`、`docs/rules/usage.md` 各有一行更新锚点；
    `SPEC.md` 为 `> 规范更新时间 YYYY-MM-DD HH:mm`，模块文件与各规则页为 `> 规则更新时间 YYYY-MM-DD HH:mm`（24 小时制、本机时区、精确到分、不带秒）。

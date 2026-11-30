@@ -53,7 +53,7 @@ exports[`各域行为与错误路径 > --project 与 --workspace 互斥 1`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 36、命令组 17
+能力简报：规则模块 6、技能 10、概念 38、命令组 17
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -75,7 +75,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs 0.2.33
   fxri-writing-skill 1.0.12
 
-概念（36）：
+概念（38）：
   single-source｜单一真源
   quality-gate｜质量门禁
   admission-first｜准入优先
@@ -112,6 +112,8 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   version-matrix-testing｜多版本环境测试
   first-paint-stability｜首帧稳定
   derived-sync｜派生点同步
+  self-hosting｜自举
+  distribution-first｜分发优先
 
 命令组（17）：
   setup

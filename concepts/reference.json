@@ -35,6 +35,7 @@
     "first-paint-stability": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },
     "license-attribution": { "commands": [], "skills": [], "templates": [], "checks": ["LICENSE"] },
     "history-compaction": { "commands": [], "skills": ["fxri-plan-recap"], "templates": [], "checks": [] },
-    "derived-sync": { "commands": [], "skills": ["fxri-plan-task", "fxri-plan-review"], "templates": ["templates/rules"], "checks": ["scripts/check-derived.mjs"] }
+    "derived-sync": { "commands": [], "skills": ["fxri-plan-task", "fxri-plan-review"], "templates": ["templates/rules"], "checks": ["scripts/check-derived.mjs"] },
+    "distribution-first": { "commands": [], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": ["templates/rules"], "checks": [] }
   }
 }
