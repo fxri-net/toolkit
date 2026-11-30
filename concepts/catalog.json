@@ -52,6 +52,37 @@
       "examples": ["所有检查收敛到一条命令，CI 只调用这一条"]
     },
     {
+      "id": "admission-first",
+      "name": "准入优先",
+      "aliases": ["默认拒绝", "举证准入", "准入式判据"],
+      "category": "delivery",
+      "summary": "判据写成「必须满足什么才放行」，不写「什么不算」；出示不了证据就停在闸门前，不回答「这句话算不算」。",
+      "problem": "排除式判据列举「哪些不算」，换个说法只要没被列举到就放行，漏的方向是越权。",
+      "value": ["新写法只会落回拒绝，不会漏放", "判据不随措辞漂移"],
+      "adoptionLevel": "generic",
+      "triggers": ["规则越补越漏", "换个说法就绕过了", "这条该不该执行", "授权怎么判", "判据写成了清单"],
+      "signals": ["规则靠不断补充反例才生效", "同一件事两次判断结论不同", "清单外的情形无人处理"],
+      "variants": [
+        { "id": "positive-proof", "name": "举证责任", "summary": "执行前须出示满足条件集合的证据，出示不了即不动。" },
+        { "id": "invariant-guard", "name": "不变量守卫", "summary": "机检写成集合包含、顺序子序列、结构形态这类不变量，不写词表。" },
+        { "id": "default-closed", "name": "豁免默认收口", "summary": "白名单与豁免默认空集，新对象默认纳入检查，加豁免须显式留理由。" },
+        { "id": "list-as-guardrail", "name": "词表降级为护栏", "summary": "必须保留的清单只作回归护栏，并声明不承担覆盖面。" }
+      ],
+      "related": ["quality-gate", "three-way-consistency", "addressee-first"],
+      "adoption": {
+        "prerequisites": ["能说出「满足哪些条件才可以」", "确认现有判据是排除式还是准入式"],
+        "steps": [
+          { "title": "列条件", "detail": "把判定改写为「须同时满足」的条件集合，缺一即不动。" },
+          { "title": "换判据", "detail": "删除以清单承载判定的写法，清单降为示例并注明非穷举。" },
+          { "title": "留护栏", "detail": "确实需要机检的部分改成不变量或正向存在性；只能靠词表时标注为护栏。" },
+          { "title": "自检", "detail": "问一句：违反这条规则时，不查清单能否复现违规？不能即说明判据还没写对。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["写操作须出示一句回应当前闸门的原话，出示不了就重出闸门", "豁免清单为空时，新增对象默认纳入检查"]
+    },
+    {
       "id": "three-way-consistency",
       "name": "多方一致",
       "aliases": ["三方一致", "多方一致", "多面一致", "能力文档技能一致"],

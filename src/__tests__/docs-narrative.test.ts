@@ -8,6 +8,7 @@ const DOCS_DIR = join(process.cwd(), "docs")
 // 参考页与模板页前缀：按目录/文件名排除，新增叙事页会被自动纳入扫描
 const REFERENCE_PREFIXES = ["cli/", "config", "api", "changelog/", "rules/", "usage/"]
 // 禁忌词：本仓开发纪律被写成使用者义务时的典型措辞
+// 定位：回归护栏，不承担覆盖面——换同义词即可绕过；主判据是下面的入口页委托路径与结构判据
 const FORBIDDEN = ["核心纪律", "强制约束", "你必须", "建议开启"]
 // 入口叙事页：读者最可能先读的三页，须给出「对 AI 说什么」的委托路径
 const ENTRY_PAGES = ["index.md", "getting-started.md", "handbook.md"]
