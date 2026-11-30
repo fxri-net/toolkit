@@ -4,7 +4,7 @@ import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
-import { touchesBuild } from "./verify-logic.mjs"
+import { isTransientFailure, touchesBuild } from "./verify-logic.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
 // 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与四处 CI（GitHub check / windows / macos、GitLab test）共用同一份清单。
@@ -234,6 +234,20 @@ function runCaptured(step) {
   })
 }
 
+/**
+ * 带一次环境抖动重试地运行步骤：只在失败且命中系统级特征时重试，且必定打印提示。
+ * @param {object} step 步骤定义
+ * @return {Promise<{result: object, retried: boolean}>} 最终结果与是否重试过
+ */
+async function runWithRetry(step) {
+  const first = await runCaptured(step)
+  if (first.code === 0) return { result: first, retried: false }
+  if (!isTransientFailure(`${first.stdout}\n${first.stderr}`)) return { result: first, retried: false }
+  console.log(`\n⚠️ ${step.label} 命中环境抖动特征（文件占用 / 超时），重试一次`)
+  const second = await runCaptured(step)
+  return { result: second, retried: true }
+}
+
 const cliEnv = { FX_TOOLKIT_NO_UPDATE_CHECK: "1" }
 // 技能规范校验基线：优先最近标签，浅克隆 / 无标签时回落 HEAD（lint 自行说明跳过原因）
 const skillBase = (() => {
@@ -375,15 +389,16 @@ async function runPhase(label, steps) {
   if (active.length === 0) return []
   console.log(`\n▶ ${label}（${active.length} 项：${active.map((step) => step.label).join(" / ")}）`)
   const started = Date.now()
-  const results = await Promise.all(active.map((step) => runCaptured(step)))
-  for (const { step, code, stdout, stderr, seconds } of results) {
-    console.log(`\n—— ${step.label} ——（${seconds.toFixed(1)}s）`)
+  const outcomes = await Promise.all(active.map((step) => runWithRetry(step)))
+  for (const { result, retried } of outcomes) {
+    const { step, code, stdout, stderr, seconds } = result
+    console.log(`\n—— ${step.label} ——（${seconds.toFixed(1)}s${retried ? "，重试一次" : ""}）`)
     if (stdout) process.stdout.write(stdout)
     if (stderr) process.stderr.write(stderr)
     if (code !== 0) console.log(`✖ ${step.label} 失败`)
   }
   console.log(`◀ ${label} 完成（${((Date.now() - started) / 1000).toFixed(1)}s）`)
-  return results.filter((result) => result.code !== 0).map((result) => result.step.label)
+  return outcomes.filter(({ result }) => result.code !== 0).map(({ result }) => result.step.label)
 }
 
 /**
@@ -417,11 +432,11 @@ async function runTestsPhase(label, steps) {
 }
 
 /**
- * 串行执行收尾步骤，保留实时输出。
+ * 串行执行收尾步骤：捕获输出后回放，失败命中环境抖动特征时重试一次。
  * @param {object[]} steps 步骤定义
- * @return {string[]} 失败步骤标签
+ * @return {Promise<string[]>} 失败步骤标签
  */
-function runSerial(steps) {
+async function runSerial(steps) {
   const failures = []
   for (const step of steps) {
     if (step.skip) {
@@ -429,11 +444,11 @@ function runSerial(steps) {
       continue
     }
     console.log(`\n▶ ${step.label}`)
-    const { command, args, shell, env } = commandOf(step)
-    const started = Date.now()
-    const result = spawnSync(command, args, { cwd: root, stdio: "inherit", shell, env: { ...process.env, ...env } })
-    console.log(`  ⏱ ${((Date.now() - started) / 1000).toFixed(1)}s`)
-    if (result.status !== 0) failures.push(step.label)
+    const { result, retried } = await runWithRetry(step)
+    if (result.stdout) process.stdout.write(result.stdout)
+    if (result.stderr) process.stderr.write(result.stderr)
+    console.log(`  ⏱ ${result.seconds.toFixed(1)}s${retried ? "（重试一次）" : ""}`)
+    if (result.code !== 0) failures.push(step.label)
   }
   return failures
 }
@@ -501,7 +516,7 @@ const failures = [
   ...(await runPhase("并行检查", parallelSteps)),
   ...(await runTestsPhase("重步骤（单测独占）", heavySteps)),
   ...(await runPhase("构建与文档", buildSteps)),
-  ...runSerial(tailSteps),
+  ...(await runSerial(tailSteps)),
 ]
 const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
 

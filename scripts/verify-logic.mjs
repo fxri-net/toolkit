@@ -13,3 +13,25 @@ export function touchesBuild(name) {
   if (BUILD_TOUCH_FILES.has(name)) return true
   return /^tsconfig[^/]*\.json$/.test(name)
 }
+
+// 环境抖动特征：Windows 文件占用、杀软扫描与并行负载造成的瞬时失败，重试一次通常即过。
+// 只匹配明确的系统级错误；断言失败、类型错误与普通退出码不在其列，避免把真实缺陷当抖动放过
+const TRANSIENT_PATTERNS = [
+  /EPERM/,
+  /EBUSY/,
+  /ETXTBSY/,
+  /EACCES/,
+  /operation not permitted/i,
+  /resource busy/i,
+  /being used by another process/i,
+  /Test timed out/i,
+]
+
+/**
+ * 判断失败输出是否属于环境抖动。
+ * @param {string} output 失败的 stdout 与 stderr 合并文本
+ * @return {boolean} true 表示可以重试一次
+ */
+export function isTransientFailure(output) {
+  return TRANSIENT_PATTERNS.some((pattern) => pattern.test(output))
+}
