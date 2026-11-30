@@ -48,6 +48,13 @@ for (const name of skillNames) {
     errors.push(`skills/${name}/SKILL.md 版本双写位不一致：frontmatter ${version || "无"} / 正文 ${body || "无"}`)
   }
   if (!version) errors.push(`skills/${name}/SKILL.md 未声明 metadata.version`)
+  // 技能入口随包分发：不得出现本仓规范编号或仓库脚本路径，读者项目没有这些对象
+  for (const [label, pattern] of [
+    ["本仓规范编号 C-<n>", /\bC-\d+\b/],
+    ["仓库脚本路径 scripts/*.mjs", /scripts\/[a-z0-9-]+\.mjs/],
+  ]) {
+    if (pattern.test(text)) errors.push(`skills/${name}/SKILL.md 出现${label}：改为通用表述或放进 references`)
+  }
 }
 
 // 解析技能表：表头以「技能」开头，跳过隔离行，读到非表格行为止

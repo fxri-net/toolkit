@@ -30,36 +30,33 @@ export function parseEnvNames(text) {
 }
 
 /**
- * 渲染三列变量表正文（不含标记）。
+ * 渲染单列变量清单正文（不含标记）。
  * @param {string[]} names 变量名
- * @return {string} 表格正文
+ * @return {string} 清单正文
  */
 export function renderTableBody(names) {
-  const cells = names.map((name) => `\`${name}\``)
-  while (cells.length % 3 !== 0) cells.push("")
-  const rows = []
-  for (let index = 0; index < cells.length; index += 3) {
-    rows.push(`| ${cells.slice(index, index + 3).join(" | ")} |`)
-  }
   return [
     "本工具自身的环境变量只认 `FX_TOOLKIT_` 前缀，当前清单：",
     "",
-    "| 环境变量 | 环境变量 | 环境变量 |",
-    "| --- | --- | --- |",
-    ...rows,
+    ...names.map((name) => `- \`${name}\``),
   ].join("\n")
 }
 
-// 假现场：解析、内部变量剔除与三列补齐都在内存中断言，不写盘
+// 假现场：解析、内部变量剔除与单列渲染都在内存中断言，不写盘
 function selfTest() {
   const names = parseEnvNames('export const ENV_A = "FX_TOOLKIT_A"\nexport const ENV_CLIP_FILE = "FX_TOOLKIT_CLIP_FILE"\n')
   const body = renderTableBody(names)
-  const ok = names.length === 1 && names[0] === "FX_TOOLKIT_A" && body.includes("`FX_TOOLKIT_A`") && !body.includes("CLIP_FILE")
+  const ok =
+    names.length === 1 &&
+    names[0] === "FX_TOOLKIT_A" &&
+    body.includes("- `FX_TOOLKIT_A`") &&
+    !body.includes("CLIP_FILE") &&
+    !body.includes("| 环境变量 | 环境变量")
   if (!ok) {
-    console.error("⚠️ 环境变量生成器自检失败：解析或内部变量剔除不符合预期")
+    console.error("⚠️ 环境变量生成器自检失败：解析、剔除或单列渲染不符合预期")
     process.exit(1)
   }
-  console.log("环境变量生成器自检通过：解析、剔除与表格渲染正常")
+  console.log("环境变量生成器自检通过：解析、剔除与单列渲染正常")
 }
 
 if (process.argv.includes("--self-test")) {

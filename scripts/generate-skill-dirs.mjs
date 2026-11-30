@@ -35,40 +35,32 @@ export function parseSkillDirs(text) {
 }
 
 /**
- * 渲染三列目录表正文（含数量标题，不含标记）。
+ * 渲染单列目录清单正文（含数量标题，不含标记）。
  * @param {string[]} dirs 候选目录
- * @return {string} 表格正文
+ * @return {string} 清单正文
  */
 export function renderTableBody(dirs) {
-  const cells = dirs.map((dir) => `\`${dir}/\`${NOTES.get(dir) ?? ""}`)
-  while (cells.length % 3 !== 0) cells.push("")
-  const rows = []
-  for (let index = 0; index < cells.length; index += 3) {
-    rows.push(`| ${cells.slice(index, index + 3).join(" | ")} |`)
-  }
   return [
     `**项目面候选目录**（${dirs.length} 个，仅在目录已存在时落壳）：`,
     "",
-    "| 候选目录 | 候选目录 | 候选目录 |",
-    "| --- | --- | --- |",
-    ...rows,
+    ...dirs.map((dir) => `- \`${dir}/\`${NOTES.get(dir) ?? ""}`),
   ].join("\n")
 }
 
-// 假现场：解析、计数与三列补齐都在内存中断言，不写盘
+// 假现场：解析、计数与单列渲染都在内存中断言，不写盘
 function selfTest() {
   const sample = parseSkillDirs('export const PROJECT_SKILL_DIRS = [\n  ".agents/skills",\n  ".trae/skills",\n  "agent/skills",\n]')
   const body = renderTableBody(sample)
   const ok =
     body.includes("（3 个，") &&
-    body.includes("`.agents/skills/`（真源）") &&
-    body.includes("`agent/skills/`（Eve）") &&
-    body.split("\n").filter((line) => line.startsWith("| `.agents")).length === 1
+    body.includes("- `.agents/skills/`（真源）") &&
+    body.includes("- `agent/skills/`（Eve）") &&
+    !body.includes("| 候选目录 | 候选目录")
   if (!ok) {
-    console.error("⚠️ 候选目录生成器自检失败：表格渲染不符合预期")
+    console.error("⚠️ 候选目录生成器自检失败：单列渲染不符合预期")
     process.exit(1)
   }
-  console.log("候选目录生成器自检通过：解析、计数与表格渲染正常")
+  console.log("候选目录生成器自检通过：解析、计数与单列渲染正常")
 }
 
 if (process.argv.includes("--self-test")) {

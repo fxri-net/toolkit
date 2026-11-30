@@ -70,6 +70,32 @@ describe("规范一致性：技能 references 引用", () => {
   })
 })
 
+// 技能入口中立性：入口随包分发，不得出现本仓规范编号或仓库脚本路径；references 的格式示例不受限
+describe("规范一致性：技能入口中立性", () => {
+  const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }
+  const withBody = (body: string) => skillDoc.replace("细则见 `references/task-spec.md`。", body)
+
+  it("入口出现本仓规范编号时报 error", () => {
+    const root = createFixture({ ...base, "skills/fxri-demo/SKILL.md": withBody("行序按名称升序（C-70）。") })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("本仓规范编号")
+  })
+
+  it("入口出现仓库脚本路径时报 error", () => {
+    const root = createFixture({ ...base, "skills/fxri-demo/SKILL.md": withBody("对齐口径见 scripts/check-demo.mjs。") })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("仓库脚本路径")
+  })
+
+  it("references 里的格式示例不受影响", () => {
+    const root = createFixture({ ...base, "skills/fxri-demo/references/spec.md": "索引示例：`C-1`\n" })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(0)
+  })
+})
+
 // C-49 离线自包含：正文远端链接、越界相对链接、无兜底的兄弟技能引用都要能拦住
 describe("规范一致性：技能离线自包含（C-49）", () => {
   const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }

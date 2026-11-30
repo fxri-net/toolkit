@@ -130,11 +130,15 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 <!-- toolkit:env-vars:start -->
 本工具自身的环境变量只认 `FX_TOOLKIT_` 前缀，当前清单：
 
-| 环境变量 | 环境变量 | 环境变量 |
-| --- | --- | --- |
-| `FX_TOOLKIT_AGENT` | `FX_TOOLKIT_CHECK_WARN` | `FX_TOOLKIT_DEBUG_UPDATE_CHECK` |
-| `FX_TOOLKIT_NO_UPDATE_CHECK` | `FX_TOOLKIT_REDACT` | `FX_TOOLKIT_USAGE_AGENT` |
-| `FX_TOOLKIT_USAGE_DIR` | `FX_TOOLKIT_USAGE_NO_WORKER` | `FX_TOOLKIT_USAGE_SESSION` |
+- `FX_TOOLKIT_AGENT`
+- `FX_TOOLKIT_CHECK_WARN`
+- `FX_TOOLKIT_DEBUG_UPDATE_CHECK`
+- `FX_TOOLKIT_NO_UPDATE_CHECK`
+- `FX_TOOLKIT_REDACT`
+- `FX_TOOLKIT_USAGE_AGENT`
+- `FX_TOOLKIT_USAGE_DIR`
+- `FX_TOOLKIT_USAGE_NO_WORKER`
+- `FX_TOOLKIT_USAGE_SESSION`
 <!-- toolkit:env-vars:end -->
 
 旧名（如 `FX_REDACT`、`TOOLKIT_USAGE_DIR`）不再读取：命中时只在 stderr 提示一次，取值按新名或默认值处理。

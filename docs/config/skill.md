@@ -196,15 +196,25 @@ DeepSeek Harness 的项目级技能目录与项目面真源同路径（`<仓库�
 <!-- toolkit:skill-dirs:start -->
 **项目面候选目录**（19 个，仅在目录已存在时落壳）：
 
-| 候选目录 | 候选目录 | 候选目录 |
-| --- | --- | --- |
-| `.agents/skills/`（真源） | `.trae/skills/` | `.claude/skills/` |
-| `agent/skills/`（Eve） | `.augment/skills/` | `.codebuddy/skills/` |
-| `.continue/skills/` | `.crush/skills/` | `.devin/skills/` |
-| `.goose/skills/` | `.grok/skills/` | `.hermes/skills/` |
-| `.iflow/skills/` | `.junie/skills/` | `.kiro/skills/` |
-| `.openhands/skills/` | `.qwen/skills/` | `.roo/skills/` |
-| `.windsurf/skills/` |  |  |
+- `.agents/skills/`（真源）
+- `.trae/skills/`
+- `.claude/skills/`
+- `agent/skills/`（Eve）
+- `.augment/skills/`
+- `.codebuddy/skills/`
+- `.continue/skills/`
+- `.crush/skills/`
+- `.devin/skills/`
+- `.goose/skills/`
+- `.grok/skills/`
+- `.hermes/skills/`
+- `.iflow/skills/`
+- `.junie/skills/`
+- `.kiro/skills/`
+- `.openhands/skills/`
+- `.qwen/skills/`
+- `.roo/skills/`
+- `.windsurf/skills/`
 <!-- toolkit:skill-dirs:end -->
 
 `.cursor/skills/`、`.trae-cn/skills/` 是这两家 agent 的**全局**目录，不在项目级候选内。
