@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次要写或改变更集、抬版本、写 CHANGELOG、打标签、发布、推送，或用户说发一版、出个版本、记一下这次改动，就加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常 commit message 撰写与 git 提交操作。
 license: MIT
 metadata:
-  version: "1.4.15"
+  version: "1.4.16"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.15（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.4.16（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -93,7 +93,7 @@ metadata:
     再跑一次 `toolkit release mirror`，否则镜像一致性校验会失败
 6. 清理：删除已消费的 `.changeset/*.md`
 7. 门禁：发布前跑一次项目的验收命令（如 `pnpm verify`）——**关卡设在发布前而非推送前**：发布到包仓库 / 制品库不可逆，推送失败重推即可，故必须拦在不可逆动作之前；任一步失败即中止发版，不进入提交、打标签、发布
-   - 文档站规则版本表（如 `docs/cli/docs-check.md`）新增行的「首次发布」须与本次版本一致；不一致先改文档再跑门禁
+   - 文档站的规则版本表页新增行的「首次发布」须与本次版本一致；不一致先改文档再跑门禁
 8. 发布：提交版本与 CHANGELOG 改动 → 打 `vX.Y.Z` 标签 → 按项目渠道发布（如 `npm publish`）
 
 ⚠️ 自动生成的条目必须人工核对润色，与仓库既有 CHANGELOG 风格保持一致。
