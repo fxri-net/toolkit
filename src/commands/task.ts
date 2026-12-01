@@ -8,11 +8,16 @@ import { exportTasks, toJSONData } from "../tasks/export"
 import { importTasks } from "../tasks/import"
 import { archiveTasks } from "../tasks/archive"
 import {
+  archiveCandidateOptions,
   archiveFilePath,
+  checkArchiveCandidates,
   checkArchiveHistory,
+  checkPendingArchiveCandidates,
+  checkStagedArchiveCandidates,
   materializeArchiveContent,
   mergeArchiveContent,
   readArchiveFile,
+  type ArchiveHistoryCandidate,
 } from "../tasks/archive-maintain"
 import { computeStats, renderStats } from "../tasks/stats"
 import { validateTasks, type CheckIssue } from "../tasks/validate"
@@ -220,11 +225,55 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
+  // 整理候选的处置选项：默认推荐合并，拆分与暂不处理由用户改选
+  function renderArchiveCandidateOptions(candidate: ArchiveHistoryCandidate): void {
+    for (const [index, option] of archiveCandidateOptions(candidate).entries()) {
+      console.log(`    ${index + 1}. ${option.label}${option.recommended ? "（推荐）" : ""}`)
+      if (option.command) console.log(`       ${option.command}`)
+      console.log(`       ${option.effect}`)
+    }
+  }
+
+  // 归档前检查未提交归档块：TTY 下让用户选择处置方式，非 TTY 只打印并继续
+  async function precheckPendingArchive(ctx: { dir: string }): Promise<boolean> {
+    const archiveDir = join(ctx.dir, "archive").replace(/\\/g, "/")
+    const pending = checkPendingArchiveCandidates(process.cwd(), archiveDir)
+    if (pending.length === 0) return true
+    console.warn(`⚠️ 归档前发现 ${pending.length} 处未提交的归档块：`)
+    for (const candidate of pending) {
+      console.warn(`  ${candidate.file}：${candidate.blocks.join("、")}`)
+      renderArchiveCandidateOptions(candidate)
+    }
+    if (!isInteractive()) {
+      console.log(line.hint("非交互环境：默认推荐合并同类需求的归档块；本次继续归档，请在提交前处理"))
+      return true
+    }
+    const choice = await askSelect<"merge" | "split" | "skip">({
+      message: "如何处置未提交的归档块？",
+      choices: [
+        { name: "合并同类需求的归档块（推荐）", value: "merge" },
+        { name: "按任务拆分提交", value: "split" },
+        { name: "暂不处理，继续归档", value: "skip" },
+      ],
+      default: "merge",
+    })
+    if (choice === null) {
+      reportCancelled()
+      return false
+    }
+    if (choice !== "skip") {
+      console.log(line.hint("请先执行上面的命令处理未提交块，再重新归档"))
+      return false
+    }
+    return true
+  }
+
   // 归档：只归档终结态任务，--dry-run 只预览
-  function runTasksArchive(options: TasksCommonOptions & { dryRun?: boolean; task?: string }): void {
+  async function runTasksArchive(options: TasksCommonOptions & { dryRun?: boolean; task?: string }): Promise<void> {
     const ctx = resolveTasksContext(options)
     if (!ctx) return
     const dryRun = Boolean(options.dryRun)
+    if (!dryRun && !(await precheckPendingArchive(ctx))) return
     try {
       const result = archiveTasks(ctx.dir, ctx.redact, { dryRun, warn: ctx.warn, task: options.task })
       // 授权行未补记开工凭据：已完成的档被拒绝归档，按失败退出，避免固化落档时点状态
@@ -268,6 +317,17 @@ export function registerTasksCommands(program: Command): void {
         printIssues(issues.filter((i) => i.level === "warn"), { emptyMessage: false })
       } else {
         console.log(line.hint("（软告警已关闭，警告不展示）"))
+      }
+      if (options.staged) {
+        const archiveDir = join(ctx.dir, "archive").replace(/\\/g, "/")
+        const candidates = checkStagedArchiveCandidates(process.cwd(), archiveDir)
+        if (candidates.length > 0) {
+          console.log(`整理候选：${candidates.length} 项（暂存区单提交新增多个归档块）`)
+          for (const candidate of candidates) {
+            console.log(`  ${candidate.file}：${candidate.blocks.join("、")}`)
+            renderArchiveCandidateOptions(candidate)
+          }
+        }
       }
       if (issues.length === 0) console.log(line.ok("未发现问题"))
       if (errorCount > 0) process.exitCode = 1
@@ -862,21 +922,39 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
-  // 历史落位校验：新增块连续置顶、完成时间不晚于提交时间、既有块只追加合并记录
-  function runArchiveHistoryCheck(options: TasksCommonOptions & { range: string; format?: string }): void {
+  // 历史落位校验：新增块连续置顶、完成时间不晚于提交时间、既有块只追加合并记录；
+  // 同时输出整理候选（单提交多块、工作区未提交块），候选不阻断，由整理流程判断
+  function runArchiveHistoryCheck(options: TasksCommonOptions & { range?: string; pending?: boolean; format?: string }): void {
     const ctx = resolveTasksContext(options)
     if (!ctx) return
     if (!assertJsonFormat(options.format)) return
+    if (!options.range && !options.pending) {
+      console.error("⚠️ 需要 --range <range> 或 --pending")
+      process.exitCode = 1
+      return
+    }
     try {
       // git 只认仓库相对路径的斜杠形态，Windows 下先归一，避免 pathspec 不匹配
       const archiveDir = join(ctx.dir, "archive").replace(/\\/g, "/")
-      const issues = checkArchiveHistory(process.cwd(), options.range, archiveDir)
+      const issues = options.range ? checkArchiveHistory(process.cwd(), options.range, archiveDir) : []
+      const candidates = [
+        ...(options.range ? checkArchiveCandidates(process.cwd(), options.range, archiveDir) : []),
+        ...(options.pending ? checkPendingArchiveCandidates(process.cwd(), archiveDir) : []),
+      ]
       if (options.format === "json") {
-        printJson(jsonEnvelope({ command: "task archive check", data: { range: options.range, issues } }))
+        printJson(jsonEnvelope({ command: "task archive check", data: { range: options.range ?? null, pending: Boolean(options.pending), issues, candidates } }))
       } else {
         console.log(`归档落位检查：发现 ${issues.length} 处问题`)
         for (const issue of issues) console.log(`  ${issue.commit} ${issue.file}：${issue.message}`)
-        if (issues.length === 0) console.log(line.ok("未发现问题"))
+        if (candidates.length > 0) {
+          console.log(`整理候选：${candidates.length} 项（不阻断，由整理流程判断是否需要处理）`)
+          for (const candidate of candidates) {
+            const where = candidate.commit ? `${candidate.commit} ${candidate.file}` : `未提交 ${candidate.file}`
+            const reason = candidate.kind === "multi-block" ? "单提交新增多个块" : "工作区未提交块"
+            console.log(`  ${where}：${reason}（${candidate.blocks.join("、")}）`)
+          }
+        }
+        if (issues.length === 0 && candidates.length === 0) console.log(line.ok("未发现问题"))
       }
       if (issues.length > 0) process.exitCode = 1
     } catch (e) {
@@ -893,7 +971,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--task <key>", "只归档指定任务（唯一键）")
     .action(async (options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
       if (!(await ensureProjectSelected())) return
-      runTasksArchive(options)
+      await runTasksArchive(options)
     })
 
   addTasksCommonOptions(archiveCmd.command("merge").description("渲染合并记录：把被吸收任务写成 `## 过程摘要` 追加到终态块"))
@@ -916,8 +994,9 @@ export function registerTasksCommands(program: Command): void {
       runArchiveMaterialize(options as never)
     })
 
-  addTasksCommonOptions(archiveCmd.command("check").description("归档落位校验：新增块连续置顶、完成时间不晚于提交时间"))
-    .requiredOption("--range <range>", "提交范围（如 base..HEAD）")
+  addTasksCommonOptions(archiveCmd.command("check").description("归档落位校验：新增块连续置顶、完成时间不晚于提交时间；输出整理候选"))
+    .option("--range <range>", "提交范围（如 base..HEAD）")
+    .option("--pending", "同时扫描工作区未提交的归档块")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: TasksCommonOptions & Record<string, never>) => {
       runArchiveHistoryCheck(options as never)

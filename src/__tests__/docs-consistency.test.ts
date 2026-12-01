@@ -88,6 +88,53 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(skills, "history-compaction 仍指向无承载的 recap").not.toContain("fxri-plan-recap")
   })
 
+  it("轻量配对按同一需求链识别，允许跨任务、不要求提交图相邻", () => {
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    expect(reference, "参考未写清轻量配对可跨任务").toContain("允许跨任务、不要求提交图相邻")
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; variants: Array<{ id: string; summary: string }> }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "history-compaction")
+    const light = concept?.variants.find((item) => item.id === "light-pass")
+    expect(light?.summary, "概念 light-pass 未写清可跨任务").toContain("允许跨任务、不要求提交图相邻")
+  })
+
+  it("计划表行号每次从 R1 起，不跨计划累加", () => {
+    expect(readDoc("skills/fxri-plan-task/SKILL.md"), "SKILL 未写计划行号规则").toContain("不跨计划累加")
+    expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 未写计划行号规则").toContain("不跨计划累加")
+  })
+
+  it("概念包含归档感知重写能力", () => {
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    expect(reference, "参考缺少归档感知重写").toContain("归档感知重写")
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; variants: Array<{ id: string; summary: string }> }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "history-compaction")
+    const variant = concept?.variants.find((item) => item.id === "archive-aware-rewrite")
+    expect(variant?.summary, "概念缺少归档感知重写变体").toBeDefined()
+    expect(variant?.summary).toContain("重新生成归档数据")
+  })
+
+  // 合并后的时间既决定提交时间也决定排列：提交升序、归档块降序，二者互为逆序
+  it("历史整理按终态完成时间升序重排提交，归档块保持降序", () => {
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    expect(reference, "参考未写提交按组终态完成时间升序").toContain("按组终态完成时间升序")
+    expect(reference, "参考未写提交时间单调").toContain("单调不减")
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{
+        id: string
+        variants: Array<{ id: string; summary: string }>
+        adoption: { steps: Array<{ detail: string }> }
+      }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "history-compaction")
+    const variant = concept?.variants.find((item) => item.id === "archive-aware-rewrite")
+    expect(variant?.summary, "概念归档感知重写未写提交升序").toContain("升序")
+    const details = (concept?.adoption.steps ?? []).map((step) => step.detail).join("\n")
+    expect(details, "概念步骤未写归档块降序").toContain("降序")
+  })
+
   it("发版技能写明不可逆动作逐次授权与会话级授权的有效期", () => {
     const text = readDoc("skills/fxri-release-changelog/SKILL.md")
     expect(text).toContain("逐次授权")

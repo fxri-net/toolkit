@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it } from "vitest"
 import { tempDir } from "./helpers"
 import {
   appendMergeSummary,
+  archiveCandidateOptions,
+  checkArchiveCandidates,
   checkArchiveHistory,
+  checkPendingArchiveCandidates,
+  checkStagedArchiveCandidates,
   materializeArchiveContent,
   mergeArchiveContent,
   summaryEntries,
@@ -43,6 +47,8 @@ function archive(blocks: string[]): string {
 
 const OLD = "20261130-甲-旧任务"
 const NEW = "20261130-甲-新任务"
+const NEWER = "20261130-甲-更新任务"
+const NEWEST = "20261130-甲-最新任务"
 
 describe("归档合并记录", () => {
   it("首次合并渲染小节并写明次数与完整标题", () => {
@@ -169,6 +175,79 @@ describe("历史落位校验", () => {
     expect(issues.some((i) => i.message.includes("晚于提交时间"))).toBe(true)
   })
 
+  it("单提交新增多个块时进入整理候选，但不判为落位问题", () => {
+    const dir = repoWith(
+      archive([block(OLD, "2026-11-30 11:00")]),
+      archive([block(NEWER, "2026-11-30 13:00"), block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      "2026-11-30T13:30:00+08:00",
+    )
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+    const candidates = checkArchiveCandidates(dir, "HEAD~1..HEAD")
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({ kind: "multi-block", blocks: [NEWER, NEW] })
+  })
+
+  it("候选处置选项默认推荐合并，拆分与暂不处理随后", () => {
+    const options = archiveCandidateOptions({ commit: null, file: REL, kind: "pending", blocks: [NEW, OLD] })
+    expect(options.map((item) => item.id)).toEqual(["merge", "split", "skip"])
+    expect(options[0]?.recommended).toBe(true)
+    expect(options[0]?.command).toContain("task archive merge")
+    expect(options.slice(1).every((item) => !item.recommended)).toBe(true)
+  })
+
+  it("暂存区单提交新增多个块时进入整理候选", () => {
+    const dir = repoWith(
+      archive([block(OLD, "2026-11-30 11:00")]),
+      archive([block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      "2026-11-30T12:30:00+08:00",
+    )
+    writeFileSync(
+      join(dir, REL),
+      archive([block(NEWEST, "2026-11-30 14:00"), block(NEWER, "2026-11-30 13:00"), block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      "utf8",
+    )
+    execFileSync("git", ["add", REL], { cwd: dir })
+    const candidates = checkStagedArchiveCandidates(dir)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({ kind: "multi-block", commit: "staged", blocks: [NEWEST, NEWER] })
+  })
+
+  it("工作区未提交的新块进入整理候选", () => {
+    const dir = repoWith(
+      archive([block(OLD, "2026-11-30 11:00")]),
+      archive([block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      "2026-11-30T12:30:00+08:00",
+    )
+    writeFileSync(join(dir, REL), archive([block(NEWER, "2026-11-30 13:00"), block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]), "utf8")
+    const candidates = checkPendingArchiveCandidates(dir)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({ kind: "pending", commit: null, blocks: [NEWER] })
+  })
+
+  it("首个提交新建归档文件时按空基线处理，不报错", () => {
+    const dir = tempDir()
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@t",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@t",
+    }
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", env })
+    git("init", "-q")
+    writeFileSync(join(dir, "README.md"), "初始\n", "utf8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "初始")
+    mkdirSync(join(dir, ".tasks/archive/202611"), { recursive: true })
+    writeFileSync(join(dir, REL), archive([block(NEW, "2026-11-30 12:00")]), "utf8")
+    git("add", "-A")
+    execFileSync("git", ["commit", "-q", "-m", "新增归档"], {
+      cwd: dir,
+      env: { ...env, GIT_AUTHOR_DATE: "2026-11-30T12:30:00+08:00", GIT_COMMITTER_DATE: "2026-11-30T12:30:00+08:00" },
+    })
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
   it("既有块正文被改写时报错，追加合并记录则放行", () => {
     const before = archive([block(OLD, "2026-11-30 11:00")])
     const rewritten = archive([block(OLD, "2026-11-30 11:00").replace("的背景。", "被改写的背景。")])
@@ -188,5 +267,15 @@ describe("历史落位校验", () => {
       "HEAD~1..HEAD",
     )
     expect(mergedIssues).toEqual([])
+  })
+
+  it("既有块只补标题后空行时放行，纯格式归不算正文改写", () => {
+    const compact = block(OLD, "2026-11-30 11:00").replace("## 背景\n\n", "## 背景\n")
+    const formatted = block(OLD, "2026-11-30 11:00")
+    const issues = checkArchiveHistory(
+      repoWith(archive([compact]), archive([formatted]), "2026-11-30T12:30:00+08:00"),
+      "HEAD~1..HEAD",
+    )
+    expect(issues).toEqual([])
   })
 })

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   isRecognizableCompleted,
+  normalizeBlockBody,
   normalizeCompleted,
   parseArchiveBlocks,
   renderArchiveFile,
@@ -137,10 +138,19 @@ export interface ArchiveHistoryIssue {
   message: string
 }
 
-// 归档块正文改动是否只是工具生成的合并记录追加
+// 整理候选：多块提交（跨任务混批）或未提交的归档块
+export interface ArchiveHistoryCandidate {
+  commit: string | null
+  file: string
+  kind: "multi-block" | "pending"
+  blocks: string[]
+}
+
+// 归档块正文改动是否只是工具生成的合并记录追加；
+// 比较前按渲染规则归一，纯格式调整（标题后补空行等）不算正文改写
 function isSummaryAppend(before: string, after: string): boolean {
-  const b = before.replace(/\r\n/g, "\n").trim()
-  const a = after.replace(/\r\n/g, "\n").trim()
+  const b = normalizeBlockBody(before)
+  const a = normalizeBlockBody(after)
   if (a === b) return true
   return a.startsWith(b) && a.slice(b.length).trimStart().startsWith(SUMMARY_HEADING)
 }
@@ -148,23 +158,32 @@ function isSummaryAppend(before: string, after: string): boolean {
 // 取指定提交的归档文件内容；文件在该提交不存在时返回空串
 function showFile(cwd: string, rev: string, file: string): string {
   try {
-    return execFileSync("git", ["show", `${rev}:${file}`], { cwd, encoding: "utf8" })
+    // 新建文件在父提交中不存在时 git 会往 stderr 写 fatal；这里按空基线处理并静默
+    return execFileSync("git", ["show", `${rev}:${file}`], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
   } catch {
     return ""
   }
 }
 
-// 按提交顺序校验归档落位：新增块连续置顶、块完成时间不晚于提交时间、
-// 既有块正文只允许追加合并记录、不得删除块；任一不满足即记为问题
-export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".tasks/archive"): ArchiveHistoryIssue[] {
+// 单提交内归档变化：块集合与提交时间，供落位校验与整理候选共用
+interface CommitArchiveDelta {
+  commit: string
+  when: string
+  file: string
+  before: ArchiveBlockInfo[]
+  after: ArchiveBlockInfo[]
+  added: ArchiveBlockInfo[]
+  removed: ArchiveBlockInfo[]
+}
+
+// 按提交顺序收集归档文件的块变化，提交时间取本机时区的「YYYY-MM-DD HH:mm」
+function collectCommitDeltas(cwd: string, range: string, archiveDir: string): CommitArchiveDelta[] {
   const commits = execFileSync("git", ["rev-list", "--reverse", range], { cwd, encoding: "utf8" })
     .split("\n")
     .map((s) => s.trim())
     .filter(Boolean)
-  const issues: ArchiveHistoryIssue[] = []
+  const deltas: CommitArchiveDelta[] = []
   for (const commit of commits) {
-    const short = commit.slice(0, 8)
-    // 提交时间取本机时区的「YYYY-MM-DD HH:mm」，与块内完成时间同一比较口径
     const when = execFileSync("git", ["show", "-s", "--format=%cd", "--date=format:%Y-%m-%d %H:%M", commit], {
       cwd,
       encoding: "utf8",
@@ -174,39 +193,156 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".t
       .map((s) => s.trim())
       .filter((s) => s.endsWith(".md"))
     for (const file of changed) {
-      const before = parseArchiveBlocks(showFile(cwd, `${commit}^`, file))
-      const after = parseArchiveBlocks(showFile(cwd, commit, file))
-      const oldTitles = new Set(before.blocks.map((b) => b.title))
-      const newTitles = new Set(after.blocks.map((b) => b.title))
-      const added = after.blocks.filter((b) => !oldTitles.has(b.title))
-      const removed = before.blocks.filter((b) => !newTitles.has(b.title))
-      // 新增块必须占据文件最前的连续位置：归档命令只会把本次任务 prepend 到最前
-      for (let i = 0; i < added.length; i++) {
-        if (after.blocks[i]?.title !== added[i]?.title) {
-          issues.push({ commit: short, file, message: `新增块「${added[i]?.title}」未连续置顶：它被排在第 ${after.blocks.indexOf(added[i] as ArchiveBlockInfo) + 1} 块` })
-        }
+      const before = parseArchiveBlocks(showFile(cwd, `${commit}^`, file)).blocks
+      const after = parseArchiveBlocks(showFile(cwd, commit, file)).blocks
+      const oldTitles = new Set(before.map((b) => b.title))
+      const newTitles = new Set(after.map((b) => b.title))
+      deltas.push({
+        commit,
+        when,
+        file,
+        before,
+        after,
+        added: after.filter((b) => !oldTitles.has(b.title)),
+        removed: before.filter((b) => !newTitles.has(b.title)),
+      })
+    }
+  }
+  return deltas
+}
+
+// 按提交顺序校验归档落位：新增块连续置顶、块完成时间不晚于提交时间、
+// 既有块正文只允许追加合并记录、不得删除块；任一不满足即记为问题
+export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".tasks/archive"): ArchiveHistoryIssue[] {
+  const issues: ArchiveHistoryIssue[] = []
+  for (const delta of collectCommitDeltas(cwd, range, archiveDir)) {
+    const short = delta.commit.slice(0, 8)
+    const { file, before, after, added } = delta
+    // 新增块必须占据文件最前的连续位置：归档命令只会把本次任务 prepend 到最前
+    for (let i = 0; i < added.length; i++) {
+      if (after[i]?.title !== added[i]?.title) {
+        issues.push({ commit: short, file, message: `新增块「${added[i]?.title}」未连续置顶：它被排在第 ${after.indexOf(added[i] as ArchiveBlockInfo) + 1} 块` })
       }
-      // 块完成时间不得晚于提交时间，否则等于把未来记录提前写进历史
-      for (const b of added) {
-        if (isRecognizableCompleted(b.completed) && normalizeCompleted(b.completed) > when) {
-          issues.push({ commit: short, file, message: `新增块「${b.title}」完成时间 ${normalizeCompleted(b.completed)} 晚于提交时间 ${when}` })
-        }
+    }
+    // 块完成时间不得晚于提交时间，否则等于把未来记录提前写进历史
+    for (const b of added) {
+      if (isRecognizableCompleted(b.completed) && normalizeCompleted(b.completed) > delta.when) {
+        issues.push({ commit: short, file, message: `新增块「${b.title}」完成时间 ${normalizeCompleted(b.completed)} 晚于提交时间 ${delta.when}` })
       }
-      // 既有块只允许追加合并记录，正文其余改动视为手改
-      for (const b of after.blocks) {
-        const old = before.blocks.find((o) => o.title === b.title)
-        if (!old) continue
-        if (!isSummaryAppend(old.body, b.body)) {
-          issues.push({ commit: short, file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
-        }
+    }
+    // 既有块只允许追加合并记录，正文其余改动视为手改
+    for (const b of after) {
+      const old = before.find((o) => o.title === b.title)
+      if (!old) continue
+      if (!isSummaryAppend(old.body, b.body)) {
+        issues.push({ commit: short, file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
       }
-      // 删除块须由合并流程记录，单独删除视为丢档
-      for (const b of removed) {
-        issues.push({ commit: short, file, message: `块「${b.title}」被删除：删除须经 task archive merge --drop-absorbed 并留合并记录` })
-      }
+    }
+    // 删除块须由合并流程记录，单独删除视为丢档
+    for (const b of delta.removed) {
+      issues.push({ commit: short, file, message: `块「${b.title}」被删除：删除须经 task archive merge --drop-absorbed 并留合并记录` })
     }
   }
   return issues
+}
+
+// 整理候选：一个提交新增多个归档块，说明跨任务混批，需判断拆分或按功能块合并
+export function checkArchiveCandidates(cwd: string, range: string, archiveDir = ".tasks/archive"): ArchiveHistoryCandidate[] {
+  return collectCommitDeltas(cwd, range, archiveDir)
+    .filter((delta) => delta.added.length > 1)
+    .map((delta) => ({
+      commit: delta.commit.slice(0, 8),
+      file: delta.file,
+      kind: "multi-block" as const,
+      blocks: delta.added.map((b) => b.title),
+    }))
+}
+
+// 整理候选的处置选项：合并同类需求归档块默认推荐，拆分与暂不处理由用户改选
+export interface ArchiveCandidateOption {
+  id: "merge" | "split" | "skip"
+  label: string
+  command: string
+  effect: string
+  recommended: boolean
+}
+
+export function archiveCandidateOptions(candidate: ArchiveHistoryCandidate): ArchiveCandidateOption[] {
+  const blocks = candidate.blocks.join("、")
+  return [
+    {
+      id: "merge",
+      label: "合并同类需求的归档块",
+      command: "toolkit task archive merge --date <YYYYMMDD> --target <终态任务> --absorbed <被吸收任务...> --conclusion <结论>",
+      effect: `把 ${blocks} 中同一需求的多次归档合成一条终态记录，再提交一次`,
+      recommended: true,
+    },
+    {
+      id: "split",
+      label: "按任务拆分提交",
+      command: `git add ${candidate.file} && git commit -m "<任务标题>"`,
+      effect: "每个任务各提交一次，各带一个归档块",
+      recommended: false,
+    },
+    { id: "skip", label: "暂不处理", command: "", effect: "保留现状并记录原因，不进入整理", recommended: false },
+  ]
+}
+
+// 整理候选：暂存区里单提交新增多个归档块
+export function checkStagedArchiveCandidates(cwd: string, archiveDir = ".tasks/archive"): ArchiveHistoryCandidate[] {
+  let names: string[]
+  try {
+    names = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", archiveDir], { cwd, encoding: "utf8" })
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter((s) => s.endsWith(".md"))
+  } catch {
+    return []
+  }
+  const candidates: ArchiveHistoryCandidate[] = []
+  for (const file of names) {
+    const before = parseArchiveBlocks(showFile(cwd, "HEAD", file)).blocks
+    let staged = ""
+    try {
+      staged = execFileSync("git", ["show", `:${file}`], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+    } catch {
+      // 新文件或不可读时按空内容处理，块全部视为新增
+    }
+    const oldTitles = new Set(before.map((b) => b.title))
+    const added = parseArchiveBlocks(staged).blocks.filter((b) => !oldTitles.has(b.title))
+    if (added.length > 1) candidates.push({ commit: "staged", file, kind: "multi-block", blocks: added.map((b) => b.title) })
+  }
+  return candidates
+}
+
+// 整理候选：工作区里尚未提交的归档块，须先决定逐任务提交还是排除，再进入历史重写
+export function checkPendingArchiveCandidates(cwd: string, archiveDir = ".tasks/archive"): ArchiveHistoryCandidate[] {
+  const status = execFileSync("git", ["status", "--porcelain=v1", "-z", "--", archiveDir], { cwd, encoding: "utf8" })
+  const entries = status.split("\0").filter(Boolean)
+  const candidates: ArchiveHistoryCandidate[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as string
+    const code = entry.slice(0, 2)
+    // 重命名 / 复制在 -z 下紧跟原路径，跳过以免把旧路径当改动
+    if (code.startsWith("R") || code.startsWith("C")) {
+      i++
+      continue
+    }
+    const file = entry.slice(3)
+    if (!file.endsWith(".md")) continue
+    const before = parseArchiveBlocks(showFile(cwd, "HEAD", file)).blocks
+    let current = ""
+    try {
+      current = readFileSync(join(cwd, file), "utf8")
+    } catch {
+      // 删除的文件没有新增块，保持空内容
+    }
+    const oldTitles = new Set(before.map((b) => b.title))
+    const added = parseArchiveBlocks(current).blocks.filter((b) => !oldTitles.has(b.title))
+    if (added.length === 0) continue
+    candidates.push({ commit: null, file, kind: "pending", blocks: added.map((b) => b.title) })
+  }
+  return candidates
 }
 
 // 读取归档文件文本

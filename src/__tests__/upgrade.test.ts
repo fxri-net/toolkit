@@ -232,6 +232,17 @@ describe("升级迁移：备份清理", () => {
     expect(existsSync(join(backupRoot, "foreign"))).toBe(true)
   })
 
+  it("清空备份条目后回收空的备份根，保留 .toolkit", () => {
+    const root = makeProject({})
+    const backupRoot = join(root, ".toolkit", "backup")
+    const dir = join(backupRoot, "20260101-000000")
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "manifest.json"), "{}", "utf8")
+    pruneBackups({ cwd: root, layers: ["project"], keep: 0 })
+    expect(existsSync(backupRoot)).toBe(false)
+    expect(existsSync(join(root, ".toolkit"))).toBe(true)
+  })
+
   it("含本机数据迁移的备份单独回报，便于清理时提示回滚点", () => {
     const root = makeProject({})
     const backupRoot = join(root, ".toolkit", "backup")

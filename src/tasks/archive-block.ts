@@ -162,6 +162,11 @@ function normalizeHeadingSpacing(body: string): string {
   return out.join("\n")
 }
 
+// 正文归一：与 renderBlock 使用同一排版规则（标题后空行、去首尾空行），供历史比对忽略纯格式差异
+export function normalizeBlockBody(body: string): string {
+  return normalizeHeadingSpacing(body.replace(/\r\n/g, "\n")).trim()
+}
+
 // 组装块文本（无元数据行且无可识别完成时间时，保持无元数据行的原始结构，避免为垃圾串生成伪造元数据行）
 export function renderBlock(b: ArchiveBlockInfo): string {
   const meta = b.metaLine ?? (isRecognizableCompleted(b.completed) ? buildMetaLine(b.title, b.completed) : null)

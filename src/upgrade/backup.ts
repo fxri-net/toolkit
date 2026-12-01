@@ -1,6 +1,6 @@
 // 迁移备份：集中存放、清单记录哈希，恢复时先校验再写回
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { getHomeDir } from "../config"
 import { rootForPath } from "../safe-remove"
@@ -189,6 +189,14 @@ export function pruneBackups(options: { cwd: string; layers: readonly UpgradeLay
       if (readManifestDataFlag(dir)) result.dataBackups.push(dir)
       if (!dryRun) trashAwareRemove(dir, root)
       result.removed.push(dir)
+    }
+    // 清空后回收空的备份根；上层 .toolkit 保留为结构根
+    if (!dryRun && existsSync(root) && readdirSync(root).length === 0) {
+      try {
+        rmdirSync(root)
+      } catch {
+        // 被占用或无权限时保留，不阻断清理
+      }
     }
   }
   const baks: string[] = []

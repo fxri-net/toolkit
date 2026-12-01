@@ -29,6 +29,18 @@
 | 使用索引与事件不一致、重复事件 | `toolkit usage data rebuild` / `toolkit usage data dedupe` | 派生数据，可重建 |
 | 任务区本机路径 | `toolkit privacy scan --fix`（仅任务区） | 文档 / 技能中的路径仍人工处理 |
 
+## 归档候选的处置
+
+`task archive` / `task check --staged` 报出「未提交归档块」或「单提交多块」时，按下列顺序给出选项，默认推荐合并：
+
+1. **合并同类需求的归档块（推荐）**：
+   运行 `toolkit task archive merge --date <YYYYMMDD> --target <终态> --absorbed <被吸收...> --conclusion <结论>`，
+   合成一条终态记录后再提交一次。
+2. **按任务拆分提交**：每个任务各提交一次，各带一个归档块。
+3. **暂不处理**：保留现状并记录原因。
+
+TTY 下用选择器，默认停在第一项；非 TTY / CI 只打印三项与推荐项，不写盘。用户选拆分或暂不处理均有效，不强制合并；不同任务混批时以拆分为主。
+
 ## Tier 2：需预览或选择，不并入自动提议
 
 | 告警 | 命令 / 动作 | 原因 |

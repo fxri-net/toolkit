@@ -96,6 +96,7 @@ toolkit task archive merge --date 20261130 --target 20261130-甲-终态任务 \
 toolkit task archive materialize --date 20261130 --until "2026-11-30 12:00"
 toolkit task archive materialize --date 20261130 --include 20261130-甲-终态任务 --out <路径>
 toolkit task archive check --range 基线..HEAD
+toolkit task archive check --range 基线..HEAD --pending
 ```
 
 - `merge`：把被吸收任务渲染成 `## 过程摘要` 追加到终态块，条目写 `结论：完整被吸收标题 → 完整终态标题`，
@@ -103,7 +104,12 @@ toolkit task archive check --range 基线..HEAD
 - `materialize`：输出只含指定块的归档文本，块序按完成时间降序、文件前言保留；`--until` 按完成时间截止，
   与 `--include` 同时给出时以 `--include` 为准；默认写标准输出。
 - `check`：逐条提交校验落位——新增块须连续置顶、块完成时间不晚于提交时间、既有块只允许追加合并记录、不得删块；
-  存在问题即退出码 1，`--format json` 输出机器可读结果。需要 git 范围，不进 `pnpm verify`。
+  正文比较前按渲染规则归一，只补标题后空行等纯格式调整不算改写，改字、删行仍报；
+  存在问题即退出码 1，`--format json` 输出机器可读结果。`--range` 与 `--pending` 至少给一个。
+- `check` 同时输出整理候选 `candidates`：`multi-block` 表示单提交新增多个归档块，`pending` 表示工作区未提交的归档块；
+  候选只提示、不阻断（退出码仍由落位问题决定），供历史整理判断拆分、合并或先逐任务提交。不进 `pnpm verify`。
+- `archive` 归档前若发现未提交归档块，列出三项处置：合并同类需求（默认推荐）、按任务拆分提交、暂不处理；
+  TTY 下用选择器，选合并或拆分时中止本次归档并打印命令，非 TTY 只打印后继续。`task check --staged` 同样提示单提交多块。
 
 ### check
 
