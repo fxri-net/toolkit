@@ -12,6 +12,7 @@ title: 全局规则（rule）
 - 预设：`minimal`（极简：`workflow` + `preferences`，适合已有自己的代码规范、只想补授权、落盘和可裁剪偏好的项目）、
   `recommended`（推荐，默认：`core` + `output` + `workflow` + `preferences` + `commit`，多数项目从零起步）、
   `full`（全部 6 个模块，适合已启用技能统计）。
+- `usage` 仅在规则通道（`usage.channel=rule`）下需要；已启用 Hook 通道的项目可不采用，上报由 Hook 自动完成。
 - 交互选择时每项附一行说明；显示名、模块清单与适用面取自 `templates/rules/ruleset.json`，与文档站组合器同源。
 - 组合更新时间取所选模块的**最新锚点**；选择与顺序可缓存在 `~/.toolkit/cache/rules-selection.json`。
 

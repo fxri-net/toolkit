@@ -2,6 +2,7 @@
 
 > 本文件是 `conventions-spec.md` 的续篇，节号接续：读写判定、内容修订、表格形态、存量迁移、兼容读与自查清单。
 > 载体目录结构与索引 / 分册表结构见 `conventions-spec.md`；迁移执行步骤见 `conventions-migration.md`；文风与模板见 `conventions-templates.md`。
+
 ## 4. 端名规则
 
 - **与任务 frontmatter `scope` 取值逐字一致**：两者共用同一套词表，读取时才能机械匹配（任务写 `scope: web+server` → 加载 `web.md` + `server.md`）

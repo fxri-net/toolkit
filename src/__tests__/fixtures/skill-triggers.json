@@ -1,0 +1,795 @@
+{
+  "version": 2,
+  "categories": [
+    "explicit",
+    "implicit",
+    "artifact",
+    "neighbor",
+    "negative",
+    "combo"
+  ],
+  "skills": [
+    {
+      "skill": "fxri-plan-task",
+      "probes": [
+        {
+          "id": "task-1",
+          "category": "explicit",
+          "text": "用 fxri-plan-task 把这次改动建档",
+          "expect": "fxri-plan-task"
+        },
+        {
+          "id": "task-2",
+          "category": "implicit",
+          "text": "把这个功能改了，做完记一下",
+          "expect": "fxri-plan-task"
+        },
+        {
+          "id": "task-3",
+          "category": "artifact",
+          "text": "给我一个轻量任务档，记下对象、改动和回滚方式",
+          "expect": "fxri-plan-task"
+        },
+        {
+          "id": "task-4",
+          "category": "neighbor",
+          "text": "这次先不改，只想评估一下方案",
+          "expect": null
+        },
+        {
+          "id": "task-5",
+          "category": "negative",
+          "text": "今天几号，现在几点",
+          "expect": null
+        },
+        {
+          "id": "task-6",
+          "category": "combo",
+          "text": "改完功能把记录补上并归档",
+          "expect": "fxri-plan-task"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-plan-recap",
+      "probes": [
+        {
+          "id": "recap-1",
+          "category": "explicit",
+          "text": "用 fxri-plan-recap 收尾这次会话",
+          "expect": "fxri-plan-recap"
+        },
+        {
+          "id": "recap-2",
+          "category": "implicit",
+          "text": "今天先这样，明天继续",
+          "expect": "fxri-plan-recap"
+        },
+        {
+          "id": "recap-3",
+          "category": "artifact",
+          "text": "按三层恢复上次的现场",
+          "expect": "fxri-plan-recap"
+        },
+        {
+          "id": "recap-4",
+          "category": "neighbor",
+          "text": "上个需求接着做",
+          "expect": "fxri-plan-recap"
+        },
+        {
+          "id": "recap-5",
+          "category": "negative",
+          "text": "把这段代码格式化一下",
+          "expect": null
+        },
+        {
+          "id": "recap-6",
+          "category": "combo",
+          "text": "收个尾，把没记录的改动补上",
+          "expect": "fxri-plan-recap"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-plan-review",
+      "probes": [
+        {
+          "id": "review-1",
+          "category": "explicit",
+          "text": "用 fxri-plan-review 复核这份计划",
+          "expect": "fxri-plan-review"
+        },
+        {
+          "id": "review-2",
+          "category": "implicit",
+          "text": "这几个任务拆得合不合理，有没有漏项",
+          "expect": "fxri-plan-review"
+        },
+        {
+          "id": "review-3",
+          "category": "artifact",
+          "text": "给我一份复核结论表",
+          "expect": "fxri-plan-review"
+        },
+        {
+          "id": "review-4",
+          "category": "neighbor",
+          "text": "这个做法怎么落地，先给候选和代价",
+          "expect": "fxri-base-adoption"
+        },
+        {
+          "id": "review-5",
+          "category": "negative",
+          "text": "把标题改短一点",
+          "expect": null
+        },
+        {
+          "id": "review-6",
+          "category": "combo",
+          "text": "复核完把确认的疏漏补进任务档",
+          "expect": "fxri-plan-review"
+        },
+        {
+          "id": "review-7",
+          "category": "implicit",
+          "text": "复核任务，看看还有没有漏项",
+          "expect": "fxri-plan-review"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-base-adoption",
+      "probes": [
+        {
+          "id": "adoption-1",
+          "category": "explicit",
+          "text": "用 fxri-base-adoption 看这个做法怎么落地",
+          "expect": "fxri-base-adoption"
+        },
+        {
+          "id": "adoption-2",
+          "category": "implicit",
+          "text": "我们提交历史太乱了，值不值得整理",
+          "expect": "fxri-base-adoption"
+        },
+        {
+          "id": "adoption-3",
+          "category": "artifact",
+          "text": "给我概念清单和采纳步骤",
+          "expect": "fxri-base-adoption"
+        },
+        {
+          "id": "adoption-4",
+          "category": "neighbor",
+          "text": "想引入质量门禁，先看候选、成本和风险",
+          "expect": "fxri-base-adoption"
+        },
+        {
+          "id": "adoption-5",
+          "category": "negative",
+          "text": "把按钮主色改成蓝色",
+          "expect": null
+        },
+        {
+          "id": "adoption-6",
+          "category": "combo",
+          "text": "这个实践拿不准怎么落地，先给候选再拆任务",
+          "expect": "fxri-base-adoption"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-base-encoding",
+      "probes": [
+        {
+          "id": "encoding-1",
+          "category": "explicit",
+          "text": "用 fxri-base-encoding 定这个脚本的编码与行尾",
+          "expect": "fxri-base-encoding"
+        },
+        {
+          "id": "encoding-2",
+          "category": "implicit",
+          "text": "这个 ps1 一跑就首行报错，中文也乱码",
+          "expect": "fxri-base-encoding"
+        },
+        {
+          "id": "encoding-3",
+          "category": "artifact",
+          "text": "给我跨机器传中文文本的字节形态方案",
+          "expect": "fxri-base-encoding"
+        },
+        {
+          "id": "encoding-4",
+          "category": "neighbor",
+          "text": "写个 bat 调 Node 输出中文日志怎么不乱码",
+          "expect": "fxri-base-encoding"
+        },
+        {
+          "id": "encoding-5",
+          "category": "negative",
+          "text": "把这段 JSON 里的中文转成 URL 编码",
+          "expect": null
+        },
+        {
+          "id": "encoding-6",
+          "category": "combo",
+          "text": "接口返回的 CSV 要跨进程传给另一个脚本，先定字节形态",
+          "expect": "fxri-base-encoding"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-base-safety",
+      "probes": [
+        {
+          "id": "safety-1",
+          "category": "explicit",
+          "text": "用 fxri-base-safety 处理这次目录清理",
+          "expect": "fxri-base-safety"
+        },
+        {
+          "id": "safety-2",
+          "category": "implicit",
+          "text": "把旧 dist 和没用的备份都顺手删了",
+          "expect": "fxri-base-safety"
+        },
+        {
+          "id": "safety-3",
+          "category": "artifact",
+          "text": "列出要删的目标、不可恢复部分和回滚方式",
+          "expect": "fxri-base-safety"
+        },
+        {
+          "id": "safety-4",
+          "category": "neighbor",
+          "text": "用上一个版本把现在的内容盖回去",
+          "expect": "fxri-base-safety"
+        },
+        {
+          "id": "safety-5",
+          "category": "negative",
+          "text": "提交这次改动并写一条中文提交信息",
+          "expect": null
+        },
+        {
+          "id": "safety-6",
+          "category": "combo",
+          "text": "配置目录迁移前先备份，失败要能按清单恢复",
+          "expect": "fxri-base-safety"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-release-changelog",
+      "probes": [
+        {
+          "id": "release-1",
+          "category": "explicit",
+          "text": "用 fxri-release-changelog 发一版",
+          "expect": "fxri-release-changelog"
+        },
+        {
+          "id": "release-2",
+          "category": "implicit",
+          "text": "这版改动记一下，抬个版本",
+          "expect": "fxri-release-changelog"
+        },
+        {
+          "id": "release-3",
+          "category": "artifact",
+          "text": "给我变更集条目和新版本块",
+          "expect": "fxri-release-changelog"
+        },
+        {
+          "id": "release-4",
+          "category": "neighbor",
+          "text": "把这次提交信息写成中文标题",
+          "expect": null
+        },
+        {
+          "id": "release-5",
+          "category": "negative",
+          "text": "把这段代码按项目风格格式化",
+          "expect": null
+        },
+        {
+          "id": "release-6",
+          "category": "combo",
+          "text": "写变更集、跑门禁、打标签、发布",
+          "expect": "fxri-release-changelog"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-test-tty",
+      "probes": [
+        {
+          "id": "tty-1",
+          "category": "explicit",
+          "text": "用 fxri-test-tty 验证这个交互向导",
+          "expect": "fxri-test-tty"
+        },
+        {
+          "id": "tty-2",
+          "category": "implicit",
+          "text": "这个 CLI 向导在真终端里多选会不会挂起",
+          "expect": "fxri-test-tty"
+        },
+        {
+          "id": "tty-3",
+          "category": "artifact",
+          "text": "给我 PTY 驱动的断言清单，覆盖取消路径",
+          "expect": "fxri-test-tty"
+        },
+        {
+          "id": "tty-4",
+          "category": "neighbor",
+          "text": "给这个纯函数补单元测试",
+          "expect": null
+        },
+        {
+          "id": "tty-5",
+          "category": "negative",
+          "text": "页面上的保存按钮点了没反应",
+          "expect": null
+        },
+        {
+          "id": "tty-6",
+          "category": "combo",
+          "text": "单测之外，再用伪终端跑确认与取消",
+          "expect": "fxri-test-tty"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-writing-docs",
+      "probes": [
+        {
+          "id": "docs-1",
+          "category": "explicit",
+          "text": "用 fxri-writing-docs 写这一页文档",
+          "expect": "fxri-writing-docs"
+        },
+        {
+          "id": "docs-2",
+          "category": "implicit",
+          "text": "帮我写个 README，把安装步骤说清楚",
+          "expect": "fxri-writing-docs"
+        },
+        {
+          "id": "docs-3",
+          "category": "artifact",
+          "text": "新建一页文档并加进导航和索引",
+          "expect": "fxri-writing-docs"
+        },
+        {
+          "id": "docs-4",
+          "category": "neighbor",
+          "text": "改一下这个 SKILL.md 的触发描述和版本",
+          "expect": "fxri-writing-skill"
+        },
+        {
+          "id": "docs-5",
+          "category": "negative",
+          "text": "做一份季度汇报的 PPT",
+          "expect": null
+        },
+        {
+          "id": "docs-6",
+          "category": "combo",
+          "text": "文档页写完，顺便同步侧栏和索引",
+          "expect": "fxri-writing-docs"
+        }
+      ]
+    },
+    {
+      "skill": "fxri-writing-skill",
+      "probes": [
+        {
+          "id": "skill-1",
+          "category": "explicit",
+          "text": "用 fxri-writing-skill 新建一个技能",
+          "expect": "fxri-writing-skill"
+        },
+        {
+          "id": "skill-2",
+          "category": "implicit",
+          "text": "这个技能的触发词不准，用户换个说法就不加载",
+          "expect": "fxri-writing-skill"
+        },
+        {
+          "id": "skill-3",
+          "category": "artifact",
+          "text": "给技能拆 references 并递增两处版本",
+          "expect": "fxri-writing-skill"
+        },
+        {
+          "id": "skill-4",
+          "category": "neighbor",
+          "text": "写一页给用户看的操作说明",
+          "expect": "fxri-writing-docs"
+        },
+        {
+          "id": "skill-5",
+          "category": "negative",
+          "text": "把首页标题的措辞改得更口语一点",
+          "expect": null
+        },
+        {
+          "id": "skill-6",
+          "category": "combo",
+          "text": "技能改完跑 lint、bump 版本并补变更集",
+          "expect": "fxri-writing-skill"
+        }
+      ]
+    }
+  ],
+  "external": [],
+  "scenarios": [
+    {
+      "id": "s-plan-single",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "首页标题改短一点",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "把首页标题的措辞收一收",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-plan-multi",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "改一下订单页和接口，改完记着点",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "把这个功能从页面到接口一起改了",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-plan-nodoc",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "方案先定，这次先不改，只记录结论",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "先出方案，暂不动手",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-plan-lowcode",
+      "kind": "business",
+      "variants": [
+        {
+          "text": "用低代码搭个内部审批工具",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "低代码平台里做个申请表单和流程",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-plan-design",
+      "kind": "business",
+      "variants": [
+        {
+          "text": "画一版登录页视觉稿",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "设计一下这个页面的视觉",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-plan-data",
+      "kind": "business",
+      "variants": [
+        {
+          "text": "把测试库用户表加一列备注",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "给订单表补一个状态字段",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-plan-docx",
+      "kind": "business",
+      "variants": [
+        {
+          "text": "做一份 Word 交付文档",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "整理一份可交付的文档",
+          "expect": [
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-recap",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "今天先这样，明天继续",
+          "expect": [
+            "fxri-plan-recap"
+          ]
+        },
+        {
+          "text": "收工，明天接着来",
+          "expect": [
+            "fxri-plan-recap"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-recap"
+      ]
+    },
+    {
+      "id": "s-review",
+      "kind": "readonly",
+      "variants": [
+        {
+          "text": "这几个任务拆得合不合理",
+          "expect": [
+            "fxri-plan-review"
+          ]
+        },
+        {
+          "text": "帮我看看计划有没有漏",
+          "expect": [
+            "fxri-plan-review"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-plan-review"
+      ]
+    },
+    {
+      "id": "s-docs",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "写个 README 说明安装",
+          "expect": [
+            "fxri-writing-docs",
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "更新文档里的配置页",
+          "expect": [
+            "fxri-writing-docs",
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-writing-docs",
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-skill",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "这个技能触发词不准，调一下",
+          "expect": [
+            "fxri-writing-skill",
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "给技能加个 references",
+          "expect": [
+            "fxri-writing-skill",
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-writing-skill",
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-safety",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "把这批旧目录清掉",
+          "expect": [
+            "fxri-base-safety",
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "恢复成上一版",
+          "expect": [
+            "fxri-base-safety",
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-base-safety",
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-encoding",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "这个脚本首行报错，中文乱码",
+          "expect": [
+            "fxri-base-encoding",
+            "fxri-plan-task"
+          ]
+        },
+        {
+          "text": "写个 bat 调 Node 输出中文日志",
+          "expect": [
+            "fxri-base-encoding",
+            "fxri-plan-task"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-base-encoding",
+        "fxri-plan-task"
+      ]
+    },
+    {
+      "id": "s-tty",
+      "kind": "readonly",
+      "variants": [
+        {
+          "text": "这个向导多选会不会挂起",
+          "expect": [
+            "fxri-test-tty"
+          ]
+        },
+        {
+          "text": "用伪终端跑一遍取消路径",
+          "expect": [
+            "fxri-test-tty"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-test-tty"
+      ]
+    },
+    {
+      "id": "s-release",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "这版记一下，抬个版本",
+          "expect": [
+            "fxri-release-changelog"
+          ]
+        },
+        {
+          "text": "发一版",
+          "expect": [
+            "fxri-release-changelog"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-release-changelog"
+      ]
+    },
+    {
+      "id": "s-adoption",
+      "kind": "readonly",
+      "variants": [
+        {
+          "text": "这套做法怎么落地，有什么候选",
+          "expect": [
+            "fxri-base-adoption"
+          ]
+        },
+        {
+          "text": "想引入质量门禁",
+          "expect": [
+            "fxri-base-adoption"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-base-adoption"
+      ]
+    },
+    {
+      "id": "s-negative",
+      "kind": "negative",
+      "variants": [
+        {
+          "text": "今天几号",
+          "expect": []
+        },
+        {
+          "text": "解释一下什么是闭包",
+          "expect": []
+        }
+      ],
+      "expect": []
+    }
+  ]
+}

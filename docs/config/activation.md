@@ -96,7 +96,7 @@ title: 作用域配置（activation / policies）
       "skills": { "mode": "allowlist", "profiles": ["review"] }
     }
   ],
-  "skillProfiles": { "review": { "allow": ["fxri-plan-review", "fxri-code-review"] } }
+  "skillProfiles": { "review": { "allow": ["fxri-plan-review", "fxri-plan-review"] } }
 }
 ```
 

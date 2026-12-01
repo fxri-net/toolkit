@@ -11,16 +11,16 @@ title: AI 技能包与项目级激活
 
 | 技能 | 版本 | 用途 | 层级 |
 | --- | --- | --- | --- |
-| `fxri-base-adoption` | 0.1.24 | 概念目录与能力采纳：按动作域触发（整理历史、文档排序、多版本验证等），读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
-| `fxri-base-encoding` | 1.2.14 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
-| `fxri-base-safety` | 0.1.11 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
-| `fxri-plan-recap` | 1.7.19 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| `fxri-plan-review` | 1.1.15 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
-| `fxri-plan-task` | 1.13.62 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| `fxri-release-changelog` | 1.4.16 | changesets 发版与多语言 CHANGELOG 维护 | optional |
-| `fxri-test-tty` | 0.1.7 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
-| `fxri-writing-docs` | 0.2.35 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案可读性）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
-| `fxri-writing-skill` | 1.0.14 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
+| `fxri-base-adoption` | 0.1.25 | 概念目录与能力采纳：按动作域触发（整理历史、文档排序、多版本验证等），读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
+| `fxri-base-encoding` | 1.3.0 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
+| `fxri-base-safety` | 0.2.0 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
+| `fxri-plan-recap` | 1.8.0 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| `fxri-plan-review` | 1.2.0 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
+| `fxri-plan-task` | 1.14.0 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| `fxri-release-changelog` | 1.4.17 | changesets 发版与多语言 CHANGELOG 维护 | optional |
+| `fxri-test-tty` | 0.2.0 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
+| `fxri-writing-docs` | 0.3.0 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案可读性）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
+| `fxri-writing-skill` | 1.1.0 | 技能编写规范：统一骨架、references 拆分、安全边界，把可机械检出的规则交给 lint、版本递增交给 bump | optional |
 
 表中按名称升序排列。
 族名与归属见 [skills/namespaces.json](https://github.com/fxri-net/toolkit/blob/main/skills/namespaces.json)。

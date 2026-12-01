@@ -163,6 +163,36 @@
       "examples": ["响应式表格在构建期输出移动端结构；宽度偏好在首次绘制前加类"]
     },
     {
+      "id": "reuse-before-build",
+      "name": "先查后建",
+      "aliases": ["复用优先", "能力查重"],
+      "category": "engineering",
+      "summary": "自建脚本或工具前先确认既有能力是否覆盖；重叠时改为代理调用或写明不采用的理由。",
+      "problem": "同一能力被重复实现，口径逐渐分叉，修复只落在一处。",
+      "value": ["能力只有一份实现", "检查口径不因重复实现而分叉"],
+      "adoptionLevel": "generic",
+      "triggers": ["自建脚本", "要不要自己写", "功能重叠", "重复实现", "先查一下有没有现成能力"],
+      "signals": ["自建脚本与已有命令功能重叠", "两处对同一文件做相似校验", "修改后只有一处生效"],
+      "variants": [
+        { "id": "proxy-call", "name": "代理调用", "summary": "薄封装直接转调既有能力，不复制逻辑。" },
+        { "id": "documented-gap", "name": "写明缺口", "summary": "确需自建时记录与既有能力的差异与原因。" },
+        { "id": "inventory", "name": "能力盘点", "summary": "动手前列出现有命令与脚本清单，标出重叠项。" }
+      ],
+      "related": ["single-source", "quality-gate", "derived-sync"],
+      "adoption": {
+        "prerequisites": ["能列出当前可用的命令与脚本"],
+        "steps": [
+          { "title": "盘点", "detail": "列出现有命令、脚本与检查，标出与本需求重叠的项。" },
+          { "title": "择优", "detail": "能覆盖就复用；口径不同就扩展既有实现，而不是另起一份。" },
+          { "title": "代理", "detail": "确需独立入口时做薄封装转调，逻辑只留一份。" },
+          { "title": "留痕", "detail": "自建时写明与既有能力的差异与理由，供后来者判断。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["新脚本最终只是一行转调", "重复的上传校验合并回原实现"]
+    },
+    {
       "id": "project-root",
       "name": "项目根解析",
       "aliases": ["workspace root", "项目边界"],
@@ -533,6 +563,37 @@
       "examples": ["提交前把本机绝对路径归一为占位形式"]
     },
     {
+      "id": "repo-charter",
+      "name": "仓库章程分层",
+      "aliases": ["协作章程", "仓库规则分层"],
+      "category": "collaboration",
+      "summary": "仓库章程分三层：跟随工具链的纪律只引用不复写，项目特有约定就地写清，规范索引只给指针。",
+      "problem": "多仓库各抄一份协作纪律，工具升级后章程失同步，同一纪律在不同仓库说法还不一致。",
+      "value": ["章程随工具升级不失同步", "项目约定与通用纪律一眼可分"],
+      "adoptionLevel": "generic",
+      "triggers": ["协作规则", "仓库规范怎么写", "多个仓库规则不一致", "章程太重"],
+      "signals": ["多个仓库的协作规则大段雷同", "工具升级后章程还在描述旧流程", "同一术语在不同仓库含义不同"],
+      "variants": [
+        { "id": "thin-reference", "name": "薄引用", "summary": "通用纪律只写入口与版本锚点，正文随工具分发。" },
+        { "id": "local-section", "name": "项目约定区", "summary": "仓库特有的目录、阈值与发布口令集中写在一节。" },
+        { "id": "index-pointer", "name": "索引指针", "summary": "跨任务复用的规范收进索引，章程只给入口。" }
+      ],
+      "related": ["conventions-carrier", "distribution-first", "three-way-consistency"],
+      "adoption": {
+        "prerequisites": ["能区分通用纪律与项目特例"],
+        "steps": [
+          { "title": "分层", "detail": "把现有章程标注为通用纪律、项目约定、规范指针三类。" },
+          { "title": "删复述", "detail": "通用纪律改为引用随包内容，保留版本锚点便于自查落后。" },
+          { "title": "收项目约定", "detail": "目录、阈值、发布口令等特例集中一处，注明生效范围。" },
+          { "title": "建索引", "detail": "跨任务复用的规范进索引，章程只给入口。" },
+          { "title": "设检查", "detail": "用一致性检查锁定锚点与引用可解析。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["章程只剩三节，通用纪律一节全是引用", "工具升级后只需重跑一次一致性检查"]
+    },
+    {
       "id": "plan-first-authorization",
       "name": "方案先行与授权",
       "aliases": ["先方案后动手"],
@@ -742,7 +803,8 @@
       "variants": [
         { "id": "three-questions", "name": "三问判定", "summary": "换一个项目还成立吗、是否已有规则或技能承载、它是判据还是实例参数，三问都指向通用才上移。" },
         { "id": "place-by-kind", "name": "按性质落点", "summary": "稳定纪律进规则，流程细节进技能，可迁移做法进概念，骨架进模板。" },
-        { "id": "instance-stays", "name": "实例留项", "summary": "命令名、路径与阈值等实例参数留在项目侧，通用层只写角色与判据。" }
+        { "id": "instance-stays", "name": "实例留项", "summary": "命令名、路径与阈值等实例参数留在项目侧，通用层只写角色与判据。" },
+        { "id": "inward-restatement", "name": "内部复述收敛", "summary": "对外分发的内容不在本仓重复展开，只留指针、触发面与差异说明；退役前先判分发物本体、等价物与本仓特有项。" }
       ],
       "related": ["single-source", "skill-distribution", "self-hosting"],
       "adoption": {
@@ -784,6 +846,36 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["卸载只清理本包登记的产物"]
+    },
+    {
+      "id": "skill-host",
+      "name": "技能宿主",
+      "aliases": ["技能源仓", "外部技能源"],
+      "category": "distribution",
+      "summary": "一个仓库托管与项目无关的技能，其他仓库按来源清单安装；版本与依赖约定随宿主演进。",
+      "problem": "同一套技能在多个仓库各存一份，修一处要逐仓同步，版本很快分叉。",
+      "value": ["技能只维护一份", "按需安装、可归属可回滚"],
+      "adoptionLevel": "tooling",
+      "triggers": ["多个仓库共用技能", "技能怎么共享", "技能版本分叉", "外部技能源"],
+      "signals": ["多个仓库出现同名技能的不同版本", "改技能要逐仓复制", "新人不知道该用哪一版"],
+      "variants": [
+        { "id": "host-repo", "name": "宿主仓", "summary": "专设一个仓库只放通用技能与清单。" },
+        { "id": "source-list", "name": "来源清单", "summary": "每条记录名称、路径、分类、版本与依赖。" },
+        { "id": "version-pin", "name": "版本约定", "summary": "消费方声明可接受的最低版本。" }
+      ],
+      "related": ["skill-distribution", "distribution-first", "single-source"],
+      "adoption": {
+        "prerequisites": ["至少两个仓库有同类技能", "技能可独立于业务代码演进"],
+        "steps": [
+          { "title": "选宿主", "detail": "挑一个不承载业务的仓库或目录作为宿主。" },
+          { "title": "建清单", "detail": "为每个技能记录名称、路径、分类、版本与依赖。" },
+          { "title": "配安装", "detail": "消费方按名安装，安装物保持可追溯。" },
+          { "title": "定升级", "detail": "宿主升版后消费方按版本约定重装，不改业务代码。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "medium", "reversible": true },
+      "examples": ["三个前端仓库共用一套编码规范技能", "宿主升版后消费方重装即可"]
     },
     {
       "id": "practicality-first",
@@ -1003,6 +1095,36 @@
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
       "examples": ["未知选项值回落默认值时在 stderr 告警"]
+    },
+    {
+      "id": "optional-accelerator",
+      "name": "可选加速器",
+      "aliases": ["可选工具依赖", "软依赖", "缺失降级"],
+      "category": "platform",
+      "summary": "核心能力不依赖外部工具：工具在场时增强，缺失时告警降级，关键路径用严格开关把缺失转为失败。",
+      "problem": "把工具当硬依赖会让没装工具的机器无法工作；当软依赖又会静默跳过检查，门禁形同虚设。",
+      "value": ["无工具也能完成核心流程", "关键路径上不会静默失守"],
+      "adoptionLevel": "tooling",
+      "triggers": ["没装工具", "可选依赖", "缺失跳过", "工具不在", "降级"],
+      "signals": ["CI 在未安装工具时仍全绿", "本地与 CI 跑出的检查项数量不同", "脚本一半在探测工具一半在做事"],
+      "variants": [
+        { "id": "degrade-warn", "name": "缺失告警降级", "summary": "探测不到即打印警告并跳过该段，命令整体成功。" },
+        { "id": "strict-flag", "name": "严格开关", "summary": "用环境变量或参数把缺失转为非零退出，供关键路径使用。" },
+        { "id": "capability-probe", "name": "能力探测", "summary": "只探测所需子命令是否存在，不假定整包可用。" }
+      ],
+      "related": ["quality-gate", "fail-loud", "project-root"],
+      "adoption": {
+        "prerequisites": ["能列出核心流程与可选增强两段", "能区分本地迭代与关键路径"],
+        "steps": [
+          { "title": "划两段", "detail": "把流程拆成核心段与增强段，核心段不得调用外部工具。" },
+          { "title": "做探测", "detail": "启动时探测一次工具与所需子命令，结果缓存到本次运行。" },
+          { "title": "明确降级", "detail": "缺失时输出警告与可执行的安装指引，跳过增强段。" },
+          { "title": "关键路径收紧", "detail": "CI 与发布路径设置严格开关，缺失即失败，避免门禁静默缩水。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["没装工具时本地仍能完成核心流程并看到一条跳过告警", "关键路径打开严格开关后，工具缺失直接失败"]
     },
     {
       "id": "config-layers",

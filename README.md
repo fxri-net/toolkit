@@ -139,7 +139,7 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
   非 ASCII 文本丢失 / 乱码与首行报错的定位与修复
 - [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、
   文案可读性、收件人与委托语、导航短别名、顶栏与 404、代码块注释对齐）
-- [fxri-writing-skill](./skills/fxri-writing-skill/SKILL.md)：技能编写规范（统一骨架、references 拆分、安全边界，机械校验交给 lint 与 bump）
+- [fxri-writing-skill](./skills/fxri-writing-skill/SKILL.md)：技能编写规范（新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint 与 bump）
 - [fxri-test-tty](./skills/fxri-test-tty/SKILL.md)：交互路径真终端测试（PTY 驱动按键序列，断言退出码、落盘产物与沙箱隔离）
 - [fxri-base-adoption](./skills/fxri-base-adoption/SKILL.md)：概念目录与能力采纳（读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入）
 

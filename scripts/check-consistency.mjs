@@ -400,7 +400,9 @@ if (diffBase) {
 // workflow 于 20261128 补「技能前置」钩子与未安装降级（按交付物判定），额度 900 → 1250；其余模块不变
 // 2026-11-30：授权模型改准入式后回填技能前置的条件与动作词（「做法借鉴 / 选型与落地」「收尾恢复」等限定语），
 // 额度 1250 → 1280（实测 1276）；再涨须说明理由，不随文案润色例行抬高
-const RULE_BUDGETS = { "workflow.md": 1280, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 230, "commit.md": 1040 }
+// 2026-12-01：新增「任何真实改动先出方案并同步建档 / 归档」默认纪律（细节在 fxri-plan-task），
+// 规则快照必须保留该判定，额度 1280 → 1460（实测 1426）
+const RULE_BUDGETS = { "workflow.md": 1460, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 230, "commit.md": 1040 }
 for (const [file, budget] of Object.entries(RULE_BUDGETS)) {
   const rel = `templates/rules/${file}`
   // 假现场 / 裁剪仓库可能没有规则模块：缺失即跳过，不把 ENOENT 当违规抛出
