@@ -1,6 +1,6 @@
 // tasks 命令：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出的注册入口与打印
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
-import { basename, join } from "node:path"
+import { basename, join, resolve } from "node:path"
 import type { Command } from "commander"
 import { renderSummaryLines, renderTaskBoard } from "../tasks/list"
 import { buildSummary, orderRows, queryTasks } from "../tasks/query"
@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, updateTask } from "../tasks/edit"
-import { parsePlanRows, planHash, removePlanTemp, renderPlanTable, writePlanTemp } from "../tasks/plan"
+import { parsePlanRows, planHash, readPlanTable, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
 import { inferScopeDefault } from "../tasks/scope-default"
 import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
 import { askConfirm, askInput, askSelect } from "../cli-ui"
@@ -41,6 +41,8 @@ import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
 import { commitTask } from "../tasks/commit"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
+import { findProjectRoot } from "../scope/paths"
+import { isInside } from "../skills/source/paths"
 import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
@@ -949,11 +951,24 @@ export function registerTasksCommands(program: Command): void {
         process.exitCode = EXIT.INTERACTIVE
         return
       }
-      // 每个任务都必须先出计划表：非预演时一律要求计划哈希
+      // 每个任务都必须先出计划表：非预演时一律要求计划哈希，且须解析到未过期的计划缓存
       if (!options.dryRun && !options.planHash) {
         console.error("⚠️ 新建任务须先运行 toolkit task plan，并用 --plan-hash <hash> 登记计划表")
         process.exitCode = 1
         return
+      }
+      if (!options.dryRun) {
+        const cwd = process.cwd()
+        const planTable = readPlanTable(cwd, options.planHash ?? "")
+        const projectRoot = findProjectRoot(cwd)
+        const crossDir = !projectRoot || !isInside(resolve(dir), resolve(projectRoot))
+        if (!planTable && !crossDir) {
+          console.error(`⚠️ 计划表不存在或已过期：${options.planHash}；先运行 toolkit task plan，并在回复正文展示表格`)
+          process.exitCode = 1
+          return
+        }
+        if (!planTable) console.warn("⚠️ 跨目录建档未找到计划缓存：仅校验哈希非空；建议先在目标任务项目内运行 task plan")
+        else console.log(planTable)
       }
       try {
         const result = createTask({ dir, title, owner, scope: scope ?? "cli", dependsOn: options.dependsOn, plan: options.plan, planHash: options.planHash, dryRun: options.dryRun })
@@ -968,10 +983,10 @@ export function registerTasksCommands(program: Command): void {
       }
     })
 
-  // 计划表：固定列渲染到 .toolkit/cache/plan，展示后立即删除，只输出哈希
+  // 计划表：固定列渲染到 .toolkit/cache/plan，保留 2 小时供 task add 校验，只输出哈希
   tasksCmd
     .command("plan")
-    .description("渲染计划表：临时文件展示后立即删除，输出计划哈希供 task add 登记")
+    .description("渲染计划表：缓存保留 2 小时，输出计划哈希供 task add 校验")
     .option("--row <row>", "计划行（可重复）：需求ID|原始指令|任务|授权|状态", collectRow, [])
     .action(async (options: { row?: string[] }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
@@ -984,13 +999,10 @@ export function registerTasksCommands(program: Command): void {
         }
         const table = renderPlanTable(rows)
         const hash = planHash(table)
-        const file = writePlanTemp(process.cwd(), hash, table)
-        try {
-          console.log(table)
-          console.log(`\n计划表哈希：${hash}`)
-        } finally {
-          removePlanTemp(file)
-        }
+        sweepPlanTemps(process.cwd())
+        writePlanTemp(process.cwd(), hash, table)
+        console.log(table)
+        console.log(`\n计划表哈希：${hash}`)
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1

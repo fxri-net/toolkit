@@ -13,7 +13,7 @@ import RuleComposer from '../.vitepress/theme/components/RuleComposer.vue'
 ## 用途与场景
 
 - 全局规则会整段进入 Agent 上下文：只选当前需要的模块，避免无关纪律占用上下文。
-- 三个预设的显示名、模块清单与适用面随清单分发（`templates/rules/ruleset.json`），命令行交互与下方组合器同源：
+- 三个预设的显示名、模块清单与适用面随包分发（`toolkit rule list` 可查），命令行交互与下方组合器同源：
 
 | 预设 | 包含模块 | 适合谁 |
 | --- | --- | --- |

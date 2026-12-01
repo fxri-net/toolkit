@@ -64,9 +64,9 @@ describe("文档一致性：规划态与执行态分离", () => {
     }
   })
 
-  it("规则层与发版技能都写明「当前指令已含授权则直接执行」", () => {
+  it("规则层与发版技能都写明「不可逆动作须指令明确且对象唯一」", () => {
     for (const file of ["docs/rules/ai.md", "AGENTS.md", "skills/fxri-release-changelog/SKILL.md"]) {
-      expect(readDoc(file), `${file} 缺少「当前指令已含授权即执行」口径`).toMatch(/当前指令已含[^。]{0,16}授权/)
+      expect(readDoc(file), `${file} 缺少不可逆动作授权口径`).toMatch(/不可逆[\s\S]{0,120}(对象唯一|唯一确定)/)
     }
   })
 

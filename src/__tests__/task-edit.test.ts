@@ -121,6 +121,15 @@ describe("updateTask：改字段与状态约束", () => {
 })
 
 describe("updateTask：从搁置转出时删除搁置节", () => {
+  // 写实门禁：转进行中前把模板占位替换为真实内容
+  const fillTask = (file: string): void => {
+    const content = readFileSync(file, "utf8")
+      .replace("（补充需求来源与现状）", "背景")
+      .replace(/（待补）/g, "已补")
+      .replace(/<!--[\s\S]*?-->/g, "")
+    writeFileSync(file, content, "utf8")
+  }
+
   it("转待办删除整节，其余正文保留且不留连续空行", () => {
     const created = createTask({ dir, title: "唤醒目标", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     markHeld("唤醒目标")
@@ -142,6 +151,7 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
   it("转进行中同样删节", () => {
     const created = createTask({ dir, title: "唤醒进行中", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     markHeld("唤醒进行中")
+    fillTask(created.file)
     updateTask({ dir, key: "唤醒进行中", status: "进行中", now: new Date("2026-11-21T11:00:00") })
     const content = readFileSync(created.file, "utf8")
     expect(content).not.toContain("## 搁置")
@@ -160,6 +170,7 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
     const created = createTask({ dir, title: "残留搁置节", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     const cleaned = readFileSync(created.file, "utf8").replace(/<!--\s*status 为搁置时[\s\S]*?-->\n?/, "")
     writeFileSync(created.file, cleaned.replace("## 背景", `${HELD_SECTION}## 背景`), "utf8")
+    fillTask(created.file)
     updateTask({ dir, key: "残留搁置节", status: "进行中", now: new Date("2026-11-21T11:00:00") })
     expect(readFileSync(created.file, "utf8")).toContain("## 搁置")
   })

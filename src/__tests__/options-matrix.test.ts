@@ -1158,6 +1158,40 @@ describe("task 写确认的 TTY 判定", () => {
       expect(added.code).toBe(0)
       const month = readdirSync(join(dir, "active"))[0]!
       const file = readdirSync(join(dir, "active", month)).find((name) => name.endsWith(".md"))!
+      // 转进行中受写实门禁约束：先补齐四节，再验证 TTY 下的 update
+      writeFileSync(
+        join(dir, "active", month, file),
+        [
+          "---",
+          "owner: 冒烟",
+          "status: 待办",
+          "created: 20261202",
+          "updated: 20261202",
+          "completed: ''",
+          "depends_on: []",
+          "scope: cli",
+          "---",
+          "",
+          "# TTY 更新",
+          "",
+          "## 背景",
+          "",
+          "背景",
+          "",
+          "## 实施方案",
+          "",
+          "1. 步骤",
+          "",
+          "## 影响范围",
+          "",
+          "- 文件：a",
+          "",
+          "## 验证方式",
+          "",
+          "- 无",
+          "",
+        ].join("\n"),
+      )
       const r = await runCli(["task", "update", file.replace(/\.md$/, ""), "--dir", dir, "--status", "进行中"])
       expect(r.code).toBe(0)
       expect(r.err.join("\n")).not.toContain("--yes")

@@ -7,6 +7,7 @@ import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
 import { startProofHint, hasValidStartProof, setStartProofInBody } from "./auth"
 import { isSingleSegmentName } from "../safe-remove"
 import { normalizeCompleted } from "./archive-block"
+import { inspectTaskCompleteness } from "./completeness"
 
 // 完成时间必须精确到秒：分钟精度或自由文本一律报错，由调用方改为实际时间后重试
 function assertCompletedSeconds(value: string): string {
@@ -276,6 +277,11 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
   // 校验状态并处理 completed 与终态约束
   if (input.status !== undefined) {
     if (!ALL_STATUSES.includes(input.status as TaskStatus)) throw new Error(`非法状态：${input.status}`)
+    // 硬门禁：转进行中 / 阻塞前必须已写实，防止建空档直接开工
+    if (input.status === "进行中" || input.status === "阻塞") {
+      const { complete, missing } = inspectTaskCompleteness(raw)
+      if (!complete) throw new Error(`任务档未写实，补齐后再转「${input.status}」：${missing.join("、")}`)
+    }
     const terminal = DONE_STATUSES.includes(input.status as TaskStatus)
     if (terminal && input.completed === undefined) {
       const existing = lines.find((line) => line.startsWith("completed:"))?.slice("completed:".length).trim().replace(/^['"]|['"]$/g, "")

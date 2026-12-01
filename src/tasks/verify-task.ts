@@ -7,6 +7,7 @@ import { findActiveTask } from "./edit"
 import { parseRegisteredPaths } from "./commit"
 import { stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
+import { inspectTaskCompleteness } from "./completeness"
 
 export interface AffectedPlan {
   sources: string[]
@@ -139,8 +140,14 @@ export interface TaskVerifyResult {
 export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   const cwd = input.cwd ?? process.cwd()
   const file = findActiveTask(input.tasksDir, input.key)
-  const paths = parseRegisteredPaths(readFileSync(file, "utf8"))
+  const content = readFileSync(file, "utf8")
+  const paths = parseRegisteredPaths(content)
   const plan = planAffected(paths, cwd)
+  const completeness = inspectTaskCompleteness(content)
+  if (!completeness.complete) {
+    clearVerifyStamp(cwd, input.key)
+    return { plan, steps: [{ name: "任务档写实", ok: false, detail: `缺少：${completeness.missing.join("、")}` }], ok: false }
+  }
   const unregistered = findUnregistered(cwd, paths, input.tasksDir)
   const steps = runAffected(plan, cwd, input.runner, { strict: input.strict, unregistered })
   const ok = steps.every((step) => step.ok)

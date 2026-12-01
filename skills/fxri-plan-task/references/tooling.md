@@ -1,0 +1,11 @@
+# 可选加速（不构成依赖）
+
+> 由 `../SKILL.md` 按需加载。工具可用时用它加速，不可用时按各步手工继续。
+
+⚠️ 探测顺序：`toolkit --help`（全局安装，官方推荐）→ `pnpm exec toolkit --help`（项目内安装，npm 项目用 `npx toolkit`，可选）；
+都不可用即未安装，按各步手工继续，**不安装、不阻塞**。命令按前缀执行：
+
+| 命令 | 用途 |
+| --- | --- |
+| `toolkit task` / `check` / `archive` | 总览、自动校验、自动归档（替代第 1 / 4 / 5 步；`--dry-run` 预演） |
+| `toolkit task normalize` / `convention status` / `upgrade` / `format` | 归档核验修复、载体体检与升级、表格归一（幂等，`--dry-run` 预演） |
