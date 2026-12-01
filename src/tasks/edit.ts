@@ -6,6 +6,16 @@ import { basename, join } from "node:path"
 import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
 import { startProofHint, hasValidStartProof, setStartProofInBody } from "./auth"
 import { isSingleSegmentName } from "../safe-remove"
+import { normalizeCompleted } from "./archive-block"
+
+// 完成时间必须精确到秒：分钟精度或自由文本一律报错，由调用方改为实际时间后重试
+function assertCompletedSeconds(value: string): string {
+  const trimmed = value.trim()
+  if (!/^\d{4}-\d{1,2}-\d{1,2}[T\s]\d{1,2}:\d{2}:\d{2}$/.test(trimmed)) {
+    throw new Error(`完成时间须精确到秒：YYYY-MM-DD HH:mm:ss（收到「${value}」）`)
+  }
+  return normalizeCompleted(trimmed)
+}
 import { skillsPackageDir } from "../skills/source/package"
 import { ALL_STATUSES, DONE_STATUSES, type TaskStatus } from "./types"
 
@@ -263,13 +273,14 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
     const terminal = DONE_STATUSES.includes(input.status as TaskStatus)
     if (terminal && input.completed === undefined) {
       const existing = lines.find((line) => line.startsWith("completed:"))?.slice("completed:".length).trim().replace(/^['"]|['"]$/g, "")
-      if (!existing) throw new Error(`状态改为「${input.status}」时须提供 --completed YYYY-MM-DD HH:mm`)
+      if (!existing) throw new Error(`状态改为「${input.status}」时须提供 --completed YYYY-MM-DD HH:mm:ss`)
+      assertCompletedSeconds(existing)
     }
     set("status", input.status)
-    if (terminal) set("completed", renderValue("completed", input.completed ?? ""))
+    if (terminal) set("completed", renderValue("completed", assertCompletedSeconds(input.completed ?? "")))
     else set("completed", "''")
   } else if (input.completed !== undefined) {
-    set("completed", renderValue("completed", input.completed))
+    set("completed", renderValue("completed", assertCompletedSeconds(input.completed)))
   }
   if (input.owner !== undefined) set("owner", renderValue("owner", input.owner))
   if (input.scope !== undefined) set("scope", renderValue("scope", input.scope))

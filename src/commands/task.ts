@@ -868,7 +868,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--owner <name>", "负责人")
     .option("--scope <scope>", "影响范围（单值）")
     .option("--depends-on <keys...>", "依赖的任务唯一键（可多个；传空清除）")
-    .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm（终态必填）")
+    .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm:ss（终态必填；只有时分会被拒绝）")
     .option("--start-proof <sentence>", "开工凭据原句；写入「> 开工凭据：用户原句「…」」，无执行动作写 无需执行（仅评估/记录）")
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
@@ -1033,7 +1033,7 @@ export function registerTasksCommands(program: Command): void {
   addTasksCommonOptions(archiveCmd.command("materialize").description("按块物化归档：输出只含指定块或截至某时刻的归档文本，块序由渲染器决定"))
     .requiredOption("--date <date>", "归档日期（YYYYMMDD）")
     .option("--include <title>", "要保留的任务标题，可重复传入", collectValue, [])
-    .option("--until <time>", "按完成时间截止（YYYY-MM-DD HH:mm）；与 --include 同时给出时以 --include 为准")
+    .option("--until <time>", "按完成时间截止（YYYY-MM-DD HH:mm:ss）；与 --include 同时给出时以 --include 为准")
     .option("--out <file>", "写出到文件；省略则打印到标准输出")
     .action((options: TasksCommonOptions & Record<string, never>) => {
       runArchiveMaterialize(options as never)

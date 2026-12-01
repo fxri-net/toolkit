@@ -45,7 +45,7 @@ export const MAX_UTC_OFFSET_MS = 14 * 60 * 60 * 1000
 // 容差的小时数（= MAX_UTC_OFFSET_MS / 3600000），供告警文案引用，避免该阈值以魔数形式散落各处
 export const MAX_UTC_OFFSET_HOURS = MAX_UTC_OFFSET_MS / 3_600_000
 
-// 完成时间是否超出跨时区容差的未来（值须为 YYYY-MM-DD HH:mm 墙上时间；now 可注入便于测试与边界校验）
+// 完成时间是否超出跨时区容差的未来（值须为 YYYY-MM-DD HH:mm:ss 墙上时间；now 可注入便于测试与边界校验）
 // 隐式契约：value 不可解析时 getTime() 得 NaN，而 `NaN > x` 恒为 false，即静默判为「非未来」——
 // 调用方须先做格式校验（completed 格式 / 归一化可识别）再调用，否则垃圾串会静默漏过
 export function isBeyondTzFuture(value: string, now: number = Date.now()): boolean {

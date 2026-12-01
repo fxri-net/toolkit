@@ -1,4 +1,4 @@
-// active 校验与导入单测：依赖引用归一、元数据/命名软告警、复选框开关、冲突序号与截断告警、自定义列映射、扩展字段透传
+﻿// active 校验与导入单测：依赖引用归一、元数据/命名软告警、复选框开关、冲突序号与截断告警、自定义列映射、扩展字段透传
 import { describe, it, expect, afterEach } from "vitest"
 import { writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from "node:fs"
 import { join } from "node:path"
@@ -126,10 +126,10 @@ describe("validateTasks 依赖与命名校验", () => {
   it("created/completed 非真实日期软告警（E5）", () => {
     const dir = taskDir()
     putFile(dir, "20260903-唐启云-a.md", valid().replace("created: 20260903", "created: 20261399"))
-    putFile(dir, "20260903-唐启云-b.md", valid().replace("completed: ''", "completed: '2026-02-31 08:00'"))
+    putFile(dir, "20260903-唐启云-b.md", valid().replace("completed: ''", "completed: '2026-02-31 08:00:00'"))
     const warns = warnTexts(dir)
     expect(warns.some((m) => m.includes("created「20261399」日期不存在"))).toBe(true)
-    expect(warns.some((m) => m.includes("completed「2026-02-31 08:00」日期不存在"))).toBe(true)
+    expect(warns.some((m) => m.includes("completed「2026-02-31 08:00:00」日期不存在"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -217,7 +217,7 @@ describe("validateTasks 新增校验（缺陷 16、17）", () => {
     mkdirSync(join(dir, "archive", "202608"), { recursive: true })
     writeFileSync(
       join(dir, "archive", "202608", "20260903.md"),
-      "# 20260903 归档\n\n## 20260903-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00\n\n正文\n",
+      "# 20260903 归档\n\n## 20260903-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00\n\n正文\n",
       "utf8",
     )
     expect(warnTexts(dir).some((m) => m.includes("月份目录"))).toBe(true)
@@ -282,7 +282,7 @@ describe("importTasks 写入与映射", () => {
     writeFileSync(csv, "标题,负责人,状态,完成时间,创建日期\n补全时间,甲,已完成,2026-09-03,20260903\n", "utf8")
     await importTasks(csv, dir, {})
     const text = readFileSync(join(dir, "active", "202609", "20260903-甲-补全时间.md"), "utf8")
-    expect(text).toContain("completed: '2026-09-03 00:00'")
+    expect(text).toContain("completed: '2026-09-03 00:00:00'")
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -308,7 +308,7 @@ describe("importTasks 写入与映射", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n去重任务,甲,已完成,2026-09-03 10:00,补充说明\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n去重任务,甲,已完成,2026-09-03 10:00:00,补充说明\n", "utf8")
     await importTasks(csv, dir, { target: "archive" })
     const text = readFileSync(join(dir, "archive", "202609", "20260903.md"), "utf8")
     // 块标题由 renderBlock 以 `## 标题` 渲染，正文不再前置 `# 标题`，避免重复
@@ -324,12 +324,12 @@ describe("importTasks 写入与映射", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "MyTitle,负责人,状态,Deadline,创建日期\n大写映射任务,甲,待办,2026-09-02 08:00,20260903\n", "utf8")
+    writeFileSync(csv, "MyTitle,负责人,状态,Deadline,创建日期\n大写映射任务,甲,待办,2026-09-02 08:00:00,20260903\n", "utf8")
     const res = await importTasks(csv, dir, { importColumns: { MyTitle: "title", Deadline: "completed" } })
     expect(res.created).toBe(1)
     const text = readFileSync(join(dir, "active", "202609", "20260903-甲-大写映射任务.md"), "utf8")
     expect(text).toContain("# 大写映射任务")
-    expect(text).toContain("completed: '2026-09-02 08:00'")
+    expect(text).toContain("completed: '2026-09-02 08:00:00'")
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -351,7 +351,7 @@ describe("importTasks 写入与映射", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间\n放弃任务,甲,已放弃,2026-09-03 10:00\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间\n放弃任务,甲,已放弃,2026-09-03 10:00:00\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive" })
     expect(res.created).toBe(1)
     const text = readFileSync(join(dir, "archive", "202609", "20260903.md"), "utf8")
@@ -364,7 +364,7 @@ describe("importTasks 写入与映射", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间\n重复任务,甲,已完成,2026-09-03 10:00\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间\n重复任务,甲,已完成,2026-09-03 10:00:00\n", "utf8")
     await importTasks(csv, dir, { target: "archive" })
     await importTasks(csv, dir, { target: "archive" })
     const text = readFileSync(join(dir, "archive", "202609", "20260903.md"), "utf8")
@@ -380,11 +380,11 @@ describe("importTasks 写入与映射", () => {
     writeFileSync(
       csv,
       "任务名,负责人,状态,完成时间\n" +
-        "同日早,甲,已完成,2026-09-03 09:00\n" +
-        "同日中,甲,已完成,2026-09-03 11:00\n" +
-        "同名覆盖,甲,已完成,2026-09-03 08:00\n" +
-        "同名覆盖,乙,已完成,2026-09-03 12:00\n" +
-        "隔日任务,甲,已完成,2026-09-02 10:00\n",
+        "同日早,甲,已完成,2026-09-03 09:00:00\n" +
+        "同日中,甲,已完成,2026-09-03 11:00:00\n" +
+        "同名覆盖,甲,已完成,2026-09-03 08:00:00\n" +
+        "同名覆盖,乙,已完成,2026-09-03 12:00:00\n" +
+        "隔日任务,甲,已完成,2026-09-02 10:00:00\n",
       "utf8",
     )
     const res = await importTasks(csv, dir, { target: "archive" })
@@ -437,7 +437,7 @@ describe("importTasks 写入与映射", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间,Priority\n归档透传任务,甲,已完成,2026-09-03 10:00,高\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间,Priority\n归档透传任务,甲,已完成,2026-09-03 10:00:00,高\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive", importColumns: { Priority: "priority" } })
     expect(res.created).toBe(1)
     expect(res.warnings.some((w) => w.includes("在 archive 目标无承载位置"))).toBe(true)
@@ -452,7 +452,7 @@ describe("import --target archive 的放弃理由告警", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间\n放弃甲,甲,已放弃,2026-09-03 10:00\n放弃乙,甲,已放弃,2026-09-03 11:00\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间\n放弃甲,甲,已放弃,2026-09-03 10:00:00\n放弃乙,甲,已放弃,2026-09-03 11:00:00\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive" })
     const hits = res.warnings.filter((w) => w.includes("放弃原因"))
     expect(hits).toHaveLength(1)
@@ -465,7 +465,7 @@ describe("import --target archive 的放弃理由告警", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n放弃甲,甲,已放弃,2026-09-03 10:00,> 放弃原因：成本高于收益\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n放弃甲,甲,已放弃,2026-09-03 10:00:00,> 放弃原因：成本高于收益\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive" })
     expect(res.warnings.some((w) => w.includes("放弃原因"))).toBe(false)
     expect(readFileSync(join(dir, "archive", "202609", "20260903.md"), "utf8")).toContain("> 放弃原因：成本高于收益")
@@ -479,7 +479,7 @@ describe("import --target archive 的放弃理由告警", () => {
     const json = join(dir, "in.json")
     writeFileSync(
       json,
-      JSON.stringify({ schemaVersion: 1, summary: {}, items: [{ title: "放弃甲", owner: "甲", status: "已放弃", completed: "2026-09-03 10:00" }] }),
+      JSON.stringify({ schemaVersion: 1, summary: {}, items: [{ title: "放弃甲", owner: "甲", status: "已放弃", completed: "2026-09-03 10:00:00" }] }),
       "utf8",
     )
     const res = await importTasks(json, dir, { target: "archive" })
@@ -494,7 +494,7 @@ describe("import 已完成任务的开工凭据告警", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间\n完成甲,甲,已完成,2026-09-03 10:00\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间\n完成甲,甲,已完成,2026-09-03 10:00:00\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive" })
     expect(res.warnings.some((w) => w.includes("缺有效开工凭据"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
@@ -505,7 +505,7 @@ describe("import 已完成任务的开工凭据告警", () => {
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n完成甲,甲,已完成,2026-09-03 10:00,> 开工凭据：用户原句「执行」\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n完成甲,甲,已完成,2026-09-03 10:00:00,> 开工凭据：用户原句「执行」\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive" })
     expect(res.warnings.some((w) => w.includes("缺有效开工凭据"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })

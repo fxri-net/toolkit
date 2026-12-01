@@ -1,4 +1,4 @@
-// 搁置档规范：节位置、四行形态与日期口径的软告警；以及搁置天数在查询、看板与导出中的呈现
+﻿// 搁置档规范：节位置、四行形态与日期口径的软告警；以及搁置天数在查询、看板与导出中的呈现
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
@@ -99,7 +99,7 @@ describe("搁置节形态校验", () => {
   })
 
   it("已放弃档允许保留搁置节作为终结理由", () => {
-    const dir = makeTask(okBody(), { status: "已放弃", completed: "2026-01-02 10:00" })
+    const dir = makeTask(okBody(), { status: "已放弃", completed: "2026-01-02 10:00:00" })
     expect(warned(dir).some((m) => m.includes("残留「## 搁置」节"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
@@ -143,7 +143,7 @@ describe("搁置天数呈现", () => {
     mkdirSync(join(dir, "archive", "202611"), { recursive: true })
     writeFileSync(
       join(dir, "archive", "202611", "20261119.md"),
-      "# 20261119 归档\n\n## 20261119-唐启云-旧任务\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-11-19 10:00\n\n正文\n",
+      "# 20261119 归档\n\n## 20261119-唐启云-旧任务\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-11-19 10:00:00\n\n正文\n",
       "utf8",
     )
     const { rows, summary } = queryTasks(dir, "all", {})

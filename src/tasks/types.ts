@@ -76,7 +76,7 @@ export interface TaskRow {
   created: string
   // 更新日期（active，YYYYMMDD）
   updated: string
-  // 完成时间（YYYY-MM-DD HH:mm，可为空）
+  // 完成时间（YYYY-MM-DD HH:mm:ss，可为空；历史分钟精度读取时补 :00）
   completed: string
   // 依赖（active）
   depends: string[]

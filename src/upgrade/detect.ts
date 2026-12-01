@@ -17,6 +17,7 @@ import { readProjectState, readSkillsState, skillsStateFile, projectStateFile } 
 import { LEGACY_PREPARE_SCRIPTS } from "../tasks/init"
 import type { UpgradeItem, UpgradeLayer } from "./types"
 import { scanLegacyTaskFields } from "../tasks/legacy-fields"
+import { scanArchivePrecision } from "../tasks/archive-seconds"
 
 // 旧技能名 → 当前技能名：与升级页对照表同源，用于识别历史安装产物
 export const LEGACY_SKILL_NAMES: Readonly<Record<string, string>> = {
@@ -222,6 +223,24 @@ function detectTaskFieldLegacy(cwd: string): UpgradeItem[] {
   ]
 }
 
+// 归档完成时间精度：分钟精度块可自动补秒（引入提交可查时用真实秒，否则补 :00），只在升级时全量扫描
+function detectArchivePrecision(cwd: string): UpgradeItem[] {
+  const scan = scanArchivePrecision(tasksDirFor(cwd))
+  if (scan.blocks === 0) return []
+  return [
+    {
+      id: "project:archive-completed-precision",
+      surface: "data",
+      layers: ["project"],
+      action: `补齐 ${scan.blocks} 个归档块的完成时间秒位`,
+      risk: "low",
+      files: scan.files,
+      reason: "归档块完成时间仍为分钟精度，同分钟多块无法定序",
+      status: "planned",
+    },
+  ]
+}
+
 // 规范载体检测：v1 / v2 可自动升级；旧单文件形态交人工
 function detectConventions(cwd: string): UpgradeItem[] {
   const tasksDir = tasksDirFor(cwd)
@@ -404,6 +423,7 @@ export function detectUpgradeItems(
     items.push(
       ...detectPackage(cwd),
       ...detectTaskFieldLegacy(cwd),
+      ...detectArchivePrecision(cwd),
       ...detectConventions(cwd),
       ...detectCi(cwd),
       ...detectLegacyLandings(cwd),

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { listTaskFiles } from "./scan"
+import { parseFrontmatter } from "./parse"
 import { findGitRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 
@@ -51,6 +52,9 @@ export function parseRegisteredPaths(content: string): string[] {
 const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
   spawnSync("git", args, { cwd, encoding: "utf8", env })
 
+// 在途任务：已开工（进行中 / 阻塞）才可能已有未提交改动；待办 / 搁置尚未动文件，不算冲突
+const IN_FLIGHT_STATUSES = new Set(["进行中", "阻塞"])
+
 // 同一路径被两个及以上在途任务登记时中止：临时索引按文件取内容，无法切分同一文件内的两方改动
 function assertNoOverlap(tasksDir: string, selfFile: string, paths: string[]): void {
   const activeDir = join(tasksDir, "active")
@@ -58,7 +62,9 @@ function assertNoOverlap(tasksDir: string, selfFile: string, paths: string[]): v
   const owner = new Map<string, string[]>()
   for (const file of listTaskFiles(activeDir)) {
     if (file === selfFile) continue
-    for (const path of parseRegisteredPaths(readFileSync(file, "utf8"))) {
+    const content = readFileSync(file, "utf8")
+    if (!IN_FLIGHT_STATUSES.has(parseFrontmatter(content).status ?? "")) continue
+    for (const path of parseRegisteredPaths(content)) {
       owner.set(path, [...(owner.get(path) ?? []), basename(file)])
     }
   }

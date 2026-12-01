@@ -46,10 +46,8 @@ const CHECKBOX_RE = /^[-*]\s*\[ \]\s/m
 // 复选框行定位：逐行匹配时不带尾随空白要求，便于定位到具体行号
 const CHECKBOX_LINE_RE = /^[-*]\s*\[ \]/
 
-// completed 合法格式：YYYY-M-D（时分秒可选，非定宽也接受）
-const COMPLETED_RE = /^\d{4}-\d{1,2}-\d{1,2}(?:[T\s]\d{1,2}:\d{2}(?::\d{2})?)?$/
-// completed 完整时间格式：日期 + 时分（可带秒/T 分隔）
-const COMPLETED_FULL_RE = /^\d{4}-\d{1,2}-\d{1,2}[T\s]\d{1,2}:\d{2}(?::\d{2})?$/
+// completed 合法格式：YYYY-M-D HH:mm:ss（必须精确到秒；只有时分属旧形态，直接提示修正）
+const COMPLETED_RE = /^\d{4}-\d{1,2}-\d{1,2}[T\s]\d{1,2}:\d{2}:\d{2}$/
 // active 文件名规范：{YYYYMMDD}-{负责人}-{简述}.md
 const ACTIVE_NAME_RE = /^\d{8}-[^-]+-.+\.md$/
 
@@ -481,13 +479,11 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
     const c = fm.completed.trim()
     const line = fmKeyLine(lines, fmEnd, "completed")
     if (!COMPLETED_RE.test(c)) {
-      issues.push({ level: "warn", file: name, line, message: `completed「${fm.completed}」格式非法，应为 YYYY-MM-DD HH:mm（运行 toolkit task update ${stem} --completed "YYYY-MM-DD HH:mm" 改写）` })
+      issues.push({ level: "warn", file: name, line, message: `completed「${fm.completed}」格式非法，应为 YYYY-MM-DD HH:mm:ss（运行 toolkit task update ${stem} --completed "YYYY-MM-DD HH:mm:ss" 改写）` })
     } else {
       const datePart = c.match(/^\d{4}-\d{1,2}-\d{1,2}/)?.[0] ?? c
       if (!isRealDate(datePart)) {
         issues.push({ level: "warn", file: name, line, message: `completed「${fm.completed}」日期不存在，请核对` })
-      } else if (!COMPLETED_FULL_RE.test(c)) {
-        issues.push({ level: "warn", file: name, line, message: `completed「${fm.completed}」建议补全为完整时间 YYYY-MM-DD HH:mm（运行 toolkit task update ${stem} --completed "YYYY-MM-DD HH:mm"）` })
       } else if (isBeyondTzFuture(c)) {
         // 未来时间检测：写入时刻晚于系统时间说明时间源有误；留跨时区容差（详见 src/date.ts）避免 UTC 运行环境误报
         issues.push({ level: "warn", file: name, line, message: `completed「${fm.completed}」晚于当前系统时间 ${MAX_UTC_OFFSET_HOURS} 小时以上，疑似时间源错误（取系统当前时间，运行 toolkit task update ${stem} --completed "<实际时间>" 改正）` })

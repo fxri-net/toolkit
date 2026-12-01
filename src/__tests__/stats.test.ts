@@ -1,4 +1,4 @@
-// 任务周期统计单测：周期计算边界（同日、跨月、缺日期跳过、已放弃排除）、滞留口径、分布分段、过滤联动、JSON 输出契约
+﻿// 任务周期统计单测：周期计算边界（同日、跨月、缺日期跳过、已放弃排除）、滞留口径、分布分段、过滤联动、JSON 输出契约
 import { mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -42,7 +42,7 @@ function freezeToday(date: string): void {
 describe("computeStats", () => {
   it("同日任务周期为 0 天，落入 ≤1 天分段", () => {
     const dir = makeDir()
-    writeArchive(dir, "20260905", ["## 20260905-张三-同日完成\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00\n\n正文\n"])
+    writeArchive(dir, "20260905", ["## 20260905-张三-同日完成\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
     const stats = computeStats(dir)
     expect(stats.duration.count).toBe(1)
     expect(stats.duration.avg).toBe(0)
@@ -53,7 +53,7 @@ describe("computeStats", () => {
 
   it("跨月归档任务周期按天计算（创建 0801 → 完成 09-10 为 40 天）", () => {
     const dir = makeDir()
-    writeArchive(dir, "20260910", ["## 20260801-李四-跨月任务\n\n> 负责人：李四　状态：已完成　范围：core　完成时间：2026-09-10 18:00\n\n正文\n"])
+    writeArchive(dir, "20260910", ["## 20260801-李四-跨月任务\n\n> 负责人：李四　状态：已完成　范围：core　完成时间：2026-09-10 18:00:00\n\n正文\n"])
     const stats = computeStats(dir)
     expect(stats.duration.avg).toBe(40)
     expect(stats.duration.buckets[">30 天"]).toBe(1)
@@ -61,7 +61,7 @@ describe("computeStats", () => {
 
   it("缺创建日期的归档块跳过并计数（标题不符合 YYYYMMDD- 前缀）", () => {
     const dir = makeDir()
-    writeArchive(dir, "20260905", ["## 手工迁移的块\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00\n\n正文\n"])
+    writeArchive(dir, "20260905", ["## 手工迁移的块\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
     const stats = computeStats(dir)
     expect(stats.duration.count).toBe(0)
     expect(stats.skipped).toBe(1)
@@ -78,7 +78,7 @@ describe("computeStats", () => {
 
   it("已放弃任务不计入周期与吞吐", () => {
     const dir = makeDir()
-    writeArchive(dir, "20260905", ["## 20260901-王五-放弃的任务\n\n> 负责人：王五　状态：已放弃　范围：core　完成时间：2026-09-05 10:00\n\n正文\n"])
+    writeArchive(dir, "20260905", ["## 20260901-王五-放弃的任务\n\n> 负责人：王五　状态：已放弃　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
     const stats = computeStats(dir)
     expect(stats.duration.count).toBe(0)
     expect(stats.skipped).toBe(0)
@@ -89,8 +89,8 @@ describe("computeStats", () => {
   it("吞吐按完成月/负责人/范围汇总，按月键为 YYYY-MM", () => {
     const dir = makeDir()
     writeArchive(dir, "20260905", [
-      "## 20260820-张三-八月任务\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-08-20 10:00\n\n正文\n",
-      "## 20260901-张三-九月任务\n\n> 负责人：张三　状态：已完成　范围：docs　完成时间：2026-09-01 10:00\n\n正文\n",
+      "## 20260820-张三-八月任务\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-08-20 10:00:00\n\n正文\n",
+      "## 20260901-张三-九月任务\n\n> 负责人：张三　状态：已完成　范围：docs　完成时间：2026-09-01 10:00:00\n\n正文\n",
     ])
     const stats = computeStats(dir)
     expect(stats.byMonth).toEqual({ "2026-08": 1, "2026-09": 1 })
@@ -101,8 +101,8 @@ describe("computeStats", () => {
   it("范围多值拆段各计（core+docs 计入 core 与 docs 双桶）", () => {
     const dir = makeDir()
     writeArchive(dir, "20260905", [
-      "## 20260905-张三-复合范围\n\n> 负责人：张三　状态：已完成　范围：core+docs　完成时间：2026-09-05 10:00\n\n正文\n",
-      "## 20260905-李四-单范围\n\n> 负责人：李四　状态：已完成　范围：docs　完成时间：2026-09-05 09:00\n\n正文\n",
+      "## 20260905-张三-复合范围\n\n> 负责人：张三　状态：已完成　范围：core+docs　完成时间：2026-09-05 10:00:00\n\n正文\n",
+      "## 20260905-李四-单范围\n\n> 负责人：李四　状态：已完成　范围：docs　完成时间：2026-09-05 09:00:00\n\n正文\n",
     ])
     const stats = computeStats(dir)
     expect(stats.byScope).toEqual({ core: 1, docs: 2 })
@@ -112,7 +112,7 @@ describe("computeStats", () => {
     freezeToday("2026-09-05")
     const dir = makeDir()
     writeTask(dir, "20260901-张三-滞留任务", { owner: "张三", status: "待办", created: "20260901", updated: "20260901", completed: "", depends_on: "[]", scope: "core" })
-    writeTask(dir, "20260902-李四-已完成的活跃", { owner: "李四", status: "已完成", created: "20260902", updated: "20260902", completed: "2026-09-02 10:00", depends_on: "[]", scope: "core" })
+    writeTask(dir, "20260902-李四-已完成的活跃", { owner: "李四", status: "已完成", created: "20260902", updated: "20260902", completed: "2026-09-02 10:00:00", depends_on: "[]", scope: "core" })
     const stats = computeStats(dir)
     expect(stats.active.count).toBe(1)
     expect(stats.active.avgStay).toBe(4)
@@ -137,7 +137,7 @@ describe("computeStats", () => {
 
   it("created 晚于 completed 的异常行跳过", () => {
     const dir = makeDir()
-    writeArchive(dir, "20260905", ["## 20260910-张三-日期异常\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00\n\n正文\n"])
+    writeArchive(dir, "20260905", ["## 20260910-张三-日期异常\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
     const stats = computeStats(dir)
     expect(stats.skipped).toBe(1)
     expect(stats.duration.count).toBe(0)
@@ -156,8 +156,8 @@ describe("computeStats", () => {
   it("过滤参数（owner/scope/status/since/until）联动统计", () => {
     const dir = makeDir()
     writeArchive(dir, "20260905", [
-      "## 20260901-张三-任务甲\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-01 10:00\n\n正文\n",
-      "## 20260902-李四-任务乙\n\n> 负责人：李四　状态：已完成　范围：docs　完成时间：2026-09-02 10:00\n\n正文\n",
+      "## 20260901-张三-任务甲\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-01 10:00:00\n\n正文\n",
+      "## 20260902-李四-任务乙\n\n> 负责人：李四　状态：已完成　范围：docs　完成时间：2026-09-02 10:00:00\n\n正文\n",
     ])
     expect(computeStats(dir, { owner: ["张三"] }).duration.count).toBe(1)
     expect(computeStats(dir, { scope: ["docs"] }).duration.count).toBe(1)
@@ -168,7 +168,7 @@ describe("computeStats", () => {
   // 缺陷 10：view 默认 all 保持历史口径（含归档），显式传 active / archived 可分别取数
   it("view 默认 all 含归档；active 排除归档、archived 只看归档", () => {
     const dir = makeDir()
-    writeArchive(dir, "20260905", ["## 20260905-张三-归档完成\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00\n\n正文\n"])
+    writeArchive(dir, "20260905", ["## 20260905-张三-归档完成\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
     writeTask(dir, "20260901-李四-活跃未完成", { owner: "李四", status: "待办", created: "20260901", updated: "20260901", completed: "", depends_on: "[]", scope: "core" })
     // 默认 all：含归档，周期样本 1 个
     expect(computeStats(dir).duration.count).toBe(1)
@@ -185,7 +185,7 @@ describe("stats JSON 输出", () => {
   it("统一信封包裹统计字段，字段保持原位与语义不变（--format json 契约）", () => {
     freezeToday("2026-09-05")
     const dir = makeDir()
-    writeArchive(dir, "20260905", ["## 20260901-张三-任务甲\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00\n\n正文\n"])
+    writeArchive(dir, "20260905", ["## 20260901-张三-任务甲\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
     writeTask(dir, "20260901-李四-滞留任务", { owner: "李四", status: "待办", created: "20260901", updated: "20260901", completed: "", depends_on: "[]", scope: "core" })
     const stats = computeStats(dir)
     const parsed = JSON.parse(toJsonText(jsonEnvelope({ command: "task stats", data: stats }))) as Record<string, unknown>
@@ -210,7 +210,7 @@ describe("renderStats", () => {
   it("输出周期/滞留/吞吐关键行", () => {
     freezeToday("2026-09-05")
     const dir = makeDir()
-    writeArchive(dir, "20260905", ["## 20260904-张三-昨日完成\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00\n\n正文\n"])
+    writeArchive(dir, "20260905", ["## 20260904-张三-昨日完成\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
     writeTask(dir, "20260901-李四-滞留任务", { owner: "李四", status: "进行中", created: "20260901", updated: "20260901", completed: "", depends_on: "[]", scope: "core" })
     const lines = renderStats(computeStats(dir))
     const text = lines.join("\n")

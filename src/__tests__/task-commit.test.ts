@@ -20,11 +20,11 @@ function makeRepo(): { dir: string; tasksDir: string } {
   return { dir, tasksDir }
 }
 
-function writeTask(tasksDir: string, name: string, files: string[]): void {
+function writeTask(tasksDir: string, name: string, files: string[], status = "进行中"): void {
   const body = [
     "---",
     "owner: 测试",
-    "status: 进行中",
+    `status: ${status}`,
     "created: 20261201",
     "updated: 20261201",
     "completed: ''",
@@ -67,6 +67,16 @@ describe("任务级提交隔离", () => {
     // 真实索引已刷到新 HEAD：登记文件不残留假删除 / 假修改
     const status = execFileSync("git", ["status", "--porcelain", "--", "a.txt"], { cwd: dir, encoding: "utf8" })
     expect(status.trim()).toBe("")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("待办任务登记同一文件不阻断提交，进行中任务仍中止", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中")
+    writeTask(tasksDir, "20261201-测试-任务乙", ["a.txt"], "待办")
+    const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.paths).toEqual(["a.txt"])
     rmSync(dir, { recursive: true, force: true })
   })
 

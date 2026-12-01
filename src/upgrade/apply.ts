@@ -11,6 +11,7 @@ import { findProjectRoot } from "../scope/paths"
 import { removeSkills } from "../skills/install/global"
 import { removeProjectSkills } from "../skills/install/project"
 import { migrateLegacyTaskFields } from "../tasks/legacy-fields"
+import { fixArchiveCompletedPrecision } from "../tasks/archive-seconds"
 import { planConfigContent, type ConfigPlanOptions } from "./config-plan"
 import { applyDataItem } from "./data"
 import { legacySkillNames } from "./detect"
@@ -168,6 +169,12 @@ function applyItem(
     // 全局 .bak 收到全局备份根，避免污染当前项目的备份目录
     const target = item.id === "backup:global" ? globalSession : session
     target.absorb(item.files)
+    return { manual: [] }
+  }
+  if (item.id === "project:archive-completed-precision") {
+    // 归档补秒：先纳入备份，再按真实秒（可查时）或 :00 归一，仅在显式升级时执行一次
+    session.capture(item.files)
+    fixArchiveCompletedPrecision(tasksDir, cwd)
     return { manual: [] }
   }
   if (item.surface === "data") {

@@ -1,4 +1,4 @@
-// 共享任务根：各项目按自己的配置解析任务区，列表与归档互不串；外置任务区在隐私扫描与暂存检查中的行为
+﻿// 共享任务根：各项目按自己的配置解析任务区，列表与归档互不串；外置任务区在隐私扫描与暂存检查中的行为
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { execSync } from "node:child_process"
@@ -61,7 +61,7 @@ describe("共享任务根按项目隔离", () => {
     writeActiveTask(webTasks, `${webKey}.md`, {
       created: "20261201",
       status: "已完成",
-      completed: "2026-12-01 18:00",
+      completed: "2026-12-01 18:00:00",
       title: "前端任务",
       body: "> 开工凭据：用户原句「执行」",
     })

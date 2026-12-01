@@ -8,11 +8,11 @@ import { tempDir } from "./helpers"
 
 const HOUR = 60 * 60 * 1000
 
-// 以本地时区把时间戳渲染为 YYYY-MM-DD HH:mm 墙上串：渲染与解析同轴，期望值不随运行环境时区漂移
+// 以本地时区把时间戳渲染为 YYYY-MM-DD HH:mm:ss 墙上串：渲染与解析同轴，期望值不随运行环境时区漂移
 function wallString(ts: number): string {
   const d = new Date(ts)
   const p = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
 const warnTexts = (dir: string) => validateTasks(dir).issues.filter((i) => i.level === "warn").map((i) => i.message)
@@ -47,14 +47,20 @@ describe("搁置状态校验", () => {
 
 describe("completed 未来时间检测", () => {
   it("completed 晚于当前系统时间告警（时间源错误检测）", () => {
-    const dir = withCompleted("2099-01-01 00:00")
+    const dir = withCompleted("2099-01-01 00:00:00")
     expect(warnTexts(dir).some((m) => m.includes("晚于当前系统时间"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("过去时间不触发未来时间告警", () => {
-    const dir = withCompleted("2000-01-01 12:30")
+    const dir = withCompleted("2000-01-01 12:30:00")
     expect(warnTexts(dir).some((m) => m.includes("晚于当前系统时间"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("只有时分的时间判为格式非法并提示改为秒", () => {
+    const dir = withCompleted("2000-01-01 12:30")
+    expect(warnTexts(dir).some((m) => m.includes("格式非法") && m.includes("HH:mm:ss"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 })
@@ -66,7 +72,7 @@ describe("授权一致性校验", () => {
     mkdirSync(join(dir, "active", "209901"), { recursive: true })
     writeFileSync(
       join(dir, "active", "209901", "20990101-唐启云-授权校验.md"),
-      `---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2026-01-01 10:00'\ndepends_on: []\nscope: x\n---\n\n# t\n\n${body}\n`,
+      `---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2026-01-01 10:00:00'\ndepends_on: []\nscope: x\n---\n\n# t\n\n${body}\n`,
       "utf8",
     )
     return dir
@@ -126,7 +132,7 @@ describe("isBeyondTzFuture 跨时区容差边界", () => {
 
 describe("completed 零点整检测", () => {
   it("completed 恰为 00:00 告警（疑似只填日期被补零）", () => {
-    const dir = withCompleted("2000-01-01 00:00")
+    const dir = withCompleted("2000-01-01 00:00:00")
     expect(warnTexts(dir).some((m) => m.includes("恰为零点整"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
@@ -138,7 +144,7 @@ describe("completed 零点整检测", () => {
   })
 
   it("非零点时间不触发零点告警", () => {
-    const dir = withCompleted("2000-01-01 00:01")
+    const dir = withCompleted("2000-01-01 00:01:00")
     expect(warnTexts(dir).some((m) => m.includes("恰为零点整"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })

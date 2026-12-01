@@ -59,6 +59,10 @@ toolkit upgrade --prune-backups   # 清理迁移备份（--dry-run 预览、--ke
 | 上传账本 | 使用数据目录下 `upload-ledger.json` | 改版本，已发送记录保留 |
 | 回收站清单 | `<仓库根>/.toolkit/trash/*/manifest.json`、`~/.toolkit/trash/*/manifest.json` | 只改清单，不动条目文件；恢复仍走 `toolkit trash restore` |
 
+任务归档另有「完成时间补秒」项：把 `task.dir` 下 `archive/**/*.md` 的归档块完成时间从分钟精度补到秒——
+引入该块的提交时间可查且日期与分钟吻合时用真实秒，否则补 `:00`；补完按秒重排，同样先备份、可 `--restore`。
+该项只在显式升级时全量扫描一次，日常命令不做归档遍历。
+
 - 只迁移「当前版本或更旧」的写法；检测到高于当前 toolkit 的契约版本时只列人工项并提示先升级 toolkit，绝不降级写入。
 - 版本状态判定见 `src/contract-version.ts`：整数与低版本为 legacy，等于当前为 current，高于当前为 newer。
 - 使用数据目录取 `usage.storage.dir` / `FX_TOOLKIT_USAGE_DIR` / 默认 `~/.toolkit/usage`，与 `usage` 命令同源；

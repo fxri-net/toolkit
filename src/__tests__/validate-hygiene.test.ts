@@ -41,6 +41,22 @@ describe("文件卫生软告警", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("进行中任务登记同一路径时告警，待办不计入", () => {
+    const dir = makeTasksDir("fxts-tk-ovl-")
+    const task = (status: string) =>
+      [
+        `---`, `owner: 唐启云`, `status: ${status}`, `created: 20260903`, `updated: 20260903`, `completed: ''`,
+        `depends_on: []`, `scope: 测`, `---`, ``, `# t`, ``, `## 影响范围`, ``, `- 文件：docs/a.md`, ``,
+      ].join("\n")
+    writeRaw(dir, "20260903-唐启云-甲.md", task("进行中"))
+    writeRaw(dir, "20260903-唐启云-乙.md", task("待办"))
+    const overlapOf = () => validateTasks(dir).issues.filter((i) => i.message.includes("同一路径被多个在途任务登记"))
+    expect(overlapOf()).toHaveLength(0)
+    writeRaw(dir, "20260903-唐启云-乙.md", task("进行中"))
+    expect(overlapOf()).toHaveLength(1)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("换行符混用：同文件含 CRLF 与 LF 时告警", () => {
     const dir = makeTasksDir("fxts-tk-hyg-")
     // 正文用 CRLF、正文内嵌一段 LF，构成混用

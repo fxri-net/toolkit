@@ -28,8 +28,19 @@ export interface MergeResult {
 
 // 过程摘要小节标题；块内只允许这一节由工具渲染追加
 const SUMMARY_HEADING = "## 过程摘要"
+// 事实更正追加行：归档块不可变，唯一例外是正文末尾追加此形态的修订记录（与任务规范一致）
+const REVISION_LINE_RE = /^-\s*修订记录：/
+// 完成时间与提交时间允许的时钟漂移（秒）：秒级取值仍可能有对齐误差，10 分钟内的偏差不判为未来记录
+const COMPLETED_SKEW_SECONDS = 600
 // 条目形态：`{结论}：{被吸收完整标题} → {终态完整标题}`
 const SUMMARY_ENTRY_RE = /^\d+\.\s+(.+?)$/
+
+// 定宽完成时间 → 秒数，用于容差比较；不可识别返回 null
+function completedSeconds(value: string): number | null {
+  const matched = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value)
+  if (!matched) return null
+  return Date.UTC(Number(matched[1]), Number(matched[2]) - 1, Number(matched[3]), Number(matched[4]), Number(matched[5]), Number(matched[6])) / 1000
+}
 
 // 把「N 次相邻整合」小节追加到块正文末尾；已存在的条目保持不变，只补新条目并重排编号与计数，
 // 因此同一入参重复执行结果一致（幂等），不会写出重复条目
@@ -152,7 +163,9 @@ function isSummaryAppend(before: string, after: string): boolean {
   const b = normalizeBlockBody(before)
   const a = normalizeBlockBody(after)
   if (a === b) return true
-  return a.startsWith(b) && a.slice(b.length).trimStart().startsWith(SUMMARY_HEADING)
+  if (!a.startsWith(b)) return false
+  const rest = a.slice(b.length).trimStart()
+  return rest.startsWith(SUMMARY_HEADING) || REVISION_LINE_RE.test(rest)
 }
 
 // 取指定提交的归档文件内容；文件在该提交不存在时返回空串
@@ -176,7 +189,7 @@ interface CommitArchiveDelta {
   removed: ArchiveBlockInfo[]
 }
 
-// 按提交顺序收集归档文件的块变化，提交时间取本机时区的「YYYY-MM-DD HH:mm」
+// 按提交顺序收集归档文件的块变化，提交时间取本机时区的「YYYY-MM-DD HH:mm:ss」
 function collectCommitDeltas(cwd: string, range: string, archiveDir: string): CommitArchiveDelta[] {
   const commits = execFileSync("git", ["rev-list", "--reverse", range], { cwd, encoding: "utf8" })
     .split("\n")
@@ -184,7 +197,7 @@ function collectCommitDeltas(cwd: string, range: string, archiveDir: string): Co
     .filter(Boolean)
   const deltas: CommitArchiveDelta[] = []
   for (const commit of commits) {
-    const when = execFileSync("git", ["show", "-s", "--format=%cd", "--date=format:%Y-%m-%d %H:%M", commit], {
+    const when = execFileSync("git", ["show", "-s", "--format=%cd", "--date=format:%Y-%m-%d %H:%M:%S", commit], {
       cwd,
       encoding: "utf8",
     }).trim()
@@ -218,15 +231,26 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".t
   for (const delta of collectCommitDeltas(cwd, range, archiveDir)) {
     const short = delta.commit.slice(0, 8)
     const { file, before, after, added } = delta
-    // 新增块必须占据文件最前的连续位置：归档命令只会把本次任务 prepend 到最前
-    for (let i = 0; i < added.length; i++) {
-      if (after[i]?.title !== added[i]?.title) {
-        issues.push({ commit: short, file, message: `新增块「${added[i]?.title}」未连续置顶：它被排在第 ${after.indexOf(added[i] as ArchiveBlockInfo) + 1} 块` })
+    // 新增块须占据最前的连续位置；同一分钟完成的多块可互换（块按完成时间降序，等值无先后语义）
+    const addedTitles = new Set(added.map((b) => b.title))
+    after.forEach((block, index) => {
+      if (!addedTitles.has(block.title)) return
+      const self = completedSeconds(normalizeCompleted(block.completed))
+      const blocked = after.slice(0, index).some((prev) => {
+        if (addedTitles.has(prev.title)) return false
+        const older = completedSeconds(normalizeCompleted(prev.completed))
+        return self === null || older === null || older < self
+      })
+      if (blocked) {
+        issues.push({ commit: short, file, message: `新增块「${block.title}」未连续置顶：它被排在第 ${index + 1} 块` })
       }
-    }
-    // 块完成时间不得晚于提交时间，否则等于把未来记录提前写进历史
+    })
+    // 块完成时间不得晚于提交时间（容忍分钟粒度与时钟漂移），否则等于把未来记录提前写进历史
     for (const b of added) {
-      if (isRecognizableCompleted(b.completed) && normalizeCompleted(b.completed) > delta.when) {
+      if (!isRecognizableCompleted(b.completed)) continue
+      const completed = completedSeconds(normalizeCompleted(b.completed))
+      const committed = completedSeconds(delta.when)
+      if (completed !== null && committed !== null && completed > committed + COMPLETED_SKEW_SECONDS) {
         issues.push({ commit: short, file, message: `新增块「${b.title}」完成时间 ${normalizeCompleted(b.completed)} 晚于提交时间 ${delta.when}` })
       }
     }

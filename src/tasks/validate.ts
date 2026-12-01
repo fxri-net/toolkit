@@ -1,7 +1,10 @@
 // active 任务校验：frontmatter 合法性、完成时间格式、重名、方案正文子项未闭合
 // 供 tasks check 使用，输出问题清单；error 为硬性错误，warn 为软告警（默认开启可关）
+import { readFileSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
+import { parseFrontmatter } from "./parse"
+import { parseRegisteredPaths } from "./commit"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
 import { readDeclaredEndpoints, validateTaskFile } from "./validate-file"
@@ -29,6 +32,23 @@ export interface CheckResult {
   warnCount: number
 }
 
+
+// 在途任务登记同一路径：已开工（进行中 / 阻塞）才可能已有未提交改动、提交时无法按文件切分；
+// 待办 / 搁置尚未动文件，共写同一文档属正常规划，不计入
+function findInFlightOverlaps(tasksDir: string): Array<{ path: string; message: string }> {
+  const owners = new Map<string, string[]>()
+  for (const file of listTaskFiles(join(tasksDir, "active"))) {
+    const content = readFileSync(file, "utf8")
+    const status = parseFrontmatter(content).status ?? ""
+    if (status !== "进行中" && status !== "阻塞") continue
+    for (const path of parseRegisteredPaths(content)) {
+      owners.set(path, [...(owners.get(path) ?? []), basename(file, ".md")])
+    }
+  }
+  return [...owners.entries()]
+    .filter(([, names]) => names.length > 1)
+    .map(([path, names]) => ({ path, message: `同一路径被多个在途任务登记，提交时无法按文件切分：${path}（${names.join("、")}）` }))
+}
 
 // 校验 active 目录全部任务（含跨文件重名检测）
 export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckResult {
@@ -105,6 +125,11 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
     if (list.length > 1) {
       issues.push({ level: "warn", file: name, message: `存在 ${list.length} 个同名任务文件，疑似重复建档（保留一个，其余重命名或归档）` })
     }
+  }
+
+  // 在途任务登记同一路径：前移到体检阶段，避免提交时才被迫收窄登记
+  for (const item of findInFlightOverlaps(tasksDir)) {
+    issues.push({ level: "warn", file: item.path, message: item.message })
   }
 
   // depends_on 依赖闭环校验

@@ -1,4 +1,4 @@
-// 归档块解析与归一化单测：normalizeCompleted 补位、分隔符清理、孤儿块扫描、漂移迁移与排序
+﻿// 归档块解析与归一化单测：normalizeCompleted 补位、分隔符清理、孤儿块扫描、漂移迁移与排序
 import { describe, it, expect } from "vitest"
 import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync, readdirSync, utimesSync } from "node:fs"
 import { join } from "node:path"
@@ -17,13 +17,13 @@ function makeDir(): string {
 
 describe("normalizeCompleted", () => {
   it("定宽补位与纯日期补 00:00", () => {
-    expect(normalizeCompleted("2026-9-3")).toBe("2026-09-03 00:00")
-    expect(normalizeCompleted("2026-09-03")).toBe("2026-09-03 00:00")
-    expect(normalizeCompleted("2026-09-03T8:05:22")).toBe("2026-09-03 08:05")
-    expect(normalizeCompleted("2026-09-03 08:05")).toBe("2026-09-03 08:05")
+    expect(normalizeCompleted("2026-9-3")).toBe("2026-09-03 00:00:00")
+    expect(normalizeCompleted("2026-09-03")).toBe("2026-09-03 00:00:00")
+    expect(normalizeCompleted("2026-09-03T8:05:22")).toBe("2026-09-03 08:05:22")
+    expect(normalizeCompleted("2026-09-03 08:05:00")).toBe("2026-09-03 08:05:00")
     // 单数字分钟与单数字小时同样补零（手工编辑归档时的常见写法）
-    expect(normalizeCompleted("2026-1-2 3:4")).toBe("2026-01-02 03:04")
-    expect(normalizeCompleted("2026-09-03T8:5:22")).toBe("2026-09-03 08:05")
+    expect(normalizeCompleted("2026-1-2 3:4")).toBe("2026-01-02 03:04:00")
+    expect(normalizeCompleted("2026-09-03T8:5:22")).toBe("2026-09-03 08:05:22")
     expect(normalizeCompleted("乱写的")).toBe("乱写的")
   })
 })
@@ -34,7 +34,7 @@ describe("parseArchiveBlocks", () => {
     "",
     "## 20260903-唐启云-a",
     "",
-    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
     "",
     "a 正文",
     "",
@@ -44,7 +44,7 @@ describe("parseArchiveBlocks", () => {
     "",
     "## 20260903-唐启云-b",
     "",
-    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00",
+    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00:00",
     "",
     "b 正文",
     "",
@@ -75,7 +75,7 @@ describe("parseArchiveBlocks", () => {
       "",
       "## 20260903-唐启云-a",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "# a 标题",
       "",
@@ -87,7 +87,7 @@ describe("parseArchiveBlocks", () => {
       "",
       "## 20260903-唐启云-b",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00:00",
       "",
       "## 执行记录",
       "",
@@ -111,7 +111,7 @@ describe("parseArchiveBlocks", () => {
       "",
       "## 20260903-唐启云-a",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "a 正文",
       "",
@@ -140,7 +140,7 @@ describe("checkArchive / fixArchive（漂移迁移 A2 + 排序）", () => {
       "",
       "## 20260903-唐启云-early",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00:00",
       "",
       "early 正文",
       "",
@@ -148,7 +148,7 @@ describe("checkArchive / fixArchive（漂移迁移 A2 + 排序）", () => {
       "",
       "## 20260903-唐启云-drift",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-05 08:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-05 08:00:00",
       "",
       "drift 正文",
       "",
@@ -156,7 +156,7 @@ describe("checkArchive / fixArchive（漂移迁移 A2 + 排序）", () => {
       "",
       "## 20260903-唐启云-late",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "late 正文",
       "",
@@ -197,7 +197,7 @@ describe("orphan 仅报告不自动修复", () => {
       "",
       "## 20260903-唐启云-a",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "a 正文",
       "",
@@ -225,7 +225,7 @@ describe("同一归档文件内的重复任务块", () => {
     const block = [
       "## 20260903-唐启云-dup",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "正文",
       "",
@@ -253,7 +253,7 @@ describe("归档文件格式规范化", () => {
       "",
       "## 20260903-唐启云-a",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "a 正文",
       "",
@@ -279,7 +279,7 @@ describe("归档文件格式规范化", () => {
       "",
       "## 20260903-唐启云-a",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "## 过程摘要",
       "本记录由 1 次相邻整合累积而成：",
@@ -308,7 +308,7 @@ describe("元数据补全保留原状态（F7）", () => {
       "",
       "## 20260903-唐启云-giveup",
       "",
-      "> 状态：已放弃　范围：内容　完成时间：2026-09-03 10:00",
+      "> 状态：已放弃　范围：内容　完成时间：2026-09-03 10:00:00",
       "",
       "正文",
       "",
@@ -330,7 +330,7 @@ describe("月份目录不一致（E9/K4）", () => {
     mkdirSync(join(dir, "archive", "202608"), { recursive: true })
     writeFileSync(
       join(dir, "archive", "202608", "20260903.md"),
-      "# 20260903 归档\n\n## 20260903-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00\n\na\n",
+      "# 20260903 归档\n\n## 20260903-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00\n\na\n",
       "utf8",
     )
     expect(checkArchive(dir).some((i) => i.message.includes("月份目录"))).toBe(true)
@@ -341,7 +341,7 @@ describe("月份目录不一致（E9/K4）", () => {
     const dir = makeDir()
     mkdirSync(join(dir, "archive", "202608"), { recursive: true })
     const content =
-      "# 20260903 归档\n\n## 20260903-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00\n\na\n"
+      "# 20260903 归档\n\n## 20260903-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00\n\na\n"
     writeFileSync(join(dir, "archive", "202608", "20260903.md"), content, "utf8")
     const res = fixArchive(dir)
     expect(res.fixed).toBeGreaterThan(0)
@@ -359,7 +359,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     mkdirSync(join(dir, "active", "202609"), { recursive: true })
     writeFileSync(
       join(dir, "active", "202609", "20260904-唐启云-done.md"),
-      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 开工凭据：用户原句「执行」\n",
+      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 开工凭据：用户原句「执行」\n",
       "utf8",
     )
     return { dir, date: "2026-09-04" }
@@ -371,7 +371,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     mkdirSync(month, { recursive: true })
     writeFileSync(
       join(month, "20260904.md"),
-      "# custom 头部\n\n> 手工引言，归档时不可覆盖。\n\n## 20260904-唐启云-old\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-04 08:00\n\nold\n",
+      "# custom 头部\n\n> 手工引言，归档时不可覆盖。\n\n## 20260904-唐启云-old\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-04 08:00:00\n\nold\n",
       "utf8",
     )
     const res = archiveTasks(dir)
@@ -390,7 +390,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     // 预置与待归档任务同名的块，模拟重复归档
     writeFileSync(
       join(month, "20260904.md"),
-      "## 20260904-唐启云-done\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-04 08:00\n\n旧内容\n",
+      "## 20260904-唐启云-done\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-04 08:00:00\n\n旧内容\n",
       "utf8",
     )
     const res = archiveTasks(dir)
@@ -488,11 +488,11 @@ describe("归档锁持有者校验", () => {
 describe("未来时间检测", () => {
   const HOUR = 60 * 60 * 1000
 
-  // 以本地时区把时间戳渲染为 YYYY-MM-DD HH:mm 墙上串：渲染与解析同轴，期望值不随运行环境时区漂移
+  // 以本地时区把时间戳渲染为 YYYY-MM-DD HH:mm:ss 墙上串：渲染与解析同轴，期望值不随运行环境时区漂移
   function wallString(ts: number): string {
     const d = new Date(ts)
     const p = (n: number) => String(n).padStart(2, "0")
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
   }
 
   // 建含指定完成时间的归档块，归档文件日期与完成时间同日（避免叠加日期漂移告警）
@@ -516,7 +516,7 @@ describe("未来时间检测", () => {
     mkdirSync(month, { recursive: true })
     writeFileSync(
       join(month, "20990101.md"),
-      "# 20990101 归档\n\n## 20990101-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2099-01-01 00:00\n\na\n",
+      "# 20990101 归档\n\n## 20990101-唐启云-a\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2099-01-01 00:00:00\n\na\n",
       "utf8",
     )
     return dir
@@ -538,7 +538,7 @@ describe("未来时间检测", () => {
     mkdirSync(join(dir, "active", "209901"), { recursive: true })
     writeFileSync(
       join(dir, "active", "209901", "20990101-唐启云-future.md"),
-      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2099-01-01 00:00'\ndepends_on: []\nscope: 测\n---\n\n# future\n\n> 开工凭据：用户原句「执行」\n",
+      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2099-01-01 00:00:00'\ndepends_on: []\nscope: 测\n---\n\n# future\n\n> 开工凭据：用户原句「执行」\n",
       "utf8",
     )
     const res = archiveTasks(dir)
@@ -581,7 +581,7 @@ describe("完成时间无法识别（缺陷 2）", () => {
       "utf8",
     )
 
-    const hit = checkArchive(dir).find((i) => i.message.includes("无法识别为日期或日期+时分"))
+    const hit = checkArchive(dir).find((i) => i.message.includes("无法识别为日期或日期+时间"))
     expect(hit).toBeTruthy()
     expect(hit?.fixable).toBe(false)
 
@@ -601,7 +601,7 @@ describe("换行风格回归", () => {
   function withCrlfBody(): string {
     const dir = makeDir()
     mkdirSync(join(dir, "active", "202609"), { recursive: true })
-    const fm = "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 开工凭据：用户原句「执行」\n\n正文第一行\n\n正文第二行\n"
+    const fm = "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 开工凭据：用户原句「执行」\n\n正文第一行\n\n正文第二行\n"
     writeFileSync(join(dir, "active", "202609", "20260904-唐启云-crlf.md"), fm.replace(/\n/g, "\r\n"), "utf8")
     return dir
   }
@@ -622,7 +622,7 @@ describe("换行风格回归", () => {
     const month = join(dir, "archive", "202609")
     mkdirSync(month, { recursive: true })
     // 历史污染样本：块分隔与正文行尾均为 \r\r\n
-    const polluted = "# 20260904 归档\r\r\n\r\r\n## 20260904-唐启云-a\r\r\n\r\r\n> 负责人：唐启云　状态：已完成　范围：测　完成时间：2026-09-04 08:00\r\r\n\r\r\n正文行\r\r\n"
+    const polluted = "# 20260904 归档\r\r\n\r\r\n## 20260904-唐启云-a\r\r\n\r\r\n> 负责人：唐启云　状态：已完成　范围：测　完成时间：2026-09-04 08:00:00\r\r\n\r\r\n正文行\r\r\n"
     writeFileSync(join(month, "20260904.md"), polluted, "utf8")
     const { header, blocks } = parseArchiveBlocks(readFileSync(join(month, "20260904.md"), "utf8"))
     expect(header).toBe("# 20260904 归档")
@@ -643,7 +643,7 @@ describe("git 冲突标记归一（多写者同天归档）", () => {
     "<<<<<<< HEAD",
     "## 20260903-唐启云-mine",
     "",
-    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
     "",
     "mine 正文",
     "",
@@ -652,7 +652,7 @@ describe("git 冲突标记归一（多写者同天归档）", () => {
     "=======",
     "## 20260903-唐启云-yours",
     "",
-    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 11:00",
+    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 11:00:00",
     "",
     "yours 正文",
     "",
@@ -661,7 +661,7 @@ describe("git 冲突标记归一（多写者同天归档）", () => {
     ">>>>>>> feature",
     "## 20260903-唐启云-base",
     "",
-    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00",
+    "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 09:00:00",
     "",
     "base 正文",
     "",
@@ -715,21 +715,21 @@ describe("git 冲突标记归一（多写者同天归档）", () => {
       "<<<<<<< HEAD",
       "## 20260903-唐启云-a",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "a 正文",
       "",
       "||||||| merged common ancestors",
       "## 20260903-唐启云-old",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 08:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 08:00:00",
       "",
       "old 正文",
       "",
       "=======",
       "## 20260903-唐启云-b",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 11:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 11:00:00",
       "",
       "b 正文",
       "",
@@ -756,7 +756,7 @@ describe("git 冲突标记归一（多写者同天归档）", () => {
       "",
       "## 20260903-唐启云-a",
       "",
-      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00:00",
       "",
       "正文上半",
       "",
@@ -778,7 +778,7 @@ describe("范围形态归一与人工提示", () => {
     mkdirSync(month, { recursive: true })
     writeFileSync(
       join(month, "20260905.md"),
-      "# 20260905 归档\n\n## 20260905-张三-复合\n\n> 负责人：张三　状态：已完成　范围：core、docs　完成时间：2026-09-05 10:00\n\n正文\n",
+      "# 20260905 归档\n\n## 20260905-张三-复合\n\n> 负责人：张三　状态：已完成　范围：core、docs　完成时间：2026-09-05 10:00:00\n\n正文\n",
       "utf8",
     )
     const hits = checkArchive(dir).filter((i) => i.message.includes("顿号"))
@@ -799,7 +799,7 @@ describe("范围形态归一与人工提示", () => {
     mkdirSync(month, { recursive: true })
     writeFileSync(
       join(month, "20260905.md"),
-      "# 20260905 归档\n\n## 20260905-张三-带注\n\n> 负责人：张三　状态：已完成　范围：pub-facade(注释)　完成时间：2026-09-05 10:00\n\n正文\n",
+      "# 20260905 归档\n\n## 20260905-张三-带注\n\n> 负责人：张三　状态：已完成　范围：pub-facade(注释)　完成时间：2026-09-05 10:00:00\n\n正文\n",
       "utf8",
     )
     const hits = checkArchive(dir).filter((i) => i.message.includes("括号"))

@@ -2,7 +2,8 @@
 // 供 tasks normalize --check（只读）与 --fix（补齐元数据 + 降序重排 + 漂移块迁移）使用
 import { readFileSync, unlinkSync, existsSync, mkdirSync, renameSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
-import { normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, completeMetaLine, scanOrphanBlocks, renderArchiveFile } from "./archive-block"
+import { normalizeCompleted, isRecognizableCompleted, hasCompletedSeconds, parseArchiveBlocks, completeMetaLine, scanOrphanBlocks, renderArchiveFile } from "./archive-block"
+import { collectBlockIntroducedAt, resolveCompletedSeconds } from "./archive-seconds"
 import { parseMetaSegments } from "./meta"
 import { removeEmptyDirs } from "./archive"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
@@ -210,6 +211,7 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
     }
 
     // 排序检查：仅对完成时间可识别的块两两比较（自由文本块无法定序，不参与），completed 定宽后是否降序
+    let precisionCount = 0
     const ordered = blocks.filter((b) => isRecognizableCompleted(b.completed))
     let outOfOrder = false
     for (let i = 1; i < ordered.length; i++) {
@@ -227,7 +229,7 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
 
     // 格式规范化：解析后按规范渲染应与原文一致；重复块与乱序已单独报告，这里只在两者都无时比对，
     // 避免把「只报不删」的重复块问题混进来（多余空行与分隔符会在这里暴露）
-    if (!hasDuplicate && !outOfOrder) {
+    if (!hasDuplicate && !outOfOrder && precisionCount === 0) {
       const eol = content.includes("\r\n") ? "\r\n" : "\n"
       if (renderArchiveFile(header, blocks, eol) !== content.replace(/^\uFEFF/, "")) {
         issues.push({
@@ -270,13 +272,22 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
           })
         }
       }
-      // 完成时间可识别性：自由文本（既非日期也非日期+时分）无法参与排序与漂移比对，需人工确认
+      // 完成时间可识别性：自由文本（既非日期也非日期+时间）无法参与排序与漂移比对，需人工确认
       const recognizable = isRecognizableCompleted(b.completed)
       if (b.completed && !recognizable) {
         issues.push({
           file: display,
-          message: `块「${b.title}」完成时间「${b.completed}」无法识别为日期或日期+时分（改为 YYYY-MM-DD 或 YYYY-MM-DD HH:mm）`,
+          message: `块「${b.title}」完成时间「${b.completed}」无法识别为日期或日期+时间（改为 YYYY-MM-DD、YYYY-MM-DD HH:mm 或 YYYY-MM-DD HH:mm:ss）`,
           fixable: false,
+        })
+      }
+      // 完成时间精度：分钟精度无法区分同分钟多块的先后，修复时优先恢复引入提交的真实秒，取不到补 :00
+      if (recognizable && !hasCompletedSeconds(b.completed)) {
+        precisionCount++
+        issues.push({
+          file: display,
+          message: `块「${b.title}」完成时间「${b.completed.trim()}」只有分钟精度（修复补秒：可查引入提交时用真实秒，否则补 :00）`,
+          fixable: true,
         })
       }
       // 完成时间漂移：completed 日期与归档文件日期不一致（仅可识别时间参与比对，避免垃圾串误报漂移）
@@ -296,7 +307,7 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
           message: `块「${b.title}」完成时间 ${norm} 晚于当前系统时间 ${MAX_UTC_OFFSET_HOURS} 小时以上，疑似时间源错误（按实际完成时间改正）`,
           fixable: false,
         })
-      } else if (recognizable && norm.endsWith(" 00:00")) {
+      } else if (recognizable && norm.endsWith(" 00:00:00")) {
         // 零点整检测：恰为 00:00 通常是只填日期被自动补零的特征（真实午夜收工属少量误报），无法自动修复需人工核实
         issues.push({
           file: display,
@@ -370,9 +381,12 @@ export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
     // 旧字段名迁移：与归档归一化同批执行，先探测后改写，未命中的文件不写盘
     const fields = migrateLegacyTaskFields(tasksDir)
 
+    // 真实秒来源一次性构建（块标题 → 引入提交时间）；取不到 git 时为空表，统一补 :00
+    const introduced = collectBlockIntroducedAt(tasksDir)
+
     for (const file0 of files) {
       try {
-        fixed += fixArchiveFile(tasksDir, archiveDir, file0, issues)
+        fixed += fixArchiveFile(tasksDir, archiveDir, file0, issues, introduced)
       } catch (e) {
         // 单文件异常（文件损坏、权限、写盘失败等）不中断整轮，记入问题清单供人工处理
         issues.push({ file: basename(file0), message: `归一化失败，已跳过该文件（处理后重跑 toolkit task normalize --fix）：${(e as Error).message}`, fixable: false })
@@ -393,7 +407,13 @@ export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
 }
 
 // 归一化单个归档文件（错月移动 + 补元数据 + 范围归一 + 漂移迁移 + 降序重排），返回该文件修复数
-function fixArchiveFile(tasksDir: string, archiveDir: string, file0: string, issues: NormalizeIssue[]): number {
+function fixArchiveFile(
+  tasksDir: string,
+  archiveDir: string,
+  file0: string,
+  issues: NormalizeIssue[],
+  introduced: Map<string, string>,
+): number {
   let fixed = 0
   let file = file0
   const name = basename(file)
@@ -429,6 +449,21 @@ function fixArchiveFile(tasksDir: string, archiveDir: string, file0: string, iss
     changed = true
     fixed++
   }
+  // 完成时间补秒：冲突标记已在上一步解析，此时补秒不会打乱并集顺序；
+  // 引入提交可查且日期+分钟吻合时用真实秒，否则补 :00
+  let precisionFixed = 0
+  for (const b of blocks) {
+    if (!isRecognizableCompleted(b.completed) || hasCompletedSeconds(b.completed)) continue
+    b.completed = resolveCompletedSeconds(b.completed, introduced.get(b.title))
+    b.metaLine = completeMetaLine(b.title, b.completed, b.metaLine)
+    precisionFixed++
+  }
+  if (precisionFixed > 0) {
+    actions.push(`完成时间补秒 ${precisionFixed} 块`)
+    fixed += precisionFixed
+    changed = true
+  }
+
   // 补元数据行（缺行或不完整时，保留原行已有字段，仅补缺失项，避免改错状态）；
   // 完成时间不可识别时跳过，避免为自由文本生成伪造的「完成时间」元数据
   for (const b of blocks) {
@@ -463,7 +498,7 @@ function fixArchiveFile(tasksDir: string, archiveDir: string, file0: string, iss
   let migrated = 0
   for (const b of blocks) {
     if (b.completed && !isRecognizableCompleted(b.completed)) {
-      issues.push({ file: name, message: `块「${b.title}」完成时间「${b.completed}」无法识别，未迁移（改为 YYYY-MM-DD HH:mm 后重跑 --fix）`, fixable: false })
+      issues.push({ file: name, message: `块「${b.title}」完成时间「${b.completed}」无法识别，未迁移（改为 YYYY-MM-DD HH:mm:ss 后重跑 --fix）`, fixable: false })
       keep.push(b)
       continue
     }

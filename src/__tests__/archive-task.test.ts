@@ -11,7 +11,7 @@ function taskDir(): string {
 }
 
 // 写 active 任务：status / completed / 正文可按用例覆盖
-function putTask(dir: string, name: string, status = "已完成", completed = "2026-11-12 10:00", body = "> 开工凭据：用户原句「执行」"): void {
+function putTask(dir: string, name: string, status = "已完成", completed = "2026-11-12 10:00:00", body = "> 开工凭据：用户原句「执行」"): void {
   mkdirSync(join(dir, "active", "202611"), { recursive: true })
   const content = [
     "---",
@@ -65,7 +65,7 @@ describe("tasks archive --task", () => {
   it("已完成但授权行仍写未进入执行时拒绝归档", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
       const result = archiveTasks(dir, false)
       expect(result.blocked).toContain(KEY_A)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
@@ -82,7 +82,7 @@ describe("tasks archive --task", () => {
         dir,
         KEY_A,
         "已完成",
-        "2026-11-12 10:00",
+        "2026-11-12 10:00:00",
         "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行\n> 开工凭据：用户原句「执行」",
       )
       const result = archiveTasks(dir, false)
@@ -97,7 +97,7 @@ describe("tasks archive --task", () => {
   it("单任务归档遇到未补记授权时报错", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
       expect(() => archiveTasks(dir, false, { task: KEY_A })).toThrow(/开工凭据/)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
     } finally {
@@ -114,7 +114,7 @@ describe("tasks archive --task", () => {
     for (const body of cases) {
       const dir = taskDir()
       try {
-        putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", body)
+        putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", body)
         const result = archiveTasks(dir, false)
         expect(result.blocked).toContain(KEY_A)
         expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
@@ -127,7 +127,7 @@ describe("tasks archive --task", () => {
   it("无需执行（仅评估/记录）可正常归档", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 需求来源：用户原句「方案可以」\n> 开工凭据：无需执行（仅评估/记录）")
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 需求来源：用户原句「方案可以」\n> 开工凭据：无需执行（仅评估/记录）")
       const result = archiveTasks(dir, false)
       expect(result.archived).toBe(1)
       expect(result.blocked).toEqual([])
@@ -139,7 +139,7 @@ describe("tasks archive --task", () => {
   it("未排期任务归档后计划位置写已归档", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", "> 计划位置：待排期；前置：无；后继：无\n> 开工凭据：用户原句「执行」")
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 计划位置：待排期；前置：无；后继：无\n> 开工凭据：用户原句「执行」")
       archiveTasks(dir, false, { task: KEY_A })
       const archived = readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")
       expect(archived).toContain("计划位置：已归档；前置：无；后继：无")
@@ -196,7 +196,7 @@ describe("归档软告警：已放弃缺放弃原因", () => {
   it("缺理由时告警且归档照常完成", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00", "方案正文")
+      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00", "方案正文")
       const result = archiveTasks(dir, false)
       expect(result.archived).toBe(1)
       expect(result.warnings.some((w) => w.includes("放弃原因"))).toBe(true)
@@ -208,7 +208,7 @@ describe("归档软告警：已放弃缺放弃原因", () => {
   it("带非空理由时不告警，且理由随正文进归档块", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00", "> 放弃原因：成本高于收益")
+      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00", "> 放弃原因：成本高于收益")
       const result = archiveTasks(dir, false)
       expect(result.warnings.some((w) => w.includes("放弃原因"))).toBe(false)
       expect(readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")).toContain("> 放弃原因：成本高于收益")
@@ -220,7 +220,7 @@ describe("归档软告警：已放弃缺放弃原因", () => {
   it("预演同样告警；--no-warn 时不输出", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00")
+      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00")
       expect(archiveTasks(dir, false, { dryRun: true }).warnings.some((w) => w.includes("放弃原因"))).toBe(true)
       expect(archiveTasks(dir, false, { warn: false }).warnings.some((w) => w.includes("放弃原因"))).toBe(false)
     } finally {
@@ -235,7 +235,7 @@ describe("归档软告警：残留搁置节", () => {
   it("已完成档残留搁置节时告警且照常归档", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", HELD_BODY)
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", HELD_BODY)
       const result = archiveTasks(dir, false)
       expect(result.archived).toBe(1)
       expect(result.warnings.some((w) => w.includes("## 搁置"))).toBe(true)
@@ -247,7 +247,7 @@ describe("归档软告警：残留搁置节", () => {
   it("已放弃档保留搁置节属预期，不告警", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00", `> 放弃原因：成本高于收益${HELD_BODY}`)
+      putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00", `> 放弃原因：成本高于收益${HELD_BODY}`)
       expect(archiveTasks(dir, false).warnings.some((w) => w.includes("## 搁置"))).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -257,7 +257,7 @@ describe("归档软告警：残留搁置节", () => {
   it("--no-warn 时不输出", () => {
     const dir = taskDir()
     try {
-      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00", HELD_BODY)
+      putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", HELD_BODY)
       expect(archiveTasks(dir, false, { warn: false }).warnings.some((w) => w.includes("## 搁置"))).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })

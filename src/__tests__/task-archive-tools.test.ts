@@ -175,6 +175,31 @@ describe("历史落位校验", () => {
     expect(issues.some((i) => i.message.includes("晚于提交时间"))).toBe(true)
   })
 
+  it("同一分钟完成的新块排在既有块之后不算未置顶", () => {
+    const dir = repoWith(
+      archive([block(OLD, "2026-11-30 12:00")]),
+      archive([block(OLD, "2026-11-30 12:00"), block(NEW, "2026-11-30 12:00")]),
+      "2026-11-30T12:30:00+08:00",
+    )
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
+  it("完成时间在时钟漂移容差内时不报错", () => {
+    const dir = repoWith(
+      archive([block(OLD, "2026-11-30 11:00")]),
+      archive([block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      "2026-11-30T12:05:00+08:00",
+    )
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
+  it("追加修订记录视为事实更正，不判为正文改写", () => {
+    const before = archive([block(OLD, "2026-11-30 11:00")])
+    const revised = `${block(OLD, "2026-11-30 11:00")}\n- 修订记录：2026-11-30 12:10 补记——口径修正`
+    const issues = checkArchiveHistory(repoWith(before, archive([revised]), "2026-11-30T12:30:00+08:00"), "HEAD~1..HEAD")
+    expect(issues).toEqual([])
+  })
+
   it("单提交新增多个块时进入整理候选，但不判为落位问题", () => {
     const dir = repoWith(
       archive([block(OLD, "2026-11-30 11:00")]),

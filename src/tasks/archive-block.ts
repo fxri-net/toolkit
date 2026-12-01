@@ -14,26 +14,31 @@ export interface ArchiveBlockInfo {
   body: string
 }
 
-// 完成时间识别正则：带时分（YYYY-MM-DD HH:mm）与前缀补齐秒；纯日期（YYYY-MM-DD）
-const COMPLETED_DT_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})[T\s](\d{1,2}):(\d{1,2})(?::\d{2})?$/
+// 完成时间识别正则：日期、日期+时分、日期+时分+秒；秒位可选，历史分钟精度数据读取时补 00
+const COMPLETED_DT_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/
 const COMPLETED_DATE_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/
 
-// 判断完成时间是否为可识别的规整时间：仅日期或带时分均为可识别，其余为自由文本一律不可识别；
+// 判断完成时间是否为可识别的规整时间：仅日期或带时间均为可识别，其余为自由文本一律不可识别；
 // 供排序、迁移、落盘路径判定共用，避免把垃圾串当有效时间参与排序/漂移判断而生成非法路径
 export function isRecognizableCompleted(completed: string): boolean {
   const t = completed.trim()
   return COMPLETED_DT_RE.test(t) || COMPLETED_DATE_RE.test(t)
 }
 
-// 统一完成时间为 YYYY-MM-DD HH:mm 定宽格式（年月日时分不足两位补零；纯日期补 00:00），解析失败返回原值
+// 统一完成时间为 YYYY-MM-DD HH:mm:ss 定宽格式（不足两位补零；纯日期补 00:00:00，缺秒补 :00），解析失败返回原值
 export function normalizeCompleted(completed: string): string {
   const t = completed.trim()
   const m = t.match(COMPLETED_DT_RE) ?? t.match(COMPLETED_DATE_RE)
   if (!m) return t
   const pad = (s: string | undefined) => s?.padStart(2, "0") ?? ""
   const date = `${m[1] ?? ""}-${pad(m[2])}-${pad(m[3])}`
-  if (m.length === 4) return `${date} 00:00`
-  return `${date} ${pad(m[4])}:${pad(m[5])}`
+  if (m.length === 4) return `${date} 00:00:00`
+  return `${date} ${pad(m[4])}:${pad(m[5])}:${pad(m[6] ?? "0")}`
+}
+
+// 完成时间是否已带秒（历史分钟精度数据需要修正；供归一化检测与写时自愈共用）
+export function hasCompletedSeconds(completed: string): boolean {
+  return /^\d{4}-\d{1,2}-\d{1,2}[T\s]\d{1,2}:\d{1,2}:\d{1,2}$/.test(completed.trim())
 }
 
 // 从块标题提取负责人：形如 `20260903-唐启云-xxx` 取中段，否则返回空
@@ -167,9 +172,16 @@ export function normalizeBlockBody(body: string): string {
   return normalizeHeadingSpacing(body.replace(/\r\n/g, "\n")).trim()
 }
 
-// 组装块文本（无元数据行且无可识别完成时间时，保持无元数据行的原始结构，避免为垃圾串生成伪造元数据行）
+// 组装块文本（无元数据行且无可识别完成时间时，保持无元数据行的原始结构，避免为垃圾串生成伪造元数据行）；
+// 既有元数据行的完成时间随本次重写归一为秒，写入即自愈，不额外全量扫描
 export function renderBlock(b: ArchiveBlockInfo): string {
-  const meta = b.metaLine ?? (isRecognizableCompleted(b.completed) ? buildMetaLine(b.title, b.completed) : null)
+  const meta = b.metaLine
+    ? isRecognizableCompleted(b.completed)
+      ? completeMetaLine(b.title, b.completed, b.metaLine)
+      : b.metaLine
+    : isRecognizableCompleted(b.completed)
+      ? buildMetaLine(b.title, b.completed)
+      : null
   const body = normalizeHeadingSpacing(b.body)
   return meta ? `## ${b.title}\n\n${meta}\n\n${body}` : `## ${b.title}\n\n${body}`
 }

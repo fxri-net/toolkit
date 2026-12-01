@@ -1,4 +1,4 @@
-// 任务文件名简述：派生规则、跨平台形态、简述与标题同源、用户名与 owner 一致、归档前固化提示
+﻿// 任务文件名简述：派生规则、跨平台形态、简述与标题同源、用户名与 owner 一致、归档前固化提示
 import { describe, it, expect } from "vitest"
 import { mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
@@ -119,7 +119,7 @@ describe("archiveTasks 固化前提示", () => {
     mkdirSync(join(dir, "active", "202609"), { recursive: true })
     writeFileSync(
       join(dir, "active", "202609", "20260903-唐启云-fix-login-timeout.md"),
-      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260903\nupdated: 20260903\ncompleted: '2026-09-03 10:00'\ndepends_on: []\nscope: 测\n---\n\n# 修复登录超时\n\n> 开工凭据：用户原句「执行」\n",
+      "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260903\nupdated: 20260903\ncompleted: '2026-09-03 10:00:00'\ndepends_on: []\nscope: 测\n---\n\n# 修复登录超时\n\n> 开工凭据：用户原句「执行」\n",
       "utf8",
     )
     const res = archiveTasks(dir)

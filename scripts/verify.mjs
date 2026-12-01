@@ -255,6 +255,11 @@ const skillBase = (() => {
   const ref = tagged.status === 0 ? tagged.stdout.trim() : ""
   return ref || "HEAD"
 })()
+// 归档落位检查基线：与提交归档一致性检查同用 origin/main；取不到时整步跳过并说明（浅克隆或未配置远端）
+const archiveBase = (() => {
+  const res = spawnSync("git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: root, encoding: "utf8" })
+  return res.status === 0 ? "origin/main" : ""
+})()
 const installNeeded = needInstall()
 const docsNeeded = needDocsBuild()
 const buildSkip = buildSkipReason()
@@ -377,6 +382,13 @@ const tailSteps = [
   // 隐私扫描：档位 off（未启用）时立即通过，业务仓库默认零噪音
   { label: "隐私扫描（privacy.localPaths 档位）", args: ["dist/cli.js", "privacy", "scan"], env: cliEnv },
   { label: "归档块归一核验（task normalize）", args: ["dist/cli.js", "task", "normalize"], env: { TZ: "Asia/Shanghai", ...cliEnv } },
+  // 归档落位检查：新增块连续置顶、完成时间与提交时间一致；任务区在仓库外由 CLI 自行跳过，基线不可用时整步跳过
+  {
+    label: "归档落位检查（task archive check）",
+    args: ["dist/cli.js", "task", "archive", "check", "--range", `${archiveBase}..HEAD`],
+    skip: archiveBase ? "" : "基线 origin/main 不可用（浅克隆或未配置远端）",
+    env: { TZ: "Asia/Shanghai", ...cliEnv },
+  },
 ]
 
 /**

@@ -74,13 +74,13 @@ describe("updateTask：改字段与状态约束", () => {
       dir,
       key: "更新目标",
       status: "已完成",
-      completed: "2026-11-21 11:00",
+      completed: "2026-11-21 11:00:00",
       startProof: "执行",
       now: new Date("2026-11-21T11:00:00"),
     })
     let content = readFileSync(created.file, "utf8")
     expect(content).toContain("status: 已完成")
-    expect(content).toContain('completed: "2026-11-21 11:00"')
+    expect(content).toContain('completed: "2026-11-21 11:00:00"')
     expect(content).toContain("updated: 20261121")
     expect(content).toContain("> 开工凭据：用户原句「执行」")
 
@@ -106,7 +106,7 @@ describe("updateTask：改字段与状态约束", () => {
   it("转已完成必须有开工凭据；--start-proof 写入且可替换", () => {
     const created = createTask({ dir, title: "授权目标", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     expect(() =>
-      updateTask({ dir, key: "授权目标", status: "已完成", completed: "2026-11-21 11:00", now: new Date("2026-11-21T11:00:00") }),
+      updateTask({ dir, key: "授权目标", status: "已完成", completed: "2026-11-21 11:00:00", now: new Date("2026-11-21T11:00:00") }),
     ).toThrow("开工凭据")
 
     updateTask({ dir, key: "授权目标", startProof: "全部开始，按计划执行", now: new Date("2026-11-21T11:00:00") })
@@ -135,7 +135,7 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
   it("转已完成同样删节", () => {
     const created = createTask({ dir, title: "唤醒完成", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     markHeld("唤醒完成")
-    updateTask({ dir, key: "唤醒完成", status: "已完成", completed: "2026-11-21 11:00", startProof: "执行", now: new Date("2026-11-21T11:00:00") })
+    updateTask({ dir, key: "唤醒完成", status: "已完成", completed: "2026-11-21 11:00:00", startProof: "执行", now: new Date("2026-11-21T11:00:00") })
     expect(readFileSync(created.file, "utf8")).not.toContain("## 搁置")
   })
 
@@ -152,7 +152,7 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
   it("转已放弃保留搁置节作终结理由", () => {
     const created = createTask({ dir, title: "搁置终止", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     markHeld("搁置终止")
-    updateTask({ dir, key: "搁置终止", status: "已放弃", completed: "2026-11-21 11:00", now: new Date("2026-11-21T11:00:00") })
+    updateTask({ dir, key: "搁置终止", status: "已放弃", completed: "2026-11-21 11:00:00", now: new Date("2026-11-21T11:00:00") })
     expect(readFileSync(created.file, "utf8")).toContain("## 搁置")
   })
 

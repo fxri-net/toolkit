@@ -9,7 +9,7 @@ import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
 import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS } from "../date"
 import { writeFileAtomic } from "../write-atomic"
 import type { ArchiveBlock, ArchiveResult, ArchiveOptions } from "./types"
-import { normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, renderBlock, renderArchiveFile } from "./archive-block"
+import { hasCompletedSeconds, normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, renderBlock, renderArchiveFile } from "./archive-block"
 import type { ArchiveBlockInfo } from "./archive-block"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
@@ -70,12 +70,23 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       console.log(
         line.hint(
           raw
-            ? `跳过 ${basename(file, ".md")}：completed「${raw}」无法识别为日期或日期+时分`
+            ? `跳过 ${basename(file, ".md")}：completed「${raw}」无法识别为日期或日期+时间`
             : `跳过 ${basename(file, ".md")}：缺少 completed 完成时间`,
         ),
       )
       continue
     }
+    // 完成时间必须精确到秒：分钟精度属旧形态，不静默补 00，提示先修正再归档
+    if (!hasCompletedSeconds(raw)) {
+      skipped.push(basename(file, ".md"))
+      console.log(
+        line.hint(
+          `跳过 ${basename(file, ".md")}：completed「${raw}」缺少秒，先改为 YYYY-MM-DD HH:mm:ss（运行 toolkit task update ${basename(file, ".md")} --completed "<实际时间>"）`,
+        ),
+      )
+      continue
+    }
+
     // 归档前最后一道授权校验：已完成档没有有效开工凭据时不得固化进归档
     const taskName = basename(file, ".md")
     if (fm.status === "已完成" && !hasValidStartProof(content)) {
@@ -140,7 +151,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       // 未来时间检测：写入时刻晚于系统时间说明时间源有误，归档前最后一道关口提醒；留跨时区容差（详见 src/date.ts）避免 UTC 运行环境误报
       if (isBeyondTzFuture(t.completed)) {
         future.push(`${t.name}（完成时间 ${t.completed}）`)
-      } else if (t.completed.endsWith(" 00:00")) {
+      } else if (t.completed.endsWith(" 00:00:00")) {
         // 零点整检测：恰为 00:00 通常是只填日期被自动补零的特征（真实午夜收工属少量误报），归档前最后一道关口提醒
         midnight.push(`${t.name}（完成时间 ${t.completed}）`)
       }
