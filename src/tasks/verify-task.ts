@@ -1,6 +1,6 @@
 // 任务级改动面验收：只跑任务登记文件相关的 lint、映射测试、文档校验与任务档体检
 import { existsSync, readFileSync } from "node:fs"
-import { basename } from "node:path"
+import { basename, join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { parseRegisteredPaths } from "./commit"
@@ -38,8 +38,15 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
   return { sources, tests: [...tests], docs, unmatched }
 }
 
-const defaultRunner: Runner = (command, args, cwd) => {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8" })
+// 默认执行器：直调仓库产物时 PATH 不含 node_modules/.bin，裸命令优先取本地 bin；
+// Windows 下的 eslint / vitest 是 .cmd 包装，不经 shell 无法启动，故只对批处理命令开启 shell
+export const defaultRunner: Runner = (command, args, cwd) => {
+  const bare = !/[/\\]/.test(command)
+  const name = command.replace(/\.(cmd|bat)$/i, "")
+  const local = process.platform === "win32" ? join(cwd, "node_modules", ".bin", `${name}.cmd`) : join(cwd, "node_modules", ".bin", name)
+  const finalCommand = bare && existsSync(local) ? local : command
+  const needsShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(finalCommand)
+  const result = spawnSync(finalCommand, args, { cwd, encoding: "utf8", shell: needsShell })
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" }
 }
 

@@ -33,6 +33,8 @@ export function parseRegisteredPaths(content: string): string[] {
         .replace(/[（(][^）)]*[）)]\s*$/g, "")
         .replace(/^["']|["']$/g, "")
         .trim()
+        // 行尾句读符随中文书写出现（如登记行以「。」收尾），不属路径本身
+        .replace(/[。；;]+$/g, "")
         .replace(/\\/g, "/")
       if (!path || /^(无|不涉及|—|-)$/.test(path)) continue
       if (!/[./]/.test(path)) continue

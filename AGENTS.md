@@ -7,7 +7,7 @@
 ## 能力变更多面真实一致（强制质量门）
 
 任何影响对外行为的变更——新增/修改/删除 CLI 命令、参数、输出与告警口径、skills 与 concepts 内容、文档中对其的结构性描述——
-在任务归档前必须完成多面复核（最少两个面即成立，本仓按下列面清单逐面核对，项目可增删），与 `toolkit task check` 同为不可绕过的质量门：
+在任务归档前必须完成多面复核（最少两个面即成立，本仓按下列面清单逐面核对，项目可增删），与 `node dist/cli.js task check` 同为不可绕过的质量门：
 
 1. **能力自身**：代码实际行为、单元测试、CLI help 文案三者一致。
 2. **文档**：`docs/` 下全部 `.md` 与根 `README.md` 逐篇过触达面（不在此枚举，避免新增页面后清单漂移；
@@ -20,12 +20,12 @@
    内容变更时按 `skills/fxri-release-changelog/references/changelog-format.md` 的「版本口径」递增。
 4. **变更集**：凡影响对外行为的变更，任务归档前必须在 `.changeset/` 建变更集；bump 级别与用户可感知描述按
    `skills/fxri-release-changelog/references/changelog-format.md` 书写（条目逐条以 `- 类型：描述` 开头），
-   `toolkit task check` 会检出裸行与缺前缀；归档时不得留下「无变更集」提示。
+   `node dist/cli.js task check` 会检出裸行与缺前缀；归档时不得留下「无变更集」提示。
 5. **全局规则薄引用**：可变流程细节只进 skills（SKILL.md / references），`docs/rules/ai.md` 的「规则全文」保持薄壳——
    只承载稳定纪律、模块自有细节（无技能承载时）与用户可裁剪偏好（住 `preferences` 模块）；凡复述可变流程细节即视为违背本规则，须收敛回 skill。
    个性化偏好不得以「非稳定纪律」为由删除，删除须显式确认；`preferences` 只收真正个性化、可整体删除的偏好，
    仅当明确覆盖某模块默认值时才成对书写。通用能力与经验默认沉淀到 skills / concepts / templates，本仓只留特有参数与实例
-   （判定三问见概念「分发优先」，`toolkit concept show 分发优先`）。
+   （判定三问见概念「分发优先」，`node dist/cli.js concept show 分发优先`）。
    原因：全局规则是用户手动复制的快照，细节复述会让能力升级后用户侧规则失同步；收敛进 skills 后技能随包同源分发，
    升级只需 `pnpm add -g @fxri/toolkit`（软链自动跟随，副本形式再跑一次 `toolkit skill install`）。
 6. **规则层更新锚点**：`SPEC.md`、`templates/rules/*.md`（模块清单以 `templates/rules/ruleset.json` 为准）、
@@ -56,15 +56,15 @@
   **禁止在本文件或 CI 配置里另写步骤枚举**。裁剪参数、流水线判别与适用范围以 `scripts/verify.mjs` 为准（流水线判别只认 `FX_TOOLKIT_PIPELINE`）。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；
   类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
-- **任务级验收与全量分层**：任务提交前跑 `toolkit task verify <键>`（改动面 lint、映射测试、文档校验与任务档体检）；
+- **任务级验收与全量分层**：任务提交前跑 `node dist/cli.js task verify <键>`（改动面 lint、映射测试、文档校验与任务档体检）；
   全量 `pnpm verify` 是唯一串行点，在推送后 CI 与发布前执行，失败即不得交付、修复后重跑全量。
-  归档前只跑 `pnpm check:derived` 与 `toolkit task check`（均秒级、非门禁）。
+  归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，
   不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
-- **验收与提交须串联失败即止**：`toolkit task verify` 与 `toolkit task commit` 之间用 `&&` 串联或分步执行，禁止用 `;`；
+- **验收与提交须串联失败即止**：`node dist/cli.js task verify` 与 `node dist/cli.js task commit` 之间用 `&&` 串联或分步执行，禁止用 `;`；
   步骤失败命中环境抖动特征（文件占用 / 权限 / 超时）时自动重试一次并打印提示，重试仍失败才判未过。
 - **覆盖率门禁按职责分层**：阈值、分层清单与本地口径以 `scripts/check-coverage.mjs` 为唯一真源；通过时给一行结论，失败才展开未覆盖明细。
-- `toolkit task check` 的 error 与 warn 均应为 0（除非任务规格另有豁免）——已在 `pnpm verify` 内执行。
+- `node dist/cli.js task check` 的 error 与 warn 均应为 0（除非任务规格另有豁免）——已在 `pnpm verify` 内执行。
 - grep 确认文档与 skills 措辞落地；改动面仅触及 `.tasks/` 与 `.changeset/` 时门禁跳过单测并注明原因，
   文档 / 技能 / 模板改动不适用该裁剪——测试会读这些文件；验证频次遵循 `templates/rules/core.md` 的「验证有上限」。
 - 测试不得复刻被测实现的逻辑：派生、镜像类逻辑的测试期望须直接调用真实实现，不在测试内重写同一份转换逻辑。
@@ -75,14 +75,14 @@
 
 - 方案先行、默认拒绝与授权闸门：口径以 `skills/fxri-plan-task/` 为准（入口 `SKILL.md`，判据 `references/gate-auth.md`）。
   写操作前先回读 gate-auth；方案评价、落档、复核、追加需求与重复规划指令都不构成开工授权，判不准就重出闸门。
-- 建档评估与任务全流程走 toolkit task：先 `toolkit task init` 建任务区，再建档、执行、归档、沉淀。
+- 建档评估与任务全流程走本仓 CLI 的 task 域：先 `node dist/cli.js task init` 建任务区，再建档、执行、归档、沉淀。
   active 任务档默认不入库（不 `git add`、不加入 `.gitignore`）；归档后只提交 archive 与代码；
   用户明确要求提交 active 时才用 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1` 放行暂存检查。
 - **破坏性文件操作先限定范围**：递归删除 / 清理 / 迁移只允许作用于仓库、临时目录、`.toolkit/backup` 与已登记技能目录；
-  执行前列出目标并确认，优先用 `toolkit` 命令，不用原生 `Remove-Item -Recurse` / `rm -rf`；
+  执行前列出目标并确认，优先用本仓 CLI（`node dist/cli.js`），不用原生 `Remove-Item -Recurse` / `rm -rf`；
   代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底；
   披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
-- 任务收尾按「改完文件 → `toolkit task verify` → 归档 → `toolkit task commit`」执行：任务级验收在归档前覆盖改动面；
+- 任务收尾按「改完文件 → `node dist/cli.js task verify` → 归档 → `node dist/cli.js task commit`」执行：任务级验收在归档前覆盖改动面；
   归档后用 `task commit` 从归档块登记提交，任务档与代码同一提交；全量门禁只在 CI 与发布前执行。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对 `file:///` 链接；
@@ -90,7 +90,7 @@
 - 提交信息遵循 `.trae/rules/git-commit-message.md`；类型字典与变更集条目前缀见 `skills/fxri-release-changelog/references/changelog-format.md`。
 - 文本编码与字节形态遵循 `skills/fxri-base-encoding/`；注释规范与验证频次遵循 `templates/rules/core.md`。
 - **降级不静默**与**多系统基线**属本仓规范：细则见 `.tasks/conventions/` 的 C-26 / C-42；
-  工程概念见 `fail-loud` / `cross-platform`（`toolkit concept show` 可读采纳步骤）。
+  工程概念见 `fail-loud` / `cross-platform`（`node dist/cli.js concept show` 可读采纳步骤）。
 - **CI 与发版联动的通用口径**统一引用概念包 `ci-baseline`（质量门禁 / 多系统基线 / 多版本环境测试 / 降级不静默 / 发版链路）；
   本仓只补特有 job、阈值与路径，不另写一份通用说明。
 

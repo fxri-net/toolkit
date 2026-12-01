@@ -48,6 +48,11 @@ describe("任务级提交隔离", () => {
     expect(paths).toEqual(["a.ts", "docs/x.md", "docs/y.md"])
   })
 
+  it("行尾中文句读不算路径的一部分", () => {
+    const paths = parseRegisteredPaths("- 文件：`a.ts`、`.tasks/archive/202612/20261201.md`。")
+    expect(paths).toEqual(["a.ts", ".tasks/archive/202612/20261201.md"])
+  })
+
   it("只提交登记文件，其余改动留在工作区", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")

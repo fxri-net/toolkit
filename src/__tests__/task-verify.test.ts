@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { planAffected, runAffected, verifyTask } from "../tasks/verify-task"
+import { defaultRunner, planAffected, runAffected, verifyTask } from "../tasks/verify-task"
 import { tempDir } from "./helpers"
 
 describe("改动面验收", () => {
@@ -32,6 +32,11 @@ describe("改动面验收", () => {
     expect(steps.some((step) => step.name === "任务档体检")).toBe(true)
     expect(calls.length).toBeGreaterThan(0)
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("默认执行器能启动 node 入口并回传退出码", () => {
+    const result = defaultRunner(process.execPath, ["-e", "0"], process.cwd())
+    expect(result.status).toBe(0)
   })
 
   it("按任务档登记执行检查编排", () => {

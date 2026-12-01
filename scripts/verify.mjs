@@ -292,6 +292,8 @@ const parallelSteps = [
   { label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"] },
   // 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务触达路径存在
   { label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"] },
+  // 仓库自检：一提交一归档——业务面提交必须同时增改归档块；任务区外置或未初始化时整步跳过并说明
+  { label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"] },
   // 仓库自检：清单顺序（命令注册表 / 总览 / 能力矩阵 / 技能表 / 概念目录与概念页 / 载体索引）
   { label: "清单顺序（按面定序）", args: ["scripts/check-order.mjs"] },
   // 仓库自检：src 下除 safe-remove 与缓存白名单外，禁止裸递归删除

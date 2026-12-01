@@ -254,6 +254,19 @@ if (existsSync(join(root, NEUTRAL_SKILL))) {
   }
 }
 
+// AGENTS 是本仓项目规则：命令示例须用仓库产物直调（node dist/cli.js），写成全局 toolkit 可能验证到已安装旧包。
+// 安装类语句（pnpm add -g / skill install）描述的是用户侧安装入口，不属执行示例，不在此检查面内
+if (existsSync(join(root, "AGENTS.md"))) {
+  read("AGENTS.md")
+    .split("\n")
+    .forEach((line, index) => {
+      if (/pnpm add -g|skill install/.test(line)) return
+      if (/`toolkit\s/.test(line)) {
+        errors.push(`AGENTS.md L${index + 1} 的命令示例用了全局 toolkit：改 \`node dist/cli.js <域> …\``)
+      }
+    })
+}
+
 // 站点导航锚点：site-nav.json 不在 docs-consistency 的 markdown 链接校验面内，锚点写错或标题改名会让深链静默失效
 const NAV_FILE = "docs/site-nav.json"
 
@@ -700,6 +713,7 @@ function fixHint(error) {
   }
   if (/读者向措辞/.test(error)) return "从可复制正文删去该词，说明文字留在围栏外"
   if (/触达/.test(error)) return "在对应任务「影响范围」补一行 - 文档触达：<路径>，或改回已登记路径"
+  if (/AGENTS\.md L\d+ 的命令示例/.test(error)) return "把该处命令改为 node dist/cli.js <域> …（本仓能力自举）；安装指导语句保持原样"
   return "按提示修正上述源文件后重跑 pnpm verify"
 }
 
