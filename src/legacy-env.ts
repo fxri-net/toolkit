@@ -32,7 +32,7 @@ export const LEGACY_ENV_NAMES: readonly LegacyEnvName[] = [
 
 // 旧名命中检测：仅在旧名有值且新名为空时算命中——两者同时设置说明用户已迁移
 // 返回本次命中的旧名供 config status 展示；加载期不再逐命令告警，不读取旧值、不影响任何生效逻辑
-export function warnLegacyEnvOnce(env: NodeJS.ProcessEnv = process.env): string[] {
+export function legacyEnvHits(env: NodeJS.ProcessEnv = process.env): string[] {
   const hits: string[] = []
   for (const { legacy, current } of LEGACY_ENV_NAMES) {
     const legacyValue = env[legacy]
@@ -43,6 +43,3 @@ export function warnLegacyEnvOnce(env: NodeJS.ProcessEnv = process.env): string[
   }
   return hits
 }
-
-// 测试用：保留入口，提示已收敛到 config status，无进程内状态需要清理
-export function resetLegacyEnvWarnings(): void {}

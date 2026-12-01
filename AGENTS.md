@@ -82,7 +82,7 @@
   执行前列出目标并确认，优先用本仓 CLI（`node dist/cli.js`），不用原生 `Remove-Item -Recurse` / `rm -rf`；
   代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底；
   披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
-- 任务收尾按「改完文件 → `node dist/cli.js task verify` → 归档 → `node dist/cli.js task commit`」执行：任务级验收在归档前覆盖改动面；
+- 任务收尾按「改完文件 → `node dist/cli.js task verify` → 归档 → `node dist/cli.js task commit`」执行：verify 一次覆盖改动面全部检查（lint、映射测试、文档、技能、一致性、快照），通过后写验收戳；commit 校验戳，验收后改动即拒绝，提交为最后一步、提交后不再补检；发现遗漏时补 verify 覆盖而不是追加修补提交；
   归档后用 `task commit` 从归档块登记提交，任务档与代码同一提交；全量门禁只在 CI 与发布前执行。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对 `file:///` 链接；

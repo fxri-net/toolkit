@@ -15,7 +15,7 @@ import {
   type ConfigLayerName,
   type ConfigLegacySection,
 } from "./config"
-import { LEGACY_ENV_NAMES } from "./legacy-env"
+import { LEGACY_ENV_NAMES, legacyEnvHits } from "./legacy-env"
 import { inspectLocalConfigIgnore, normalizePathForCompare, probeRepo, toPosix, type LocalConfigIgnore } from "./git-ignore"
 
 // 单层现场：file 为命中的配置文件绝对路径（未命中为 null）
@@ -136,20 +136,28 @@ function fallbackItems(fallbacks: ConfigFallback[]): ConfigStatusItem[] {
 }
 
 // 旧段名：加载期已按新段名读取，只在配置体检展示迁移指引，不逐命令告警
+// 全局层只能由 upgrade 重写；项目层 / 本地层可由 task init 或 upgrade 处理
 function legacySectionItems(legacy: ConfigLegacySection[]): ConfigStatusItem[] {
-  return legacy.map((item) => ({
-    level: "info" as const,
-    scope: "配置",
-    message: `旧配置段「${item.from}」已按「${item.to}」读取（${item.file}）${item.duplicated ? "；同名新段已存在，旧段内容已忽略" : ""}；可运行 toolkit upgrade --prune-legacy 或 toolkit task init 重写`,
-  }))
+  return legacy.map((item) => {
+    const fix =
+      item.layer === "全局层"
+        ? "运行 toolkit upgrade --layers global 重写"
+        : "运行 toolkit task init 或 toolkit upgrade --prune-legacy 重写"
+    return {
+      level: "info" as const,
+      scope: "配置",
+      message: `旧配置段「${item.from}」已按「${item.to}」读取（${item.file}）${item.duplicated ? "；同名新段已存在，旧段内容已忽略" : ""}；${fix}`,
+    }
+  })
 }
 
 // 旧环境变量：旧名不再读取，集中到配置体检提示，避免每条命令重复输出
 function legacyEnvItems(env: NodeJS.ProcessEnv = process.env): ConfigStatusItem[] {
-  return LEGACY_ENV_NAMES.filter(({ legacy, current }) => env[legacy] && !env[current]).map(({ legacy, current }) => ({
+  const currents = new Map(LEGACY_ENV_NAMES.map((item) => [item.legacy, item.current]))
+  return legacyEnvHits(env).map((legacy) => ({
     level: "info" as const,
     scope: "配置",
-    message: `旧环境变量「${legacy}」已不再读取：请改用「${current}」`,
+    message: `旧环境变量「${legacy}」已不再读取：请改用「${currents.get(legacy) ?? ""}」`,
   }))
 }
 

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest"
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { execSync } from "node:child_process"
-import { initWorkspace } from "../tasks/init"
+import { initWorkspace, assertWorkspaceInitDir } from "../tasks/init"
 import { resolveTasksPath } from "../tasks/paths"
 import { isIgnoredByRules } from "../git-ignore"
 import { todayCompact } from "../date"
@@ -30,6 +30,11 @@ function track<T extends { cwd: string }>(result: T): T {
 }
 
 describe("initWorkspace 骨架生成", () => {
+  it("工作区批量初始化拒绝显式 --dir", () => {
+    expect(() => assertWorkspaceInitDir("tasks")).toThrow("不接受 --dir")
+    expect(() => assertWorkspaceInitDir(undefined)).not.toThrow()
+  })
+
   it("空目录生成 active/{当月}/、archive/ 与 .gitignore 片段", () => {
     const { cwd } = track(runInDir("fxts-tk-init-empty-"))
     initWorkspace(".tasks", cwd)

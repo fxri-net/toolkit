@@ -1,0 +1,37 @@
+// 验收戳：哈希随交付文件变化、任务区文件不计入、写读清除闭环
+import { describe, expect, it } from "vitest"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
+import { tempDir } from "./helpers"
+
+describe("验收戳", () => {
+  it("交付文件哈希随内容变化，任务区文件不计入", () => {
+    const dir = tempDir("fxts-tk-stamp-")
+    mkdirSync(join(dir, "docs"), { recursive: true })
+    mkdirSync(join(dir, ".tasks"), { recursive: true })
+    writeFileSync(join(dir, "docs/a.md"), "a\n")
+    writeFileSync(join(dir, ".tasks/archive.md"), "x\n")
+    const files = deliverableFiles(["docs/a.md", ".tasks/archive.md"], join(dir, ".tasks"), dir)
+    expect(files).toEqual(["docs/a.md"])
+
+    const before = hashFiles(files, dir)
+    writeFileSync(join(dir, "docs/a.md"), "b\n")
+    expect(hashFiles(files, dir)).not.toBe(before)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("写戳、读戳与清除闭环", () => {
+    const dir = tempDir("fxts-tk-stamp-")
+    mkdirSync(join(dir, "docs"), { recursive: true })
+    mkdirSync(join(dir, ".tasks"), { recursive: true })
+    writeFileSync(join(dir, "docs/a.md"), "a\n")
+    stampVerified(dir, "任务甲", ["docs/a.md"], join(dir, ".tasks"))
+    const stamp = readVerifyStamp(dir, "任务甲")
+    expect(stamp?.files).toEqual(["docs/a.md"])
+    expect(stamp?.hash).toBe(hashFiles(["docs/a.md"], dir))
+    clearVerifyStamp(dir, "任务甲")
+    expect(readVerifyStamp(dir, "任务甲")).toBeNull()
+    rmSync(dir, { recursive: true, force: true })
+  })
+})

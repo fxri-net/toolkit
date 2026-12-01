@@ -57,6 +57,15 @@ for (const name of skillNames) {
   }
 }
 
+// 技能体量：入口超过上限说明细节未下沉；阈值只在此处维护，task verify 与 CI 共用同一判据
+const SKILL_BUDGET = 8000
+for (const name of skillNames) {
+  const chars = read(`skills/${name}/SKILL.md`).length
+  if (chars > SKILL_BUDGET) {
+    errors.push(`skills/${name}/SKILL.md 达 ${chars} 字符，超过 ${SKILL_BUDGET}：把细节下沉 references/`)
+  }
+}
+
 // 解析技能表：表头以「技能」开头，跳过隔离行，读到非表格行为止
 function skillTableRows(file) {
   const lines = read(file).split("\n")
@@ -713,6 +722,7 @@ function fixHint(error) {
   }
   if (/读者向措辞/.test(error)) return "从可复制正文删去该词，说明文字留在围栏外"
   if (/触达/.test(error)) return "在对应任务「影响范围」补一行 - 文档触达：<路径>，或改回已登记路径"
+  if (/SKILL\.md 达 .* 超过/.test(error)) return "把流程细节下沉到 references/，入口只留判断与最短步骤"
   if (/AGENTS\.md L\d+ 的命令示例/.test(error)) return "把该处命令改为 node dist/cli.js <域> …（本仓能力自举）；安装指导语句保持原样"
   return "按提示修正上述源文件后重跑 pnpm verify"
 }

@@ -55,6 +55,19 @@ function makeProject(files: { root?: object; sub?: object }): { root: string; st
   return { root, start }
 }
 
+describe("旧段名迁移提示按层给命令", () => {
+  it("全局层只给 upgrade --layers global，项目层给 task init", () => {
+    writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ skillsInstall: { mode: "package" } }), "utf8")
+    const { start } = makeProject({ root: { tasks: { dir: "legacy" } } })
+    const report = configStatus(start)
+    const globalItem = report.items.find((item) => item.message.includes("skillsInstall"))
+    const projectItem = report.items.find((item) => item.message.includes("「tasks」"))
+    expect(globalItem?.message).toContain("toolkit upgrade --layers global")
+    expect(globalItem?.message).not.toContain("toolkit task init")
+    expect(projectItem?.message).toContain("toolkit task init")
+  })
+})
+
 describe("configStatus 三层现场", () => {
   it("三层全空：给正结论、来源全默认、无待处理项", () => {
     const start = makeDir("fxts-tk-cfgst-empty-")

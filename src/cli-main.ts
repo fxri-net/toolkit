@@ -1,6 +1,5 @@
 import { existsSync, statSync } from "node:fs"
 import { resolve } from "node:path"
-import { warnLegacyEnvOnce } from "./legacy-env"
 import { installConsoleStyle, line, setStyleEnabled, style } from "./term-style"
 
 // 命令路径前若干段：用于回收站登记来源命令，遇到首个选项即停止
@@ -128,9 +127,6 @@ export async function runCli(version: string): Promise<void> {
   const cliArgv = dirOptions.argv
   // 统一输出出口：命令层不用逐条判断，带语义符号的提示自动着色
   installConsoleStyle()
-
-  // 旧环境变量名一次性提示：仅诊断，不读取旧值（C-26 降级不静默）
-  warnLegacyEnvOnce()
 
   // 旧路径重写：命中后按新路径执行并在 stderr 提示，命中记录供 status 汇总
   const rewrite = rewriteDeprecatedArgv(cliArgv.slice(2))

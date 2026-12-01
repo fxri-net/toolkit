@@ -20,6 +20,20 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("技能触达时补技能 lint、规范一致性与文档一致性测试", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const flat: string[] = []
+    const runner = (command: string, args: string[]) => {
+      flat.push([command, ...args].join(" "))
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    runAffected({ sources: [], tests: [], docs: false, skills: true, templates: false, unmatched: [] }, dir, runner)
+    expect(flat.some((line) => line.includes("skill lint"))).toBe(true)
+    expect(flat.some((line) => line.includes("check-consistency.mjs"))).toBe(true)
+    expect(flat.some((line) => line.includes("docs-consistency.test.ts"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("任务模块测试按 task- 前缀命名也能映射", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "tasks"), { recursive: true })
@@ -41,7 +55,7 @@ describe("改动面验收", () => {
       calls.push(command)
       return { status: command.includes("eslint") ? 1 : 0, stdout: "", stderr: "lint 失败" }
     }
-    const steps = runAffected({ sources: ["src/a.ts"], tests: [], docs: false, unmatched: [] }, dir, runner)
+    const steps = runAffected({ sources: ["src/a.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: [] }, dir, runner)
     expect(steps.some((step) => step.name === "改动文件 lint" && !step.ok)).toBe(true)
     expect(steps.some((step) => step.name === "任务档体检")).toBe(true)
     expect(calls.length).toBeGreaterThan(0)

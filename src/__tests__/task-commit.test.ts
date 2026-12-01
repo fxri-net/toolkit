@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { commitTask, parseRegisteredPaths } from "../tasks/commit"
+import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
 
 function makeRepo(): { dir: string; tasksDir: string } {
@@ -42,6 +43,11 @@ function writeTask(tasksDir: string, name: string, files: string[], status = "�
   writeFileSync(join(tasksDir, "active", "202612", `${name}.md`), body)
 }
 
+// 验收戳：以登记文件生成，等价于 task verify 全部通过
+function stamp(dir: string, tasksDir: string, key: string, files: string[]): void {
+  stampVerified(dir, key, files, tasksDir)
+}
+
 describe("任务级提交隔离", () => {
   it("解析登记路径时剥离反引号与行尾括注", () => {
     const paths = parseRegisteredPaths("- 文件：`a.ts`、`docs/x.md`（生成）\n- 文档触达：docs/y.md")
@@ -58,9 +64,12 @@ describe("任务级提交隔离", () => {
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeFileSync(join(dir, "b.txt"), "b\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.paths).toEqual(["a.txt"])
     expect(result.excluded).toBeGreaterThan(0)
+    // 提交成功即删戳
+    expect(readVerifyStamp(dir, "任务甲")).toBeNull()
     const tracked = execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" })
     expect(tracked).toContain("a.txt")
     expect(tracked).not.toContain("b.txt")
@@ -75,6 +84,7 @@ describe("任务级提交隔离", () => {
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中")
     writeTask(tasksDir, "20261201-测试-任务乙", ["a.txt"], "待办")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.paths).toEqual(["a.txt"])
     rmSync(dir, { recursive: true, force: true })
@@ -105,6 +115,7 @@ describe("任务级提交隔离", () => {
     mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务丁", ["a.txt"])
+    stamp(dir, tasksDir, "任务丁", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务丁", message: "修改：提交丁", cwd: dir })
     expect(result.external).toBe(true)
     expect(result.paths).toEqual(["a.txt"])
@@ -112,6 +123,18 @@ describe("任务级提交隔离", () => {
     expect(tracked).toContain("a.txt")
     rmSync(dir, { recursive: true, force: true })
     rmSync(extRoot, { recursive: true, force: true })
+  })
+
+  it("未验收或验收后改动文件时拒绝提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("尚未验收")
+
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    writeFileSync(join(dir, "a.txt"), "changed\n")
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("验收后登记文件有改动")
+    rmSync(dir, { recursive: true, force: true })
   })
 
   it("归档后的任务可从归档块读取登记并提交", () => {
@@ -122,6 +145,7 @@ describe("任务级提交隔离", () => {
       join(tasksDir, "archive", "202612", "20261201.md"),
       ["# 20261201 归档", "", "## 20261201-测试-任务丙", "", "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00", "", "## 影响范围", "", "- 文件：a.txt", ""].join("\n"),
     )
+    stamp(dir, tasksDir, "任务丙", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务丙", message: "修改：提交丙", cwd: dir })
     expect(result.paths).toEqual(["a.txt"])
     rmSync(dir, { recursive: true, force: true })

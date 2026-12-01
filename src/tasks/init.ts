@@ -130,6 +130,13 @@ export function tasksDirConfigValue(projectRoot: string, raw: string): string {
   return (rel === "" ? "." : isAbsolute(rel) ? abs : rel).split(sep).join("/")
 }
 
+// 工作区批量初始化不接受 --dir：显式目录会按各仓项目根解析到同一位置，破坏共享根隔离
+export function assertWorkspaceInitDir(dir?: string): void {
+  if (dir !== undefined) {
+    throw new Error("工作区批量初始化不接受 --dir：请在各仓配置 task.dir（共享根下用独立子目录）")
+  }
+}
+
 // 初始化项目任务区：任务区骨架 → 规范载体 → .gitignore 片段 → .prettierignore 托管 → 技能入口层 → prepare 刷新钩子
 // dir 为任务目录（默认 .tasks，支持绝对路径或 ../ 相对路径指向项目外），cwd 为仓库根（.gitignore 与 AGENTS.md 所在目录）
 export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: InitOptions = {}): InitReport {

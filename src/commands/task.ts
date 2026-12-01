@@ -45,7 +45,7 @@ import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { getCheckWarnings, printJson, resolveLanguages, splitMulti } from "./shared"
 import { line, style } from "../term-style"
 import { ENV_CHECK_WARN } from "../env"
-import { initWorkspace, tasksDirConfigValue, type InitAction, type InitReport } from "../tasks/init"
+import { initWorkspace, tasksDirConfigValue, assertWorkspaceInitDir, type InitAction, type InitReport } from "../tasks/init"
 import { writeConfigKey } from "../config-edit"
 import { applyWorkspaceInitPlan, planWorkspaceInit } from "../workspace/shell"
 import { INIT_LINKS } from "../links"
@@ -666,6 +666,13 @@ export function registerTasksCommands(program: Command): void {
 
   // 批量 init：逐仓库初始化，单个失败不中断并汇总（产物各自落在子仓库内）
   function runWorkspaceInit(options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; dryRun?: boolean }): void {
+    try {
+      assertWorkspaceInitDir(options.dir)
+    } catch (e) {
+      console.error(`⚠️ ${(e as Error).message}`)
+      process.exitCode = 1
+      return
+    }
     const repos = workspaceReposOrExit()
     if (repos === null) return
     let failed = 0

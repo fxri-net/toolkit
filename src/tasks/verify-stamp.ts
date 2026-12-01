@@ -1,0 +1,67 @@
+// 验收戳：记录一次通过验收的交付文件内容哈希，供 task commit 校验「验收之后不再改文件」。
+// 戳放在仓库已忽略的 .toolkit-verify/ 下，不改工作区、不入库；任务区文件不计入哈希，归档写入不会让戳失效。
+import { createHash } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { join, relative, sep } from "node:path"
+import { findProjectRoot } from "../scope/paths"
+
+export interface VerifyStamp {
+  key: string
+  hash: string
+  verifiedAt: string
+  files: string[]
+}
+
+// 戳文件路径：任务唯一键去掉跨平台非法字符后落到 .toolkit-verify/verify/ 下
+function stampFile(cwd: string, key: string): string {
+  const safe = key.replace(/[\\/:*?"<>|]/g, "_")
+  return join(findProjectRoot(cwd), ".toolkit-verify", "verify", `${safe}.json`)
+}
+
+// 交付文件集合：排除任务区内的文件（归档、任务档不属于交付物，归档后才提交）
+export function deliverableFiles(paths: string[], tasksDir: string, cwd: string): string[] {
+  const tasksRel = relative(cwd, tasksDir).split(sep).join("/")
+  return paths.filter((path) => !(tasksRel && (path === tasksRel || path.startsWith(`${tasksRel}/`))))
+}
+
+// 交付文件内容哈希：按路径排序后逐文件并入，缺文件也参与（避免删除后哈希不变）
+export function hashFiles(files: string[], cwd: string): string {
+  const hash = createHash("sha256")
+  for (const file of [...files].sort()) {
+    hash.update(file)
+    hash.update("\0")
+    try {
+      hash.update(readFileSync(join(cwd, file)))
+    } catch {
+      hash.update("<missing>")
+    }
+    hash.update("\0")
+  }
+  return hash.digest("hex")
+}
+
+// 验收通过后写戳：哈希在全部检查通过后计算，保证记录的是最终内容
+export function stampVerified(cwd: string, key: string, paths: string[], tasksDir: string): VerifyStamp {
+  const files = deliverableFiles(paths, tasksDir, cwd)
+  const stamp: VerifyStamp = { key, hash: hashFiles(files, cwd), verifiedAt: new Date().toISOString(), files }
+  const file = stampFile(cwd, key)
+  mkdirSync(join(file, ".."), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(stamp, null, 2)}\n`, "utf8")
+  return stamp
+}
+
+// 读取戳：不存在或解析失败返回 null（按未验收处理）
+export function readVerifyStamp(cwd: string, key: string): VerifyStamp | null {
+  const file = stampFile(cwd, key)
+  if (!existsSync(file)) return null
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as VerifyStamp
+  } catch {
+    return null
+  }
+}
+
+// 删除戳：提交成功或验收失败时清理，避免旧戳被复用
+export function clearVerifyStamp(cwd: string, key: string): void {
+  rmSync(stampFile(cwd, key), { force: true })
+}

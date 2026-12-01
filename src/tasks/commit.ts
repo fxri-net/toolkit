@@ -8,6 +8,7 @@ import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { findGitRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
+import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "./verify-stamp"
 
 export interface TaskCommitInput {
   tasksDir: string
@@ -111,6 +112,17 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const missing = scoped.filter((path) => !existsSync(join(cwd, path)))
   if (missing.length > 0) throw new Error(`登记的文件不存在：${missing.join("、")}`)
 
+  // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
+  // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳
+  const deliverable = deliverableFiles(scoped, input.tasksDir, cwd)
+  if (deliverable.length > 0) {
+    const stamp = readVerifyStamp(cwd, input.key)
+    if (!stamp) throw new Error(`登记文件尚未验收：先运行 task verify ${input.key}`)
+    if (stamp.hash !== hashFiles(deliverable, cwd)) {
+      throw new Error(`验收后登记文件有改动：先重跑 task verify ${input.key}`)
+    }
+  }
+
   const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
   if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
   if (!(changed.stdout ?? "").trim()) throw new Error("登记的文件没有改动，无需提交")
@@ -135,6 +147,8 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       .split("\n")
       .map((line) => line.slice(3).trim())
       .filter((path) => path && !scoped.includes(path.replace(/\\/g, "/"))).length
+    // 提交成功即删戳，避免旧验收被后续提交复用
+    clearVerifyStamp(cwd, input.key)
     return { task: basename(file, ".md"), paths: scoped, excluded, commit: (head.stdout ?? "").trim(), external }
   } finally {
     rmSync(indexFile, { force: true })

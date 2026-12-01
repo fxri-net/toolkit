@@ -1,14 +1,18 @@
-// 任务级改动面验收：只跑任务登记文件相关的 lint、映射测试、文档校验与任务档体检
+// 任务级改动面验收：一次覆盖改动面全部检查（lint、映射测试、文档、技能、规范一致性与任务档体检），
+// 全部通过后写验收戳；task commit 据此拒绝「验收后又改文件」的提交。
 import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { parseRegisteredPaths } from "./commit"
+import { stampVerified, clearVerifyStamp } from "./verify-stamp"
 
 export interface AffectedPlan {
   sources: string[]
   tests: string[]
   docs: boolean
+  skills: boolean
+  templates: boolean
   unmatched: string[]
 }
 
@@ -30,7 +34,8 @@ function testCandidates(source: string): string[] {
   return candidates
 }
 
-// 改动面映射：源码按测试命名候选推导测试；文档触达触发 docs check；推导不到测试的源码列入 unmatched 供提示
+// 改动面映射：源码按测试命名候选推导测试；技能 / 文档 / 模板触达各自置位；
+// 推导不到测试的源码列入 unmatched 供提示
 export function planAffected(paths: string[], cwd: string): AffectedPlan {
   const sources = paths.filter((p) => /^src\/.+\.(ts|tsx)$/.test(p) && !/\.test\./.test(p))
   const tests = new Set<string>()
@@ -41,11 +46,11 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
     else unmatched.push(source)
   }
   const docs = paths.some((p) => p.startsWith("docs/") || p === "README.md")
-  return { sources, tests: [...tests], docs, unmatched }
+  const skills = paths.some((p) => p.startsWith("skills/") || p.startsWith("src/skills/"))
+  const templates = paths.some((p) => p.startsWith("templates/"))
+  return { sources, tests: [...tests], docs, skills, templates, unmatched }
 }
 
-// 默认执行器：直调仓库产物时 PATH 不含 node_modules/.bin，裸命令优先取本地 bin；
-// Windows 下的 eslint / vitest 是 .cmd 包装，不经 shell 无法启动，故只对批处理命令开启 shell
 export const defaultRunner: Runner = (command, args, cwd) => {
   const bare = !/[/\\]/.test(command)
   const name = command.replace(/\.(cmd|bat)$/i, "")
@@ -58,23 +63,39 @@ export const defaultRunner: Runner = (command, args, cwd) => {
 
 const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : name)
 
-// 按计划执行检查；命令不可用时记为失败并输出原因，不静默跳过
+// 按面执行检查；vitest 相关套件合并为一次调用，避免多个测试进程并发争抢
 export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = defaultRunner): CheckStep[] {
   const steps: CheckStep[] = []
+  const cli = process.argv[1] ?? "dist/cli.js"
+  const push = (name: string, result: { status: number | null; stderr: string; stdout: string }, okDetail: string) => {
+    steps.push({ name, ok: result.status === 0, detail: result.status === 0 ? okDetail : (result.stderr || result.stdout).trim() })
+  }
   if (plan.sources.length > 0) {
     const result = runner(bin("eslint"), plan.sources, cwd)
-    steps.push({ name: "改动文件 lint", ok: result.status === 0, detail: result.status === 0 ? `${plan.sources.length} 个文件` : result.stderr.trim() })
+    push("改动文件 lint", result, `${plan.sources.length} 个文件`)
   }
-  if (plan.tests.length > 0) {
-    const result = runner(bin("vitest"), ["run", ...plan.tests], cwd)
-    steps.push({ name: "映射测试", ok: result.status === 0, detail: result.status === 0 ? plan.tests.join("、") : result.stderr.trim() })
+  if (plan.skills) {
+    const result = runner(process.execPath, [cli, "skill", "lint", "skills"], cwd)
+    push("技能规范 lint", result, "通过")
   }
-  if (plan.docs) {
-    const result = runner(process.execPath, [process.argv[1] ?? "dist/cli.js", "docs", "check"], cwd)
-    steps.push({ name: "文档校验", ok: result.status === 0, detail: result.status === 0 ? "四项通过" : result.stderr.trim() })
+  if (plan.skills || plan.docs || plan.templates) {
+    const result = runner(process.execPath, ["scripts/check-consistency.mjs"], cwd)
+    push("规范一致性", result, "通过")
   }
-  const check = runner(process.execPath, [process.argv[1] ?? "dist/cli.js", "task", "check"], cwd)
-  steps.push({ name: "任务档体检", ok: check.status === 0, detail: check.status === 0 ? "无问题" : check.stderr.trim() })
+  if (plan.docs || plan.templates) {
+    const result = runner(process.execPath, [cli, "docs", "check"], cwd)
+    push("文档校验", result, "四项通过")
+  }
+  const suites = new Set(plan.tests)
+  if (plan.sources.length > 0) suites.add("src/__tests__/cli-golden.test.ts")
+  if (plan.skills || plan.docs || plan.templates) suites.add("src/__tests__/docs-consistency.test.ts")
+  if (plan.sources.some((p) => p.startsWith("src/skills/"))) suites.add("src/__tests__/skills.test.ts")
+  if (suites.size > 0) {
+    const result = runner(bin("vitest"), ["run", ...suites], cwd)
+    push("映射测试", result, [...suites].join("、"))
+  }
+  const check = runner(process.execPath, [cli, "task", "check"], cwd)
+  push("任务档体检", check, "无问题")
   return steps
 }
 
@@ -85,10 +106,21 @@ export interface TaskVerifyInput {
   runner?: Runner
 }
 
-export function verifyTask(input: TaskVerifyInput): { plan: AffectedPlan; steps: CheckStep[]; ok: boolean } {
+export interface TaskVerifyResult {
+  plan: AffectedPlan
+  steps: CheckStep[]
+  ok: boolean
+}
+
+// 验收：全部通过后写戳；失败则清掉旧戳，避免过期验收被提交复用
+export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   const cwd = input.cwd ?? process.cwd()
   const file = findActiveTask(input.tasksDir, input.key)
-  const plan = planAffected(parseRegisteredPaths(readFileSync(file, "utf8")), cwd)
+  const paths = parseRegisteredPaths(readFileSync(file, "utf8"))
+  const plan = planAffected(paths, cwd)
   const steps = runAffected(plan, cwd, input.runner)
-  return { plan, steps, ok: steps.every((step) => step.ok) }
+  const ok = steps.every((step) => step.ok)
+  if (ok) stampVerified(cwd, input.key, paths, input.tasksDir)
+  else clearVerifyStamp(cwd, input.key)
+  return { plan, steps, ok }
 }

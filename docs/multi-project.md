@@ -140,7 +140,8 @@ toolkit task check --project ../api  # 指定基准仓库，绕开工作区判�
 `toolkit task init --dir ../.tasks/web`。`init` 会把该目录写入项目层配置，后续命令不必再传 `--dir`；`--no-save` 只初始化、不写配置。
 
 ⚠️ 不要让多个项目写同一个 `active/archive/conventions` 目录：任务列表、归档与规范会混在一起，归档还会带走其它项目的任务。
-`--workspace` 批量命令逐仓读取各自的 `task.dir`；`task init --dir` 与 `config set task.dir` 会在写入时提示一次共享根建议，业务命令与常规校验不重复提示。
+`--workspace` 批量命令逐仓读取各自的 `task.dir`，不接受 `--dir`；`task init --dir` 与 `config set task.dir`
+会在写入时提示一次共享根建议，业务命令与常规校验不重复提示。共享根建议自身作为 git 仓库管理，子仓提交与 `--staged` 不覆盖任务区。
 
 
 ## 落点分裂与旧产物

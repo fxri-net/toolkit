@@ -121,8 +121,13 @@ async function runCli(args: string[], cwd = workspace): Promise<CliRun> {
 }
 
 // 渲染单次运行结果：退出码与两个通道一起纳入快照，避免只锁文案漏掉退出码变化
+// 版本号属易变事实：快照前统一归一，避免技能递增产生快照噪音（版本一致性由 check-consistency 守）
+function stabilizeVersions(text: string): string {
+  return text.replace(/@\d+\.\d+\.\d+/g, "@<version>").replace(/\b([a-z][a-z0-9-]*) \d+\.\d+\.\d+\b/g, "$1 <version>")
+}
+
 function render(run: CliRun): string {
-  return [`退出码：${run.code}`, "--- stdout ---", run.stdout, "--- stderr ---", run.stderr].join("\n")
+  return stabilizeVersions([`退出码：${run.code}`, "--- stdout ---", run.stdout, "--- stderr ---", run.stderr].join("\n"))
 }
 
 // 递归渲染目录产物：文件相对路径 + 归一化后的全文
@@ -136,7 +141,7 @@ function renderTree(root: string): string {
         walk(full)
         continue
       }
-      lines.push(`### ${relative(root, full).replace(/\\/g, "/")}`, normalize(readFileSync(full, "utf8")), "")
+      lines.push(`### ${relative(root, full).replace(/\\/g, "/")}`, stabilizeVersions(normalize(readFileSync(full, "utf8"))), "")
     }
   }
   walk(root)
