@@ -13,8 +13,8 @@ heroAside:
     - role: 你 + AI
       text: 你确认后，AI 开始执行
     - role: 工具
-      text: 归档 → 验收 → 沉淀
-  note: 方案 → 任务档 → 执行 → 归档 → 验收 → 沉淀
+      text: 验收 → 归档 → 沉淀
+  note: 方案 → 任务档 → 执行 → 验收 → 归档 → 沉淀
 
 hero:
   name: 方弦工具集

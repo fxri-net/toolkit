@@ -57,7 +57,7 @@
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；
   类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
 - **任务级验收与全量分层**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准。
-  全量 `pnpm verify` 是唯一串行点，在推送后 CI 与发布前执行，失败即不得交付、修复后重跑全量。
+  全量 `pnpm verify` 是唯一串行点，由 CI 在推送后自动执行、发布前再跑一次；同一批指令同时含推送与发布时只跑发布前那一次，本地不预跑全量。
   归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，
   不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
@@ -85,7 +85,7 @@
   代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底；
   披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
 - 任务收尾流程（verify、归档、沉淀、commit 的顺序与校验口径）以 `skills/fxri-plan-task/` 的 §6 为准；
-  本仓只要求：提交前必须通过 `node dist/cli.js task verify`，归档后用 `node dist/cli.js task commit`，全量门禁只在 CI 与发布前执行。
+  本仓只要求：提交前必须通过 `node dist/cli.js task verify`，归档后用 `node dist/cli.js task commit`；全量门禁时点见上一条，不在此重复。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对 `file:///` 链接；
   active 可暂留需绝对路径索引的本机资源，归档时按 task-spec 归一为 `<本机>/…` 或 `~/…` 占位。

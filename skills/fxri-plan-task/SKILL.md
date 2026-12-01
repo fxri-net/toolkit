@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 任务生命周期管理与改动留痕：从方案确认到任务归档的全过程——拆解任务、出计划表、逐仓建档、状态流转、开工授权、规范载体迁移升级、归档与沉淀；任何真实改动（文件、平台 / 低代码配置、数据、文档、设计稿、外部系统对象）都归这里。只要本次会改动、已经改动业务内容，或正在定方案、要改法 / 要落地方案，或用户提到拆任务、建档、落盘、归档、任务跟踪、规范升级，就默认加载；用户没点名任务管理也算。进入后按首屏分诊取用，没有对应条款直接退出。唯一不覆盖：无改动、无方案的纯问答与只读查询。
 license: MIT
 metadata:
-  version: "1.14.15"
+  version: "1.14.18"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.15（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.14.18（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -36,12 +36,13 @@ metadata:
 | 判定开工授权、歧义句、「继续」该不该动手 | `references/gate-auth.md` | 其余 |
 | 方案先行、三分支、轻量方案；落档与方案态输出 | `references/traceability.md`、`references/plan-modes.md` | 其余 |
 | 建档、填 frontmatter、归档、落档边界 | `references/task-spec.md` | 其余 |
+| 出开发计划表、定顺序与需求编号 | `references/plan-table.md` | 其余 |
 | 多任务冲突体检 | `references/conflict-check.md` | 其余 |
 | 判断方案适用哪些规范并留痕 | `references/norm-check.md` | 其余 |
 | `task check` / `status` 报可修复告警，判断是否问用户执行修复 | `references/warning-actions.md` | 其余 |
 | 读写 / 修订载体、处置存量或 v1 / v2 升级、落笔条文与文风 | `conventions-spec.md`、`conventions-maintenance.md`、`conventions-migration.md`、`conventions-templates.md` | 无 |
 
-`task-spec.md`、`conventions-spec.md`、`conventions-maintenance.md` 是规则真源，本文件只写流程；不涉场景不读；
+`task-spec.md`、`plan-table.md`、`conventions-spec.md`、`conventions-maintenance.md` 是规则真源，本文件只写流程；不涉场景不读；
 兄弟技能未装时读 `toolkit skill status`「技能源」目录同名文件。
 
 ## 工作流
@@ -75,16 +76,14 @@ metadata:
 
 不确定项逐项给「项 | 推荐 | 理由」，不把开放问题原样抛回；无可行推荐写明所缺信息。完整写法见 `references/plan-modes.md`。
 
-### 0.1 任务分解与展示型计划表（方案确认后、建档前；两个及以上任务才出）
+### 0.1 任务分解与展示型计划表（方案确认后、建档前；每个任务都出表）
 
-- 粒度：可独立验收、单独提交后仓库自洽的最小交付单元，不跨仓库、不约束发版范围；变更集与任务无数量对应
-- 拆分判据：多个可独立验收的改动先拆任务；同一组文件交叉、单独回滚会破坏另一交付时才合并一档
-- **批量执行只决定推进顺序，不改变提交粒度**：仍按任务逐个归档、验收、提交
-- 综合指令先只读会诊再统一授权，授权不跨需求继承（见 `references/instruction-ledger.md`）
-- 建档前先用 `toolkit task plan` 出表（单任务也出一行，展示后即删），再用 `task add --plan-hash` 按哈希建档；需求编号每计划从 R1 起、不跨计划累加。
-  表只作展示排序，不落档；状态以 frontmatter 为准。
-- **讨论表不替代本表**：设计 / 对比 / 拆解表不算本表；授权后、建档前必须重出。
-  增删 / 合并后先重出再建档，授权到达即按 §1 建齐任务档；出表按计划任务总数判定，不看当前任务数
+- 粒度：可独立验收、单独提交后仓库自洽的最小交付单元，不跨仓库；任务粒度只约束任务与提交单元，不约束发版范围。
+- 拆分判据与反例、表结构与提交组命名见 `references/plan-table.md`；本处只留执行顺序。
+- **批量执行只决定推进顺序，不改变提交粒度**：仍按任务逐个归档、验收、提交。
+- 综合指令先只读会诊再统一授权，授权不跨需求继承（见 `references/instruction-ledger.md`）。
+- 建档前先用 `toolkit task plan` 出表（单任务也出一行，展示后即删），再用 `task add --plan-hash` 按哈希建档；需求编号每计划从 R1 起，不跨计划累加。
+- **讨论表不替代本表**：设计 / 对比 / 拆解表不算本表；授权后、建档前必须重出，增删 / 合并后先重出再建档。
 
 ### 1. 动手前置：全部任务建档（所有交付物改动前必做）
 

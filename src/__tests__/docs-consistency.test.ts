@@ -110,8 +110,20 @@ describe("文档一致性：规划态与执行态分离", () => {
       const text = readDoc(file)
       expect(text, `${file} 未写讨论表不替代本表`).toContain("不替代本表")
       expect(text, `${file} 未写建档前重出`).toContain("建档前必须重出")
-      expect(text, `${file} 未写按计划任务总数判定`).toContain("任务总数")
     }
+  })
+
+  // 口径回归：计划表按任务逐条出，不能以任务总数作为判据；逐任务交付的顺序须含沉淀
+  it("计划表每个任务都出表，收尾顺序含沉淀", () => {
+    for (const file of [
+      "skills/fxri-plan-task/SKILL.md",
+      "skills/fxri-plan-task/references/plan-table.md",
+      "skills/fxri-plan-task/references/task-spec.md",
+    ]) {
+      expect(readDoc(file), `${file} 仍在按任务总数判定`).not.toContain("按计划任务总数判定")
+    }
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写单任务也出表").toContain("单任务也出一行")
+    expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 收尾顺序缺沉淀").toContain("验收 → 归档 → 沉淀 → 提交")
   })
 
   it("概念包含归档感知重写能力", () => {

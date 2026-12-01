@@ -1,7 +1,7 @@
 // 归档整理：合并记录渲染、按块物化与历史落位校验。
 // 三个能力共用 `archive-block` 的解析与渲染，保证写出的块与归档命令同源，整理时无需手改文本。
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   isRecognizableCompleted,
@@ -268,6 +268,106 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".t
     }
   }
   return issues
+}
+
+// 工作区里存在未提交改动的归档文件（含暂存与未暂存）；相对 HEAD 即「本地待提交面」
+function changedArchiveFiles(cwd: string, archiveDir: string): string[] {
+  const status = execFileSync("git", ["status", "--porcelain=v1", "-z", "--", archiveDir], { cwd, encoding: "utf8" })
+  const entries = status.split("\0").filter(Boolean)
+  const files: string[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as string
+    const code = entry.slice(0, 2)
+    // 重命名 / 复制在 -z 下紧跟原路径，跳过旧路径
+    if (code.startsWith("R") || code.startsWith("C")) {
+      i++
+      continue
+    }
+    const file = entry.slice(3)
+    if (file.endsWith(".md") && !files.includes(file)) files.push(file)
+  }
+  return files
+}
+
+// 本地工作区落位校验：只检查相对 HEAD 未提交的归档变化，不重放历史提交。
+// 判据与历史审计一致：新增块须在文件前部连续、完成时间不晚于当前、既有块只追加合并 / 修订记录、不得删块。
+export function checkWorkingTreeArchive(
+  cwd: string,
+  archiveDir = ".tasks/archive",
+  nowSeconds = Math.floor(Date.now() / 1000),
+): ArchiveHistoryIssue[] {
+  const issues: ArchiveHistoryIssue[] = []
+  for (const file of changedArchiveFiles(cwd, archiveDir)) {
+    const before = parseArchiveBlocks(showFile(cwd, "HEAD", file)).blocks
+    let current = ""
+    try {
+      current = readFileSync(join(cwd, file), "utf8")
+    } catch {
+      issues.push({ commit: "working", file, message: "归档文件被删除：恢复后再提交" })
+      continue
+    }
+    const after = parseArchiveBlocks(current).blocks
+    const oldTitles = new Set(before.map((b) => b.title))
+    const addedTitles = new Set(after.filter((b) => !oldTitles.has(b.title)).map((b) => b.title))
+
+    // 新增块须占据文件前部的连续位置（同一分钟等值可互换）
+    after.forEach((block, index) => {
+      if (!addedTitles.has(block.title)) return
+      const self = completedSeconds(normalizeCompleted(block.completed))
+      const blocked = after.slice(0, index).some((prev) => {
+        if (addedTitles.has(prev.title)) return false
+        const older = completedSeconds(normalizeCompleted(prev.completed))
+        return self === null || older === null || older < self
+      })
+      if (blocked) issues.push({ commit: "working", file, message: `新增块「${block.title}」未连续置顶：它被排在第 ${index + 1} 块` })
+    })
+
+    // 完成时间不得晚于当前系统时间（容忍分钟粒度与时钟漂移）
+    for (const b of after) {
+      if (!addedTitles.has(b.title) || !isRecognizableCompleted(b.completed)) continue
+      const completed = completedSeconds(normalizeCompleted(b.completed))
+      if (completed !== null && completed > nowSeconds + COMPLETED_SKEW_SECONDS) {
+        issues.push({ commit: "working", file, message: `新增块「${b.title}」完成时间 ${normalizeCompleted(b.completed)} 晚于当前时间` })
+      }
+    }
+
+    // 既有块只允许追加合并记录或修订记录
+    for (const b of after) {
+      const old = before.find((o) => o.title === b.title)
+      if (old && !isSummaryAppend(old.body, b.body)) {
+        issues.push({ commit: "working", file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
+      }
+    }
+
+    // 删除块须由合并流程记录，单独删除视为丢档
+    const newTitles = new Set(after.map((b) => b.title))
+    for (const b of before) {
+      if (!newTitles.has(b.title)) issues.push({ commit: "working", file, message: `块「${b.title}」被删除：删除须经 task archive merge --drop-absorbed 并留合并记录` })
+    }
+  }
+  return issues
+}
+
+// 本地修复：仅对存在未提交改动的归档文件按完成时间降序重排（不改正文、不去重），返回重排过的文件。
+export function fixWorkingTreeArchiveOrder(cwd: string, archiveDir = ".tasks/archive"): string[] {
+  const fixed: string[] = []
+  for (const file of changedArchiveFiles(cwd, archiveDir)) {
+    let content: string
+    try {
+      content = readFileSync(join(cwd, file), "utf8")
+    } catch {
+      continue
+    }
+    const { header, blocks } = parseArchiveBlocks(content)
+    const dated = blocks.filter((b) => isRecognizableCompleted(b.completed))
+    const undated = blocks.filter((b) => !isRecognizableCompleted(b.completed))
+    const sorted = [...dated].sort((a, b) => normalizeCompleted(b.completed).localeCompare(normalizeCompleted(a.completed)))
+    if (JSON.stringify(sorted.map((b) => b.title)) === JSON.stringify(dated.map((b) => b.title))) continue
+    const eol = content.includes("\r\n") ? "\r\n" : "\n"
+    writeFileSync(join(cwd, file), renderArchiveFile(header, [...sorted, ...undated], eol), "utf8")
+    fixed.push(file)
+  }
+  return fixed
 }
 
 // 整理候选：一个提交新增多个归档块，说明跨任务混批，需判断拆分或按功能块合并

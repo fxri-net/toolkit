@@ -19,13 +19,13 @@ const skipDocs = flags.has("--skip-docs")
 // --tests-only：跨平台 job 专用裁剪——只装依赖并跑单测；静态检查、构建、文档与 CLI 收尾由 ubuntu 全量承担
 const testsOnly = flags.has("--tests-only")
 // --local 强制本地口径：跳过覆盖率、按改动面裁剪并启用缓存；流水线判别只认 FX_TOOLKIT_PIPELINE，通用 CI 变量不参与
-// 提交前最终验收仍应跑不带 --local 的全量，避免把本地裁剪带进 CI。
+// 全量口径由 CI 承担（推送后自动执行），本地 --local 只用于加速自检，裁剪口径不进入 CI。
 const forceLocal = flags.has("--local")
 // --full 强制全量：忽略本地缓存与改动面判断，等价于 CI 口径；与 --local 同时出现时以 --full 为准
 const full = flags.has("--full")
 // --preflight：只跑静态与仓库自检，不做安装 / 单测 / 构建 / 文档构建，用于归档前快速发现任务档与文档同步问题
 const preflight = flags.has("--preflight")
-// 覆盖率是门禁最重单项，本地口径默认跳过；提交前不带 --local 的全量仍跑覆盖率（--full 优先）
+// 覆盖率是门禁最重单项，本地口径默认跳过；CI 全量仍跑覆盖率（--full 优先）
 const skipCoverage = flags.has("--skip-coverage") || testsOnly || (forceLocal && !full)
 // 流水线判别用仓库专用变量：通用 CI 会被 IDE / 终端注入，误判会静默关停本地自动修复与改动面裁剪
 const pipelineValue = process.env.FX_TOOLKIT_PIPELINE ?? ""
@@ -255,11 +255,7 @@ const skillBase = (() => {
   const ref = tagged.status === 0 ? tagged.stdout.trim() : ""
   return ref || "HEAD"
 })()
-// 归档落位检查基线：与提交归档一致性检查同用 origin/main；取不到时整步跳过并说明（浅克隆或未配置远端）
-const archiveBase = (() => {
-  const res = spawnSync("git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: root, encoding: "utf8" })
-  return res.status === 0 ? "origin/main" : ""
-})()
+// 归档落位检查只看本地待提交改动：不依赖远端基线，也不重放历史提交（历史审计用 --range 手工执行）
 const installNeeded = needInstall()
 const docsNeeded = needDocsBuild()
 const buildSkip = buildSkipReason()
@@ -384,11 +380,10 @@ const tailSteps = [
   // 隐私扫描：档位 off（未启用）时立即通过，业务仓库默认零噪音
   { label: "隐私扫描（privacy.localPaths 档位）", args: ["dist/cli.js", "privacy", "scan"], env: cliEnv },
   { label: "归档块归一核验（task normalize）", args: ["dist/cli.js", "task", "normalize"], env: { TZ: "Asia/Shanghai", ...cliEnv } },
-  // 归档落位检查：新增块连续置顶、完成时间与提交时间一致；任务区在仓库外由 CLI 自行跳过，基线不可用时整步跳过
+  // 归档落位检查：检查本地未提交的归档变化（新增块置顶、完成时间、既有块只追加）；历史审计用 --range 手工执行
   {
-    label: "归档落位检查（task archive check）",
-    args: ["dist/cli.js", "task", "archive", "check", "--range", `${archiveBase}..HEAD`],
-    skip: archiveBase ? "" : "基线 origin/main 不可用（浅克隆或未配置远端）",
+    label: "归档落位检查（task archive check，本地）",
+    args: ["dist/cli.js", "task", "archive", "check"],
     env: { TZ: "Asia/Shanghai", ...cliEnv },
   },
 ]

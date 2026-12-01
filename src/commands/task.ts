@@ -14,6 +14,8 @@ import {
   checkArchiveHistory,
   checkPendingArchiveCandidates,
   checkStagedArchiveCandidates,
+  checkWorkingTreeArchive,
+  fixWorkingTreeArchiveOrder,
   materializeArchiveContent,
   mergeArchiveContent,
   readArchiveFile,
@@ -38,6 +40,7 @@ import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
 import { commitTask } from "../tasks/commit"
+import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
@@ -1052,19 +1055,26 @@ export function registerTasksCommands(program: Command): void {
     try {
       const file = archiveFilePath(ctx.dir, options.date)
       if (!existsSync(file)) throw new Error(`归档文件不存在：${file}`)
-      const result = mergeArchiveContent(
-        readArchiveFile(file),
-        { target: options.target, absorbed: options.absorbed, conclusions: options.conclusion },
-        Boolean(options.dropAbsorbed),
-      )
-      const summary = result.added.length > 0 ? `新增 ${result.added.length} 条合并记录` : "合并记录已是最新，无需追加"
-      const dropNote = result.dropped.length > 0 ? `，删除被吸收块 ${result.dropped.length} 个` : ""
-      if (options.dryRun) {
-        console.log(line.hint(`（预演）${summary}${dropNote}`))
-        return
+      // 与归档、归一化共用排他锁：预演只读不加锁，落盘写入前获取，防止并发写者互相覆盖
+      const lockFd = options.dryRun ? null : acquireArchiveLock(ctx.dir)
+      if (!options.dryRun && lockFd === null) throw new Error("检测到归档锁 .archive.lock，可能有并发写操作正在进行，本次已跳过")
+      try {
+        const result = mergeArchiveContent(
+          readArchiveFile(file),
+          { target: options.target, absorbed: options.absorbed, conclusions: options.conclusion },
+          Boolean(options.dropAbsorbed),
+        )
+        const summary = result.added.length > 0 ? `新增 ${result.added.length} 条合并记录` : "合并记录已是最新，无需追加"
+        const dropNote = result.dropped.length > 0 ? `，删除被吸收块 ${result.dropped.length} 个` : ""
+        if (options.dryRun) {
+          console.log(line.hint(`（预演）${summary}${dropNote}`))
+          return
+        }
+        writeFileSync(file, result.text, "utf8")
+        console.log(line.ok(`已更新「${options.target}」所在归档：${summary}${dropNote}`))
+      } finally {
+        if (lockFd !== null) releaseArchiveLock(ctx.dir, lockFd)
       }
-      writeFileSync(file, result.text, "utf8")
-      console.log(line.ok(`已更新「${options.target}」所在归档：${summary}${dropNote}`))
     } catch (e) {
       console.error(`⚠️ 操作失败：${(e as Error).message}`)
       process.exitCode = 1
@@ -1096,17 +1106,12 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
-  // 历史落位校验：新增块连续置顶、完成时间不晚于提交时间、既有块只追加合并记录；
-  // 同时输出整理候选（单提交多块、工作区未提交块），候选不阻断，由整理流程判断
-  function runArchiveHistoryCheck(options: TasksCommonOptions & { range?: string; pending?: boolean; format?: string }): void {
+  // 归档落位校验：默认只查本地工作区（相对 HEAD 未提交的归档变化），--range 为可选历史审计；
+  // --fix 只重排存在未提交改动的归档文件；同时输出整理候选（单提交多块、工作区未提交块），候选不阻断
+  function runArchiveHistoryCheck(options: TasksCommonOptions & { range?: string; pending?: boolean; fix?: boolean; format?: string }): void {
     const ctx = resolveTasksContext(options)
     if (!ctx) return
     if (!assertJsonFormat(options.format)) return
-    if (!options.range && !options.pending) {
-      console.error("⚠️ 需要 --range <range> 或 --pending")
-      process.exitCode = 1
-      return
-    }
     // 任务区在仓库外：归档文件不进仓库，提交范围与工作区扫描都覆盖不到，显式跳过而非报错
     const outsideRepo = tasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
     if (outsideRepo) {
@@ -1116,15 +1121,29 @@ export function registerTasksCommands(program: Command): void {
     try {
       // git 只认仓库相对路径的斜杠形态，Windows 下先归一，避免 pathspec 不匹配
       const archiveDir = join(ctx.dir, "archive").replace(/\\/g, "/")
-      const issues = options.range ? checkArchiveHistory(process.cwd(), options.range, archiveDir) : []
+      const scope = options.range ? `历史审计 ${options.range}` : "本地工作区"
+      // --fix 只在本地口径生效：历史审计属只读检查
+      if (options.fix && !options.range) {
+        const fixed = fixWorkingTreeArchiveOrder(process.cwd(), archiveDir)
+        if (fixed.length > 0) console.log(line.ok(`已按完成时间降序重排 ${fixed.length} 个归档文件：${fixed.join("、")}`))
+        else console.log(line.hint("（修复）未发现需要重排的未提交归档块"))
+      }
+      const issues = options.range
+        ? checkArchiveHistory(process.cwd(), options.range, archiveDir)
+        : checkWorkingTreeArchive(process.cwd(), archiveDir)
       const candidates = [
         ...(options.range ? checkArchiveCandidates(process.cwd(), options.range, archiveDir) : []),
-        ...(options.pending ? checkPendingArchiveCandidates(process.cwd(), archiveDir) : []),
+        ...(options.pending || !options.range ? checkPendingArchiveCandidates(process.cwd(), archiveDir) : []),
       ]
       if (options.format === "json") {
-        printJson(jsonEnvelope({ command: "task archive check", data: { range: options.range ?? null, pending: Boolean(options.pending), issues, candidates } }))
+        printJson(
+          jsonEnvelope({
+            command: "task archive check",
+            data: { scope: options.range ?? "working", range: options.range ?? null, pending: Boolean(options.pending) || !options.range, issues, candidates },
+          }),
+        )
       } else {
-        console.log(`归档落位检查：发现 ${issues.length} 处问题`)
+        console.log(`归档落位检查（${scope}）：发现 ${issues.length} 处问题`)
         for (const issue of issues) console.log(`  ${issue.commit} ${issue.file}：${issue.message}`)
         if (candidates.length > 0) {
           console.log(`整理候选：${candidates.length} 项（不阻断，由整理流程判断是否需要处理）`)
@@ -1174,9 +1193,10 @@ export function registerTasksCommands(program: Command): void {
       runArchiveMaterialize(options as never)
     })
 
-  addTasksCommonOptions(archiveCmd.command("check").description("归档落位校验：新增块连续置顶、完成时间不晚于提交时间；输出整理候选"))
-    .option("--range <range>", "提交范围（如 base..HEAD）")
+  addTasksCommonOptions(archiveCmd.command("check").description("归档落位校验：默认检查本地未提交的归档变化，--range 为历史审计；输出整理候选"))
+    .option("--range <range>", "可选：按提交范围做历史审计（如 base..HEAD），不重放时只查本地工作区")
     .option("--pending", "同时扫描工作区未提交的归档块")
+    .option("--fix", "按完成时间降序重排存在未提交改动的归档文件（仅本地口径）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: TasksCommonOptions & Record<string, never>) => {
       runArchiveHistoryCheck(options as never)

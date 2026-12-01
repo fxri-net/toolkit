@@ -140,14 +140,33 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const indexFile = join(tmpdir(), `fxts-tk-index-${process.pid}-${Date.now().toString(36)}`)
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: indexFile }
   try {
-    const read = git(cwd, ["read-tree", "HEAD"], env)
-    if (read.status !== 0) throw new Error(read.stderr.trim() || "读取 HEAD 索引失败")
-    const add = git(cwd, ["add", "--", ...scoped], env)
-    if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
-    const diff = git(cwd, ["diff", "--cached", "--quiet"], env)
-    if (diff.status === 0) throw new Error("登记文件与 HEAD 无差异，无需提交")
-    const commit = git(cwd, ["commit", "-m", input.message], env)
-    if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
+    // 并发守卫：临时索引必须基于当前 HEAD。其他会话在准备提交期间推进 HEAD 时，
+    // 用旧树提交会把对方已提交的改动静默回退，因此每次基于最新 HEAD 重建索引，最多重试一次。
+    let base = (git(cwd, ["rev-parse", "HEAD"]).stdout ?? "").trim()
+    for (let attempt = 0; ; attempt++) {
+      const read = git(cwd, ["read-tree", base], env)
+      if (read.status !== 0) throw new Error(read.stderr.trim() || "读取 HEAD 索引失败")
+      const add = git(cwd, ["add", "--", ...scoped], env)
+      if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
+      const diff = git(cwd, ["diff", "--cached", "--quiet"], env)
+      if (diff.status === 0) throw new Error("登记文件与 HEAD 无差异，无需提交")
+      const current = (git(cwd, ["rev-parse", "HEAD"]).stdout ?? "").trim()
+      if (current !== base) {
+        if (attempt >= 1) {
+          throw new Error(`HEAD 在准备提交期间被其他会话推进（${base.slice(0, 8)} → ${current.slice(0, 8)}）：本次未提交，请重试`)
+        }
+        base = current
+        continue
+      }
+      const commit = git(cwd, ["commit", "-m", input.message], env)
+      if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
+      // 提交后复核父提交：git 以提交时刻的 HEAD 为父，若期间又被推进即说明本次提交基于旧树，明确报错不静默
+      const parent = (git(cwd, ["rev-parse", "HEAD^"]).stdout ?? "").trim()
+      if (parent !== base) {
+        throw new Error(`提交基线已变化（期望 ${base.slice(0, 8)}、实际父提交 ${parent.slice(0, 8)}）：可能有并发提交，请核对后重新提交`)
+      }
+      break
+    }
     // 临时索引提交后，真实索引仍停在新提交之前：按登记路径刷到新 HEAD，避免工作区出现假删除 / 假修改；
     // 只动本任务登记路径，其他已暂存内容不受影响
     git(cwd, ["reset", "-q", "HEAD", "--", ...scoped])

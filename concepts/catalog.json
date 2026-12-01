@@ -704,7 +704,7 @@
       "name": "任务生命周期",
       "aliases": ["任务流", "建档归档"],
       "category": "collaboration",
-      "summary": "方案确认后建档，按状态机推进，完成后归档并沉淀规范；归档记录不可变，验收晚于归档。",
+      "summary": "方案确认后建档，按状态机推进，完成后归档并沉淀规范；归档记录不可变，验收在归档前。",
       "problem": "决策只留在对话里，会话结束就丢失。",
       "value": ["任务可追踪", "决策与交付留在仓库"],
       "adoptionLevel": "generic",
@@ -713,7 +713,7 @@
       "variants": [
         { "id": "state-machine", "name": "状态机", "summary": "待办 / 进行中 / 阻塞 / 搁置 / 已完成 / 已放弃。" },
         { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
-        { "id": "plan-table", "name": "计划表", "summary": "多任务先出顺序表再逐任务建档；讨论表不替代，授权后、建档前重出；出表按计划任务总数判定。" }
+        { "id": "plan-table", "name": "计划表", "summary": "每个任务都先出顺序表再逐任务建档，单任务也出一行；讨论表不替代，授权后、建档前重出。" }
       ],
       "related": ["conventions-carrier", "plan-first-authorization"],
       "adoption": {

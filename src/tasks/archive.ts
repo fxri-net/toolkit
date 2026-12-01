@@ -9,7 +9,7 @@ import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
 import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS } from "../date"
 import { writeFileAtomic } from "../write-atomic"
 import type { ArchiveBlock, ArchiveResult, ArchiveOptions } from "./types"
-import { hasCompletedSeconds, normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, renderBlock, renderArchiveFile } from "./archive-block"
+import { hasCompletedSeconds, normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, renderBlock, renderArchiveFile, insertArchiveBlocks } from "./archive-block"
 import type { ArchiveBlockInfo } from "./archive-block"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
@@ -209,20 +209,13 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       const monthDir = join(archiveDir, date.slice(0, 6))
       const archiveFile = join(monthDir, `${date}.md`)
 
-      // 合并已有归档任务 + 本次新任务；文件已存在时保留其自定义 header（不覆盖导入/手写引言）
-      // 块集合由 renderArchiveFile 统一去重（同标题以本次新任务为准）并按完成时间降序排列
+      // 归档只追加：读取既有归档原文与块集合；写入时保留既有块原文，只把新块插到完成时间降序位置
       const raw = existsSync(archiveFile) ? readFileSync(archiveFile, "utf8") : ""
-      let header = `# ${date} 归档\n\n> 本文件由 \`toolkit task archive\` 自动生成。`
-      const all: ArchiveBlockInfo[] = []
-      if (raw) {
-        const parsed = parseArchiveBlocks(raw)
-        if (parsed.header) header = parsed.header
-        all.push(...parsed.blocks)
-      }
+      const existing: ArchiveBlockInfo[] = raw ? parseArchiveBlocks(raw).blocks : []
 
       // 软告警：归档文件已存在同名任务（本次写入会覆盖同名块，提示确认是否重复归档）；同名多个合并为一条
       if (warn) {
-        const existingNames = new Set(all.map((b) => b.title))
+        const existingNames = new Set(existing.map((b) => b.title))
         const dups = newTasks.filter((t) => existingNames.has(t.name)).map((t) => t.name)
         if (dups.length > 0) {
           warnings.push(`归档文件已存在同名任务，疑似重复归档、本次以新内容覆盖同名块的 ${dups.length} 个任务：${dups.join("、")}`)
@@ -230,18 +223,16 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       }
 
       let normalizedPaths = 0
-      all.push(
-        ...newTasks.map((t) => {
-          const normalized = normalizeIfEnabled(redactText(normalizeArchivedPlan(t.body), redact))
-          normalizedPaths += normalized.count
-          return {
-            title: t.name,
-            metaLine: `> 负责人：${t.owner}　状态：${t.status}　范围：${t.scope}　完成时间：${t.completed}`,
-            completed: t.completed,
-            body: normalized.text,
-          }
-        }),
-      )
+      const newBlocks: ArchiveBlockInfo[] = newTasks.map((t) => {
+        const normalized = normalizeIfEnabled(redactText(normalizeArchivedPlan(t.body), redact))
+        normalizedPaths += normalized.count
+        return {
+          title: t.name,
+          metaLine: `> 负责人：${t.owner}　状态：${t.status}　范围：${t.scope}　完成时间：${t.completed}`,
+          completed: t.completed,
+          body: normalized.text,
+        }
+      })
       reportNormalizedPaths(normalizedPaths)
 
       // 预演模式：只打印将要写入的内容，不落盘、不删除 active
@@ -256,7 +247,11 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
         mkdirSync(monthDir, { recursive: true })
         // 保留原文件换行风格（LF/CRLF），避免 Windows 仓库追加新块产生混合换行与 diff 噪音
         const eol = raw.includes("\r\n") ? "\r\n" : "\n"
-        writeFileAtomic(archiveFile, renderArchiveFile(header, all, eol))
+        // 既有文件只插入新块、不改写既有块；新建文件按规范渲染
+        const text = raw
+          ? insertArchiveBlocks(raw, newBlocks, eol).text
+          : renderArchiveFile(`# ${date} 归档\n\n> 本文件由 \`toolkit task archive\` 自动生成。`, newBlocks, eol)
+        writeFileAtomic(archiveFile, text)
 
         // 删除本次已归档的 active 文件
         for (const t of newTasks) unlinkSync(t.file)

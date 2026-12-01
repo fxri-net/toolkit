@@ -205,3 +205,66 @@ export function renderArchiveFile(header: string, blocks: ArchiveBlockInfo[], eo
   const text = header ? `${header}\n\n${body}\n` : `${body}\n`
   return text.replace(/\n/g, eol)
 }
+
+// 归档只追加：把新块插入既有归档原文，既有块正文保持原样（不改写、不统一格式），
+// 插入位置按完成时间降序确定；同名块以新块替换，完成时间不可识别的块与新块落到末尾。
+// 返回替换过的同名块标题，供调用方告警。
+export function insertArchiveBlocks(
+  content: string,
+  newBlocks: ArchiveBlockInfo[],
+  eol = "\n",
+): { text: string; replaced: string[] } {
+  const lines = stripBom(content)
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\r$/, ""))
+  const firstTitle = lines.findIndex((line) => /^## .+/.test(line))
+  const header = (firstTitle >= 0 ? lines.slice(0, firstTitle) : lines).join("\n").trimEnd()
+  const bodyLines = firstTitle >= 0 ? lines.slice(firstTitle) : []
+
+  // 以块间 `---` 为边界分段：段首是任务标题时独立成块，否则并入前一块原文（与解析口径一致）
+  const entries: Array<{ raw: string[]; info: ArchiveBlockInfo | null }> = []
+  let chunk: string[] = []
+  const flush = (): void => {
+    const trimmed = trimBlankLines(chunk)
+    chunk = []
+    if (trimmed.length === 0) return
+    if (/^## .+/.test(trimmed[0] ?? "")) {
+      entries.push({ raw: trimmed, info: toBlock(trimmed) })
+      return
+    }
+    const last = entries[entries.length - 1]
+    if (last) last.raw.push("", ...trimmed)
+  }
+  for (const line of bodyLines) {
+    if (/^-{3,}$/.test(line.trim())) flush()
+    else chunk.push(line)
+  }
+  flush()
+
+  const replaced: string[] = []
+  for (const block of newBlocks) {
+    const rendered = renderBlock(block).split("\n")
+    const same = entries.findIndex((entry) => entry.info?.title === block.title)
+    if (same >= 0) {
+      const entry = entries[same]
+      if (entry) entry.raw = rendered
+      replaced.push(block.title)
+      continue
+    }
+    // 新块完成时间不可识别时落末尾；否则插到第一个更旧的块（或首个无时间块）之前
+    let at = entries.length
+    if (isRecognizableCompleted(block.completed)) {
+      const target = normalizeCompleted(block.completed)
+      const found = entries.findIndex((entry) => {
+        if (!entry.info || !isRecognizableCompleted(entry.info.completed)) return true
+        return normalizeCompleted(entry.info.completed) < target
+      })
+      if (found >= 0) at = found
+    }
+    entries.splice(at, 0, { raw: rendered, info: block })
+  }
+
+  const body = entries.map((entry) => entry.raw.join("\n").trimEnd()).join("\n\n---\n\n")
+  const text = [header, body].filter((part) => part !== "").join("\n\n")
+  return { text: `${text}\n`.replace(/\n/g, eol), replaced }
+}

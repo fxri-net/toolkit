@@ -11,10 +11,13 @@ import {
   checkArchiveHistory,
   checkPendingArchiveCandidates,
   checkStagedArchiveCandidates,
+  checkWorkingTreeArchive,
+  fixWorkingTreeArchiveOrder,
   materializeArchiveContent,
   mergeArchiveContent,
   summaryEntries,
 } from "../tasks/archive-maintain"
+import { insertArchiveBlocks } from "../tasks/archive-block"
 
 const tempDirs: string[] = []
 
@@ -302,5 +305,76 @@ describe("历史落位校验", () => {
       "HEAD~1..HEAD",
     )
     expect(issues).toEqual([])
+  })
+})
+
+describe("归档只追加", () => {
+  // 新建块的元数据行
+  function newBlock(title: string, time: string) {
+    return { title, metaLine: `> 负责人：甲　状态：已完成　范围：docs　完成时间：${time}`, completed: time, body: `${title} 的正文。` }
+  }
+
+  it("新块按完成时间插入，既有块原文不被改写", () => {
+    // 紧凑排版：按 renderBlock 重渲染会补空行，只追加实现应原样保留
+    const compact = block(OLD, "2026-11-30 11:00").replace("## 背景\n\n", "## 背景\n")
+    const content = archive([block(NEWER, "2026-11-30 13:00"), compact])
+    const result = insertArchiveBlocks(content, [newBlock(NEW, "2026-11-30 12:00")])
+    expect(result.replaced).toEqual([])
+    expect(result.text).toContain(compact)
+    const positions = [NEWER, NEW, OLD].map((title) => result.text.indexOf(`## ${title}`))
+    expect(positions[0]).toBeLessThan(positions[1] ?? 0)
+    expect(positions[1]).toBeLessThan(positions[2] ?? 0)
+  })
+
+  it("同名块以新内容替换且不产生重复块", () => {
+    const content = archive([block(OLD, "2026-11-30 11:00")])
+    const result = insertArchiveBlocks(content, [newBlock(OLD, "2026-11-30 11:00")])
+    expect(result.replaced).toEqual([OLD])
+    expect(result.text.split(`## ${OLD}`).length - 1).toBe(1)
+    expect(result.text).toContain(`${OLD} 的正文。`)
+  })
+})
+
+describe("本地工作区落位校验", () => {
+  const REL = ".tasks/archive/202611/20261130.md"
+
+  // 建临时仓库并把归档文件提交到 HEAD，使后续改动成为「未提交」
+  function repoWithCommitted(content: string): string {
+    const dir = tempDir()
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" })
+    mkdirSync(join(dir, ".tasks/archive/202611"), { recursive: true })
+    git("init", "-q")
+    git("config", "user.name", "t")
+    git("config", "user.email", "t@t")
+    writeFileSync(join(dir, REL), content, "utf8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "初始")
+    return dir
+  }
+
+  // 2026-11-30 12:30 的秒数，供「不得晚于当前时间」判定
+  const NOW = Date.UTC(2026, 10, 30, 12, 30, 0) / 1000
+
+  it("未提交新块插在旧块之后时报未置顶，--fix 重排后通过", () => {
+    const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
+    writeFileSync(join(dir, REL), archive([block(OLD, "2026-11-30 11:00"), block(NEW, "2026-11-30 12:00")]), "utf8")
+    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("未连续置顶"))).toBe(true)
+    expect(fixWorkingTreeArchiveOrder(dir, ".tasks/archive")).toEqual([REL])
+    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW)).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("未提交新块完成时间晚于当前时间时报错", () => {
+    const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
+    writeFileSync(join(dir, REL), archive([block(NEW, "2026-11-30 14:00"), block(OLD, "2026-11-30 11:00")]), "utf8")
+    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("晚于当前时间"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("既有块正文被改写时报错", () => {
+    const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
+    writeFileSync(join(dir, REL), archive([block(OLD, "2026-11-30 11:00").replace("的背景。", "被改写的背景。")]), "utf8")
+    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("正文被改写"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
   })
 })
