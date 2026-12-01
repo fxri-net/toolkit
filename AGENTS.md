@@ -23,6 +23,7 @@
    `node dist/cli.js task check` 会检出裸行与缺前缀；归档时不得留下「无变更集」提示。
 5. **全局规则薄引用**：可变流程细节只进 skills（SKILL.md / references），`docs/rules/ai.md` 的「规则全文」保持薄壳——
    只承载稳定纪律、模块自有细节（无技能承载时）与用户可裁剪偏好（住 `preferences` 模块）；凡复述可变流程细节即视为违背本规则，须收敛回 skill。
+   规则条目须跨项目通用：仅对部分项目成立的步骤用「【可选】」标注适用条件，必然事件（流水线自动执行、工具默认行为）不复述。
    个性化偏好不得以「非稳定纪律」为由删除，删除须显式确认；`preferences` 只收真正个性化、可整体删除的偏好，
    仅当明确覆盖某模块默认值时才成对书写。通用能力与经验默认沉淀到 skills / concepts / templates，本仓只留特有参数与实例
    （判定三问见概念「分发优先」，`node dist/cli.js concept show 分发优先`）。
@@ -56,8 +57,7 @@
   **禁止在本文件或 CI 配置里另写步骤枚举**。裁剪参数、流水线判别与适用范围以 `scripts/verify.mjs` 为准（流水线判别只认 `FX_TOOLKIT_PIPELINE`）。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；
   类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
-- **任务级验收与全量分层**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准。
-  全量 `pnpm verify` 是唯一串行点，由 CI 在推送后自动执行、发布前再跑一次；同一批指令同时含推送与发布时只跑发布前那一次，本地不预跑全量。
+- **任务级验收**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准；
   归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，
   不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
@@ -85,7 +85,7 @@
   代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底；
   披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
 - 任务收尾流程（verify、归档、沉淀、commit 的顺序与校验口径）以 `skills/fxri-plan-task/` 的 §6 为准；
-  本仓只要求：提交前必须通过 `node dist/cli.js task verify`，归档后用 `node dist/cli.js task commit`；全量门禁时点见上一条，不在此重复。
+  本仓只要求：提交前必须通过 `node dist/cli.js task verify`，归档后用 `node dist/cli.js task commit`。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对 `file:///` 链接；
   active 可暂留需绝对路径索引的本机资源，归档时按 task-spec 归一为 `<本机>/…` 或 `~/…` 占位。

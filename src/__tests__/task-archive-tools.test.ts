@@ -352,8 +352,8 @@ describe("本地工作区落位校验", () => {
     return dir
   }
 
-  // 2026-11-30 12:30 的秒数，供「不得晚于当前时间」判定
-  const NOW = Date.UTC(2026, 10, 30, 12, 30, 0) / 1000
+  // 2026-11-30 12:30 的本地秒数，供「不得晚于当前时间」判定；与实现同用本地口径
+  const NOW = new Date(2026, 10, 30, 12, 30, 0).getTime() / 1000
 
   it("未提交新块插在旧块之后时报未置顶，--fix 重排后通过", () => {
     const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
@@ -361,6 +361,13 @@ describe("本地工作区落位校验", () => {
     expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("未连续置顶"))).toBe(true)
     expect(fixWorkingTreeArchiveOrder(dir, ".tasks/archive")).toEqual([REL])
     expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW)).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("近期完成的块按本地口径比较，不误报未来", () => {
+    const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
+    writeFileSync(join(dir, REL), archive([block(NEW, "2026-11-30 12:29"), block(OLD, "2026-11-30 11:00")]), "utf8")
+    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("晚于当前时间"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 

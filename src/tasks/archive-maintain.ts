@@ -39,7 +39,15 @@ const SUMMARY_ENTRY_RE = /^\d+\.\s+(.+?)$/
 function completedSeconds(value: string): number | null {
   const matched = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value)
   if (!matched) return null
-  return Date.UTC(Number(matched[1]), Number(matched[2]) - 1, Number(matched[3]), Number(matched[4]), Number(matched[5]), Number(matched[6])) / 1000
+  // 墙上时间按本地时区解析，与 nowSeconds 同口径；按 UTC 解析会让东八区近期完成时间恒多 8 小时
+  return new Date(
+    Number(matched[1]),
+    Number(matched[2]) - 1,
+    Number(matched[3]),
+    Number(matched[4]),
+    Number(matched[5]),
+    Number(matched[6]),
+  ).getTime() / 1000
 }
 
 // 把「N 次相邻整合」小节追加到块正文末尾；已存在的条目保持不变，只补新条目并重排编号与计数，

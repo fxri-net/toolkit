@@ -108,9 +108,9 @@ toolkit task archive merge --date 20261130 --target 20261130-甲-终态任务 \
   --absorbed 20261130-甲-被吸收任务 --conclusion 并入终态 --drop-absorbed
 toolkit task archive materialize --date 20261130 --until "2026-11-30 12:00"
 toolkit task archive materialize --date 20261130 --include 20261130-甲-终态任务 --out <路径>
-toolkit task archive check            # 检查本地未提交的归档变化
-toolkit task archive check --fix      # 按完成时间降序重排未提交的归档文件
-toolkit task archive check --range 基线..HEAD   # 可选：历史审计
+toolkit task archive check                     # 检查本地未提交的归档变化
+toolkit task archive check --fix               # 按完成时间降序重排未提交的归档文件
+toolkit task archive check --range 基线..HEAD  # 可选：历史审计
 ```
 
 - `merge`：把被吸收任务渲染成 `## 过程摘要` 追加到终态块，条目写 `结论：完整被吸收标题 → 完整终态标题`，
@@ -120,8 +120,7 @@ toolkit task archive check --range 基线..HEAD   # 可选：历史审计
 - `check`：默认只查本地工作区相对 HEAD 的未提交归档变化——新增块须在文件前部连续、块完成时间不得晚于当前时间超过 10 分钟
   （分钟粒度与时钟漂移容差）、既有块只允许追加合并记录或 `- 修订记录：…` 事实更正、不得删块；
   正文比较前按渲染规则归一，只补标题后空行等纯格式调整不算改写，改字、删行仍报；存在问题即退出码 1，`--format json` 输出机器可读结果。
-- `check --fix`：只对存在未提交改动的归档文件按完成时间降序重排，不改正文、不去重；与历史审计（`--range`）互斥。
-- `check --range`：可选的历史审计，逐提交重放并校验落位；不依赖远端基线，也不进入 `pnpm verify`。
+- `check --fix`：只重排存在未提交改动的归档文件，不改正文、不去重；`check --range` 为可选历史审计，不进入 `pnpm verify`。
 - `check` 同时输出整理候选 `candidates`：`multi-block` 表示单提交新增多个归档块，`pending` 表示工作区未提交的归档块；
   候选只提示、不阻断（退出码仍由落位问题决定），供历史整理判断拆分、合并或先逐任务提交。
 - `archive` 归档前若发现未提交归档块，列出三项处置：合并同类需求（默认推荐）、按任务拆分提交、暂不处理；
