@@ -1,4 +1,4 @@
-/* fxri-docs-theme: 2.6 */
+/* fxri-docs-theme: 2.7 */
 /* fxri-docs-theme:brand-start */
 /* 本站品牌与装饰：唯一允许各站不同的区段，--write 会原样保留 */
 :root {
@@ -792,6 +792,20 @@ html .VPHome .VPHero:has(.fx-hero-aside) .actions {
       linear-gradient(to left, var(--fx-bg) 30%, transparent) right center / 32px 100% no-repeat local,
       radial-gradient(farthest-side at 0 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) left center / 12px 100% no-repeat scroll,
       radial-gradient(farthest-side at 100% 50%, var(--fx-shadow, rgba(0, 0, 0, 0.12)), transparent) right center / 12px 100% no-repeat scroll;
+  }
+}
+
+@media (max-width: 480px) {
+  /* 极窄屏记录卡改为字段上下排列：长标签不再与值争用同一行，避免换行压到下一字段 */
+  .vp-doc .fx-table table.fx-table-cards td {
+    padding: 6px 0;
+  }
+
+  .vp-doc .fx-table table.fx-table-cards td::before {
+    position: static;
+    display: block;
+    width: auto;
+    margin-bottom: 2px;
   }
 }
 

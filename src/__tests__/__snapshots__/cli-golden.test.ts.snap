@@ -3,7 +3,7 @@
 exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-02 00:28
+> 规则更新时间 2026-12-02 02:03
 
 你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
 
@@ -15,6 +15,8 @@ exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 - 改动完成后跑项目既有的汇总验收命令（若有），失败先修复再交付——不要只挑其中几步跑
 - 面向用户的命令、表单与流程：先保证无参默认路径可用，能交互补齐或自动推断的不要求用户手填；给出的操作指引一律写成最短可执行形式
 - 脚本与文本文件按**读取方**确定字节形态（BOM / 行尾 / 非 ASCII 传递），遵循 \`fxri-base-encoding\` 技能；未装时按读取方要求手工核对，写盘后复核首三字节与行尾
+- 面向用户与 AI 的说明文本优先用常用词，避免生造词；确需自造术语时，首次出现给出定义并登记术语表
+- 数据文件保持既有紧凑格式：短数组与纯标量对象写一行；格式化只改必要处，不整文件重排
 --- stderr ---
 将记住本次组合（core）；--dry-run 未写入缓存"
 `;
@@ -43,7 +45,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 43、命令组 17
+能力简报：规则模块 6、技能 10、概念 46、命令组 17
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -65,40 +67,43 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs <version>
   fxri-writing-skill <version>
 
-概念（43）：
-  ordering-by-surface｜按面定序
+概念（46）：
   test-tiers｜测试分层
   single-source｜单一真源
   coverage-tiers｜覆盖率分层
   build-trigger｜构建触发面
-  first-paint-stability｜首帧稳定
+  ordering-by-surface｜清单排序
+  first-paint-stability｜首屏不闪烁
   reuse-before-build｜先查后建
   project-root｜项目根解析
   atomic-idempotent｜原子写与幂等
   self-hosting｜自举
-  three-way-consistency｜多方一致
+  three-way-consistency｜多面一致
   release-pipeline｜发版链路
-  derived-sync｜派生点同步
+  derived-sync｜派生内容同步
   docs-quality｜文档质量门
+  admission-first｜先定放行条件
+  responsive-docs｜响应式文档站
   quality-gate｜质量门禁
-  admission-first｜准入优先
   safe-delete｜安全删除
   path-boundary｜路径边界
   migration-backup｜迁移备份
   privacy-redaction｜隐私脱敏
+  structural-isolation｜按项目隔离
   repo-charter｜仓库章程分层
+  minimal-entry｜单一主入口
   plan-first-authorization｜方案先行与授权
   conventions-carrier｜规范载体
-  minimal-entry｜极简入口
-  structural-isolation｜结构性隔离
   task-lifecycle｜任务生命周期
   history-compaction｜提交历史压缩
   external-deliverable｜外部交付物任务
+  addressee-first｜按读者写
+  plain-terms｜常用词优先
+  distribution-reachability｜分发引用可达
   distribution-first｜分发优先
   skill-distribution｜技能分发
-  skill-host｜技能宿主
+  trigger-routing｜能力触发分层
   practicality-first｜实用性优先排序
-  addressee-first｜收件人优先
   license-attribution｜许可与署名
   scope｜作用域
   agent-catalog-adapters｜agent 清单与适配器
@@ -1025,7 +1030,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-02 01:09
+> 规则更新时间 2026-12-02 02:03
 
 你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
 
@@ -1037,6 +1042,8 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 - 改动完成后跑项目既有的汇总验收命令（若有），失败先修复再交付——不要只挑其中几步跑
 - 面向用户的命令、表单与流程：先保证无参默认路径可用，能交互补齐或自动推断的不要求用户手填；给出的操作指引一律写成最短可执行形式
 - 脚本与文本文件按**读取方**确定字节形态（BOM / 行尾 / 非 ASCII 传递），遵循 \`fxri-base-encoding\` 技能；未装时按读取方要求手工核对，写盘后复核首三字节与行尾
+- 面向用户与 AI 的说明文本优先用常用词，避免生造词；确需自造术语时，首次出现给出定义并登记术语表
+- 数据文件保持既有紧凑格式：短数组与纯标量对象写一行；格式化只改必要处，不整文件重排
 
 ## 输出要求
 - 回答直奔主题，结尾不添加客套话、无信息增量的复述或万能兜底句
@@ -1139,7 +1146,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 "退出码：0
 --- stdout ---
 规则模块：
-    core     2026-12-02 00:28  角色定位与代码规范（recommended / full）
+    core     2026-12-02 02:03  角色定位与代码规范（recommended / full）
     output   2026-11-27 04:08  输出要求（recommended / full）
     workflow 2026-12-02 01:09  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
@@ -1222,7 +1229,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "角色定位与代码规范",
         "summary": "角色约束与代码规范：注释语言、复用、风格、验收与文本编码纪律",
         "file": "core.md",
-        "anchor": "2026-12-02 00:28",
+        "anchor": "2026-12-02 02:03",
         "presets": [
           "recommended",
           "full"

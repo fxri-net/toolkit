@@ -6,6 +6,7 @@ title: 概念目录（concept）
 
 `toolkit concept` 读取随包分发的概念目录，列出可迁移到任意项目的工程概念、变体与采纳步骤。
 它面向 AI 与脚本：默认输出人读摘要，加 `--format json` 输出统一信封，便于 AI 直接取用。
+人读的完整详情已就地展开在[概念清单](../concepts)，本页只说明命令与机器输出。
 
 概念分两层：`concepts/catalog.json` 是概念本体，不含任何具体工具；`concepts/reference.json` 单独登记本仓参考实现，
 只在安装 @fxri/toolkit 后可见，供已用本工具的用户对照。

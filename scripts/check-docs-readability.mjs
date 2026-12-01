@@ -16,8 +16,9 @@ export const BASELINE_PATH = ["scripts", "docs-readability-baseline.json"]
 // 检查面：与其它自检脚本共用同一份触达面清单
 const TARGET_FILES = TOUCH_FILES
 const TARGET_DIRS = TOUCH_PREFIXES.map((prefix) => prefix.replace(/\/$/, ""))
-// 自动生成页豁免（C-40）：toolkit release mirror 产出的主页与按主版本分页的归档目录
-const EXCLUDED = new Set(["docs/changelog.md"])
+// 自动生成页豁免（C-40）：toolkit release mirror 产出的主页与按主版本分页的归档目录；
+// 概念清单页的详情区由 concepts/catalog.json 生成，体量随概念数增长
+const EXCLUDED = new Set(["docs/changelog.md", "docs/concepts.md"])
 const EXCLUDED_PREFIXES = ["docs/changelog/"]
 
 /** 递归收集 Markdown 页面，返回仓库根相对路径（正斜杠） */

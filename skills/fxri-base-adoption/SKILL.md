@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 概念采纳：任何「某类做法怎么落地 / 要不要引入 / 有没有更规范的做法」的请求都归这里，含评估未推送提交是否值得整合，以及工程、交付、安全、协作、分发各域的做法与工具选型（示例非穷举）。只要用户描述做法类现象、要求改法或落地方案，或遇到不熟悉 / 非常规做法，就默认加载；用户没点名概念目录也算。进入后先用 toolkit concept route 按原话定位，再取采纳步骤；无匹配即退出，不强行套用。唯一不覆盖：直接编写业务代码。
 license: MIT
 metadata:
-  version: "0.1.29"
+  version: "0.1.30"
   tier: optional
   type: practice
   scope: general
@@ -14,12 +14,12 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.29（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.1.30（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
 - 用户问「这个工具有哪些概念 / 能给我的项目加什么」。
-- 用户想引入门禁、多方一致、隐私脱敏、安全删除、agent 适配等能力，但不确定选哪个。
+- 用户想引入门禁、多面一致、隐私脱敏、安全删除、agent 适配等能力，但不确定选哪个。
 - 用户需要在多个概念之间比较成本、风险与可逆性。
 - 用户想从工具里借鉴能力：「去学点东西过来」「有没有能给本项目用的」「该选哪套做法」——给按场景的候选，不直接照搬实现。
 - 用户描述的现象命中概念 `triggers` 或 `signals`（如提交历史太乱、文档找不到重点、要多版本验证）时主动加载，不等用户点名。
@@ -53,7 +53,7 @@ metadata:
    历史整理只改历史不改内容：先冻结基线并记录树哈希，重写后差异只能落在版本产物白名单内；版本重判是唯一例外，树哈希不一致且不在白名单即中止回滚。
    校验命令见[历史整理校验命令](./references/history-check.md)；范围、力度、候选筛选、备份、呈现与恢复见[历史整理操作口径](./references/history-compaction.md)。
    开始前提示不可逆风险（本地可恢复、远端强推不可撤销）；结束后询问是否清理备份与执行期记录，未确认不删。
-   多版本测试、多方一致等动作同样默认作用于当前分支未推送批次（含工作区改动）；已推送、指定范围或全量须用户显式要求，
+   多版本测试、多面一致等动作同样默认作用于当前分支未推送批次（含工作区改动）；已推送、指定范围或全量须用户显式要求，
    起点只缩小范围，空批次要明确说明。
 6. **取步骤**：执行 `toolkit concept show <id> --format json`，按 `adoption.steps` 逐步落地；`reference` 字段是本仓实现，只在用户已装本工具时作对照。
 7. **先预览后写入**：涉及写入 / 删除 / 覆盖时先列出目标并披露不可恢复部分；用户确认后再执行。
@@ -75,5 +75,5 @@ metadata:
 - 命令：`toolkit concept route <原话>`、`toolkit concept list`、`toolkit concept show <id>`。
 - 历史整理校验命令：[history-check.md](./references/history-check.md)。
 - 多版本测试口径：[version-matrix.md](./references/version-matrix.md)。
-- 多方一致走查口径：[multi-face.md](./references/multi-face.md)。
+- 多面一致走查口径：[multi-face.md](./references/multi-face.md)。
 - 改动面口径：[change-surface.md](./references/change-surface.md)。

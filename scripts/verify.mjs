@@ -296,7 +296,7 @@ const parallelSteps = [
   // 仓库自检：一提交一归档——业务面提交必须同时增改归档块；任务区外置或未初始化时整步跳过并说明
   { label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"] },
   // 仓库自检：清单顺序（命令注册表 / 总览 / 能力矩阵 / 技能表 / 概念目录与概念页 / 载体索引）
-  { label: "清单顺序（按面定序）", args: ["scripts/check-order.mjs"] },
+  { label: "清单顺序（清单排序）", args: ["scripts/check-order.mjs"] },
   // 仓库自检：src 下除 safe-remove 与缓存白名单外，禁止裸递归删除
   { label: "破坏性删除检查", args: ["scripts/check-destructive-fs.mjs"] },
   // 仓库自检：正文段落单行行宽与分号数（规范 C-43），存量按基线棘轮、只在超出时失败

@@ -1,4 +1,4 @@
-// 仓库自检：清单顺序（C-70 按面定序）
+// 仓库自检：清单顺序（C-70 清单排序）
 // 只服务本仓库（不属产品能力）：node 直跑，由 scripts/verify.mjs 统一挂载
 // 校验对象：命令注册表、命令总览、能力矩阵、技能表两处、概念目录、概念页、载体索引
 import { existsSync, readFileSync } from "node:fs"
@@ -172,7 +172,7 @@ if (errors.length > 0) {
   for (const error of errors) {
     console.error(`【error】${error}`)
   }
-  console.error("  ↳ 修复方向：按 C-70 与概念「按面定序」重排；命令域顺序以 DOMAIN_ORDER 为准，参考面按名称升序")
+  console.error("  ↳ 修复方向：按 C-70 与概念「清单排序」重排；命令域顺序以 DOMAIN_ORDER 为准，参考面按名称升序")
   process.exit(1)
 }
 

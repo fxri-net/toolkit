@@ -5,6 +5,7 @@
 // 可由源头确定性生成的派生文件：无参数即写模式落盘，带 --check 只验漂移
 export const GENERATORS = [
   { id: "docs-rules", label: "文档规则产物同步", script: "scripts/generate-docs-rules.mjs" },
+  { id: "concepts-doc", label: "概念清单详情同步", script: "scripts/generate-concepts-doc.mjs" },
   { id: "upgrade-table", label: "升级页命令对照同步", script: "scripts/generate-upgrade-table.mjs" },
   { id: "skill-dirs", label: "技能候选目录同步", script: "scripts/generate-skill-dirs.mjs" },
   { id: "env-table", label: "环境变量清单同步", script: "scripts/generate-env-table.mjs" },
@@ -25,7 +26,7 @@ export const HINTS = [
     // 概念目录改动：参考实现登记与概念页都要跟
     match: (path) => path === "concepts/catalog.json",
     message: "概念目录变更：参考实现登记与概念页需同步",
-    command: "同步 concepts/reference.json 与 docs/concepts.md",
+    command: "同步 concepts/reference.json，并运行 pnpm sync:concepts-doc",
   },
 ]
 

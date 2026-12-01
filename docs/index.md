@@ -69,7 +69,7 @@ features:
     linkText: 查看技能分发
   - icon: 💡
     title: 分发 · 概念目录可采纳
-    details: 按场景浏览可以迁移的工程概念和落地步骤；概念本身不绑定工具，换了工具也能继续用。
+    details: 按场景浏览可迁移的工程概念；点开即可看前置、步骤与变体，概念本身不绑定工具。
     link: ./concepts
     linkText: 查看概念清单
   - icon: 🧭
@@ -99,7 +99,7 @@ features:
     linkText: 查看脱敏配置
   - icon: 🌐
     title: 治理 · 文档站工程化
-    details: 主题、导航和构建产物都有随包检查；跨仓样式漂移和死链会被提前发现。
+    details: 主题、导航与构建产物随包检查；桌面与移动端响应式，跨仓漂移和死链提前发现。
     link: ./cli/docs-theme
     linkText: 查看文档站主题
   - icon: 🔄

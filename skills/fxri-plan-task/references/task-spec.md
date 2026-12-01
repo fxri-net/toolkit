@@ -24,7 +24,7 @@
 自定义任务目录（`task.dir`）的相对路径以**项目根**为基准（git 工作树根或项目标志目录），在仓库子目录执行与仓库根执行结果一致。
 `task init --dir` 默认把该目录写入项目层 `task.dir`（相对项目根保存），`--no-save` 只初始化不写配置；工作区根批量初始化逐仓读取各自配置、不写配置，也不接受 `--dir`。
 1 级 = 用户给 agent 的会话目录 = 命令执行起点（`cwd` 或 `--cwd`）；需固定起点时用 `--cwd <会话目录>`，不读取 agent 私有环境变量猜测。
-**结构性隔离（会话单位）**：规范与写入按项目会话生效；容器会话按只读汇总使用（`toolkit workspace` / `workspace context`），
+**按项目隔离（会话单位）**：规范与写入按项目会话生效；容器会话按只读汇总使用（`toolkit workspace` / `workspace context`），
 改代码进入项目单独会话或加 `--project`；容器根只放路由与纪律，不承载任何项目规范条文。
 容器可用 `toolkit workspace init` 生成根路由壳：只写 `AGENTS.md` 区块与当前 agent 薄指针，不含项目规范正文；
 过期用 `toolkit workspace init --check` 检测，内容漂移退出 `1`；AI 在容器会话进入执行态前应自动检测并按需重跑 `workspace init --yes`。

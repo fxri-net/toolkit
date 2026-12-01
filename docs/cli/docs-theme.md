@@ -20,7 +20,7 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 | `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1。另检查站点配置接线：`markdown.config` 未注册 `fxriMarkdownTables` 或 `head` 未接入 `widthInitHeadEntry` / `widthInitScript` 时只告警并给可复制片段，不改退出码 |
 | `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，站点配置缺注册项时直接给出片段 |
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.6 */` 标记版本
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.7 */` 标记版本
 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
 `brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
 
@@ -70,7 +70,7 @@ export default defineConfig({
 首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏。
 双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48。
 左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。
-< 960px 改单列，流程卡铺满显示在按钮下方；自定义展示下隐藏默认图片的装饰底（`image-bg`）。
+< 960px 改单列，流程卡铺满显示在按钮下方；< 480px 步骤行改为「序号 + 正文」两行，角色标签另起一行，避免挤压正文。自定义展示下隐藏默认图片的装饰底（`image-bg`）。
 
 ```yaml
 heroAside:
@@ -87,11 +87,11 @@ heroAside:
 
 ### 响应式与表格
 
-公共段按 390 / 640 / 768 / 960 / 1280 / 1600 断点适配：标题与代码块流体字号、卡片 1 / 2 / 4 列、代码块块内横滑、图示可横滑。
+公共段按 390 / 480 / 640 / 768 / 960 / 1280 / 1600 断点适配：标题与代码块流体字号、卡片 1 / 2 / 4 列、代码块块内横滑、图示可横滑。
 
 表格在桌面渲染为带外框的数据表：表头 12px / 600、行分隔、整行悬浮、首列强调；窄内容区允许在壳内横滑。
 ≤ 768px 改为记录列表：2 列为定义行（左标签右值），3–6 列为记录卡（首列标题，其余字段标签与值同行，768px 字段两列）；
-超过 6 列才保留横滑兜底并显示顶部提示。5–6 列宽表在桌面壳内横滑（最小宽 760px），保持列宽可读，不固定首列；
+≤ 480px 记录卡字段改为上下排列，长标签不再与值争用同一行。超过 6 列才保留横滑兜底并显示顶部提示。5–6 列宽表在桌面壳内横滑（最小宽 760px），保持列宽可读，不固定首列；
 仅当桌面且实际溢出时外壳可聚焦，移动端记录卡与无溢出的宽屏不产生假焦点。
 无表头、嵌套表格不改写，记录卡通过 `role` 补回表格语义。
 
@@ -133,6 +133,7 @@ export default defineConfig({
 即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。
 组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
+⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。
 ⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，
 下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。从 2.4 及更早版本升级还会补齐 2.5 新增的
 `Layout.vue`、`components/WidthToggle.vue`、`components/HeroAside.vue`、

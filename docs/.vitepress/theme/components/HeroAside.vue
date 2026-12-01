@@ -110,4 +110,22 @@ const { frontmatter } = useData()
   font-size: 12px;
   color: var(--vp-c-text-3);
 }
+
+/* 极窄屏：角色标签另起一行，序号保持顶部对齐，正文不再被标签挤压 */
+@media (max-width: 480px) {
+  .fx-hero-aside {
+    padding: 16px;
+  }
+
+  .fx-hero-aside-step {
+    grid-template-columns: 24px 1fr;
+    row-gap: 4px;
+    align-items: start;
+  }
+
+  .fx-hero-aside-role {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
 </style>

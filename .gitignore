@@ -4,10 +4,6 @@ dist
 local
 coverage
 .eslintcache
-.toolkit-verify
-docs/.vitepress/dist
-docs/.vitepress/cache
-docs/.vitepress/.temp
 *.tgz
 .archive.lock
 
@@ -20,3 +16,8 @@ docs/.vitepress/.temp
 .toolkit/*.bak
 .toolkitrc.local.json
 .toolkitrc.*.bak
+
+# @fxri/toolkit docs 忽略片段（VitePress 运行态，不入库）
+docs/.vitepress/cache
+docs/.vitepress/dist
+docs/.vitepress/.temp
