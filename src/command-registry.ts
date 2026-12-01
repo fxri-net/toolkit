@@ -53,6 +53,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "task archive materialize", stage: "current" },
   { path: "task archive merge", stage: "current" },
   { path: "task check", stage: "current" },
+  { path: "task commit", stage: "current" },
   { path: "task export", stage: "current" },
   { path: "task import", stage: "current" },
   { path: "task init", stage: "current" },
@@ -60,6 +61,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "task normalize", stage: "current" },
   { path: "task stats", stage: "current" },
   { path: "task update", stage: "current" },
+  { path: "task verify", stage: "current" },
 
   { path: "status", stage: "current" },
 

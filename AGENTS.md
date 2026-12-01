@@ -56,11 +56,12 @@
   **禁止在本文件或 CI 配置里另写步骤枚举**。裁剪参数、流水线判别与适用范围以 `scripts/verify.mjs` 为准（流水线判别只认 `FX_TOOLKIT_PIPELINE`）。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；
   类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
-- **每任务只跑一次全量门禁**：位置固定在归档之后——归档会改写 `.tasks/`，早跑覆盖不到终态；通过后不再重复，失败则修复后重跑全量。
+- **任务级验收与全量分层**：任务提交前跑 `toolkit task verify <键>`（改动面 lint、映射测试、文档校验与任务档体检）；
+  全量 `pnpm verify` 是唯一串行点，在推送后 CI 与发布前执行，失败即不得交付、修复后重跑全量。
   归档前只跑 `pnpm check:derived` 与 `toolkit task check`（均秒级、非门禁）。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，
   不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
-- **验收与提交须串联失败即止**：`pnpm verify` 与 `git commit` 之间用 `&&` 串联或分步执行，禁止用 `;`；
+- **验收与提交须串联失败即止**：`toolkit task verify` 与 `toolkit task commit` 之间用 `&&` 串联或分步执行，禁止用 `;`；
   步骤失败命中环境抖动特征（文件占用 / 权限 / 超时）时自动重试一次并打印提示，重试仍失败才判未过。
 - **覆盖率门禁按职责分层**：阈值、分层清单与本地口径以 `scripts/check-coverage.mjs` 为唯一真源；通过时给一行结论，失败才展开未覆盖明细。
 - `toolkit task check` 的 error 与 warn 均应为 0（除非任务规格另有豁免）——已在 `pnpm verify` 内执行。
@@ -81,8 +82,8 @@
   执行前列出目标并确认，优先用 `toolkit` 命令，不用原生 `Remove-Item -Recurse` / `rm -rf`；
   代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底；
   披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
-- 任务收尾按「改完文件 → 归档 → `pnpm verify` → 提交」执行，**验收须晚于归档**：
-  归档会改写 `.tasks/` 而自身不做阻断式校验，早于归档跑验收就覆盖不到终态。
+- 任务收尾按「改完文件 → `toolkit task verify` → 归档 → `toolkit task commit`」执行：任务级验收在归档前覆盖改动面；
+  归档后用 `task commit` 从归档块登记提交，任务档与代码同一提交；全量门禁只在 CI 与发布前执行。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对 `file:///` 链接；
   active 可暂留需绝对路径索引的本机资源，归档时按 task-spec 归一为 `<本机>/…` 或 `~/…` 占位。

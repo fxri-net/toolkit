@@ -1,0 +1,121 @@
+// 任务级提交隔离：只把任务登记的文件写入临时索引并提交，工作区其余改动不参与
+import { existsSync, readFileSync, rmSync } from "node:fs"
+import { basename, join } from "node:path"
+import { tmpdir } from "node:os"
+import { spawnSync } from "node:child_process"
+import { findActiveTask } from "./edit"
+import { listTaskFiles } from "./scan"
+
+export interface TaskCommitInput {
+  tasksDir: string
+  key: string
+  message: string
+  cwd?: string
+}
+
+export interface TaskCommitResult {
+  task: string
+  paths: string[]
+  excluded: number
+  commit: string
+}
+
+// 从任务档「影响范围」解析登记路径：- 文件：… / - 文档触达：…，顿号或逗号分隔；
+// 去掉反引号、引号、行尾括注（如「（生成）」），只收含路径分隔符或点号的项
+export function parseRegisteredPaths(content: string): string[] {
+  const paths = new Set<string>()
+  for (const line of content.replace(/\r\n?/g, "\n").split("\n")) {
+    const matched = /^\s*-\s*(?:文件|文档触达)：(.*)$/.exec(line)
+    if (!matched) continue
+    for (const raw of (matched[1] ?? "").split(/[、,，]/)) {
+      const path = raw
+        .replace(/`/g, "")
+        .replace(/[（(][^）)]*[）)]\s*$/g, "")
+        .replace(/^["']|["']$/g, "")
+        .trim()
+        .replace(/\\/g, "/")
+      if (!path || /^(无|不涉及|—|-)$/.test(path)) continue
+      if (!/[./]/.test(path)) continue
+      paths.add(path)
+    }
+  }
+  return [...paths]
+}
+
+const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
+  spawnSync("git", args, { cwd, encoding: "utf8", env })
+
+// 同一路径被两个及以上在途任务登记时中止：临时索引按文件取内容，无法切分同一文件内的两方改动
+function assertNoOverlap(tasksDir: string, selfFile: string, paths: string[]): void {
+  const activeDir = join(tasksDir, "active")
+  if (!existsSync(activeDir)) return
+  const owner = new Map<string, string[]>()
+  for (const file of listTaskFiles(activeDir)) {
+    if (file === selfFile) continue
+    for (const path of parseRegisteredPaths(readFileSync(file, "utf8"))) {
+      owner.set(path, [...(owner.get(path) ?? []), basename(file)])
+    }
+  }
+  const conflicts = paths
+    .filter((path) => owner.has(path))
+    .map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
+  if (conflicts.length > 0) {
+    throw new Error(`以下文件同时被其它在途任务登记，无法按文件切分提交：${conflicts.join("；")}；请先协调或改用独立工作树`)
+  }
+}
+
+// 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容
+function findTaskContent(tasksDir: string, key: string): { file: string; content: string } {
+  try {
+    const file = findActiveTask(tasksDir, key)
+    return { file, content: readFileSync(file, "utf8") }
+  } catch {
+    for (const file of listTaskFiles(join(tasksDir, "archive"))) {
+      const content = readFileSync(file, "utf8")
+      // 归档块标题形如 `## {YYYYMMDD}-{负责人}-{简述}`：只按任务块标题切段，避免把正文小节当块边界
+      const sections = content.split(/\n(?=## \d{8}-)/)
+      const hit = sections.find((section) => (section.split("\n")[0] ?? "").includes(key))
+      if (hit) return { file, content: hit }
+    }
+    throw new Error(`未找到任务：${key}（active 与归档均无）`)
+  }
+}
+
+// 按任务登记文件提交：临时索引只装登记路径，其余改动留在工作区
+export function commitTask(input: TaskCommitInput): TaskCommitResult {
+  const cwd = input.cwd ?? process.cwd()
+  if (!input.message.trim()) throw new Error("缺少提交信息：用 -m \"类型：描述\" 提供")
+  const { file, content } = findTaskContent(input.tasksDir, input.key)
+  const paths = parseRegisteredPaths(content)
+  if (paths.length === 0) throw new Error("任务「影响范围」未登记任何文件路径：先补 - 文件：… 或 - 文档触达：…")
+  assertNoOverlap(input.tasksDir, file, paths)
+
+  const missing = paths.filter((path) => !existsSync(join(cwd, path)))
+  if (missing.length > 0) throw new Error(`登记的文件不存在：${missing.join("、")}`)
+
+  const changed = git(cwd, ["status", "--porcelain", "--", ...paths])
+  if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
+  if (!(changed.stdout ?? "").trim()) throw new Error("登记的文件没有改动，无需提交")
+
+  const indexFile = join(tmpdir(), `fxts-tk-index-${process.pid}-${Date.now().toString(36)}`)
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: indexFile }
+  try {
+    const read = git(cwd, ["read-tree", "HEAD"], env)
+    if (read.status !== 0) throw new Error(read.stderr.trim() || "读取 HEAD 索引失败")
+    const add = git(cwd, ["add", "--", ...paths], env)
+    if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
+    const diff = git(cwd, ["diff", "--cached", "--quiet"], env)
+    if (diff.status === 0) throw new Error("登记文件与 HEAD 无差异，无需提交")
+    const commit = git(cwd, ["commit", "-m", input.message], env)
+    if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
+    const head = git(cwd, ["rev-parse", "--short", "HEAD"], env)
+    const all = git(cwd, ["status", "--porcelain"])
+    const excluded = (all.stdout ?? "")
+      .split("\n")
+      .map((line) => line.slice(3).trim())
+      .filter((path) => path && !paths.includes(path.replace(/\\/g, "/"))).length
+    return { task: basename(file, ".md"), paths, excluded, commit: (head.stdout ?? "").trim() }
+  } finally {
+    rmSync(indexFile, { force: true })
+  }
+}

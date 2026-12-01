@@ -1,0 +1,81 @@
+// 任务级改动面验收：只跑任务登记文件相关的 lint、映射测试、文档校验与任务档体检
+import { existsSync, readFileSync } from "node:fs"
+import { basename } from "node:path"
+import { spawnSync } from "node:child_process"
+import { findActiveTask } from "./edit"
+import { parseRegisteredPaths } from "./commit"
+
+export interface AffectedPlan {
+  sources: string[]
+  tests: string[]
+  docs: boolean
+  unmatched: string[]
+}
+
+export interface CheckStep {
+  name: string
+  ok: boolean
+  detail: string
+}
+
+export interface Runner {
+  (command: string, args: string[], cwd: string): { status: number | null; stdout: string; stderr: string }
+}
+
+// 改动面映射：源码按 `src/**/<name>.ts → src/__tests__/<name>.test.ts` 推导测试；
+// 文档触达触发 docs check；推导不到测试的源码列入 unmatched 供提示
+export function planAffected(paths: string[], cwd: string): AffectedPlan {
+  const sources = paths.filter((p) => /^src\/.+\.(ts|tsx)$/.test(p) && !/\.test\./.test(p))
+  const tests = new Set<string>()
+  const unmatched: string[] = []
+  for (const source of sources) {
+    const name = basename(source).replace(/\.(ts|tsx)$/, "")
+    const test = `src/__tests__/${name}.test.ts`
+    if (existsSync(`${cwd}/${test}`)) tests.add(test)
+    else unmatched.push(source)
+  }
+  const docs = paths.some((p) => p.startsWith("docs/") || p === "README.md")
+  return { sources, tests: [...tests], docs, unmatched }
+}
+
+const defaultRunner: Runner = (command, args, cwd) => {
+  const result = spawnSync(command, args, { cwd, encoding: "utf8" })
+  return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" }
+}
+
+const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : name)
+
+// 按计划执行检查；命令不可用时记为失败并输出原因，不静默跳过
+export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = defaultRunner): CheckStep[] {
+  const steps: CheckStep[] = []
+  if (plan.sources.length > 0) {
+    const result = runner(bin("eslint"), plan.sources, cwd)
+    steps.push({ name: "改动文件 lint", ok: result.status === 0, detail: result.status === 0 ? `${plan.sources.length} 个文件` : result.stderr.trim() })
+  }
+  if (plan.tests.length > 0) {
+    const result = runner(bin("vitest"), ["run", ...plan.tests], cwd)
+    steps.push({ name: "映射测试", ok: result.status === 0, detail: result.status === 0 ? plan.tests.join("、") : result.stderr.trim() })
+  }
+  if (plan.docs) {
+    const result = runner(process.execPath, [process.argv[1] ?? "dist/cli.js", "docs", "check"], cwd)
+    steps.push({ name: "文档校验", ok: result.status === 0, detail: result.status === 0 ? "四项通过" : result.stderr.trim() })
+  }
+  const check = runner(process.execPath, [process.argv[1] ?? "dist/cli.js", "task", "check"], cwd)
+  steps.push({ name: "任务档体检", ok: check.status === 0, detail: check.status === 0 ? "无问题" : check.stderr.trim() })
+  return steps
+}
+
+export interface TaskVerifyInput {
+  tasksDir: string
+  key: string
+  cwd?: string
+  runner?: Runner
+}
+
+export function verifyTask(input: TaskVerifyInput): { plan: AffectedPlan; steps: CheckStep[]; ok: boolean } {
+  const cwd = input.cwd ?? process.cwd()
+  const file = findActiveTask(input.tasksDir, input.key)
+  const plan = planAffected(parseRegisteredPaths(readFileSync(file, "utf8")), cwd)
+  const steps = runAffected(plan, cwd, input.runner)
+  return { plan, steps, ok: steps.every((step) => step.ok) }
+}

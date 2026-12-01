@@ -145,6 +145,14 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(details, "概念步骤未写归档块降序").toContain("降序")
   })
 
+  // 技能写作的三条通用纪律：写前看体量、引用必须可解析、同一判据只留一处权威表述
+  it("技能写作要求体量预算、引用可解析与单一真源", () => {
+    const text = readDoc("skills/fxri-writing-skill/SKILL.md")
+    expect(text, "写作技能未写写前体量预算").toContain("先看入口当前体量与告警线")
+    expect(text, "写作技能未写引用必须可解析").toContain("必须能在所在包登记中解析")
+    expect(text, "写作技能未写单一真源").toContain("同一判据只保留一处权威表述")
+  })
+
   it("发版技能写明不可逆动作逐次授权与会话级授权的有效期", () => {
     const text = readDoc("skills/fxri-release-changelog/SKILL.md")
     expect(text).toContain("逐次授权")

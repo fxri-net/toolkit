@@ -36,6 +36,8 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { resolveTasksPath } from "../tasks/paths"
+import { commitTask } from "../tasks/commit"
+import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
 import { resolveRedactEnabled } from "../privacy/redact"
@@ -1033,6 +1035,34 @@ export function registerTasksCommands(program: Command): void {
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: TasksCommonOptions & Record<string, never>) => {
       runArchiveHistoryCheck(options as never)
+    })
+
+  addTasksCommonOptions(tasksCmd.command("verify <key>").description("改动面验收：只跑任务登记文件相关的 lint、映射测试、文档校验与任务档体检"))
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action(async (key: string, options: TasksCommonOptions & { format?: string }) => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      const result = verifyTask({ tasksDir: resolveTasksPath(options.dir), key })
+      if (options.format === "json") {
+        console.log(JSON.stringify({ schemaVersion: "1.0", command: "task verify", code: result.ok ? 200 : 500, message: result.ok ? "通过" : "失败", data: result }, null, 2))
+      } else {
+        for (const step of result.steps) console.log(`${step.ok ? "✔" : "✖"} ${step.name}：${step.detail}`)
+        if (result.plan.unmatched.length > 0) console.log(`⚠️ 未映射到测试：${result.plan.unmatched.join("、")}（如有测试，请同步补登记）`)
+        console.log("未覆盖：跨文件类型检查与全量回归，由合并级全量门禁兜底")
+      }
+      if (!result.ok) process.exitCode = 1
+    })
+
+  addTasksCommonOptions(tasksCmd.command("commit <key>").description("按任务登记文件提交：临时索引，工作区其余改动不参与"))
+    .requiredOption("-m, --message <text>", "提交信息（类型：描述）")
+    .action(async (key: string, options: TasksCommonOptions & { message: string }) => {
+      if (!(await ensureProjectSelected())) return
+      try {
+        const result = commitTask({ tasksDir: resolveTasksPath(options.dir), key, message: options.message })
+        console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
+      } catch (e) {
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+      }
     })
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))

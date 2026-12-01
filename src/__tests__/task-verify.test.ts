@@ -1,0 +1,67 @@
+// 改动面验收：测试映射与检查编排（用假 runner，不实际跑 eslint / vitest）
+import { describe, expect, it } from "vitest"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { planAffected, runAffected, verifyTask } from "../tasks/verify-task"
+import { tempDir } from "./helpers"
+
+describe("改动面验收", () => {
+  it("源码映射到同名测试，文档触达置位", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "alpha.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "alpha.test.ts"), "")
+    writeFileSync(join(dir, "src", "beta.ts"), "")
+    const plan = planAffected(["src/alpha.ts", "src/beta.ts", "src/__tests__/alpha.test.ts", "docs/x.md"], dir)
+    expect(plan.sources).toEqual(["src/alpha.ts", "src/beta.ts"])
+    expect(plan.tests).toEqual(["src/__tests__/alpha.test.ts"])
+    expect(plan.unmatched).toEqual(["src/beta.ts"])
+    expect(plan.docs).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("任一步失败即整体不通过，命令不可用不静默跳过", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const calls: string[] = []
+    const runner = (command: string) => {
+      calls.push(command)
+      return { status: command.includes("eslint") ? 1 : 0, stdout: "", stderr: "lint 失败" }
+    }
+    const steps = runAffected({ sources: ["src/a.ts"], tests: [], docs: false, unmatched: [] }, dir, runner)
+    expect(steps.some((step) => step.name === "改动文件 lint" && !step.ok)).toBe(true)
+    expect(steps.some((step) => step.name === "任务档体检")).toBe(true)
+    expect(calls.length).toBeGreaterThan(0)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("按任务档登记执行检查编排", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const tasksDir = join(dir, ".tasks")
+    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    mkdirSync(join(dir, "src"), { recursive: true })
+    writeFileSync(join(dir, "src", "alpha.ts"), "")
+    const body = [
+      "---",
+      "owner: 测试",
+      "status: 进行中",
+      "created: 20261201",
+      "updated: 20261201",
+      "completed: ''",
+      "depends_on: []",
+      "scope: cli",
+      "---",
+      "",
+      "# 任务甲",
+      "",
+      "## 影响范围",
+      "",
+      "- 文件：src/alpha.ts",
+      "",
+    ].join("\n")
+    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.name)).toContain("改动文件 lint")
+    rmSync(dir, { recursive: true, force: true })
+  })
+})

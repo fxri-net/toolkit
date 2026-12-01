@@ -1,0 +1,94 @@
+// 任务级提交隔离：登记路径解析、临时索引只提交登记文件、同文件冲突中止
+import { describe, expect, it } from "vitest"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { commitTask, parseRegisteredPaths } from "../tasks/commit"
+import { tempDir } from "./helpers"
+
+function makeRepo(): { dir: string; tasksDir: string } {
+  const dir = tempDir("fxts-tk-commit-")
+  const git = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" })
+  git(["init", "-q"])
+  git(["config", "user.name", "测试"])
+  git(["config", "user.email", "test@example.com"])
+  writeFileSync(join(dir, "README.md"), "base\n")
+  git(["add", "."])
+  git(["commit", "-q", "-m", "初始"])
+  const tasksDir = join(dir, ".tasks")
+  mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+  return { dir, tasksDir }
+}
+
+function writeTask(tasksDir: string, name: string, files: string[]): void {
+  const body = [
+    "---",
+    "owner: 测试",
+    "status: 进行中",
+    "created: 20261201",
+    "updated: 20261201",
+    "completed: ''",
+    "depends_on: []",
+    "scope: cli",
+    "---",
+    "",
+    `# ${name}`,
+    "",
+    "## 影响范围",
+    "",
+    `- 文件：${files.join("、")}`,
+    "",
+  ].join("\n")
+  writeFileSync(join(tasksDir, "active", "202612", `${name}.md`), body)
+}
+
+describe("任务级提交隔离", () => {
+  it("解析登记路径时剥离反引号与行尾括注", () => {
+    const paths = parseRegisteredPaths("- 文件：`a.ts`、`docs/x.md`（生成）\n- 文档触达：docs/y.md")
+    expect(paths).toEqual(["a.ts", "docs/x.md", "docs/y.md"])
+  })
+
+  it("只提交登记文件，其余改动留在工作区", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeFileSync(join(dir, "b.txt"), "b\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.paths).toEqual(["a.txt"])
+    expect(result.excluded).toBeGreaterThan(0)
+    const tracked = execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" })
+    expect(tracked).toContain("a.txt")
+    expect(tracked).not.toContain("b.txt")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("同一文件被多个在途任务登记时中止", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    writeTask(tasksDir, "20261201-测试-任务乙", ["a.txt"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("同时被其它在途任务登记")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("缺提交信息或登记为空时报错", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeTask(tasksDir, "20261201-测试-任务甲", [])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: " ", cwd: dir })).toThrow("缺少提交信息")
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：x", cwd: dir })).toThrow("未登记任何文件路径")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档后的任务可从归档块读取登记并提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    mkdirSync(join(tasksDir, "archive", "202612"), { recursive: true })
+    writeFileSync(
+      join(tasksDir, "archive", "202612", "20261201.md"),
+      ["# 20261201 归档", "", "## 20261201-测试-任务丙", "", "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00", "", "## 影响范围", "", "- 文件：a.txt", ""].join("\n"),
+    )
+    const result = commitTask({ tasksDir, key: "任务丙", message: "修改：提交丙", cwd: dir })
+    expect(result.paths).toEqual(["a.txt"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+})

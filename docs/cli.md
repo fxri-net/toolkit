@@ -9,7 +9,7 @@
 | 命令 | 用途 | 常用子命令 | 分页 |
 | --- | --- | --- | --- |
 | `toolkit setup` | 本机接入：安装技能、配置全局规则与生效范围（不初始化任务区） | — | [本机接入](./cli/setup) |
-| `toolkit task` | 任务管理：初始化、总览、建档、更新、归档、校验、归一、统计、导入导出 | `init` / `add` / `update` / `archive` / `check` / `normalize` / `stats` / `export` / `import` | [任务管理](./cli/task) |
+| `toolkit task` | 任务管理：初始化、总览、建档、更新、验收、提交、归档、校验、归一、统计、导入导出 | `init` / `add` / `update` / `verify` / `commit` / `archive` / `check` / `normalize` / `stats` / `export` / `import` | [任务管理](./cli/task) |
 | `toolkit status` | 整体状态：只读聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项 | — | [整体状态](./cli/status) |
 | `toolkit workspace` | 工作区：查看清单与上下文；`init` 生成路由壳 | `open` / `context` / `init` | [工作区](./cli/workspace) |
 | `toolkit capability` | 能力复读：分组列出规则模块、技能、概念与命令组 | — | [能力复读](./cli/capability) |
