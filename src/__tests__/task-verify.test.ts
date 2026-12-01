@@ -20,6 +20,20 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("任务模块测试按 task- 前缀命名也能映射", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "tasks"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "tasks", "alpha.ts"), "")
+    writeFileSync(join(dir, "src", "tasks", "beta-task.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "task-alpha.test.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "task-beta.test.ts"), "")
+    const plan = planAffected(["src/tasks/alpha.ts", "src/tasks/beta-task.ts"], dir)
+    expect(plan.tests).toEqual(["src/__tests__/task-alpha.test.ts", "src/__tests__/task-beta.test.ts"])
+    expect(plan.unmatched).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("任一步失败即整体不通过，命令不可用不静默跳过", () => {
     const dir = tempDir("fxts-tk-affected-")
     const calls: string[] = []

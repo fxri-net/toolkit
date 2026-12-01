@@ -64,6 +64,9 @@ describe("任务级提交隔离", () => {
     const tracked = execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" })
     expect(tracked).toContain("a.txt")
     expect(tracked).not.toContain("b.txt")
+    // 真实索引已刷到新 HEAD：登记文件不残留假删除 / 假修改
+    const status = execFileSync("git", ["status", "--porcelain", "--", "a.txt"], { cwd: dir, encoding: "utf8" })
+    expect(status.trim()).toBe("")
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -82,6 +85,23 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ tasksDir, key: "任务甲", message: " ", cwd: dir })).toThrow("缺少提交信息")
     expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：x", cwd: dir })).toThrow("未登记任何文件路径")
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("任务区在仓库外时只提交仓库内文件并标记 external", () => {
+    const { dir } = makeRepo()
+    // 任务区放在仓库外的同级目录：归档不应进入项目仓库
+    const extRoot = tempDir("fxts-tk-ext-")
+    const tasksDir = join(extRoot, ".tasks")
+    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务丁", ["a.txt"])
+    const result = commitTask({ tasksDir, key: "任务丁", message: "修改：提交丁", cwd: dir })
+    expect(result.external).toBe(true)
+    expect(result.paths).toEqual(["a.txt"])
+    const tracked = execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" })
+    expect(tracked).toContain("a.txt")
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(extRoot, { recursive: true, force: true })
   })
 
   it("归档后的任务可从归档块读取登记并提交", () => {

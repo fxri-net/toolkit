@@ -22,16 +22,22 @@ export interface Runner {
   (command: string, args: string[], cwd: string): { status: number | null; stdout: string; stderr: string }
 }
 
-// 改动面映射：源码按 `src/**/<name>.ts → src/__tests__/<name>.test.ts` 推导测试；
-// 文档触达触发 docs check；推导不到测试的源码列入 unmatched 供提示
+// 测试映射候选：同名测试优先，其次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
+function testCandidates(source: string): string[] {
+  const name = basename(source).replace(/\.(ts|tsx)$/, "")
+  const candidates = [`src/__tests__/${name}.test.ts`, `src/__tests__/task-${name}.test.ts`]
+  if (name.endsWith("-task")) candidates.push(`src/__tests__/task-${name.slice(0, -"-task".length)}.test.ts`)
+  return candidates
+}
+
+// 改动面映射：源码按测试命名候选推导测试；文档触达触发 docs check；推导不到测试的源码列入 unmatched 供提示
 export function planAffected(paths: string[], cwd: string): AffectedPlan {
   const sources = paths.filter((p) => /^src\/.+\.(ts|tsx)$/.test(p) && !/\.test\./.test(p))
   const tests = new Set<string>()
   const unmatched: string[] = []
   for (const source of sources) {
-    const name = basename(source).replace(/\.(ts|tsx)$/, "")
-    const test = `src/__tests__/${name}.test.ts`
-    if (existsSync(`${cwd}/${test}`)) tests.add(test)
+    const test = testCandidates(source).find((candidate) => existsSync(`${cwd}/${candidate}`))
+    if (test) tests.add(test)
     else unmatched.push(source)
   }
   const docs = paths.some((p) => p.startsWith("docs/") || p === "README.md")

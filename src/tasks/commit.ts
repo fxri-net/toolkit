@@ -1,10 +1,12 @@
 // 任务级提交隔离：只把任务登记的文件写入临时索引并提交，工作区其余改动不参与
 import { existsSync, readFileSync, rmSync } from "node:fs"
-import { basename, join } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { listTaskFiles } from "./scan"
+import { findGitRoot } from "../scope/paths"
+import { isInside } from "../skills/source/paths"
 
 export interface TaskCommitInput {
   tasksDir: string
@@ -18,6 +20,8 @@ export interface TaskCommitResult {
   paths: string[]
   excluded: number
   commit: string
+  // 任务区在仓库外：归档不随提交，调用方据此提示而不阻断
+  external: boolean
 }
 
 // 从任务档「影响范围」解析登记路径：- 文件：… / - 文档触达：…，顿号或逗号分隔；
@@ -92,10 +96,16 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   if (paths.length === 0) throw new Error("任务「影响范围」未登记任何文件路径：先补 - 文件：… 或 - 文档触达：…")
   assertNoOverlap(input.tasksDir, file, paths)
 
-  const missing = paths.filter((path) => !existsSync(join(cwd, path)))
+  // 任务区在仓库外：归档留在任务库，本次只提交仓库内文件；跨库路径无法进临时索引
+  const gitRoot = findGitRoot(cwd) ?? cwd
+  const external = !isInside(resolve(input.tasksDir), gitRoot)
+  const scoped = external ? paths.filter((path) => isInside(resolve(cwd, path), gitRoot)) : paths
+  if (scoped.length === 0) throw new Error("任务区在仓库外，登记的文件均不在当前仓库内：没有可提交的内容")
+
+  const missing = scoped.filter((path) => !existsSync(join(cwd, path)))
   if (missing.length > 0) throw new Error(`登记的文件不存在：${missing.join("、")}`)
 
-  const changed = git(cwd, ["status", "--porcelain", "--", ...paths])
+  const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
   if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
   if (!(changed.stdout ?? "").trim()) throw new Error("登记的文件没有改动，无需提交")
 
@@ -104,19 +114,22 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   try {
     const read = git(cwd, ["read-tree", "HEAD"], env)
     if (read.status !== 0) throw new Error(read.stderr.trim() || "读取 HEAD 索引失败")
-    const add = git(cwd, ["add", "--", ...paths], env)
+    const add = git(cwd, ["add", "--", ...scoped], env)
     if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
     const diff = git(cwd, ["diff", "--cached", "--quiet"], env)
     if (diff.status === 0) throw new Error("登记文件与 HEAD 无差异，无需提交")
     const commit = git(cwd, ["commit", "-m", input.message], env)
     if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
+    // 临时索引提交后，真实索引仍停在新提交之前：按登记路径刷到新 HEAD，避免工作区出现假删除 / 假修改；
+    // 只动本任务登记路径，其他已暂存内容不受影响
+    git(cwd, ["reset", "-q", "HEAD", "--", ...scoped])
     const head = git(cwd, ["rev-parse", "--short", "HEAD"], env)
     const all = git(cwd, ["status", "--porcelain"])
     const excluded = (all.stdout ?? "")
       .split("\n")
       .map((line) => line.slice(3).trim())
-      .filter((path) => path && !paths.includes(path.replace(/\\/g, "/"))).length
-    return { task: basename(file, ".md"), paths, excluded, commit: (head.stdout ?? "").trim() }
+      .filter((path) => path && !scoped.includes(path.replace(/\\/g, "/"))).length
+    return { task: basename(file, ".md"), paths: scoped, excluded, commit: (head.stdout ?? "").trim(), external }
   } finally {
     rmSync(indexFile, { force: true })
   }

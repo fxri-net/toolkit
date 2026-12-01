@@ -16,7 +16,7 @@ toolkit task archive              # 归档已完成任务
 toolkit task archive --task 20261112-唐启云-示例任务 # 只归档指定任务（唯一键）
 toolkit task archive --dry-run    # 归档预演（只预览，不落盘）
 toolkit task check                # 校验 active 与变更集写法
-toolkit task check --staged       # 校验暂存区是否带入 active 任务档（任务区在仓库外时提示边界）
+toolkit task check --staged       # 校验暂存区是否带入 active 任务档（任务区在仓库外时跳过并说明）
 toolkit task normalize            # 检查归档块（默认只读）
 toolkit task normalize --fix      # 修复归档问题
 toolkit task stats                # 周期统计：完成周期 / 滞留 / 吞吐
@@ -115,11 +115,12 @@ toolkit task archive check --range 基线..HEAD --pending
   候选只提示、不阻断（退出码仍由落位问题决定），供历史整理判断拆分、合并或先逐任务提交。不进 `pnpm verify`。
 - `archive` 归档前若发现未提交归档块，列出三项处置：合并同类需求（默认推荐）、按任务拆分提交、暂不处理；
   TTY 下用选择器，选合并或拆分时中止本次归档并打印命令，非 TTY 只打印后继续。`task check --staged` 同样提示单提交多块。
+- 任务区在仓库外时 `check` 整步跳过并说明原因：归档文件不在仓库内，提交范围与工作区扫描都覆盖不到，既不报错也不假绿。
 
 ### verify
 
 - 读任务「影响范围」登记路径：源码跑 eslint。
-- `src/**/<name>.ts` 推导 `src/__tests__/<name>.test.ts` 并跑该测试。
+- 按 `src/**/<name>.ts` 推导测试并运行：同名 `src/__tests__/<name>.test.ts` 优先，其次 `task-<name>.test.ts`（含 `x-task.ts → task-x.test.ts`）。
 - 触及文档跑 `docs check`；始终跑任务档体检。
 - 不含全量类型检查、覆盖率与全量测试；输出会写明「由合并级全量门禁兜底」。推导不到测试时提示补登记，不静默通过。
 - 支持 `--format json`。
@@ -128,6 +129,8 @@ toolkit task archive check --range 基线..HEAD --pending
 
 - 读任务档「影响范围」里的 `- 文件：…` 与 `- 文档触达：…`，只把这些路径写进临时索引（`GIT_INDEX_FILE`）后提交，工作区其余改动不进入提交。
 - 校验：`-m` 必填；登记文件须存在且有改动；同一路径被其它在途任务登记时中止并列出任务，提示改用独立工作树。
+- 任务区在仓库外时只提交仓库内文件，归档留在任务库；stderr 提示一句，不阻断提交。
+- 提交后按登记路径把真实索引刷到新 HEAD，工作区不残留假删除 / 假修改；其他已暂存内容不受影响。
 - 不跑门禁、不改工作区；提交可用 `git reset` 回退。
 
 ### check

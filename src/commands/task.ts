@@ -21,7 +21,7 @@ import {
 } from "../tasks/archive-maintain"
 import { computeStats, renderStats } from "../tasks/stats"
 import { validateTasks, type CheckIssue } from "../tasks/validate"
-import { checkStagedActiveTasks, stagedTasksDirOutsideRepo } from "../tasks/staged"
+import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo } from "../tasks/staged"
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, updateTask } from "../tasks/edit"
@@ -303,17 +303,21 @@ export function registerTasksCommands(program: Command): void {
       const result = validateTasks(ctx.dir)
       // 变更集缺前缀检测并入同一份问题清单（软告警关闭时不计不报）
       const issues = ctx.warn ? [...result.issues, ...changesetPrefixIssues()] : result.issues
+      // 任务区在仓库外时，暂存检查与多块候选只认仓库内路径：提示边界并跳过，避免误报或假绿
+      const outsideRepo = options.staged ? tasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir }) : null
       if (options.staged) {
-        // 任务区在仓库外时暂存检查天然覆盖不到：明确提示，避免被当成「已通过」
-        const outside = stagedTasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
-        if (outside) issues.push({ level: "warn", file: ctx.dir, message: outside })
-        issues.push(
-          ...checkStagedActiveTasks({ cwd: process.cwd(), taskDir: ctx.dir }).map((item) => ({
-            level: "error" as const,
-            file: item.file,
-            message: item.message,
-          })),
-        )
+        if (outsideRepo) {
+          const notice = stagedTasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
+          if (notice) issues.push({ level: "warn", file: ctx.dir, message: notice })
+        } else {
+          issues.push(
+            ...checkStagedActiveTasks({ cwd: process.cwd(), taskDir: ctx.dir }).map((item) => ({
+              level: "error" as const,
+              file: item.file,
+              message: item.message,
+            })),
+          )
+        }
       }
       const errorCount = issues.filter((i) => i.level === "error").length
       console.log("任务校验：")
@@ -325,7 +329,7 @@ export function registerTasksCommands(program: Command): void {
       } else {
         console.log(line.hint("（软告警已关闭，警告不展示）"))
       }
-      if (options.staged) {
+      if (options.staged && !outsideRepo) {
         const archiveDir = join(ctx.dir, "archive").replace(/\\/g, "/")
         const candidates = checkStagedArchiveCandidates(process.cwd(), archiveDir)
         if (candidates.length > 0) {
@@ -968,6 +972,12 @@ export function registerTasksCommands(program: Command): void {
       process.exitCode = 1
       return
     }
+    // 任务区在仓库外：归档文件不进仓库，提交范围与工作区扫描都覆盖不到，显式跳过而非报错
+    const outsideRepo = tasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
+    if (outsideRepo) {
+      console.log(`归档落位检查：跳过（任务区在仓库外：${outsideRepo.tasksDir}；git 提交范围校验只覆盖仓库内文件）`)
+      return
+    }
     try {
       // git 只认仓库相对路径的斜杠形态，Windows 下先归一，避免 pathspec 不匹配
       const archiveDir = join(ctx.dir, "archive").replace(/\\/g, "/")
@@ -1059,6 +1069,8 @@ export function registerTasksCommands(program: Command): void {
       try {
         const result = commitTask({ tasksDir: resolveTasksPath(options.dir), key, message: options.message })
         console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
+        // 任务区在仓库外：归档不进项目仓库，只提示边界，不阻断代码提交
+        if (result.external) console.warn("⚠️ 任务区在仓库外：归档不随本次提交，留在任务库")
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
