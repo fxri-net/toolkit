@@ -118,6 +118,11 @@ beforeAll(() => {
   mkdirSync(cfgDir, { recursive: true })
 })
 
+// 工作目录护栏：全局 --cwd 与矩阵用例会临时切换 cwd，覆盖率插桩改变调度顺序时须在每例前复位
+beforeEach(() => {
+  process.chdir(originalCwd)
+})
+
 afterAll(() => {
   process.chdir(originalCwd)
   rmSync(sandbox, { recursive: true, force: true })

@@ -48,6 +48,27 @@ function gateToDelivery(gate: unknown): Record<string, unknown> | null {
   }
 }
 
+// 旧 activation 是否等价默认：无名单、无标记、无远端、无技能规则且模式为 all；
+// 只有这种形态能安全删除，含任何限制项时迁移会改变与 policies 的优先级，交人工确认
+export function isInertActivation(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const raw = value as Record<string, unknown>
+  if (raw.mode !== undefined && raw.mode !== "all") return false
+  const empty = (item: unknown): boolean => item === undefined || (Array.isArray(item) && item.length === 0)
+  if (!empty(raw.include) || !empty(raw.exclude) || !empty(raw.gitRemotes)) return false
+  if (raw.markers !== undefined) {
+    if (!raw.markers || typeof raw.markers !== "object" || Array.isArray(raw.markers)) return false
+    const markers = raw.markers as Record<string, unknown>
+    if (!empty(markers.include) || !empty(markers.exclude)) return false
+  }
+  if (raw.skills !== undefined) {
+    if (!raw.skills || typeof raw.skills !== "object" || Array.isArray(raw.skills)) return false
+    if (Object.keys(raw.skills as Record<string, unknown>).length > 0) return false
+  }
+  const known = new Set(["mode", "include", "exclude", "markers", "gitRemotes", "skills"])
+  return Object.keys(raw).every((key) => known.has(key))
+}
+
 // 单段提示后缀：给出可执行的清理命令，避免用户只能手改 JSON
 function cleanupCommand(layer: UpgradeLayer | undefined): string {
   return layer ? `toolkit upgrade --only config:${layer} --prune-legacy` : "toolkit upgrade --prune-legacy"
@@ -62,6 +83,12 @@ export function planConfigContent(file: string, options: ConfigPlanOptions = {})
   const originalKeys = Object.keys(data)
   const manual: string[] = []
   let changed = false
+  // 改写前记录分发规则：闸门映射会新生成 skillDelivery.rules，这类产物不算待人工迁移的旧规则
+  const originalRules = (() => {
+    const section = data.skillDelivery
+    if (!section || typeof section !== "object" || Array.isArray(section)) return undefined
+    return (section as Record<string, unknown>).rules
+  })()
   for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) {
     if (!(legacy in data)) continue
     if (canonical in data) {
@@ -101,6 +128,23 @@ export function planConfigContent(file: string, options: ConfigPlanOptions = {})
         manual.push("skillInstall.gate 形态无法识别，保留原键并交人工确认")
       }
     }
+  }
+  // 旧 activation：空名单与默认等价，可直接删除；含名单 / 标记时迁移会改变与 policies 的优先级，交人工
+  if ("activation" in data) {
+    if (isInertActivation(data.activation)) {
+      delete data.activation
+      changed = true
+    } else {
+      manual.push(
+        `旧 activation 段含名单或标记：自动迁移会改变与 policies 的优先级，确认后用 toolkit scope allow / deny 改写并删除该段`,
+      )
+    }
+  }
+  // skillDelivery.rules 优先于策略：自动迁移会改变优先级，只提示人工改写
+  if (Array.isArray(originalRules) && originalRules.length > 0) {
+    manual.push(
+      `skillDelivery.rules 优先于策略：自动迁移会改变优先级，确认后用 toolkit scope allow / deny 改写并删除 rules`,
+    )
   }
   // 误放层的新段：本层不读取的段按归属清理（skillInstall 仅全局层、projectSkill 仅项目层）
   // 放在闸门映射之后：映射后整段已空的 skillInstall 不应再报「写错层」

@@ -30,3 +30,4 @@ title: Git 纳管范围
 
 **任务区放项目外**：可配置 `"task": { "dir": "../my-tasks-repo" }` 指向独立文档仓库，
 `.toolkitrc.json` 仍在项目内提交并声明外置路径；个人可在本地层覆盖 `task.dir`（相对路径基准为项目根）。
+多个项目共用一个任务根时，各项目指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个 `active/archive/conventions` 目录。

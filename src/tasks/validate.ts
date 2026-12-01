@@ -1,6 +1,6 @@
 // active 任务校验：frontmatter 合法性、完成时间格式、重名、方案正文子项未闭合
 // 供 tasks check 使用，输出问题清单；error 为硬性错误，warn 为软告警（默认开启可关）
-import { join, basename, dirname, relative } from "node:path"
+import { join, basename, dirname } from "node:path"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
@@ -87,8 +87,8 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
   }
 
   // 隐私扫描：档位开启时把任务区（含归档与规范载体）里的本机路径并入校验结果
-  const tasksRoot = relative(cwd, join(cwd, tasksDir)).split("\\").join("/")
-  const privacy = scanPrivacy(cwd, { roots: [tasksRoot || tasksDir] })
+  // 只扫任务区，文档与技能由 privacy scan 单独覆盖；任务区可外置或改名，直接传解析后的绝对路径
+  const privacy = scanPrivacy(cwd, { roots: [tasksDir] })
   for (const hit of privacy.hits) {
     issues.push({ level: hit.level, file: hit.file, line: hit.line, message: `本机路径（privacy.localPaths）：${hit.text}（改为仓库相对路径，或按隐私规范占位）` })
   }

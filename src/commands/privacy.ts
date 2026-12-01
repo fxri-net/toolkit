@@ -5,6 +5,7 @@ import { registerHelpCommand } from "../help"
 import { printJson } from "./shared"
 import { line } from "../term-style"
 import { fixPrivacyPaths, scanPrivacy, type PrivacyScanReport } from "../privacy/scan"
+import { resolveTasksPath } from "../tasks/paths"
 
 // 档位中文：文本层只写中文，原值只进 JSON
 const LEVEL_LABELS = { off: "关闭", warn: "告警", error: "阻断" } as const
@@ -47,8 +48,8 @@ export function registerPrivacyCommands(program: Command): void {
       const fix = Boolean(options.fix)
       const dryRun = fix && Boolean(options.dryRun)
       if (options.dryRun && !fix) console.error(line.hint("--dry-run 仅作用于 --fix；扫描本身不写盘"))
-      const fixed = fix ? fixPrivacyPaths(process.cwd(), { dryRun }) : null
-      const report = scanPrivacy()
+      const fixed = fix ? fixPrivacyPaths(process.cwd(), { dryRun, tasksDir: resolveTasksPath() }) : null
+      const report = scanPrivacy(process.cwd(), { tasksDir: resolveTasksPath() })
       if (options.format === "json") {
         printJson(jsonEnvelope({ command: "privacy scan", data: { fix, dryRun, fixed, report } }))
       } else {

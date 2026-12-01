@@ -3,7 +3,7 @@ import { rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { normalizeIfEnabled, normalizeLocalPaths, resolveLocalPathLevel } from "../privacy/paths"
+import { findLocalPaths, normalizeIfEnabled, normalizeLocalPaths, resolveLocalPathLevel } from "../privacy/paths"
 import { tempDir } from "./helpers"
 
 let home = ""
@@ -50,6 +50,14 @@ describe("本机路径归一", () => {
   it("占位符与相对路径不命中", () => {
     const text = "见 <本机>/…/toolkit、~/…/proj、%USERPROFILE%\\app、docs/guide.md"
     expect(normalizeLocalPaths(text)).toEqual({ text, count: 0 })
+  })
+
+  it("尖括号占位示例不命中也不归一，真实路径照常命中", () => {
+    const placeholders = "C:\\Users\\<name> 与 /home/<user>"
+    expect(findLocalPaths(placeholders)).toEqual([])
+    expect(normalizeLocalPaths(placeholders)).toEqual({ text: placeholders, count: 0 })
+    expect(findLocalPaths("C:\\Users\\alice")).toHaveLength(1)
+    expect(findLocalPaths("/home/alice/work")).toHaveLength(1)
   })
 
   it("通配规则与裸目录写法不归一", () => {

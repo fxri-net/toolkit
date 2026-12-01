@@ -1,6 +1,6 @@
 // 规范载体校验：形态、表格、历史列与本地配置忽略体检，自 validate.ts 拆分
 import { existsSync } from "node:fs"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { readTextFile } from "../read-text"
 import { resolveLocalConfigPath } from "../config"
 import { CARRIER_VERSION, CONVENTIONS_DIR, HISTORY_ANCHOR_HEADER, HISTORY_FILE, ID_HEADER, INDEX_FILE, LEGACY_FILE, canonicalId, findTable, isIdCell, isPaddedIdCell, readCarrier, type CarrierState } from "../conventions/format"
@@ -11,7 +11,7 @@ import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
 import { canonicalPath, gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, normalizePathForCompare, probeRepo, trackedSet } from "../git-ignore"
 import { findChildRepos, resolveProject } from "../scope/project-root"
 import { IGNORE_GROUPS } from "./init"
-import { displayRel } from "./paths"
+import { displayRel, resolveTasksPath } from "./paths"
 import type { CheckIssue } from "./validate"
 
 
@@ -88,7 +88,14 @@ function projectHygieneIssues(cwd: string): CheckIssue[] {
   // 当前目录同样取磁盘真实形态再与项目根比对：短名 / 软链书写形态与 git 返回的根形态不一致时会被误判为「分裂产物」
   const origin = canonicalPath(resolve(cwd))
   if (normalizePathForCompare(origin) !== normalizePathForCompare(canonicalPath(info.root))) {
-    const stray = [".tasks", ".toolkit"].filter((name) => existsSync(join(origin, name)))
+    // 旧默认位置与当前配置的任务区都算分裂产物：改名后也能发现调用目录里遗留的另一套任务区
+    const candidates = [".tasks", ".toolkit"]
+    const configured = resolveTasksPath(undefined, origin)
+    const relConfigured = relative(origin, configured).split(sep).join("/")
+    if (relConfigured && !relConfigured.startsWith("..") && !isAbsolute(relConfigured) && !candidates.includes(relConfigured)) {
+      candidates.push(relConfigured)
+    }
+    const stray = candidates.filter((name) => existsSync(join(origin, name)))
     if (stray.length > 0) {
       const list = stray.map((name) => `${name}/`).join(" / ")
       issues.push({

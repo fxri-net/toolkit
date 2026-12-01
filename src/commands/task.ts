@@ -21,7 +21,8 @@ import {
 } from "../tasks/archive-maintain"
 import { computeStats, renderStats } from "../tasks/stats"
 import { validateTasks, type CheckIssue } from "../tasks/validate"
-import { checkStagedActiveTasks } from "../tasks/staged"
+import { checkStagedActiveTasks, stagedTasksDirOutsideRepo } from "../tasks/staged"
+import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, updateTask } from "../tasks/edit"
 import { inferScopeDefault } from "../tasks/scope-default"
@@ -33,7 +34,7 @@ import type { TaskView, TaskFilter, ImportTarget } from "../tasks/types"
 import { ALL_STATUSES } from "../tasks/types"
 import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
 import { resolveEnabled } from "../switch"
-import { resolveTasksDir, getConfigSection } from "../config"
+import { getConfigSection } from "../config"
 import { resolveTasksPath } from "../tasks/paths"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
@@ -42,7 +43,8 @@ import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { getCheckWarnings, printJson, resolveLanguages, splitMulti } from "./shared"
 import { line, style } from "../term-style"
 import { ENV_CHECK_WARN } from "../env"
-import { initWorkspace, type InitAction, type InitReport } from "../tasks/init"
+import { initWorkspace, tasksDirConfigValue, type InitAction, type InitReport } from "../tasks/init"
+import { writeConfigKey } from "../config-edit"
 import { applyWorkspaceInitPlan, planWorkspaceInit } from "../workspace/shell"
 import { INIT_LINKS } from "../links"
 
@@ -300,6 +302,9 @@ export function registerTasksCommands(program: Command): void {
       // 变更集缺前缀检测并入同一份问题清单（软告警关闭时不计不报）
       const issues = ctx.warn ? [...result.issues, ...changesetPrefixIssues()] : result.issues
       if (options.staged) {
+        // 任务区在仓库外时暂存检查天然覆盖不到：明确提示，避免被当成「已通过」
+        const outside = stagedTasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
+        if (outside) issues.push({ level: "warn", file: ctx.dir, message: outside })
         issues.push(
           ...checkStagedActiveTasks({ cwd: process.cwd(), taskDir: ctx.dir }).map((item) => ({
             level: "error" as const,
@@ -640,6 +645,19 @@ export function registerTasksCommands(program: Command): void {
     return projects.map((project) => project.dir)
   }
 
+  // 把显式 --dir 持久化为项目层 task.dir：相对路径以项目根为基准保存，跨盘时保留绝对路径
+  // 值相同不重写；dryRun 只打印将写入的值
+  function persistInitDir(projectRoot: string, raw: string, dryRun: boolean): string {
+    const value = tasksDirConfigValue(projectRoot, raw)
+    if (dryRun) {
+      console.log(line.hint(`[预演] 将写入项目配置 task.dir = ${value}`))
+      return value
+    }
+    writeConfigKey("project", "task.dir", value, projectRoot)
+    console.log(line.ok(`已写入项目配置 task.dir = ${value}`))
+    return value
+  }
+
   // 批量 init：逐仓库初始化，单个失败不中断并汇总（产物各自落在子仓库内）
   function runWorkspaceInit(options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; dryRun?: boolean }): void {
     const repos = workspaceReposOrExit()
@@ -648,7 +666,8 @@ export function registerTasksCommands(program: Command): void {
     for (const repo of repos) {
       console.log(line.hint(`▶ ${repo}`))
       try {
-        const report = initWorkspace(resolveTasksDir(options.dir), repo, {
+        // 逐仓读取该仓自己的 task.dir；显式 --dir 仍按各仓项目根解析
+        const report = initWorkspace(resolveTasksPath(options.dir, repo), repo, {
           hooks: options.hooks,
           dryRun: options.dryRun,
           agentsPointer: options.agentsPointer,
@@ -705,13 +724,14 @@ export function registerTasksCommands(program: Command): void {
   // init：初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，幂等可重复执行）
   tasksCmd
     .command("init")
-    .description("初始化项目任务区（生成 .tasks/ 骨架、规范载体与技能入口壳，补齐 .gitignore 片段与 prepare 刷新钩子）")
+    .description("初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段与 prepare 刷新钩子）")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
+    .option("--no-save", "不把显式 --dir 写入项目层配置（默认写入，便于后续命令沿用）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @xfri/toolkit）")
     .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
     .option("--workspace", "批量执行：递归穿过纯文件夹、遇仓库即止，各自初始化（工作区内可用）")
     .option("--dry-run", "只输出动作清单，不写盘")
-    .action(async (options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
+    .action(async (options: { dir?: string; save?: boolean; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
       if (options.workspace) {
         runWorkspaceInit(options)
         return
@@ -720,12 +740,25 @@ export function registerTasksCommands(program: Command): void {
       try {
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
         // 任务区相对路径以项目根为基准；落地位置（.gitignore / AGENTS.md / 入口壳）同样以项目根为准
-        const report = initWorkspace(resolveTasksDir(options.dir), resolveProject(process.cwd()).root, {
+        const projectRoot = resolveProject(process.cwd()).root
+        const tasksDir = resolveTasksPath(options.dir)
+        const report = initWorkspace(tasksDir, projectRoot, {
           hooks: options.hooks,
           dryRun: options.dryRun,
           agentsPointer: options.agentsPointer,
         })
         printInitReport(report, Boolean(options.dryRun))
+        // 显式 --dir 默认持久化，后续命令无需重复传参；--no-save 时只初始化
+        if (options.dir && options.save !== false) {
+          try {
+            persistInitDir(projectRoot, options.dir, Boolean(options.dryRun))
+          } catch (e) {
+            console.error(`⚠️ 任务区已初始化，但写入项目配置失败：${(e as Error).message}`)
+            process.exitCode = 1
+          }
+        }
+        const notice = externalTasksDirNotice(tasksDir, process.cwd())
+        if (notice) console.log(line.hint(notice))
       } catch (e) {
         console.error(`⚠️ 初始化失败：${(e as Error).message}`)
         process.exitCode = 1

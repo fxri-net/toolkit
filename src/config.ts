@@ -31,8 +31,7 @@ export const CONFIG_LEGACY_SECTIONS: Readonly<Record<string, string>> = {
   tasks: "task",
 }
 
-// 旧段名告警去重集合：同一「文件 + 段」只提示一次
-const warnedLegacySections = new Set<string>()
+// 旧段名命中记录：结构化返回给 config status，加载期不逐命令告警
 
 // 展示键清单（钉死四项）与其期望类型：类型非法的键按未写处理；该清单 ⊇ 环境变量覆盖组目标键（不变式）
 const DISPLAY_KEY_TYPES: ReadonlyArray<{ key: string; type: "string" | "boolean" }> = [
@@ -55,6 +54,15 @@ export interface ConfigFallback {
   detail: string
 }
 
+// 旧段名命中记录：只作诊断展示（config status），加载期不再打印，避免每条命令重复提示
+export interface ConfigLegacySection {
+  layer: ConfigLayerName
+  file: string
+  from: string
+  to: string
+  duplicated: boolean
+}
+
 // 单层加载结果：file 为命中的配置文件绝对路径（未命中为 null），hit 表文件存在且解析成功，sections 为该层写出的段名
 export interface ConfigLayerRecord {
   layer: ConfigLayerName
@@ -62,6 +70,7 @@ export interface ConfigLayerRecord {
   hit: boolean
   sections: string[]
   config: Record<string, unknown> | null
+  legacy: ConfigLegacySection[]
 }
 
 // 三层加载结果：merged 为最终合并结果（供各能力域取段），fallbacks 为结构化降级记录（供 CLI 打印与 config status 取数）
@@ -71,6 +80,7 @@ export interface ConfigLayers {
   local: ConfigLayerRecord
   merged: Record<string, unknown> | null
   fallbacks: ConfigFallback[]
+  legacy: ConfigLegacySection[]
 }
 
 // config status 展示键清单：从类型表派生，保证两者不会漂移
@@ -111,7 +121,14 @@ function computeLayers(startDir: string): ConfigLayers {
   const localRecord = readLayer("本地层", findUpward(CONFIG_LOCAL_FILE, startDir, { stopAtHome: true }), fallbacks)
   const base = mergeSectioned(globalRecord.config, projectRecord.config)
   const merged = mergeLocalOverlay(base, localRecord.config)
-  return { global: globalRecord, project: projectRecord, local: localRecord, merged, fallbacks }
+  return {
+    global: globalRecord,
+    project: projectRecord,
+    local: localRecord,
+    merged,
+    fallbacks,
+    legacy: [...globalRecord.legacy, ...projectRecord.legacy, ...localRecord.legacy],
+  }
 }
 
 // 值类型描述：null 与数组单列，其余用 typeof（告警文案用，避免落成无信息的 object）
@@ -263,37 +280,28 @@ function readConfigFile(filePath: string, fallbacks: ConfigFallback[]): Record<s
 
 // 读取单层：定位到的文件不存在按未命中；解析成功后先迁旧段名、再校段级、最后校展示键类型，归档段名与配置
 function readLayer(layer: ConfigLayerName, filePath: string | null, fallbacks: ConfigFallback[]): ConfigLayerRecord {
-  if (!filePath || !existsSync(filePath)) return { layer, file: null, hit: false, sections: [], config: null }
+  if (!filePath || !existsSync(filePath)) return { layer, file: null, hit: false, sections: [], config: null, legacy: [] }
   const config = readConfigFile(filePath, fallbacks)
-  if (!config) return { layer, file: filePath, hit: false, sections: [], config: null }
-  normalizeLegacySections(layer, filePath, config)
+  if (!config) return { layer, file: filePath, hit: false, sections: [], config: null, legacy: [] }
+  const legacy = normalizeLegacySections(layer, filePath, config)
   validateSections(filePath, config, fallbacks)
   validateDisplayKeys(filePath, config, fallbacks)
-  return { layer, file: filePath, hit: true, sections: Object.keys(config), config }
+  return { layer, file: filePath, hit: true, sections: Object.keys(config), config, legacy }
 }
 
-// 旧段名迁移：新段名不存在时整段搬到新名下继续生效；两者并存时保留新段名并提示旧段被忽略
+// 旧段名迁移：新段名不存在时整段搬到新名下继续生效；两者并存时保留新段名
 // 只改内存中的解析结果，不改文件——重写文件由 init 显式执行，避免只读命令产生写入
-// 全局层不归 init 处置，提示改为手动改名指引，避免给出无法兑现的「运行 init 重写」
-function normalizeLegacySections(layer: ConfigLayerName, filePath: string, config: Record<string, unknown>): void {
+// 命中记录结构化返回，由 config status / upgrade / init 展示，加载期不再逐命令告警
+function normalizeLegacySections(layer: ConfigLayerName, filePath: string, config: Record<string, unknown>): ConfigLegacySection[] {
+  const hits: ConfigLegacySection[] = []
   for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) {
     if (!(legacy in config)) continue
     const duplicated = canonical in config
     if (!duplicated) config[canonical] = config[legacy]
     delete config[legacy]
-    const key = `${filePath}\u0000${legacy}`
-    if (warnedLegacySections.has(key)) continue
-    warnedLegacySections.add(key)
-    if (duplicated) {
-      console.warn(`⚠️ 配置段「${legacy}」已更名为「${canonical}」（${filePath}）：同名新段已存在，旧段内容已忽略；确认后可运行 toolkit upgrade --prune-legacy 删除旧段`)
-      continue
-    }
-    const hint =
-      layer === "全局层"
-        ? "运行 toolkit upgrade --layers global 自动改名（2.1.0 起移除兼容）"
-        : "本次按新段名读取，运行 toolkit task init 可自动重写"
-    console.warn(`⚠️ 配置段「${legacy}」已更名为「${canonical}」（${filePath}）：${hint}`)
+    hits.push({ layer, file: filePath, from: legacy, to: canonical, duplicated })
   }
+  return hits
 }
 
 // 旧段名重写结果：renamed 为被改名的段名；invalid 表文件存在但解析失败 / 顶层非对象，调用方应报「未改写」而非「已是当前写法」
@@ -337,7 +345,6 @@ export function resetToolkitConfigCache(): void {
   cached = undefined
   // 告警去重集合同步清空，使重新加载后的降级问题仍能提示
   warnedConfigFallbacks.clear()
-  warnedLegacySections.clear()
 }
 
 // 叶子键来源层：按分层覆盖语义判定——本地层段内字段级覆盖、项目层段级整体覆盖全局
@@ -361,12 +368,21 @@ export function resolveLocalConfigPath(startDir: string = process.cwd()): string
 }
 
 // 解析任务目录三档：CLI --dir 显式传参 > 配置 task.dir > 默认 .tasks
-// 支持 .tasks 放项目外（绝对路径或 ../ 相对路径），配合独立文档仓库管理任务
-// ⚠️ task.dir 原样透传，相对路径的解析基准为 process.cwd()（非配置文件所在目录）；类型非法与空串的告警在加载时的类型校验统一给出
+// 支持 .tasks 放项目外（绝对路径或 ../ 相对路径），配合独立文档仓库或共享任务根管理任务
+// ⚠️ task.dir 原样透传，相对路径由调用方按项目根解析（非配置文件所在目录、也非 process.cwd()）；类型非法与空串的告警在加载时的类型校验统一给出
 export function resolveTasksDir(cliValue?: string): string {
   if (cliValue) return cliValue
   // 类型不符与空串均已在展示键校验中降级剔除，此处只会取到有效非空字符串或 undefined
   const dir = getConfigSection("task")?.dir
+  return typeof dir === "string" ? dir : ".tasks"
+}
+
+// 指定起点的三档解析：批量命令按各仓自己的配置取任务目录，避免沿用执行目录的配置
+// 相对路径同样由调用方按该起点的项目根解析
+export function resolveTasksDirFor(startDir: string, cliValue?: string): string {
+  if (cliValue) return cliValue
+  const section = loadToolkitConfig(startDir)?.task
+  const dir = isPlainObject(section) ? section.dir : undefined
   return typeof dir === "string" ? dir : ".tasks"
 }
 

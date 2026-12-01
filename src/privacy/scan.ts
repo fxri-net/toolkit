@@ -1,10 +1,10 @@
-// 隐私扫描：按项目档位检查本机绝对路径；.tasks / .changeset 为 error，文档与技能为 warn
+// 隐私扫描：按项目档位检查本机绝对路径；任务区与变更集为 error，文档与技能为 warn
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
-import { join, relative, sep } from "node:path"
+import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { findLocalPaths, normalizeLocalPaths, resolveLocalPathLevel, type LocalPathLevel } from "./paths"
 
-// 扫描范围：目录递归 + 单文件；路径均相对仓库根
-const SCAN_DIRS = [".tasks", ".changeset", "docs", "skills", "templates/rules"]
+// 扫描范围：目录递归 + 单文件；任务区单独由 tasksDir 指定（可外置或改名）
+const SCAN_DIRS = [".changeset", "docs", "skills", "templates/rules"]
 const SCAN_FILES = ["README.md", "SPEC.md", "AGENTS.md"]
 // 只扫文本文件，避免把二进制当路径源
 const TEXT_EXT = new Set([".md", ".json", ".jsonl", ".txt", ".yml", ".yaml"])
@@ -36,20 +36,19 @@ function levelOf(rel: string): "error" | "warn" {
   return "warn"
 }
 
-// 递归收集文本文件：跳过 node_modules / dist / .git
-function collectFiles(root: string, rel: string, out: string[]): void {
-  const abs = join(root, rel)
+// 递归收集文本文件（绝对路径）：跳过 node_modules / dist / .git
+function collectFiles(abs: string, out: string[]): void {
   if (!existsSync(abs)) return
   const info = statSync(abs)
   if (info.isFile()) {
-    if (TEXT_EXT.has(extOf(rel))) out.push(rel)
+    if (TEXT_EXT.has(extOf(abs))) out.push(abs)
     return
   }
   if (!info.isDirectory()) return
   for (const entry of readdirSync(abs, { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") continue
-    const child = `${rel}/${entry.name}`
-    if (entry.isDirectory()) collectFiles(root, child, out)
+    const child = join(abs, entry.name)
+    if (entry.isDirectory()) collectFiles(child, out)
     else if (TEXT_EXT.has(extOf(entry.name))) out.push(child)
   }
 }
@@ -59,18 +58,32 @@ function extOf(file: string): string {
   return index < 0 ? "" : file.slice(index).toLowerCase()
 }
 
+// 展示路径：仓库内用相对路径，项目外用绝对路径（统一 / 分隔）
+function displayPath(root: string, abs: string): string {
+  const rel = relative(root, abs)
+  if (rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)) return rel.split(sep).join("/")
+  return abs.split(sep).join("/")
+}
+
+// 任务区根：相对值按仓库根解析，绝对值原样使用
+function resolveTasksRoot(root: string, tasksDir?: string): string {
+  const dir = tasksDir ?? ".tasks"
+  return isAbsolute(dir) ? dir : resolve(root, dir)
+}
+
 // 扫描指定根（缺省为仓库根）：档位 off 时跳过全部检查
-export function scanPrivacy(root = process.cwd(), options: { roots?: string[] } = {}): PrivacyScanReport {
+export function scanPrivacy(root = process.cwd(), options: { roots?: string[]; tasksDir?: string } = {}): PrivacyScanReport {
   const level = resolveLocalPathLevel()
   if (level === "off") return { level, skipped: true, scannedFiles: 0, hits: [], errors: 0, warnings: 0 }
   const files: string[] = []
-  const roots = options.roots ?? [...SCAN_DIRS, ...SCAN_FILES]
-  for (const rel of roots) collectFiles(root, rel.split(sep).join("/"), files)
+  const roots = options.roots ?? [resolveTasksRoot(root, options.tasksDir), ...SCAN_DIRS, ...SCAN_FILES]
+  for (const rel of roots) collectFiles(isAbsolute(rel) ? rel : join(root, rel.split(sep).join("/")), files)
   const hits: PrivacyHit[] = []
-  for (const rel of files) {
+  for (const abs of files) {
+    const rel = displayPath(root, abs)
     let text = ""
     try {
-      text = readFileSync(join(root, rel), "utf8")
+      text = readFileSync(abs, "utf8")
     } catch {
       continue
     }
@@ -97,14 +110,15 @@ export interface PrivacyFixResult {
 }
 
 // 自动归一：只改任务区（含归档与规范载体），文档与技能只报告不擅改；dryRun 只统计不改写
-export function fixPrivacyPaths(root = process.cwd(), options: { dryRun?: boolean } = {}): PrivacyFixResult {
+// 任务区根按配置解析（可外置或改名），不再写死 .tasks
+export function fixPrivacyPaths(root = process.cwd(), options: { dryRun?: boolean; tasksDir?: string } = {}): PrivacyFixResult {
   const files: string[] = []
-  const targets = [".tasks/active", ".tasks/archive", ".tasks/conventions"]
+  const tasksRoot = resolveTasksRoot(root, options.tasksDir)
+  const targets = ["active", "archive", "conventions"].map((name) => join(tasksRoot, name))
   const collected: string[] = []
-  for (const rel of targets) collectFiles(root, rel, collected)
+  for (const abs of targets) collectFiles(abs, collected)
   let normalized = 0
-  for (const rel of collected) {
-    const abs = join(root, rel)
+  for (const abs of collected) {
     let text = ""
     try {
       text = readFileSync(abs, "utf8")
@@ -114,7 +128,7 @@ export function fixPrivacyPaths(root = process.cwd(), options: { dryRun?: boolea
     const result = normalizeLocalPaths(text)
     if (result.count === 0) continue
     if (!options.dryRun) writeFileSync(abs, result.text, "utf8")
-    files.push(relative(root, abs).split(sep).join("/"))
+    files.push(displayPath(root, abs))
     normalized += result.count
   }
   return { files, normalized }

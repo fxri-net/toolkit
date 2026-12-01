@@ -39,6 +39,7 @@ toolkit config status --cwd <path>       # 指定向上查找的起始目录（�
 - **非仓库目录**：项目层 / 本地层写入前校验项目标志（`.git`、项目配置或项目产物），缺失时 stderr 提示将写入的路径，仍按指定目录写入、不阻断脚本；
   **用户主目录除外**：`~` 不作为项目根，项目层 / 本地层写入直接报错并提示改用 `--layer global`
 - **落盘**：原子写入、写后重置配置缓存（不再生成同级 `.bak`）；`toolkit task init` 会把项目层 / 本地层配置里的旧段名重写为新段名，
+  旧段名在加载期按新段名读取、不再逐命令告警，迁移提示集中到 `toolkit config status` 与 `toolkit upgrade`，
   全局层与新旧段并存的情况用 `toolkit upgrade`（内容不同时加 `--prune-legacy`）；历史 `.bak` 由 `.toolkitrc.*.bak` 忽略规则覆盖，不会被误提交
 
 | 选项 | 说明 |

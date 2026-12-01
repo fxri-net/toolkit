@@ -126,6 +126,23 @@ toolkit task check --project ../api  # 指定基准仓库，绕开工作区判�
 任务区默认位于 `.tasks/`，可用 `task.dir` 指向项目外（如独立文档仓库）；**相对路径的解析基准是项目根**，子目录执行与仓库根执行结果一致。
 团队配置写项目内 `.toolkitrc.json`；个人覆盖写 `.toolkitrc.local.json`，只影响自己。字段与三档优先级见[配置参考 · 校验与任务区](./config/check-tasks)。
 
+### 多项目共用一个任务根
+
+多个项目需要把任务统一放在同一个工作区根时，用共享根下的独立子目录承载，互不串数据：
+
+```text
+<工作区>/.tasks/
+├── web/{active,archive,conventions}
+└── api/{active,archive,conventions}
+```
+
+前端 `.toolkitrc.json` 写 `"task": { "dir": "../.tasks/web" }`，后端写 `../.tasks/api`；随后在各仓执行一次
+`toolkit task init --dir ../.tasks/web`。`init` 会把该目录写入项目层配置，后续命令不必再传 `--dir`；`--no-save` 只初始化、不写配置。
+
+⚠️ 不要让多个项目写同一个 `active/archive/conventions` 目录：任务列表、归档与规范会混在一起，归档还会带走其它项目的任务。
+`--workspace` 批量命令逐仓读取各自的 `task.dir`；`task init --dir` 与 `config set task.dir` 会在写入时提示一次共享根建议，业务命令与常规校验不重复提示。
+
+
 ## 落点分裂与旧产物
 
 升级后如果之前在错误的目录留下过产物，项目里会出现两套 `.tasks/` / `.toolkit/`：

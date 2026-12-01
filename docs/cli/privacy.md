@@ -17,10 +17,12 @@ toolkit privacy scan --format json    # 机器可读结果
 
 | 范围 | 档位开启后的级别 | `--fix` |
 | --- | --- | --- |
-| `.tasks/active/` | 提示 | 归一 |
-| `.tasks/archive/`、`.tasks/conventions/` | 阻断 | 归一（只改路径，属事实更正类最小改写） |
+| 任务区 `active/` | 提示 | 归一 |
+| 任务区 `archive/`、`conventions/` | 阻断 | 归一（只改路径，属事实更正类最小改写） |
 | `.changeset/` | 阻断（内容会进 CHANGELOG 并随包分发） | 只报告 |
 | `docs/`、`skills/`、`templates/rules/`、`README.md`、`SPEC.md`、`AGENTS.md` | 提示 | 只报告 |
+
+任务区位置按 `task.dir` 解析（可外置或改名），不再固定 `.tasks`；任务区在仓库外时展示绝对路径。
 
 - 命中形态：盘符路径（`D:\…`、`D:/…`）与 POSIX 用户主目录路径（`/Users/…`、`/home/…`）；`<本机>`、`~/`、`%USERPROFILE%` 等占位符不算命中
 - 通配写法（含 `*` / `?`）与裸目录（如 `/Users/`）不命中，避免把规则示例判成泄露

@@ -6,6 +6,8 @@ import { configStatus, foldHome, type ConfigStatusReport } from "../config-statu
 import type { LocalConfigIgnoreState } from "../git-ignore"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { readConfigKey, readConfigKeys, assertConfigLayerWritable, configFileForLayer, configLayerInRepo, unsetConfigKey, writeConfigKey } from "../config-edit"
+import { resolveTasksPath } from "../tasks/paths"
+import { externalTasksDirNotice } from "../tasks/external-dir"
 import {
   CONFIG_KEYS,
   CONFIG_LAYER_CHOICES,
@@ -343,6 +345,11 @@ export function registerConfigCommands(program: Command): void {
         // 影响技能形态的配置键：低层写入口只提示漂移，不自动联动产物
         if (key.startsWith("skillDelivery.") || key.startsWith("activation.")) {
           console.error("⚠️ 该配置影响技能分发形态，产物未自动收敛；可运行 toolkit skill reconcile")
+        }
+        // 写入时刻提示一次：外置任务区若被多个项目共用，建议各项目指向独立子目录
+        if (key === "task.dir") {
+          const notice = externalTasksDirNotice(resolveTasksPath(undefined, cwd), cwd)
+          if (notice) console.error(`⚠️ ${notice}`)
         }
         if (options.format === "json") {
           printJson(

@@ -2,7 +2,8 @@
 // 根 AGENTS.md 只放路由与纪律，各 agent 薄指针只指向该区块，不复制项目规范正文
 import { existsSync, mkdirSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
-import { inspectConfigLayers, loadToolkitConfig } from "../config"
+import { inspectConfigLayers } from "../config"
+import { resolveTasksPath } from "../tasks/paths"
 import { contractVersionState, type ContractVersion } from "../contract-version"
 import { ENV_AGENT } from "../env"
 import { readTextFile } from "../read-text"
@@ -68,12 +69,9 @@ function displayPath(root: string, file: string): string {
   return file.split(sep).join("/")
 }
 
-// 按项目根读取配置：task.dir 相对路径以该项目根为基准，绝对路径原样使用
+// 按项目根读取配置：复用任务目录解析的单一入口，避免批量命令与单仓命令各读一套配置
 export function tasksDirOf(root: string): string {
-  const section = loadToolkitConfig(root)?.task
-  const configured = section && typeof section === "object" ? (section as Record<string, unknown>).dir : undefined
-  const dir = typeof configured === "string" ? configured : ".tasks"
-  return isAbsolute(dir) ? dir : join(root, dir)
+  return resolveTasksPath(undefined, root)
 }
 
 // 发现项目并计算每个项目的规范入口：conventions 索引优先，其次项目根 AGENTS.md

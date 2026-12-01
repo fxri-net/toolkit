@@ -13,6 +13,7 @@ title: 工作区（workspace）
 - 准备改某个项目：先取到它的项目根，再以该目录作为会话根重新打开
 - 排查「规范为什么没生效」：确认项目内是否真有 `AGENTS.md` / `.trae/rules` 与 conventions 索引
 - 让容器会话知道「在哪个项目就按哪个项目规范」：用 `workspace init` 生成根路由壳
+- `task init --workspace` / `task check --workspace` 逐仓读取各自的 `task.dir`；共享任务根下按项目分别初始化与汇总
 
 ## 常用命令
 

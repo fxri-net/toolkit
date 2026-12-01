@@ -1,7 +1,7 @@
 // init 命令实现：生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段
 // 重复执行幂等：业务文件已存在一律保持不覆盖；仅入口壳按标记版本分流（落后或无标记就地更新为当前版本）
 import { existsSync, mkdirSync, statSync } from "node:fs"
-import { isAbsolute, join, relative, resolve } from "node:path"
+import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { writeFileAtomic } from "../write-atomic"
 import { readTextFile } from "../read-text"
 import {
@@ -121,6 +121,13 @@ export interface InitOptions {
   hooks?: boolean
   dryRun?: boolean
   agentsPointer?: boolean
+}
+
+// 初始化用的 --dir 归一为可写入项目配置的值：相对项目根保存，跨盘时保留绝对路径，统一 / 分隔
+export function tasksDirConfigValue(projectRoot: string, raw: string): string {
+  const abs = resolve(projectRoot, raw)
+  const rel = relative(projectRoot, abs)
+  return (rel === "" ? "." : isAbsolute(rel) ? abs : rel).split(sep).join("/")
 }
 
 // 初始化项目任务区：任务区骨架 → 规范载体 → .gitignore 片段 → .prettierignore 托管 → 技能入口层 → prepare 刷新钩子

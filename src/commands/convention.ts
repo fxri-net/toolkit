@@ -4,6 +4,7 @@ import { upgradeConventions, type UpgradeReport } from "../conventions/upgrade"
 import { formatConventions, type FormatReport } from "../conventions/compact"
 import { conventionsStatus, resolveCarrierRoot, type ConventionsStatusReport } from "../conventions/status"
 import { resolveTasksPath } from "../tasks/paths"
+import { resolveProject } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
 import { foldHomeInText } from "../config-status"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -132,7 +133,11 @@ export function registerConventionsCommands(program: Command): void {
       try {
         if (!assertJsonFormat(options.format)) return
         if (!(await ensureProjectSelected())) return
-        const report = formatConventions(resolveTasksPath(options.dir), { dryRun: options.dryRun })
+        const tasksDir = resolveTasksPath(options.dir)
+        // 任务区外置时任务目录的上一级不是项目根；按当前项目根解析索引里的载体外路径，容器会话回落所属仓库
+        const info = resolveProject(process.cwd())
+        const repoRoot = info.source === "workspace" ? resolveCarrierRoot(tasksDir, process.cwd()) : info.root
+        const report = formatConventions(tasksDir, { dryRun: options.dryRun, repoRoot })
         if (options.format === "json") printJson(jsonEnvelope({ command: "convention format", data: report }))
         else printConventionsFormat(report, Boolean(options.dryRun))
       } catch (e) {
@@ -152,7 +157,10 @@ export function registerConventionsCommands(program: Command): void {
       try {
         if (!assertJsonFormat(options.format)) return
         const tasksDir = resolveTasksPath(options.dir)
-        const report = conventionsStatus(tasksDir, resolveCarrierRoot(tasksDir))
+        // 入口壳与本地配置按调用方所属项目根判定；容器会话回落任务目录所属仓库
+        const info = resolveProject(process.cwd())
+        const base = info.source === "workspace" ? resolveCarrierRoot(tasksDir, process.cwd()) : info.root
+        const report = conventionsStatus(tasksDir, base)
         if (options.format === "json") {
           printJson(jsonEnvelope({ command: "convention status", data: report, issues: report.items.map((item) => ({ level: item.level, scope: item.scope, message: item.message })) }))
         } else printConventionsStatus(report)

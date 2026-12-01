@@ -13,6 +13,7 @@ const stubs = vi.hoisted(() => ({
   detectUpgradeItems: vi.fn(),
   countAutoResidue: vi.fn(),
   legacyShapeHints: vi.fn(),
+  scanPrivacy: vi.fn(),
 }))
 
 vi.mock("../skills/status", () => ({ skillsStatus: stubs.skillsStatus }))
@@ -28,6 +29,8 @@ vi.mock("../docs/config", () => ({ resolveDocsCheckConfig: () => ({ nav: { dir: 
 vi.mock("../upgrade/detect", () => ({ detectUpgradeItems: stubs.detectUpgradeItems, countAutoResidue: stubs.countAutoResidue }))
 // 旧作用域 / 分发配置提示由 skills 域给出：健康现场固定为空，避免读到开发者本机全局配置
 vi.mock("../skills/matrix", () => ({ legacyShapeHints: stubs.legacyShapeHints }))
+// 隐私扫描属本机现场：测试里用可控桩，避免读到开发者真实目录
+vi.mock("../privacy/scan", () => ({ scanPrivacy: stubs.scanPrivacy }))
 vi.mock("../config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config")>()
   return { ...actual, resolveTasksDir: () => ".tasks" }
@@ -49,6 +52,7 @@ function healthyDomains(): void {
   stubs.checkDocsNav.mockReturnValue({ ok: true, problems: [], navCount: 1, sidebarCount: 1, localeCount: 1 })
   stubs.checkDocsDist.mockReturnValue({ ok: true, skipped: false, searchChecked: true, problems: [] })
   stubs.legacyShapeHints.mockReturnValue([])
+  stubs.scanPrivacy.mockReturnValue({ level: "warn", skipped: false, scannedFiles: 0, hits: [], errors: 0, warnings: 0 })
 }
 
 const dirs: string[] = []
@@ -159,6 +163,22 @@ describe("collectStatus 三现场", () => {
     expect(report.warnCount).toBe(0)
     // 只查项目与本地层，不因 status 去扫全局目录
     expect(stubs.detectUpgradeItems).toHaveBeenCalledWith(expect.any(String), ["project", "local"])
+  })
+
+  it("只有旧作用域提示时，汇总标注旧作用域而非升级项", () => {
+    stubs.legacyShapeHints.mockReturnValue(["旧 activation 段：运行 toolkit upgrade --check 查看"])
+    const report = collectStatus("1.2.3", makeDir(true))
+    const section = report.sections.find((item) => item.id === "upgrade")
+    expect(section?.summary).toContain("旧作用域")
+    expect(report.issues).toEqual([])
+  })
+
+  it("只有本机路径提示时，汇总标注本机路径而非旧作用域", () => {
+    stubs.scanPrivacy.mockReturnValue({ level: "warn", skipped: false, scannedFiles: 1, hits: [{}], errors: 0, warnings: 1 })
+    const report = collectStatus("1.2.3", makeDir(true))
+    const section = report.sections.find((item) => item.id === "upgrade")
+    expect(section?.summary).toContain("本机路径")
+    expect(section?.details.join("\n")).toContain("privacy scan")
   })
 
   it("未初始化现场：只提示 init，不逐域报错", () => {

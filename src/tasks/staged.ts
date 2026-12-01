@@ -16,6 +16,16 @@ export interface StagedActiveIssue {
   message: string
 }
 
+// 任务区在仓库外时，--staged 无法覆盖共享任务区：返回明确提示，避免静默当作通过
+export function stagedTasksDirOutsideRepo(options: { taskDir: string; cwd?: string }): string | null {
+  const cwd = canonicalPath(options.cwd ?? process.cwd())
+  const root = findGitRoot(cwd)
+  if (!root) return null
+  const tasksDir = resolve(cwd, options.taskDir)
+  if (isInside(tasksDir, root)) return null
+  return `任务区不在当前 git 仓库内（${tasksDir}）：--staged 只检查仓库内文件，本次跳过暂存校验；可用 toolkit task check 校验任务档`
+}
+
 // 暂存区内的 active 任务档：放行变量、流水线环境、非 git 或 git 不可用时返回空数组
 export function checkStagedActiveTasks(options: { taskDir: string; cwd?: string }): StagedActiveIssue[] {
   if (process.env[ALLOW_ACTIVE_TASKS_ENV] === "1") return []

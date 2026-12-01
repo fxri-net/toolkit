@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 工作记忆的生命周期管理：会话收尾时回溯整场协作、补齐未建档与未归档改动并归档，新会话开场按三层恢复现场，也可批量修正历史任务时间。只要用户说今天先到这、收个尾、先这样、明天继续、归档本次会话、恢复上下文、继续上次、上次做到哪，或要修正历史归档时间，就加载；用户没点名记忆管理也算。进入后按模式取用，不涉收尾或恢复则直接退出。唯一不覆盖：会话中途的常规建档（归任务生命周期技能）。
 license: MIT
 metadata:
-  version: "1.8.0"
+  version: "1.8.1"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.0（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.8.1（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -28,9 +28,9 @@ metadata:
 
 ## 能力边界
 
-- 新会话读不到其他会话的内部上下文；解法是把记忆**沉淀进仓库文件**（`.tasks/`）；个别 agent 可直读历史转录，属非通用高级路径，不依赖
+- 新会话读不到其他会话的内部上下文；解法是把记忆**沉淀进仓库文件**（任务区，按 `task.dir` 定位、默认 `.tasks/`）；个别 agent 可直读历史转录，属非通用高级路径，不依赖
 - 本技能**不直接执行 git 提交**：提交 / 推送 / 发版由用户规则决定（见 R2）；若提交，只带归档与代码，
-  `.tasks/active/` 默认不入库（用户明确要求才例外）
+  任务区 `active/` 默认不入库（用户明确要求才例外）
 
 ## 读取地图
 
@@ -70,9 +70,10 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
   按 `../fxri-plan-task/references/warning-actions.md`（兄弟技能路径不存在时读 `toolkit skill status` 的技能源目录）逐命令给「摘要 + 命令 + 影响」，
   用户确认或拒绝均可（表达不限）；确认后执行，拒绝则记录并继续；非 TTY / CI 只报告。恢复主体仍只读，确认前不写盘
 
-### R3 规范落点：`.tasks/conventions/` 载体
+### R3 规范落点：任务区 `conventions/` 载体
 
-- 唯一落点 `.tasks/conventions/`：`index.md` 唯一入口（形态标记 + 端清单 + 活跃索引），`history.md` 语义演进（仅追加），`retired.md` 退休台账，
+- 唯一落点 `<任务区>/conventions/`（任务区按 `task.dir` 定位、默认 `.tasks/`）：
+   `index.md` 唯一入口（形态标记 + 端清单 + 活跃索引），`history.md` 语义演进（仅追加），`retired.md` 退休台账，
    `common.md`、端分册与主题分册承载条文；结构与分册表单见 `conventions-spec.md`，读写细则见 `conventions-maintenance.md`
 - 两级沉淀同一载体：**任务级**（fxri-plan-task 归档时）只在单任务产出可升格规范时追加，无则静默；**会话级**（本技能）聚合全会话候选，与已有规范合并去重——跨任务重复模式在此补，用户明示规则兜底
 - **归属判定**：先问「哪些任务会遇到这条」→ 跨面归 `common`，否则写入主题 / 端分册。禁止跨端合并；`common` 只放跨面原则、不是「不确定归哪」的暂存区。
@@ -150,4 +151,4 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 - `toolkit task check`：落盘后校验
 - `toolkit convention status|upgrade|format`：载体体检 / v1、v2 升级 / 表格与索引单元格归一
 - `toolkit skill install` / `skill status`：分发技能与查看现场（技能随包同源分发，与 CLI 同一发布批次；技能版本独立编号）
-- 任务目录非默认 `.tasks` 时加 `--dir <path>`
+- 任务目录按 `task.dir` 定位（默认 `.tasks`）；需要显式指定时加 `--dir <path>`

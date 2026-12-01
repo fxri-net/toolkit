@@ -104,6 +104,16 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 未写计划行号规则").toContain("不跨计划累加")
   })
 
+  // 讨论期的设计表常被误当成计划表：两份真源都要把「不替代」与「建档前重出」写死
+  it("计划表不可由讨论表替代，授权后建档前重出", () => {
+    for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/task-spec.md"]) {
+      const text = readDoc(file)
+      expect(text, `${file} 未写讨论表不替代本表`).toContain("不替代本表")
+      expect(text, `${file} 未写建档前重出`).toContain("建档前必须重出")
+      expect(text, `${file} 未写按计划任务总数判定`).toContain("任务总数")
+    }
+  })
+
   it("概念包含归档感知重写能力", () => {
     const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
     expect(reference, "参考缺少归档感知重写").toContain("归档感知重写")

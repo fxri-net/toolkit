@@ -2,8 +2,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { execSync } from "node:child_process"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { rewriteConfigFile, rewritePackage } from "../upgrade/apply"
+import { isInertActivation } from "../upgrade/config-plan"
 import { buildUpgradePlan, checkVersionGate, runUpgrade, verifyUpgrade } from "../upgrade"
 import { detectUpgradeItems } from "../upgrade/detect"
 import { latestBackup, pruneBackups, pruneLayersFor, restoreBackup, upgradeRoots } from "../upgrade/backup"
@@ -77,7 +78,91 @@ describe("升级迁移：配置改写", () => {
   })
 })
 
+describe("升级迁移：旧作用域形态", () => {
+  it("只有全空默认形态判为可安全删除，其余一律交人工", () => {
+    expect(isInertActivation({ mode: "all" })).toBe(true)
+    expect(isInertActivation({})).toBe(true)
+    const unsafe = [
+      null,
+      [],
+      "x",
+      { mode: "allowlist" },
+      { include: ["/a"] },
+      { exclude: ["/a"] },
+      { gitRemotes: ["github"] },
+      { markers: "bad" },
+      { markers: { include: ["m"] } },
+      { markers: { exclude: ["m"] } },
+      { skills: "bad" },
+      { skills: { "fxri-*": {} } },
+      { unknown: true },
+    ]
+    for (const value of unsafe) expect(isInertActivation(value)).toBe(false)
+  })
+
+  it("空名单的旧 activation 段自动删除", () => {
+    const root = makeProject({ ".toolkitrc.json": JSON.stringify({ activation: { mode: "all", include: [], exclude: [] } }) })
+    const plan = buildUpgradePlan(root, { layers: ["project"] })
+    const item = plan.items.find((entry) => entry.id === "config:project")
+    expect(item?.status).toBe("planned")
+    expect(item?.action).toContain("空名单")
+    const result = runUpgrade(root, plan.items, { layers: ["project"] })
+    expect(result.failed).toEqual([])
+    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>
+    expect(parsed.activation).toBeUndefined()
+  })
+
+  it("含名单的旧 activation 交人工，不自动改写", () => {
+    const root = makeProject({ ".toolkitrc.json": JSON.stringify({ activation: { mode: "allowlist", include: ["/a"] } }) })
+    const plan = buildUpgradePlan(root, { layers: ["project"] })
+    const item = plan.items.find((entry) => entry.id === "config:project")
+    expect(item?.status).toBe("manual")
+    expect(item?.manualHint).toContain("优先级")
+    runUpgrade(root, plan.items, { layers: ["project"] })
+    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>
+    expect(parsed.activation).toEqual({ mode: "allowlist", include: ["/a"] })
+  })
+
+  it("skillDelivery.rules 交人工，不自动迁移", () => {
+    const root = makeProject({
+      ".toolkitrc.json": JSON.stringify({ skillDelivery: { rules: [{ match: ["fxri-*"], delivery: "gated" }] } }),
+    })
+    const plan = buildUpgradePlan(root, { layers: ["project"] })
+    const item = plan.items.find((entry) => entry.id === "config:project")
+    expect(item?.status).toBe("manual")
+    expect(item?.manualHint).toContain("优先于策略")
+    runUpgrade(root, plan.items, { layers: ["project"] })
+    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as { skillDelivery?: { rules?: unknown[] } }
+    expect(parsed.skillDelivery?.rules).toHaveLength(1)
+  })
+
+  it("空 activation 自动删除时，rules 仍保留并转人工提示", () => {
+    const root = makeProject({
+      ".toolkitrc.json": JSON.stringify({
+        activation: { mode: "all" },
+        skillDelivery: { rules: [{ match: ["fxri-*"], delivery: "gated" }] },
+      }),
+    })
+    const plan = buildUpgradePlan(root, { layers: ["project"] })
+    const item = plan.items.find((entry) => entry.id === "config:project")
+    expect(item?.status).toBe("planned")
+    expect(item?.manualHint).toContain("优先于策略")
+    runUpgrade(root, plan.items, { layers: ["project"] })
+    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as {
+      activation?: unknown
+      skillDelivery?: { rules?: unknown[] }
+    }
+    expect(parsed.activation).toBeUndefined()
+    expect(parsed.skillDelivery?.rules).toHaveLength(1)
+  })
+})
+
 describe("升级迁移：行级差异", () => {
+  // 默认三层会读到本机全局配置；测试里把 home 指向空工程，避免依赖开发者现场
+  beforeEach(() => {
+    setHomeDirForTest(makeProject({}))
+  })
+
   it("配置与 package 的改写产出 unified diff", () => {
     const root = makeProject({ ".toolkitrc.json": legacyConfig, "package.json": legacyPackage })
     const plan = buildUpgradePlan(root)

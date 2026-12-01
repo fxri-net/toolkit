@@ -187,22 +187,31 @@ function upgradeDomain(cwd: string): DomainResult | null {
   // 旧作用域字段与旧分发规则：只提示，不自动改写
   const shapeHints = legacyShapeHints(cwd)
   // 本机路径：档位开启且有命中时并入迁移区块，off 时整段省略
-  const privacy = scanPrivacy(cwd)
-  if (!privacy.skipped && privacy.hits.length > 0) {
-    shapeHints.push(`本机路径 ${privacy.errors} 处阻断 / ${privacy.warnings} 处提示：可运行 toolkit privacy scan 查看，任务区加 --fix 归一`)
-  }
-  if (items.length === 0 && shapeHints.length === 0) return null
+  const privacy = scanPrivacy(cwd, { tasksDir: resolveTasksPath(undefined, cwd) })
+  const privacyHint =
+    !privacy.skipped && privacy.hits.length > 0
+      ? `本机路径 ${privacy.errors} 处阻断 / ${privacy.warnings} 处提示：可运行 toolkit privacy scan 查看，任务区加 --fix 归一`
+      : null
+  if (items.length === 0 && shapeHints.length === 0 && !privacyHint) return null
   const auto = countAutoResidue(items)
   const counts = new Map<UpgradeSurface, number>()
   for (const item of items) counts.set(item.surface, (counts.get(item.surface) ?? 0) + 1)
   const distribution = [...counts].map(([surface, count]) => `${SURFACE_LABELS[surface]} ${count}`).join("、")
+  // 汇总按实际来源标注：升级项、旧作用域、本机路径三者不混用同一句
+  const summary =
+    items.length > 0
+      ? `发现 ${items.length} 项旧形态待升级`
+      : shapeHints.length > 0
+        ? "存在旧作用域 / 分发配置（只提示，不影响使用）"
+        : "存在本机路径提示（只提示，不影响使用）"
   return {
-    summary: items.length > 0 ? `发现 ${items.length} 项旧形态待升级` : "存在旧作用域 / 分发配置（只提示，不影响使用）",
+    summary,
     details: [
       ...(items.length > 0
         ? [`可自动 ${auto} 项 / 需人工 ${items.length - auto} 项`, `分布：${distribution}`, "运行 toolkit upgrade --check 查看完整清单（只提示，不自动修复）"]
         : []),
       ...shapeHints,
+      ...(privacyHint ? [privacyHint] : []),
     ],
     issues: [],
   }

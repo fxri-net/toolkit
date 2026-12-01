@@ -11,7 +11,7 @@ import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { findChildRepos } from "../scope/project-root"
 import { canonicalPath, normalizePathForCompare } from "../git-ignore"
 import { SKILL_SECTION_LAYERS } from "../skills/config"
-import { planConfigContent, layerLabel } from "./config-plan"
+import { planConfigContent, layerLabel, isInertActivation } from "./config-plan"
 import { detectDataItems } from "./data"
 import { readProjectState, readSkillsState, skillsStateFile, projectStateFile } from "../skills/state"
 import { LEGACY_PREPARE_SCRIPTS } from "../tasks/init"
@@ -91,6 +91,14 @@ function detectConfigLayer(layer: UpgradeLayer, cwd: string, pruneLegacy: boolea
   }
   if (misplaced.length > 0) actions.push(`删除误放段：${misplaced.join("、")}（${layerLabel(layer)}不读取）`)
   if (gateSection) actions.push("把旧键 skillInstall.gate 映射为 skillDelivery")
+  if ("activation" in data) {
+    actions.push(isInertActivation(data.activation) ? "删除空名单的旧 activation 段" : "旧 activation 段需人工确认后迁移为策略")
+  }
+  const deliverySection = data.skillDelivery
+  const deliveryRules = deliverySection && typeof deliverySection === "object" && !Array.isArray(deliverySection)
+    ? (deliverySection as Record<string, unknown>).rules
+    : undefined
+  if (Array.isArray(deliveryRules) && deliveryRules.length > 0) actions.push("skillDelivery.rules 需人工确认后迁移为策略")
   if (actions.length === 0) return []
   const planned = planConfigContent(file, { pruneLegacy, layer })
   return [
@@ -101,7 +109,7 @@ function detectConfigLayer(layer: UpgradeLayer, cwd: string, pruneLegacy: boolea
       action: actions.join("；"),
       risk: "low",
       files: [file],
-      reason: "配置文件仍使用 v1 段名、误放层段或旧闸门键",
+      reason: "配置文件仍使用 v1 段名、误放层段、旧闸门键或旧作用域形态",
       // 有可自动改写的内容即 planned；应用后仍未解决的部分会在结果里转人工项
       status: planned.changed ? "planned" : "manual",
       manualHint: planned.manual.length > 0 ? `${file}：${planned.manual.join("；")}` : undefined,
@@ -359,7 +367,8 @@ function detectLegacyLandings(cwd: string): UpgradeItem[] {
 function detectNestedRepos(cwd: string): UpgradeItem[] {
   const root = findProjectRoot(cwd)
   if (existsSync(join(root, ".gitmodules"))) return []
-  if (!existsSync(join(root, ".tasks")) && !existsSync(join(root, ".toolkit"))) return []
+  // 任务区可外置或改名：按配置解析后再判是否存在工具产物，避免改名后整段漏检
+  if (!existsSync(tasksDirFor(root)) && !existsSync(join(root, ".toolkit"))) return []
   const nested = findChildRepos(root)
   if (nested.length === 0) return []
   return [

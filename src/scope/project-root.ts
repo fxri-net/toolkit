@@ -136,8 +136,14 @@ export function findProjects(
 }
 
 // 是否已有工具产物：工作区推断的「已初始化」信号
+// 任务区可外置或改名，项目配置文件与运行态目录同样视为已初始化，避免共享任务根下误显示「未初始化」
 function isInitialized(dir: string): boolean {
-  return existsSync(join(dir, ".tasks")) || existsSync(join(dir, ".toolkit", "state.json"))
+  return (
+    existsSync(join(dir, ".tasks")) ||
+    existsSync(join(dir, CONFIG_PROJECT_FILE)) ||
+    existsSync(join(dir, CONFIG_LOCAL_FILE)) ||
+    existsSync(join(dir, ".toolkit", "state.json"))
+  )
 }
 
 // 一级子目录中的仓库：嵌套仓库体检用
@@ -151,7 +157,7 @@ export function findChildRepos(dir: string): WorkspaceRepo[] {
       if (!existsSync(join(child, ".git"))) continue
       repos.push({
         dir: child,
-        initialized: existsSync(join(child, ".tasks")) || existsSync(join(child, ".toolkit", "state.json")),
+        initialized: isInitialized(child),
       })
     }
   } catch {

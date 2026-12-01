@@ -211,53 +211,35 @@ describe("旧段名迁移", () => {
 })
 
 describe("旧段名迁移提示", () => {
-  it("全局层提示手动改名，不给 init 指引", () => {
+  it("全局层记录命中信息，加载期不打印告警", () => {
     writeFileSync(join(home, ".toolkitrc.json"), `${JSON.stringify({ skillsInstall: { mode: "package" } })}\n`, "utf8")
     resetToolkitConfigCache()
-    const warns: string[] = []
-    const spy = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
-      warns.push(args.map(String).join(" "))
-    })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     try {
-      inspectConfigLayers(project)
+      const layers = inspectConfigLayers(project)
+      expect(layers.legacy).toEqual([
+        { layer: "全局层", file: join(home, ".toolkitrc.json"), from: "skillsInstall", to: "skillInstall", duplicated: false },
+      ])
+      expect(warn).not.toHaveBeenCalled()
     } finally {
-      spy.mockRestore()
+      warn.mockRestore()
     }
-    const text = warns.join("\n")
-    expect(text).toContain("skillsInstall")
-    expect(text).toContain("toolkit upgrade --layers global")
-    expect(text).not.toContain("运行 toolkit task init")
   })
 
-  it("项目层提示运行 init 重写", () => {
+  it("项目层记录旧段名与来源文件", () => {
     writeFileSync(join(project, ".toolkitrc.json"), `${JSON.stringify({ tasks: { dir: "legacy" } })}\n`, "utf8")
     resetToolkitConfigCache()
-    const warns: string[] = []
-    const spy = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
-      warns.push(args.map(String).join(" "))
-    })
-    try {
-      inspectConfigLayers(project)
-    } finally {
-      spy.mockRestore()
-    }
-    expect(warns.join("\n")).toContain("运行 toolkit task init 可自动重写")
+    const layers = inspectConfigLayers(project)
+    expect(layers.legacy).toEqual([
+      { layer: "项目层", file: join(project, ".toolkitrc.json"), from: "tasks", to: "task", duplicated: false },
+    ])
   })
 
-  it("同一文件同一旧段名只提示一次", () => {
+  it("同一文件同一旧段名只记录一次", () => {
     writeFileSync(join(project, ".toolkitrc.json"), `${JSON.stringify({ tasks: { dir: "legacy" } })}\n`, "utf8")
     resetToolkitConfigCache()
-    const warns: string[] = []
-    const spy = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
-      warns.push(args.map(String).join(" "))
-    })
-    try {
-      inspectConfigLayers(project)
-      inspectConfigLayers(project)
-    } finally {
-      spy.mockRestore()
-    }
-    expect(warns.filter((text) => text.includes("已更名为"))).toHaveLength(1)
+    expect(inspectConfigLayers(project).legacy).toHaveLength(1)
+    expect(inspectConfigLayers(project).legacy).toHaveLength(1)
   })
 })
 

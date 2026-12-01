@@ -51,6 +51,7 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，
 ```
 
 只查项目层与本地层（全局层与当前工程无关）。升级项不进入 `issues`，`--check` 退出码不受影响。
+旧作用域与分发配置（`activation`、`skillDelivery.rules`）由技能现场区块提示，同样指向 `toolkit upgrade --check`，全局层命中也会显示。
 
 > 机器 id 由 `migrate` 改为 `upgrade`；按 `sections[].id` 过滤 JSON 的脚本需同步。
 

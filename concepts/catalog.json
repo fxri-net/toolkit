@@ -713,7 +713,7 @@
       "variants": [
         { "id": "state-machine", "name": "状态机", "summary": "待办 / 进行中 / 阻塞 / 搁置 / 已完成 / 已放弃。" },
         { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
-        { "id": "plan-table", "name": "计划表", "summary": "多任务先出顺序表，再逐任务建档。" }
+        { "id": "plan-table", "name": "计划表", "summary": "多任务先出顺序表再逐任务建档；讨论表不替代，授权后、建档前重出；出表按计划任务总数判定。" }
       ],
       "related": ["conventions-carrier", "plan-first-authorization"],
       "adoption": {

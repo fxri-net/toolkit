@@ -13,7 +13,9 @@ import {
   resolveLeafSource,
   type ConfigFallback,
   type ConfigLayerName,
+  type ConfigLegacySection,
 } from "./config"
+import { LEGACY_ENV_NAMES } from "./legacy-env"
 import { inspectLocalConfigIgnore, normalizePathForCompare, probeRepo, toPosix, type LocalConfigIgnore } from "./git-ignore"
 
 // 单层现场：file 为命中的配置文件绝对路径（未命中为 null）
@@ -133,7 +135,25 @@ function fallbackItems(fallbacks: ConfigFallback[]): ConfigStatusItem[] {
   }))
 }
 
-// 本地配置文件忽略状态提示：ignored 为 info（正结论），其余均需处理或说明，不计入 warnings 的只有两态「不适用」
+// 旧段名：加载期已按新段名读取，只在配置体检展示迁移指引，不逐命令告警
+function legacySectionItems(legacy: ConfigLegacySection[]): ConfigStatusItem[] {
+  return legacy.map((item) => ({
+    level: "info" as const,
+    scope: "配置",
+    message: `旧配置段「${item.from}」已按「${item.to}」读取（${item.file}）${item.duplicated ? "；同名新段已存在，旧段内容已忽略" : ""}；可运行 toolkit upgrade --prune-legacy 或 toolkit task init 重写`,
+  }))
+}
+
+// 旧环境变量：旧名不再读取，集中到配置体检提示，避免每条命令重复输出
+function legacyEnvItems(env: NodeJS.ProcessEnv = process.env): ConfigStatusItem[] {
+  return LEGACY_ENV_NAMES.filter(({ legacy, current }) => env[legacy] && !env[current]).map(({ legacy, current }) => ({
+    level: "info" as const,
+    scope: "配置",
+    message: `旧环境变量「${legacy}」已不再读取：请改用「${current}」`,
+  }))
+}
+
+
 // 该提示除 --format 非法外恒输出、不受任何配置开关影响，是不被本地层 check.warnings:false 静音的第二条自查通道
 function ignoreItem(ignore: LocalConfigIgnore, file: string): ConfigStatusItem {
   switch (ignore.state) {
@@ -236,7 +256,11 @@ export function configStatus(cwd: string = process.cwd()): ConfigStatusReport {
   }))
   const bypass = CONFIG_ENV_BYPASS.filter((item) => isEnvHit(item.env))
 
-  const items: ConfigStatusItem[] = [...fallbackItems(layers.fallbacks)]
+  const items: ConfigStatusItem[] = [
+    ...fallbackItems(layers.fallbacks),
+    ...legacySectionItems(layers.legacy),
+    ...legacyEnvItems(),
+  ]
   if (ignore !== null && localFile !== null) items.push(ignoreItem(ignore, localFile))
   items.push(...homeBoundaryItem(), ...unknownSectionItems(levels))
 

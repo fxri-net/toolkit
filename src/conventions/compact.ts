@@ -35,6 +35,8 @@ export interface FormatReport {
 
 export interface FormatOptions {
   dryRun?: boolean
+  // 索引里载体外路径的解析基准；外置任务区不能从任务目录反推，改由调用方传入所属项目根
+  repoRoot?: string
 }
 
 // 取行首缩进前缀（表格行可能带缩进，归一须保留）
@@ -116,8 +118,8 @@ export function formatConventions(tasksDir = ".tasks", options: FormatOptions = 
     let content = compacted.content
     let changedLines = compacted.changedLines
     if (file === indexFile) {
-      // 仓库根取任务目录的上一级：索引里的载体外路径（AGENTS.md、docs/…）按它解析
-      const repoRoot = dirname(resolve(tasksDir))
+      // 仓库根优先取调用方传入的项目根；未传时沿用任务目录上一级，兼容既有调用
+      const repoRoot = options.repoRoot ? resolve(options.repoRoot) : dirname(resolve(tasksDir))
       const cells = normalizeIndexCells(content, join(tasksDir, CONVENTIONS_DIR), repoRoot, `${CONVENTIONS_DIR}/${INDEX_FILE}`)
       content = cells.content
       changedLines = [...new Set([...changedLines, ...cells.changedLines])].sort((a, b) => a - b)

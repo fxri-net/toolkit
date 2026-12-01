@@ -37,9 +37,8 @@ export function readRulesSelection(validIds?: string[]): RulesSelection | null {
       throw new Error("结构不兼容")
     }
     const raw = [...new Set(parsed.modules.filter((item): item is string => typeof item === "string" && item !== ""))]
-    // 旧模块 id 自动迁移：practices → preferences，并回写缓存避免每次提示
+    // 旧模块 id 自动迁移：practices → preferences，并回写缓存；迁移成功即自愈，不再提示
     const migrated = raw.some((id) => normalizeRuleModuleId(id) !== id)
-    if (migrated) console.warn("⚠️ 规则组合缓存含旧模块 id（practices），已自动迁移为 preferences")
     const ids = raw.map((id) => normalizeRuleModuleId(id))
     const unknown = validIds ? ids.filter((id) => !validIds.includes(id)) : []
     if (unknown.length > 0) console.warn(`⚠️ 规则组合缓存含未知模块 id（${unknown.join("、")}），已忽略`)

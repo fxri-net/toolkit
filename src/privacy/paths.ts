@@ -25,18 +25,24 @@ function lastSegment(path: string): string {
   return parts.at(-1) ?? ""
 }
 
+// 占位示例判定：匹配紧邻 `<`（如 C:\Users\<name>）说明是文档示例，不当真实路径
+function isPlaceholderAt(text: string, end: number): boolean {
+  return text[end] === "<"
+}
+
 // 归一：盘符 → <本机>/…/末段，POSIX 用户主目录 → ~/…/末段；结果不含原始路径，重复执行不再命中
 export function normalizeLocalPaths(text: string): { text: string; count: number } {
   let count = 0
   const out = text
-    .replace(WINDOWS_PATH, (match) => {
-      // 通配 / glob 规则是写作示例，不归一
-      if (/[*?]/.test(match)) return match
+    .replace(WINDOWS_PATH, (match, offset: number, whole: string) => {
+      // 通配 / glob 规则与尖括号占位示例都不归一
+      if (/[*?]/.test(match) || isPlaceholderAt(whole, offset + match.length)) return match
       count += 1
       const tail = lastSegment(match)
       return tail ? `<本机>/…/${tail}` : "<本机>/…"
     })
-    .replace(POSIX_HOME_PATH, (match) => {
+    .replace(POSIX_HOME_PATH, (match, offset: number, whole: string) => {
+      if (isPlaceholderAt(whole, offset + match.length)) return match
       count += 1
       const tail = lastSegment(match)
       return tail ? `~/…/${tail}` : "~/…"
@@ -54,10 +60,13 @@ export interface LocalPathHit {
 export function findLocalPaths(text: string): LocalPathHit[] {
   const hits: LocalPathHit[] = []
   for (const match of text.matchAll(new RegExp(WINDOWS_PATH.source, "g"))) {
-    if (/[*?]/.test(match[0])) continue
+    const end = (match.index ?? 0) + match[0].length
+    if (/[*?]/.test(match[0]) || isPlaceholderAt(text, end)) continue
     hits.push({ value: match[0], kind: "windows" })
   }
   for (const match of text.matchAll(new RegExp(POSIX_HOME_PATH.source, "g"))) {
+    const end = (match.index ?? 0) + match[0].length
+    if (isPlaceholderAt(text, end)) continue
     hits.push({ value: match[0], kind: "posix-home" })
   }
   return hits

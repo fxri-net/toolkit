@@ -77,6 +77,7 @@
 - 未找到：全部使用默认值
 - 不设强制 schema/版本字段：未知字段忽略，配置项变更随主版本记录于 CHANGELOG，读取向后兼容
 - **`task.dir` 相对路径的解析基准为项目根**（git 工作树 / 项目标志目录），monorepo 子目录执行与仓库根一致
+- 多项目共用一个任务根时，各项目把 `task.dir` 指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个目录；`task init --dir` 默认把该目录写入项目层配置，`--no-save` 可关闭
 
 ## 本地配置文件为何默认被 git 忽略
 
@@ -125,9 +126,12 @@
 
 ⚠️ **段名统一为单数**：`skillsInstall → skillInstall`、`skillsDelivery → skillDelivery`、
 `projectSkills → projectSkill`、`tasks → task`。
-旧段名仍可读取，命中时 stderr 提示一次；`toolkit task init` 会把**项目层 / 本地层**配置文件里的旧段名重写为新段名（原子写入，不再生成同级 `.bak`），
+旧段名仍可读取，命中时按新段名生效、加载期不再逐命令告警；
+`toolkit config status` 会列出迁移提示；`toolkit upgrade --prune-legacy` 或 `toolkit task init`
+会把**项目层 / 本地层**配置文件里的旧段名重写为新段名（原子写入，不再生成同级 `.bak`），
 全局层用 `toolkit upgrade --layers global`；新旧段并存且内容不同、或段写错层时，先按 `toolkit upgrade --check` 的提示确认，
-再加 `--prune-legacy` 删除已失效的旧段 / 误放段。2.1.0 移除兼容。
+再加 `--prune-legacy` 删除已失效的旧段 / 误放段。旧 `activation` 段空名单时由 `toolkit upgrade` 直接删除；
+含名单、标记或存在 `skillDelivery.rules` 时只列人工项——两者优先级高于 `policies`，自动迁移会改变行为。2.1.0 移除兼容。
 写入入口统一为 `toolkit config set`（`list` 查看可写键，`get --explain` 展示来源层与覆盖链）；
 可写范围仅简单叶子键，字符串数组键如 `docs.nav.helpChildren`、`docs.nav.pageSizeExclude` 可用逗号分隔写入，
 `redact.rules`、`changelog.languages` 等对象 / 嵌套字段仍手改文件。

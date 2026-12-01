@@ -247,6 +247,20 @@ describe("formatConventions 索引表单元格归一", () => {
     expect(content).toContain("[ai.md](../../docs/rules/ai.md)")
   })
 
+  it("外置任务区按传入 repoRoot 解析索引里的载体外路径", () => {
+    const repo = makeDir("fxts-tk-fmt-cells-root-")
+    const tasks = makeDir("fxts-tk-fmt-cells-shared-")
+    writeFile(repo, "AGENTS.md", "# 规则\n")
+    const index = writeIndex(tasks, ["| C-1 | 细节只进 skills | 写规则时：可变流程只进 skills | common | `AGENTS.md` 质量门 5 |"])
+
+    const report = formatConventions(tasks, { repoRoot: repo })
+
+    const content = readFileSync(index, "utf8")
+    const link = relative(join(tasks, "conventions"), join(repo, "AGENTS.md")).replace(/\\/g, "/")
+    expect(content).toContain(`[AGENTS.md](${link}) 质量门 5`)
+    expect(report.warnings).toHaveLength(0)
+  })
+
   it("载体外文件目标不存在时保持行内代码并告警", () => {
     const root = makeDir("fxts-tk-fmt-cells-out-")
     const index = writeIndex(root, [

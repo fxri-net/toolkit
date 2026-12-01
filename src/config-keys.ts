@@ -49,7 +49,7 @@ const GLOBAL_OR_LOCAL: readonly ConfigKeyLayer[] = ["global", "local"]
 // 键表：段名与顶层对象一致（单数），字段路径与各域读取实现逐字对应
 const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
   // 任务区
-  { key: "task.dir", type: "string", summary: "任务区目录（相对路径基于运行目录解析）", defaultLayer: "project", writableLayers: ALL_LAYERS },
+  { key: "task.dir", type: "string", summary: "任务区目录（相对路径基于项目根解析）", defaultLayer: "project", writableLayers: ALL_LAYERS },
   // 脱敏
   { key: "redact.disable", type: "stringList", summary: "按名禁用内置脱敏规则（逗号分隔）", defaultLayer: "global", writableLayers: ALL_LAYERS },
   { key: "redact.enabled", type: "boolean", summary: "启用内置脱敏", defaultLayer: "global", writableLayers: ALL_LAYERS },

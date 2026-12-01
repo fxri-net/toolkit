@@ -12,6 +12,7 @@ import { childExitCode, EXIT } from "../exit-codes"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { resolveEnabled } from "../switch"
 import { listTaskFiles } from "../tasks/scan"
+import { resolveTasksPath } from "../tasks/paths"
 import { getCheckWarnings, printJson, resolveLanguages } from "./shared"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line, style } from "../term-style"
@@ -33,8 +34,8 @@ const runChangeset = (cmd: string[]) => {
   if (code !== EXIT.OK) process.exit(code)
 }
 
-// 检测 active 是否有未归档任务
-function hasActiveTasks(dir = ".tasks"): boolean {
+// 检测 active 是否有未归档任务：任务区可外置或改名，按配置解析
+function hasActiveTasks(dir = resolveTasksPath()): boolean {
   return listTaskFiles(join(dir, "active")).length > 0
 }
 
