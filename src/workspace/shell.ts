@@ -264,7 +264,7 @@ export function planWorkspaceInit(root: string, options: { agent?: string } = {}
   }
 }
 
-// 应用计划：只写有变化的文件；workspace init 与 task init --workspace 共用同一份落盘逻辑
+// 应用计划：只写有变化的文件；workspace init 与工作区根批量 task init 共用同一份落盘逻辑
 export function applyWorkspaceInitPlan(plan: WorkspaceInitPlan): void {
   if (plan.agentsAction !== "unchanged") writeFileAtomic(plan.agentsFile, plan.agentsContent)
   if (plan.pointerFile && plan.pointerContent && plan.pointerAction !== "none" && plan.pointerAction !== "unchanged") {

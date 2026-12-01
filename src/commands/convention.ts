@@ -153,9 +153,10 @@ export function registerConventionsCommands(program: Command): void {
     .description("规范载体只读体检：形态 / 索引 / 入口层三块（只报不改，体检不阻断、退出码恒 0；仅 --format 传非法值时按参数错误报错退出）")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）；入口壳与检测入口按该目录所属仓库扫描")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { dir?: string; format?: string }) => {
+    .action(async (options: { dir?: string; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
+        if (!(await ensureProjectSelected({ readOnly: true }))) return
         const tasksDir = resolveTasksPath(options.dir)
         // 入口壳与本地配置按调用方所属项目根判定；容器会话回落任务目录所属仓库
         const info = resolveProject(process.cwd())

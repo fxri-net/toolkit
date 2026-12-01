@@ -12,7 +12,7 @@ import { readDeclaredEndpoints, validateTaskFile } from "./validate-file"
 export { validateTaskFile }
 import { validateConventions, validateHistoryIdColumn, validateTableForm } from "./validate-conventions"
 import { strayTaskFiles, validateDependencies } from "./validate-deps"
-import { projectRegistryConflict } from "./init"
+import { projectRegistryIssues } from "./init"
 
 
 // 问题级别：error 硬性错误 / warn 软告警
@@ -54,6 +54,7 @@ function findInFlightOverlaps(tasksDir: string): Array<{ path: string; message: 
 // 计划哈希：正文 `> 计划：<hash>`；同日同负责人多任务须共享同一哈希，缺失或不一致报 error
 function findPlanHashIssues(files: string[]): CheckIssue[] {
   const groups = new Map<string, Array<{ file: string; hash: string | null }>>()
+  const issues: CheckIssue[] = []
   for (const file of files) {
     const content = readFileSync(file, "utf8")
     const fm = parseFrontmatter(content)
@@ -61,25 +62,24 @@ function findPlanHashIssues(files: string[]): CheckIssue[] {
     const owner = (fm.owner ?? "").trim()
     if (!created || !owner) continue
     const hash = /^\s*>\s*计划\s*[：:]\s*([0-9a-fA-F]{6,})\s*$/m.exec(content)?.[1] ?? null
+    if (!hash) {
+      // 每个任务都应先出计划表；存量缺失只告警，新建任务由 task add 阻断
+      issues.push({
+        level: "warn",
+        file: basename(file),
+        message: "任务缺少「> 计划：<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记（存量任务可忽略）",
+      })
+    }
     const key = `${created}\u0000${owner}`
     groups.set(key, [...(groups.get(key) ?? []), { file: basename(file), hash }])
   }
-  const issues: CheckIssue[] = []
   for (const members of groups.values()) {
-    if (members.length < 2) continue
-    const hashes = new Set(members.map((member) => member.hash))
-    if (hashes.size === 1 && !hashes.has(null)) continue
-    const missing = members.filter((member) => !member.hash).map((member) => member.file)
-    // 存量任务没有计划哈希时只告警：规则升级不能把历史任务判成硬错误
-    const allMissing = missing.length === members.length
+    const hashes = [...new Set(members.map((member) => member.hash).filter((hash): hash is string => Boolean(hash)))]
+    if (hashes.length <= 1) continue
     issues.push({
-      level: allMissing ? "warn" : "error",
+      level: "error",
       file: members[0]?.file ?? "",
-      message: allMissing
-        ? `同日同负责人存在 ${members.length} 个任务但未登记计划哈希：新任务请先运行 toolkit task plan 并用 --plan-hash 登记（存量任务可忽略）`
-        : missing.length > 0
-          ? `同日同负责人存在 ${members.length} 个任务但部分缺少「> 计划：<hash>」：${missing.join("、")}`
-          : `同日同负责人的任务计划哈希不一致：${[...hashes].join(" / ")}（同批任务应共享同一计划表）`,
+      message: `同日同负责人的任务计划哈希不一致：${hashes.join(" / ")}（每个任务用自己的计划表；同批任务可共享）`,
     })
   }
   return issues
@@ -167,10 +167,9 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
     issues.push({ level: "warn", file: item.path, message: item.message })
   }
 
-  // 同目录共用登记：两个以上项目把 task.dir 指向本任务区时提示，只诊断不阻断写命令
-  const registryConflict = projectRegistryConflict(tasksDir)
-  if (registryConflict) {
-    issues.push({ level: "warn", file: registryConflict.file, message: registryConflict.message })
+  // 同目录共用登记：登记文件损坏或多个项目把 task.dir 指向本任务区时提示，只诊断不阻断写命令
+  for (const item of projectRegistryIssues(tasksDir)) {
+    issues.push({ level: "warn", file: item.file, message: item.message })
   }
 
   // 同日同负责人多任务须共享计划哈希：防止跳过计划表直接批量建档

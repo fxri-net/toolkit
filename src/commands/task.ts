@@ -1,5 +1,5 @@
 // tasks 命令：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出的注册入口与打印
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import type { Command } from "commander"
 import { renderSummaryLines, renderTaskBoard } from "../tasks/list"
@@ -26,8 +26,6 @@ import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, updateTask } from "../tasks/edit"
 import { parsePlanRows, planHash, removePlanTemp, renderPlanTable, writePlanTemp } from "../tasks/plan"
-import { listTaskFiles } from "../tasks/scan"
-import { parseFrontmatter } from "../tasks/parse"
 import { inferScopeDefault } from "../tasks/scope-default"
 import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
 import { askConfirm, askInput, askSelect } from "../cli-ui"
@@ -71,8 +69,6 @@ interface TasksQueryOptions extends TasksCommonOptions {
   since?: string
   until?: string
   format?: string
-  // 只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总
-  workspace?: boolean
 }
 
 // 检测 .changeset 下是否有待发布变更集（排除 README/config）
@@ -140,15 +136,6 @@ function applyStatusFilter(filter: TaskFilter, v?: string): boolean {
 // 注册 tasks 命令：装配点只负责按序调用
 export function registerTasksCommands(program: Command): void {
   // tasks 域：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出
-
-  // 同日同负责人已有任务时返回这些任务文件：新任务须携带计划表哈希才能建档
-  function sameDayTaskFiles(dir: string, owner: string): string[] {
-    const stamp = todayCompact()
-    return listTaskFiles(join(dir, "active")).filter((file) => {
-      const fm = parseFrontmatter(readFileSync(file, "utf8"))
-      return (fm.owner ?? "").trim() === owner && (fm.created ?? "").trim() === stamp
-    })
-  }
 
   // --row 重复传参累加：需求ID|原始指令|任务|授权|状态
   const collectRow = (value: string, previous: string[]): string[] => [...previous, value]
@@ -246,12 +233,9 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
-  // 工作区聚合选项校验：--workspace 与 --dir 互斥（--project 已在入口与 --workspace 互斥）
-  function assertWorkspaceOptions(options: TasksQueryOptions): boolean {
-    if (!options.workspace || options.dir === undefined) return true
-    console.error("⚠️ --workspace 与 --dir 互斥：批量聚合按各仓自己的 task.dir 读取")
-    process.exitCode = 1
-    return false
+  // 当前会话是否位于多仓工作区根：命令据此自动选择批量 / 聚合，不再要求显式参数
+  function isWorkspaceContext(): boolean {
+    return resolveProject(process.cwd()).source === "workspace"
   }
 
   // 视图中文名：总览与统计的工作区标题共用
@@ -740,7 +724,7 @@ export function registerTasksCommands(program: Command): void {
       for (const item of workspaceSkipLines(found.skipped)) console.error(item)
     }
     if (!start || projects.length === 0) {
-      console.error("⚠️ --workspace 需要下方存在独立项目：当前目录既不是多仓工作区，也没有可批量处理的子项目")
+      console.error("⚠️ 当前目录不是多仓工作区：未发现可批量处理的独立项目")
       process.exitCode = 1
       return null
     }
@@ -840,14 +824,13 @@ export function registerTasksCommands(program: Command): void {
     .option("--no-save", "不把显式 --dir 写入项目层配置（默认写入，便于后续命令沿用）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @xfri/toolkit）")
     .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
-    .option("--workspace", "批量执行：递归穿过纯文件夹、遇仓库即止，各自初始化（工作区内可用）")
     .option("--dry-run", "只输出动作清单，不写盘")
-    .action(async (options: { dir?: string; save?: boolean; hooks?: boolean; agentsPointer?: boolean; workspace?: boolean; dryRun?: boolean }) => {
-      if (options.workspace) {
+    .action(async (options: { dir?: string; save?: boolean; hooks?: boolean; agentsPointer?: boolean; dryRun?: boolean }) => {
+      if (isWorkspaceContext() && options.dir === undefined) {
         runWorkspaceInit(options)
         return
       }
-      if (!(await ensureProjectSelected())) return
+      if (options.dir === undefined && !(await ensureProjectSelected())) return
       try {
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
         // 任务区相对路径以项目根为基准；落地位置（.gitignore / AGENTS.md / 入口壳）同样以项目根为准
@@ -880,14 +863,13 @@ export function registerTasksCommands(program: Command): void {
   addTasksFilterOptions(tasksCmd)
   tasksCmd
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .option("--workspace", "只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）")
     .action(async (options: TasksQueryOptions) => {
-      if (!assertWorkspaceOptions(options)) return
-      if (options.workspace) {
+      // 工作区根自动聚合；显式 --dir 视为单目标，跳过选仓
+      if (isWorkspaceContext() && options.dir === undefined) {
         runWorkspaceOverview(options, "task")
         return
       }
-      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      if (options.dir === undefined && !(await ensureProjectSelected({ readOnly: true }))) return
       await runTasksOverview(options, "task")
     })
 
@@ -897,14 +879,12 @@ export function registerTasksCommands(program: Command): void {
   addTasksFilterOptions(tasksListCmd)
   tasksListCmd
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .option("--workspace", "只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）")
     .action(async (options: TasksQueryOptions) => {
-      if (!assertWorkspaceOptions(options)) return
-      if (options.workspace) {
+      if (isWorkspaceContext() && options.dir === undefined) {
         runWorkspaceOverview(options, "task list")
         return
       }
-      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      if (options.dir === undefined && !(await ensureProjectSelected({ readOnly: true }))) return
       await runTasksOverview(options, "task list")
     })
 
@@ -966,9 +946,9 @@ export function registerTasksCommands(program: Command): void {
         process.exitCode = EXIT.INTERACTIVE
         return
       }
-      // 同日同负责人已建档：必须先出计划表并登记哈希，避免多任务跳过计划
-      if (!options.dryRun && !options.planHash && sameDayTaskFiles(dir, (owner ?? defaultOwner()).trim()).length > 0) {
-        console.error("⚠️ 同日同负责人已有任务：请先运行 toolkit task plan，再用 --plan-hash <hash> 登记计划表")
+      // 每个任务都必须先出计划表：非预演时一律要求计划哈希
+      if (!options.dryRun && !options.planHash) {
+        console.error("⚠️ 新建任务须先运行 toolkit task plan，并用 --plan-hash <hash> 登记计划表")
         process.exitCode = 1
         return
       }
@@ -1237,14 +1217,13 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))
     .option("--staged", "同时校验暂存区：active 任务档默认不入库（先归档再提交）")
-    .option("--workspace", "批量校验：递归穿过纯文件夹、遇仓库即止，各自体检并汇总")
-    .action(async (options: TasksCommonOptions & { staged?: boolean; workspace?: boolean }) => {
-      if (options.workspace) {
+    .action(async (options: TasksCommonOptions & { staged?: boolean }) => {
+      if (isWorkspaceContext() && options.dir === undefined) {
         runWorkspaceCheck()
         return
       }
-      // 只读命令同样按唯一信号推断；推断不出只报候选，不改退出码
-      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      // 只读命令同样按唯一信号推断；推断不出只报候选，不改退出码；显式 --dir 按单目标处理
+      if (options.dir === undefined && !(await ensureProjectSelected({ readOnly: true }))) return
       runTasksCheck(options)
     })
 
@@ -1258,14 +1237,12 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksFilterOptions(addTasksCommonOptions(tasksCmd.command("stats").description("任务统计：周期 / 滞留 / 吞吐")))
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .option("--workspace", "只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）")
     .action(async (options: TasksQueryOptions) => {
-      if (!assertWorkspaceOptions(options)) return
-      if (options.workspace) {
+      if (isWorkspaceContext() && options.dir === undefined) {
         runWorkspaceStats(options)
         return
       }
-      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      if (options.dir === undefined && !(await ensureProjectSelected({ readOnly: true }))) return
       runTasksStats(options)
     })
 

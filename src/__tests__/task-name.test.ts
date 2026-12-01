@@ -26,6 +26,7 @@ function putTask(dir: string, name: string, title: string, owner = "唐启云"):
     "---",
     "",
     `# ${title}`,
+    "> 计划：abcdef123456",
   ].join("\n")
   writeFileSync(join(dir, "active", "202609", name), content, "utf8")
 }

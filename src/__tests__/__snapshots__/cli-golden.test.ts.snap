@@ -42,14 +42,6 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 "
 `;
 
-exports[`各域行为与错误路径 > --project 与 --workspace 互斥 1`] = `
-"退出码：1
---- stdout ---
-
---- stderr ---
-⚠️ --project 与 --workspace 互斥：指定单一项目根时不能批量执行工作区"
-`;
-
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
@@ -122,7 +114,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
 
 命令组（17）：
   setup
-  task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、stats、update、verify
+  task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、plan、stats、update、verify
   status
   workspace：context、init、open
   capability
@@ -957,6 +949,7 @@ exports[`各域行为与错误路径 > docs theme 写入 1`] = `
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/markdown-tables.ts
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/width-init.ts
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/custom.css
+✔ 已补忽略：<SANDBOX>/workspace/.gitignore（docs/.vitepress/cache、docs/.vitepress/dist、docs/.vitepress/.temp）
 接线提醒：站点配置需注册 fxriMarkdownTables 与 widthInitHeadEntry，未接线时表格与宽度仍会首屏切换
 --- stderr ---
 "
@@ -1780,22 +1773,16 @@ exports[`各域行为与错误路径 > skills 项目面预演 1`] = `
 "
 `;
 
-exports[`各域行为与错误路径 > task init --workspace 非工作区 1`] = `
-"退出码：1
---- stdout ---
-
---- stderr ---
-⚠️ --workspace 需要下方存在独立项目：当前目录既不是多仓工作区，也没有可批量处理的子项目"
-`;
-
 exports[`各域行为与错误路径 > tasks check 1`] = `
 "退出码：1
 --- stdout ---
 任务校验：
 ✖ 错误 1 项
   20261111-唐启云-基线示例已完成任务.md: status 已完成但缺少有效开工凭据：运行 toolkit task update 20261111-唐启云-基线示例已完成任务 --start-proof "全部开始，按计划执行" 补齐；无执行动作写 --start-proof "无需执行（仅评估/记录）"
-⚠️ 警告 1 项
+⚠️ 警告 3 项
   20261111-唐启云-基线示例已完成任务.md: 文件名日期 20261111 与 created 20261109 不一致（重命名为 20261109-唐启云-基线示例已完成任务.md）
+  20261110-唐启云-基线示例进行中任务.md: 任务缺少「> 计划：<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记（存量任务可忽略）
+  20261111-唐启云-基线示例已完成任务.md: 任务缺少「> 计划：<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记（存量任务可忽略）
 --- stderr ---
 "
 `;
@@ -2790,7 +2777,6 @@ Options:
   --since <date>               起始日期（含当天）
   --until <date>               结束日期（含当天）
   --format <format>            输出格式（json，输出到 stdout）
-  --workspace                  只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）
   -h, --help                   显示帮助
 
 Commands:

@@ -110,17 +110,18 @@ toolkit workspace init          # 生成根路由壳
 
 其中 `前端`、`组件库`、`服务端` 是项目（含 `.git`），发现到它们即停止；其余目录都是容器，继续向下扫描。
 
-## 选中项目：`--project` 与 `--workspace`
+## 项目与工作区的自动判定
 
+- 默认按当前上下文判定：项目内作用于该项目；工作区根下 `task` / `task list` / `task stats` 自动逐项目聚合，`task init` / `task check` 自动逐项目批量。
 - `--project <路径>`：显式指定项目根，等价 `FX_TOOLKIT_PROJECT`，优先级高于一切推断；单仓、多仓工作区与嵌套仓库都可用。选中后 `task.dir` 等项目配置按该项目根读取，不再沿用执行目录配置。
-- `--workspace`：在 `task init`、`task check` 与只读的 `task` / `task list` / `task stats` 上提供，递归发现起点下方全部独立项目逐个处理，单个失败不中断并汇总；与 `--dir`、`--project` 互斥。
+- 项目级命令（`release`、`privacy scan`、`convention status` 等）同样按此口径选仓；工作区根歧义时列候选并给 `--project`，不按容器目录执行。
 
 ```sh
-toolkit task init --workspace        # 多仓工作区一次初始化全部子仓库
-toolkit task check --workspace       # 逐仓校验并汇总，任一仓有 error 即退出 1
-toolkit task --workspace             # 只读聚合：逐仓看板 + 合并汇总
-toolkit task stats --workspace       # 只读聚合：逐仓统计 + 合计
-toolkit task check --project ../api  # 指定基准仓库，绕开工作区判定
+toolkit task init                    # 工作区根自动逐项目初始化
+toolkit task check                   # 工作区根自动逐仓校验并汇总，任一仓有 error 即退出 1
+toolkit task                         # 工作区根自动逐项目看板 + 合并汇总
+toolkit task stats                   # 工作区根自动逐项目统计 + 合计
+toolkit task check --project ../api  # 指定基准仓库，收窄到单仓
 ```
 
 ## 任务区与 `task.dir`
@@ -142,8 +143,9 @@ toolkit task check --project ../api  # 指定基准仓库，绕开工作区判�
 `toolkit task init --dir ../.tasks/web`。`init` 会把该目录写入项目层配置，后续命令不必再传 `--dir`；`--no-save` 只初始化、不写配置。
 
 ⚠️ 不要让多个项目写同一个 `active/archive/conventions` 目录：任务列表、归档与规范会混在一起，归档还会带走其它项目的任务。
-各项目 `task init` 会在任务区写入 `.toolkit-projects.json` 登记项目（只记项目名与稳定标识，不写本机绝对路径）；同一任务目录被多个项目登记时，`task check` 给出共用登记警告，只诊断、不阻断写命令。
-`--workspace` 批量命令逐仓读取各自的 `task.dir`，不接受 `--dir`；`task init --dir` 与 `config set task.dir`
+各项目 `task init` 会在任务区写入 `.toolkit-projects.json` 登记项目，只记项目名、远端标识或任务目录到项目根的相对路径，不写本机绝对路径。
+项目迁走后重跑 `task init` 会自动清理失效条目；同一任务目录被多个项目登记时，`task check` 给出共用登记警告，只诊断、不阻断写命令。
+工作区批量命令逐仓读取各自的 `task.dir`，显式 `--dir` 按单目标处理；`task init --dir` 与 `config set task.dir`
 会在写入时提示一次共享根建议，业务命令与常规校验不重复提示。共享根建议自身作为 git 仓库管理，子仓提交与 `--staged` 不覆盖任务区。
 
 

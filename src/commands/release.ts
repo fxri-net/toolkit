@@ -14,6 +14,7 @@ import { resolveEnabled } from "../switch"
 import { listTaskFiles } from "../tasks/scan"
 import { resolveTasksPath } from "../tasks/paths"
 import { getCheckWarnings, printJson, resolveLanguages } from "./shared"
+import { ensureProjectSelected } from "./workspace-project"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line, style } from "../term-style"
 import { ENV_CHECK_WARN } from "../env"
@@ -202,10 +203,12 @@ export function registerChangelogCommands(program: Command): void {
     .command("status")
     .description("待发布变更集概览（只读，不消费）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { format?: string }) => {
+    .action(async (options: { format?: string }) => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
       runChangelogStatus(options, "release status")
     })
-  changelogCmd.action(() => {
+  changelogCmd.action(async () => {
+    if (!(await ensureProjectSelected({ readOnly: true }))) return
     runChangelogStatus({}, "release")
   })
 
@@ -214,7 +217,8 @@ export function registerChangelogCommands(program: Command): void {
     .option("--no-sync-doc", "不自动同步文档站镜像")
     .option("--exclude <dirs>", "额外跳过的目录，逗号分隔（默认已跳过依赖、产物与 gitignore 目录）")
     .option("--include <dirs>", "强制处理的目录，逗号分隔（覆盖默认跳过名单）")
-    .action((options: ChangelogOptions & { history?: boolean; syncDoc?: boolean; exclude?: string; include?: string }) => {
+    .action(async (options: ChangelogOptions & { history?: boolean; syncDoc?: boolean; exclude?: string; include?: string }) => {
+      if (!(await ensureProjectSelected())) return
       runChangelogBump(options)
     })
 
@@ -222,7 +226,8 @@ export function registerChangelogCommands(program: Command): void {
     .option("--history", "追溯改写历史版本块（默认保留）")
     .option("--exclude <dirs>", "额外跳过的目录，逗号分隔（默认已跳过依赖、产物与 gitignore 目录）")
     .option("--include <dirs>", "强制处理的目录，逗号分隔（覆盖默认跳过名单）")
-    .action((options: ChangelogOptions & { history?: boolean; exclude?: string; include?: string }) => {
+    .action(async (options: ChangelogOptions & { history?: boolean; exclude?: string; include?: string }) => {
+      if (!(await ensureProjectSelected())) return
       runChangelogRewrite(options)
     })
 
@@ -234,7 +239,8 @@ export function registerChangelogCommands(program: Command): void {
     .option("--title <text>", "镜像页标题")
     .option("--outline <value>", "frontmatter outline")
     .option("--no-frontmatter", "不写 frontmatter")
-    .action((options: ChangelogOptions & { check?: boolean; dryRun?: boolean; from?: string; to?: string; title?: string; outline?: string; frontmatter?: boolean }) => {
+    .action(async (options: ChangelogOptions & { check?: boolean; dryRun?: boolean; from?: string; to?: string; title?: string; outline?: string; frontmatter?: boolean }) => {
+      if (!(await ensureProjectSelected({ readOnly: Boolean(options.check || options.dryRun) }))) return
       runChangelogMirror(options)
     })
 
@@ -245,12 +251,14 @@ export function registerChangelogCommands(program: Command): void {
     .allowUnknownOption(true)
     .allowExcessArguments(true)
     .argument("[args...]", "透传给 changesets 的参数")
-    .action((args: string[]) => {
+    .action(async (args: string[]) => {
+      if (!(await ensureProjectSelected())) return
       runChangeset(["publish", ...(args ?? [])])
     })
 
   addChangelogCommonOptions(changelogCmd.command("audit").description("审计待发布变更集，列出需要合并的候选（只提示不改写）"))
-    .action(() => {
+    .action(async () => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
       runChangelogAudit()
     })
 
@@ -261,25 +269,27 @@ export function registerChangelogCommands(program: Command): void {
     .command("list")
     .description("列出待发布变更集（只读简表）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { format?: string }) => {
+    .action(async (options: { format?: string }) => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
       runChangelogStatus(options, "release changeset list")
     })
 
-  const CHANGESET_PASSTHROUGH: Array<[string, string, boolean]> = [
-    ["add", "新增变更集（透传给 changesets）", false],
-    ["status", "查看待发布变更集状态（透传给 changesets）", false],
-    ["pre", "进入或退出预发布模式（透传给 changesets）", true],
-    ["tag", "为已发布版本打标签（透传给 changesets）", true],
-    ["init", "初始化 .changeset 配置（透传给 changesets）", true],
+  const CHANGESET_PASSTHROUGH: Array<[string, string, boolean, boolean]> = [
+    ["add", "新增变更集（透传给 changesets）", false, false],
+    ["status", "查看待发布变更集状态（透传给 changesets）", false, true],
+    ["pre", "进入或退出预发布模式（透传给 changesets）", true, false],
+    ["tag", "为已发布版本打标签（透传给 changesets）", true, false],
+    ["init", "初始化 .changeset 配置（透传给 changesets）", true, false],
   ]
-  for (const [name, description, hidden] of CHANGESET_PASSTHROUGH) {
+  for (const [name, description, hidden, readOnly] of CHANGESET_PASSTHROUGH) {
     changesetCmd
       .command(name, hidden ? { hidden: true } : undefined)
       .description(description)
       .allowUnknownOption(true)
       .allowExcessArguments(true)
       .argument("[args...]", "透传给 changesets 的参数")
-      .action((args: string[]) => {
+      .action(async (args: string[]) => {
+        if (!(await ensureProjectSelected({ readOnly }))) return
         runChangeset([name, ...(args ?? [])])
       })
   }

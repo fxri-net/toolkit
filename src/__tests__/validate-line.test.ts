@@ -25,23 +25,26 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("同日同负责人多任务须共享计划哈希", () => {
+  it("同日同负责人多任务计划哈希不一致时报错", () => {
     const dir = makeTasksDir("fxts-tk-plan-")
     writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景\n\n> 计划：abc123def456" })
     writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：abc123def456" })
     expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
-    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n无计划" })
-    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("缺少「> 计划"))).toBe(true)
+    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：def456abc123" })
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希不一致"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("存量多任务未登记计划哈希时只告警", () => {
+  it("单任务或存量任务缺计划哈希只告警", () => {
     const dir = makeTasksDir("fxts-tk-plan-")
     writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景" })
+    const single = validateTasks(dir).issues
+    expect(single.some((i) => i.level === "warn" && i.message.includes("缺少「> 计划"))).toBe(true)
+    expect(single.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
     writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景" })
-    const issues = validateTasks(dir).issues
-    expect(issues.some((i) => i.level === "warn" && i.message.includes("未登记计划哈希"))).toBe(true)
-    expect(issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
+    const both = validateTasks(dir).issues
+    expect(both.filter((i) => i.level === "warn" && i.message.includes("缺少「> 计划"))).toHaveLength(2)
+    expect(both.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 

@@ -102,11 +102,6 @@ export async function runCli(version: string): Promise<void> {
   }
   // 全局 --project：显式指定项目根，优先于一切推断（工作区多仓时用来选中仓库）
   if (dirOptions.project !== undefined) {
-    if (dirOptions.argv.includes("--workspace")) {
-      console.error("⚠️ --project 与 --workspace 互斥：指定单一项目根时不能批量执行工作区")
-      process.exitCode = 1
-      return
-    }
     const target = resolve(dirOptions.project)
     const problem = projectOverrideError(dirOptions.project)
     if (problem) {

@@ -23,7 +23,7 @@ function makeTask(body: string, opts: { status?: string; completed?: string; upd
   const name = opts.name ?? "20261120-唐启云-搁置样例.md"
   writeFileSync(
     join(dir, "active", "202611", name),
-    `---\nowner: 唐启云\nstatus: ${status}\ncreated: 20261120\nupdated: ${updated}\ncompleted: '${completed}'\ndepends_on: []\nscope: x\n---\n\n# 搁置样例\n\n${body}`,
+    `---\nowner: 唐启云\nstatus: ${status}\ncreated: 20261120\nupdated: ${updated}\ncompleted: '${completed}'\ndepends_on: []\nscope: x\n---\n\n# 搁置样例\n\n> 计划：abcdef123456\n\n${body}`,
     "utf8",
   )
   return dir

@@ -31,7 +31,7 @@ import {
 } from "../conventions/entry"
 import { checkIgnore, gitIgnoredSet, isIgnoredByRules, lastIgnoreRule, probeRepo } from "../git-ignore"
 import { resolveLocalConfigPath, resolveProjectConfigPath, rewriteLegacySections } from "../config"
-import { todayCompact, todayDash } from "../date"
+import { todayCompact } from "../date"
 import { hasGlobalSkillsInstalled, PKG_NAME } from "../skills"
 import { normalizeRemote, readGitRemote } from "../scope/paths"
 
@@ -62,66 +62,96 @@ export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[] }> =
 export const PROJECT_REGISTRY_FILE = ".toolkit-projects.json"
 const PROJECT_REGISTRY_VERSION = "1.0"
 
-// 登记条目：id 为稳定标识（优先 origin 远端归一值），不含本机绝对路径
+// 登记条目：id 为稳定标识（origin 远端归一值优先），path 为任务目录到项目根的相对路径；均不含本机绝对路径
 export interface ProjectRegistryEntry {
   id: string
   name: string
-  updated: string
+  path: string
 }
 
-// 读取登记：文件缺失或不可解析按空登记处理，诊断不因坏文件阻断任何命令
-export function readProjectRegistry(tasksDir: string): ProjectRegistryEntry[] {
+// 登记读取结果：invalid 表示文件存在但无法解析，由体检给出提示
+export interface ProjectRegistryRead {
+  entries: ProjectRegistryEntry[]
+  invalid: boolean
+}
+
+// 单条登记形态校验
+function isRegistryEntry(item: unknown): item is ProjectRegistryEntry {
+  if (typeof item !== "object" || item === null) return false
+  const entry = item as ProjectRegistryEntry
+  return typeof entry.id === "string" && typeof entry.name === "string" && typeof entry.path === "string"
+}
+
+// 读取登记：文件缺失按空登记处理；文件损坏返回 invalid，由调用方决定提示
+export function readProjectRegistry(tasksDir: string): ProjectRegistryRead {
   const file = join(tasksDir, PROJECT_REGISTRY_FILE)
-  if (!existsSync(file)) return []
+  if (!existsSync(file)) return { entries: [], invalid: false }
   try {
     const data = JSON.parse(readTextFile(file)) as { projects?: unknown }
-    if (!Array.isArray(data.projects)) return []
-    return data.projects.filter(
-      (item): item is ProjectRegistryEntry =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as ProjectRegistryEntry).id === "string" &&
-        typeof (item as ProjectRegistryEntry).name === "string",
-    )
+    if (!Array.isArray(data.projects)) return { entries: [], invalid: true }
+    return { entries: data.projects.filter(isRegistryEntry), invalid: false }
   } catch {
-    return []
+    return { entries: [], invalid: true }
   }
 }
 
-// 同目录冲突诊断：登记项目多于一个时提示，只诊断不阻断写命令
-export function projectRegistryConflict(tasksDir: string): { file: string; message: string } | null {
-  const projects = readProjectRegistry(tasksDir)
-  if (projects.length <= 1) return null
-  const names = projects.map((item) => item.name).join("、")
-  return {
-    file: PROJECT_REGISTRY_FILE,
-    message: `任务目录被 ${projects.length} 个项目共用登记（${names}）：多项目写同一 active/archive/conventions 会互相串数据，建议各指向共享根下的独立子目录`,
-  }
+// 有效条目：登记了相对路径且项目根仍存在；项目迁走或删除后视为失效，可自动清理
+function isLiveRegistryEntry(tasksDir: string, entry: ProjectRegistryEntry): boolean {
+  return existsSync(join(tasksDir, entry.path))
 }
 
-// 项目稳定标识：优先 origin 远端归一值（跨机器一致），取不到时退回项目目录名
-function projectRegistryEntry(projectRoot: string): { id: string; name: string } {
+// 体检问题：登记文件损坏，或同一任务目录被多个仍有效的项目登记
+export function projectRegistryIssues(tasksDir: string): Array<{ file: string; message: string }> {
+  const { entries, invalid } = readProjectRegistry(tasksDir)
+  const issues: Array<{ file: string; message: string }> = []
+  if (invalid) {
+    issues.push({
+      file: PROJECT_REGISTRY_FILE,
+      message: "任务区项目登记文件无法解析：重跑 task init 会重建；也可删除该文件后重跑 task init",
+    })
+  }
+  const live = entries.filter((entry) => isLiveRegistryEntry(tasksDir, entry))
+  if (live.length > 1) {
+    const names = live.map((entry) => `${entry.name}（${entry.path}）`).join("、")
+    issues.push({
+      file: PROJECT_REGISTRY_FILE,
+      message: `任务目录被 ${live.length} 个项目共用登记（${names}）：多项目写同一 active/archive/conventions 会互相串数据，建议各指向共享根下的独立子目录`,
+    })
+  }
+  return issues
+}
+
+// 项目登记条目：远端归一值优先，兜底任务目录到项目根的相对路径；两者都不含本机前缀
+function projectRegistryEntry(tasksDir: string, projectRoot: string): ProjectRegistryEntry {
   const name = basename(resolve(projectRoot))
+  const path = relative(resolve(tasksDir), resolve(projectRoot)).split(sep).join("/") || "."
   const remote = readGitRemote(projectRoot)
-  return { id: remote ? normalizeRemote(remote) || name : name, name }
+  return { id: remote ? normalizeRemote(remote) || path : path, name, path }
 }
 
-// 登记当前项目到任务区：同 id 更新、不同 id 追加；dry-run 只报告动作
+// 登记当前项目到任务区：同 id 更新、不同 id 追加；写入前清理失效条目，dry-run 只报告动作
 function registerProject(tasksDir: string, display: string, projectRoot: string, dryRun: boolean): InitProduct {
   const target = `${posix(display)}/${PROJECT_REGISTRY_FILE}`
-  const current = readProjectRegistry(tasksDir)
-  const { id, name } = projectRegistryEntry(projectRoot)
-  const entry: ProjectRegistryEntry = { id, name, updated: todayDash() }
-  const previous = current.find((item) => item.id === id)
-  const unchanged = previous !== undefined && previous.name === name && previous.updated === entry.updated
+  const { entries, invalid } = readProjectRegistry(tasksDir)
+  const entry = projectRegistryEntry(tasksDir, projectRoot)
+  const live = entries.filter((item) => isLiveRegistryEntry(tasksDir, item))
+  const previous = live.find((item) => item.id === entry.id)
+  // 内容一致且没有失效条目时保持不动，避免每日重跑产生无意义 diff
+  const unchanged = previous !== undefined && previous.name === entry.name && previous.path === entry.path && live.length === entries.length
   if (!dryRun && !unchanged) {
-    const projects = previous ? current.map((item) => (item.id === id ? entry : item)) : [...current, entry]
+    const projects = previous ? live.map((item) => (item.id === entry.id ? entry : item)) : [...live, entry]
     writeFileAtomic(join(tasksDir, PROJECT_REGISTRY_FILE), `${JSON.stringify({ schemaVersion: PROJECT_REGISTRY_VERSION, projects }, null, 2)}\n`)
   }
   if (previous === undefined) {
-    return { target, action: current.length === 0 ? "created" : "appended", detail: `已登记项目 ${name}` }
+    return {
+      target,
+      action: entries.length === 0 ? "created" : "appended",
+      detail: `已登记项目 ${entry.name}${invalid ? "（原登记文件无法解析，已重建）" : ""}`,
+    }
   }
-  return { target, action: unchanged ? "kept" : "updated", detail: unchanged ? `项目 ${name} 已登记，保持不变` : `已更新项目 ${name} 登记` }
+  return unchanged
+    ? { target, action: "kept", detail: `项目 ${entry.name} 已登记，保持不变` }
+    : { target, action: "updated", detail: `已更新项目 ${entry.name} 登记` }
 }
 
 // prepare 钩子脚本：只收敛项目面已存在的产物（不新增技能），幂等；挂在本地依赖 @fxri/toolkit 时才有意义

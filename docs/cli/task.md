@@ -28,8 +28,6 @@ toolkit task update 命令分组 --status 进行中 --yes # 改状态 / 字段�
 toolkit task update 命令分组 --start-proof "全部开始，按计划执行" --yes # 补记开工凭据；无执行动作写 无需执行（仅评估/记录）
 toolkit task --dir <path>         # 指定任务目录（CLI 参数 > 配置 task.dir > 默认 .tasks）
 toolkit task check --strict       # 任务目录不存在时报错退出（默认容错为空结果）
-toolkit task --workspace          # 只读聚合：逐仓读取各自 task.dir 后汇总（多仓工作区）
-toolkit task stats --workspace    # 统计同样支持工作区聚合
 ```
 
 ## 任务域选项
@@ -40,15 +38,14 @@ toolkit task stats --workspace    # 统计同样支持工作区聚合
 | `--redact` / `--no-redact` | 开启/关闭隐私脱敏（默认开启） |
 | `--warn` / `--no-warn` | 开启/关闭软告警（默认开启；作用于 `check` 的 warn 输出、归档时的变更集提醒） |
 | `--strict` | 任务目录不存在时报错退出（默认容错为空结果） |
-| `--workspace` | 只读聚合：递归发现下方独立项目，各自读取 `task.dir` 后汇总（仅 `task` / `list` / `stats`；与 `--dir`、`--project` 互斥） |
 
 ## 子命令
 
 | 子命令 | 一句话 |
 | --- | --- |
-| `list` | 待完成看板（等价于裸 `task`；隐式子命令，帮助中不展示；支持 `--workspace` 只读聚合） |
-| `init` | 初始化任务区：目录骨架、规范载体、技能入口壳、忽略片段与 prepare 钩子（幂等，已存在不覆盖；`--dry-run` 只输出动作清单；显式 `--dir` 默认写入项目层配置，`--no-save` 可关闭） |
-| `add` | 按模板新建任务档；TTY 无参进入交互（标题、负责人、范围三次输入，按 ESC 取消且不建档），非 TTY 须 `--title` 与 `--yes`；同日同负责人已有任务时须带 `--plan-hash` |
+| `list` | 待完成看板（等价于裸 `task`；隐式子命令，帮助中不展示；工作区根自动逐项目聚合） |
+| `init` | 初始化任务区：目录骨架、规范载体、技能入口壳、忽略片段与 prepare 钩子（幂等；显式 `--dir` 默认写入项目层配置，`--no-save` 可关闭） |
+| `add` | 按模板新建任务档；TTY 无参交互补齐，非 TTY 须 `--title` 与 `--yes`；非 `--dry-run` 时须带 `--plan-hash`（先运行 `task plan`） |
 | `plan` | 渲染固定列计划表：临时文件展示后立即删除，输出哈希供 `task add --plan-hash` 登记 |
 | `update <key>` | 改状态 / 负责人 / 范围 / 依赖；终态须提供 `--completed`，非终态自动清空；从 `搁置` 转出时自动删除 `## 搁置` 节（转 `已放弃` 保留）。`--start-proof <原句>` 写入或替换 `> 开工凭据：` 行；转 `已完成` 时缺有效开工凭据会报错 |
 | `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺有效开工凭据时拒绝归档 |
@@ -56,24 +53,23 @@ toolkit task stats --workspace    # 统计同样支持工作区聚合
 | `commit <key>` | 按任务「影响范围」登记的文件提交：临时索引，工作区其余改动不参与；同文件被多个在途任务登记时中止 |
 | `verify <key>` | 改动面验收：登记文件的 lint、映射测试、技能 / 文档校验、未登记业务改动提示与任务档体检；不含全量类型与回归 |
 | `normalize` | 检查并修复归档块；`--fix` 修复，`--check` 显式声明只读 |
-| `stats` | 周期统计（人用视图，不落盘；`--workspace` 逐项目统计并给合计） |
+| `stats` | 周期统计（人用视图，不落盘；工作区根逐项目统计并给合计） |
 | `export [path]` | 导出任务：省略路径或 `-` 输出到标准输出；写文件时按扩展名识别 csv / xlsx / json，可用 `--format` 覆盖 |
 | `import [file]` | 从文件或标准输入导入任务；`--target` 指定 active / archive，`--on-conflict` 控制同名文件处理 |
 
-不带子命令时输出待完成看板，末尾的汇总和 `stats` 使用同一套统计维度；任务正文的 `> 批次：第 N 批（共 M 批）` 行会被解析进「按批次」汇总。
+不带子命令时输出待完成看板，末尾汇总与 `stats` 同一维度；正文 `> 批次：第 N 批（共 M 批）` 行进入「按批次」汇总。
 
-`--workspace` 只读聚合逐项目分段展示（标题带项目名与任务目录），末尾给合并汇总；`--format json` 时 `data` 含 `summary` / `projects` / `items`，逐条记录带 `project` 字段。归档属写操作，不提供 `--workspace`。
+工作区根下 `task` / `list` / `stats` 自动逐项目聚合，JSON 逐条带 `project`；`--project` 收窄，`--dir` 按单目标。
 
 `task add` 交互的影响范围默认取自项目内最近一条任务（含归档），读不到时回落 `cli`；负责人默认取 git 用户名。
 
-机器可读只在 `list` / `stats`（`--format json`）与 `export`（`--format json` 或标准输出）提供；
-`check` / `archive` / `normalize` 为文本报告，不支持 `--format json`。
+机器可读：`list` / `stats`（`--format json`）与 `export`（json 或标准输出）；其余仅文本报告。
 
 ### plan
 
-- 按 `--row "需求ID|原始指令|任务|授权|状态"` 渲染固定列计划表，行序即执行顺序，不写总数。
-- 表格写 `.toolkit/cache/plan/<hash>.md`，打印后立即删除；仓库不留计划文件，末尾输出 `计划表哈希：<hash>`。
-- 同日同负责人已有任务时，`task add` 须带 `--plan-hash <hash>`；`task check` 校验同批任务共享同一哈希，缺失或不一致报 error。
+- 按 `--row "需求ID|原始指令|任务|授权|状态"` 渲染固定列计划表，行序即执行顺序；单任务也出一行。
+- 表格写 `.toolkit/cache/plan/<hash>.md`，打印后立即删除，末尾输出 `计划表哈希：<hash>`。
+- `task add` 非 `--dry-run` 时须带 `--plan-hash <hash>`；`task check` 对缺哈希告警，同日同负责人哈希不一致报 error。
 
 ### init
 
@@ -82,11 +78,10 @@ toolkit task stats --workspace    # 统计同样支持工作区聚合
 - 任务区位于项目根之外时，结束提示一次共享根建议：多个项目应各指向共享根下的独立子目录（如 `../.tasks/web`）
 - 逐项输出动作（新建 / 更新 / 保持 / 追加 / 跳过）与原因，末尾汇总「改动 / 保持或跳过」数
 - `--dry-run` 输出同一份动作清单，标明写入项目层，不写任何文件
-- 已存在的目录与文件一律保持不覆盖；技能入口壳按「标记版本 + 正文比对」双判据就地更新（版本一致但正文与模板不同同样重写）；`--no-hooks` 跳过 `package.json` 的 prepare 钩子
+- 已存在的目录与文件一律保持不覆盖；技能入口壳按「标记版本 + 正文比对」就地更新；`--no-hooks` 跳过 `package.json` 的 prepare 钩子
 - `AGENTS.md` 默认不改写：需要追加规范入口指针块时显式加 `--agents-pointer`（幂等，已含则不重复）；文件不存在时始终不新建
-- `--workspace`：递归穿过纯文件夹、遇项目即止（`.git` 或项目标志；跳过隐藏目录 / `node_modules` / 符号链接，限深 6 层、上限 200），逐仓初始化并汇总
-- `--workspace` 逐仓读取各自的 `task.dir`，不向任何仓库写配置，也不接受 `--dir`；发现不可读目录时先告警「清单可能不完整」，不阻断其余项目
-- 容器根批量初始化后，按同一份计划生成/刷新根路由壳；项目增删或入口变化后重跑即刷新
+- 工作区根执行时自动批量：递归穿过纯文件夹、遇项目即止（`.git` 或项目标志；跳过隐藏目录 / `node_modules` / 符号链接，限深 6 层、上限 200），逐仓初始化并汇总，之后刷新根路由壳
+- 批量模式逐仓读取各自的 `task.dir`，不向任何仓库写配置；显式 `--dir` 按单目标处理，发现不可读目录时先告警「清单可能不完整」，不阻断其余项目
 
 ### archive
 
@@ -138,7 +133,7 @@ toolkit task archive check --range 基线..HEAD --pending
   其次 `task-<name>.test.ts`（含 `x-task.ts → task-x.test.ts`）。
 - 按触达面补齐：技能 → `skill lint` + 规范一致性；技能 / 文档 / 模板 → 文档一致性测试。
   源码 → 映射测试与 `cli-golden` 合并为一次 vitest 调用；触及文档或模板 → `docs check`；始终跑任务档体检。
-- 未登记业务改动：`git status` 中的业务面改动（`src/` `skills/` `templates/` `docs/` `concepts/` `scripts/` 与根 `AGENTS.md` `README.md` `SPEC.md`）减去登记路径与任务区后一次列全；默认仅提示，`--strict` 阻断。
+- 未登记业务改动：业务面改动减去登记路径与任务区后一次列全；默认仅提示，`--strict` 阻断。
 - 各步不短路：任一步失败仍继续执行其余检查，一次列全全部问题。
 - 全部通过后写验收戳（交付文件内容哈希，任务区文件不计入）；失败即清戳。
 - 不含全量类型检查、覆盖率与全量测试；输出会写明「由合并级全量门禁兜底」。推导不到测试时提示补登记，不静默通过。
@@ -160,8 +155,8 @@ toolkit task archive check --range 基线..HEAD --pending
 校验 active 任务与下列形态，只报不改：
 
 - **在途登记冲突**：同一路径被多个进行中 / 阻塞任务登记时软告警（提交时无法按文件切分），待办 / 搁置不计入
-- **计划哈希**：同日同负责人 ≥2 个任务须共享同一「> 计划：<hash>」，缺失或不一致报 error
-- **同目录共用登记**：任务区 `.toolkit-projects.json` 记录了至少两个项目时软告警，提示各指向共享根下的独立子目录；只诊断，不阻断写命令
+- **计划哈希**：每个任务须登记 `> 计划：<hash>`；缺失告警，同日同负责人哈希不一致报 error
+- **同目录共用登记**：任务区 `.toolkit-projects.json` 记录了至少两个仍有效的项目时软告警，提示各指向共享根下的独立子目录；登记文件无法解析时同样软告警。只诊断，不阻断写命令
 - **暂存区（`--staged`）**：读取一次 git 暂存区，`<任务区>/active/` 下的任务档默认不入库，命中即 error；
   先 `toolkit task archive` 再提交，确需提交时用 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1` 放行；未传该选项不读取 git；
   流水线环境（`FX_TOOLKIT_PIPELINE` 非空且非 `0`）直接跳过，不启动 git
@@ -169,7 +164,7 @@ toolkit task archive check --range 基线..HEAD --pending
   推断不出时 TTY 交互选择、非 TTY 列候选（含改动数与初始化状态）并给 `--project` 命令；只读子命令同样处理但不改退出码
 - **项目产物卫生**：当前目录另有 `.tasks` / `.toolkit` 而项目根在别处时提示「疑似分裂的项目产物」；
   父仓库跟踪了子仓库文件且未声明子模块时提示「嵌套仓库」（均软告警，只报不改；发现本身不进入仓库内部）
-- **`--workspace`**：递归穿过纯文件夹、遇项目即止，逐个校验并汇总错误 / 警告数，任一项目有 error 即退出 1；与 `--project` 互斥。不可读目录会先告警「清单可能不完整」，不阻断其余项目
+- **工作区根自动批量**：逐仓校验并汇总错误 / 警告数，任一仓有 error 即退出 1；项目内只校验当前项目，`--project` 收窄，显式 `--dir` 按单目标。不可读目录先告警「清单可能不完整」，不阻断其余项目
 - **任务字段**：frontmatter 合法性、owner / created / 命名规范、重名、`updated` 早于 `created`（error 级）、`depends_on` 闭环、未闭合待办与 `- [ ]`；
   已完成任务缺有效开工凭据同为 error 级，不随软告警开关静音
 - **文件名三段**：日期↔`created`、用户名↔`owner`、简述↔正文标题；简述须源出标题（不翻译 / 不音译 / 不缩写），并检查跨平台非法字符、Windows 保留设备名、结尾点或空格、NFC 与长度（均软告警）

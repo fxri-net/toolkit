@@ -6,6 +6,7 @@ import { printJson } from "./shared"
 import { line } from "../term-style"
 import { fixPrivacyPaths, scanPrivacy, type PrivacyScanReport } from "../privacy/scan"
 import { resolveTasksPath } from "../tasks/paths"
+import { ensureProjectSelected } from "./workspace-project"
 
 // 档位中文：文本层只写中文，原值只进 JSON
 const LEVEL_LABELS = { off: "关闭", warn: "告警", error: "阻断" } as const
@@ -43,10 +44,11 @@ export function registerPrivacyCommands(program: Command): void {
     .option("--fix", "自动归一任务区与规范载体里的路径（文档与技能只报告）")
     .option("--dry-run", "配合 --fix 只列出将改写的文件与处数，不写盘")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: { fix?: boolean; dryRun?: boolean; format?: string }) => {
+    .action(async (options: { fix?: boolean; dryRun?: boolean; format?: string }) => {
       if (!assertJsonFormat(options.format)) return
       const fix = Boolean(options.fix)
       const dryRun = fix && Boolean(options.dryRun)
+      if (!(await ensureProjectSelected({ readOnly: !fix || dryRun }))) return
       if (options.dryRun && !fix) console.error(line.hint("--dry-run 仅作用于 --fix；扫描本身不写盘"))
       const fixed = fix ? fixPrivacyPaths(process.cwd(), { dryRun, tasksDir: resolveTasksPath() }) : null
       const report = scanPrivacy(process.cwd(), { tasksDir: resolveTasksPath() })

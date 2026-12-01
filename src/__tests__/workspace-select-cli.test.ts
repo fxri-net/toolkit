@@ -60,7 +60,7 @@ describe("多层工作区选仓（CLI 契约）", () => {
     makeRepo("ws", "other", "leaf2")
     writeFileSync(join(leaf, "a.txt"), "1\n")
 
-    const { code, err } = await runCli(["task", "init", "--dry-run", "--cwd", ws])
+    const { code, err } = await runCli(["task", "add", "--title", "选仓验证", "--dry-run", "--cwd", ws])
     const text = err.join("\n")
     expect(code).toBe(0)
     expect(text).toContain("已选定项目")
@@ -72,7 +72,7 @@ describe("多层工作区选仓（CLI 契约）", () => {
     makeRepo("ws", "a")
     makeRepo("ws", "b")
 
-    const { code, err } = await runCli(["task", "init", "--dry-run", "--cwd", ws])
+    const { code, err } = await runCli(["task", "add", "--title", "选仓验证", "--yes", "--cwd", ws])
     const text = err.join("\n")
     expect(code).toBe(1)
     expect(text).toContain("无法唯一确定项目")
@@ -125,6 +125,63 @@ describe("工作区只读命令（CLI 契约）", () => {
     expect(code).toBe(0)
     const payload = JSON.parse(out.join("\n")) as { data: { items: Array<{ title: string }> } }
     expect(payload.data.items.map((item) => item.title)).toContain("共享任务")
+  })
+
+  it("工作区根执行 task 自动逐项目聚合", { timeout: 30000 }, async () => {
+    const a = makeRepo("ws", "a")
+    const b = makeRepo("ws", "b")
+    for (const [repo, name] of [
+      [a, "甲"],
+      [b, "乙"],
+    ] as const) {
+      const active = join(repo, ".tasks", "active", "202612")
+      mkdirSync(active, { recursive: true })
+      writeFileSync(
+        join(active, `20261201-唐启云-${name}.md`),
+        `---\nowner: 唐启云\nstatus: 进行中\ncreated: 20261201\nupdated: 20261201\ncompleted: ''\ndepends_on: []\nscope: ${name}\n---\n\n# ${name}\n`,
+        "utf8",
+      )
+    }
+
+    const { code, out } = await runCli(["task", "--format", "json", "--cwd", ws])
+    expect(code).toBe(0)
+    const payload = JSON.parse(out.join("\n")) as {
+      data: { projects: Array<{ project: string }>; items: Array<{ project: string; title: string }> }
+    }
+    expect(payload.data.projects).toHaveLength(2)
+    expect(payload.data.items.map((item) => item.project).sort()).toEqual(["a", "b"])
+  })
+
+  it("工作区根执行 task check 自动逐仓校验", { timeout: 30000 }, async () => {
+    const a = makeRepo("ws", "a")
+    const b = makeRepo("ws", "b")
+
+    const { code, out } = await runCli(["task", "check", "--cwd", ws])
+    const text = out.join("\n")
+    expect(code).toBe(0)
+    expect(text).toContain(`${a}：`)
+    expect(text).toContain(`${b}：`)
+  })
+
+  it("项目级命令在工作区歧义时先选仓，不按容器目录执行", { timeout: 30000 }, async () => {
+    makeRepo("ws", "a")
+    makeRepo("ws", "b")
+
+    const scan = await runCli(["privacy", "scan", "--cwd", ws])
+    expect(scan.code).toBe(0)
+    expect(scan.err.join("\n")).toContain("无法唯一确定项目")
+
+    const status = await runCli(["release", "status", "--cwd", ws])
+    expect(status.code).toBe(0)
+    expect(status.err.join("\n")).toContain("无法唯一确定项目")
+
+    const conventions = await runCli(["convention", "status", "--cwd", ws])
+    expect(conventions.code).toBe(0)
+    expect(conventions.err.join("\n")).toContain("无法唯一确定项目")
+
+    const bump = await runCli(["release", "bump", "--cwd", ws])
+    expect(bump.code).toBe(1)
+    expect(bump.err.join("\n")).toContain("无法唯一确定项目")
   })
 
   it("workspace open 输出项目根；容器多候选时列清单但不阻断", { timeout: 30000 }, async () => {
@@ -238,7 +295,7 @@ describe("工作区根路由壳（CLI 契约）", () => {
     expect(init.code).toBe(0)
     expect(existsSync(join(repo, "AGENTS.md"))).toBe(true)
 
-    const tasks = await runCli(["task", "init", "--workspace", "--dry-run", "--cwd", repo])
+    const tasks = await runCli(["task", "init", "--dry-run", "--cwd", repo])
     expect(tasks.code).toBe(0)
   })
 
@@ -256,16 +313,16 @@ describe("工作区根路由壳（CLI 契约）", () => {
     expect(existsSync(join(repo, ".toolkit-workspace.json"))).toBe(false)
   })
 
-  it("task init --workspace 同时生成根路由壳", { timeout: 30000 }, async () => {
+  it("工作区根执行 task init 自动批量并生成根路由壳", { timeout: 30000 }, async () => {
     makeRepo("ws", "a")
     makeRepo("ws", "b")
 
-    const dry = await runCli(["task", "init", "--workspace", "--dry-run", "--cwd", ws])
+    const dry = await runCli(["task", "init", "--dry-run", "--cwd", ws])
     expect(dry.code).toBe(0)
     expect(dry.out.join("\n")).toContain("根路由壳")
     expect(existsSync(join(ws, "AGENTS.md"))).toBe(false)
 
-    const real = await runCli(["task", "init", "--workspace", "--cwd", ws])
+    const real = await runCli(["task", "init", "--cwd", ws])
     expect(real.code).toBe(0)
     expect(existsSync(join(ws, "AGENTS.md"))).toBe(true)
   })

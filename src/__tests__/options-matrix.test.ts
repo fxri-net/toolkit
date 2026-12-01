@@ -6,6 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, sy
 import { dirname, join } from "node:path"
 import { removeArtifact } from "../skills/source/artifact"
 import { JSON_ENVELOPE_VERSION } from "../json-output"
+import { PROJECT_SKILL_DIRS } from "../conventions/entry"
 
 // 沙箱路径用 vi.hoisted 构造（mock 工厂早于模块顶层求值执行，不能引用未初始化的顶层变量）
 const sandbox = vi.hoisted(() => {
@@ -1140,7 +1141,7 @@ describe("task 写确认的 TTY 判定", () => {
     const dir = join(sandbox, "tty-task-a")
     setTty(true)
     try {
-      const r = await runCli(["task", "add", "--dir", dir, "--title", "TTY 写入", "--owner", "冒烟", "--scope", "cli"])
+      const r = await runCli(["task", "add", "--dir", dir, "--title", "TTY 写入", "--owner", "冒烟", "--scope", "cli", "--plan-hash", "testplan"])
       expect(r.code).toBe(0)
       expect(r.err.join("\n")).not.toContain("--yes")
       expect(existsSync(dir)).toBe(true)
@@ -1153,7 +1154,7 @@ describe("task 写确认的 TTY 判定", () => {
     const dir = join(sandbox, "tty-task-b")
     setTty(true)
     try {
-      const added = await runCli(["task", "add", "--dir", dir, "--title", "TTY 更新", "--owner", "冒烟", "--scope", "cli"])
+      const added = await runCli(["task", "add", "--dir", dir, "--title", "TTY 更新", "--owner", "冒烟", "--scope", "cli", "--plan-hash", "testplan"])
       expect(added.code).toBe(0)
       const month = readdirSync(join(dir, "active"))[0]!
       const file = readdirSync(join(dir, "active", month)).find((name) => name.endsWith(".md"))!
@@ -1167,9 +1168,16 @@ describe("task 写确认的 TTY 判定", () => {
 
   it("非 TTY 下仍要求 --yes", async () => {
     const dir = join(sandbox, "tty-task-c")
-    const r = await runCli(["task", "add", "--dir", dir, "--title", "非 TTY 写入"])
+    const r = await runCli(["task", "add", "--dir", dir, "--title", "非 TTY 写入", "--plan-hash", "testplan"])
     expect(r.code).toBe(2)
     expect(r.err.join("\n")).toContain("--yes")
+  })
+
+  it("非 TTY 下缺少 --plan-hash 被拒绝", async () => {
+    const dir = join(sandbox, "tty-task-d")
+    const r = await runCli(["task", "add", "--dir", dir, "--title", "无计划", "--yes"])
+    expect(r.code).toBe(1)
+    expect(r.err.join("\n")).toContain("toolkit task plan")
   })
 })
 
@@ -1268,6 +1276,11 @@ describe("upgrade 批量参数", () => {
 describe("workspace init 选项采纳", () => {
   it("--agent 非法、--format 非法与非 TTY 缺 --yes 均拒绝", async () => {
     const container = join(sandbox, "ws-matrix")
+    // 隔离前序用例可能落在沙箱根的项目标记，避免把容器祖先误判为项目根
+    rmSync(join(sandbox, ".toolkit"), { recursive: true, force: true })
+    rmSync(join(sandbox, ".toolkitrc.json"), { force: true })
+    rmSync(join(sandbox, ".toolkitrc.local.json"), { force: true })
+    for (const dir of PROJECT_SKILL_DIRS) rmSync(join(sandbox, dir), { recursive: true, force: true })
     rmSync(container, { recursive: true, force: true })
     mkdirSync(join(container, "a", ".git"), { recursive: true })
 

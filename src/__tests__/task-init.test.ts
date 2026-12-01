@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest"
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { basename, join } from "node:path"
 import { execSync } from "node:child_process"
-import { initWorkspace, assertWorkspaceInitDir, readProjectRegistry, projectRegistryConflict } from "../tasks/init"
+import { initWorkspace, assertWorkspaceInitDir, readProjectRegistry, projectRegistryIssues } from "../tasks/init"
 import { validateTasks } from "../tasks/validate"
 import { resolveTasksPath } from "../tasks/paths"
 import { isIgnoredByRules } from "../git-ignore"
@@ -967,10 +967,10 @@ describe("任务区项目登记", () => {
     const { cwd } = track(runInDir("fxts-tk-registry-"))
     initWorkspace(".tasks", cwd)
     initWorkspace(".tasks", cwd)
-    const entries = readProjectRegistry(join(cwd, ".tasks"))
+    const { entries } = readProjectRegistry(join(cwd, ".tasks"))
     expect(entries).toHaveLength(1)
-    expect(entries[0]?.name).toBe(basename(cwd))
-    expect(projectRegistryConflict(join(cwd, ".tasks"))).toBeNull()
+    expect(entries[0]).toMatchObject({ name: basename(cwd), path: ".." })
+    expect(projectRegistryIssues(join(cwd, ".tasks"))).toEqual([])
   })
 
   it("两个项目指向同一任务目录时给出冲突诊断", () => {
@@ -982,12 +982,50 @@ describe("任务区项目登记", () => {
     initWorkspace("../shared-tasks", web)
     initWorkspace("../shared-tasks", api)
     const shared = join(cwd, "shared-tasks")
-    expect(readProjectRegistry(shared)).toHaveLength(2)
-    const conflict = projectRegistryConflict(shared)
-    expect(conflict?.message).toContain("共用登记")
-    expect(conflict?.message).toContain("web")
-    expect(conflict?.message).toContain("api")
+    expect(readProjectRegistry(shared).entries).toHaveLength(2)
+    const issues = projectRegistryIssues(shared)
+    expect(issues.some((issue) => issue.message.includes("共用登记"))).toBe(true)
+    expect(issues.some((issue) => issue.message.includes("web"))).toBe(true)
+    expect(issues.some((issue) => issue.message.includes("api"))).toBe(true)
     expect(validateTasks(shared, cwd).issues.some((issue) => issue.level === "warn" && issue.message.includes("共用登记"))).toBe(true)
+  })
+
+  it("同名目录按相对路径区分，不被误判为同一项目", () => {
+    const { cwd } = track(runInDir("fxts-tk-registry-samename-"))
+    const p1 = join(cwd, "p1", "web")
+    const p2 = join(cwd, "p2", "web")
+    mkdirSync(p1, { recursive: true })
+    mkdirSync(p2, { recursive: true })
+    initWorkspace("../../shared-tasks", p1)
+    initWorkspace("../../shared-tasks", p2)
+    const shared = join(cwd, "shared-tasks")
+    const { entries } = readProjectRegistry(shared)
+    expect(entries).toHaveLength(2)
+    expect(new Set(entries.map((entry) => entry.id)).size).toBe(2)
+    expect(projectRegistryIssues(shared).some((issue) => issue.message.includes("共用登记"))).toBe(true)
+  })
+
+  it("项目迁走后重跑 init 自动清理失效条目", () => {
+    const { cwd } = track(runInDir("fxts-tk-registry-stale-"))
+    const web = join(cwd, "web")
+    const api = join(cwd, "api")
+    mkdirSync(web, { recursive: true })
+    mkdirSync(api, { recursive: true })
+    initWorkspace("../shared-tasks", web)
+    rmSync(web, { recursive: true, force: true })
+    initWorkspace("../shared-tasks", api)
+    const shared = join(cwd, "shared-tasks")
+    expect(readProjectRegistry(shared).entries.map((entry) => entry.name)).toEqual(["api"])
+    expect(projectRegistryIssues(shared).some((issue) => issue.message.includes("共用登记"))).toBe(false)
+  })
+
+  it("登记文件损坏时体检给出软告警", () => {
+    const { cwd } = track(runInDir("fxts-tk-registry-broken-"))
+    const shared = join(cwd, "shared-tasks")
+    mkdirSync(shared, { recursive: true })
+    writeFileSync(join(shared, ".toolkit-projects.json"), "{not json", "utf8")
+    expect(projectRegistryIssues(shared).some((issue) => issue.message.includes("无法解析"))).toBe(true)
+    expect(validateTasks(shared, cwd).issues.some((issue) => issue.level === "warn" && issue.message.includes("无法解析"))).toBe(true)
   })
 
   it("--dry-run 不写登记文件", () => {

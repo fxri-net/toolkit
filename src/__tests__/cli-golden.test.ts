@@ -173,6 +173,7 @@ scope: toolkit
 # 基线示例进行中任务
 
 > 计划位置：第 1 个（共 2 个）；前置：无；后继：无
+> 计划：golden-plan
 
 ## 背景
 
@@ -205,6 +206,7 @@ scope: toolkit
 # 基线示例已完成任务
 
 > 计划位置：第 2 个（共 2 个）；前置：基线示例进行中任务；后继：无
+> 计划：golden-plan
 
 ## 背景
 
@@ -414,8 +416,6 @@ describe("各域行为与错误路径", () => {
     ["rules compose 预设", ["rule", "compose", "--preset", "recommended", "--no-cache"]],
     ["tasks stats JSON", ["task", "stats", "--format", "json"]],
     ["tasks normalize 修复", ["task", "normalize", "--fix"]],
-    ["task init --workspace 非工作区", ["task", "init", "--workspace", "--no-hooks"]],
-    ["--project 与 --workspace 互斥", ["--project", ".", "task", "check", "--workspace"]],
     ["config status 非法格式", ["config", "status", "--format", "xml"]],
     ["conventions format", ["convention", "format"]],
     ["conventions upgrade", ["convention", "upgrade"]],
