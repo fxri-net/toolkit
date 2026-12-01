@@ -16,7 +16,7 @@
     "encoding-eol": { "commands": [], "skills": ["fxri-base-encoding"], "templates": [], "checks": [] },
     "external-deliverable": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
     "first-paint-stability": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },
-    "history-compaction": { "commands": [], "skills": ["fxri-plan-recap"], "templates": [], "checks": [] },
+    "history-compaction": { "commands": [], "skills": ["fxri-base-adoption", "fxri-base-safety"], "templates": [], "checks": [] },
     "license-attribution": { "commands": [], "skills": [], "templates": [], "checks": ["LICENSE"] },
     "migration-backup": { "commands": ["toolkit upgrade"], "skills": ["fxri-base-safety"], "templates": [], "checks": [] },
     "minimal-entry": { "commands": ["toolkit upgrade"], "skills": [], "templates": [], "checks": [] },

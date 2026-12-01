@@ -158,6 +158,72 @@ function normalizeMatchText(value: string): string {
   return value.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "")
 }
 
+export interface ConceptRouteHit {
+  field: "name" | "trigger" | "alias" | "signal" | "summary"
+  term: string
+  length: number
+}
+
+export interface ConceptRouteMatch {
+  id: string
+  name: string
+  score: number
+  hits: ConceptRouteHit[]
+}
+
+// 路由字段权重：名称 > 触发词 > 别名 > 信号 > 摘要
+const ROUTE_WEIGHTS: Record<ConceptRouteHit["field"], number> = { name: 5, trigger: 4, alias: 3, signal: 2, summary: 1 }
+const ROUTE_MIN_LENGTH = 2
+const ROUTE_MIN_SCORE = 20
+const ROUTE_MAX_HITS = 3
+
+// 最长公共子串长度：中文口语与触发词常只共享片段，整词包含无法命中
+function longestCommonLength(a: string, b: string): number {
+  if (!a || !b) return 0
+  let best = 0
+  let prev = new Array<number>(b.length + 1).fill(0)
+  for (let i = 1; i <= a.length; i++) {
+    const row = new Array<number>(b.length + 1).fill(0)
+    for (let j = 1; j <= b.length; j++) {
+      if (a[i - 1] === b[j - 1]) {
+        const next = (prev[j - 1] ?? 0) + 1
+        row[j] = next
+        if (next > best) best = next
+      }
+    }
+    prev = row
+  }
+  return best
+}
+
+/** 按用户原话路由到候选概念：名称 / 触发词 / 别名 / 信号 / 摘要取最长公共片段打分 */
+export function routeConcepts(catalog: ConceptCatalog, query: string, limit = 3): ConceptRouteMatch[] {
+  const text = normalizeMatchText(query)
+  if (!text) return []
+  const matches: ConceptRouteMatch[] = []
+  for (const concept of catalog.concepts) {
+    const fields: Array<{ field: ConceptRouteHit["field"]; term: string }> = [
+      { field: "name", term: concept.name },
+      ...(concept.triggers ?? []).map((term) => ({ field: "trigger" as const, term })),
+      ...concept.aliases.map((term) => ({ field: "alias" as const, term })),
+      ...concept.signals.map((term) => ({ field: "signal" as const, term })),
+      { field: "summary", term: concept.summary },
+    ]
+    const hits: ConceptRouteHit[] = []
+    let score = 0
+    for (const { field, term } of fields) {
+      const length = longestCommonLength(text, normalizeMatchText(term))
+      if (length < ROUTE_MIN_LENGTH) continue
+      score += length * length * ROUTE_WEIGHTS[field]
+      hits.push({ field, term, length })
+    }
+    if (score < ROUTE_MIN_SCORE) continue
+    hits.sort((a, b) => b.length * ROUTE_WEIGHTS[b.field] - a.length * ROUTE_WEIGHTS[a.field])
+    matches.push({ id: concept.id, name: concept.name, score, hits: hits.slice(0, ROUTE_MAX_HITS) })
+  }
+  return matches.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, limit)
+}
+
 function filterConcepts(catalog: ConceptCatalog, category?: ConceptCategory, adoption?: ConceptAdoption, match?: string): Concept[] {
   const tokens = (match ?? "")
     .split(/\s+/)
@@ -287,5 +353,36 @@ export function registerConceptCommands(program: Command): void {
         return
       }
       printConcept(concept, reference)
+    })
+
+  conceptCmd
+    .command("route <text>")
+    .description("按用户原话路由到候选概念（名称 / 触发词 / 别名 / 信号 / 摘要取最长公共片段）")
+    .option("--limit <n>", "返回候选数（默认 3）")
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action((text: string, options: { limit?: string; format?: string }) => {
+      if (!assertJsonFormat(options.format)) return
+      const limit = options.limit === undefined ? 3 : Number(options.limit)
+      if (!Number.isInteger(limit) || limit <= 0) {
+        console.error(`⚠️ --limit 只接受正整数（实际：${options.limit}）`)
+        process.exitCode = 1
+        return
+      }
+      const matches = routeConcepts(readConceptCatalog(), text, limit)
+      if (options.format === "json") {
+        printJson(jsonEnvelope({ command: "concept route", data: { query: text, matches } }))
+        return
+      }
+      if (matches.length === 0) {
+        console.log(line.hint(`未匹配到概念：${text}；可运行 toolkit concept list 按分类浏览`))
+        return
+      }
+      console.log(`路由「${text}」，候选 ${matches.length} 个：`)
+      for (const match of matches) {
+        console.log(`  ${style.accent(match.name)}（${match.id}） 分数 ${match.score}`)
+        const hits = match.hits.map((hit) => `${hit.term}（${hit.field}，${hit.length} 字）`).join("；")
+        console.log(line.hint(`    命中：${hits}`))
+      }
+      console.log(line.hint("查看采纳步骤：toolkit concept show <id>；JSON：--format json"))
     })
 }

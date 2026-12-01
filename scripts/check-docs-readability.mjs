@@ -1,4 +1,4 @@
-// 文档可读性检查：正文段落单行 ≤120 字符、单句全角分号 ≤2 个（规范 C-43）
+// 文档可读性检查：正文段落单行 ≤120 字符、单句全角分号 ≤2 个（规范 C-43）、标题前后空行
 // 只服务本仓库（不属产品能力）：用 node 直跑，由 scripts/verify.mjs 统一挂载
 // 默认全量阻断；可选基线文件按文件记「允许行数」用于渐进收敛，--write-baseline 按当前实测重写
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
@@ -71,6 +71,48 @@ export function scanContent(text) {
   return violations
 }
 
+/** 标题空行检查：ATX 标题前后须有空行；跳过 frontmatter、代码块与 HTML 注释 */
+export function scanHeadingSpacing(text) {
+  const lines = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n")
+  const violations = []
+  let inFence = false
+  let inComment = false
+  let inFrontmatter = lines[0]?.trim() === "---"
+  let frontmatterEnd = -1
+  lines.forEach((line, index) => {
+    const trimmed = line.trim()
+    if (inFrontmatter) {
+      // frontmatter 只出现在首部，收尾分隔行本身不算标题的上文
+      if (index > 0 && trimmed === "---") {
+        inFrontmatter = false
+        frontmatterEnd = index
+      }
+      return
+    }
+    if (trimmed.startsWith("```")) {
+      inFence = !inFence
+      return
+    }
+    if (inFence) return
+    // HTML 注释块整体跳过，避免注释里的示例标题被误判
+    if (inComment) {
+      if (trimmed.includes("-->")) inComment = false
+      return
+    }
+    if (trimmed.startsWith("<!--")) {
+      if (!trimmed.includes("-->")) inComment = true
+      return
+    }
+    if (!/^#{1,6}\s/.test(trimmed)) return
+    const prev = index > 0 ? lines[index - 1].trim() : ""
+    const next = index + 1 < lines.length ? lines[index + 1].trim() : ""
+    // 首行标题与紧跟 frontmatter 收尾的标题不需要前置空行
+    if (index > 0 && index !== frontmatterEnd + 1 && prev !== "") violations.push({ line: index + 1, kind: "before" })
+    if (index + 1 < lines.length && next !== "") violations.push({ line: index + 1, kind: "after" })
+  })
+  return violations
+}
+
 /** 检查面内的全部页面（仓库根相对路径） */
 export function targetPages(root) {
   const dirs = TARGET_DIRS.flatMap((dir) => (existsSync(join(root, dir)) ? collectMarkdown(root, dir) : []))
@@ -120,6 +162,17 @@ export function pageFailures(root) {
   return failures
 }
 
+/** 标题空行超限明细（不设基线，硬校验） */
+export function headingFailures(root) {
+  const failures = []
+  for (const file of targetPages(root)) {
+    for (const item of scanHeadingSpacing(readFileSync(join(root, file), "utf8"))) {
+      failures.push(`${file}:${item.line} 标题${item.kind === "before" ? "前" : "后"}缺空行`)
+    }
+  }
+  return failures
+}
+
 /** 按基线汇总判定：返回失败明细与可清理的基线键 */
 export function evaluate(counted, baseline) {
   const failures = []
@@ -155,10 +208,12 @@ export function run({ root = process.cwd(), argv = process.argv } = {}) {
   const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, "utf8")) : {}
   const { failures, stale } = evaluate(counted, baseline)
   const oversized = pageFailures(root)
-  if (failures.length > 0 || oversized.length > 0) {
+  const headings = headingFailures(root)
+  if (failures.length > 0 || oversized.length > 0 || headings.length > 0) {
     console.error("文档可读性检查：")
     for (const failure of failures) console.error(`【error】${failure}`)
     for (const failure of oversized) console.error(`【error】${failure}`)
+    for (const failure of headings) console.error(`【error】${failure}`)
     return 1
   }
   if (stale.length > 0) console.log(`文档可读性基线可清理：${stale.join("、")}`)
@@ -171,8 +226,8 @@ export function run({ root = process.cwd(), argv = process.argv } = {}) {
   const sizeNote = `页面体量：正文 ≤${MAX_PROSE_LINES} 行、正文字符（不含代码块）≤${MAX_PAGE_CHARS}`
   console.log(
     existsSync(baselineFile)
-      ? `文档可读性检查：正文单行 ≤${MAX_CHARS} 字符、分号 ≤${MAX_SEMICOLONS} 个；${sizeNote}；存量 ${total} 处均在基线内（${relative(root, baselineFile)}）`
-      : `文档可读性检查：正文单行 ≤${MAX_CHARS} 字符、分号 ≤${MAX_SEMICOLONS} 个；${sizeNote}；全仓 ${total} 处超标`,
+      ? `文档可读性检查：正文单行 ≤${MAX_CHARS} 字符、分号 ≤${MAX_SEMICOLONS} 个、标题前后空行；${sizeNote}；存量 ${total} 处均在基线内（${relative(root, baselineFile)}）`
+      : `文档可读性检查：正文单行 ≤${MAX_CHARS} 字符、分号 ≤${MAX_SEMICOLONS} 个、标题前后空行；${sizeNote}；全仓 ${total} 处超标`,
   )
   return 0
 }

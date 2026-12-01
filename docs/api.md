@@ -68,6 +68,7 @@ JSON 结构：`{ schemaVersion: "1.0", summary, items }`；
 
 CLI 报告类 `--format json` 走统一信封，字段定义见 [CLI 参考 · 输出约定](./cli#输出约定)；
 `toJSON` / `exportTasks` 属于导出数据流，仍为上述 `{ schemaVersion, summary, items }` 结构，不套信封。
+
 ## CHANGELOG
 
 | 函数 | 说明 |

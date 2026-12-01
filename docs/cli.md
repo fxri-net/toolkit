@@ -21,7 +21,7 @@
 | `toolkit release` | 多语言 CHANGELOG 与发版 | `status` / `bump` / `changelog` / `mirror` / `publish` / `audit` / `changeset` | [发版与更新日志](./cli/release) |
 | `toolkit upgrade` | 旧工程与本机契约数据升级：配置、脚本、技能旧名、规范载体与版本，含预演与复检 | — | [升级迁移](./cli/upgrade) |
 | `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
-| `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤 | `list` / `show` | [概念目录](./cli/concept) |
+| `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤 | `list` / `route` / `show` | [概念目录](./cli/concept) |
 | `toolkit config` | 配置唯一写入口（键清单 + 分层写入）与只读体检 | `list` / `get` / `set` / `unset` / `status` | [配置体检](./cli/config) |
 | `toolkit privacy` | 隐私体检：本机路径扫描与归一 | `scan` | [隐私体检](./cli/privacy) |
 | `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
@@ -65,7 +65,7 @@
 | `toolkit convention` | 打印本域帮助 | 同左，退出 0 | 无 | `status` / `format` / `upgrade --format json` |
 | `toolkit release` | 默认 `status` 只读概览 | 同左，退出 0 | 无 | `status` / `changeset list` 等 `--format json` |
 | `toolkit trash` | 列出回收站条目 | 同左，退出 0 | 无 | `list` / `restore` / `prune` / `stats --format json` |
-| `toolkit concept` | 列出概念目录 | 同左，退出 0 | 无 | `list` / `show <名称\|id> --format json` |
+| `toolkit concept` | 列出概念目录 | 同左，退出 0 | 无 | `list` / `route <原话> --format json` / `show <名称\|id> --format json` |
 | `toolkit config` | 打印本域帮助 | 同左，退出 0 | 无 | `list` / `get` / `status --format json` |
 | `toolkit privacy` | 打印本域帮助 | 同左，退出 0 | 无 | `scan --format json` |
 | `toolkit docs` | 默认全量校验（theme / nav / dist / titles） | 同左 | 无 | `--format json`（域级，如 `toolkit docs --format json nav`） |

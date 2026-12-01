@@ -269,6 +269,33 @@ describe("归档文件格式规范化", () => {
     expect(checkArchive(dir).some((issue) => issue.message.includes("格式非规范"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
+
+  it("标题后缺空行被识别并修复", () => {
+    const dir = makeDir()
+    const month = join(dir, "archive", "202609")
+    mkdirSync(month, { recursive: true })
+    const content = [
+      "# 20260903 归档",
+      "",
+      "## 20260903-唐启云-a",
+      "",
+      "> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-03 10:00",
+      "",
+      "## 过程摘要",
+      "本记录由 1 次相邻整合累积而成：",
+      "1. 并入终态：20260903-唐启云-b → 20260903-唐启云-a",
+      "",
+    ].join("\n")
+    writeFileSync(join(month, "20260903.md"), content, "utf8")
+
+    expect(checkArchive(dir).some((issue) => issue.message.includes("标题后缺空行") && issue.fixable)).toBe(true)
+
+    fixArchive(dir)
+    const text = readFileSync(join(month, "20260903.md"), "utf8")
+    expect(text).toContain("## 过程摘要\n\n本记录由 1 次相邻整合累积而成：")
+    expect(checkArchive(dir).some((issue) => issue.message.includes("格式非规范"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
 })
 
 describe("元数据补全保留原状态（F7）", () => {

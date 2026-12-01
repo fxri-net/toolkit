@@ -113,3 +113,47 @@ describe("文档可读性检查：页面体量（C-40）", () => {
     expect(run(root).status).toBe(0)
   })
 })
+
+describe("文档可读性检查：标题空行", () => {
+  it("标题前缺空行即阻断", () => {
+    const root = createFixture({ "docs/before.md": "正文段落。\n## 标题\n\n内容。\n" })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("标题前缺空行")
+  })
+
+  it("标题后缺空行即阻断", () => {
+    const root = createFixture({ "docs/after.md": "正文段落。\n\n## 标题\n内容。\n" })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("标题后缺空行")
+  })
+
+  it("代码块内标题、HTML 注释与 frontmatter 不误报", () => {
+    const root = createFixture({
+      "docs/ok.md": [
+        "---",
+        "title: 示例",
+        "---",
+        "# 标题",
+        "",
+        "正文。",
+        "",
+        "```bash",
+        "# 代码块注释",
+        "echo hi",
+        "```",
+        "",
+        "<!--",
+        "## 注释里的标题",
+        "-->",
+        "",
+        "## 二级标题",
+        "",
+        "内容。",
+        "",
+      ].join("\n"),
+    })
+    expect(run(root).status).toBe(0)
+  })
+})

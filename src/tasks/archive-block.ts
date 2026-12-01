@@ -142,10 +142,31 @@ export function scanOrphanBlocks(blocks: ArchiveBlockInfo[]): string[] {
   return orphans
 }
 
+// 正文标题与内容之间补空行：ATX 标题后紧跟非空行时插入一个空行，代码围栏内不改；
+// 归档块内的 `## 过程摘要` 等小节与其他正文小节统一保持「标题 + 空行 + 内容」的排版
+function normalizeHeadingSpacing(body: string): string {
+  const lines = body.split("\n")
+  const out: string[] = []
+  let inFence = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    out.push(line)
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (!inFence && /^#{1,6}\s/.test(line) && i + 1 < lines.length && (lines[i + 1] ?? "").trim() !== "") {
+      out.push("")
+    }
+  }
+  return out.join("\n")
+}
+
 // 组装块文本（无元数据行且无可识别完成时间时，保持无元数据行的原始结构，避免为垃圾串生成伪造元数据行）
 export function renderBlock(b: ArchiveBlockInfo): string {
   const meta = b.metaLine ?? (isRecognizableCompleted(b.completed) ? buildMetaLine(b.title, b.completed) : null)
-  return meta ? `## ${b.title}\n\n${meta}\n\n${b.body}` : `## ${b.title}\n\n${b.body}`
+  const body = normalizeHeadingSpacing(b.body)
+  return meta ? `## ${b.title}\n\n${meta}\n\n${body}` : `## ${b.title}\n\n${body}`
 }
 
 // 块集合写盘前的规范化：按块标题去重（同一日期文件内标题唯一，同标题以最后写入者为准，

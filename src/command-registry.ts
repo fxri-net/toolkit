@@ -164,6 +164,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
 
   { path: "concept", stage: "current" },
   { path: "concept list", stage: "current" },
+  { path: "concept route", params: "<text>", stage: "current" },
   { path: "concept show", params: "<id>", stage: "current" },
 
   { path: "config", stage: "current" },

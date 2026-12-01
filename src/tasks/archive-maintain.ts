@@ -51,7 +51,7 @@ export function appendMergeSummary(body: string, input: MergeInput): MergeResult
     }
   }
   const main = trimTrailingBlank(head).join("\n")
-  const block = [`${SUMMARY_HEADING}`, `本记录由 ${entries.length} 次相邻整合累积而成：`, ...entries.map((e, i) => `${i + 1}. ${e}`)]
+  const block = [`${SUMMARY_HEADING}`, "", `本记录由 ${entries.length} 次相邻整合累积而成：`, ...entries.map((e, i) => `${i + 1}. ${e}`)]
   return { body: main ? `${main}\n\n${block.join("\n")}` : block.join("\n"), added }
 }
 

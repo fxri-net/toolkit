@@ -232,7 +232,7 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
       if (renderArchiveFile(header, blocks, eol) !== content.replace(/^\uFEFF/, "")) {
         issues.push({
           file: display,
-          message: "归档文件格式非规范（存在多余空行或分隔符）：运行 --fix 按规范重写",
+          message: "归档文件格式非规范（存在多余空行、分隔符或标题后缺空行）：运行 --fix 按规范重写",
           fixable: true,
         })
       }

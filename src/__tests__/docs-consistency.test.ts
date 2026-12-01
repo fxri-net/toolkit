@@ -70,13 +70,22 @@ describe("文档一致性：规划态与执行态分离", () => {
     }
   })
 
-  // 20:15 的整理历史走了「先评估、后批准执行」路径，未加载整理口径；description 与执行前检查须同时覆盖
-  it("历史整理执行前必须加载整理口径，评估类请求同样覆盖", () => {
+  // 整理历史走过「先评估、后批准执行」路径却未取概念步骤：评估与执行两段都要有硬检查，映射要指向真实落地技能
+  it("历史整理在评估与执行阶段都必须先取概念步骤", () => {
     const adoption = readDoc("skills/fxri-base-adoption/SKILL.md")
     expect(adoption, "adoption description 未覆盖评估未推送提交").toContain("评估未推送")
-    expect(adoption, "adoption 未写执行前强制加载").toContain("执行前检查")
-    expect(adoption, "adoption 未指向 history-compaction").toContain("history-compaction")
+    expect(adoption, "adoption 未写评估前强制取步骤").toMatch(/评估前检查[\s\S]*concept show/)
+    expect(adoption, "adoption 评估段未指向 history-compaction").toContain("history-compaction")
+    expect(adoption, "adoption 未禁止按摘要自拟确认单").toContain("不得按技能摘要自拟")
+    expect(adoption, "adoption 未写执行前检查").toContain("执行前检查")
     expect(readDoc("skills/fxri-base-safety/SKILL.md"), "safety 未指向 history-compaction").toContain("history-compaction")
+    const reference = JSON.parse(readDoc("concepts/reference.json")) as {
+      references: Record<string, { skills: string[] }>
+    }
+    const skills = reference.references["history-compaction"]?.skills ?? []
+    expect(skills, "history-compaction 未登记落地技能").toContain("fxri-base-adoption")
+    expect(skills, "history-compaction 未登记安全约束技能").toContain("fxri-base-safety")
+    expect(skills, "history-compaction 仍指向无承载的 recap").not.toContain("fxri-plan-recap")
   })
 
   it("发版技能写明不可逆动作逐次授权与会话级授权的有效期", () => {

@@ -64,4 +64,23 @@ describe("concept 命令人读口径", () => {
     expect(code).toBe(1)
     expect(err.join("\n")).toContain("未找到概念")
   })
+
+  it("route 按口语命中概念", async () => {
+    const { code, log } = await runCli(["concept", "route", "帮我把提交历史整理一下"])
+    expect(code).toBe(0)
+    const row = log.find((item) => item.includes("history-compaction"))
+    expect(row).toContain("提交历史压缩（history-compaction）")
+  })
+
+  it("route 无匹配时返回空并退出 0", async () => {
+    const { code, log } = await runCli(["concept", "route", "今天天气怎么样"])
+    expect(code).toBe(0)
+    expect(log.join("\n")).toContain("未匹配到概念")
+  })
+
+  it("route 的 --limit 非法时报错退出 1", async () => {
+    const { code, err } = await runCli(["concept", "route", "整理历史", "--limit", "0"])
+    expect(code).toBe(1)
+    expect(err.join("\n")).toContain("--limit")
+  })
 })

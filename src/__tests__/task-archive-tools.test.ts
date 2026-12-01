@@ -48,8 +48,7 @@ describe("归档合并记录", () => {
   it("首次合并渲染小节并写明次数与完整标题", () => {
     const result = appendMergeSummary("正文", { target: NEW, absorbed: [OLD], conclusions: ["并入终态"] })
     expect(result.added).toEqual([`并入终态：${OLD} → ${NEW}`])
-    expect(result.body).toContain("## 过程摘要")
-    expect(result.body).toContain("本记录由 1 次相邻整合累积而成：")
+    expect(result.body).toContain("## 过程摘要\n\n本记录由 1 次相邻整合累积而成：")
     expect(result.body).toContain(`1. 并入终态：${OLD} → ${NEW}`)
   })
 
