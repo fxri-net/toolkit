@@ -103,6 +103,16 @@ describe("validateTasks 依赖与命名校验", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("多个独立环一次全部检出", () => {
+    const dir = taskDir()
+    putFile(dir, "20260903-唐启云-a.md", valid().replace("depends_on: []", "depends_on: [20260903-唐启云-b.md]"))
+    putFile(dir, "20260903-唐启云-b.md", valid().replace("depends_on: []", "depends_on: [20260903-唐启云-a.md]"))
+    putFile(dir, "20260903-唐启云-c.md", valid().replace("depends_on: []", "depends_on: [20260903-唐启云-d.md]"))
+    putFile(dir, "20260903-唐启云-d.md", valid().replace("depends_on: []", "depends_on: [20260903-唐启云-c.md]"))
+    expect(warnTexts(dir).filter((m) => m.includes("循环依赖"))).toHaveLength(2)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("缺 owner/created、文件名与 created 不一致给出软告警（A3）", () => {
     const dir = taskDir()
     putFile(dir, "20260903-唐启云-a.md", valid())

@@ -126,6 +126,24 @@ describe("外部来源解析", () => {
     expect(() => resolveLocalSource(root)).toThrow(/技能名非法/)
   })
 
+  it("清单多条非法条目一次全部报出", () => {
+    const root = join(work, "multi-bad")
+    mkdirSync(root, { recursive: true })
+    writeFileSync(
+      join(root, "skills.json"),
+      `${JSON.stringify({ formatVersion: 1, skills: [{ path: "" }, { path: "skills/ok", previousNames: "bad" }] })}\n`,
+      "utf8",
+    )
+    let message = ""
+    try {
+      resolveLocalSource(root)
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toContain("缺少 path（第 1 条）")
+    expect(message).toContain("previousNames 须为字符串数组")
+  })
+
   it("同一来源内重名或跨来源同名都报错", () => {
     const root = join(work, "dup")
     writeSkill(join(root, "skills", "a"), "same")

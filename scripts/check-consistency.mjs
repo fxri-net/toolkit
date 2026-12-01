@@ -258,7 +258,6 @@ if (existsSync(join(root, NEUTRAL_SKILL))) {
       const hit = item.pattern.exec(body)
       if (!hit) continue
       errors.push(`${file} 的通用技能规范出现${item.label}「${hit[0]}」：改写为实现中立表述`)
-      break
     }
   }
 }
@@ -266,12 +265,23 @@ if (existsSync(join(root, NEUTRAL_SKILL))) {
 // AGENTS 是本仓项目规则：命令示例须用仓库产物直调（node dist/cli.js），写成全局 toolkit 可能验证到已安装旧包。
 // 安装类语句（pnpm add -g / skill install）描述的是用户侧安装入口，不属执行示例，不在此检查面内
 if (existsSync(join(root, "AGENTS.md"))) {
+  // 可变流程细节只进 skills：AGENTS 出现成段流程枚举即提示收敛（C-6）
+  const flowPatterns = [
+    { pattern: /验收\s*→\s*归档\s*→\s*沉淀\s*→\s*提交/, label: "收尾流程枚举" },
+    { pattern: /一次覆盖改动面全部检查/, label: "verify 覆盖细节" },
+    { pattern: /未登记业务改动与任务档体检/, label: "verify 覆盖细节" },
+  ]
   read("AGENTS.md")
     .split("\n")
     .forEach((line, index) => {
       if (/pnpm add -g|skill install/.test(line)) return
       if (/`toolkit\s/.test(line)) {
         errors.push(`AGENTS.md L${index + 1} 的命令示例用了全局 toolkit：改 \`node dist/cli.js <域> …\``)
+      }
+      for (const item of flowPatterns) {
+        if (item.pattern.test(line)) {
+          errors.push(`AGENTS.md L${index + 1} 复述了${item.label}：流程细节留在 skills，AGENTS 只写指针`)
+        }
       }
     })
 }

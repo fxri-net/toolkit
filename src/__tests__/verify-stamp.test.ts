@@ -1,6 +1,6 @@
 // 验收戳：哈希随交付文件变化、任务区文件不计入、写读清除闭环
 import { describe, expect, it } from "vitest"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
@@ -23,10 +23,12 @@ describe("验收戳", () => {
 
   it("写戳、读戳与清除闭环", () => {
     const dir = tempDir("fxts-tk-stamp-")
+    writeFileSync(join(dir, "package.json"), "{}\n")
     mkdirSync(join(dir, "docs"), { recursive: true })
     mkdirSync(join(dir, ".tasks"), { recursive: true })
     writeFileSync(join(dir, "docs/a.md"), "a\n")
     stampVerified(dir, "任务甲", ["docs/a.md"], join(dir, ".tasks"))
+    expect(existsSync(join(dir, ".toolkit", "cache", "verify", "任务甲.json"))).toBe(true)
     const stamp = readVerifyStamp(dir, "任务甲")
     expect(stamp?.files).toEqual(["docs/a.md"])
     expect(stamp?.hash).toBe(hashFiles(["docs/a.md"], dir))

@@ -97,4 +97,32 @@ describe("改动面验收", () => {
     expect(result.steps.map((step) => step.name)).toContain("改动文件 lint")
     rmSync(dir, { recursive: true, force: true })
   })
+
+  it("多个检查同时失败时仍全部输出，不短路", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const runner = () => ({ status: 1, stdout: "", stderr: "失败" })
+    const steps = runAffected(
+      { sources: ["src/a.ts"], tests: ["src/__tests__/a.test.ts"], docs: true, skills: true, templates: true, unmatched: [] },
+      dir,
+      runner,
+    )
+    for (const name of ["改动文件 lint", "技能规范 lint", "规范一致性", "文档校验", "映射测试", "任务档体检"]) {
+      expect(steps.find((step) => step.name === name)?.ok).toBe(false)
+    }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("未登记业务改动默认仅提示，--strict 阻断并列全路径", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const noop = () => ({ status: 0, stdout: "", stderr: "" })
+    const plan = { sources: [], tests: [], docs: false, skills: false, templates: false, unmatched: [] }
+    const relaxed = runAffected(plan, dir, noop, { unregistered: ["src/a.ts", "docs/b.md"] })
+    const step = relaxed.find((item) => item.name === "未登记业务改动")
+    expect(step?.ok).toBe(true)
+    expect(step?.detail).toContain("src/a.ts")
+    expect(step?.detail).toContain("docs/b.md")
+    const strict = runAffected(plan, dir, noop, { strict: true, unregistered: ["src/a.ts"] })
+    expect(strict.find((item) => item.name === "未登记业务改动")?.ok).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
 })

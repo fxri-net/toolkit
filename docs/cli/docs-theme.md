@@ -63,6 +63,7 @@ export default defineConfig({
 
 脚本读取 `localStorage` 的 `fxri-site-width`，无本地选择时回落到 `DEFAULT_WIDTH`；`WidthToggle.vue` 与它共用同一存储键。
 `docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables`、是否接入宽度脚本，缺失只告警；`docs theme write` 结束时也会打印接线提醒。
+写入时同步确保站点运行态（`.vitepress/cache`、`dist`、`.temp`）在项目 `.gitignore` 中被忽略；文档目录不在项目根内时跳过并提示。
 
 ### 首页右侧展示（可选）
 

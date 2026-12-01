@@ -85,6 +85,11 @@ function durationDays(r: TaskRow): number | null {
 // view 默认 all（含归档，保持历史口径），需要排除归档时由调用方显式传入 active
 export function computeStats(tasksDir: string, filter: TaskFilter = {}, view: TaskView = "all"): TaskStats {
   const { rows } = queryTasks(tasksDir, view, filter)
+  return computeStatsFromRows(rows, view)
+}
+
+// 统计主体：接收已查询的行；工作区合计把多仓行合并后一次计算，避免平均值按仓加权的近似误差
+export function computeStatsFromRows(rows: TaskRow[], view: TaskView = "all"): TaskStats {
   const today = todayDash()
   const done = rows.filter((r) => r.status === "已完成")
   const held = rows.filter((r) => r.view === "待完成" && r.status === "搁置")
@@ -149,10 +154,13 @@ export function computeStats(tasksDir: string, filter: TaskFilter = {}, view: Ta
 }
 
 // 渲染终端报表（分组文本，与 CLI 其他输出风格一致）
-export function renderStats(s: TaskStats): string[] {
+// heading=false 供工作区聚合复用：标题与统计口径由调用方统一打印一次，避免逐项目重复
+export function renderStats(s: TaskStats, options: { heading?: boolean } = {}): string[] {
   const lines: string[] = []
-  lines.push("任务统计（周期口径：完成日 − 创建日，仅含已完成）")
-  lines.push(`统计口径：${s.view === "all" ? "含归档" : s.view === "active" ? "仅未完成" : "仅已归档"}`)
+  if (options.heading !== false) {
+    lines.push("任务统计（周期口径：完成日 − 创建日，仅含已完成）")
+    lines.push(`统计口径：${s.view === "all" ? "含归档" : s.view === "active" ? "仅未完成" : "仅已归档"}`)
+  }
   lines.push("")
   lines.push(`已完成样本：${s.duration.count} 个${s.skipped > 0 ? `（另跳过 ${s.skipped} 个缺创建日期或日期异常的行）` : ""}`)
   lines.push(`平均周期：${s.duration.avg} 天　最长周期：${s.duration.max} 天`)

@@ -1,5 +1,5 @@
 // 验收戳：记录一次通过验收的交付文件内容哈希，供 task commit 校验「验收之后不再改文件」。
-// 戳放在仓库已忽略的 .toolkit-verify/ 下，不改工作区、不入库；任务区文件不计入哈希，归档写入不会让戳失效。
+// 戳放在仓库已忽略的 .toolkit/cache/verify/ 下，不改工作区、不入库；任务区文件不计入哈希，归档写入不会让戳失效。
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
@@ -12,10 +12,10 @@ export interface VerifyStamp {
   files: string[]
 }
 
-// 戳文件路径：任务唯一键去掉跨平台非法字符后落到 .toolkit-verify/verify/ 下
+// 戳文件路径：任务唯一键去掉跨平台非法字符后落到 .toolkit/cache/verify/ 下
 function stampFile(cwd: string, key: string): string {
   const safe = key.replace(/[\\/:*?"<>|]/g, "_")
-  return join(findProjectRoot(cwd), ".toolkit-verify", "verify", `${safe}.json`)
+  return join(findProjectRoot(cwd), ".toolkit", "cache", "verify", `${safe}.json`)
 }
 
 // 交付文件集合：排除任务区内的文件（归档、任务档不属于交付物，归档后才提交）

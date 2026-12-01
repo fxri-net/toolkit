@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { parseRegisteredPaths } from "./commit"
 import { stampVerified, clearVerifyStamp } from "./verify-stamp"
+import { findUnregistered } from "./unregistered"
 
 export interface AffectedPlan {
   sources: string[]
@@ -24,6 +25,12 @@ export interface CheckStep {
 
 export interface Runner {
   (command: string, args: string[], cwd: string): { status: number | null; stdout: string; stderr: string }
+}
+
+export interface RunAffectedOptions {
+  // 未登记业务改动是否阻断；默认仅提示（工作区多任务共用时无法可靠判断归属）
+  strict?: boolean
+  unregistered?: string[]
 }
 
 // 测试映射候选：同名测试优先，其次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
@@ -63,12 +70,15 @@ export const defaultRunner: Runner = (command, args, cwd) => {
 
 const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : name)
 
-// 按面执行检查；vitest 相关套件合并为一次调用，避免多个测试进程并发争抢
-export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = defaultRunner): CheckStep[] {
+// 按面执行检查；vitest 相关套件合并为一次调用，避免多个测试进程并发争抢；
+// 各步不短路，任一步失败仍继续执行，便于一次列全全部问题
+export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = defaultRunner, options: RunAffectedOptions = {}): CheckStep[] {
   const steps: CheckStep[] = []
   const cli = process.argv[1] ?? "dist/cli.js"
   const push = (name: string, result: { status: number | null; stderr: string; stdout: string }, okDetail: string) => {
-    steps.push({ name, ok: result.status === 0, detail: result.status === 0 ? okDetail : (result.stderr || result.stdout).trim() })
+    // 两路输出都保留：只取非空的一路会丢掉另一路里的诊断信息
+    const detail = [result.stderr, result.stdout].map((text) => text.trim()).filter(Boolean).join("\n")
+    steps.push({ name, ok: result.status === 0, detail: result.status === 0 ? okDetail : detail })
   }
   if (plan.sources.length > 0) {
     const result = runner(bin("eslint"), plan.sources, cwd)
@@ -96,6 +106,17 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   }
   const check = runner(process.execPath, [cli, "task", "check"], cwd)
   push("任务档体检", check, "无问题")
+  const unregistered = options.unregistered ?? []
+  steps.push({
+    name: "未登记业务改动",
+    ok: unregistered.length === 0 || options.strict !== true,
+    detail:
+      unregistered.length === 0
+        ? "无"
+        : `${unregistered.length} 个未登记：${unregistered.join("、")}${
+            options.strict ? "（--strict 阻断，先补进「影响范围」）" : "（仅提示：确认属本任务请补进「影响范围」，--strict 可阻断）"
+          }`,
+  })
   return steps
 }
 
@@ -104,6 +125,8 @@ export interface TaskVerifyInput {
   key: string
   cwd?: string
   runner?: Runner
+  // 未登记业务改动是否阻断；默认仅提示
+  strict?: boolean
 }
 
 export interface TaskVerifyResult {
@@ -118,7 +141,8 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   const file = findActiveTask(input.tasksDir, input.key)
   const paths = parseRegisteredPaths(readFileSync(file, "utf8"))
   const plan = planAffected(paths, cwd)
-  const steps = runAffected(plan, cwd, input.runner)
+  const unregistered = findUnregistered(cwd, paths, input.tasksDir)
+  const steps = runAffected(plan, cwd, input.runner, { strict: input.strict, unregistered })
   const ok = steps.every((step) => step.ok)
   if (ok) stampVerified(cwd, input.key, paths, input.tasksDir)
   else clearVerifyStamp(cwd, input.key)

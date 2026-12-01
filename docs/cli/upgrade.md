@@ -34,6 +34,7 @@ toolkit upgrade --prune-backups   # 清理迁移备份（--dry-run 预览、--ke
 | `--yes` | 配合 `--all` / `--only` / `--skip`：跳过确认；非交互环境必须显式给出 |
 | `--all` | 全选所有可自动迁移项；与 `--only` / `--skip` 互斥 |
 | `--skip-events` | 跳过使用事件文件的契约版本重写（默认一并迁移） |
+| `--fail-fast` | 遇到首个失败即中止，后续迁移项标 `blocked`（默认继续执行独立项并汇总失败） |
 | `--format json` | 输出八键信封到 stdout |
 | `--layers <layers>` | `global` / `project` / `local`，逗号分隔，缺省三层全迁（含全局面） |
 | `--only <ids>` / `--skip <ids>` | 按迁移项 id 只做 / 跳过；两者同时出现时沿用「先 only 后 skip」 |
@@ -108,7 +109,7 @@ toolkit upgrade --prune-backups   # 清理迁移备份（--dry-run 预览、--ke
 | --- | --- |
 | `plan[]` | 迁移项：`id / surface / action / risk / files / status / reason` |
 | `diffs[]` | `--diff` 时的行级差异：`file / patch`（unified diff 文本） |
-| `applied` / `failed` | 已执行 / 失败的迁移项 id |
+| `applied` / `failed` / `blocked` | 已执行 / 失败 / 因 `--fail-fast` 未执行的迁移项 id |
 | `backups` | 本次备份目录 |
 | `residue` | 复检后仍可自动处理的项 |
 | `restore` | 恢复结果：`restored / removed / skipped / dir` |

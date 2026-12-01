@@ -201,24 +201,38 @@ export function sourceSkillItems(source: SkillSource): SkillItem[] {
 // 跨来源同名检查：同名技能会共用落点与状态条目，直接报错而非静默覆盖
 // 曾用名同样参与唯一性检查：别名与现用名或其他别名重复时，改名迁移会产生歧义
 export function assertUniqueSkillNames(items: SkillItem[]): void {
+  const problems: string[] = []
   const seen = new Map<string, string>()
   for (const item of items) {
     // 名称统一在此把关：安装 / 卸载会把名字 join 到目标目录，非单段名直接拒绝
-    if (!isSingleSegmentName(item.name)) throw new Error(`技能名非法（须为单段名字，不含路径分隔符）：${item.name}（来源 ${item.source}）`)
+    if (!isSingleSegmentName(item.name)) {
+      problems.push(`技能名非法（须为单段名字，不含路径分隔符）：${item.name}（来源 ${item.source}）`)
+      continue
+    }
     const previous = seen.get(item.name)
-    if (previous !== undefined) throw new Error(`技能名冲突：${item.name}（来源 ${previous} / ${item.source}）`)
+    if (previous !== undefined) {
+      problems.push(`技能名冲突：${item.name}（来源 ${previous} / ${item.source}）`)
+      continue
+    }
     seen.set(item.name, item.source)
   }
   const names = new Set(items.map((item) => item.name))
   const aliasOwners = new Map<string, string>()
   for (const item of items) {
     for (const old of item.previousNames) {
-      if (names.has(old)) throw new Error(`技能曾用名与现用名冲突：${old}（来源 ${item.source} 的技能 ${item.name}）`)
+      if (names.has(old)) {
+        problems.push(`技能曾用名与现用名冲突：${old}（来源 ${item.source} 的技能 ${item.name}）`)
+        continue
+      }
       const owner = aliasOwners.get(old)
-      if (owner !== undefined) throw new Error(`技能曾用名冲突：${old}（${owner} / ${item.name}）`)
+      if (owner !== undefined) {
+        problems.push(`技能曾用名冲突：${old}（${owner} / ${item.name}）`)
+        continue
+      }
       aliasOwners.set(old, item.name)
     }
   }
+  if (problems.length > 0) throw new Error(`技能名称校验未通过：\n${problems.map((item) => `- ${item}`).join("\n")}`)
 }
 
 // 依赖展开：按 requires 递归补全技能名；缺失依赖单独回报，由调用方告警

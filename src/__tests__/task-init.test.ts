@@ -1,9 +1,10 @@
 ﻿// init 命令单测：骨架生成、重复执行幂等、.gitignore 追加与跳过、技能入口层、全局技能安装态
 import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest"
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { execSync } from "node:child_process"
-import { initWorkspace, assertWorkspaceInitDir } from "../tasks/init"
+import { initWorkspace, assertWorkspaceInitDir, readProjectRegistry, projectRegistryConflict } from "../tasks/init"
+import { validateTasks } from "../tasks/validate"
 import { resolveTasksPath } from "../tasks/paths"
 import { isIgnoredByRules } from "../git-ignore"
 import { todayCompact } from "../date"
@@ -46,6 +47,7 @@ describe("initWorkspace 骨架生成", () => {
     expect(ignore).toContain(".archive.lock")
     expect(ignore).toContain(".toolkit/trash/")
     expect(ignore).toContain(".toolkit/backup/")
+    expect(ignore).toContain(".toolkit/cache/")
     expect(ignore).toContain(".toolkit/skills.lock")
     expect(ignore).toContain(".toolkit/*.bak")
   })
@@ -494,11 +496,12 @@ describe("initWorkspace .gitignore 处理", () => {
     const lines = content.split("\n")
     const head = lines.indexOf("# @fxri/toolkit 忽略片段（运行时文件与个人本地配置，不入库）")
     // 片段单块连续：头两行之后紧跟 .toolkit 运行态组、片段内旧行与补齐的备份组
-    expect(lines.slice(head, head + 8)).toEqual([
+    expect(lines.slice(head, head + 9)).toEqual([
       "# @fxri/toolkit 忽略片段（运行时文件与个人本地配置，不入库）",
       "# 不想改团队 .gitignore 者，可把这些忽略行写进 .git/info/exclude（本地排除、不进版本控制）",
       ".toolkit/trash/",
       ".toolkit/backup/",
+      ".toolkit/cache/",
       ".toolkit/skills.lock",
       ".toolkit/*.bak",
       ".toolkitrc.local.json",
@@ -545,6 +548,7 @@ describe("initWorkspace .gitignore 处理", () => {
       ".archive.lock",
       ".toolkit/trash/",
       ".toolkit/backup/",
+      ".toolkit/cache/",
       ".toolkit/skills.lock",
       ".toolkit/*.bak",
       ".toolkitrc.local.json",
@@ -956,6 +960,41 @@ describe("initWorkspace 发布型包误打包提醒", () => {
 // 清理全部临时目录
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+
+describe("任务区项目登记", () => {
+  it("init 登记当前项目，重复执行保持一条", () => {
+    const { cwd } = track(runInDir("fxts-tk-registry-"))
+    initWorkspace(".tasks", cwd)
+    initWorkspace(".tasks", cwd)
+    const entries = readProjectRegistry(join(cwd, ".tasks"))
+    expect(entries).toHaveLength(1)
+    expect(entries[0]?.name).toBe(basename(cwd))
+    expect(projectRegistryConflict(join(cwd, ".tasks"))).toBeNull()
+  })
+
+  it("两个项目指向同一任务目录时给出冲突诊断", () => {
+    const { cwd } = track(runInDir("fxts-tk-registry-shared-"))
+    const web = join(cwd, "web")
+    const api = join(cwd, "api")
+    mkdirSync(web, { recursive: true })
+    mkdirSync(api, { recursive: true })
+    initWorkspace("../shared-tasks", web)
+    initWorkspace("../shared-tasks", api)
+    const shared = join(cwd, "shared-tasks")
+    expect(readProjectRegistry(shared)).toHaveLength(2)
+    const conflict = projectRegistryConflict(shared)
+    expect(conflict?.message).toContain("共用登记")
+    expect(conflict?.message).toContain("web")
+    expect(conflict?.message).toContain("api")
+    expect(validateTasks(shared, cwd).issues.some((issue) => issue.level === "warn" && issue.message.includes("共用登记"))).toBe(true)
+  })
+
+  it("--dry-run 不写登记文件", () => {
+    const { cwd } = track(runInDir("fxts-tk-registry-dry-"))
+    initWorkspace(".tasks", cwd, { dryRun: true })
+    expect(existsSync(join(cwd, ".tasks", ".toolkit-projects.json"))).toBe(false)
+  })
 })
 
 describe("任务目录基准", () => {

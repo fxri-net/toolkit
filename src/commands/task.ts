@@ -1,9 +1,9 @@
 // tasks 命令：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出的注册入口与打印
-import { existsSync, readdirSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { basename, join } from "node:path"
 import type { Command } from "commander"
-import { renderTaskBoard } from "../tasks/list"
-import { queryTasks } from "../tasks/query"
+import { renderSummaryLines, renderTaskBoard } from "../tasks/list"
+import { buildSummary, orderRows, queryTasks } from "../tasks/query"
 import { exportTasks, toJSONData } from "../tasks/export"
 import { importTasks } from "../tasks/import"
 import { archiveTasks } from "../tasks/archive"
@@ -19,23 +19,26 @@ import {
   readArchiveFile,
   type ArchiveHistoryCandidate,
 } from "../tasks/archive-maintain"
-import { computeStats, renderStats } from "../tasks/stats"
+import { computeStats, computeStatsFromRows, renderStats } from "../tasks/stats"
 import { validateTasks, type CheckIssue } from "../tasks/validate"
 import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo } from "../tasks/staged"
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, updateTask } from "../tasks/edit"
+import { parsePlanRows, planHash, removePlanTemp, renderPlanTable, writePlanTemp } from "../tasks/plan"
+import { listTaskFiles } from "../tasks/scan"
+import { parseFrontmatter } from "../tasks/parse"
 import { inferScopeDefault } from "../tasks/scope-default"
 import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
 import { askConfirm, askInput, askSelect } from "../cli-ui"
 import { todayCompact } from "../date"
 import { EXIT } from "../exit-codes"
-import type { TaskView, TaskFilter, ImportTarget } from "../tasks/types"
+import type { TaskRow, TaskSummary, TaskView, TaskFilter, ImportTarget } from "../tasks/types"
 import { ALL_STATUSES } from "../tasks/types"
 import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
-import { resolveTasksPath } from "../tasks/paths"
+import { displayRel, resolveTasksPath } from "../tasks/paths"
 import { commitTask } from "../tasks/commit"
 import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
@@ -68,6 +71,8 @@ interface TasksQueryOptions extends TasksCommonOptions {
   since?: string
   until?: string
   format?: string
+  // 只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总
+  workspace?: boolean
 }
 
 // 检测 .changeset 下是否有待发布变更集（排除 README/config）
@@ -136,15 +141,27 @@ function applyStatusFilter(filter: TaskFilter, v?: string): boolean {
 export function registerTasksCommands(program: Command): void {
   // tasks 域：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出
 
-  // 任务子命令公共选项：目录、脱敏、软告警与严格模式
-  function addTasksCommonOptions(command: Command): Command {
+  // 同日同负责人已有任务时返回这些任务文件：新任务须携带计划表哈希才能建档
+  function sameDayTaskFiles(dir: string, owner: string): string[] {
+    const stamp = todayCompact()
+    return listTaskFiles(join(dir, "active")).filter((file) => {
+      const fm = parseFrontmatter(readFileSync(file, "utf8"))
+      return (fm.owner ?? "").trim() === owner && (fm.created ?? "").trim() === stamp
+    })
+  }
+
+  // --row 重复传参累加：需求ID|原始指令|任务|授权|状态
+  const collectRow = (value: string, previous: string[]): string[] => [...previous, value]
+
+  // 任务子命令公共选项：目录、脱敏、软告警与严格模式；strictHint 供个别命令覆写严格模式含义
+  function addTasksCommonOptions(command: Command, strictHint = "任务目录不存在时报错退出（默认容错为空结果）"): Command {
     return command
       .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
       .option("--redact", "开启隐私脱敏")
       .option("--no-redact", "关闭隐私脱敏")
       .option("--warn", "开启软告警")
       .option("--no-warn", "关闭软告警")
-      .option("--strict", "任务目录不存在时报错退出（默认容错为空结果）")
+      .option("--strict", strictHint)
   }
 
   // 任务过滤选项：总览、统计与导出共用
@@ -227,6 +244,86 @@ export function registerTasksCommands(program: Command): void {
       console.error(`⚠️ 操作失败：${(e as Error).message}`)
       process.exitCode = 1
     }
+  }
+
+  // 工作区聚合选项校验：--workspace 与 --dir 互斥（--project 已在入口与 --workspace 互斥）
+  function assertWorkspaceOptions(options: TasksQueryOptions): boolean {
+    if (!options.workspace || options.dir === undefined) return true
+    console.error("⚠️ --workspace 与 --dir 互斥：批量聚合按各仓自己的 task.dir 读取")
+    process.exitCode = 1
+    return false
+  }
+
+  // 视图中文名：总览与统计的工作区标题共用
+  function viewLabel(view: TaskView): string {
+    return view === "active" ? "待完成" : view === "archived" ? "已归档" : "待完成 + 已归档"
+  }
+
+  // 工作区总览：逐项目读取各自 task.dir 后分段展示，末尾给合并汇总；JSON 增加项目维度
+  function runWorkspaceOverview(options: TasksQueryOptions, command: string): void {
+    const repos = workspaceReposOrExit()
+    if (repos === null) return
+    if (!assertJsonFormat(options.format)) return
+    const view = resolveTaskView(options.view, "active")
+    if (!view) return
+    const filter = buildTaskFilter(options)
+    if (!filter) return
+    const redact = resolveRedactEnabled(options.redact)
+    const boards: Array<{ project: string; dir: string; rows: TaskRow[]; summary: TaskSummary }> = repos.map((repo) => {
+      const dir = resolveTasksPath(undefined, repo)
+      const { rows, summary } = queryTasks(dir, view, filter)
+      return { project: basename(repo), dir: displayRel(process.cwd(), dir), rows, summary }
+    })
+    const allRows = orderRows(boards.flatMap((board) => board.rows))
+    const summary = buildSummary(allRows)
+    if (options.format === "json") {
+      const items = boards.flatMap((board) => toJSONData(board.rows, board.summary, redact).items.map((item) => ({ project: board.project, ...item })))
+      printJson(
+        jsonEnvelope({
+          command,
+          data: { summary, projects: boards.map((board) => ({ project: board.project, tasksDir: board.dir, summary: board.summary })), items },
+        }),
+      )
+      return
+    }
+    console.log(`任务总览（工作区聚合，${viewLabel(view)}）：\n`)
+    for (const board of boards) {
+      console.log(`▶ ${board.project}（${board.dir}）`)
+      renderTaskBoard(board.rows, board.summary, view, filter, redact, { heading: false, summary: false })
+      console.log("")
+    }
+    console.log(`汇总（${boards.length} 个项目）：`)
+    for (const text of renderSummaryLines(summary)) console.log(text)
+  }
+
+  // 工作区统计：逐项目查询后合并行数据再算合计，避免平均值按仓加权失真
+  function runWorkspaceStats(options: TasksQueryOptions): void {
+    const repos = workspaceReposOrExit()
+    if (repos === null) return
+    if (!assertJsonFormat(options.format)) return
+    const view = resolveTaskView(options.view, "all")
+    if (!view) return
+    const filter = buildTaskFilter(options)
+    if (!filter) return
+    const boards = repos.map((repo) => {
+      const dir = resolveTasksPath(undefined, repo)
+      const { rows } = queryTasks(dir, view, filter)
+      return { project: basename(repo), dir: displayRel(process.cwd(), dir), rows }
+    })
+    const projects = boards.map((board) => ({ project: board.project, tasksDir: board.dir, stats: computeStatsFromRows(board.rows, view) }))
+    const combined = computeStatsFromRows(boards.flatMap((board) => board.rows), view)
+    if (options.format === "json") {
+      printJson(jsonEnvelope({ command: "task stats", data: { stats: combined, projects } }))
+      return
+    }
+    console.log("任务统计（工作区聚合；口径：完成日 − 创建日，仅含已完成）")
+    console.log(`统计口径：${view === "all" ? "含归档" : view === "active" ? "仅未完成" : "仅已归档"}`)
+    for (const project of projects) {
+      console.log(`▶ ${project.project}（${project.tasksDir}）`)
+      for (const text of renderStats(project.stats, { heading: false })) console.log(text)
+    }
+    console.log(`▶ 合计（${projects.length} 个项目）`)
+    for (const text of renderStats(combined, { heading: false })) console.log(text)
   }
 
   // 整理候选的处置选项：默认推荐合并，拆分与暂不处理由用户改选
@@ -728,7 +825,8 @@ export function registerTasksCommands(program: Command): void {
       warns += result.warnCount
       const mark = result.errorCount > 0 ? "✖" : result.warnCount > 0 ? "⚠️" : "✔"
       console.log(`${mark} ${repo}：错误 ${result.errorCount} 项 / 警告 ${result.warnCount} 项`)
-      for (const issue of result.issues.slice(0, 5)) console.log(`  [${issue.level}] ${issue.file}：${issue.message}`)
+      // 逐条打印全部问题：截断会让用户重跑才能看到剩余项，与「一次列全」相悖
+      for (const issue of result.issues) console.log(`  [${issue.level}] ${issue.file}：${issue.message}`)
     }
     console.log(`汇总：${repos.length} 个仓库，错误 ${errors} 项 / 警告 ${warns} 项`)
     if (errors > 0) process.exitCode = 1
@@ -782,7 +880,13 @@ export function registerTasksCommands(program: Command): void {
   addTasksFilterOptions(tasksCmd)
   tasksCmd
     .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .option("--workspace", "只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）")
     .action(async (options: TasksQueryOptions) => {
+      if (!assertWorkspaceOptions(options)) return
+      if (options.workspace) {
+        runWorkspaceOverview(options, "task")
+        return
+      }
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       await runTasksOverview(options, "task")
     })
@@ -791,10 +895,18 @@ export function registerTasksCommands(program: Command): void {
   const tasksListCmd = tasksCmd.command("list", { hidden: true })
   addTasksCommonOptions(tasksListCmd)
   addTasksFilterOptions(tasksListCmd)
-  tasksListCmd.option("--format <format>", "输出格式（json，输出到 stdout）").action(async (options: TasksQueryOptions) => {
-    if (!(await ensureProjectSelected({ readOnly: true }))) return
-    await runTasksOverview(options, "task list")
-  })
+  tasksListCmd
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .option("--workspace", "只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）")
+    .action(async (options: TasksQueryOptions) => {
+      if (!assertWorkspaceOptions(options)) return
+      if (options.workspace) {
+        runWorkspaceOverview(options, "task list")
+        return
+      }
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      await runTasksOverview(options, "task list")
+    })
 
   // 新建任务：TTY 无参进入交互，非 TTY 须显式标题与 --yes
   tasksCmd
@@ -806,9 +918,10 @@ export function registerTasksCommands(program: Command): void {
     .option("--scope <scope>", "影响范围（单值，如 cli / docs / skills）")
     .option("--depends-on <keys...>", "依赖的任务唯一键（可多个）")
     .option("--plan <text>", "计划位置行文案")
+    .option("--plan-hash <hash>", "计划表哈希（toolkit task plan 输出）")
     .option("--dry-run", "只预览文件路径，不写盘")
     .option("--yes", "非交互确认写入")
-    .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; dryRun?: boolean; yes?: boolean }) => {
+    .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; planHash?: string; dryRun?: boolean; yes?: boolean }) => {
       // 写命令前置守卫：多仓工作区按唯一信号推断，推断不出再交互 / 报错
       if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
@@ -853,12 +966,47 @@ export function registerTasksCommands(program: Command): void {
         process.exitCode = EXIT.INTERACTIVE
         return
       }
+      // 同日同负责人已建档：必须先出计划表并登记哈希，避免多任务跳过计划
+      if (!options.dryRun && !options.planHash && sameDayTaskFiles(dir, (owner ?? defaultOwner()).trim()).length > 0) {
+        console.error("⚠️ 同日同负责人已有任务：请先运行 toolkit task plan，再用 --plan-hash <hash> 登记计划表")
+        process.exitCode = 1
+        return
+      }
       try {
-        const result = createTask({ dir, title, owner, scope: scope ?? "cli", dependsOn: options.dependsOn, plan: options.plan, dryRun: options.dryRun })
+        const result = createTask({ dir, title, owner, scope: scope ?? "cli", dependsOn: options.dependsOn, plan: options.plan, planHash: options.planHash, dryRun: options.dryRun })
         if (options.dryRun) console.log(line.hint(`[预演] 将创建任务档：${result.file}`))
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))
           console.log(line.hint("下一步：补齐背景 / 实施方案 / 影响范围 / 验证方式，再运行 toolkit task check"))
+        }
+      } catch (e) {
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+      }
+    })
+
+  // 计划表：固定列渲染到 .toolkit/cache/plan，展示后立即删除，只输出哈希
+  tasksCmd
+    .command("plan")
+    .description("渲染计划表：临时文件展示后立即删除，输出计划哈希供 task add 登记")
+    .option("--row <row>", "计划行（可重复）：需求ID|原始指令|任务|授权|状态", collectRow, [])
+    .action(async (options: { row?: string[] }) => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      try {
+        const rows = parsePlanRows(options.row ?? [])
+        if (rows.length === 0) {
+          console.error("⚠️ 至少提供一行 --row")
+          process.exitCode = 1
+          return
+        }
+        const table = renderPlanTable(rows)
+        const hash = planHash(table)
+        const file = writePlanTemp(process.cwd(), hash, table)
+        try {
+          console.log(table)
+          console.log(`\n计划表哈希：${hash}`)
+        } finally {
+          removePlanTemp(file)
         }
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
@@ -1054,11 +1202,14 @@ export function registerTasksCommands(program: Command): void {
       runArchiveHistoryCheck(options as never)
     })
 
-  addTasksCommonOptions(tasksCmd.command("verify <key>").description("改动面验收：只跑任务登记文件相关的 lint、映射测试、文档校验与任务档体检"))
+  addTasksCommonOptions(
+    tasksCmd.command("verify <key>").description("改动面验收：任务登记文件的 lint、映射测试、技能 / 文档校验、未登记业务改动与任务档体检"),
+    "未登记业务改动时阻断（默认仅提示）",
+  )
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action(async (key: string, options: TasksCommonOptions & { format?: string }) => {
+    .action(async (key: string, options: TasksCommonOptions & { strict?: boolean; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
-      const result = verifyTask({ tasksDir: resolveTasksPath(options.dir), key })
+      const result = verifyTask({ tasksDir: resolveTasksPath(options.dir), key, strict: options.strict })
       if (options.format === "json") {
         console.log(JSON.stringify({ schemaVersion: "1.0", command: "task verify", code: result.ok ? 200 : 500, message: result.ok ? "通过" : "失败", data: result }, null, 2))
       } else {
@@ -1107,7 +1258,13 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksFilterOptions(addTasksCommonOptions(tasksCmd.command("stats").description("任务统计：周期 / 滞留 / 吞吐")))
     .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .option("--workspace", "只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）")
     .action(async (options: TasksQueryOptions) => {
+      if (!assertWorkspaceOptions(options)) return
+      if (options.workspace) {
+        runWorkspaceStats(options)
+        return
+      }
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       runTasksStats(options)
     })

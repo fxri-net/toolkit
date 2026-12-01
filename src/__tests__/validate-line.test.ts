@@ -16,6 +16,35 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("多个未勾选复选框与待办标记一次全部列出", () => {
+    const dir = makeTasksDir("fxts-tk-line-")
+    writeActiveTask(dir, "20260903-唐启云-多处.md", { body: "- [ ] 甲\n- [ ] 乙\n\n- 待办：丙\n- TODO：丁" })
+    const issues = validateTasks(dir).issues
+    expect(issues.filter((i) => i.message.includes("未勾选待办项"))).toHaveLength(2)
+    expect(issues.filter((i) => i.message.includes("未闭合待办标记"))).toHaveLength(2)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("同日同负责人多任务须共享计划哈希", () => {
+    const dir = makeTasksDir("fxts-tk-plan-")
+    writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景\n\n> 计划：abc123def456" })
+    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：abc123def456" })
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
+    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n无计划" })
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("缺少「> 计划"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("存量多任务未登记计划哈希时只告警", () => {
+    const dir = makeTasksDir("fxts-tk-plan-")
+    writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景" })
+    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景" })
+    const issues = validateTasks(dir).issues
+    expect(issues.some((i) => i.level === "warn" && i.message.includes("未登记计划哈希"))).toBe(true)
+    expect(issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("文件级问题（active 根目录直放）不带行号", () => {
     const dir = makeTasksDir("fxts-tk-line-")
     const name = "20260903-唐启云-根目录.md"

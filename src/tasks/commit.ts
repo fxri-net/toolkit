@@ -1,6 +1,6 @@
 // 任务级提交隔离：只把任务登记的文件写入临时索引并提交，工作区其余改动不参与
 import { existsSync, readFileSync, rmSync } from "node:fs"
-import { basename, join, resolve } from "node:path"
+import { basename, join, relative, resolve, sep } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
@@ -9,6 +9,7 @@ import { parseFrontmatter } from "./parse"
 import { findGitRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "./verify-stamp"
+import { findUnregistered } from "./unregistered"
 
 export interface TaskCommitInput {
   tasksDir: string
@@ -56,10 +57,11 @@ const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) 
 // 在途任务：已开工（进行中 / 阻塞）才可能已有未提交改动；待办 / 搁置尚未动文件，不算冲突
 const IN_FLIGHT_STATUSES = new Set(["进行中", "阻塞"])
 
-// 同一路径被两个及以上在途任务登记时中止：临时索引按文件取内容，无法切分同一文件内的两方改动
-function assertNoOverlap(tasksDir: string, selfFile: string, paths: string[]): void {
+// 同一路径被两个及以上在途任务登记时冲突：临时索引按文件取内容，无法切分同一文件内的两方改动；
+// 返回全部冲突，由调用方与其它预检问题一起抛出
+function findOverlap(tasksDir: string, selfFile: string, paths: string[]): string[] {
   const activeDir = join(tasksDir, "active")
-  if (!existsSync(activeDir)) return
+  if (!existsSync(activeDir)) return []
   const owner = new Map<string, string[]>()
   for (const file of listTaskFiles(activeDir)) {
     if (file === selfFile) continue
@@ -69,12 +71,7 @@ function assertNoOverlap(tasksDir: string, selfFile: string, paths: string[]): v
       owner.set(path, [...(owner.get(path) ?? []), basename(file)])
     }
   }
-  const conflicts = paths
-    .filter((path) => owner.has(path))
-    .map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
-  if (conflicts.length > 0) {
-    throw new Error(`以下文件同时被其它在途任务登记，无法按文件切分提交：${conflicts.join("；")}；请先协调或改用独立工作树`)
-  }
+  return paths.filter((path) => owner.has(path)).map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
 }
 
 // 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容
@@ -100,28 +97,41 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   if (!input.message.trim()) throw new Error("缺少提交信息：用 -m \"类型：描述\" 提供")
   const { file, content } = findTaskContent(input.tasksDir, input.key)
   const paths = parseRegisteredPaths(content)
+  const gitRoot = findGitRoot(cwd) ?? cwd
+  // 从归档块提交时自动带上归档文件本身：作者可能忘记登记，归档必须与代码同提交；
+  // 任务区在仓库外时归档留在任务库，不加入本次提交范围
+  if (isInside(resolve(file), resolve(input.tasksDir, "archive")) && isInside(resolve(file), gitRoot)) {
+    const archiveRel = relative(cwd, file).split(sep).join("/")
+    if (archiveRel && !paths.includes(archiveRel)) paths.push(archiveRel)
+  }
   if (paths.length === 0) throw new Error("任务「影响范围」未登记任何文件路径：先补 - 文件：… 或 - 文档触达：…")
-  assertNoOverlap(input.tasksDir, file, paths)
 
   // 任务区在仓库外：归档留在任务库，本次只提交仓库内文件；跨库路径无法进临时索引
-  const gitRoot = findGitRoot(cwd) ?? cwd
   const external = !isInside(resolve(input.tasksDir), gitRoot)
   const scoped = external ? paths.filter((path) => isInside(resolve(cwd, path), gitRoot)) : paths
   if (scoped.length === 0) throw new Error("任务区在仓库外，登记的文件均不在当前仓库内：没有可提交的内容")
 
-  const missing = scoped.filter((path) => !existsSync(join(cwd, path)))
-  if (missing.length > 0) throw new Error(`登记的文件不存在：${missing.join("、")}`)
-
+  // 预检一次收集全部可并行判定的问题，避免修一项才发现下一项；
   // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
-  // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳
+  // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
+  const issues: string[] = []
+  const missing = scoped.filter((path) => !existsSync(join(cwd, path)))
+  if (missing.length > 0) issues.push(`登记的文件不存在：${missing.join("、")}`)
+
+  const overlap = findOverlap(input.tasksDir, file, paths)
+  if (overlap.length > 0) {
+    issues.push(`以下文件同时被其它在途任务登记，无法按文件切分提交：${overlap.join("；")}；请先协调或改用独立工作树`)
+  }
+
   const deliverable = deliverableFiles(scoped, input.tasksDir, cwd)
   if (deliverable.length > 0) {
     const stamp = readVerifyStamp(cwd, input.key)
-    if (!stamp) throw new Error(`登记文件尚未验收：先运行 task verify ${input.key}`)
-    if (stamp.hash !== hashFiles(deliverable, cwd)) {
-      throw new Error(`验收后登记文件有改动：先重跑 task verify ${input.key}`)
-    }
+    if (!stamp) issues.push(`登记文件尚未验收：先运行 task verify ${input.key}`)
+    else if (stamp.hash !== hashFiles(deliverable, cwd)) issues.push(`验收后登记文件有改动：先重跑 task verify ${input.key}`)
+    const unregistered = findUnregistered(cwd, scoped, input.tasksDir)
+    if (unregistered.length > 0) issues.push(`存在未登记的业务改动：${unregistered.join("、")}；确认属本任务请补进「影响范围」`)
   }
+  if (issues.length > 0) throw new Error(issues.join("\n"))
 
   const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
   if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")

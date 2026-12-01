@@ -185,19 +185,31 @@ function applyItem(
   return { manual: item.manualHint ? [item.manualHint] : [] }
 }
 
-// 应用整份计划：逐项执行，失败即停；手动项跳过并在结果中保留
+// 应用整份计划：默认逐项继续执行并汇总失败，fail-fast 时首个失败后中止其余项；
+// 手动项跳过并在结果中保留
 export function applyUpgrade(
   items: UpgradeItem[],
-  options: { cwd: string; tasksDir: string; scope?: "project" | "global"; pruneLegacy?: boolean },
+  options: {
+    cwd: string
+    tasksDir: string
+    scope?: "project" | "global"
+    pruneLegacy?: boolean
+    failFast?: boolean
+    // 单测注入点：默认走真实 applyItem；仅供测试模拟失败项
+    apply?: (item: UpgradeItem) => { manual: string[] }
+  },
 ): UpgradeApplyResult {
   const session = new BackupSession(options.cwd, options.scope ?? "project")
   // 全局面迁移项复用同一会话，避免同一备份根被两个会话重复写清单
   const globalSession = options.scope === "global" ? session : new BackupSession(options.cwd, "global")
   const result: UpgradeApplyResult = { applied: [], failed: [], backups: [] }
-  for (const item of items) {
+  const runItem =
+    options.apply ?? ((item: UpgradeItem) => applyItem(item, options.cwd, options.tasksDir, session, globalSession, { pruneLegacy: options.pruneLegacy }))
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index]!
     if (item.status === "manual") continue
     try {
-      const outcome = applyItem(item, options.cwd, options.tasksDir, session, globalSession, { pruneLegacy: options.pruneLegacy })
+      const outcome = runItem(item)
       item.status = outcome.manual.length > 0 ? "manual" : "applied"
       if (outcome.manual.length > 0) item.manualHint = outcome.manual.join("；")
       else result.applied.push(item.id)
@@ -205,7 +217,13 @@ export function applyUpgrade(
       item.status = "failed"
       item.manualHint = error instanceof Error ? error.message : String(error)
       result.failed.push(item.id)
-      break
+      if (options.failFast) {
+        // 中止后未执行的自动项标 blocked，交由调用方在结果中列出
+        for (const rest of items.slice(index + 1)) {
+          if (rest.status !== "manual") rest.status = "blocked"
+        }
+        break
+      }
     }
   }
   const dir = session.finalize()

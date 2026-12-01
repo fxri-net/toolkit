@@ -6,8 +6,8 @@ export type UpgradeSurface = "config" | "project-file" | "skill" | "convention" 
 // 配置层：全局 / 项目 / 本地
 export type UpgradeLayer = "global" | "project" | "local"
 
-// 单项状态：计划 / 已应用 / 跳过 / 需人工 / 失败
-export type UpgradeStatus = "planned" | "applied" | "skipped" | "manual" | "failed"
+// 单项状态：计划 / 已应用 / 跳过 / 需人工 / 失败 / 已中止（fail-fast 后未执行）
+export type UpgradeStatus = "planned" | "applied" | "skipped" | "manual" | "failed" | "blocked"
 
 // 单项风险：低（纯结构改写）/ 中（删产物或改工程文件）/ 高（跨层或不可自动回滚）
 export type UpgradeRisk = "low" | "medium" | "high"

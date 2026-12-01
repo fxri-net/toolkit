@@ -73,7 +73,11 @@ export function loadRuleset(dir = defaultRulesDir()): Ruleset {
   if (!Array.isArray(parsed.modules) || !isRecord(parsed.presets) || !Array.isArray(parsed.pages)) {
     throw new Error(`规则清单缺少 modules / presets / pages：${file}`)
   }
-  const modules: RuleModuleMeta[] = parsed.modules.map((item) => {
+  // 条目级问题全部收集后一次抛出：编辑器逐个修正时无需每次重跑才知道下一处
+  const problems: string[] = []
+  const modules: RuleModuleMeta[] = []
+  const ids = new Set<string>()
+  for (const [index, item] of (parsed.modules as unknown[]).entries()) {
     if (
       !isRecord(item) ||
       typeof item.id !== "string" ||
@@ -81,14 +85,15 @@ export function loadRuleset(dir = defaultRulesDir()): Ruleset {
       typeof item.summary !== "string" ||
       typeof item.file !== "string"
     ) {
-      throw new Error(`规则清单存在不合法的模块条目：${file}`)
+      problems.push(`规则清单存在不合法的模块条目（第 ${index + 1} 条）`)
+      continue
     }
-    return { id: item.id, title: item.title, summary: item.summary, file: item.file }
-  })
-  const ids = new Set<string>()
-  for (const mod of modules) {
-    if (ids.has(mod.id)) throw new Error(`规则清单存在重复模块 id「${mod.id}」：${file}`)
-    ids.add(mod.id)
+    if (ids.has(item.id)) {
+      problems.push(`规则清单存在重复模块 id「${item.id}」`)
+      continue
+    }
+    ids.add(item.id)
+    modules.push({ id: item.id, title: item.title, summary: item.summary, file: item.file })
   }
   const presets: Record<string, RulePreset> = {}
   for (const [name, value] of Object.entries(parsed.presets)) {
@@ -99,22 +104,32 @@ export function loadRuleset(dir = defaultRulesDir()): Ruleset {
       !Array.isArray(value.modules) ||
       value.modules.some((item) => typeof item !== "string")
     ) {
-      throw new Error(`规则预设「${name}」须为 label / summary / modules 对象：${file}`)
+      problems.push(`规则预设「${name}」须为 label / summary / modules 对象`)
+      continue
     }
-    for (const id of value.modules as string[]) {
-      if (!ids.has(id)) throw new Error(`规则预设「${name}」引用了未知模块「${id}」：${file}`)
+    const unknown = (value.modules as string[]).filter((id) => !ids.has(id))
+    if (unknown.length > 0) {
+      problems.push(`规则预设「${name}」引用了未知模块「${unknown.join("、")}」`)
+      continue
     }
     presets[name] = { label: value.label, summary: value.summary, modules: value.modules as string[] }
   }
-  const pages: RulePage[] = parsed.pages.map((item) => {
+  const pages: RulePage[] = []
+  for (const [index, item] of (parsed.pages as unknown[]).entries()) {
     if (!isRecord(item) || typeof item.page !== "string" || !Array.isArray(item.modules)) {
-      throw new Error(`规则清单存在不合法的页面映射：${file}`)
+      problems.push(`规则清单存在不合法的页面映射（第 ${index + 1} 条）`)
+      continue
     }
-    for (const id of item.modules as unknown[]) {
-      if (typeof id !== "string" || !ids.has(id)) throw new Error(`规则页面「${item.page}」引用了未知模块「${String(id)}」：${file}`)
+    const unknown = (item.modules as unknown[]).filter((id) => typeof id !== "string" || !ids.has(id))
+    if (unknown.length > 0) {
+      problems.push(`规则页面「${item.page}」引用了未知模块「${unknown.map((id) => String(id)).join("、")}」`)
+      continue
     }
-    return { page: item.page, modules: item.modules as string[] }
-  })
+    pages.push({ page: item.page, modules: item.modules as string[] })
+  }
+  if (problems.length > 0) {
+    throw new Error(`规则清单校验未通过：\n${problems.map((item) => `- ${item}`).join("\n")}：${file}`)
+  }
   return { schemaVersion: RULESET_VERSION, modules, presets, pages }
 }
 

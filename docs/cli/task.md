@@ -28,40 +28,52 @@ toolkit task update 命令分组 --status 进行中 --yes # 改状态 / 字段�
 toolkit task update 命令分组 --start-proof "全部开始，按计划执行" --yes # 补记开工凭据；无执行动作写 无需执行（仅评估/记录）
 toolkit task --dir <path>         # 指定任务目录（CLI 参数 > 配置 task.dir > 默认 .tasks）
 toolkit task check --strict       # 任务目录不存在时报错退出（默认容错为空结果）
+toolkit task --workspace          # 只读聚合：逐仓读取各自 task.dir 后汇总（多仓工作区）
+toolkit task stats --workspace    # 统计同样支持工作区聚合
 ```
 
 ## 任务域选项
 
 | 选项 | 说明 |
 | --- | --- |
-| `--dir <path>` | 任务目录（优先级：CLI 参数 > 配置 `task.dir` > 默认 `.tasks`） |
+| `--dir <path>` | 任务目录（优先级：CLI 参数 > 配置 `task.dir` > 默认 `.tasks`；不支持 `~` 家目录写法，会直接拒绝） |
 | `--redact` / `--no-redact` | 开启/关闭隐私脱敏（默认开启） |
 | `--warn` / `--no-warn` | 开启/关闭软告警（默认开启；作用于 `check` 的 warn 输出、归档时的变更集提醒） |
 | `--strict` | 任务目录不存在时报错退出（默认容错为空结果） |
+| `--workspace` | 只读聚合：递归发现下方独立项目，各自读取 `task.dir` 后汇总（仅 `task` / `list` / `stats`；与 `--dir`、`--project` 互斥） |
 
 ## 子命令
 
 | 子命令 | 一句话 |
 | --- | --- |
-| `list` | 待完成看板（等价于裸 `task`；隐式子命令，帮助中不展示） |
+| `list` | 待完成看板（等价于裸 `task`；隐式子命令，帮助中不展示；支持 `--workspace` 只读聚合） |
 | `init` | 初始化任务区：目录骨架、规范载体、技能入口壳、忽略片段与 prepare 钩子（幂等，已存在不覆盖；`--dry-run` 只输出动作清单；显式 `--dir` 默认写入项目层配置，`--no-save` 可关闭） |
-| `add` | 按模板新建任务档；TTY 无参进入交互（标题、负责人、范围三次输入，按 ESC 取消且不建档），非 TTY 须 `--title` 与 `--yes` |
+| `add` | 按模板新建任务档；TTY 无参进入交互（标题、负责人、范围三次输入，按 ESC 取消且不建档），非 TTY 须 `--title` 与 `--yes`；同日同负责人已有任务时须带 `--plan-hash` |
+| `plan` | 渲染固定列计划表：临时文件展示后立即删除，输出哈希供 `task add --plan-hash` 登记 |
 | `update <key>` | 改状态 / 负责人 / 范围 / 依赖；终态须提供 `--completed`，非终态自动清空；从 `搁置` 转出时自动删除 `## 搁置` 节（转 `已放弃` 保留）。`--start-proof <原句>` 写入或替换 `> 开工凭据：` 行；转 `已完成` 时缺有效开工凭据会报错 |
 | `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺有效开工凭据时拒绝归档 |
 | `check` | 校验 active 任务、规范载体、入口壳、运行时产物忽略、变更集与文件卫生（只报不改） |
 | `commit <key>` | 按任务「影响范围」登记的文件提交：临时索引，工作区其余改动不参与；同文件被多个在途任务登记时中止 |
-| `verify <key>` | 改动面验收：登记文件的 lint、映射测试、文档校验与任务档体检；不含全量类型与回归 |
+| `verify <key>` | 改动面验收：登记文件的 lint、映射测试、技能 / 文档校验、未登记业务改动提示与任务档体检；不含全量类型与回归 |
 | `normalize` | 检查并修复归档块；`--fix` 修复，`--check` 显式声明只读 |
-| `stats` | 周期统计（人用视图，不落盘） |
+| `stats` | 周期统计（人用视图，不落盘；`--workspace` 逐项目统计并给合计） |
 | `export [path]` | 导出任务：省略路径或 `-` 输出到标准输出；写文件时按扩展名识别 csv / xlsx / json，可用 `--format` 覆盖 |
 | `import [file]` | 从文件或标准输入导入任务；`--target` 指定 active / archive，`--on-conflict` 控制同名文件处理 |
 
 不带子命令时输出待完成看板，末尾的汇总和 `stats` 使用同一套统计维度；任务正文的 `> 批次：第 N 批（共 M 批）` 行会被解析进「按批次」汇总。
 
+`--workspace` 只读聚合逐项目分段展示（标题带项目名与任务目录），末尾给合并汇总；`--format json` 时 `data` 含 `summary` / `projects` / `items`，逐条记录带 `project` 字段。归档属写操作，不提供 `--workspace`。
+
 `task add` 交互的影响范围默认取自项目内最近一条任务（含归档），读不到时回落 `cli`；负责人默认取 git 用户名。
 
 机器可读只在 `list` / `stats`（`--format json`）与 `export`（`--format json` 或标准输出）提供；
 `check` / `archive` / `normalize` 为文本报告，不支持 `--format json`。
+
+### plan
+
+- 按 `--row "需求ID|原始指令|任务|授权|状态"` 渲染固定列计划表，行序即执行顺序，不写总数。
+- 表格写 `.toolkit/cache/plan/<hash>.md`，打印后立即删除；仓库不留计划文件，末尾输出 `计划表哈希：<hash>`。
+- 同日同负责人已有任务时，`task add` 须带 `--plan-hash <hash>`；`task check` 校验同批任务共享同一哈希，缺失或不一致报 error。
 
 ### init
 
@@ -122,8 +134,12 @@ toolkit task archive check --range 基线..HEAD --pending
 ### verify
 
 - 读任务「影响范围」登记路径：源码跑 eslint。
-- 按 `src/**/<name>.ts` 推导测试并运行：同名 `src/__tests__/<name>.test.ts` 优先，其次 `task-<name>.test.ts`（含 `x-task.ts → task-x.test.ts`）。
-- 按触达面补齐：技能 → `skill lint` + 规范一致性；技能 / 文档 / 模板 → 文档一致性测试；源码 → 映射测试与 `cli-golden` 合并为一次 vitest 调用；触及文档或模板 → `docs check`；始终跑任务档体检。
+- 按 `src/**/<name>.ts` 推导测试并运行：同名 `src/__tests__/<name>.test.ts` 优先，
+  其次 `task-<name>.test.ts`（含 `x-task.ts → task-x.test.ts`）。
+- 按触达面补齐：技能 → `skill lint` + 规范一致性；技能 / 文档 / 模板 → 文档一致性测试。
+  源码 → 映射测试与 `cli-golden` 合并为一次 vitest 调用；触及文档或模板 → `docs check`；始终跑任务档体检。
+- 未登记业务改动：`git status` 中的业务面改动（`src/` `skills/` `templates/` `docs/` `concepts/` `scripts/` 与根 `AGENTS.md` `README.md` `SPEC.md`）减去登记路径与任务区后一次列全；默认仅提示，`--strict` 阻断。
+- 各步不短路：任一步失败仍继续执行其余检查，一次列全全部问题。
 - 全部通过后写验收戳（交付文件内容哈希，任务区文件不计入）；失败即清戳。
 - 不含全量类型检查、覆盖率与全量测试；输出会写明「由合并级全量门禁兜底」。推导不到测试时提示补登记，不静默通过。
 - 支持 `--format json`。
@@ -133,6 +149,7 @@ toolkit task archive check --range 基线..HEAD --pending
 - 读任务档「影响范围」里的 `- 文件：…` 与 `- 文档触达：…`，只把这些路径写进临时索引（`GIT_INDEX_FILE`）后提交，工作区其余改动不进入提交。
 - 校验：`-m` 必填；登记文件须存在且有改动；同一路径被其它在途任务登记时中止并列出任务，提示改用独立工作树。
   在途只算进行中 / 阻塞，待办 / 搁置尚未动文件、共写同一文档不构成冲突。
+- 预检一次收集全部问题后分行抛出：登记文件不存在、在途任务占用路径、未验收或验收后改动、未登记业务改动；git 索引操作保持串行。
 - 提交前校验验收戳：未验收或验收后登记文件有改动即拒绝，提示先重跑 `task verify`；提交成功删除验收戳。
 - 任务区在仓库外时只提交仓库内文件，归档留在任务库；stderr 提示一句，不阻断提交。
 - 提交后按登记路径把真实索引刷到新 HEAD，工作区不残留假删除 / 假修改；其他已暂存内容不受影响。
@@ -143,6 +160,8 @@ toolkit task archive check --range 基线..HEAD --pending
 校验 active 任务与下列形态，只报不改：
 
 - **在途登记冲突**：同一路径被多个进行中 / 阻塞任务登记时软告警（提交时无法按文件切分），待办 / 搁置不计入
+- **计划哈希**：同日同负责人 ≥2 个任务须共享同一「> 计划：<hash>」，缺失或不一致报 error
+- **同目录共用登记**：任务区 `.toolkit-projects.json` 记录了至少两个项目时软告警，提示各指向共享根下的独立子目录；只诊断，不阻断写命令
 - **暂存区（`--staged`）**：读取一次 git 暂存区，`<任务区>/active/` 下的任务档默认不入库，命中即 error；
   先 `toolkit task archive` 再提交，确需提交时用 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1` 放行；未传该选项不读取 git；
   流水线环境（`FX_TOOLKIT_PIPELINE` 非空且非 `0`）直接跳过，不启动 git

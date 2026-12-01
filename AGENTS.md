@@ -56,11 +56,13 @@
   **禁止在本文件或 CI 配置里另写步骤枚举**。裁剪参数、流水线判别与适用范围以 `scripts/verify.mjs` 为准（流水线判别只认 `FX_TOOLKIT_PIPELINE`）。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；
   类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
-- **任务级验收与全量分层**：任务提交前跑 `node dist/cli.js task verify <键>`（改动面 lint、映射测试、文档校验与任务档体检）；
+- **任务级验收与全量分层**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准。
   全量 `pnpm verify` 是唯一串行点，在推送后 CI 与发布前执行，失败即不得交付、修复后重跑全量。
   归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，
   不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
+- **检查一次列全、修复一次改完**：同一轮检查须把所有问题一并列出（检查命令不得只报首个问题），修复时全量检索同类点一次改完再重跑，不逐条试错；
+  预检类命令（如 `task commit`）把可并行判定的问题聚合后一次抛出。
 - **验收与提交须串联失败即止**：`node dist/cli.js task verify` 与 `node dist/cli.js task commit` 之间用 `&&` 串联或分步执行，禁止用 `;`；
   步骤失败命中环境抖动特征（文件占用 / 权限 / 超时）时自动重试一次并打印提示，重试仍失败才判未过。
 - **覆盖率门禁按职责分层**：阈值、分层清单与本地口径以 `scripts/check-coverage.mjs` 为唯一真源；通过时给一行结论，失败才展开未覆盖明细。
@@ -82,8 +84,8 @@
   执行前列出目标并确认，优先用本仓 CLI（`node dist/cli.js`），不用原生 `Remove-Item -Recurse` / `rm -rf`；
   代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底；
   披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
-- 任务收尾按「改完文件 → `node dist/cli.js task verify` → 归档 → `node dist/cli.js task commit`」执行：verify 一次覆盖改动面全部检查（lint、映射测试、文档、技能、一致性、快照），通过后写验收戳；commit 校验戳，验收后改动即拒绝，提交为最后一步、提交后不再补检；发现遗漏时补 verify 覆盖而不是追加修补提交；
-  归档后用 `task commit` 从归档块登记提交，任务档与代码同一提交；全量门禁只在 CI 与发布前执行。
+- 任务收尾流程（verify、归档、沉淀、commit 的顺序与校验口径）以 `skills/fxri-plan-task/` 的 §6 为准；
+  本仓只要求：提交前必须通过 `node dist/cli.js task verify`，归档后用 `node dist/cli.js task commit`，全量门禁只在 CI 与发布前执行。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对 `file:///` 链接；
   active 可暂留需绝对路径索引的本机资源，归档时按 task-spec 归一为 `<本机>/…` 或 `~/…` 占位。
@@ -109,4 +111,5 @@
 本仓库即 @fxri/toolkit 源仓库，开发时直接使用仓库内最新能力，不依赖全局或项目内安装的（可能过期的）副本：
 
 - skills：需要查阅/遵循技能指引时，直接读仓库内 `skills/` 下的 SKILL.md 与 references（源文件即最新版）；全局安装的 skills 仅在发版后同步，仓库内与全局不一致时以仓库内为准；
+- 开工前运行 `node scripts/check-skill-live.mjs`：校验已安装技能是指向仓库 `skills/` 的链接且版本一致；若 Skill 工具返回的正文版本低于 `node dist/cli.js skill status` 显示的版本，直接 Read 仓库 `skills/<name>/SKILL.md`，以仓库源为准；
 - CLI：执行 `toolkit` 命令时使用 `node dist/cli.js` 直调本仓库产物；修改 `src/` 后先 `pnpm build` 再执行，保证验证的是最新代码。

@@ -109,6 +109,24 @@ describe("工作区只读命令（CLI 契约）", () => {
     expect(project.skillDirs).toContain(".agents/skills")
   })
 
+  it("--project 选中项目后读取该项目自己的 task.dir", { timeout: 30000 }, async () => {
+    const a = makeRepo("ws", "a")
+    makeRepo("ws", "b")
+    writeFileSync(join(a, ".toolkitrc.json"), JSON.stringify({ task: { dir: "../.tasks/a" } }), "utf8")
+    const active = join(ws, ".tasks", "a", "active", "202612")
+    mkdirSync(active, { recursive: true })
+    writeFileSync(
+      join(active, "20261201-唐启云-共享任务.md"),
+      "---\nowner: 唐启云\nstatus: 进行中\ncreated: 20261201\nupdated: 20261201\ncompleted: ''\ndepends_on: []\nscope: a\n---\n\n# 共享任务\n",
+      "utf8",
+    )
+
+    const { code, out } = await runCli(["--project", a, "task", "--format", "json", "--cwd", ws])
+    expect(code).toBe(0)
+    const payload = JSON.parse(out.join("\n")) as { data: { items: Array<{ title: string }> } }
+    expect(payload.data.items.map((item) => item.title)).toContain("共享任务")
+  })
+
   it("workspace open 输出项目根；容器多候选时列清单但不阻断", { timeout: 30000 }, async () => {
     const a = makeRepo("ws", "a")
     makeRepo("ws", "b")

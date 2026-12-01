@@ -104,35 +104,50 @@ export function validateDependencies(files: string[], tasksDir: string): CheckIs
     }
   }
 
-  // 成环检测：DFS 沿依赖边遍历，命中灰色节点即为环
-  const WHITE = 0, GRAY = 1, BLACK = 2
-  const color = new Map<string, number>()
-  const visit = (node: string, path: string[]): string[] | null => {
-    color.set(node, GRAY)
+  // 成环检测：Tarjan 求强连通分量，分量内任务互相可达即构成环；一次列出全部环组
+  const index = new Map<string, number>()
+  const low = new Map<string, number>()
+  const onStack = new Set<string>()
+  const stack: string[] = []
+  const components: string[][] = []
+  let counter = 0
+  const strongConnect = (node: string): void => {
+    index.set(node, counter)
+    low.set(node, counter)
+    counter += 1
+    stack.push(node)
+    onStack.add(node)
     for (const dep of depsMap.get(node) ?? []) {
       if (!nameSet.has(dep)) continue
-      const c = color.get(dep) ?? WHITE
-      if (c === GRAY) return [...path, dep]
-      if (c === WHITE) {
-        const loop = visit(dep, [...path, dep])
-        if (loop) return loop
+      if (!index.has(dep)) {
+        strongConnect(dep)
+        low.set(node, Math.min(low.get(node) as number, low.get(dep) as number))
+      } else if (onStack.has(dep)) {
+        low.set(node, Math.min(low.get(node) as number, index.get(dep) as number))
       }
     }
-    color.set(node, BLACK)
-    return null
+    if (low.get(node) !== index.get(node)) return
+    const component: string[] = []
+    let member = ""
+    do {
+      member = stack.pop() as string
+      onStack.delete(member)
+      component.push(member)
+    } while (member !== node)
+    // 单节点仅自环算环；多节点强连通分量必成环
+    if (component.length > 1 || (depsMap.get(node) ?? []).includes(node)) components.push(component)
   }
-  for (const name of depsMap.keys()) {
-    if ((color.get(name) ?? WHITE) === WHITE) {
-      const loop = visit(name, [name])
-      if (loop) {
-        issues.push({
-          level: "warn",
-          file: name,
-          message: `depends_on 存在循环依赖：${loop.join(" → ")}（解开任一条边即可，例如从「${loop[0]}」的 depends_on 删除「${loop[1]}」）`,
-        })
-        break
-      }
-    }
+  for (const name of depsMap.keys()) if (!index.has(name)) strongConnect(name)
+  for (const component of components) {
+    const names = [...component].sort()
+    const first = names[0] as string
+    const next = (depsMap.get(first) ?? []).find((dep) => component.includes(dep))
+    const example = next ? `，例如从「${first}」的 depends_on 删除「${next}」` : ""
+    issues.push({
+      level: "warn",
+      file: first,
+      message: `depends_on 存在循环依赖：${names.join("、")}（组内任务互相可达，解开任一条边即可${example}）`,
+    })
   }
 
   return issues

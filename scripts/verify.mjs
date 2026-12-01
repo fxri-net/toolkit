@@ -283,12 +283,12 @@ const coverageSkipReason = skipCoverage
     : ""
 // 任务区 / 变更集改动不影响单测结果，跳过时覆盖率也一并无意义
 const testSkip = testSkipReason()
-// 增量类型检查的构建信息目录
-mkdirSync(join(root, ".toolkit-verify"), { recursive: true })
+// 运行态缓存目录：类型检查增量与验收戳统一落 .toolkit/cache
+mkdirSync(join(root, ".toolkit", "cache"), { recursive: true })
 
 // 阶段一：互不依赖、可并行的前置检查；类型 / 规范一致性 / 静态检查都不读 dist、不写工作区
 const parallelSteps = [
-  { label: "类型检查", tool: "tsc", args: ["--noEmit", "--incremental", "--tsBuildInfoFile", join(root, ".toolkit-verify", "tsconfig.tsbuildinfo"), "-p", "tsconfig.typecheck.json"] },
+  { label: "类型检查", tool: "tsc", args: ["--noEmit", "--incremental", "--tsBuildInfoFile", join(root, ".toolkit", "cache", "tsconfig.tsbuildinfo"), "-p", "tsconfig.typecheck.json"] },
   // 文档站类型检查：VitePress 构建只转译不类型检查，?raw / JSON / .vue 导入需 vue-tsc 兜住
   { label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip },
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
@@ -376,6 +376,8 @@ const tailSteps = [
   { label: "CLI 冒烟 --help", args: ["dist/cli.js", "--help"], env: cliEnv },
   { label: "CLI 冒烟 task --help", args: ["dist/cli.js", "task", "--help"], env: cliEnv },
   { label: "CLI 冒烟 release --help", args: ["dist/cli.js", "release", "--help"], env: cliEnv },
+  // 技能真源：安装落点必须指向仓库 skills/ 且版本一致，防止会话继续读旧副本
+  { label: "技能真源一致性（安装落点）", args: ["scripts/check-skill-live.mjs"] },
   // 技能规范：本仓技能必须通过 lint；--base 下内容变更未递增即失败，默认档只告警篇幅
   { label: "技能规范校验（skill lint）", args: ["dist/cli.js", "skill", "lint", "skills", "--base", skillBase], env: cliEnv },
   { label: "任务区体检与 active 暂存检查（task check --staged）", args: ["dist/cli.js", "task", "check", "--staged"], env: { TZ: "Asia/Shanghai", ...cliEnv } },

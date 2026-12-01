@@ -173,9 +173,10 @@ exports[`各域行为与错误路径 > changelog mirror 校验 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ CHANGELOG 镜像不一致：docs/changelog.md（第 1 行）
-  期望：---
-  实际：# 更新日志
+⚠️ CHANGELOG 镜像不一致：1 项问题
+  - 第 1 行内容差异：docs/changelog.md
+      期望：---
+      实际：# 更新日志
   缺页 0 个、多页 0 个、内容差异 1 个"
 `;
 
@@ -2789,6 +2790,7 @@ Options:
   --since <date>               起始日期（含当天）
   --until <date>               结束日期（含当天）
   --format <format>            输出格式（json，输出到 stdout）
+  --workspace                  只读聚合：递归发现下方独立项目，各自读取 task.dir 后汇总（与 --dir 互斥）
   -h, --help                   显示帮助
 
 Commands:
@@ -2801,9 +2803,10 @@ Commands:
   init [options]               初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段与
                                prepare 刷新钩子）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
+  plan [options]               渲染计划表：临时文件展示后立即删除，输出计划哈希供 task add 登记
   stats [options]              任务统计：周期 / 滞留 / 吞吐
   update [options] <key>       更新任务字段与状态（非交互写入须 --yes）
-  verify [options] <key>       改动面验收：只跑任务登记文件相关的 lint、映射测试、文档校验与任务档体检
+  verify [options] <key>       改动面验收：任务登记文件的 lint、映射测试、技能 / 文档校验、未登记业务改动与任务档体检
 
 --- stderr ---
 "

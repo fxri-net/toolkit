@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join, basename } from "node:path"
 import { readTextFile, stripBom } from "../read-text"
-import { parseFrontmatterRaw, stripFrontmatter, bodyWithoutTitle, titleOf, FRONTMATTER_RE } from "./parse"
+import { parseFrontmatterRaw, titleOf, FRONTMATTER_RE } from "./parse"
 import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "./name"
 import { getConfigSection } from "../config"
 import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS, todayDash } from "../date"
@@ -17,8 +17,9 @@ import { startProofHint, hasValidStartProof } from "./auth"
 const PENDING_WORDS_SRC = "待办|待实施|待核对|待确认|待开始|待评估|待排期|待做|TODO"
 const PENDING_LINE_RE = new RegExp(`^\\s*(?:(?:[-*+]|\\d+\\.)\\s+(${PENDING_WORDS_SRC})|(${PENDING_WORDS_SRC})\\s*[：:])`)
 
-// 词标记命中：跳过 H1、fenced code block 与引用行，只在行首子项形态里找；返回 1 基行号与原词
-function findPendingHit(lines: string[], fmEnd: number): { line: number; word: string } | null {
+// 词标记命中：跳过 H1、fenced code block 与引用行，只在行首子项形态里找；一次返回全部命中
+function findPendingHits(lines: string[], fmEnd: number): Array<{ line: number; word: string }> {
+  const hits: Array<{ line: number; word: string }> = []
   let fence: string | null = null
   let skippedTitle = false
   for (let i = fmEnd; i < lines.length; i += 1) {
@@ -36,14 +37,12 @@ function findPendingHit(lines: string[], fmEnd: number): { line: number; word: s
     }
     if (/^\s*>/.test(line)) continue
     const hit = PENDING_LINE_RE.exec(line)
-    if (hit) return { line: i + 1, word: hit[1] ?? hit[2] ?? "" }
+    if (hit) hits.push({ line: i + 1, word: hit[1] ?? hit[2] ?? "" })
   }
-  return null
+  return hits
 }
 
-// 未勾选的 Markdown 任务复选框：正文级探测（行首标志，尾随空白可跨行）
-const CHECKBOX_RE = /^[-*]\s*\[ \]\s/m
-// 复选框行定位：逐行匹配时不带尾随空白要求，便于定位到具体行号
+// 未勾选的 Markdown 任务复选框：逐行定位，便于一次列出全部命中行
 const CHECKBOX_LINE_RE = /^[-*]\s*\[ \]/
 
 // completed 合法格式：YYYY-M-D HH:mm:ss（必须精确到秒；只有时分属旧形态，直接提示修正）
@@ -73,8 +72,9 @@ function fmKeyLine(lines: string[], fmEnd: number, key: string): number {
   return 1
 }
 
-// 正文中首个命中行的行号（1 基）；跳过首个 H1 标题行（与 PENDING_MARKERS 扫描口径一致，避免标题含关键词被误报）
-function bodyLine(lines: string[], fmEnd: number, re: RegExp): number {
+// 正文中全部命中行的行号（1 基）；跳过首个 H1 标题行（与 PENDING_MARKERS 扫描口径一致，避免标题含关键词被误报）
+function bodyLines(lines: string[], fmEnd: number, re: RegExp): number[] {
+  const hits: number[] = []
   let skippedTitle = false
   for (let i = fmEnd; i < lines.length; i++) {
     const line = lines[i] ?? ""
@@ -82,9 +82,9 @@ function bodyLine(lines: string[], fmEnd: number, re: RegExp): number {
       skippedTitle = true
       continue
     }
-    if (re.test(line)) return i + 1
+    if (re.test(line)) hits.push(i + 1)
   }
-  return fmEnd + 1
+  return hits
 }
 
 // 文件卫生软告警：BOM / 行尾空白 / 换行符混用（统一软告警，不阻断）
@@ -96,10 +96,11 @@ function hygieneIssues(name: string, raw: string): CheckIssue[] {
     issues.push({ level: "warn", file: name, line: 1, message: "文件含 UTF-8 BOM，建议去除（部分解析工具会异常）；可用 `toolkit task normalize --fix` 修复" })
   }
   const rawLines = raw.split(/\r?\n/)
-  const twIdx = rawLines.findIndex((l) => /[ \t]+$/.test(l))
-  if (twIdx >= 0) {
-    issues.push({ level: "warn", file: name, line: twIdx + 1, message: "行尾有多余空白（空格或制表符），删除该行行尾空白" })
-  }
+  // 逐行列出全部行尾空白：只报首行会让用户每修一处就要重跑一次
+  rawLines.forEach((line, index) => {
+    if (!/[ \t]+$/.test(line)) return
+    issues.push({ level: "warn", file: name, line: index + 1, message: "行尾有多余空白（空格或制表符），删除该行行尾空白" })
+  })
   // 定位首个孤立 LF（其前一字符非 CR）：存在即有混用
   let loneAt = -1
   for (let i = 0; i < raw.length; i++) {
@@ -595,28 +596,30 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
   }
 
   // 方案正文子项未闭合扫描（软告警，不阻断；check.pendingMarkers=false 可关闭词标记扫描）
-  // 只认行首子项形态，并跳过 H1 / 代码块 / 引用块，避免正文里的正常引用被误判
-  const body = bodyWithoutTitle(stripFrontmatter(content))
+  // 只认行首子项形态，并跳过 H1 / 代码块 / 引用块；逐条列出全部命中，避免修一条才发现下一条
   const pendingOn = getConfigSection("check")?.pendingMarkers !== false
-  const pending = pendingOn ? findPendingHit(lines, fmEnd) : null
-  if (pending) {
-    issues.push({
-      level: "warn",
-      file: name,
-      line: pending.line,
-      message: `正文含未闭合待办标记「${pending.word}」，改写为已闭环结论，或拆分为独立 active 任务（toolkit task add --title <标题>）`,
-    })
+  if (pendingOn) {
+    for (const pending of findPendingHits(lines, fmEnd)) {
+      issues.push({
+        level: "warn",
+        file: name,
+        line: pending.line,
+        message: `正文含未闭合待办标记「${pending.word}」，改写为已闭环结论，或拆分为独立 active 任务（toolkit task add --title <标题>）`,
+      })
+    }
   }
 
   // 未勾选的 Markdown 任务复选框（软告警，默认开；.toolkitrc.json 的 check.includeCheckbox=false 可关）
   const includeCheckbox = getConfigSection("check")?.includeCheckbox !== false
-  if (includeCheckbox && CHECKBOX_RE.test(body)) {
-    issues.push({
-      level: "warn",
-      file: name,
-      line: bodyLine(lines, fmEnd, CHECKBOX_LINE_RE),
-      message: "正文含未勾选待办项「- [ ]」，勾选为「- [x]」，或拆分为独立 active 任务（toolkit task add --title <标题>）",
-    })
+  if (includeCheckbox) {
+    for (const line of bodyLines(lines, fmEnd, CHECKBOX_LINE_RE)) {
+      issues.push({
+        level: "warn",
+        file: name,
+        line,
+        message: "正文含未勾选待办项「- [ ]」，勾选为「- [x]」，或拆分为独立 active 任务（toolkit task add --title <标题>）",
+      })
+    }
   }
 
   // 搁置节形态：位置 / 四行 / 冒号 / 日期口径，以及非搁置档的残留节（均软告警）

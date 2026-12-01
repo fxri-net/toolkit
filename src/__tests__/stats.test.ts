@@ -2,7 +2,8 @@
 import { mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { computeStats, renderStats } from "../tasks/stats"
+import { computeStats, computeStatsFromRows, renderStats } from "../tasks/stats"
+import { queryTasks } from "../tasks/query"
 import { jsonEnvelope, toJsonText, JSON_ENVELOPE_VERSION } from "../json-output"
 import { tempDir } from "./helpers"
 
@@ -178,6 +179,27 @@ describe("computeStats", () => {
     expect(activeOnly.active.count).toBe(1)
     // archived：只取归档
     expect(computeStats(dir, {}, "archived").duration.count).toBe(1)
+  })
+})
+
+describe("computeStatsFromRows（工作区合计）", () => {
+  it("与按同一任务目录查询后的统计结果一致", () => {
+    const dir = makeDir()
+    writeArchive(dir, "20260910", ["## 20260801-李四-跨月任务\n\n> 负责人：李四　状态：已完成　范围：core　完成时间：2026-09-10 18:00:00\n\n正文\n"])
+    const rows = queryTasks(dir, "all", {}).rows
+    expect(computeStatsFromRows(rows, "all")).toEqual(computeStats(dir, {}, "all"))
+  })
+
+  it("多仓行合并后计数相加，平均值按合并样本计算", () => {
+    const a = makeDir()
+    const b = makeDir()
+    writeArchive(a, "20260905", ["## 20260905-张三-同日完成\n\n> 负责人：张三　状态：已完成　范围：core　完成时间：2026-09-05 10:00:00\n\n正文\n"])
+    writeArchive(b, "20260910", ["## 20260801-李四-跨月任务\n\n> 负责人：李四　状态：已完成　范围：core　完成时间：2026-09-10 18:00:00\n\n正文\n"])
+    const rows = [...queryTasks(a, "all", {}).rows, ...queryTasks(b, "all", {}).rows]
+    const stats = computeStatsFromRows(rows, "all")
+    expect(stats.duration.count).toBe(2)
+    expect(stats.duration.avg).toBe(20)
+    expect(stats.duration.max).toBe(40)
   })
 })
 

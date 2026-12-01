@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { dirname, join } from "node:path"
 import { execSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { rewriteConfigFile, rewritePackage } from "../upgrade/apply"
+import { applyUpgrade, rewriteConfigFile, rewritePackage } from "../upgrade/apply"
+import type { UpgradeItem } from "../upgrade/types"
 import { isInertActivation } from "../upgrade/config-plan"
 import { buildUpgradePlan, checkVersionGate, runUpgrade, verifyUpgrade } from "../upgrade"
 import { detectUpgradeItems } from "../upgrade/detect"
@@ -700,5 +701,35 @@ describe("项目根落点与嵌套仓库检测", () => {
     execSync("git init -q", { cwd: child })
 
     expect(detectUpgradeItems(root, ["project"]).some((entry) => entry.id === "project-file:nested-repos")).toBe(false)
+  })
+})
+
+// 失败续跑：默认继续执行独立项并汇总失败，fail-fast 时后续项标 blocked
+describe("upgrade 失败续跑", () => {
+  const makeItems = (): UpgradeItem[] => [
+    { id: "bad", surface: "backup", layers: ["project"], action: "失败项", risk: "low", files: [], reason: "", status: "planned" },
+    { id: "good", surface: "backup", layers: ["project"], action: "后续项", risk: "low", files: [], reason: "", status: "planned" },
+  ]
+  const apply = (item: UpgradeItem) => {
+    if (item.id === "bad") throw new Error("模拟失败")
+    return { manual: [] }
+  }
+
+  it("默认继续执行独立项并汇总失败", () => {
+    const root = makeProject({})
+    const items = makeItems()
+    const result = applyUpgrade(items, { cwd: root, tasksDir: join(root, ".tasks"), apply })
+    expect(result.failed).toEqual(["bad"])
+    expect(result.applied).toEqual(["good"])
+    expect(items[1]?.status).toBe("applied")
+  })
+
+  it("fail-fast 时首个失败后中止，后续项标 blocked", () => {
+    const root = makeProject({})
+    const items = makeItems()
+    const result = applyUpgrade(items, { cwd: root, tasksDir: join(root, ".tasks"), apply, failFast: true })
+    expect(result.failed).toEqual(["bad"])
+    expect(result.applied).toEqual([])
+    expect(items[1]?.status).toBe("blocked")
   })
 })

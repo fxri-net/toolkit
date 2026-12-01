@@ -125,6 +125,26 @@ describe("任务级提交隔离", () => {
     rmSync(extRoot, { recursive: true, force: true })
   })
 
+  it("任务区在仓库外时归档块不随提交", () => {
+    const { dir } = makeRepo()
+    const extRoot = tempDir("fxts-tk-ext-")
+    const tasksDir = join(extRoot, ".tasks")
+    mkdirSync(join(tasksDir, "archive", "202612"), { recursive: true })
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeFileSync(
+      join(tasksDir, "archive", "202612", "20261201.md"),
+      ["# 20261201 归档", "", "## 20261201-测试-任务己", "", "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00", "", "- 文件：a.txt", ""].join("\n"),
+    )
+    stamp(dir, tasksDir, "任务己", ["a.txt"])
+    const result = commitTask({ tasksDir, key: "任务己", message: "修改：提交己", cwd: dir })
+    expect(result.external).toBe(true)
+    expect(result.paths).toEqual(["a.txt"])
+    const tracked = execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" })
+    expect(tracked).not.toContain(".tasks/archive")
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(extRoot, { recursive: true, force: true })
+  })
+
   it("未验收或验收后改动文件时拒绝提交", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
@@ -147,7 +167,29 @@ describe("任务级提交隔离", () => {
     )
     stamp(dir, tasksDir, "任务丙", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务丙", message: "修改：提交丙", cwd: dir })
-    expect(result.paths).toEqual(["a.txt"])
+    expect(result.paths).toContain("a.txt")
+    // 归档文件未在影响范围登记时自动补入，归档与代码同提交
+    expect(result.paths).toContain(".tasks/archive/202612/20261201.md")
+    const tracked = execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" })
+    expect(tracked).toContain(".tasks/archive/202612/20261201.md")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("多项预检问题一次收集后同时抛出", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    mkdirSync(join(dir, "src"), { recursive: true })
+    writeFileSync(join(dir, "src", "unregistered.ts"), "\n")
+    writeTask(tasksDir, "20261201-测试-任务戊", ["a.txt", "missing.txt"])
+    let message = ""
+    try {
+      commitTask({ tasksDir, key: "任务戊", message: "修改：提交戊", cwd: dir })
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toContain("登记的文件不存在")
+    expect(message).toContain("尚未验收")
+    expect(message).toContain("存在未登记的业务改动")
     rmSync(dir, { recursive: true, force: true })
   })
 })

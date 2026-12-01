@@ -95,12 +95,16 @@ export function installProjectSkills(options: ProjectInstallOptions = {}): Proje
   const recordedAll = new Set(
     Object.values(previous?.sources ?? {}).flatMap((source) => source.targets.flatMap((target) => target.entries.map((entry) => entry.name))),
   )
+  const unresolvedShells: string[] = []
   for (const name of recordedAll) {
     if (allItems.some((item) => item.name === name)) continue
     const decision = resolveDelivery({ name, config: deliveryConfig, policy: derivePolicyDelivery(name, policyContext) })
-    if (decision.mode === "gated") {
-      throw new Error(`技能「${name}」判定为入口壳但来源不可解析（已登记来源缺失或技能已移除），已中止；修复来源或显式改为 full 后重试`)
-    }
+    if (decision.mode === "gated") unresolvedShells.push(name)
+  }
+  if (unresolvedShells.length > 0) {
+    throw new Error(
+      `以下技能判定为入口壳但来源不可解析（已登记来源缺失或技能已移除），已中止：${unresolvedShells.join("、")}；修复来源或显式改为 full 后重试`,
+    )
   }
   const prevTarget = (sourceName: string, kind: "source" | "shell", dir: string): SkillStateTarget | undefined =>
     previous?.sources?.[sourceName]?.targets.find((target) => target.kind === kind && target.dir === dir)

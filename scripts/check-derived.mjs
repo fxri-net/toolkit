@@ -62,15 +62,14 @@ function hasActiveTasks(dir = join(root, ".tasks", "active")) {
 }
 
 /**
- * 截取生成器输出的前几行非空内容，避免整段报错刷屏。
+ * 逐行缩进生成器的全部非空输出：截断会让用户重跑才知道剩余错误。
  * @param {string} text 生成器输出
- * @return {string} 缩进后的摘要
+ * @return {string} 缩进后的全部内容
  */
 function brief(text) {
   return text
     .split(/\r?\n/)
     .filter((line) => line.trim())
-    .slice(0, 8)
     .map((line) => `      ${line}`)
     .join("\n")
 }

@@ -1,7 +1,7 @@
 // 规则模块化单测：清单校验、组合顺序、锚点取值、缓存与剪贴板
 import { describe, expect, it, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { dirname, join } from "node:path"
 import { setHomeDirForTest } from "../config"
 import { composeRules, listRules, loadRuleModules, loadRuleset } from "../rules"
 import { CLIP_FILE_ENV, clipboardCommands, copyToClipboard } from "../rules/clipboard"
@@ -38,6 +38,29 @@ describe("规则清单与模块", () => {
     expect(raw.schemaVersion).toBe("1.0")
     expect(raw).not.toHaveProperty("schema")
     expect(loadRuleset().schemaVersion).toBe("1.0")
+  })
+
+  it("清单多处错误一次全部报出", () => {
+    const dir = tempDir("fxts-tk-ruleset-bad-")
+    writeFileSync(
+      join(dir, "ruleset.json"),
+      JSON.stringify({
+        schemaVersion: "1.0",
+        modules: [{ id: "a", title: "A", summary: "a", file: "a.md" }, { bad: true }],
+        presets: { p: { label: "P", summary: "p", modules: ["missing"] } },
+        pages: [{ page: "x", modules: ["nope"] }],
+      }),
+      "utf8",
+    )
+    let message = ""
+    try {
+      loadRuleset(dir)
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toContain("不合法的模块条目")
+    expect(message).toContain("未知模块")
+    rmSync(dir, { recursive: true, force: true })
   })
 
   it("极简预设含工作流与可裁剪偏好，推荐预设含可裁剪偏好与提交信息", () => {

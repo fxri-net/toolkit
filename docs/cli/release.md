@@ -41,7 +41,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 | `--exclude <dirs>` | bump / changelog | 额外跳过的目录，逗号分隔；默认已跳过依赖安装目录、构建产物与 gitignore 覆盖的目录 |
 | `--include <dirs>` | bump / changelog | 强制处理的目录，逗号分隔；优先于默认跳过名单 |
 | `--no-sync-doc` | bump | 发版后不自动同步镜像页 |
-| `--check` | mirror | 逐页比对主页与归档页，不写文件；报告首个差异页并汇总缺页 / 多页 / 内容差异，有差异时以 1 退出 |
+| `--check` | mirror | 逐页比对主页与归档页，不写文件；一次列出全部差异页、缺页与多页并汇总数量，有差异时以 1 退出 |
 | `--dry-run` | mirror | 只列出将写入与清理的文件清单，不写盘 |
 | `--from <path>` / `--to <path>` | mirror | 根 CHANGELOG 与镜像页路径，默认 `CHANGELOG.md` / `docs/changelog.md` |
 | `--title <text>` / `--outline <value>` | mirror | 镜像页标题与 frontmatter outline |

@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, vi } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { ARCHIVE_MARKER, buildDocPage, buildDocPages, checkDoc, resolveDocOptions, syncDoc, syncDocAfterVersion, type DocOptions } from "../changelog/doc"
+import { ARCHIVE_MARKER, buildDocPage, buildDocPages, checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion, type DocOptions } from "../changelog/doc"
 import { tempDir } from "./helpers"
 
 // 最小合法 CHANGELOG：H1 标题 + 一个版本块
@@ -228,6 +228,15 @@ describe("syncDoc / checkDoc：落盘与一致性校验", () => {
 
     syncDoc(opts)
     expect(checkDoc(opts).ok).toBe(true)
+  })
+
+  it("镜像问题渲染一次列出全部差异页、缺页与多页", () => {
+    const text = formatDocCheckProblems([
+      { kind: "diff", file: "docs/changelog/1.x.md", line: 3, expected: "a", actual: "b" },
+      { kind: "missing", file: "docs/changelog/2.x.md" },
+      { kind: "extra", file: "docs/changelog/0.x.md" },
+    ]).join("\n")
+    for (const name of ["1.x.md", "2.x.md", "0.x.md"]) expect(text).toContain(name)
   })
 
   it("内容差异定位到具体归档页", () => {

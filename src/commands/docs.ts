@@ -8,6 +8,7 @@ import { checkDocsNav, NAV_RULES_VERSION, siteNavFile } from "../docs/nav"
 import { checkDocsTitles, TITLES_RULES_VERSION } from "../docs/titles"
 import { formatSiteNavText, isCompactSiteNavText } from "../docs/nav-format"
 import { migrateSiteNav } from "../docs/migrate"
+import { ensureDocsIgnore } from "../docs/ignore"
 import { overriddenRules, resolveDocsCheckConfig } from "../docs/config"
 import type { DocsProblem } from "../docs/types"
 import { assertJsonFormat, jsonEnvelope, type JsonIssue } from "../json-output"
@@ -134,6 +135,10 @@ export function registerDocsCommands(program: Command): void {
         for (const file of result.written) console.log(line.ok(`写入：${style.accent(file)}`))
         for (const file of result.kept) console.log(line.hint(`保留品牌段：${file}`))
         for (const file of result.backups) console.log(line.hint(`已备份原文件：${file}`))
+        // 站点运行态归文档站管理：写入主题时同步确保 VitePress 缓存与产物被忽略
+        const ignore = ensureDocsIgnore(dirname(dirname(themeDir)))
+        if (ignore.skipped) console.log(line.hint(`忽略片段未写入：${ignore.skipped}`))
+        else if (ignore.added.length > 0) console.log(line.ok(`已补忽略：${style.accent(ignore.file)}（${ignore.added.join("、")}）`))
         // 只写主题文件不改站点配置：结束时提醒接线，缺失项直接给可复制片段
         console.log(line.hint("接线提醒：站点配置需注册 fxriMarkdownTables 与 widthInitHeadEntry，未接线时表格与宽度仍会首屏切换"))
         printWiring(checkDocsWiring(dirname(dirname(themeDir))))
@@ -189,6 +194,9 @@ export function registerDocsCommands(program: Command): void {
           force: options.force,
         })
         console.log(line.ok(`已生成 ${style.accent(result.file)}：顶栏 ${result.navCount} 项、侧栏 ${result.sidebarCount} 组`))
+        const ignore = ensureDocsIgnore(docsDir)
+        if (ignore.skipped) console.log(line.hint(`忽略片段未写入：${ignore.skipped}`))
+        else if (ignore.added.length > 0) console.log(line.ok(`已补忽略：${style.accent(ignore.file)}（${ignore.added.join("、")}）`))
         console.log(line.hint("下一步：站点配置改为 from '../site-nav.json' 引用展开，再运行 toolkit docs nav check"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)

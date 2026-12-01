@@ -7,7 +7,7 @@ import { DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../changelog/
 import { countUntypedEntries, formatChangelogs, localDate } from "../changelog/format"
 import type { CollectOptions } from "../changelog/collect"
 import { auditChangesets, formatAuditReport, formatChangesetSummaries, readChangesetSummaries } from "../changelog/audit"
-import { checkDoc, resolveDocOptions, syncDoc, syncDocAfterVersion } from "../changelog/doc"
+import { checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion } from "../changelog/doc"
 import { childExitCode, EXIT } from "../exit-codes"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { resolveEnabled } from "../switch"
@@ -149,16 +149,12 @@ export function registerChangelogCommands(program: Command): void {
       })
       if (options.check) {
         const result = checkDoc(docOptions)
-        const first = result.problems[0]
-        if (!result.ok && first) {
-          const reason = first.kind === "missing" ? "缺少该页" : first.kind === "extra" ? "多余的归档页" : `第 ${first.line} 行`
-          console.error(`⚠️ CHANGELOG 镜像不一致：${first.file}（${reason}）`)
-          if (first.kind === "diff") {
-            console.error(`  期望：${first.expected}`)
-            console.error(`  实际：${first.actual}`)
-          }
+        if (!result.ok) {
           const counts = { missing: 0, extra: 0, diff: 0 }
           for (const problem of result.problems) counts[problem.kind] += 1
+          // 逐条列出全部问题：只报首个差异页会让用户重跑才知道其余页面
+          console.error(`⚠️ CHANGELOG 镜像不一致：${result.problems.length} 项问题`)
+          for (const detail of formatDocCheckProblems(result.problems)) console.error(detail)
           console.error(`  缺页 ${counts.missing} 个、多页 ${counts.extra} 个、内容差异 ${counts.diff} 个`)
           process.exitCode = 1
           return

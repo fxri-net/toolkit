@@ -134,6 +134,18 @@ describe("planPolicyAdd", () => {
     expect(() => planPolicyAdd(state, { effect: "allow", when: { paths: ["re:("] } })).toThrow("非法")
   })
 
+  it("多个非法模式一次全部列出", () => {
+    const state = readPolicyState("global", project)
+    let message = ""
+    try {
+      planPolicyAdd(state, { effect: "allow", when: { paths: ["re:(", "re:["] } })
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toContain("re:(")
+    expect(message).toContain("re:[")
+  })
+
   it("id 含空白或 legacy: 前缀时拒绝写入", () => {
     const state = readPolicyState("global", project)
     expect(() => planPolicyAdd(state, { id: "bad id", effect: "allow" })).toThrow("空白")

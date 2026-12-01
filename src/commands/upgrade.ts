@@ -36,6 +36,7 @@ interface UpgradeOptions {
   keep?: string
   skipEvents?: boolean
   all?: boolean
+  failFast?: boolean
 }
 
 // 层参数：逗号分隔，非法值报错并由调用方中止
@@ -92,10 +93,11 @@ function printPlan(items: UpgradeItem[]): void {
 }
 
 // 结果汇报：应用项、失败项、备份、残留与需人工项
-function printResult(applied: string[], failed: string[], backups: string[], residue: UpgradeItem[], manual: UpgradeItem[]): void {
+function printResult(applied: string[], failed: string[], blocked: string[], backups: string[], residue: UpgradeItem[], manual: UpgradeItem[]): void {
   console.log("")
   console.log(line.ok(`已迁移 ${applied.length} 项`))
   if (failed.length > 0) console.error(`⚠️ 失败 ${failed.length} 项：${failed.join("、")}`)
+  if (blocked.length > 0) console.error(`⚠️ 已中止 ${blocked.length} 项（--fail-fast）：${blocked.join("、")}`)
   for (const dir of backups) console.log(line.hint(`备份：${dir}`))
   if (residue.length > 0) {
     console.error(`⚠️ 仍有 ${residue.length} 项可自动处理：${residue.map((item) => item.id).join("、")}`)
@@ -329,17 +331,19 @@ async function runUpgradeCommand(options: UpgradeOptions): Promise<void> {
     layers: effectiveLayers,
     pruneLegacy: Boolean(options.pruneLegacy),
     skipEvents: Boolean(options.skipEvents),
+    failFast: Boolean(options.failFast),
   })
+  const blocked = plan.items.filter((item) => item.status === "blocked").map((item) => item.id)
   if (options.format === "json") {
     printJson(
       jsonEnvelope({
         command: "upgrade",
-        data: { plan: plan.items, applied: result.applied, failed: result.failed, backups: result.backups, residue: result.residue },
+        data: { plan: plan.items, applied: result.applied, failed: result.failed, blocked, backups: result.backups, residue: result.residue },
         exitCode: result.failed.length > 0 || result.residue.length > 0 ? 1 : 0,
       }),
     )
   } else {
-    printResult(result.applied, result.failed, result.backups, result.residue, plan.items.filter((item) => item.status === "manual"))
+    printResult(result.applied, result.failed, blocked, result.backups, result.residue, plan.items.filter((item) => item.status === "manual"))
   }
   if (result.failed.length > 0 || result.residue.length > 0) process.exitCode = 1
 }
@@ -356,6 +360,7 @@ export function registerUpgradeCommands(program: Command): void {
     .option("--yes", "配合 --all / --only / --skip：跳过确认；非交互环境必须显式给出")
     .option("--all", "全选所有可自动迁移项（与 --only / --skip 互斥）")
     .option("--skip-events", "跳过使用事件文件的契约版本重写（默认一并迁移）")
+    .option("--fail-fast", "遇到首个失败即中止，后续迁移项标 blocked（默认继续执行并汇总失败）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .option("--layers <layers>", `迁移层：${CONFIG_LAYER_CHOICES}（逗号分隔，缺省三层全迁，含全局面）`)
     .option("--only <ids>", "只执行指定迁移项（逗号分隔）")

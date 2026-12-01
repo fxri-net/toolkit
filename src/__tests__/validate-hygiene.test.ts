@@ -57,6 +57,14 @@ describe("文件卫生软告警", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("多行行尾空白一次全部列出", () => {
+    const dir = makeTasksDir("fxts-tk-hyg-")
+    writeRaw(dir, "20260903-唐启云-多行尾.md", taskRaw("\n", "# t\n第一行   \n第二行  "))
+    const hits = validateTasks(dir).issues.filter((i) => i.message.includes("行尾有多余空白"))
+    expect(hits.map((i) => i.line).sort((a, b) => (a as number) - (b as number))).toEqual([12, 13])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("换行符混用：同文件含 CRLF 与 LF 时告警", () => {
     const dir = makeTasksDir("fxts-tk-hyg-")
     // 正文用 CRLF、正文内嵌一段 LF，构成混用

@@ -177,26 +177,43 @@ export function bumpSkillVersions(options: BumpOptions): BumpResult[] {
   if (missing.length > 0) throw new Error(`未找到技能：${missing.join("、")}`)
 
   const results: BumpResult[] = []
-  // 先全部计算并校验，再统一写盘：避免中途失败留下部分已改文件
+  // 先全部计算并校验，再统一写盘：避免中途失败留下部分已改文件；非法技能全部收集后一次抛出
   const pending: Array<{ entry: SkillEntry; content: string }> = []
+  const problems: string[] = []
   for (const name of targets) {
     const entry = available.get(name)!
     const frontmatter = readFrontmatterVersionFromContent(entry.content)
     const body = readBodyVersionFromContent(entry.content)
-    if (!frontmatter) throw new Error(`技能 ${name} 的 frontmatter 未声明 metadata.version，无法递增`)
-    if (!body) throw new Error(`技能 ${name} 的正文缺少「本技能版本」声明，请先补齐两处版本声明或运行 toolkit skill lint`)
+    if (!frontmatter) {
+      problems.push(`技能 ${name} 的 frontmatter 未声明 metadata.version，无法递增`)
+      continue
+    }
+    if (!body) {
+      problems.push(`技能 ${name} 的正文缺少「本技能版本」声明，请先补齐两处版本声明或运行 toolkit skill lint`)
+      continue
+    }
     if (frontmatter !== body && options.from === undefined) {
-      throw new Error(
+      problems.push(
         `技能 ${name} 的两处版本不一致（frontmatter ${frontmatter} / 正文 ${body}）；请先运行 toolkit skill lint，或用 --from frontmatter|body 指定源头`,
       )
+      continue
     }
     const source = options.from === "body" ? body : frontmatter
     const to = options.set ? options.set.trim() : bumpVersion(source, options.type ?? "patch")
-    if (!to) throw new Error(`技能 ${name} 的当前版本不合法：${source}`)
+    if (!to) {
+      problems.push(`技能 ${name} 的当前版本不合法：${source}`)
+      continue
+    }
     const withFrontmatter = writeFrontmatterVersion(entry.content, to)
-    if (withFrontmatter === null) throw new Error(`技能 ${name} 未能定位 frontmatter 的 version 行`)
+    if (withFrontmatter === null) {
+      problems.push(`技能 ${name} 未能定位 frontmatter 的 version 行`)
+      continue
+    }
     pending.push({ entry, content: writeBodyVersion(withFrontmatter, to) })
     results.push({ name, from: source, to, file: entry.file })
+  }
+  if (problems.length > 0) {
+    throw new Error(`技能版本递增预检未通过，未写入任何文件：\n${problems.map((item) => `- ${item}`).join("\n")}`)
   }
 
   // 写回前按待写内容跑 lint：错误即中止，保证落盘结果能通过同一套规范

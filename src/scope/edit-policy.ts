@@ -111,24 +111,30 @@ function labelOf(raw: unknown): string {
   return `${id}${name}`
 }
 
-// 模式校验：非法即中止，错误文案统一以「未写入配置」收尾
-function assertPattern(pattern: string, label: string): void {
-  const compiled = compilePattern(pattern)
-  if (!compiled.ok) throw new Error(`${label} 模式「${pattern}」非法：${compiled.reason}；未写入配置`)
+// 模式校验：返回全部非法项描述，由调用方聚合后一次抛出；错误文案统一以「未写入配置」收尾
+function patternProblems(patterns: string[], label: string): string[] {
+  const problems: string[] = []
+  for (const pattern of patterns) {
+    const compiled = compilePattern(pattern)
+    if (!compiled.ok) problems.push(`${label} 模式「${pattern}」非法：${compiled.reason}`)
+  }
+  return problems
 }
 
 function validateWhen(when: ScopeCondition | undefined): void {
   if (!when) return
+  const problems: string[] = []
   for (const [key, label] of [
     ["paths", "--paths"],
     ["subpaths", "--subpaths"],
     ["gitRemotes", "--git-remotes"],
   ] as const) {
-    for (const pattern of when[key] ?? []) assertPattern(pattern, label)
+    problems.push(...patternProblems(when[key] ?? [], label))
   }
   for (const marker of when.markers ?? []) {
-    if (!marker.trim()) throw new Error("--markers 不能包含空项；未写入配置")
+    if (!marker.trim()) problems.push("--markers 不能包含空项")
   }
+  if (problems.length > 0) throw new Error(`${problems.join("；")}；未写入配置`)
 }
 
 // 精确技能名（非 glob / 正则）才按包内清单校验；模式写法留给用户自行控制范围
@@ -198,7 +204,8 @@ function validateSkills(skills: PolicySkills | undefined, startDir: string, laye
     throw new Error(`技能模式须为 ${MODES.map((mode) => termText(scopeModeText, mode)).join(" / ")}；未写入配置`)
   }
   const patterns = [...(skills.match ?? []), ...(skills.allow ?? []), ...(skills.deny ?? [])]
-  for (const pattern of patterns) assertPattern(pattern, "技能名单")
+  const problems = patternProblems(patterns, "技能名单")
+  if (problems.length > 0) throw new Error(`${problems.join("；")}；未写入配置`)
   const profiles = skills.profiles ?? []
   validateProfileVisibility(profiles, startDir, layer)
   validateSkillNames(patterns)
@@ -431,7 +438,8 @@ export function planProfileUpsert(state: PolicyState, input: ProfileUpsertInput)
   if (!input.allow?.length && !input.deny?.length) {
     throw new Error("请至少提供 --allow 或 --deny；未写入配置")
   }
-  for (const pattern of [...(input.allow ?? []), ...(input.deny ?? [])]) assertPattern(pattern, "档案名单")
+  const patternErrors = patternProblems([...(input.allow ?? []), ...(input.deny ?? [])], "档案名单")
+  if (patternErrors.length > 0) throw new Error(`${patternErrors.join("；")}；未写入配置`)
   validateSkillNames([...(input.allow ?? []), ...(input.deny ?? [])])
   const existing = isRecord(state.profiles[name]) ? state.profiles[name] : {}
   const existingAllow = Array.isArray(existing.allow) ? existing.allow : []

@@ -49,10 +49,23 @@ function heldSuffix(r: TaskRow): string {
   return `　搁置 ${r.heldDays} 天${approx}${flag}`
 }
 
+// 总览渲染选项：工作区聚合时由调用方统一打印项目标题与合并汇总，分段内不再重复
+export interface BoardRenderOptions {
+  heading?: boolean
+  summary?: boolean
+}
+
 // 渲染任务总览：接收已算好的查询结果，供调用方复用（避免同一视图重复查询）
-export function renderTaskBoard(rows: TaskRow[], summary: TaskSummary, view: TaskView = "active", filter: TaskFilter = {}, redact = true): void {
+export function renderTaskBoard(
+  rows: TaskRow[],
+  summary: TaskSummary,
+  view: TaskView = "active",
+  filter: TaskFilter = {},
+  redact = true,
+  options: BoardRenderOptions = {},
+): void {
   const viewName = view === "active" ? "待完成" : view === "archived" ? "已归档" : "待完成 + 已归档"
-  console.log(`任务总览（${viewName}）：\n`)
+  if (options.heading !== false) console.log(`任务总览（${viewName}）：\n`)
   if (rows.length === 0) {
     const hasFilter = Object.values(filter).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)))
     if (hasFilter) console.log(line.hint("无匹配任务"))
@@ -75,7 +88,7 @@ export function renderTaskBoard(rows: TaskRow[], summary: TaskSummary, view: Tas
     }
     console.log("")
   }
-  printBoardSummary(summary)
+  if (options.summary !== false) printBoardSummary(summary)
 }
 
 // 汇总渲染：状态 / 负责人 / 范围 / 批次四类分布，看板与 stats 共用同一维度；

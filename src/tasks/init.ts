@@ -1,7 +1,7 @@
 // init 命令实现：生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段
 // 重复执行幂等：业务文件已存在一律保持不覆盖；仅入口壳按标记版本分流（落后或无标记就地更新为当前版本）
 import { existsSync, mkdirSync, statSync } from "node:fs"
-import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { writeFileAtomic } from "../write-atomic"
 import { readTextFile } from "../read-text"
 import {
@@ -31,8 +31,9 @@ import {
 } from "../conventions/entry"
 import { checkIgnore, gitIgnoredSet, isIgnoredByRules, lastIgnoreRule, probeRepo } from "../git-ignore"
 import { resolveLocalConfigPath, resolveProjectConfigPath, rewriteLegacySections } from "../config"
-import { todayCompact } from "../date"
+import { todayCompact, todayDash } from "../date"
 import { hasGlobalSkillsInstalled, PKG_NAME } from "../skills"
+import { normalizeRemote, readGitRemote } from "../scope/paths"
 
 // .gitignore 片段稳定标识：认领本工具写入的注释行，重跑 init 时据此改写旧文案、不留双注释
 const GITIGNORE_MARKER = "# @fxri/toolkit"
@@ -50,11 +51,78 @@ export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[] }> =
   { line: ".archive.lock", targets: [".archive.lock"] },
   { line: ".toolkit/trash/", targets: [".toolkit/trash/manifest.json"] },
   { line: ".toolkit/backup/", targets: [".toolkit/backup/manifest.json"] },
+  { line: ".toolkit/cache/", targets: [".toolkit/cache/tsconfig.tsbuildinfo"] },
   { line: ".toolkit/skills.lock", targets: [".toolkit/skills.lock"] },
   { line: ".toolkit/*.bak", targets: [".toolkit/state.json.bak"] },
   { line: ".toolkitrc.local.json", targets: [".toolkitrc.local.json"] },
   { line: ".toolkitrc.*.bak", targets: [".toolkitrc.json.bak", ".toolkitrc.local.json.bak"] },
 ]
+
+// 任务区项目登记文件：记录哪些项目把 task.dir 指向本任务区，供同目录冲突诊断
+export const PROJECT_REGISTRY_FILE = ".toolkit-projects.json"
+const PROJECT_REGISTRY_VERSION = "1.0"
+
+// 登记条目：id 为稳定标识（优先 origin 远端归一值），不含本机绝对路径
+export interface ProjectRegistryEntry {
+  id: string
+  name: string
+  updated: string
+}
+
+// 读取登记：文件缺失或不可解析按空登记处理，诊断不因坏文件阻断任何命令
+export function readProjectRegistry(tasksDir: string): ProjectRegistryEntry[] {
+  const file = join(tasksDir, PROJECT_REGISTRY_FILE)
+  if (!existsSync(file)) return []
+  try {
+    const data = JSON.parse(readTextFile(file)) as { projects?: unknown }
+    if (!Array.isArray(data.projects)) return []
+    return data.projects.filter(
+      (item): item is ProjectRegistryEntry =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as ProjectRegistryEntry).id === "string" &&
+        typeof (item as ProjectRegistryEntry).name === "string",
+    )
+  } catch {
+    return []
+  }
+}
+
+// 同目录冲突诊断：登记项目多于一个时提示，只诊断不阻断写命令
+export function projectRegistryConflict(tasksDir: string): { file: string; message: string } | null {
+  const projects = readProjectRegistry(tasksDir)
+  if (projects.length <= 1) return null
+  const names = projects.map((item) => item.name).join("、")
+  return {
+    file: PROJECT_REGISTRY_FILE,
+    message: `任务目录被 ${projects.length} 个项目共用登记（${names}）：多项目写同一 active/archive/conventions 会互相串数据，建议各指向共享根下的独立子目录`,
+  }
+}
+
+// 项目稳定标识：优先 origin 远端归一值（跨机器一致），取不到时退回项目目录名
+function projectRegistryEntry(projectRoot: string): { id: string; name: string } {
+  const name = basename(resolve(projectRoot))
+  const remote = readGitRemote(projectRoot)
+  return { id: remote ? normalizeRemote(remote) || name : name, name }
+}
+
+// 登记当前项目到任务区：同 id 更新、不同 id 追加；dry-run 只报告动作
+function registerProject(tasksDir: string, display: string, projectRoot: string, dryRun: boolean): InitProduct {
+  const target = `${posix(display)}/${PROJECT_REGISTRY_FILE}`
+  const current = readProjectRegistry(tasksDir)
+  const { id, name } = projectRegistryEntry(projectRoot)
+  const entry: ProjectRegistryEntry = { id, name, updated: todayDash() }
+  const previous = current.find((item) => item.id === id)
+  const unchanged = previous !== undefined && previous.name === name && previous.updated === entry.updated
+  if (!dryRun && !unchanged) {
+    const projects = previous ? current.map((item) => (item.id === id ? entry : item)) : [...current, entry]
+    writeFileAtomic(join(tasksDir, PROJECT_REGISTRY_FILE), `${JSON.stringify({ schemaVersion: PROJECT_REGISTRY_VERSION, projects }, null, 2)}\n`)
+  }
+  if (previous === undefined) {
+    return { target, action: current.length === 0 ? "created" : "appended", detail: `已登记项目 ${name}` }
+  }
+  return { target, action: unchanged ? "kept" : "updated", detail: unchanged ? `项目 ${name} 已登记，保持不变` : `已更新项目 ${name} 登记` }
+}
 
 // prepare 钩子脚本：只收敛项目面已存在的产物（不新增技能），幂等；挂在本地依赖 @fxri/toolkit 时才有意义
 export const PREPARE_SCRIPT = "toolkit skill install --scope project --refresh"
@@ -158,6 +226,7 @@ export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: Init
       detail: rootExisted ? "任务区已存在，保持不变" : "已创建",
     },
     ...scaffoldConventions(cwd, root, dir, dryRun),
+    registerProject(root, dir, cwd, dryRun),
     ...appendGitignore(cwd, dryRun),
     ...appendPrettierignore(cwd, root, dryRun),
     ...scaffoldEntryLayer(cwd, dryRun, options.agentsPointer === true),

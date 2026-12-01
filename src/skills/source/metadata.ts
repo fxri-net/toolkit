@@ -251,20 +251,35 @@ function readManifest(root: string): SkillsManifest | null {
   }
   if (!Array.isArray(data.skills) || data.skills.length === 0) throw new Error(`技能清单 skills 须为非空数组：${file}`)
   const skills: ManifestEntry[] = []
-  for (const raw of data.skills) {
+  const problems: string[] = []
+  data.skills.forEach((raw, index) => {
     if (typeof raw === "string") {
       skills.push({ path: raw })
-      continue
+      return
     }
-    if (typeof raw !== "object" || raw === null) throw new Error(`技能清单条目须为字符串或对象：${file}`)
+    if (typeof raw !== "object" || raw === null) {
+      problems.push(`技能清单条目须为字符串或对象（第 ${index + 1} 条）：${file}`)
+      return
+    }
     const entry = raw as Record<string, unknown>
-    if (typeof entry.path !== "string" || entry.path.trim() === "") throw new Error(`技能清单条目缺少 path：${file}`)
+    if (typeof entry.path !== "string" || entry.path.trim() === "") {
+      problems.push(`技能清单条目缺少 path（第 ${index + 1} 条）：${file}`)
+      return
+    }
+    let previousNames: string[] | undefined
+    try {
+      previousNames = readManifestPreviousNames(entry.previousNames, file)
+    } catch (e) {
+      problems.push((e as Error).message)
+      return
+    }
     skills.push({
       path: entry.path,
       name: typeof entry.name === "string" && entry.name.trim() !== "" ? entry.name.trim() : undefined,
-      previousNames: readManifestPreviousNames(entry.previousNames, file),
+      previousNames,
     })
-  }
+  })
+  if (problems.length > 0) throw new Error(problems.map((item) => `- ${item}`).join("\n"))
   return {
     formatVersion: MANIFEST_FORMAT_VERSION,
     name: typeof data.name === "string" ? data.name : undefined,
@@ -316,16 +331,27 @@ function packageSkill(dir: string, name?: string, previousNames?: string[]): Pac
 export function assertSkillAliases(sourceName: string, skills: PackageSkill[]): void {
   const names = new Set(skills.map((skill) => skill.name))
   const owners = new Map<string, string>()
+  const problems: string[] = []
   for (const skill of skills) {
     for (const old of skill.previousNames) {
       // 单段名字约束：含路径分隔符或点段会在安装清理阶段越出目标目录
-      if (!isSingleSegmentName(old)) throw new Error(`来源 ${sourceName} 内技能曾用名非法（须为单段名字）：${old}`)
-      if (names.has(old)) throw new Error(`来源 ${sourceName} 内技能曾用名与现用名重复：${old}`)
+      if (!isSingleSegmentName(old)) {
+        problems.push(`来源 ${sourceName} 内技能曾用名非法（须为单段名字）：${old}`)
+        continue
+      }
+      if (names.has(old)) {
+        problems.push(`来源 ${sourceName} 内技能曾用名与现用名重复：${old}`)
+        continue
+      }
       const previous = owners.get(old)
-      if (previous !== undefined) throw new Error(`来源 ${sourceName} 内技能曾用名重复：${old}（${previous} / ${skill.name}）`)
+      if (previous !== undefined) {
+        problems.push(`来源 ${sourceName} 内技能曾用名重复：${old}（${previous} / ${skill.name}）`)
+        continue
+      }
       owners.set(old, skill.name)
     }
   }
+  if (problems.length > 0) throw new Error(problems.map((item) => `- ${item}`).join("\n"))
 }
 
 // 解析外部本地来源：支持根 SKILL.md 单技能、skills/*/SKILL.md 多技能、skills.json 清单三种形态

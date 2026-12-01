@@ -29,7 +29,7 @@ const ANSI_LITERAL_BANS = [
 ]
 
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**", "coverage/**", "local/**", ".toolkit-verify/**", "docs/.vitepress/dist/**", "docs/.vitepress/cache/**"] },
+  { ignores: ["dist/**", "node_modules/**", "coverage/**", "local/**", ".toolkit-verify/**", ".toolkit/cache/**", "docs/.vitepress/dist/**", "docs/.vitepress/cache/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

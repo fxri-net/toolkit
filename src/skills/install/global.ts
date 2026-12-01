@@ -94,6 +94,7 @@ export function installSkills(options: InstallOptions = {}): InstallReport {
     const recordedNames = new Set(
       Object.values(previous?.sources ?? {}).flatMap((source) => source.targets.flatMap((target) => target.entries.map((entry) => entry.name))),
     )
+    const unresolvedShells: string[] = []
     for (const name of recordedNames) {
       if (allItems.some((item) => item.name === name)) continue
       const decision = resolveDelivery({
@@ -101,9 +102,12 @@ export function installSkills(options: InstallOptions = {}): InstallReport {
         config: deliveryConfig,
         policy: derivePolicyDelivery(name, policyContext),
       })
-      if (decision.mode === "gated") {
-        throw new Error(`技能「${name}」判定为入口壳但来源不可解析（已登记来源缺失或技能已移除），已中止；修复来源或显式改为 full 后重试`)
-      }
+      if (decision.mode === "gated") unresolvedShells.push(name)
+    }
+    if (unresolvedShells.length > 0) {
+      throw new Error(
+        `以下技能判定为入口壳但来源不可解析（已登记来源缺失或技能已移除），已中止：${unresolvedShells.join("、")}；修复来源或显式改为 full 后重试`,
+      )
     }
     // 首开提示基线：以新段默认形态为准，旧键已映射进新段
     const previousDefault = readSkillsDeliveryConfig("global").default

@@ -82,11 +82,11 @@ export interface UpgradeRunResult extends UpgradeApplyResult {
 export function runUpgrade(
   cwd: string,
   items: UpgradeItem[],
-  options: { layers?: readonly UpgradeLayer[]; pruneLegacy?: boolean; skipEvents?: boolean } = {},
+  options: { layers?: readonly UpgradeLayer[]; pruneLegacy?: boolean; skipEvents?: boolean; failFast?: boolean } = {},
 ): UpgradeRunResult {
   const tasksDir = tasksDirFor(cwd)
   const scope = options.layers && options.layers.length === 1 && options.layers[0] === "global" ? "global" : "project"
-  const applied = applyUpgrade(items, { cwd, tasksDir, scope, pruneLegacy: options.pruneLegacy })
+  const applied = applyUpgrade(items, { cwd, tasksDir, scope, pruneLegacy: options.pruneLegacy, failFast: options.failFast })
   const residue = verifyUpgrade(cwd, options.layers, { pruneLegacy: options.pruneLegacy, skipEvents: options.skipEvents }).filter(
     (item) => item.status === "planned",
   )

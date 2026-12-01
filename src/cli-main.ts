@@ -238,6 +238,12 @@ export async function runCli(version: string): Promise<void> {
   try {
     await program.parseAsync([cliArgv[0]!, cliArgv[1]!, ...cliArgs])
   } catch (err) {
+    // 任务目录配置错误（如 ~ 前缀）：按用户可读提示收口，不打印内部堆栈
+    if (err instanceof Error && err.name === "TasksDirError") {
+      console.error(`⚠️ ${err.message}`)
+      process.exitCode = 1
+      return
+    }
     // exitOverride 后 commander 把「解析失败」与「已输出帮助/版本」统一改为抛异常，均经此收口
     if (!(err instanceof CommanderError)) throw err
     const zh = formatCommanderError(err)

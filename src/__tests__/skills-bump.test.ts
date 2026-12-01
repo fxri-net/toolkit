@@ -144,6 +144,19 @@ describe("bumpSkillVersions", () => {
     expect(() => bumpSkillVersions({ skillsDirs: [root], names: ["fxri-noversion"] })).toThrow("未声明")
   })
 
+  it("批量递增把多个非法技能一次列出", () => {
+    writeSkill(root, "fxri-missing-a", { bodyVersion: null })
+    writeSkill(root, "fxri-missing-b", { bodyVersion: null })
+    let message = ""
+    try {
+      bumpSkillVersions({ skillsDirs: [root], all: true })
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toContain("fxri-missing-a")
+    expect(message).toContain("fxri-missing-b")
+  })
+
   it("isValidVersion 只接受三段式", () => {
     expect(isValidVersion("1.2.3")).toBe(true)
     expect(isValidVersion("1.2.3-beta.1")).toBe(true)

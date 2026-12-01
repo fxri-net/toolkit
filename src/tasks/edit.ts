@@ -107,6 +107,8 @@ export interface AddTaskInput {
   scope: string
   dependsOn?: string[]
   plan?: string
+  // 计划表哈希：`toolkit task plan` 输出，写入正文 `> 计划：<hash>` 供体检核对
+  planHash?: string
   dryRun?: boolean
   now?: Date
 }
@@ -134,6 +136,10 @@ export function createTask(input: AddTaskInput): { file: string; content: string
     .replace("# 任务标题", `# ${input.title}`)
   // 计划位置行：显式给出时原样写入，否则标注待排期
   content = content.replace(/> 计划位置：.*$/m, input.plan?.trim() || "> 计划位置：待排期；前置：无；后继：无")
+  // 计划哈希：只在显式提供时插入，单任务可不写
+  if (input.planHash?.trim()) {
+    content = content.replace(/(> 计划位置：.*\n)/, `$1> 计划：${input.planHash.trim()}\n`)
+  }
   // 授权行：模板占位统一写待补，由建档人回填用户原句摘要
   content = content.replace("<用户原句摘要>", "（待补）")
   // 依赖：替换空数组或模板占位

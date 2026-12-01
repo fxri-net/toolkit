@@ -61,6 +61,21 @@ export interface DocCheckResult {
   problems: DocCheckProblem[]
 }
 
+// 镜像校验问题渲染：逐条列出全部差异页、缺页与多页，供 CLI 一次报全而不只报首个
+export function formatDocCheckProblems(problems: DocCheckProblem[]): string[] {
+  const lines: string[] = []
+  for (const problem of problems) {
+    if (problem.kind === "missing") lines.push(`  - 缺少该页：${problem.file}`)
+    else if (problem.kind === "extra") lines.push(`  - 多余的归档页：${problem.file}`)
+    else {
+      lines.push(`  - 第 ${problem.line} 行内容差异：${problem.file}`)
+      lines.push(`      期望：${problem.expected}`)
+      lines.push(`      实际：${problem.actual}`)
+    }
+  }
+  return lines
+}
+
 // 归档页：主版本号与页面内容
 export interface DocArchivePage {
   major: string
