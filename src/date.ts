@@ -30,10 +30,14 @@ export function todayDash(): string {
   return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
 }
 
+// 指定日期 → YYYYMMDD（本地时区）
+export function compactDate(date: Date): string {
+  return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`
+}
+
 // 本地当天日期 YYYYMMDD
 export function todayCompact(): string {
-  const now = new Date()
-  return `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}`
+  return compactDate(new Date())
 }
 
 // 未来时间检测的跨时区容差：取全球最大正偏移 UTC+14

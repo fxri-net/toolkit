@@ -254,9 +254,9 @@ function detectConventions(cwd: string): UpgradeItem[] {
         action: "旧单文件规范载体需先迁移为目录形态",
         risk: "high",
         files: [legacyFile],
-        reason: "检测到 .tasks/conventions.md 旧单文件形态",
+        reason: `检测到旧单文件规范载体：${legacyFile}`,
         status: "manual",
-        manualHint: "按 conventions-spec 迁移为 .tasks/conventions/ 目录后，再运行 toolkit convention upgrade",
+        manualHint: "按 conventions-spec 迁移为任务区下的 conventions/ 目录后，再运行 toolkit convention upgrade",
       },
     ]
   }

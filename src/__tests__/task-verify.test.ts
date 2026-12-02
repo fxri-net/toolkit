@@ -124,6 +124,81 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("计划租约缺失只提示，不阻断验收", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const tasksDir = join(dir, ".tasks")
+    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const body = [
+      "---",
+      "owner: 测试",
+      "status: 进行中",
+      "created: 20261201",
+      "updated: 20261201",
+      "completed: ''",
+      "depends_on: []",
+      "scope: cli",
+      "---",
+      "",
+      "# 任务甲",
+      "",
+      "> 计划：20261201-abcdef123456",
+      "",
+      "## 背景",
+      "",
+      "背景",
+      "",
+      "## 实施方案",
+      "",
+      "1. 步骤",
+      "",
+      "## 影响范围",
+      "",
+      "- 文件：src/alpha.ts",
+      "",
+      "## 验证方式",
+      "",
+      "- 无",
+      "",
+    ].join("\n")
+    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    expect(result.warnings.join("\n")).toContain("task plan --show")
+    expect(result.ok).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("任务档未写实时不短路，继续列出其余检查项", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const tasksDir = join(dir, ".tasks")
+    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const body = [
+      "---",
+      "owner: 测试",
+      "status: 进行中",
+      "created: 20261201",
+      "updated: 20261201",
+      "completed: ''",
+      "depends_on: []",
+      "scope: cli",
+      "---",
+      "",
+      "# 任务甲",
+      "",
+      "## 背景",
+      "",
+      "（待补）",
+      "",
+    ].join("\n")
+    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    expect(result.steps[0]?.name).toBe("任务档写实")
+    expect(result.steps[0]?.ok).toBe(false)
+    // 其余检查仍执行，不只返回写实一项
+    expect(result.steps.length).toBeGreaterThan(1)
+    expect(result.ok).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("多个检查同时失败时仍全部输出，不短路", () => {
     const dir = tempDir("fxts-tk-affected-")
     const runner = () => ({ status: 1, stdout: "", stderr: "失败" })

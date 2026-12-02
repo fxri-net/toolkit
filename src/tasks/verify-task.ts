@@ -5,9 +5,11 @@ import { basename, join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { parseRegisteredPaths } from "./commit"
+import { checkPlanLease } from "./plan-gate"
 import { stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
 import { inspectTaskCompleteness } from "./completeness"
+import { waivedGateIds } from "./waivers"
 
 export interface AffectedPlan {
   sources: string[]
@@ -22,6 +24,8 @@ export interface CheckStep {
   name: string
   ok: boolean
   detail: string
+  // 门禁检查项标识（见 src/gates/registry.ts）；缺省表示不参与授权豁免
+  id?: string
 }
 
 export interface Runner {
@@ -32,12 +36,19 @@ export interface RunAffectedOptions {
   // 未登记业务改动是否阻断；默认仅提示（工作区多任务共用时无法可靠判断归属）
   strict?: boolean
   unregistered?: string[]
+  // 已登记的用户授权豁免：透传给仓库静态自检，命中项只提醒
+  waive?: string[]
 }
 
 // 显式测试别名：源码文件名与实际覆盖测试不同名时登记，先于同名候选
 const TEST_ALIASES: Record<string, string[]> = {
   "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
   "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
+  "src/gates/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
+  "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
+  "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
+  "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
+  "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
 }
 
 // 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
@@ -83,26 +94,32 @@ const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : na
 export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = defaultRunner, options: RunAffectedOptions = {}): CheckStep[] {
   const steps: CheckStep[] = []
   const cli = process.argv[1] ?? "dist/cli.js"
-  const push = (name: string, result: { status: number | null; stderr: string; stdout: string }, okDetail: string) => {
+  const push = (name: string, result: { status: number | null; stderr: string; stdout: string }, okDetail: string, id?: string) => {
     // 两路输出都保留：只取非空的一路会丢掉另一路里的诊断信息
     const detail = [result.stderr, result.stdout].map((text) => text.trim()).filter(Boolean).join("\n")
-    steps.push({ name, ok: result.status === 0, detail: result.status === 0 ? okDetail : detail })
+    steps.push({ name, id, ok: result.status === 0, detail: result.status === 0 ? okDetail : detail })
   }
   if (plan.sources.length > 0) {
     const result = runner(bin("eslint"), plan.sources, cwd)
-    push("改动文件 lint", result, `${plan.sources.length} 个文件`)
+    push("改动文件 lint", result, `${plan.sources.length} 个文件`, "lint")
   }
   if (plan.skills) {
     const result = runner(process.execPath, [cli, "skill", "lint", "skills"], cwd)
-    push("技能规范 lint", result, "通过")
+    push("技能规范 lint", result, "通过", "skill-lint")
   }
   if (plan.skills || plan.docs || plan.templates) {
     const result = runner(process.execPath, ["scripts/check-consistency.mjs"], cwd)
-    push("规范一致性", result, "通过")
+    push("规范一致性", result, "通过", "consistency")
   }
   if (plan.docs || plan.templates) {
     const result = runner(process.execPath, [cli, "docs", "check"], cwd)
-    push("文档校验", result, "四项通过")
+    push("文档校验", result, "四项通过", "docs-check")
+  }
+  // 仓库静态自检：复用 pnpm verify 的 preflight 单一步骤清单（类型 / 派生 / 可读性等），脚本不存在时跳过
+  if (existsSync(join(cwd, "scripts", "verify.mjs"))) {
+    const waiveArgs = (options.waive ?? []).flatMap((id) => ["--waive", id])
+    const result = runner(process.execPath, ["scripts/verify.mjs", "--preflight", ...waiveArgs], cwd)
+    push("仓库静态自检（preflight）", result, "通过")
   }
   const suites = new Set(plan.tests)
   if (plan.sources.length > 0) suites.add("src/__tests__/cli-golden.test.ts")
@@ -110,13 +127,14 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   if (plan.sources.some((p) => p.startsWith("src/skills/"))) suites.add("src/__tests__/skills.test.ts")
   if (suites.size > 0) {
     const result = runner(bin("vitest"), ["run", ...suites], cwd)
-    push("映射测试", result, [...suites].join("、"))
+    push("映射测试", result, [...suites].join("、"), "mapping-tests")
   }
   const check = runner(process.execPath, [cli, "task", "check"], cwd)
   push("任务档体检", check, "无问题")
   const unregistered = options.unregistered ?? []
   steps.push({
     name: "未登记业务改动",
+    id: "unregistered-changes",
     ok: unregistered.length === 0 || options.strict !== true,
     detail:
       unregistered.length === 0
@@ -140,25 +158,50 @@ export interface TaskVerifyInput {
 export interface TaskVerifyResult {
   plan: AffectedPlan
   steps: CheckStep[]
+  // 不阻断的提醒（如计划表漏出），不影响 ok
+  warnings: string[]
   ok: boolean
 }
 
-// 验收：全部通过后写戳；失败则清掉旧戳，避免过期验收被提交复用
+// 按任务档登记的合法豁免把失败步骤降为提醒：返回实际放行的检查项标识
+export function applyGateWaivers(steps: CheckStep[], content: string): string[] {
+  const waived = waivedGateIds(content)
+  const applied: string[] = []
+  for (const step of steps) {
+    if (step.ok || !step.id || !waived.has(step.id)) continue
+    step.ok = true
+    step.detail = `${step.detail}（已按授权豁免：${step.id}）`
+    applied.push(step.id)
+  }
+  return applied
+}
+
+// 验收：所有检查项互不短路，一次列全；全部通过后写戳，失败则清掉旧戳
 export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   const cwd = input.cwd ?? process.cwd()
   const file = findActiveTask(input.tasksDir, input.key)
   const content = readFileSync(file, "utf8")
   const paths = parseRegisteredPaths(content)
   const plan = planAffected(paths, cwd)
+  // 计划租约只作提醒：任务已做到收尾时再阻断没有意义
+  const lease = checkPlanLease({ cwd, tasksDir: input.tasksDir, content })
+  const warnings = lease.ok ? [] : [lease.detail ?? "计划表租约已过期"]
   const completeness = inspectTaskCompleteness(content)
-  if (!completeness.complete) {
-    clearVerifyStamp(cwd, input.key)
-    return { plan, steps: [{ name: "任务档写实", ok: false, detail: `缺少：${completeness.missing.join("、")}` }], ok: false }
-  }
+  const steps: CheckStep[] = [
+    {
+      name: "任务档写实",
+      id: "task-structure",
+      ok: completeness.complete,
+      detail: completeness.complete ? "通过" : `缺少：${completeness.missing.join("、")}`,
+    },
+  ]
   const unregistered = findUnregistered(cwd, paths, input.tasksDir)
-  const steps = runAffected(plan, cwd, input.runner, { strict: input.strict, unregistered })
+  steps.push(
+    ...runAffected(plan, cwd, input.runner, { strict: input.strict, unregistered, waive: [...waivedGateIds(content)] }),
+  )
+  applyGateWaivers(steps, content)
   const ok = steps.every((step) => step.ok)
   if (ok) stampVerified(cwd, input.key, paths, input.tasksDir)
   else clearVerifyStamp(cwd, input.key)
-  return { plan, steps, ok }
+  return { plan, steps, warnings, ok }
 }

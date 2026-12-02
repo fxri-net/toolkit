@@ -3,6 +3,10 @@
 import { getConfigSection } from "../config"
 
 export const START_PROOF_PREFIX = "> 开工凭据："
+// 执行意图：闭集，与开工凭据并列；任意外语原句由 AI 判定后写这里，工具只认闭集
+export const EXECUTION_INTENT_PREFIX = "> 执行意图："
+export const EXECUTION_INTENTS = ["执行", "无需执行"] as const
+export type ExecutionIntent = (typeof EXECUTION_INTENTS)[number]
 
 export type StartProofKind = "execution" | "nonAuthorization" | "needsConfirmation"
 
@@ -121,10 +125,11 @@ export function isExecutionStartProofValue(value: string): boolean {
   return classifyStartProof(value.trim()).kind === "execution"
 }
 
-// 扫描正文中的所有开工凭据行：跳过 fenced code block，避免示例文本被误认
-function collectStartProofs(content: string): Array<{ line: number; value: string }> {
+// 扫描正文中的指定引用行：跳过 fenced code block，避免示例文本被误认
+function collectQuotedLines(content: string, label: string): Array<{ line: number; value: string }> {
   const found: Array<{ line: number; value: string }> = []
   const lines = content.split(/\r?\n/)
+  const re = new RegExp(`^\\s*>\\s*${label}\\s*[：:]\\s*(.*)$`)
   let fence: string | null = null
   for (let i = 0; i < lines.length; i += 1) {
     const text = lines[i] ?? ""
@@ -135,16 +140,53 @@ function collectStartProofs(content: string): Array<{ line: number; value: strin
       continue
     }
     if (fence !== null) continue
-    const hit = /^\s*>\s*开工凭据\s*[：:]\s*(.*)$/.exec(text)
+    const hit = re.exec(text)
     if (hit) found.push({ line: i + 1, value: (hit[1] ?? "").trim() })
   }
   return found
 }
 
-// 读取首个开工凭据行；没有则 line=null、valid=false
+function collectStartProofs(content: string): Array<{ line: number; value: string }> {
+  return collectQuotedLines(content, "开工凭据")
+}
+
+// 执行意图行：闭集「执行 / 无需执行」，与开工凭据并列
+export function executionIntentLines(content: string): Array<{ line: number; value: string }> {
+  return collectQuotedLines(content, "执行意图")
+}
+
+export function readExecutionIntent(content: string): { line: number | null; value: string } {
+  const first = executionIntentLines(content)[0]
+  return first ?? { line: null, value: "" }
+}
+
+// 原句取值：剥掉「用户原句「…」」外壳
+function proofInner(value: string): string {
+  const text = value.trim()
+  return text.startsWith("用户原句「") && text.endsWith("」") ? text.slice("用户原句「".length, -1).trim() : text
+}
+
+// 执行类原句：非空、非占位、不是「无需执行」
+function isAcceptableExecutionProof(value: string): boolean {
+  const inner = proofInner(value)
+  return inner !== "" && inner !== "（待补）" && !inner.startsWith("无需执行")
+}
+
+// 无需执行凭据：沿用旧形态
+function isNoExecutionProof(value: string): boolean {
+  return value.trim().startsWith("无需执行")
+}
+
+// 读取首个开工凭据行；有「执行意图」时以意图为准，原句只校验非空 / 非占位
 export function readStartProof(content: string): StartProofState {
   const first = collectStartProofs(content)[0]
   if (!first) return { line: null, value: "", valid: false }
+  const intent = readExecutionIntent(content)
+  if (intent.line !== null) {
+    const valid =
+      intent.value === "执行" ? isAcceptableExecutionProof(first.value) : intent.value === "无需执行" ? isNoExecutionProof(first.value) : false
+    return { line: first.line, value: first.value, valid }
+  }
   return { line: first.line, value: first.value, valid: isValidStartProofValue(first.value) }
 }
 
@@ -153,10 +195,13 @@ export function hasValidStartProof(content: string): boolean {
   return readStartProof(content).valid
 }
 
-// 是否存在执行类开工凭据：进行中 / 阻塞必须用它，不能用「无需执行」
+// 是否存在执行类开工凭据：有执行意图时以意图为准，否则回退旧词族
 export function hasExecutionStartProof(content: string): boolean {
   const first = readStartProof(content)
-  return first.line !== null && isExecutionStartProofValue(first.value)
+  if (first.line === null) return false
+  const intent = readExecutionIntent(content)
+  if (intent.line !== null) return intent.value === "执行" && isAcceptableExecutionProof(first.value)
+  return isExecutionStartProofValue(first.value)
 }
 
 // 全部开工凭据行：供检查重复行与诊断使用
@@ -164,13 +209,23 @@ export function startProofLines(content: string): Array<{ line: number; value: s
   return collectStartProofs(content)
 }
 
-// 渲染写入行：只接受命中执行词族的原句或「无需执行」；其他按类别直接拒绝
-export function renderStartProof(value: string): string {
+// 渲染写入行：有执行意图时以意图为准，否则回退旧词族
+export function renderStartProof(value: string, intent?: string): string {
   const text = value.trim()
   if (!text) throw new Error("开工凭据不能为空")
   if (text === "（待补）") throw new Error("开工凭据不能是模板占位「（待补）」")
+  if (intent !== undefined) {
+    if (!(EXECUTION_INTENTS as readonly string[]).includes(intent)) {
+      throw new Error(`非法执行意图：${intent}（仅支持 ${EXECUTION_INTENTS.join(" / ")}）`)
+    }
+    if (intent === "无需执行") return `${START_PROOF_PREFIX}无需执行（仅评估/记录）`
+    const inner = proofInner(text)
+    if (!inner || inner === "（待补）") throw new Error("开工凭据不能为空")
+    if (inner.startsWith("无需执行")) throw new Error("执行意图为「执行」时，原句不能是「无需执行」")
+    return `${START_PROOF_PREFIX}用户原句「${inner}」`
+  }
   if (text.startsWith("无需执行")) return `${START_PROOF_PREFIX}${text}`
-  const inner = text.startsWith("用户原句「") && text.endsWith("」") ? text.slice("用户原句「".length, -1).trim() : text
+  const inner = proofInner(text)
   const rendered = `用户原句「${inner}」`
   const result = classifyStartProof(rendered)
   if (result.kind === "execution") return `${START_PROOF_PREFIX}${rendered}`
@@ -184,9 +239,45 @@ export function renderStartProof(value: string): string {
   )
 }
 
-// 在正文中写入或替换开工凭据行：优先替换已有行，否则插到需求来源行 / 计划位置 / H1 之后
-export function setStartProofInBody(body: string, value: string): string {
-  const rendered = renderStartProof(value)
+// 写入 / 替换执行意图行：非法取值直接拒绝
+export function setExecutionIntentInBody(body: string, intent: string): string {
+  if (!(EXECUTION_INTENTS as readonly string[]).includes(intent)) {
+    throw new Error(`非法执行意图：${intent}（仅支持 ${EXECUTION_INTENTS.join(" / ")}）`)
+  }
+  const line = `${EXECUTION_INTENT_PREFIX}${intent}`
+  const lines = body.split(/\r?\n/)
+  let fence: string | null = null
+  let proofAt = -1
+  let originAt = -1
+  let planAt = -1
+  let titleAt = -1
+  for (let i = 0; i < lines.length; i += 1) {
+    const text = lines[i] ?? ""
+    const fenceHit = /^\s*(`{3,}|~{3,})/.exec(text)
+    if (fenceHit) {
+      const marker = (fenceHit[1] ?? "").startsWith("`") ? "`" : "~"
+      fence = fence === null ? marker : fence === marker ? null : fence
+      continue
+    }
+    if (fence !== null) continue
+    if (/^\s*>\s*执行意图\s*[：:]/.test(text)) {
+      lines[i] = line
+      return lines.join("\n")
+    }
+    if (proofAt < 0 && /^\s*>\s*开工凭据\s*[：:]/.test(text)) proofAt = i
+    if (originAt < 0 && /^\s*>\s*需求来源\s*[：:]/.test(text)) originAt = i
+    if (planAt < 0 && /^\s*>\s*计划位置\s*[：:]/.test(text)) planAt = i
+    if (titleAt < 0 && /^#\s+/.test(text)) titleAt = i
+  }
+  const at = proofAt >= 0 ? proofAt : originAt >= 0 ? originAt : planAt >= 0 ? planAt : titleAt
+  if (at >= 0) lines.splice(at + 1, 0, line)
+  else lines.unshift(line)
+  return lines.join("\n")
+}
+
+// 在正文中写入或替换开工凭据行；带意图时同时写入意图行
+export function setStartProofInBody(body: string, value: string, intent?: string): string {
+  const rendered = renderStartProof(value, intent)
   const lines = body.split(/\r?\n/)
   let fence: string | null = null
   let originAt = -1
@@ -203,19 +294,18 @@ export function setStartProofInBody(body: string, value: string): string {
     if (fence !== null) continue
     if (/^\s*>\s*开工凭据\s*[：:]/.test(text)) {
       lines[i] = rendered
-      return lines.join("\n")
+      const next = lines.join("\n")
+      return intent === undefined ? next : setExecutionIntentInBody(next, intent)
     }
     if (originAt < 0 && /^\s*>\s*需求来源\s*[：:]/.test(text)) originAt = i
     if (planAt < 0 && /^\s*>\s*计划位置\s*[：:]/.test(text)) planAt = i
     if (titleAt < 0 && /^#\s+/.test(text)) titleAt = i
   }
   const at = originAt >= 0 ? originAt : planAt >= 0 ? planAt : titleAt
-  if (at >= 0) {
-    lines.splice(at + 1, 0, rendered)
-  } else {
-    lines.unshift(rendered)
-  }
-  return lines.join("\n")
+  if (at >= 0) lines.splice(at + 1, 0, rendered)
+  else lines.unshift(rendered)
+  const next = lines.join("\n")
+  return intent === undefined ? next : setExecutionIntentInBody(next, intent)
 }
 
 // 缺标记提示：给出可直接复制的补齐命令

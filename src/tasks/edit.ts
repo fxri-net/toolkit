@@ -4,10 +4,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { userInfo } from "node:os"
 import { basename, join } from "node:path"
 import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
-import { startProofHint, hasValidStartProof, hasExecutionStartProof, setStartProofInBody, readStartProof, classifyStartProof } from "./auth"
+import { startProofHint, hasValidStartProof, hasExecutionStartProof, setStartProofInBody, setExecutionIntentInBody, readStartProof, classifyStartProof } from "./auth"
+import { assertPlanStart } from "./plan-gate"
 import { isSingleSegmentName } from "../safe-remove"
 import { normalizeCompleted } from "./archive-block"
 import { inspectTaskCompleteness } from "./completeness"
+import { assertGateWaivers, renderGateWaiver } from "./waivers"
 
 // 完成时间必须精确到秒：分钟精度或自由文本一律报错，由调用方改为实际时间后重试
 function assertCompletedSeconds(value: string): string {
@@ -94,6 +96,22 @@ function renderValue(key: string, value: string | string[]): string {
   return /^[\w.\-\u4e00-\u9fa5]+$/.test(value) ? value : JSON.stringify(value)
 }
 
+// 写入 / 替换门禁豁免行：统一放在 `> 计划：` 之后，缺计划标识时放在 `> 计划位置：` 之后
+function withGateWaivers(content: string, waivers: Array<{ id: string; proof: string }>): string {
+  assertGateWaivers(waivers)
+  const lines = content
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .filter((line) => !/^\s*>\s*门禁豁免\s*[：:]/.test(line))
+  if (waivers.length === 0) return lines.join("\n")
+  const planAt = lines.findIndex((line) => /^\s*>\s*计划\s*[：:]/.test(line))
+  const positionAt = lines.findIndex((line) => /^\s*>\s*计划位置\s*[：:]/.test(line))
+  const at = planAt >= 0 ? planAt : positionAt
+  if (at < 0) throw new Error("任务档缺少「> 计划位置：」行，无法写入门禁豁免")
+  lines.splice(at + 1, 0, ...waivers.map((waiver) => renderGateWaiver(waiver.id, waiver.proof)))
+  return lines.join("\n")
+}
+
 // 写入文件：统一 UTF-8 无 BOM + LF；档位开启时归一正文里的本机路径
 function writeFile(file: string, content: string): void {
   const normalized = normalizeIfEnabled(content.replace(/\r\n/g, "\n"))
@@ -108,8 +126,10 @@ export interface AddTaskInput {
   scope: string
   dependsOn?: string[]
   plan?: string
-  // 计划表哈希：`toolkit task plan` 输出，写入正文 `> 计划：<hash>` 供体检核对
-  planHash?: string
+  // 计划标识：`YYYYMMDD-<hash>`，写入正文 `> 计划：` 供门禁核对
+  planId?: string
+  // 门禁豁免：用户授权后把可豁免项降为提醒，写入正文 `> 门禁豁免：`
+  waivers?: Array<{ id: string; proof: string }>
   dryRun?: boolean
   now?: Date
 }
@@ -137,10 +157,12 @@ export function createTask(input: AddTaskInput): { file: string; content: string
     .replace("# 任务标题", `# ${input.title}`)
   // 计划位置行：显式给出时原样写入，否则标注待排期
   content = content.replace(/> 计划位置：.*$/m, input.plan?.trim() || "> 计划位置：待排期；前置：无；后继：无")
-  // 计划哈希：只在显式提供时插入，单任务可不写
-  if (input.planHash?.trim()) {
-    content = content.replace(/(> 计划位置：.*\n)/, `$1> 计划：${input.planHash.trim()}\n`)
+  // 计划标识：只接受 `YYYYMMDD-<hash>`
+  const planValue = input.planId?.trim()
+  if (planValue) {
+    content = content.replace(/(> 计划位置：.*\n)/, `$1> 计划：${planValue}\n`)
   }
+  if (input.waivers?.length) content = withGateWaivers(content, input.waivers)
   // 授权行：模板占位统一写待补，由建档人回填用户原句摘要
   content = content.replace("<用户原句摘要>", "（待补）")
   // 依赖：替换空数组或模板占位
@@ -193,6 +215,14 @@ export interface UpdateTaskInput {
   completed?: string
   // 开工凭据原句：写入或替换正文的「> 开工凭据：」行；无执行动作写「无需执行（仅评估/记录）」
   startProof?: string
+  // 执行意图：执行 / 无需执行；与开工凭据并列，缺省按旧词族推断
+  executionIntent?: string
+  // 计划标识：`YYYYMMDD-<hash>`；转「进行中」时须与任务档一致且缓存未过期
+  planId?: string
+  // 门禁豁免：整体替换正文「> 门禁豁免：」行；传空数组即清空
+  waivers?: Array<{ id: string; proof: string }>
+  // 计划缓存定位起点（默认 process.cwd）；任务目录在当前项目外时只校验哈希一致
+  cwd?: string
   dryRun?: boolean
   now?: Date
 }
@@ -250,6 +280,14 @@ export function stripHeldSection(body: string): string {
   return [...head, ...lines.slice(end)].join("\n")
 }
 
+// 从原句推断执行意图：无需执行 → 无需执行；命中执行词族 → 执行；其余留给渲染器按类别拒绝
+function inferExecutionIntent(value: string): string | undefined {
+  const text = value.trim()
+  if (text.startsWith("无需执行")) return "无需执行"
+  const inner = text.startsWith("用户原句「") && text.endsWith("」") ? text.slice("用户原句「".length, -1).trim() : text
+  return classifyStartProof(`用户原句「${inner}」`).kind === "execution" ? "执行" : undefined
+}
+
 // 改任务字段：只改 frontmatter 指定键，保留正文与未知字段
 export function updateTask(input: UpdateTaskInput): { file: string; content: string; changes: string[] } {
   const file = findActiveTask(input.dir, input.key)
@@ -261,6 +299,11 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
   const changes: string[] = []
   // 改前状态：从「搁置」唤醒时据此清理搁置节
   const previousStatus = lines.find((line) => line.startsWith("status:"))?.slice("status:".length).trim().replace(/^['"]|['"]$/g, "")
+
+  // 计划表执行门禁：转入进行中前必须已展示计划表并在档内登记哈希，防止授权后跳过出表直接开工
+  if (input.status === "进行中" && previousStatus !== "进行中") {
+    assertPlanStart({ cwd: input.cwd ?? process.cwd(), tasksDir: input.dir, planId: input.planId, content: raw })
+  }
 
   const set = (key: string, value: string): void => {
     const index = lines.findIndex((line) => line.startsWith(`${key}:`))
@@ -304,8 +347,13 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
   // 开工凭据：写入或替换正文行；已完成档必须有效，否则拒绝转态
   if (input.startProof !== undefined) {
     const before = body
-    body = setStartProofInBody(body, input.startProof)
+    const intent = input.executionIntent ?? inferExecutionIntent(input.startProof)
+    body = setStartProofInBody(body, input.startProof, intent)
     if (body !== before) changes.push("start-proof")
+  } else if (input.executionIntent !== undefined) {
+    const before = body
+    body = setExecutionIntentInBody(body, input.executionIntent)
+    if (body !== before) changes.push("execution-intent")
   }
   if (input.status !== undefined && previousStatus === "搁置" && input.status !== "已放弃") {
     body = stripHeldSection(body)
@@ -320,6 +368,13 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
   }
   if (input.status === "已完成" && !hasValidStartProof(body)) {
     throw new Error(`状态改为「已完成」需要有效开工凭据：${startProofHint(input.key)}`)
+  }
+
+  // 门禁豁免：整体替换正文行，传空数组即清空
+  if (input.waivers !== undefined) {
+    const before = body
+    body = withGateWaivers(body, input.waivers)
+    if (body !== before) changes.push("gate-waivers")
   }
 
   const content = `${match[1]}${lines.join("\n")}${match[3]}${body}`

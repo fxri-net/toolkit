@@ -50,6 +50,7 @@ describe("元数据引用块归一", () => {
         "> 计划位置：第 2 个（共 3 个）",
         ">",
         "> 延续 20261201-唐启云-前序（见 archive/202612/20261201.md）",
+        "> 计划：abcdef123456",
         "",
         "## 背景",
         "",
@@ -63,7 +64,17 @@ describe("元数据引用块归一", () => {
     const fixed = readFileSync(file, "utf8")
     expect(fixed).not.toContain("\n>\n")
     expect(fixed).toContain("> 来源链：延续 20261201-唐启云-前序（见 archive/202612/20261201.md）")
+    // 裸计划标识按块标题日期补全为 `YYYYMMDD-<hash>`
+    expect(fixed).toContain("> 计划：20261201-abcdef123456")
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("裸计划标识按块标题日期补全，标题无日期时保持原样", () => {
+    const body = ["> 计划：abcdef123456", "> 计划位置：第 1 个（共 1 个）"].join("\n")
+    expect(normalizeMetadataBlockquote(body, "20261202-唐启云-示例")).toBe(
+      ["> 计划：20261202-abcdef123456", "> 计划位置：第 1 个（共 1 个）"].join("\n"),
+    )
+    expect(normalizeMetadataBlockquote(body)).toBe(body)
   })
 })
 

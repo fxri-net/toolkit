@@ -56,6 +56,28 @@ for (const name of skillNames) {
     if (pattern.test(text)) errors.push(`skills/${name}/SKILL.md 出现${label}：改为通用表述或放进 references`)
   }
 }
+checkSkillBump()
+
+// 技能内容改动但版本未递增：本地 preflight 与 CI 共用；干净检出无 diff 时自然跳过
+function checkSkillBump() {
+  const changed = spawnSync("git", ["status", "--porcelain", "--", "skills"], { cwd: root, encoding: "utf8" })
+  if (changed.status !== 0) return
+  const paths = (changed.stdout ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.slice(3).trim().replace(/^.* -> /, ""))
+    .filter((path) => /^skills\/[^/]+\/(SKILL\.md|references\/.+\.md|assets\/.+)$/.test(path))
+  for (const name of new Set(paths.map((path) => path.split("/")[1]))) {
+    const current = skillMeta.get(name)?.version
+    if (!current) continue
+    const head = spawnSync("git", ["show", `HEAD:skills/${name}/SKILL.md`], { cwd: root, encoding: "utf8" })
+    // 新技能没有 HEAD 版本可比，首次落地不要求再次递增
+    if (head.status !== 0) continue
+    const headVersion = frontmatterValue((head.stdout ?? "").replace(/\r\n/g, "\n"), "version")
+    if (headVersion && headVersion === current) {
+      errors.push(`skills/${name} 内容有改动但版本未递增：运行 toolkit skill bump ${name} patch`)
+    }
+  }
+}
 
 // 技能体量：入口超过上限说明细节未下沉；阈值只在此处维护，task verify 与 CI 共用同一判据
 const SKILL_BUDGET = 8000

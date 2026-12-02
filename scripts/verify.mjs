@@ -14,7 +14,43 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const isWindows = process.platform === "win32"
 const require = createRequire(import.meta.url)
 
+// 授权豁免集合：命令行显式给出 + 提交范围尾注（CI 按 VERIFY_DIFF_BASE 读取）
+function collectGateWaivers() {
+  const ids = new Set(cliWaiveIds)
+  const base = (process.env.VERIFY_DIFF_BASE ?? "").trim()
+  if (!base) return ids
+  const res = spawnSync("git", ["log", "--format=%B", `${base}..HEAD`], { cwd: root, encoding: "utf8" })
+  if (res.status !== 0) return ids
+  for (const matched of res.stdout.matchAll(/^Gate-Waiver:\s*([A-Za-z0-9-]+)/gm)) ids.add(matched[1])
+  return ids
+}
+
 const flags = new Set(process.argv.slice(2))
+// 授权豁免：--waive <id> / --waive=<id> 显式放行；CI 另从提交尾注 Gate-Waiver 读取
+const cliWaiveIds = []
+{
+  const args = process.argv.slice(2)
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]
+    if (arg === "--waive") {
+      const value = args[i + 1]
+      if (value && !value.startsWith("--")) {
+        cliWaiveIds.push(value)
+        i += 1
+      }
+      continue
+    }
+    if (arg.startsWith("--waive=")) cliWaiveIds.push(arg.slice("--waive=".length))
+  }
+}
+
+// 豁免集合在 CLI 参数解析后构建：命令行显式给出 + 提交范围尾注
+const gateWaivers = collectGateWaivers()
+
+// 命中授权豁免的步骤只提醒、不计入失败
+function isWaived(step) {
+  return Boolean(step.id) && gateWaivers.has(step.id)
+}
 const skipDocs = flags.has("--skip-docs")
 // --tests-only：跨平台 job 专用裁剪——只装依赖并跑单测；静态检查、构建、文档与 CLI 收尾由 ubuntu 全量承担
 const testsOnly = flags.has("--tests-only")
@@ -284,32 +320,33 @@ mkdirSync(join(root, ".toolkit", "cache"), { recursive: true })
 
 // 阶段一：互不依赖、可并行的前置检查；类型 / 规范一致性 / 静态检查都不读 dist、不写工作区
 const parallelSteps = [
-  { label: "类型检查", tool: "tsc", args: ["--noEmit", "--incremental", "--tsBuildInfoFile", join(root, ".toolkit", "cache", "tsconfig.tsbuildinfo"), "-p", "tsconfig.typecheck.json"] },
+  { id: "typecheck", label: "类型检查", tool: "tsc", args: ["--noEmit", "--incremental", "--tsBuildInfoFile", join(root, ".toolkit", "cache", "tsconfig.tsbuildinfo"), "-p", "tsconfig.typecheck.json"] },
   // 文档站类型检查：VitePress 构建只转译不类型检查，?raw / JSON / .vue 导入需 vue-tsc 兜住
-  { label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip },
+  { id: "docs-typecheck", label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip },
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
-  { label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
+  { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
   // 退出码数值唯一来源：阻止 src 下重新出现 2 / 3 / 130 字面量
-  { label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"] },
+  { id: "exit-codes", label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"] },
   // 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务触达路径存在
-  { label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"] },
+  { id: "consistency", label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"] },
   // 仓库自检：一提交一归档——业务面提交必须同时增改归档块；任务区外置或未初始化时整步跳过并说明
-  { label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"] },
+  { id: "commit-archive", label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"] },
   // 仓库自检：清单顺序（命令注册表 / 总览 / 能力矩阵 / 技能表 / 概念目录与概念页 / 载体索引）
-  { label: "清单顺序（清单排序）", args: ["scripts/check-order.mjs"] },
+  { id: "order", label: "清单顺序（清单排序）", args: ["scripts/check-order.mjs"] },
   // 仓库自检：src 下除 safe-remove 与缓存白名单外，禁止裸递归删除
-  { label: "破坏性删除检查", args: ["scripts/check-destructive-fs.mjs"] },
+  { id: "destructive-fs", label: "破坏性删除检查", args: ["scripts/check-destructive-fs.mjs"] },
   // 仓库自检：正文段落单行行宽与分号数（规范 C-43），存量按基线棘轮、只在超出时失败
-  { label: "文档可读性（段落行宽 / 分号）", args: ["scripts/check-docs-readability.mjs"] },
+  { id: "docs-readability", label: "文档可读性（段落行宽 / 分号）", args: ["scripts/check-docs-readability.mjs"] },
   // 仓库自检：代码块内联注释按分组基准对齐（C-40 配套，口径见 skills/fxri-writing-docs）
-  { label: "文档注释对齐（代码块内联注释）", args: ["scripts/check-docs-comments.mjs"] },
+  { id: "docs-comments", label: "文档注释对齐（代码块内联注释）", args: ["scripts/check-docs-comments.mjs"] },
   // 仓库自检：命令总览引用的命令必须存在于命令注册表，防止已移除命令残留
-  { label: "命令总览对照（docs/cli.md × registry）", args: ["scripts/check-command-docs.mjs"] },
+  { id: "command-docs", label: "命令总览对照（docs/cli.md × registry）", args: ["scripts/check-command-docs.mjs"] },
   // 仓库自检：中文提示里的枚举原值按「中文（原值）」或命令片段书写（口径见 docs/cli.md 文案约定）
-  { label: "CLI 文案中英混用（裸枚举）", args: ["scripts/check-cli-wording.mjs"] },
+  { id: "cli-wording", label: "CLI 文案中英混用（裸枚举）", args: ["scripts/check-cli-wording.mjs"] },
   // eslint 默认缓存加速本地重复运行；流水线与 --full 走冷缓存，且本地冷缓存抖动时缓存本身也会造成「本地绿、CI 红」，故只作本地提速手段
   // 告警与错误一并阻断：警告不许放行，避免靠提级规则层层补漏
   {
+    id: "lint",
     label: isCI || full ? "静态检查（冷缓存）" : "静态检查",
     tool: "eslint",
     args: [".", "--max-warnings", "0", ...(isCI || full ? ["--no-cache"] : ["--cache"])],
@@ -320,6 +357,7 @@ const parallelSteps = [
 // 因此单测不与其它重步骤并发；构建、文档构建、仓库自检互不依赖，放到下一阶段并发。
 const heavySteps = [
   {
+    id: "unit-tests",
     label: testSkip
       ? "单元测试"
       : coverageSkipReason
@@ -345,43 +383,45 @@ const heavySteps = [
 // 阶段三：构建（写 dist）、文档构建（写文档产物）、仓库自检（只读真实任务区）互不依赖，并发压缩墙钟时间
 const buildSteps = [
   // 构建：tsup 直接调用，NODE_ENV 与 package.json 的 build 脚本保持一致
-  { label: "构建", tool: "tsup", args: [], env: { NODE_ENV: "production" }, skip: buildSkip },
+  { id: "build", label: "构建", tool: "tsup", args: [], env: { NODE_ENV: "production" }, skip: buildSkip },
   // 覆盖率双轨门禁：只读单测产出的报告（改动行 + 全局下限），与构建并发无副作用；
   // 本地局部采集时全局下限算不出，跳过并提示，仅流水线与 --full 校验
   {
+    id: "coverage",
     label: scopedCoverage ? "覆盖率门禁（改动行，局部采集）" : "覆盖率门禁（改动行 + 全局下限）",
     args: ["scripts/check-coverage.mjs", ...(scopedCoverage ? ["--no-floors"] : [])],
     skip: coverageSkipReason,
   },
-  { label: "文档站构建（死链检查）", tool: "vitepress", args: ["build", "docs"], skip: docsSkip },
+  { id: "docs-build", label: "文档站构建（死链检查）", tool: "vitepress", args: ["build", "docs"], skip: docsSkip },
   // 本仓库自检：读真实 .tasks/.changeset 断言双零，须在数据原地时区（Asia/Shanghai）判定
-  { label: "本源仓库自检（真实数据双零）", tool: "vitest", args: ["run", "src/__tests__/warn-threshold.test.ts"], env: { TZ: "Asia/Shanghai" } },
+  { id: "task-structure", label: "本源仓库自检（真实数据双零）", tool: "vitest", args: ["run", "src/__tests__/warn-threshold.test.ts"], env: { TZ: "Asia/Shanghai" } },
 ]
 
 // 阶段四：依赖 dist / 文档产物的收尾步骤，按序执行
 const tailSteps = [
   // 仓库自检：与最近版本 tag 比对整句，提示可能被删掉的事实（只告警不阻断）
-  { label: "文档无损（整句比对）", args: ["scripts/check-doc-loss.mjs"] },
+  { id: "doc-loss", label: "文档无损（整句比对）", args: ["scripts/check-doc-loss.mjs"] },
   // 文档站全量校验：主题 + 导航 + 标题与索引 + 产物（产物一项依赖上面的文档构建），
   // 原先分列的 nav / titles 两项已并入本条，避免同一站点被反复扫
-  { label: "文档站全量校验（主题 / 导航 / 产物 / 标题与索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
+  { id: "docs-check", label: "文档站全量校验（主题 / 导航 / 产物 / 标题与索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
   // 镜像校验依赖 dist/cli.js，须置于构建之后；仅本仓自举产物，不依赖全局工具
-  { label: "CHANGELOG 镜像一致（release mirror --check）", args: ["dist/cli.js", "release", "mirror", "--check"], env: cliEnv },
+  { id: "changelog-mirror", label: "CHANGELOG 镜像一致（release mirror --check）", args: ["dist/cli.js", "release", "mirror", "--check"], env: cliEnv },
   // 产物断言依赖上一步 dist 与文档构建，跳过文档构建时一并跳过；产物规则已并入 docs check
-  { label: "文档站产物（404 排除站点地图与搜索索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
-  { label: "CLI 冒烟 --help", args: ["dist/cli.js", "--help"], env: cliEnv },
-  { label: "CLI 冒烟 task --help", args: ["dist/cli.js", "task", "--help"], env: cliEnv },
-  { label: "CLI 冒烟 release --help", args: ["dist/cli.js", "release", "--help"], env: cliEnv },
+  { id: "docs-check", label: "文档站产物（404 排除站点地图与搜索索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
+  { id: "cli-smoke", label: "CLI 冒烟 --help", args: ["dist/cli.js", "--help"], env: cliEnv },
+  { id: "cli-smoke", label: "CLI 冒烟 task --help", args: ["dist/cli.js", "task", "--help"], env: cliEnv },
+  { id: "cli-smoke", label: "CLI 冒烟 release --help", args: ["dist/cli.js", "release", "--help"], env: cliEnv },
   // 技能真源：安装落点必须指向仓库 skills/ 且版本一致，防止会话继续读旧副本
-  { label: "技能真源一致性（安装落点）", args: ["scripts/check-skill-live.mjs"] },
+  { id: "skill-live", label: "技能真源一致性（安装落点）", args: ["scripts/check-skill-live.mjs"] },
   // 技能规范：本仓技能必须通过 lint；--base 下内容变更未递增即失败，默认档只告警篇幅
-  { label: "技能规范校验（skill lint）", args: ["dist/cli.js", "skill", "lint", "skills", "--base", skillBase], env: cliEnv },
+  { id: "skill-lint", label: "技能规范校验（skill lint）", args: ["dist/cli.js", "skill", "lint", "skills", "--base", skillBase], env: cliEnv },
   { label: "任务区体检与 active 暂存检查（task check --staged）", args: ["dist/cli.js", "task", "check", "--staged"], env: { TZ: "Asia/Shanghai", ...cliEnv } },
   // 隐私扫描：档位 off（未启用）时立即通过，业务仓库默认零噪音
-  { label: "隐私扫描（privacy.localPaths 档位）", args: ["dist/cli.js", "privacy", "scan"], env: cliEnv },
-  { label: "归档块归一核验（task normalize）", args: ["dist/cli.js", "task", "normalize"], env: { TZ: "Asia/Shanghai", ...cliEnv } },
+  { id: "privacy", label: "隐私扫描（privacy.localPaths 档位）", args: ["dist/cli.js", "privacy", "scan"], env: cliEnv },
+  { id: "archive-normalize", label: "归档块归一核验（task normalize）", args: ["dist/cli.js", "task", "normalize"], env: { TZ: "Asia/Shanghai", ...cliEnv } },
   // 归档落位检查：检查本地未提交的归档变化（新增块置顶、完成时间、既有块只追加）；历史审计用 --range 手工执行
   {
+    id: "archive-placement",
     label: "归档落位检查（task archive check，本地）",
     args: ["dist/cli.js", "task", "archive", "check"],
     env: { TZ: "Asia/Shanghai", ...cliEnv },
@@ -408,10 +448,13 @@ async function runPhase(label, steps) {
     console.log(`\n—— ${step.label} ——（${seconds.toFixed(1)}s${retried ? "，重试一次" : ""}）`)
     if (stdout) process.stdout.write(stdout)
     if (stderr) process.stderr.write(stderr)
-    if (code !== 0) console.log(`✖ ${step.label} 失败`)
+    if (code !== 0) {
+      if (isWaived(step)) console.log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
+      else console.log(`✖ ${step.label} 失败`)
+    }
   }
   console.log(`◀ ${label} 完成（${((Date.now() - started) / 1000).toFixed(1)}s）`)
-  return outcomes.filter(({ result }) => result.code !== 0).map(({ result }) => result.step.label)
+  return outcomes.filter(({ result }) => result.code !== 0 && !isWaived(result.step)).map(({ result }) => result.step.label)
 }
 
 /**
@@ -461,12 +504,16 @@ async function runSerial(steps) {
     if (result.stdout) process.stdout.write(result.stdout)
     if (result.stderr) process.stderr.write(result.stderr)
     console.log(`  ⏱ ${result.seconds.toFixed(1)}s${retried ? "（重试一次）" : ""}`)
-    if (result.code !== 0) failures.push(step.label)
+    if (result.code !== 0) {
+      if (isWaived(step)) console.log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
+      else failures.push(step.label)
+    }
   }
   return failures
 }
 
 reportToolchain()
+if (gateWaivers.size > 0) console.log(`授权豁免（只提醒、不计入失败）：${[...gateWaivers].join("、")}`)
 const startedAt = Date.now()
 
 // 预检口径：只复用静态与仓库自检清单，不安装依赖、不跑单测 / 构建 / 文档构建 / 收尾步骤

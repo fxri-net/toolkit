@@ -35,7 +35,8 @@ export function filterUnregistered(changed: string[], registered: string[], task
 
 // 从工作区取未登记业务改动；非仓库或 git 不可用时返回空，交由其它检查兜底
 export function findUnregistered(cwd: string, registered: string[], tasksDir: string): string[] {
-  const result = spawnSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" })
+  // 未跟踪目录默认折叠为 `dir/`，无法与登记的单文件比对，故按文件展开
+  const result = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd, encoding: "utf8" })
   if (result.status !== 0) return []
   const tasksDirRel = relative(cwd, tasksDir).split(sep).join("/")
   return filterUnregistered(parseStatusPaths(result.stdout ?? ""), registered, tasksDirRel)

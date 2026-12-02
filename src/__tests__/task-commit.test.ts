@@ -1,7 +1,7 @@
 // 任务级提交隔离：登记路径解析、临时索引只提交登记文件、同文件冲突中止
 import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { commitTask, parseRegisteredPaths } from "../tasks/commit"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
@@ -21,7 +21,7 @@ function makeRepo(): { dir: string; tasksDir: string } {
   return { dir, tasksDir }
 }
 
-function writeTask(tasksDir: string, name: string, files: string[], status = "进行中"): void {
+function writeTask(tasksDir: string, name: string, files: string[], status = "进行中", plan?: string): void {
   const body = [
     "---",
     "owner: 测试",
@@ -35,6 +35,7 @@ function writeTask(tasksDir: string, name: string, files: string[], status = "�
     "",
     `# ${name}`,
     "",
+    ...(plan ? [`> 计划：${plan}`, ""] : []),
     "## 影响范围",
     "",
     `- 文件：${files.join("、")}`,
@@ -57,6 +58,26 @@ describe("任务级提交隔离", () => {
   it("行尾中文句读不算路径的一部分", () => {
     const paths = parseRegisteredPaths("- 文件：`a.ts`、`.tasks/archive/202612/20261201.md`。")
     expect(paths).toEqual(["a.ts", ".tasks/archive/202612/20261201.md"])
+  })
+
+  it("计划租约缺失只提示，不阻断提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.paths).toEqual(["a.txt"])
+    expect(result.warnings.join("\n")).toContain("task plan --show")
+  })
+
+  it("规范面写载体已同步但未登记载体文件时拒绝提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n- 规范面：载体 已同步\n`, "utf8")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("载体已同步")
   })
 
   it("只提交登记文件，其余改动留在工作区", () => {

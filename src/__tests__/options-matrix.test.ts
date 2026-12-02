@@ -1141,7 +1141,7 @@ describe("task 写确认的 TTY 判定", () => {
     const dir = join(sandbox, "tty-task-a")
     setTty(true)
     try {
-      const r = await runCli(["task", "add", "--dir", dir, "--title", "TTY 写入", "--owner", "冒烟", "--scope", "cli", "--plan-hash", "testplan"])
+      const r = await runCli(["task", "add", "--dir", dir, "--title", "TTY 写入", "--owner", "冒烟", "--scope", "cli", "--plan-hash", "20261202-abcdef123456"])
       expect(r.code).toBe(0)
       expect(r.err.join("\n")).not.toContain("--yes")
       expect(existsSync(dir)).toBe(true)
@@ -1154,7 +1154,7 @@ describe("task 写确认的 TTY 判定", () => {
     const dir = join(sandbox, "tty-task-b")
     setTty(true)
     try {
-      const added = await runCli(["task", "add", "--dir", dir, "--title", "TTY 更新", "--owner", "冒烟", "--scope", "cli", "--plan-hash", "testplan"])
+      const added = await runCli(["task", "add", "--dir", dir, "--title", "TTY 更新", "--owner", "冒烟", "--scope", "cli", "--plan-hash", "20261202-abcdef123456"])
       expect(added.code).toBe(0)
       const month = readdirSync(join(dir, "active"))[0]!
       const file = readdirSync(join(dir, "active", month)).find((name) => name.endsWith(".md"))!
@@ -1174,6 +1174,8 @@ describe("task 写确认的 TTY 判定", () => {
           "",
           "# TTY 更新",
           "",
+          "> 计划：20261202-abcdef123456",
+          "",
           "## 背景",
           "",
           "背景",
@@ -1192,7 +1194,7 @@ describe("task 写确认的 TTY 判定", () => {
           "",
         ].join("\n"),
       )
-      const r = await runCli(["task", "update", file.replace(/\.md$/, ""), "--dir", dir, "--status", "进行中", "--start-proof", "执行"])
+      const r = await runCli(["task", "update", file.replace(/\.md$/, ""), "--dir", dir, "--status", "进行中", "--plan-hash", "20261202-abcdef123456", "--start-proof", "执行"])
       expect(r.code).toBe(0)
       expect(r.err.join("\n")).not.toContain("--yes")
     } finally {
@@ -1202,7 +1204,7 @@ describe("task 写确认的 TTY 判定", () => {
 
   it("非 TTY 下仍要求 --yes", async () => {
     const dir = join(sandbox, "tty-task-c")
-    const r = await runCli(["task", "add", "--dir", dir, "--title", "非 TTY 写入", "--plan-hash", "testplan"])
+    const r = await runCli(["task", "add", "--dir", dir, "--title", "非 TTY 写入", "--plan-hash", "20261202-abcdef123456"])
     expect(r.code).toBe(2)
     expect(r.err.join("\n")).toContain("--yes")
   })

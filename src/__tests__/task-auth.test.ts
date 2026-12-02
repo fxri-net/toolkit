@@ -7,8 +7,10 @@ import {
   isExecutionStartProofValue,
   isValidStartProofValue,
   readStartProof,
+  readExecutionIntent,
   renderStartProof,
   setStartProofInBody,
+  setExecutionIntentInBody,
   classifyStartProof,
 } from "../tasks/auth"
 
@@ -83,6 +85,40 @@ describe("开工凭据校验器", () => {
     const hint = startProofHint("20261130-唐启云-任务")
     expect(hint).toContain("toolkit task update 20261130-唐启云-任务 --start-proof")
     expect(hint).not.toContain("…")
+  })
+})
+
+describe("开工凭据：执行意图跨语言", () => {
+  it("任意语言原句配「执行意图：执行」即放行", () => {
+    for (const sentence of ["empezar", "開始する", "ابدأ", "commencer", "执行"]) {
+      expect(renderStartProof(sentence, "执行"), sentence).toBe(`> 开工凭据：用户原句「${sentence}」`)
+      const body = `> 开工凭据：用户原句「${sentence}」\n> 执行意图：执行`
+      expect(hasExecutionStartProof(body), sentence).toBe(true)
+      expect(hasValidStartProof(body), sentence).toBe(true)
+    }
+  })
+
+  it("无需执行意图只用于无执行动作的任务", () => {
+    const body = "> 开工凭据：无需执行（仅评估/记录）\n> 执行意图：无需执行"
+    expect(hasValidStartProof(body)).toBe(true)
+    expect(hasExecutionStartProof(body)).toBe(false)
+    expect(renderStartProof("仅评估", "无需执行")).toBe("> 开工凭据：无需执行（仅评估/记录）")
+  })
+
+  it("无执行意图时回退旧词族", () => {
+    expect(readStartProof("> 开工凭据：用户原句「执行」").valid).toBe(true)
+    expect(readStartProof("> 开工凭据：用户原句「方案可以，定稿」").valid).toBe(false)
+    expect(hasExecutionStartProof("> 开工凭据：用户原句「继续」")).toBe(true)
+  })
+
+  it("执行意图与开工凭据并列写入，非法意图直接拒绝", () => {
+    const body = setStartProofInBody("# t\n\n> 需求来源：用户原句「方案」\n", "empezar", "执行")
+    const lines = body.split("\n")
+    expect(lines.indexOf("> 开工凭据：用户原句「empezar」")).toBe(lines.indexOf("> 需求来源：用户原句「方案」") + 1)
+    expect(lines.indexOf("> 执行意图：执行")).toBe(lines.indexOf("> 开工凭据：用户原句「empezar」") + 1)
+    expect(readExecutionIntent(body).value).toBe("执行")
+    expect(setExecutionIntentInBody(body, "无需执行")).toContain("> 执行意图：无需执行")
+    expect(() => renderStartProof("x", "执行吧")).toThrow("非法执行意图")
   })
 })
 

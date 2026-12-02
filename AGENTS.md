@@ -52,13 +52,18 @@
 
 ## 验收方式
 
-- 跑 `pnpm verify`——**单一步骤清单真源**，步骤定义在 `scripts/verify.mjs`，本地与四处 CI 调用同一份
+- 全量门禁跑 `pnpm verify --full`——**单一步骤清单真源**，步骤定义在 `scripts/verify.mjs`，本地与四处 CI 调用同一份
   （GitHub `check` / `windows` / `macos`、GitLab `test`）；
   **禁止在本文件或 CI 配置里另写步骤枚举**。裁剪参数、流水线判别与适用范围以 `scripts/verify.mjs` 为准（流水线判别只认 `FX_TOOLKIT_PIPELINE`）。
+- **全量门禁只在发版等不可逆流程前跑一次**；任务循环只跑 `task verify`，提交与推送不跑全量（CI 自动承担），归档前只做秒级自检。
+  任务级验收与全量口径都内置了「一次列全、不短路」，失败时按输出清单一次改完再重跑。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；
   类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
 - **任务级验收**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准；
   归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
+- **门禁默认阻断，授权偏离只提醒**：任务档写 `> 门禁豁免：<id>（用户原句「…」）`（`task add/update --waive/--waive-proof`）后，
+  该可豁免项在 `task verify` / `task check` / `task commit` 只提醒并留痕；`task commit` 写入 `Gate-Waiver` 尾注，流水线按提交范围放行。
+  类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项清单以 `src/gates/registry.ts` 为单一真源。
 - **格式化不扩大 diff**：数据文件保持既有紧凑格式（短数组与纯标量对象写一行）；格式化只改必要处，不整文件重排。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，
   不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
@@ -104,7 +109,7 @@
 - 步骤 1 的候选审计用 `node dist/cli.js release audit`，净变更人工合并——只提示、不自动改写，不挂进 `pnpm verify`。
 - 版本、CHANGELOG 与 `docs/changelog.md` 镜像同批提交；发版提交独立于任务收尾提交。
 - ⚠️ `package.json` 的 `release` script 仅含 `build && publish`，禁止直接跑 `pnpm release` 发版。
-- ⚠️ 门禁 `pnpm verify` 必须挡在 publish 之前（publish 不可逆，push 失败可重推）。
+- ⚠️ 门禁 `pnpm verify --full` 必须挡在 publish 之前（publish 不可逆，push 失败可重推）。
 - 发布 / 推送等不可逆动作须用户指令明确、版本 / 远端唯一确定，回显解析结果后执行；多远端或对象不唯一时出卡；推送前列出目标远端清单并逐一推送。
 
 ## 本仓库能力自举

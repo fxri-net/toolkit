@@ -1,6 +1,6 @@
 // tasks 命令：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出的注册入口与打印
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
-import { basename, join, resolve } from "node:path"
+import { basename, join } from "node:path"
 import type { Command } from "commander"
 import { renderSummaryLines, renderTaskBoard } from "../tasks/list"
 import { buildSummary, orderRows, queryTasks } from "../tasks/query"
@@ -27,7 +27,9 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, updateTask } from "../tasks/edit"
-import { parsePlanRows, planHash, readPlanTable, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
+import { normalizePlanHash, parsePlanRows, planHash, planIdFor, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
+import { assertPlanStart, collectReferencedPlanHashes, showPlan } from "../tasks/plan-gate"
+import { pairWaiverInputs } from "../tasks/waivers"
 import { inferScopeDefault } from "../tasks/scope-default"
 import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
 import { askConfirm, askInput, askSelect } from "../cli-ui"
@@ -41,8 +43,6 @@ import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
 import { commitTask } from "../tasks/commit"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
-import { findProjectRoot } from "../scope/paths"
-import { isInside } from "../skills/source/paths"
 import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
@@ -144,6 +144,8 @@ export function registerTasksCommands(program: Command): void {
 
   // --row 重复传参累加：需求ID|原始指令|任务|授权|状态
   const collectRow = (value: string, previous: string[]): string[] => [...previous, value]
+  // 通用重复传参累加：豁免、合并记录等成对选项共用
+  const collectValue = (value: string, previous: string[]): string[] => [...previous, value]
 
   // 任务子命令公共选项：目录、脱敏、软告警与严格模式；strictHint 供个别命令覆写严格模式含义
   function addTasksCommonOptions(command: Command, strictHint = "任务目录不存在时报错退出（默认容错为空结果）"): Command {
@@ -903,10 +905,12 @@ export function registerTasksCommands(program: Command): void {
     .option("--scope <scope>", "影响范围（单值，如 cli / docs / skills）")
     .option("--depends-on <keys...>", "依赖的任务唯一键（可多个）")
     .option("--plan <text>", "计划位置行文案")
-    .option("--plan-hash <hash>", "计划表哈希（toolkit task plan 输出）")
+    .option("--plan-hash <hash>", "计划表标识（YYYYMMDD-<hash>；toolkit task plan 输出）")
+    .option("--waive <id>", "门禁豁免检查项（可重复，与 --waive-proof 一一对应）", collectValue, [])
+    .option("--waive-proof <sentence>", "对应豁免的用户授权原句（可重复）", collectValue, [])
     .option("--dry-run", "只预览文件路径，不写盘")
     .option("--yes", "非交互确认写入")
-    .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; planHash?: string; dryRun?: boolean; yes?: boolean }) => {
+    .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; planHash?: string; waive?: string[]; waiveProof?: string[]; dryRun?: boolean; yes?: boolean }) => {
       // 写命令前置守卫：多仓工作区按唯一信号推断，推断不出再交互 / 报错
       if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
@@ -951,27 +955,33 @@ export function registerTasksCommands(program: Command): void {
         process.exitCode = EXIT.INTERACTIVE
         return
       }
-      // 每个任务都必须先出计划表：非预演时一律要求计划哈希，且须解析到未过期的计划缓存
-      if (!options.dryRun && !options.planHash) {
-        console.error("⚠️ 新建任务须先运行 toolkit task plan，并用 --plan-hash <hash> 登记计划表")
-        process.exitCode = 1
-        return
-      }
+      // 每个任务都必须先出计划表：与转进行中共用同一门禁，非预演时校验计划哈希与缓存
+      let planId: string | undefined
       if (!options.dryRun) {
-        const cwd = process.cwd()
-        const planTable = readPlanTable(cwd, options.planHash ?? "")
-        const projectRoot = findProjectRoot(cwd)
-        const crossDir = !projectRoot || !isInside(resolve(dir), resolve(projectRoot))
-        if (!planTable && !crossDir) {
-          console.error(`⚠️ 计划表不存在或已过期：${options.planHash}；先运行 toolkit task plan，并在回复正文展示表格`)
+        try {
+          const started = assertPlanStart({ cwd: process.cwd(), tasksDir: dir, planId: options.planHash })
+          planId = started.planId
+          if (started.external) console.warn("⚠️ 跨目录建档未找到计划缓存：仅校验哈希非空；建议先在目标任务项目内运行 task plan")
+          // 顺带清理过期且无人引用的计划缓存
+          sweepPlanTemps(process.cwd(), Date.now(), collectReferencedPlanHashes(dir))
+        } catch (e) {
+          console.error(`⚠️ ${(e as Error).message}`)
           process.exitCode = 1
           return
         }
-        if (!planTable) console.warn("⚠️ 跨目录建档未找到计划缓存：仅校验哈希非空；建议先在目标任务项目内运行 task plan")
-        else console.log(planTable)
       }
       try {
-        const result = createTask({ dir, title, owner, scope: scope ?? "cli", dependsOn: options.dependsOn, plan: options.plan, planHash: options.planHash, dryRun: options.dryRun })
+        const result = createTask({
+          dir,
+          title,
+          owner,
+          scope: scope ?? "cli",
+          dependsOn: options.dependsOn,
+          plan: options.plan,
+          planId,
+          waivers: pairWaiverInputs(options.waive, options.waiveProof),
+          dryRun: options.dryRun,
+        })
         if (options.dryRun) console.log(line.hint(`[预演] 将创建任务档：${result.file}`))
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))
@@ -983,14 +993,25 @@ export function registerTasksCommands(program: Command): void {
       }
     })
 
-  // 计划表：固定列渲染到 .toolkit/cache/plan，保留 2 小时供 task add 校验，只输出哈希
+  // 计划表：固定列渲染到 .toolkit/cache/plan，保留 24 小时供校验；--show 重印并续租
   tasksCmd
     .command("plan")
-    .description("渲染计划表：缓存保留 2 小时，输出计划哈希供 task add 校验")
+    .description("渲染计划表并输出哈希与标识；--show 重印已缓存计划并续租")
     .option("--row <row>", "计划行（可重复）：需求ID|原始指令|任务|授权|状态", collectRow, [])
-    .action(async (options: { row?: string[] }) => {
+    .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用）")
+    .action(async (options: { row?: string[]; show?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       try {
+        const cwd = process.cwd()
+        const dir = resolveTasksPath(undefined)
+        if (options.show) {
+          const table = showPlan(cwd, options.show)
+          if (!table) throw new Error(`计划表缓存不存在：${options.show}；用 --row 重新出表`)
+          console.log(table)
+          console.log(`\n计划表哈希：${normalizePlanHash(options.show)}`)
+          console.log(`计划表标识：${planIdFor(cwd, options.show)}`)
+          return
+        }
         const rows = parsePlanRows(options.row ?? [])
         if (rows.length === 0) {
           console.error("⚠️ 至少提供一行 --row")
@@ -999,10 +1020,11 @@ export function registerTasksCommands(program: Command): void {
         }
         const table = renderPlanTable(rows)
         const hash = planHash(table)
-        sweepPlanTemps(process.cwd())
-        writePlanTemp(process.cwd(), hash, table)
+        sweepPlanTemps(cwd, Date.now(), collectReferencedPlanHashes(dir))
+        writePlanTemp(cwd, hash, table)
         console.log(table)
         console.log(`\n计划表哈希：${hash}`)
+        console.log(`计划表标识：${planIdFor(cwd, hash)}`)
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1012,17 +1034,21 @@ export function registerTasksCommands(program: Command): void {
   // 更新任务：只改 frontmatter 字段，正文原样保留
   tasksCmd
     .command("update <key>")
-    .description("更新任务字段与状态（非交互写入须 --yes）；转进行中 / 阻塞须有命中开工词族的执行原句")
+    .description("更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash 与执行类开工原句")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--status <status>", `状态：${ALL_STATUSES.join(" / ")}`)
     .option("--owner <name>", "负责人")
     .option("--scope <scope>", "影响范围（单值）")
     .option("--depends-on <keys...>", "依赖的任务唯一键（可多个；传空清除）")
     .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm:ss（终态必填；只有时分会被拒绝）")
+    .option("--plan-hash <hash>", "计划表标识（YYYYMMDD-<hash>；转进行中必填，须与任务档「> 计划」一致且缓存未过期）")
     .option("--start-proof <sentence>", "开工凭据原句；先判句子类型，再要求命中开工词族（执行 / 动作 / 交付 / 委托），疑问、请求方案、陈述愿望、评价、否定会被拒绝；无执行动作写 无需执行（仅评估/记录）")
+    .option("--execution-intent <intent>", "执行意图：执行 / 无需执行；任意外语原句由 AI 判定后写此字段，缺省按旧词族推断")
+    .option("--waive <id>", "门禁豁免检查项（可重复，与 --waive-proof 一一对应）", collectValue, [])
+    .option("--waive-proof <sentence>", "对应豁免的用户授权原句（可重复）", collectValue, [])
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
-    .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; startProof?: string; dryRun?: boolean; yes?: boolean }) => {
+    .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; planHash?: string; startProof?: string; executionIntent?: string; waive?: string[]; waiveProof?: string[]; dryRun?: boolean; yes?: boolean }) => {
       if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
       // 非交互环境才要求 --yes：TTY 下直接按显式参数写入
@@ -1040,7 +1066,10 @@ export function registerTasksCommands(program: Command): void {
           scope: options.scope,
           dependsOn: options.dependsOn,
           completed: options.completed,
+          planId: options.planHash,
           startProof: options.startProof,
+          executionIntent: options.executionIntent,
+          waivers: options.waive?.length || options.waiveProof?.length ? pairWaiverInputs(options.waive, options.waiveProof) : undefined,
           dryRun: options.dryRun,
         })
         if (options.dryRun) console.log(line.hint(`[预演] 将更新：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))
@@ -1174,9 +1203,6 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
-  // 收集可重复传入的选项值（--absorbed / --conclusion / --include）
-  const collectValue = (value: string, previous: string[]): string[] => [...previous, value]
-
   const archiveCmd = addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务；子命令 merge / materialize / check 用于归档整理"))
     .option("--dry-run", "预演（只预览，不落盘）")
     .option("--task <key>", "只归档指定任务（唯一键）")
@@ -1226,6 +1252,7 @@ export function registerTasksCommands(program: Command): void {
         console.log(JSON.stringify({ schemaVersion: "1.0", command: "task verify", code: result.ok ? 200 : 500, message: result.ok ? "通过" : "失败", data: result }, null, 2))
       } else {
         for (const step of result.steps) console.log(`${step.ok ? "✔" : "✖"} ${step.name}：${step.detail}`)
+        for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
         if (result.plan.unmatched.length > 0) console.log(`⚠️ 未映射到测试：${result.plan.unmatched.join("、")}（如有测试，请同步补登记）`)
         console.log("未覆盖：跨文件类型检查与全量回归，由合并级全量门禁兜底")
       }
@@ -1239,6 +1266,7 @@ export function registerTasksCommands(program: Command): void {
       try {
         const result = commitTask({ tasksDir: resolveTasksPath(options.dir), key, message: options.message })
         console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
+        for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
         // 任务区在仓库外：归档不进项目仓库，只提示边界，不阻断代码提交
         if (result.external) console.warn("⚠️ 任务区在仓库外：归档不随本次提交，留在任务库")
       } catch (e) {

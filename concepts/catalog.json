@@ -466,9 +466,9 @@
       "name": "质量门禁",
       "aliases": ["verify", "门禁"],
       "category": "delivery",
-      "summary": "本地与 CI 必须共用同一份步骤清单，以失败阻断交付。",
+      "summary": "本地与 CI 共用同一份步骤清单，按改动面分层、一次列全，失败阻断交付。",
       "problem": "每处各写一份检查清单，本地与 CI 容易漂移。",
-      "value": ["本地能复现 CI", "失败时定位到具体步骤"],
+      "value": ["本地能复现 CI", "失败时一次列出全部问题"],
       "adoptionLevel": "tooling",
       "triggers": ["本地过 CI 报错", "检查步骤散落", "把验收收敛成一条命令", "统一门禁"],
       "signals": ["本地通过、CI 才报错", "检查步骤散落在多个配置里"],
@@ -477,7 +477,8 @@
         { "id": "preflight", "name": "预检模式", "summary": "只跑静态与仓库自检，提前发现结构问题。" },
         { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动面跳过无关步骤，保留全量入口；本地取未推送批次，CI 取事件 diff。" },
         { "id": "counter-assertions", "name": "计数器断言", "summary": "性能与缓存回归用编译 / 排序计数判定，不用墙钟阈值，避免并行负载误报。" },
-        { "id": "typecheck-tests", "name": "测试纳入类型检查", "summary": "类型检查须覆盖测试文件：测试目录常被配置排除，改测试时容易落进盲区。" }
+        { "id": "typecheck-tests", "name": "测试纳入类型检查", "summary": "类型检查须覆盖测试文件：测试目录常被配置排除，改测试时容易落进盲区。" },
+        { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；全量口径只在发版前一次，提交与推送交给 CI；用户授权的一次性偏离登记豁免后只提醒，硬门不放行。" }
       ],
       "related": ["coverage-tiers", "docs-quality", "build-trigger"],
       "adoption": {
@@ -745,7 +746,7 @@
         { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
         { "id": "plan-table", "name": "计划表", "summary": "每个任务先出计划表到回复正文，单任务也出一行；讨论表不替代，授权后、建档前重出。" },
         { "id": "completeness-gate", "name": "写实门禁", "summary": "任务记录的背景 / 方案 / 影响 / 验证未写实或仍是占位时，不得转进行中或开工。" },
-        { "id": "plan-hash", "name": "计划表与哈希", "summary": "计划表须出现在回复正文；建档时校验 2 小时内的计划缓存哈希，伪造或过期即拒绝。" }
+        { "id": "plan-hash", "name": "计划表与哈希", "summary": "计划表须出现在回复正文；建档与转进行中校验缓存哈希，伪造、过期或与登记不一致即拒绝；恢复执行先重印续租。" }
       ],
       "related": ["conventions-carrier", "plan-first-authorization", "admission-first"],
       "adoption": {
@@ -1235,11 +1236,12 @@
       "problem": "配置散落，用户不知道某个值从哪来。",
       "value": ["覆盖关系明确", "团队与个人配置分离"],
       "adoptionLevel": "tooling",
-      "triggers": ["配置该放哪一层", "个人偏好污染团队配置", "三层配置覆盖", "配置来源查不清"],
-      "signals": ["同一配置在不同项目不同", "不知道值来自哪一层"],
+      "triggers": ["配置该放哪一层", "个人偏好污染团队配置", "三层配置覆盖", "配置来源查不清", "自定义目录失效", "默认目录写死"],
+      "signals": ["同一配置在不同项目不同", "不知道值来自哪一层", "自定义目录后校验误报"],
       "variants": [
         { "id": "priority", "name": "优先级", "summary": "本地覆盖项目，项目覆盖全局。" },
-        { "id": "explain", "name": "来源解释", "summary": "读取时展示值的定义位置。" }
+        { "id": "explain", "name": "来源解释", "summary": "读取时展示值的定义位置。" },
+        { "id": "resolve-before-match", "name": "先解析再匹配", "summary": "目录与路径先按配置解析成实际值再做判断；默认目录只作 fallback，不参与字符串匹配。" }
       ],
       "related": ["output-contract", "scope"],
       "adoption": {

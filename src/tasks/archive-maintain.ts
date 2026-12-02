@@ -167,9 +167,9 @@ export interface ArchiveHistoryCandidate {
 
 // 归档块正文改动是否只是工具生成的合并记录追加；
 // 比较前按渲染规则归一，纯格式调整（标题后补空行等）不算正文改写
-function isSummaryAppend(before: string, after: string): boolean {
-  const b = normalizeBlockBody(before)
-  const a = normalizeBlockBody(after)
+function isSummaryAppend(before: string, after: string, title?: string): boolean {
+  const b = normalizeBlockBody(before, title)
+  const a = normalizeBlockBody(after, title)
   if (a === b) return true
   if (!a.startsWith(b)) return false
   const rest = a.slice(b.length).trimStart()
@@ -266,7 +266,7 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".t
     for (const b of after) {
       const old = before.find((o) => o.title === b.title)
       if (!old) continue
-      if (!isSummaryAppend(old.body, b.body)) {
+      if (!isSummaryAppend(old.body, b.body, b.title)) {
         issues.push({ commit: short, file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
       }
     }
@@ -342,7 +342,7 @@ export function checkWorkingTreeArchive(
     // 既有块只允许追加合并记录或修订记录
     for (const b of after) {
       const old = before.find((o) => o.title === b.title)
-      if (old && !isSummaryAppend(old.body, b.body)) {
+      if (old && !isSummaryAppend(old.body, b.body, b.title)) {
         issues.push({ commit: "working", file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
       }
     }

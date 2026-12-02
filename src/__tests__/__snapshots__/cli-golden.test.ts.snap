@@ -1807,8 +1807,8 @@ exports[`各域行为与错误路径 > tasks check 1`] = `
   20261111-唐启云-基线示例已完成任务.md: status 已完成但缺少有效开工凭据：运行 toolkit task update 20261111-唐启云-基线示例已完成任务 --start-proof "全部开始，按计划执行" 补齐；无执行动作写 --start-proof "无需执行（仅评估/记录）"
 ⚠️ 警告 3 项
   20261111-唐启云-基线示例已完成任务.md: 文件名日期 20261111 与 created 20261109 不一致（重命名为 20261109-唐启云-基线示例已完成任务.md）
-  20261110-唐启云-基线示例进行中任务.md: 任务缺少「> 计划：<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记（存量任务可忽略）
-  20261111-唐启云-基线示例已完成任务.md: 任务缺少「> 计划：<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记（存量任务可忽略）
+  20261110-唐启云-基线示例进行中任务.md: 任务缺少「> 计划：<YYYYMMDD>-<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记
+  20261111-唐启云-基线示例已完成任务.md: 任务缺少「> 计划：<YYYYMMDD>-<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记
 --- stderr ---
 "
 `;
@@ -2815,9 +2815,10 @@ Commands:
   init [options]               初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段与
                                prepare 刷新钩子）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
-  plan [options]               渲染计划表：缓存保留 2 小时，输出计划哈希供 task add 校验
+  plan [options]               渲染计划表并输出哈希与标识；--show 重印已缓存计划并续租
   stats [options]              任务统计：周期 / 滞留 / 吞吐
-  update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中 / 阻塞须有命中开工词族的执行原句
+  update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash
+                               与执行类开工原句
   verify [options] <key>       改动面验收：任务登记文件的 lint、映射测试、技能 / 文档校验、未登记业务改动与任务档体检
 
 --- stderr ---

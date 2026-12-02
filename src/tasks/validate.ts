@@ -5,9 +5,11 @@ import { join, basename, dirname } from "node:path"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { parseRegisteredPaths } from "./commit"
+import { parsePlanHash } from "./plan"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
 import { readDeclaredEndpoints, validateTaskFile } from "./validate-file"
+import { parseGateWaivers } from "./waivers"
 // 单文件校验是公开 API 的一部分，从本文件统一出口转发
 export { validateTaskFile }
 import { validateConventions, validateHistoryIdColumn, validateTableForm } from "./validate-conventions"
@@ -24,6 +26,8 @@ export interface CheckIssue {
   file: string
   line?: number
   message: string
+  // 可豁免检查项标识：任务档登记同名豁免后，error 降为 warn
+  check?: string
 }
 
 // 校验结果
@@ -51,7 +55,7 @@ function findInFlightOverlaps(tasksDir: string): Array<{ path: string; message: 
     .map(([path, names]) => ({ path, message: `同一路径被多个在途任务登记，提交时无法按文件切分：${path}（${names.join("、")}）` }))
 }
 
-// 计划哈希：正文 `> 计划：<hash>`；同日同负责人多任务须共享同一哈希，缺失或不一致报 error
+// 计划哈希：正文 `> 计划：<YYYYMMDD>-<hash>`；同日同负责人多任务须共享同一哈希，缺失或不一致报 error
 function findPlanHashIssues(files: string[]): CheckIssue[] {
   const groups = new Map<string, Array<{ file: string; hash: string | null }>>()
   const issues: CheckIssue[] = []
@@ -61,13 +65,13 @@ function findPlanHashIssues(files: string[]): CheckIssue[] {
     const created = (fm.created ?? "").trim()
     const owner = (fm.owner ?? "").trim()
     if (!created || !owner) continue
-    const hash = /^\s*>\s*计划\s*[：:]\s*([0-9a-fA-F]{6,})\s*$/m.exec(content)?.[1] ?? null
+    const hash = parsePlanHash(content) || null
     if (!hash) {
       // 每个任务都应先出计划表；存量缺失只告警，新建任务由 task add 阻断
       issues.push({
         level: "warn",
         file: basename(file),
-        message: "任务缺少「> 计划：<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记（存量任务可忽略）",
+        message: "任务缺少「> 计划：<YYYYMMDD>-<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记",
       })
     }
     const key = `${created}\u0000${owner}`
@@ -79,6 +83,7 @@ function findPlanHashIssues(files: string[]): CheckIssue[] {
     issues.push({
       level: "error",
       file: members[0]?.file ?? "",
+      check: "plan-hash-consistency",
       message: `同日同负责人的任务计划哈希不一致：${hashes.join(" / ")}（每个任务用自己的计划表；同批任务可共享）`,
     })
   }
@@ -178,7 +183,28 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
   // depends_on 依赖闭环校验
   issues.push(...validateDependencies(files, tasksDir))
 
+  // 授权豁免：任务档登记的合法豁免把对应可豁免项的 error 降为 warn，保留「已按授权豁免」提示
+  downgradeWaivedIssues(issues, files)
+
   const errorCount = issues.filter((i) => i.level === "error").length
   const warnCount = issues.length - errorCount
   return { issues, errorCount, warnCount }
+}
+
+// 按任务档登记的豁免降级问题：只作用于标了 check 标识的 error，且豁免必须写在同一个任务档内
+function downgradeWaivedIssues(issues: CheckIssue[], files: string[]): void {
+  const waived = new Map<string, Set<string>>()
+  for (const file of files) {
+    try {
+      waived.set(basename(file), new Set(parseGateWaivers(readFileSync(file, "utf8")).map((item) => item.id)))
+    } catch {
+      // 读不到的任务档不参与豁免
+    }
+  }
+  for (const issue of issues) {
+    if (issue.level !== "error" || !issue.check) continue
+    if (!waived.get(issue.file)?.has(issue.check)) continue
+    issue.level = "warn"
+    issue.message = `${issue.message}（已按授权豁免：${issue.check}）`
+  }
 }

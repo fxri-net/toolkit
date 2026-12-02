@@ -30,7 +30,7 @@ function putFile(dir: string, name: string, content: string): void {
 
 // 默认合法文件内容
 function valid(extra = "", body = ""): string {
-  return `---\nowner: 唐启云\nstatus: 待办\ncreated: 20260903\nupdated: 20260903\ncompleted: ''\ndepends_on: []\nscope: 测\n---\n\n# 标题\n> 计划：abcdef123456\n${body}${extra}`
+  return `---\nowner: 唐启云\nstatus: 待办\ncreated: 20260903\nupdated: 20260903\ncompleted: ''\ndepends_on: []\nscope: 测\n---\n\n# 标题\n> 计划：20260903-abcdef123456\n${body}${extra}`
 }
 
 const warnTexts = (dir: string) => validateTasks(dir).issues.filter((i) => i.level === "warn").map((i) => i.message)

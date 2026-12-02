@@ -27,10 +27,10 @@ describe("CheckIssue.line 行号定位", () => {
 
   it("同日同负责人多任务计划哈希不一致时报错", () => {
     const dir = makeTasksDir("fxts-tk-plan-")
-    writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景\n\n> 计划：abc123def456" })
-    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：abc123def456" })
+    writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景\n\n> 计划：20260903-abc123def456" })
+    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：20260903-abc123def456" })
     expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
-    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：def456abc123" })
+    writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：20260903-def456abc123" })
     expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希不一致"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
@@ -73,5 +73,65 @@ describe("CheckIssue.line 行号定位", () => {
     })
     expect(validateTasks(dir).issues.some((i) => i.message.includes("规范面"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("规范面写载体已同步但未登记载体文件时报 error", () => {
+    const dir = makeTasksDir("fxts-tk-face-")
+    writeActiveTask(dir, "20260903-唐启云-载体.md", {
+      body: "## 影响范围\n\n- 文件：src/a.ts\n\n- 规范面：载体 已同步",
+    })
+    const hit = validateTasks(dir).issues.find((i) => i.message.includes("载体已同步"))
+    expect(hit?.level).toBe("error")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("登记 .tasks/conventions/ 后不再报载体错误", () => {
+    const dir = makeTasksDir("fxts-tk-face-")
+    writeActiveTask(dir, "20260903-唐启云-载体.md", {
+      body: "## 影响范围\n\n- 文件：src/a.ts、.tasks/conventions/index.md\n\n- 规范面：载体 已同步",
+    })
+    expect(validateTasks(dir).issues.some((i) => i.message.includes("载体已同步"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("自定义任务区同样识别 conventions/ 载体", () => {
+    const dir = makeTasksDir("fxts-tk-face-")
+    writeActiveTask(dir, "20260903-唐启云-载体.md", {
+      body: "## 影响范围\n\n- 文件：tasks/web/conventions/index.md\n\n- 规范面：载体 已同步",
+    })
+    expect(validateTasks(dir).issues.some((i) => i.message.includes("载体已同步"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("执行意图非法或多条时报 error", () => {
+    const dir = makeTasksDir("fxts-tk-intent-")
+    writeActiveTask(dir, "20260903-唐启云-甲.md", {
+      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：用户原句「x」\n> 执行意图：执行吧",
+    })
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("执行意图非法"))).toBe(true)
+    writeActiveTask(dir, "20260903-唐启云-乙.md", {
+      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：用户原句「x」\n> 执行意图：执行\n> 执行意图：无需执行",
+    })
+    expect(validateTasks(dir).issues.some((i) => i.message.includes("多条执行意图"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("进行中不能用无需执行意图，已完成可以", () => {
+    const dir = makeTasksDir("fxts-tk-intent-")
+    writeActiveTask(dir, "20260903-唐启云-甲.md", {
+      status: "进行中",
+      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：无需执行（仅评估/记录）\n> 执行意图：无需执行",
+    })
+    expect(validateTasks(dir).issues.some((i) => i.message.includes("不能用「执行意图：无需执行」"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+
+    const doneDir = makeTasksDir("fxts-tk-intent-")
+    writeActiveTask(doneDir, "20260903-唐启云-乙.md", {
+      status: "已完成",
+      completed: "2026-09-03 10:00:00",
+      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：无需执行（仅评估/记录）\n> 执行意图：无需执行",
+    })
+    expect(validateTasks(doneDir).issues.some((i) => i.message.includes("不能用「执行意图：无需执行」"))).toBe(false)
+    rmSync(doneDir, { recursive: true, force: true })
   })
 })

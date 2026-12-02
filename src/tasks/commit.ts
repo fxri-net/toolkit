@@ -4,12 +4,15 @@ import { basename, join, relative, resolve, sep } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
+import { checkPlanLease } from "./plan-gate"
+import { carrierRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { findGitRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
+import { validateGateWaivers, waivedGateIds } from "./waivers"
 
 export interface TaskCommitInput {
   tasksDir: string
@@ -23,6 +26,8 @@ export interface TaskCommitResult {
   paths: string[]
   excluded: number
   commit: string
+  // 不阻断提交的提醒（如计划表漏出）
+  warnings: string[]
   // 任务区在仓库外：归档不随提交，调用方据此提示而不阻断
   external: boolean
 }
@@ -74,18 +79,18 @@ function findOverlap(tasksDir: string, selfFile: string, paths: string[]): strin
   return paths.filter((path) => owner.has(path)).map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
 }
 
-// 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容
-function findTaskContent(tasksDir: string, key: string): { file: string; content: string } {
+// 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；active 标记供计划租约判断
+function findTaskContent(tasksDir: string, key: string): { file: string; content: string; active: boolean } {
   try {
     const file = findActiveTask(tasksDir, key)
-    return { file, content: readFileSync(file, "utf8") }
+    return { file, content: readFileSync(file, "utf8"), active: true }
   } catch {
     for (const file of listTaskFiles(join(tasksDir, "archive"))) {
       const content = readFileSync(file, "utf8")
       // 归档块标题形如 `## {YYYYMMDD}-{负责人}-{简述}`：只按任务块标题切段，避免把正文小节当块边界
       const sections = content.split(/\n(?=## \d{8}-)/)
       const hit = sections.find((section) => (section.split("\n")[0] ?? "").includes(key))
-      if (hit) return { file, content: hit }
+      if (hit) return { file, content: hit, active: false }
     }
     throw new Error(`未找到任务：${key}（active 与归档均无）`)
   }
@@ -95,7 +100,13 @@ function findTaskContent(tasksDir: string, key: string): { file: string; content
 export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const cwd = input.cwd ?? process.cwd()
   if (!input.message.trim()) throw new Error("缺少提交信息：用 -m \"类型：描述\" 提供")
-  const { file, content } = findTaskContent(input.tasksDir, input.key)
+  const { file, content, active } = findTaskContent(input.tasksDir, input.key)
+  // 计划租约只作提醒：收尾阶段再阻断没有意义；其余预检仍一次性聚合后统一抛出
+  const warnings: string[] = []
+  if (active) {
+    const lease = checkPlanLease({ cwd, tasksDir: input.tasksDir, content })
+    if (!lease.ok) warnings.push(lease.detail ?? "计划表租约已过期")
+  }
   const paths = parseRegisteredPaths(content)
   const gitRoot = findGitRoot(cwd) ?? cwd
   // 从归档块提交时自动带上归档文件本身：作者可能忘记登记，归档必须与代码同提交；
@@ -115,6 +126,16 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
   // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
   const issues: string[] = []
+  // 用户授权豁免：非法豁免行本身是问题；合法豁免只放宽对应可豁免项，硬门不受影响
+  const { valid: waivers, problems: waiverProblems } = validateGateWaivers(content)
+  if (waiverProblems.length > 0) issues.push(...waiverProblems.map((problem) => problem.message))
+  const waived = waivedGateIds(content)
+  // 载体登记与 task check 共用同一判断：规范面说「载体已同步」却漏登记路径时一并拦下
+  const carrierIssues = carrierRegistrationIssues(basename(file), content)
+  if (carrierIssues.length > 0) {
+    if (waived.has("carrier-registration")) warnings.push("已按授权豁免：carrier-registration")
+    else issues.push(...carrierIssues.map((issue) => issue.message))
+  }
   const missing = scoped.filter((path) => !existsSync(join(cwd, path)))
   if (missing.length > 0) issues.push(`登记的文件不存在：${missing.join("、")}`)
 
@@ -129,9 +150,16 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     if (!stamp) issues.push(`登记文件尚未验收：先运行 task verify ${input.key}`)
     else if (stamp.hash !== hashFiles(deliverable, cwd)) issues.push(`验收后登记文件有改动：先重跑 task verify ${input.key}`)
     const unregistered = findUnregistered(cwd, scoped, input.tasksDir)
-    if (unregistered.length > 0) issues.push(`存在未登记的业务改动：${unregistered.join("、")}；确认属本任务请补进「影响范围」`)
+    if (unregistered.length > 0) {
+      if (waived.has("unregistered-changes")) warnings.push("已按授权豁免：unregistered-changes")
+      else issues.push(`存在未登记的业务改动：${unregistered.join("、")}；确认属本任务请补进「影响范围」`)
+    }
   }
   if (issues.length > 0) throw new Error(issues.join("\n"))
+
+  // 提交尾注：把本次任务登记的授权豁免写入提交信息，流水线按提交范围读取后命中项只提醒
+  const trailer = waivers.map((waiver) => `Gate-Waiver: ${waiver.id}`).join("\n")
+  const message = trailer ? `${input.message.trimEnd()}\n\n${trailer}` : input.message
 
   const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
   if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
@@ -158,7 +186,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
         base = current
         continue
       }
-      const commit = git(cwd, ["commit", "-m", input.message], env)
+      const commit = git(cwd, ["commit", "-m", message], env)
       if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
       // 提交后复核父提交：git 以提交时刻的 HEAD 为父，若期间又被推进即说明本次提交基于旧树，明确报错不静默
       const parent = (git(cwd, ["rev-parse", "HEAD^"]).stdout ?? "").trim()
@@ -178,7 +206,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       .filter((path) => path && !scoped.includes(path.replace(/\\/g, "/"))).length
     // 提交成功即删戳，避免旧验收被后续提交复用
     clearVerifyStamp(cwd, input.key)
-    return { task: basename(file, ".md"), paths: scoped, excluded, commit: (head.stdout ?? "").trim(), external }
+    return { task: basename(file, ".md"), paths: scoped, excluded, commit: (head.stdout ?? "").trim(), warnings, external }
   } finally {
     rmSync(indexFile, { force: true })
   }

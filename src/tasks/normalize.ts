@@ -210,12 +210,12 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
       })
     }
 
-    // 元数据引用块：空引用行与旧来源链写法（纯格式，--fix 归一）
+    // 元数据引用块：空引用行、旧来源链写法与裸计划标识（纯格式，--fix 归一）
     for (const block of blocks) {
-      if (scanMetadataBlockquoteIssues(block.body)) {
+      if (scanMetadataBlockquoteIssues(block.body, block.title)) {
         issues.push({
           file: display,
-          message: `块「${block.title}」元数据引用块含空引用行或旧来源链写法（--fix 归一）`,
+          message: `块「${block.title}」元数据引用块含空引用行、旧来源链写法或裸计划标识（--fix 归一）`,
           fixable: true,
         })
       }
@@ -370,7 +370,7 @@ function stripBomFiles(files: string[]): number {
   return count
 }
 
-// active 任务档的元数据引用块归一：只处理 H1 之后的第一段 `>` 组，删除空引用行并归一旧来源链前缀
+// active 任务档的元数据引用块归一：只处理 H1 之后的第一段 `>` 组，删除空引用行、归一旧来源链前缀与裸计划标识
 function normalizeActiveMetadataFile(file: string): boolean {
   const raw = readFileSync(file, "utf8")
   const lines = raw.split("\n")
@@ -392,7 +392,7 @@ function normalizeActiveMetadataFile(file: string): boolean {
   let end = start
   while (end < lines.length && /^\s*>/.test(lines[end] ?? "")) end++
   const group = lines.slice(start, end).join("\n")
-  const normalized = normalizeMetadataBlockquote(group)
+  const normalized = normalizeMetadataBlockquote(group, basename(file, ".md"))
   if (normalized === group) return false
   writeFileAtomic(file, [...lines.slice(0, start), ...normalized.split("\n"), ...lines.slice(end)].join("\n"))
   return true

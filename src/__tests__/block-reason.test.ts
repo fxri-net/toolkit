@@ -11,7 +11,7 @@ function makeTask(body: string, status = "阻塞", completed = ""): string {
   mkdirSync(join(dir, "active", "202611"), { recursive: true })
   writeFileSync(
     join(dir, "active", "202611", "20261120-唐启云-阻塞样例.md"),
-    `---\nowner: 唐启云\nstatus: ${status}\ncreated: 20261120\nupdated: 20261120\ncompleted: '${completed}'\ndepends_on: []\nscope: x\n---\n\n# 阻塞样例\n\n> 计划：abcdef123456\n\n${body}`,
+    `---\nowner: 唐启云\nstatus: ${status}\ncreated: 20261120\nupdated: 20261120\ncompleted: '${completed}'\ndepends_on: []\nscope: x\n---\n\n# 阻塞样例\n\n> 计划：20261120-abcdef123456\n\n${body}`,
     "utf8",
   )
   return dir

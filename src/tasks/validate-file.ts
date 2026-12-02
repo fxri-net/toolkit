@@ -10,8 +10,9 @@ import { CONVENTIONS_DIR, ENDPOINT_ANCHOR_HEADER, INDEX_FILE, findTable } from "
 import { ALL_STATUSES, DONE_STATUSES, FRONTMATTER_KEYS } from "./types"
 import type { TaskFrontmatter, TaskStatus } from "./types"
 import type { CheckIssue } from "./validate"
-import { startProofHint, hasValidStartProof, hasExecutionStartProof, startProofLines, readStartProof, classifyStartProof } from "./auth"
+import { startProofHint, hasValidStartProof, hasExecutionStartProof, startProofLines, readStartProof, classifyStartProof, executionIntentLines, EXECUTION_INTENTS } from "./auth"
 import { normalizeMetadataBlockquote } from "./archive-block"
+import { validateGateWaivers } from "./waivers"
 
 
 // 词标记：仅认行首子项形态（列表项或「标记词：」开头），句中引用与标题不算
@@ -256,6 +257,7 @@ function heldSectionIssues(name: string, lines: string[], fmEnd: number, status:
 
 const SCOPE_HEADING_RE = /^##\s+影响范围\s*$/
 const SPEC_FACE_RE = /^\s*[-*+]\s*规范面\s*[：:]/
+const CARRIER_REGISTER_RE = /^\s*[-*+]\s*(?:文件|文档触达)\s*[：:]/
 
 // 影响范围规范面（软告警）：已写影响范围时须逐项给出规范面结论，
 // 避免「文档 / 技能 / 变更集 / 概念 / 规则锚点」只在被追问后补
@@ -284,6 +286,35 @@ function specFaceIssues(name: string, lines: string[], fmEnd: number): CheckIssu
     message: "影响范围缺少「规范面」结论：补一行 - 规范面：能力自身 / 文档 / 技能 / 变更集 / 规则锚点 / 概念 / 载体 逐项标注 已同步 或 无触达（理由）",
   })
   return issues
+}
+
+// 载体登记：规范面声明「载体已同步」时，影响范围须登记任务区 `conventions/` 下的载体文件，
+// 防止只写结论、漏登记路径而上游提交漏文件；validate 与 commit 共用这一份判断
+export function carrierRegistrationIssues(name: string, content: string): CheckIssue[] {
+  const lines = stripBom(content).split(/\r?\n/)
+  const fmEnd = FRONTMATTER_RE.exec(content)?.[0].split(/\r?\n/).length ?? 0
+  const spec = lines.slice(fmEnd).find((line) => SPEC_FACE_RE.test(line))
+  if (!spec) return []
+  const synced = spec
+    .replace(/^.*?规范面\s*[：:]/, "")
+    .split(/[；;，,]/)
+    .some((part) => part.includes("载体") && part.includes("已同步"))
+  if (!synced) return []
+  const registered = lines
+    .slice(fmEnd)
+    .filter((line) => CARRIER_REGISTER_RE.test(line))
+    .join("\n")
+  // 任务区可配置，匹配路径段 conventions/，不写死 .tasks
+  if (/(^|[\\/])conventions[\\/]/.test(registered)) return []
+  return [
+    {
+      level: "error",
+      file: name,
+      line: fmEnd + 1,
+      check: "carrier-registration",
+      message: "规范面标注「载体已同步」，但影响范围未登记任务区 `conventions/` 下的载体文件；补登记后再提交",
+    },
+  ]
 }
 
 // 阻塞节规范：三行固定（阻塞原因 / 解除条件 / 阻塞日期），解除后保留并追加解除记录
@@ -408,6 +439,23 @@ function authorizationIssues(name: string, content: string, status: string): Che
   if (proofs.length > 1) {
     issues.push({ level: "error", file: name, line: proofs[1]?.line, message: "存在多条开工凭据，只采纳第一条；请删除多余行" })
   }
+  // 执行意图：闭集、只采纳第一条；进行中 / 阻塞不能用「无需执行」
+  const intents = executionIntentLines(content)
+  if (intents.length > 1) {
+    issues.push({ level: "error", file: name, line: intents[1]?.line, message: "存在多条执行意图，只采纳第一条；请删除多余行" })
+  }
+  const intent = intents[0]
+  if (intent && !(EXECUTION_INTENTS as readonly string[]).includes(intent.value)) {
+    issues.push({
+      level: "error",
+      file: name,
+      line: intent.line,
+      message: `执行意图非法：${intent.value}（仅支持 ${EXECUTION_INTENTS.join(" / ")}）`,
+    })
+  }
+  if ((status === "进行中" || status === "阻塞") && intent?.value === "无需执行") {
+    issues.push({ level: "error", file: name, line: intent.line, message: `status ${status} 不能用「执行意图：无需执行」` })
+  }
   if (status === "进行中" || status === "阻塞") {
     if (!hasExecutionStartProof(content)) {
       const stem = name.replace(/\.md$/, "")
@@ -430,7 +478,7 @@ function authorizationIssues(name: string, content: string, status: string): Che
   return issues
 }
 
-// 元数据引用块卫生：空引用行与旧来源链写法（软告警，可用 normalize --fix 归一）
+// 元数据引用块卫生：空引用行、旧来源链写法与裸计划标识（软告警，可用 normalize --fix 归一）
 function metadataBlockquoteIssues(name: string, lines: string[], fmEnd: number): CheckIssue[] {
   let seenTitle = false
   let start = -1
@@ -450,13 +498,13 @@ function metadataBlockquoteIssues(name: string, lines: string[], fmEnd: number):
   let end = start
   while (end < lines.length && /^\s*>/.test(lines[end] ?? "")) end++
   const group = lines.slice(start, end).join("\n")
-  if (normalizeMetadataBlockquote(group) === group) return []
+  if (normalizeMetadataBlockquote(group, name) === group) return []
   return [
     {
       level: "warn",
       file: name,
       line: start + 1,
-      message: "元数据引用块含空引用行或旧来源链写法，建议用 toolkit task normalize --fix 归一",
+      message: "元数据引用块含空引用行、旧来源链写法或裸计划标识，建议用 toolkit task normalize --fix 归一",
     },
   ]
 }
@@ -692,6 +740,13 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
 
   // 影响范围规范面：写了影响范围就须给各规范面的结论，避免只在被追问时补
   issues.push(...specFaceIssues(name, lines, fmEnd))
+
+  // 载体登记：规范面说「载体已同步」时，影响范围须登记载体文件
+  issues.push(...carrierRegistrationIssues(name, content))
+  // 门禁豁免行：未知检查项、硬门、空原句与重复登记一次性报出，避免先修一条再发现下一条
+  for (const problem of validateGateWaivers(content).problems) {
+    issues.push({ level: "error", file: name, line: problem.line, message: problem.message })
+  }
 
   return issues
 }

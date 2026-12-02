@@ -306,6 +306,17 @@ describe("历史落位校验", () => {
     )
     expect(issues).toEqual([])
   })
+
+  it("裸计划标识按块标题日期补全时放行，不算正文改写", () => {
+    const meta = "完成时间：2026-11-30 11:00"
+    const bare = block(OLD, "2026-11-30 11:00").replace(meta, `${meta}\n> 计划：abcdef123456`)
+    const dated = block(OLD, "2026-11-30 11:00").replace(meta, `${meta}\n> 计划：20261130-abcdef123456`)
+    const issues = checkArchiveHistory(
+      repoWith(archive([bare]), archive([dated]), "2026-11-30T12:30:00+08:00"),
+      "HEAD~1..HEAD",
+    )
+    expect(issues).toEqual([])
+  })
 })
 
 describe("归档只追加", () => {

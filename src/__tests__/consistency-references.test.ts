@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -67,6 +67,46 @@ describe("规范一致性：技能 references 引用", () => {
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(0)
     expect(result.stdout).toContain("references 引用可解析")
+  })
+})
+
+// 技能版本递增：内容改动须同步抬版本，避免只改正文、版本停在旧值
+describe("规范一致性：技能版本递增", () => {
+  const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }
+  const git = (root: string, args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" })
+
+  function gitFixture(): string {
+    const root = createFixture(base)
+    git(root, ["init", "-q"])
+    git(root, ["config", "user.name", "测试"])
+    git(root, ["config", "user.email", "test@example.com"])
+    git(root, ["add", "."])
+    git(root, ["commit", "-q", "-m", "初始"])
+    return root
+  }
+
+  it("内容改动但版本未递增时报 error", () => {
+    const root = gitFixture()
+    writeFileSync(join(root, "skills/fxri-demo/references/task-spec.md"), "# 任务规范\n\n新增内容\n", "utf8")
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("内容有改动但版本未递增")
+  })
+
+  it("同步递增版本后通过", () => {
+    const root = gitFixture()
+    writeFileSync(join(root, "skills/fxri-demo/references/task-spec.md"), "# 任务规范\n\n新增内容\n", "utf8")
+    const skill = join(root, "skills/fxri-demo/SKILL.md")
+    const bumped = readFileSync(skill, "utf8")
+      .replace('version: "1.0.0"', 'version: "1.0.1"')
+      .replace("本技能版本 1.0.0", "本技能版本 1.0.1")
+    writeFileSync(skill, bumped, "utf8")
+    for (const rel of ["skills/README.md", "docs/guide/skills.md"]) {
+      const file = join(root, rel)
+      writeFileSync(file, readFileSync(file, "utf8").replace("| 1.0.0 |", "| 1.0.1 |"), "utf8")
+    }
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(0)
   })
 })
 
