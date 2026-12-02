@@ -1,7 +1,6 @@
 # 复核清单、反例与输出模板
 
-> 由 `../SKILL.md` 按需加载。任务粒度与提交边界以 `fxri-plan-task/references/task-spec.md` 为准（仓库另有 `SPEC.md` 时一并遵循），本文件不复制细则；
-> `fxri-plan-task` 未安装时读 `toolkit skill status` 打印的「技能源」目录下同名文件。
+> 由 `../SKILL.md` 按需加载。任务粒度与提交边界以 `fxri-plan-task/references/task-spec.md` 为准（仓库另有 `SPEC.md` 时一并遵循），本文件不复制细则；`fxri-plan-task` 未安装时读 `toolkit skill status` 打印的「技能源」目录下同名文件。
 
 ## 一、复核清单
 

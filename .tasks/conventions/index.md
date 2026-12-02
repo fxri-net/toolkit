@@ -22,7 +22,7 @@
 | C-7 | 触达核对前置 | 改能力或措辞前：先 grep 全仓定位触达点并另列仓库外平台侧（仓库简介 / social preview / npm 页），影响范围逐篇核对；触达面清单以 `scripts/touch-surface.mjs` 为单源 | common | [AGENTS.md](../../AGENTS.md) 质量门 2、`scripts/touch-surface.mjs` |
 | C-13 | 验收含类型与静态检查 | 定验收时：类型检查与静态检查属 `pnpm verify` 步骤，不得用 lint / build 替代 | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
 | C-14 | 路径书写 | 写仓库引用时：用仓库根相对路径；本机绝对路径仅 active 暂留、归档归一 | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
-| C-15 | 规则层更新锚点 | 改规则层：同步锚点、同批同时间、发版不抬 | common | [SPEC.md](../../SPEC.md)、`templates/rules/*.md`、`docs/rules/*.md`、[AGENTS.md](../../AGENTS.md) 门 6 |
+| C-15 | 规则层更新锚点 | 改规则层：同步锚点、同批同时间、发版不抬；发布规范正文不设维护锚点 | common | `templates/rules/*.md`、`docs/rules/*.md`、[AGENTS.md](../../AGENTS.md) 门 6 |
 | C-16 | 提交规则单一真源 | 改提交信息规则时：真源为 `templates/rules/commit.md`，两处投影逐字同步 | common | [commit.md](../../templates/rules/commit.md) 及两处投影 |
 | C-17 | 测试不复刻实现 | 写派生 / 镜像逻辑测试时：期望直接调用真实实现，不在测试内重写 | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
 | C-22 | 门禁单源与时点 | 改验收或发版：任务级只跑改动面（归档前）、各检查项互不短路一次列全；全量只在发版等不可逆流程前跑一次，提交与推送不跑；派生点前置补齐 | common | [AGENTS.md](../../AGENTS.md)、`scripts/verify.mjs`、[task-spec.md](../../skills/fxri-plan-task/references/task-spec.md) §6 |
@@ -35,10 +35,10 @@
 | C-32 | 路径归一适用范围 | 判断磁盘同一性时：取真实形态再比（同一路径两侧都要先取真实形态）；用户规则匹配时：只用字符串归一，不解析符号链接 | platform | [platform.md](./platform.md) |
 | C-33 | 类型检查覆盖测试 | 配置类型检查时：测试文件须纳入，走放开排除项的 `tsconfig.typecheck.json` | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
 | C-38 | 任务区不写外仓名 | 写任务区文本时：指称外部仓库用通用措辞，不写实名；「只记本仓内容」与「不写他仓名」是两条独立判据，条文同在本条 | hygiene | [hygiene.md](./hygiene.md) |
-| C-40 | 文档信息架构 | 写文档页面时：按任务组织、正文体量上限指向 `scripts/check-docs-readability.mjs` 常量、精简不失真、四段模板 | docs | [docs.md](./docs.md) |
+| C-40 | 文档信息架构 | 写文档页面时：按任务组织、正文字符上限指向 `scripts/check-docs-readability.mjs` 常量、精简不失真、四段模板 | docs | [docs.md](./docs.md) |
 | C-41 | AI 优先 | 设计输出与文档时：先保证可解析、可自动化，再兼顾人的可读性；每项能力过「发现 / 解析 / 兜底」三问，各留一条 AI 路径与人工兜底 | common | [common.md](./common.md) |
 | C-42 | 多系统与多 Shell | 写命令或平台分支时：平台差异只进适配层，两平台各有单测，文档给多平台写法 | platform | [platform.md](./platform.md) |
-| C-43 | 段落级可读性 | 写正文段落时：单行长度与分号数上限指向 `scripts/check-docs-readability.mjs` 常量、并列 ≥5 改列表 | docs | [docs.md](./docs.md) |
+| C-43 | 段落级可读性 | 写正文段落时：一段一行、渲染段与逻辑句分号上限指向 `scripts/check-docs-readability.mjs` 常量、中文排版不留多余空格且链接与中英边界留空格、并列 ≥5 改列表 | docs | [docs.md](./docs.md) |
 | C-44 | 自检脚本配假现场 | 改 `scripts/check-*.mjs` 时：每个新增或修改的校验都要有假现场用例（合规通过 / 违规报出），容错分支同样要锁 | testing | [testing.md](./testing.md) |
 | C-45 | 命名与封装统一 | 写代码或命名时：动词族与谓词形态固定、参数用 options/config、当前源码不用 fx 前缀（新增前缀须先立目录与白名单）、全局命名带 FX_TOOLKIT_ 标识；展示基建须收敛单模块并落门禁；兼容读取须写明移除版本 | common | [common.md](./common.md) |
 | C-46 | 运行时版本基线 | 写代码时：以 engines 为唯一基线、只用基线已稳定 API、最低版本须有 CI 回归入口、类型声明与基线一致 | platform | [platform.md](./platform.md) |

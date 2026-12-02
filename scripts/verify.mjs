@@ -393,6 +393,10 @@ const parallelSteps = [
   { id: "docs-readability", label: "文档可读性（段落行宽 / 分号）", args: ["scripts/check-docs-readability.mjs"], skip: touched(["docs/", "skills/", "templates/"], ["README.md"]) ? undefined : "未触及 docs / skills / README" },
   // 仓库自检：代码块内联注释按分组基准对齐（C-40 配套，口径见 skills/fxri-writing-docs）
   { id: "docs-comments", label: "文档注释对齐（代码块内联注释）", args: ["scripts/check-docs-comments.mjs"], skip: touched(["docs/", "skills/", "templates/"], ["README.md"]) ? undefined : "未触及 docs / skills / README" },
+  // 仓库自检：模板骨架与对应文档页不预设本仓业务词（同一份词表供测试与脚本共用）
+  { id: "docs-generic", label: "通用示例守卫（模板与文档页业务词）", args: ["scripts/check-docs-generic.mjs"], skip: touched(["templates/", "docs/cli/docs-theme", "docs/cli/docs-check", "scripts/docs-constraints", "scripts/check-docs-generic"]) ? undefined : "未触及通用模板面" },
+  // 仓库自检：命令 / 配置标题统一「显示名（标识）」，括号不写长说明
+  { id: "docs-headings", label: "文档标题形态（显示名（标识））", args: ["scripts/check-docs-headings.mjs"], skip: touched(["docs/cli", "docs/config", "scripts/check-docs-headings"]) ? undefined : "未触及 CLI / 配置文档" },
   // 仓库自检：命令总览引用的命令必须存在于命令注册表，防止已移除命令残留
   { id: "command-docs", label: "命令总览对照（docs/cli.md × registry）", args: ["scripts/check-command-docs.mjs"], skip: touched(["docs/cli", "src/command-registry.ts"]) ? undefined : "未触及命令注册表 / 命令文档" },
   // 仓库自检：中文提示里的枚举原值按「中文（原值）」或命令片段书写（口径见 docs/cli.md 文案约定）

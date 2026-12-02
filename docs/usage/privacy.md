@@ -45,8 +45,7 @@ title: 隐私与数据边界
 { "privacy": { "localPaths": "error" } }
 ```
 
-开启后 `task add` / `update` / `import` / `archive` 写盘前把盘符路径与 `/Users`、`/home` 路径归一为 `<本机>/…/末段` 或 `~/…/末段`；
-`<本机>`、`~/`、`%USERPROFILE%` 等占位符不动，重复执行幂等。
+开启后 `task add` / `update` / `import` / `archive` 写盘前把盘符路径与 `/Users`、`/home` 路径归一为 `<本机>/…/末段` 或 `~/…/末段`；`<本机>`、`~/`、`%USERPROFILE%` 等占位符不动，重复执行幂等。
 
 ⚠️ 归一与 `redact` 相互独立：`--no-redact` 只关闭密钥脱敏，不影响路径归一。
 
@@ -57,8 +56,7 @@ toolkit usage data purge --older-than 30d
 toolkit usage data purge --all --yes
 ```
 
-`usage data purge` 只删事件文件并重建索引；上传账本与配置保留，避免误删后重复上传或丢失授权记录。
-任意实际清理（`--all` / `--older-than` / 默认保留期）在非 TTY 环境须加 `--yes`；交互态会先确认。
+`usage data purge` 只删事件文件并重建索引；上传账本与配置保留，避免误删后重复上传或丢失授权记录。任意实际清理（`--all` / `--older-than` / 默认保留期）在非 TTY 环境须加 `--yes`；交互态会先确认。
 
 ## 相关页面
 

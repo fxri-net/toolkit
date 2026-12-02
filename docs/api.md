@@ -45,8 +45,10 @@ ESM 与 CJS 双形态入口（`import` / `require` 均可）；类型随函数�
 | --- | --- |
 | `archiveTasks(dir?, redact?, options?)` | 任务级归档；`options.dryRun` 预演、`options.warn` 软告警开关；内部含排他锁 |
 | `validateTaskFile(file)` / `validateTasks(dir?)` | active 校验，返回 `CheckResult`（`errorCount`/`warnCount`/`issues[]`） |
-| `checkArchive(dir?)` / `fixArchive(dir?)` | 归档归一化检查 / 修复：补元数据、`--fix`（options 无关，直接修复）把日期漂移块迁移到与完成时间一致的归档文件、降序重排、清理空文件；检查含时间异常（完成时间晚于当前系统时间超过 14 小时，跨时区容差；或恰为零点整，疑似只填日期被补零）仅报告不自动改值，范围字段形态同理（顿号/逗号分隔 `--fix` 自动归一为半角加号，括号疑似注释仅报告需人工） |
+| `checkArchive(dir?)` / `fixArchive(dir?)` | 归档归一化检查 / 修复，口径见下方说明 |
 | `normalizeCompleted(completed)` | 完成时间定宽化 `YYYY-MM-DD HH:mm:ss`（修复路径用于归一旧形态；校验要求写入即为秒） |
+
+`checkArchive` 只检查，`fixArchive` 直接修复（无 options）：补元数据、把日期漂移块迁到与完成时间一致的归档文件、降序重排、清理空文件。时间异常仅报告不自动改值：完成时间晚于当前系统超过 14 小时（跨时区容差），或恰为零点整（疑似只填日期被补零）。范围字段形态同理：顿号 / 逗号分隔由 `--fix` 归一半角加号，括号疑似注释仅报告、需人工确认。
 
 校验与归一化的类型导出（与上述函数配对的 TS 类型，随 `src/index.ts` 同源导出）：
 
@@ -63,11 +65,9 @@ ESM 与 CJS 双形态入口（`import` / `require` 均可）；类型随函数�
 | `toCSV(rows, redact?)` / `toJSON(rows, summary, redact?)` | 直接取文本（`.xlsx` 无纯文本形态） |
 | `importTasks(file, dir?, opts?)` | 回读三种格式生成任务；`opts.target`: `active`/`archive`，`opts.importColumns` 自定义列映射，`opts.dryRun` 预演 |
 
-JSON 结构：`{ schemaVersion: "1.0", summary, items }`；
-`items` 为英文 key 完整字段（`view/title/status/owner/scope/created/updated/completed/depends[]/file`）。
+JSON 结构：`{ schemaVersion: "1.0", summary, items }`；`items` 为英文 key 完整字段（`view/title/status/owner/scope/created/updated/completed/depends[]/file`）。
 
-CLI 报告类 `--format json` 走统一信封，字段定义见 [CLI 参考 · 输出约定](./cli#输出约定)；
-`toJSON` / `exportTasks` 属于导出数据流，仍为上述 `{ schemaVersion, summary, items }` 结构，不套信封。
+CLI 报告类 `--format json` 走统一信封，字段定义见 [CLI 参考 · 输出约定](./cli#输出约定)；`toJSON` / `exportTasks` 属于导出数据流，仍为上述 `{ schemaVersion, summary, items }` 结构，不套信封。
 
 ## CHANGELOG
 
@@ -77,7 +77,9 @@ CLI 报告类 `--format json` 走统一信封，字段定义见 [CLI 参考 · �
 | `formatChangelog(file, today, lang, redact?, history?)` | 格式化单个文件；`history` 为真时追溯改写历史版本块（默认 `false`，保留历史块当时口径） |
 | `formatChangelogs(dir, today, lang, redact?, history?)` | 格式化目录下全部 |
 | `localDate()` / `languages` / `DEFAULT_LANG` | 本地日期 / 语言表 / 默认语言键（`zh`） |
-| `SLOT_PREFIXES` / `LEGACY_TITLE_SLOTS` / `SemanticSlot` / `LanguageGroup` / `ChangelogLanguage` | 全局语义槽位前缀表 / 历史组标题 → 槽位表（供追溯历史块时按旧组标题归位）/ 槽位联合类型（`breaking`/`added`/`changed`/`improved`/`fixed`/`docs`/`removed`/`deps`/`other`）/ 语义分组项 / 语言配置 |
+| `SLOT_PREFIXES` / `LEGACY_TITLE_SLOTS` / `SemanticSlot` / `LanguageGroup` / `ChangelogLanguage` | 语义槽位前缀表 / 历史组标题到槽位表 / 槽位类型 / 语义分组项 / 语言配置 |
+
+`LEGACY_TITLE_SLOTS` 供追溯历史块时按旧组标题归位；`SemanticSlot` 取值：`breaking` / `added` / `changed` / `improved` / `fixed` / `docs` / `removed` / `deps` / `other`。
 
 ```typescript
 // 发版后按语义分组归类并把组标题转为中文
@@ -98,15 +100,11 @@ languages.en = {
 }
 ```
 
-归类完成后，条目已识别的 `类型：` 前缀会被剥离（`- 修复：xxx` → `- xxx`），类型由分组标题承接；
-未识别的前缀（如正文里的 `说明：`）与依赖源条目 `- Updated dependencies`（缩进续行承载包版本）原样保留，剥离后文本为空也不改动。
+归类完成后，条目已识别的 `类型：` 前缀会被剥离（`- 修复：xxx` → `- xxx`），类型由分组标题承接；未识别的前缀（如正文里的 `说明：`）与依赖源条目 `- Updated dependencies`（缩进续行承载包版本）原样保留，剥离后文本为空也不改动。
 
-`ChangelogLanguage` 四段结构：`groups`（语义分组表，每项 `{ slot, title, prefixes? }`，可选；缺省时不改分组、
-只剥离可识别前缀）/ `replacements`（兜底替换映射）/ `deps`（依赖更新条目文案）/ `released`（发布日期后缀，同时用于识别既有日期行）。
+`ChangelogLanguage` 四段结构：`groups`（语义分组表，每项 `{ slot, title, prefixes? }`，可选；缺省时不改分组、只剥离可识别前缀）/ `replacements`（兜底替换映射）/ `deps`（依赖更新条目文案）/ `released`（发布日期后缀，同时用于识别既有日期行）。
 
-⚠️ 跨语言边界：语言在首次归组时确定——标题→槽位的反查只认目标语言自己的 `groups[].title` 与 `LEGACY_TITLE_SLOTS`（无跨语言别名），换语言重跑不会重排既有块的组标题。
-重排发生在含英文源组（`### Major/Minor/Patch/Dependent Changes`）的块与无 `###` 分组的最新版本块上（`history=true` 时放宽为全部版本块）；
-块内识别不到槽位的分组不臆造归属，连同标题原样附于块末，故不存在静默丢弃。跨语言改标题只能用 `replacements` 写死原文映射。
+⚠️ 跨语言边界：语言在首次归组时确定——标题→槽位的反查只认目标语言自己的 `groups[].title` 与 `LEGACY_TITLE_SLOTS`（无跨语言别名），换语言重跑不会重排既有块的组标题。重排发生在含英文源组（`### Major/Minor/Patch/Dependent Changes`）的块与无 `###` 分组的最新版本块上（`history=true` 时放宽为全部版本块）；块内识别不到槽位的分组不臆造归属，连同标题原样附于块末，故不存在静默丢弃。跨语言改标题只能用 `replacements` 写死原文映射。
 
 ## 隐私脱敏与开关
 
@@ -120,13 +118,15 @@ languages.en = {
 
 | 函数 | 说明 |
 | --- | --- |
-| `loadToolkitConfig(startDir?)` | 加载配置并缓存：三层合并——全局 `~/.toolkitrc.json` 打底，项目级从 `process.cwd()` 向上查找最近 `.toolkitrc.json`（段级整体覆盖全局），本地级再向上查找最近 `.toolkitrc.local.json`（止于 home，段内字段级浅合并覆盖）；传 `startDir` 时按该起点现算、不写缓存 |
+| `loadToolkitConfig(startDir?)` | 加载配置并缓存：三层合并（全局打底、项目段级覆盖、本地字段级浅合并）；传 `startDir` 时按该起点现算、不写缓存 |
 | `getConfigSection(key)` | 取某能力域配置段（对象），不存在返回 `undefined` |
 | `resolveTasksDir(cliValue?)` | 解析任务目录三档：CLI 参数 > 配置 `task.dir` > 默认 `.tasks`；⚠️ 相对路径的解析基准为项目根（git 工作树 / 项目标志目录）；旧段名 `tasks` 仍可读取 |
 | `resetToolkitConfigCache()` | 失效缓存（长驻进程 / 测试中改配置后调用） |
 | `configStatus(cwd?)` | 三层配置只读体检报告（命中层级 / 叶子键来源层 / 环境变量层 / 待处理项）；起点缺省 `process.cwd()`，按起点现算、不写全局缓存 |
 
-合并粒度与覆盖链见[配置参考](./config#合并语义)；配置字段枚举见[配置参考](./config)。
+`loadToolkitConfig` 的三层来源：全局取 `~/.toolkitrc.json`；项目级从 `process.cwd()` 向上找最近 `.toolkitrc.json`；本地级再向上找 `.toolkitrc.local.json`（止于 home）。
+
+合并粒度与覆盖链见 [配置参考](./config#合并语义)；配置字段枚举见 [配置参考](./config)。
 
 ## 最小示例
 

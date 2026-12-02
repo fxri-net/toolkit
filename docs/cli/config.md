@@ -21,26 +21,22 @@ toolkit config status --cwd <path>       # 指定向上查找的起始目录（�
 
 | 子命令 | 行为 |
 | --- | --- |
-| `list` | 列出 `CONFIG_KEYS` 登记的可写键：类型、说明、生效值与来源层；`--layer global\|project\|local` 时只显示**该层可写**的键与该层显式写出的值；未写键显示「未配置（默认 X）」 |
+| `list` | 列出 `CONFIG_KEYS` 登记的可写键：类型、说明、生效值与来源层；`--layer global|project|local` 时只显示**该层可写**的键与该层显式写出的值；未写键显示「未配置（默认 X）」 |
 | `get <key>` | 读取单个键的生效值；`--explain` 追加类型、默认写入层、可写层、说明、三层覆盖链与环境变量覆盖提示；`--format json` 另含各层原值与来源 |
-| `set <key> <value>` | 写入单个键。默认落该键的 `defaultLayer`，`--layer` 切换；类型 / 枚举 / 十进制正整数 / 可写层校验不通过直接报错退出 1；`--dry-run` 只预览；**非 TTY 环境须显式 `--yes`**，否则按无交互退出码结束（见[退出码](./exit-codes)） |
+| `set <key> <value>` | 写入单个键。默认落 `defaultLayer`，`--layer` 切换；类型 / 枚举 / 可写层校验不通过报错退出 1；`--dry-run` 只预览；非 TTY 须 `--yes`，否则按无交互退出码结束 |
 | `unset <key>` | 删除目标层文件中的该键，删除后逐级回收空对象与空段，并提示删除后实际生效值与来源层；该层未写时按成功退出并说明无需删除；同样支持 `--dry-run` 与非交互 `--yes`，缺 `--yes` 时按无交互退出码结束 |
-| `status` | 只读体检、只报不改（无 `--fix`）：依次输出**一句话结论** + **三层命中现场**（每层给出命中文件绝对路径；未命中为「无」。本地层另标 git 忽略态：已忽略 / 未忽略 / 已跟踪（需 `git rm --cached`）/ 不适用（非 git 仓库）/ 不适用（位于仓库工作树之外）/ 忽略判定不可用）+ **展示键来源层**（`task.dir` / `redact.enabled` / `updateCheck.enabled` / `check.warnings` 四键按**叶子键**标注来源层，三层均未显式写出即「默认值」）+ **环境变量层**（`FX_TOOLKIT_REDACT` / `FX_TOOLKIT_NO_UPDATE_CHECK` / `FX_TOOLKIT_CHECK_WARN` 命中的键名，只列来源不列值；**命中 = 已设置且非空，不代表开启**——`FX_TOOLKIT_REDACT=0` / `FX_TOOLKIT_CHECK_WARN=0` 会被列出但实际关闭对应能力，`FX_TOOLKIT_NO_UPDATE_CHECK` 设真值反而关闭更新检查，方向差异需按键名判断）+ **能力旁路**（`CI` 等非配置键覆盖，单列不混入覆盖列）+ **其余已配置段**（除展示键外仍有内容的段名，按「全局层 / 项目层 / 本地层」分组、只列段名不列值）+ **待处理项**（`⚠️` 记 warn、`·` 记 info；含配置降级、本地层忽略态、home 目录下本地配置文件不参与查找的提示、未知段名提示）。**一律不打印配置值**（`redact` 段含个人脱敏规则、`skills` 段含本机路径，落到终端 / CI 日志即外泄）。体检不阻断、**退出码恒 0**（仅 `--format` 非法与 `--cwd` 非法时按参数错误报错退出；配置文件非法 JSON / 顶层非对象经降级后退出码仍为 0，但计入 `warnings` 计数） |
+| `status` | 只读体检、只报不改：输出结论、三层命中现场、展示键来源层、环境变量层、能力旁路、其余已配置段与待处理项；不打印配置值，构成见下文 |
 
 写入语义：
 
 - **键清单是唯一真源**（`src/config-keys.ts` 的 `CONFIG_KEYS`）：每键声明类型、默认层、可写层、默认值与敏感标记，`list` / `get` / `set` / `unset` 共用
-- **可写键范围**：仅 `CONFIG_KEYS` 里的简单叶子键（含 `docs.nav.helpChildren` 等字符串数组键）
-  `redact.rules`、`changelog.languages`、`docs.nav.locales` 等对象 / 嵌套字段仍手改配置文件
+- **可写键范围**：仅 `CONFIG_KEYS` 里的简单叶子键（含 `docs.nav.helpChildren` 等字符串数组键） `redact.rules`、`changelog.languages`、`docs.nav.locales` 等对象 / 嵌套字段仍手改配置文件
 - **可写层约束**：`usage.*` 与 `skillInstall.*` 仅全局层、`projectSkill.*` 仅项目层；写到其它层直接报错，不静默改名
 - **未知键给建议**：拼接错误时按编辑距离给出最接近的候选（最多 3 个），退出码 1
 - **敏感值**：`usage.upload.endpoint` 的文本与 JSON 输出默认都打码为 `***`，加 `--reveal` 才输出原文——避免 `--format json` 把带 token 的端点写进 CI 日志
 - **降级不静默**：目标路径上已有非对象值（如 `"usage": false`）时报错并给出需手工修正的文件，不覆盖用户配置
-- **非仓库目录**：项目层 / 本地层写入前校验项目标志（`.git`、项目配置或项目产物），缺失时 stderr 提示将写入的路径，仍按指定目录写入、不阻断脚本；
-  **用户主目录除外**：`~` 不作为项目根，项目层 / 本地层写入直接报错并提示改用 `--layer global`
-- **落盘**：原子写入、写后重置配置缓存（不再生成同级 `.bak`）；`toolkit task init` 会把项目层 / 本地层配置里的旧段名重写为新段名，
-  旧段名在加载期按新段名读取、不再逐命令告警，迁移提示集中到 `toolkit config status` 与 `toolkit upgrade`，
-  全局层与新旧段并存的情况用 `toolkit upgrade`（内容不同时加 `--prune-legacy`）；历史 `.bak` 由 `.toolkitrc.*.bak` 忽略规则覆盖，不会被误提交
+- **非仓库目录**：项目层 / 本地层写入前校验项目标志（`.git`、项目配置或项目产物），缺失时 stderr 提示将写入的路径，仍按指定目录写入、不阻断脚本；**用户主目录除外**：`~` 不作为项目根，项目层 / 本地层写入直接报错并提示改用 `--layer global`
+- **落盘**：原子写入、写后重置配置缓存（不再生成同级 `.bak`）；`toolkit task init` 会把项目层 / 本地层配置里的旧段名重写为新段名，旧段名在加载期按新段名读取、不再逐命令告警，迁移提示集中到 `toolkit config status` 与 `toolkit upgrade`，全局层与新旧段并存的情况用 `toolkit upgrade`（内容不同时加 `--prune-legacy`）；历史 `.bak` 由 `.toolkitrc.*.bak` 忽略规则覆盖，不会被误提交
 
 | 选项 | 说明 |
 | --- | --- |
@@ -52,8 +48,18 @@ toolkit config status --cwd <path>       # 指定向上查找的起始目录（�
 | `--yes` | 仅 `set` / `unset`：非交互环境确认写入 / 删除 |
 | `--cwd <path>` | `list` / `get` / `set` / `unset` / `status`：查找起点（缺省当前工作目录）；相对路径先 resolve 为绝对；指向不存在 / 非目录的路径时报错退出、不回落当前目录 |
 
-报告（`--format json`）顶层为统一信封（字段见[输出约定](../cli#输出约定)）；下表字段位于 `data`，
-`items[]` 同时映射到顶层 `issues[]`（`level` / `scope` / `message`）。`config status` 为只读体检，`extend.exitCode` 恒为 `0`。
+### 状态输出构成（status）
+
+- **结论与三层命中现场**：每层给出命中文件绝对路径，未命中为「无」；本地层另标 git 忽略态 （已忽略 / 未忽略 / 已跟踪（需 `git rm --cached`）/ 不适用：非仓库、位于工作树外或忽略判定不可用）。
+- **展示键来源层**：`task.dir` / `redact.enabled` / `updateCheck.enabled` / `check.warnings` 四键按叶子键标注，三层均未显式写出即「默认值」。
+- **环境变量层**：只列命中的键名与来源、不列值；命中 = 已设置且非空，不代表开启——`FX_TOOLKIT_REDACT=0` 会被列出但实际关闭脱敏，`FX_TOOLKIT_NO_UPDATE_CHECK` 设真值反而关闭更新检查，方向差异按键名判断。
+- **能力旁路**：`CI` 等非配置键覆盖，单列不混入覆盖列。
+- **其余已配置段**：除展示键外仍有内容的段名，按「全局层 / 项目层 / 本地层」分组，只列段名不列值。
+- **待处理项**：`⚠️` 记 warn、`·` 记 info，含配置降级、本地层忽略态、home 边界提示与未知段名提示。
+
+**一律不打印配置值**（`redact` 段含个人脱敏规则、`skills` 段含本机路径，落到终端 / CI 日志即外泄）。体检不阻断、**退出码恒 0**：仅 `--format` 非法与 `--cwd` 非法按参数错误退出；配置文件非法 JSON / 顶层非对象经降级后退出码仍为 0，但计入 `warnings` 计数。
+
+报告（`--format json`）顶层为统一信封（字段见 [输出约定](../cli#输出约定)）；下表字段位于 `data`，`items[]` 同时映射到顶层 `issues[]`（`level` / `scope` / `message`）。`config status` 为只读体检，`extend.exitCode` 恒为 `0`。
 
 | 字段 | 内容 | 稳定性 |
 | --- | --- | --- |

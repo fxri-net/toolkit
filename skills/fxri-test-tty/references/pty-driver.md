@@ -4,8 +4,7 @@
 
 ## 驱动模板
 
-把 `<CLI>` 换成 CLI 入口脚本的绝对路径（如包内 `dist/cli.js`），`<CASE>` 换成用例名。
-模板不依赖测试框架，可直接放进一次性脚本，也可包成 vitest 用例。
+把 `<CLI>` 换成 CLI 入口脚本的绝对路径（如包内 `dist/cli.js`），`<CASE>` 换成用例名。模板不依赖测试框架，可直接放进一次性脚本，也可包成 vitest 用例。
 
 ```ts
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
@@ -221,14 +220,9 @@ try {
     └── .config/          ← XDG_CONFIG_HOME（按被测 CLI 实际读取的变量补）
 ```
 
-- **为什么必须嵌套**：CLI 查找配置的常见做法是从 cwd 逐级向上。home 与 work 平级时，向上链是
-  `<case> → work → <sandbox> → 系统临时目录 → …`；Windows 的系统临时目录本身就在真实用户目录
-  （`%USERPROFILE%\AppData\Local\Temp`）之下，继续向上就会经过真实用户目录并可能读到那里的配置。
-  把 home 设为 work 的祖先，向上查找会先撞到沙箱 home 而停止。
-- **环境变量要成套覆写**：只改 `HOME` 时，Windows 侧仍可能读 `USERPROFILE`；只改 `USERPROFILE` 时，POSIX 侧仍读 `HOME`。
-  四个平台变量一起改，并按被测 CLI 的实际读取面补 `XDG_CONFIG_HOME` 等。
+- **为什么必须嵌套**：CLI 查找配置的常见做法是从 cwd 逐级向上。home 与 work 平级时，向上链是 `<case> → work → <sandbox> → 系统临时目录 → …`；Windows 的系统临时目录本身就在真实用户目录 （`%USERPROFILE%\AppData\Local\Temp`）之下，继续向上就会经过真实用户目录并可能读到那里的配置。把 home 设为 work 的祖先，向上查找会先撞到沙箱 home 而停止。
+- **环境变量要成套覆写**：只改 `HOME` 时，Windows 侧仍可能读 `USERPROFILE`；只改 `USERPROFILE` 时，POSIX 侧仍读 `HOME`。四个平台变量一起改，并按被测 CLI 的实际读取面补 `XDG_CONFIG_HOME` 等。
 - **路径归一**：`mkdtempSync` 后再 `realpathSync`，避免 macOS 软链导致「同一目录两个路径」的断言误判。
 - **收尾核验**：跑完检查真实用户目录无新增文件；沙箱内应出现预期的配置 / 状态文件。两者任一不符都按失败处理。
-- **清理兜底**：沙箱根一律 `try/finally` 删除；失败现场用环境变量开关保留并打印路径，不靠人工记。进程被强杀时 `finally` 不会执行，
-  须在下次运行前按「本项目的测试前缀 + 年龄门槛（如早于 6 小时）」清扫，只删目录、不删文件。
+- **清理兜底**：沙箱根一律 `try/finally` 删除；失败现场用环境变量开关保留并打印路径，不靠人工记。进程被强杀时 `finally` 不会执行，须在下次运行前按「本项目的测试前缀 + 年龄门槛（如早于 6 小时）」清扫，只删目录、不删文件。
 - **不继承可疑变量**：若宿主环境有指向真实用户目录的自定义配置变量，先显式覆盖或删除，再启动被测进程。

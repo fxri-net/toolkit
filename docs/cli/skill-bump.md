@@ -38,12 +38,11 @@ toolkit skill bump --dir skills --all patch --sync-tables skills/README.md docs/
 toolkit skill bump --dir skills --all patch
 ```
 
-用 `toolkit skill lint skills/ --base <ref>` 先行校验规范与递增，详见[技能校验](./skill-lint)。
+用 `toolkit skill lint skills/ --base <ref>` 先行校验规范与递增，详见 [技能校验](./skill-lint)。
 
 ## 退出码
 
-取消确认（回答否）按成功结束；Ctrl+C 中断按取消退出码结束且不写任何文件；参数冲突、技能缺失、两处版本不一致等按失败退出码结束。
-数值与场景以[退出码与解析错误](./exit-codes)为单一真源。
+取消确认（回答否）按成功结束；Ctrl+C 中断按取消退出码结束且不写任何文件；参数冲突、技能缺失、两处版本不一致等按失败退出码结束。数值与场景以 [退出码与解析错误](./exit-codes) 为单一真源。
 
 ## 相关页面
 

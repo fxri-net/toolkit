@@ -4,8 +4,7 @@
 
 ## 解决什么问题
 
-不同项目对脱敏、告警、语言、导入列映射的需求不同；`.toolkitrc.json` 让这些定制随仓库走、团队共享。个人偏好（关升级提示、个人脱敏规则等）不必污染团队配置，按作用域分两处落：
-跨项目的放全局文件 `~/.toolkitrc.json`，仅本项目的放本地文件 `.toolkitrc.local.json`（默认不入库）。
+不同项目对脱敏、告警、语言、导入列映射的需求不同；`.toolkitrc.json` 让这些定制随仓库走、团队共享。个人偏好（关升级提示、个人脱敏规则等）不必污染团队配置，按作用域分两处落：跨项目的放全局文件 `~/.toolkitrc.json`，仅本项目的放本地文件 `.toolkitrc.local.json`（默认不入库）。
 
 ## 配置文件三层
 
@@ -16,14 +15,9 @@
 | 本地层 | `.toolkitrc.local.json` | 自 `process.cwd()` 向上逐级查找最近一份（**止于 home**） | 个人按项目、仅本人可见，默认被 git 忽略 |
 
 - **各自独立查找**：项目层与本地层分别向上查找最近一份，不要求命中同一目录——monorepo 子目录只放本地文件时不会吞掉上层团队配置
-- **项目层止于 home**：向上查到 `~` 即停，避免把全局层 `~/.toolkitrc.json` 误当项目层读取
-  （同一文件被两层重复读取会让全局配置顶掉团队配置）；cwd 不在 home 之下时该边界不触发，退化为查到盘根为止。
-  **home 本身不作为项目根**：在 `~` 执行时项目层 / 本地层写入被拒绝，避免项目层落点与全局文件同址
-- **本地层止于 home**：向上查到 `~` 即停，避免把 `~/.toolkitrc.local.json` 误当项目下的本地层命中（全局层读的是 `~/.toolkitrc.json`，两者并非一对）；
-   ⚠️ cwd 不在 home 之下时（如 Windows `D:\…`、home 在 `C:\Users\…`）该边界不触发，退化为查到盘根为止。
-   `toolkit config status` 检测到 home 下存在 `.toolkitrc.local.json` 时会给出 `info` 级提示，指明该文件不参与查找
-- **命中路径可能位于仓库根之上**：向上查找不设仓库根边界，父目录散落的本地配置文件也会被命中；`toolkit config status` 可作排查入口——绝对路径仅在 `--format json` 输出可见，
-   文本模式折叠 home 前缀为 `~/…`
+- **项目层止于 home**：向上查到 `~` 即停，避免把全局层 `~/.toolkitrc.json` 误当项目层读取 （同一文件被两层重复读取会让全局配置顶掉团队配置）；cwd 不在 home 之下时该边界不触发，退化为查到盘根为止。**home 本身不作为项目根**：在 `~` 执行时项目层 / 本地层写入被拒绝，避免项目层落点与全局文件同址
+- **本地层止于 home**：向上查到 `~` 即停，避免把 `~/.toolkitrc.local.json` 误当项目下的本地层命中（全局层读的是 `~/.toolkitrc.json`，两者并非一对）； ⚠️ cwd 不在 home 之下时（如 Windows `D:\…`、home 在 `C:\Users\…`）该边界不触发，退化为查到盘根为止。`toolkit config status` 检测到 home 下存在 `.toolkitrc.local.json` 时会给出 `info` 级提示，指明该文件不参与查找
+- **命中路径可能位于仓库根之上**：向上查找不设仓库根边界，父目录散落的本地配置文件也会被命中；`toolkit config status` 可作排查入口——绝对路径仅在 `--format json` 输出可见，文本模式折叠 home 前缀为 `~/…`
 - **版本下限**：读取 `.toolkitrc.local.json` 需要支持本地层的版本（2.0 起均为标配）；更早版本静默忽略该文件（不报错），团队版本不一时会呈「我本地生效、同事机器不生效」
 
 ## 合并语义
@@ -57,8 +51,7 @@
 { "redact": { "enabled": false }, "task": { "dir": ".tasks-mine" } }
 ```
 
-- `redact`：全局层未配该段，项目层的 `disable` / `rules` 生效；本地层**字段级浅合并**只把 `enabled` 改成 `false`，
-   `disable` / `rules` 仍在（这正是本地层相对段级覆盖的价值）
+- `redact`：全局层未配该段，项目层的 `disable` / `rules` 生效；本地层**字段级浅合并**只把 `enabled` 改成 `false`，`disable` / `rules` 仍在（这正是本地层相对段级覆盖的价值）
 - `task.dir`：仅本地层写 → 取本地层的 `.tasks-mine`（个人任务区，团队不受影响）
 - `updateCheck.enabled`：仅全局层写 → `false`
 - 若项目层也写了 `changelog` 段，则**整段覆盖**全局同名段、全局层配置的语言表整体失效——这是「全局层 → 项目层」段级覆盖的体现
@@ -68,11 +61,8 @@
 - 覆盖链：CLI `--flag` > 环境变量 > 本地层 > 项目层 > 全局层 > 默认值
 - 某级文件存在但非法（JSON 解析失败、或顶层非对象）：跳过该级继续向上，都不合法视为无配置。**降级不静默**：命中时 stderr 告警一次（同一进程内同一「文件 + 键」只提示一次），提示按「未配置」处理
 - 配置段显式写出但类型不符（非对象）同样告警后按未配置处理
-- **字段级类型校验**：`task.dir`（须**非空**字符串）、
-   `redact.enabled` / `updateCheck.enabled` / `check.warnings`（须布尔）类型不符时 stderr 告警并**按未写处理**（回落团队值 / 默认值）；
-   `task.dir` 写空字符串同样告警并按未写处理、回落默认 `.tasks`
-- 降级告警均给出回改路径：已登记的键可直接运行 `toolkit config set <键> <值> --layer <层>` 改写，或 `toolkit config unset <键> --layer <层>` 清除；
-  未登记的键写明应改的配置文件；整文件解析失败则提示修正 JSON 后重试
+- **字段级类型校验**：`task.dir`（须**非空**字符串）、`redact.enabled` / `updateCheck.enabled` / `check.warnings`（须布尔）类型不符时 stderr 告警并**按未写处理**（回落团队值 / 默认值）；`task.dir` 写空字符串同样告警并按未写处理、回落默认 `.tasks`
+- 降级告警均给出回改路径：已登记的键可直接运行 `toolkit config set <键> <值> --layer <层>` 改写，或 `toolkit config unset <键> --layer <层>` 清除；未登记的键写明应改的配置文件；整文件解析失败则提示修正 JSON 后重试
 - 带 UTF-8 BOM 的配置文件可正常解析（Windows 下 PowerShell 写出场景）
 - 未找到：全部使用默认值
 - 不设强制 schema/版本字段：未知字段忽略，配置项变更随主版本记录于 CHANGELOG，读取向后兼容
@@ -85,14 +75,11 @@
 
 本地层属个人私有配置，默认不入库，落地三机制：
 
-1. `toolkit task init` 幂等补齐 `.gitignore` 忽略行（首次追加片段，之后按原位置就地重建；已被既有规则覆盖则跳过；存量项目升级后需**重跑 `toolkit task init`** 补写，幂等可安全重跑）。
-    不想改团队 `.gitignore` 者，可自行把该行写进 `.git/info/exclude`（本地排除、不进版本控制，同样被 `git check-ignore` 识别）
-2. `toolkit task check` 检测到该文件存在但未被忽略时**软告警**（warn 级，不阻断）；
-    已跟踪态提示 `git rm --cached`（`git check-ignore` 对已跟踪文件恒返回「未忽略」，须先移除跟踪）；非 git 仓库、或文件位于**当前仓库工作树之外**时判定不适用、不告警
+1. `toolkit task init` 幂等补齐 `.gitignore` 忽略行（首次追加片段，之后按原位置就地重建；已被既有规则覆盖则跳过；存量项目升级后需**重跑 `toolkit task init`** 补写，幂等可安全重跑）。不想改团队 `.gitignore` 者，可自行把该行写进 `.git/info/exclude`（本地排除、不进版本控制，同样被 `git check-ignore` 识别）
+2. `toolkit task check` 检测到该文件存在但未被忽略时**软告警**（warn 级，不阻断）；已跟踪态提示 `git rm --cached`（`git check-ignore` 对已跟踪文件恒返回「未忽略」，须先移除跟踪）；非 git 仓库、或文件位于**当前仓库工作树之外**时判定不适用、不告警
 3. `toolkit config status` 只读展示三层生效情况与来源，其「本地配置文件未纳入忽略」提示**不受任何配置开关影响**（除 `--format` 非法外恒输出）
 
-⚠️ **自指关系**：`task check` 的上述软告警受 `check.warnings` 支配，而该开关可被本地层（那个未入库的文件本身）设成 `false` → 告警被同一个文件静音、团队无从察觉。
-故不以 `task check` 为唯一自查通道，改由 `config status` 的对应提示兜底（它不受开关影响）。命令用法见 [CLI 参考 · 配置体检](./cli/config)。
+⚠️ **自指关系**：`task check` 的上述软告警受 `check.warnings` 支配，而该开关可被本地层（那个未入库的文件本身）设成 `false` → 告警被同一个文件静音、团队无从察觉。故不以 `task check` 为唯一自查通道，改由 `config status` 的对应提示兜底（它不受开关影响）。命令用法见 [CLI 参考 · 配置体检](./cli/config)。
 
 ## 字段总览
 
@@ -120,23 +107,17 @@
 
 ⚠️ `usage` 段只读全局层 `~/.toolkitrc.json`；项目层与本地层误写只告警、不生效，避免克隆仓库后被动开启采集。
 
-⚠️ `workspace.agent` 用于选择根路由壳的平台（取值见 [工作区](./cli/workspace)），仅允许**全局层 / 本地层**；
-项目层写入会被拒绝，避免团队仓库强行指定 agent。
+⚠️ `workspace.agent` 用于选择根路由壳的平台（取值见 [工作区](./cli/workspace)），仅允许**全局层 / 本地层**；项目层写入会被拒绝，避免团队仓库强行指定 agent。
 
-⚠️ `privacy.localPaths` 默认关闭（`off`）：任务写盘与归档都不做路径归一、扫描也不执行；改成告警（`warn`）/ 阻断（`error`）后才把盘符与用户主目录路径归一为
-`<本机>/…/末段`、`~/…/末段`，并由 [隐私体检](./cli/privacy) 按档位决定提示或阻断。开源仓库可开启，业务仓库通常保持默认，以便归档保留本地路径。
+⚠️ `privacy.localPaths` 默认关闭（`off`）：任务写盘与归档都不做路径归一、扫描也不执行；改成告警（`warn`）/ 阻断（`error`）后才把盘符与用户主目录路径归一为 `<本机>/…/末段`、`~/…/末段`，并由 [隐私体检](./cli/privacy) 按档位决定提示或阻断。开源仓库可开启，业务仓库通常保持默认，以便归档保留本地路径。
 
-⚠️ **段名统一为单数**：`skillsInstall → skillInstall`、`skillsDelivery → skillDelivery`、
-`projectSkills → projectSkill`、`tasks → task`。
-旧段名仍可读取，命中时按新段名生效、加载期不再逐命令告警；
-`toolkit config status` 会列出迁移提示；`toolkit upgrade --prune-legacy` 或 `toolkit task init`
-会把**项目层 / 本地层**配置文件里的旧段名重写为新段名（原子写入，不再生成同级 `.bak`），
-全局层用 `toolkit upgrade --layers global`；新旧段并存且内容不同、或段写错层时，先按 `toolkit upgrade --check` 的提示确认，
-再加 `--prune-legacy` 删除已失效的旧段 / 误放段。旧 `activation` 段空名单时由 `toolkit upgrade` 直接删除；
-含名单、标记或存在 `skillDelivery.rules` 时只列人工项——两者优先级高于 `policies`，自动迁移会改变行为。2.1.0 移除兼容。
-写入入口统一为 `toolkit config set`（`list` 查看可写键，`get --explain` 展示来源层与覆盖链）；
-可写范围仅简单叶子键，字符串数组键如 `docs.nav.helpChildren`、`docs.nav.pageSizeExclude` 可用逗号分隔写入，
-`redact.rules`、`changelog.languages` 等对象 / 嵌套字段仍手改文件。
+⚠️ **段名统一为单数**：`skillsInstall → skillInstall`、`skillsDelivery → skillDelivery`、`projectSkills → projectSkill`、`tasks → task`。
+
+旧段名仍可读取，命中时按新段名生效、加载期不再逐命令告警；`toolkit config status` 会列出迁移提示；`toolkit upgrade --prune-legacy` 或 `toolkit task init` 会把**项目层 / 本地层**配置文件里的旧段名重写为新段名（原子写入，不再生成同级 `.bak`），全局层用 `toolkit upgrade --layers global`。新旧段并存且内容不同、或段写错层时，先按 `toolkit upgrade --check` 的提示确认，再加 `--prune-legacy` 删除已失效的旧段 / 误放段。
+
+旧 `activation` 段空名单时由 `toolkit upgrade` 直接删除；含名单、标记或存在 `skillDelivery.rules` 时只列人工项——两者优先级高于 `policies`，自动迁移会改变行为。2.1.0 移除兼容。
+
+写入入口统一为 `toolkit config set`（`list` 查看可写键，`get --explain` 展示来源层与覆盖链）；可写范围仅简单叶子键，字符串数组键如 `docs.nav.helpChildren`、`docs.nav.pageSizeExclude` 可用逗号分隔写入，`redact.rules`、`changelog.languages` 等对象 / 嵌套字段仍手改文件。
 
 段名清单（`CONFIG_KNOWN_SECTIONS`）与本段总览由单测锁定一致；`config status` 遇到未知段时会附带列出可用段名。
 

@@ -4,8 +4,7 @@ title: 工作区（workspace）
 
 # 工作区（workspace）
 
-> 按会话单位查看项目清单、项目根与项目上下文（任务区、规范载体入口、规则文件、项目面技能）。
-> 默认只读；`init` 是唯一写入口，用于生成/刷新根路由壳。
+> 按会话单位查看项目清单、项目根与项目上下文（任务区、规范载体入口、规则文件、项目面技能）。默认只读；`init` 是唯一写入口，用于生成/刷新根路由壳。
 
 ## 用途与场景
 
@@ -98,32 +97,24 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 
 ## JSON 契约
 
-顶层为统一信封（字段定义见[输出约定](../cli#输出约定)），`data` 字段：
+顶层为统一信封（字段定义见 [输出约定](../cli#输出约定)），`data` 字段：
 
 | 字段 | 内容 |
 | --- | --- |
 | `root` / `source` | 会话起点解析出的项目根与来源 |
-| `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `conventions{dir,index,exists}` / `rules[]` / `skillDirs[]` |
+| `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `conventions` / `rules[]` / `skillDirs[]` |
 
-`workspace init` 的 `data` 另含：`agent` / `detectedBy` / `schemaVersion` / `projects[]`（`name` / `entry`）/
-`files[]`（`path` / `action`）/ `written` / `skipped[]`（不可读目录的 `dir` / `code`）；
-`--dry-run` 时附 `agentsContent` / `pointerContent`。
-`--check` 的 `data` 含 `state`（`up-to-date` / `drift` / `missing` / `not-applicable`）与
-`issues[]`（`code` / `level` / `message`）。
-`--adopt` 的 `data` 含 `adopt` / `root` / `marker` / `projects[]` / `written`。
-`workspace context`、`--check` 与 `--adopt` 同含 `skipped[]`（不可读目录的 `dir` / `code`，无则空数组）。
+`workspace init` 的 `data` 另含：`agent` / `detectedBy` / `schemaVersion` / `projects[]`（`name` / `entry`）/ `files[]`（`path` / `action`）/ `written` / `skipped[]`（不可读目录的 `dir` / `code`）；`--dry-run` 时附 `agentsContent` / `pointerContent`。
+
+`--check` 的 `data` 含 `state`（`up-to-date` / `drift` / `missing` / `not-applicable`）与 `issues[]`（`code` / `level` / `message`）。`--adopt` 的 `data` 含 `adopt` / `root` / `marker` / `projects[]` / `written`。`workspace context`、`--check` 与 `--adopt` 同含 `skipped[]`（不可读目录的 `dir` / `code`，无则空数组）。
 
 ⚠️ 文本模式把 home 前缀折叠为 `~/…`；`--format json` 保留绝对路径供脚本定位。
 
 ## 边界
 
-⚠️ 隔离单位是**会话根**，不是目录：根目录本身是项目时按该项目生效；容器会话按只读汇总使用
-（写命令仍会按唯一信号自动选仓，显式 `--project` 更稳）。
-`workspace open` 只打印项目根与指引，不改变当前会话；要让规范真正生效，须以该项目根重新打开会话。
+⚠️ 隔离单位是**会话根**，不是目录：根目录本身是项目时按该项目生效；容器会话按只读汇总使用 （写命令仍会按唯一信号自动选仓，显式 `--project` 更稳）。`workspace open` 只打印项目根与指引，不改变当前会话；要让规范真正生效，须以该项目根重新打开会话。
 
-⚠️ `workspace` 默认只读，`init` 是唯一写入口；它只写根 `AGENTS.md` 区块、当前 agent 薄指针与容器标记，不落任务 / 配置产物。
-根级 `AGENTS.md` 只放路由与纪律，不放任何项目的条文；项目规范只住项目内。
-`workspace context` 只列规范入口与文件清单，不把任何项目的正文带进容器上下文。
+⚠️ `workspace` 默认只读，`init` 是唯一写入口；它只写根 `AGENTS.md` 区块、当前 agent 薄指针与容器标记，不落任务 / 配置产物。根级 `AGENTS.md` 只放路由与纪律，不放任何项目的条文；项目规范只住项目内。`workspace context` 只列规范入口与文件清单，不把任何项目的正文带进容器上下文。
 
 ## 相关页面
 

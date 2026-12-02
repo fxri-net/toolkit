@@ -18,16 +18,10 @@ title: Git 纳管范围
 | `.archive.lock` | ❌ 忽略 | 运行时排他锁，无共享价值 |
 | 导出产物（`tasks.csv` 等） | 按需 | 一般为临时分析产物，默认忽略 |
 
-`toolkit task init` 会生成 `.tasks/` 骨架、项目级技能入口壳与 `.gitignore` 片段；
-项目本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子
-（`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。
-忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
+`toolkit task init` 会生成 `.tasks/` 骨架、项目级技能入口壳与 `.gitignore` 片段；项目本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子 （`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
 
-⚠️ 发布型包注意：技能产物（`.agents/skills/`、各候选目录薄壳、`.toolkit/state.json`）与内置任务区都不在 `.gitignore` 忽略列表，
-`npm` 无 `.npmignore` 时可能被打进包——请加入 `files` 白名单或 `.npmignore`（`init` 会提示、不代改）。
+⚠️ 发布型包注意：技能产物（`.agents/skills/`、各候选目录薄壳、`.toolkit/state.json`）与内置任务区都不在 `.gitignore` 忽略列表，`npm` 无 `.npmignore` 时可能被打进包——请加入 `files` 白名单或 `.npmignore`（`init` 会提示、不代改）。
 
 ⚠️ 活跃任务不提交是常见反模式：换机器 / 工作区被清理后任务记录即丢失，且 `check` / 归档依赖的上下文无从恢复。
 
-**任务区放项目外**：可配置 `"task": { "dir": "../my-tasks-repo" }` 指向独立文档仓库，
-`.toolkitrc.json` 仍在项目内提交并声明外置路径；个人可在本地层覆盖 `task.dir`（相对路径基准为项目根）。
-多个项目共用一个任务根时，各项目指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个 `active/archive/conventions` 目录。
+**任务区放项目外**：可配置 `"task": { "dir": "../my-tasks-repo" }` 指向独立文档仓库，`.toolkitrc.json` 仍在项目内提交并声明外置路径；个人可在本地层覆盖 `task.dir`（相对路径基准为项目根）。多个项目共用一个任务根时，各项目指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个 `active/archive/conventions` 目录。

@@ -80,6 +80,35 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("载体已同步")
   })
 
+  it("变更集写在「- 变更集：」但未登记到文件时拒绝提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    mkdirSync(join(dir, ".changeset"), { recursive: true })
+    writeFileSync(join(dir, ".changeset", "demo.md"), "---\n\"@fxri/toolkit\": patch\n---\n\n- 优化：示例\n")
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n- 变更集：.changeset/demo.md\n`, "utf8")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("未登记到「- 文件：」")
+  })
+
+  it("变更集登记到文件后放行，非路径写法不阻断", () => {
+    const { dir, tasksDir } = makeRepo()
+    mkdirSync(join(dir, ".changeset"), { recursive: true })
+    writeFileSync(join(dir, ".changeset", "demo.md"), "---\n\"@fxri/toolkit\": patch\n---\n\n- 优化：示例\n")
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt", ".changeset/demo.md"])
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(
+      file,
+      `${readFileSync(file, "utf8")}\n- 变更集：\`.changeset/demo.md\`（patch）\n- 变更集：不建（用户不可感知）\n`,
+      "utf8",
+    )
+    stamp(dir, tasksDir, "任务甲", ["a.txt", ".changeset/demo.md"])
+    const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.paths).toContain(".changeset/demo.md")
+  })
+
   it("业务面提交缺归档变更时拒绝，含归档后放行", () => {
     const { dir, tasksDir } = makeRepo()
     mkdirSync(join(dir, "src"), { recursive: true })

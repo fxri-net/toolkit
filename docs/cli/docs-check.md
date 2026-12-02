@@ -21,8 +21,7 @@ toolkit docs titles check             # 校验页面 title/H1、目录表文案�
 toolkit docs titles check --dir <path> # 指定文档目录（缺省 docs）
 ```
 
-裸 `toolkit docs` / `toolkit docs check` 执行主题 + 导航 + 产物 + 标题与索引全量校验。
-裸 `toolkit docs nav` / `toolkit docs titles` 打印各自子命令帮助（列出 `check`）。
+裸 `toolkit docs` / `toolkit docs check` 执行主题 + 导航 + 产物 + 标题与索引全量校验。裸 `toolkit docs nav` / `toolkit docs titles` 打印各自子命令帮助（列出 `check`）。
 
 ## 数据单一真源
 
@@ -36,22 +35,17 @@ export default defineConfig({
 })
 ```
 
-结构定义随包分发（`schemas/site-nav.schema.json`），编辑器可据此补全；`docs nav check` 先按同一份 schema 校验结构，
-字段拼错（如把 `link` 写成 `linkk`）或类型不符会直接报出字段路径，再进入导航规则。
+结构定义随包分发（`schemas/site-nav.schema.json`），编辑器可据此补全；`docs nav check` 先按同一份 schema 校验结构，字段拼错（如把 `link` 写成 `linkk`）或类型不符会直接报出字段路径，再进入导航规则。
 
-结构定义已覆盖 VitePress 官方 `NavItem` / `SidebarItem` 的常用字段：`activeMatch`、`rel`、`target`、`noIcon`、`base`、`docFooterText`。
-用到清单外字段时须先扩充 schema；检查器遇到未支持的关键字会直接报错，不会静默放过。
+结构定义已覆盖 VitePress 官方 `NavItem` / `SidebarItem` 的常用字段：`activeMatch`、`rel`、`target`、`noIcon`、`base`、`docFooterText`。用到清单外字段时须先扩充 schema；检查器遇到未支持的关键字会直接报错，不会静默放过。
 
 ⚠️ 文件缺失时命令报错并提示迁移，不会回退去解析 `config.mts`：源码解析对写法敏感，跨 VitePress 版本不稳定。
 
 ## 排版
 
-默认紧凑排版：叶子对象写一行（`{ "text": "快速开始", "link": "/getting-started" },`），含 `items` 的分组、数组与对象形态侧栏多行，2 空格缩进，文件末尾换行。
-`toolkit docs nav init` 直接输出该格式；已有文件用 `toolkit docs nav format` 规范化，已是目标格式时不重写。
+默认紧凑排版：叶子对象写一行（`{ "text": "快速开始", "link": "/getting-started" },`），含 `items` 的分组、数组与对象形态侧栏多行，2 空格缩进，文件末尾换行。`toolkit docs nav init` 直接输出该格式；已有文件用 `toolkit docs nav format` 规范化，已是目标格式时不重写。
 
-项目自有格式化配置优先：`.toolkitrc` 的 `docs.nav.itemFormat` 可设 `compact`（强制紧凑）或 `project`（跟随项目风格）。
-未显式配置时，从运行目录向上探测 Prettier 配置（`.prettierrc*`、`prettier.config.*`、`package.json` 的 `prettier` 字段）；
-命中即按 `project` 处理，排版规则与 `nav format` 都跳过。
+项目自有格式化配置优先：`.toolkitrc` 的 `docs.nav.itemFormat` 可设 `compact`（强制紧凑）或 `project`（跟随项目风格）。未显式配置时，从运行目录向上探测 Prettier 配置（`.prettierrc*`、`prettier.config.*`、`package.json` 的 `prettier` 字段）；命中即按 `project` 处理，排版规则与 `nav format` 都跳过。
 
 ## 规则清单
 
@@ -97,7 +91,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 
 ## 配置
 
-默认值即规范口径；站点可在 `.toolkitrc.json` 的 `docs` 段显式偏离（三层合并规则见[配置参考](../config)）。
+默认值即规范口径；站点可在 `.toolkitrc.json` 的 `docs` 段显式偏离（三层合并规则见 [配置参考](../config)）。
 
 ```json
 {
@@ -138,8 +132,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 
 ⚠️ 类型非法或枚举取值不认识的键按未写处理并回落默认，不产出半截配置；存在规则覆盖时命令会打印覆盖清单。
 
-⚠️ `docs theme` 没有规则 id，不参与 `docs.rules` 覆盖；主题模板一致性由 `docs theme check` 判定，
-站点接线（表格插件与宽度脚本）缺失只给 `theme-wiring` 告警、不影响退出码。
+⚠️ `docs theme` 没有规则 id，不参与 `docs.rules` 覆盖；主题模板一致性由 `docs theme check` 判定，站点接线（表格插件与宽度脚本）缺失只给 `theme-wiring` 告警、不影响退出码。
 
 ## 数据结构
 
@@ -153,7 +146,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 - 未检测到 `docs/` 目录时，裸 `toolkit docs` 跳过并退出 0；`docs/` 存在但缺主题或 `site-nav.json` 时按校验结论退出 1。
 - 全量校验在产物目录缺失时跳过产物一项并退出 0，是否漏跑构建由调用方判断。
 - `docs titles check` 在文档目录缺失时跳过并退出 0；文档目录存在时按校验结论退出。
-- `--format json` 走统一信封（字段见[输出约定](../cli#输出约定)）。
+- `--format json` 走统一信封（字段见 [输出约定](../cli#输出约定)）。
 - `nav check` / `dist check` / `titles check` 的 `data` 含 `ruleVersion` / `problems`。
 - `dist check` 的 `data` 另含 `skipped`，`titles check` 另含 `pageCount` / `tableCount`。
 - 全量 `docs check` 的 `data` 按 `theme` / `nav` / `dist` / `titles` 分块。

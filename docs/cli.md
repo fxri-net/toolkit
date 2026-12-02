@@ -27,8 +27,7 @@
 | `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
 | `toolkit help` | 显示帮助 | — | — |
 
-命令清单顺序：顶层按固定域序（接入 → 任务 → 状态 → 工作区 → 能力 → 规则 → 作用域 → 技能 → 使用 → 载体 → 发版 → 升级 → 回收 → 概念 → 配置 → 隐私 → 文档），
-域内按名称升序；「常用子命令」列按使用频率排列，不参与排序。
+命令清单顺序：顶层按固定域序（接入 → 任务 → 状态 → 工作区 → 能力 → 规则 → 作用域 → 技能 → 使用 → 载体 → 发版 → 升级 → 回收 → 概念 → 配置 → 隐私 → 文档），域内按名称升序；「常用子命令」列按使用频率排列，不参与排序。
 
 ## 按场景找命令
 
@@ -59,26 +58,22 @@
 | `toolkit task` | 打印任务总览（默认视图） | 同左，退出 0 | 无 | `list` / `stats --format json`、`export` |
 | `toolkit workspace` | 项目清单与项目根 | 同左，退出 0 | 无 | `context --format json` |
 | `toolkit rule` | 打印本域帮助 | 同左，退出 0 | 无 | `list` / `compose --format json` |
-| `toolkit scope` | 状态优先向导 | 输出状态摘要与子命令提示，退出 0 | `--interactive`（无终端时按无交互退出码结束，见[退出码](./cli/exit-codes)） | `status --format json` |
+| `toolkit scope` | 状态优先向导 | 输出状态摘要与子命令提示，退出 0 | `--interactive`（无终端时按无交互退出码结束，见 [退出码](./cli/exit-codes)） | `status --format json` |
 | `toolkit skill` | 打印本域帮助 | 同左，退出 0 | `skill mount` 需交互（非 TTY 退 2） | 多数子命令 `--format json`（`mount` 等除外） |
-| `toolkit usage` | 交互菜单 | 输出 `show` 摘要与子命令提示，退出 0 | `usage setup --interactive`（无终端时按无交互退出码结束，见[退出码](./cli/exit-codes)） | `show` / `show stats` / `data doctor` 等 `--format json` |
+| `toolkit usage` | 交互菜单 | 输出 `show` 摘要与子命令提示，退出 0 | `usage setup --interactive`（无终端时按无交互退出码结束，见 [退出码](./cli/exit-codes)） | `show` / `show stats` / `data doctor` 等 `--format json` |
 | `toolkit convention` | 打印本域帮助 | 同左，退出 0 | 无 | `status` / `format` / `upgrade --format json` |
 | `toolkit release` | 默认 `status` 只读概览 | 同左，退出 0 | 无 | `status` / `changeset list` 等 `--format json` |
 | `toolkit trash` | 列出回收站条目 | 同左，退出 0 | 无 | `list` / `restore` / `prune` / `stats --format json` |
-| `toolkit concept` | 列出概念目录 | 同左，退出 0 | 无 | `list` / `route <原话> --format json` / `show <名称\|id> --format json` |
+| `toolkit concept` | 列出概念目录 | 同左，退出 0 | 无 | `list` / `route <原话> --format json` / `show <名称|id> --format json` |
 | `toolkit config` | 打印本域帮助 | 同左，退出 0 | 无 | `list` / `get` / `status --format json` |
 | `toolkit privacy` | 打印本域帮助 | 同左，退出 0 | 无 | `scan --format json` |
 | `toolkit docs` | 默认全量校验（theme / nav / dist / titles） | 同左 | 无 | `--format json`（域级，如 `toolkit docs --format json nav`） |
 
-规则：查询型域给默认视图，配置 / 分发型域给帮助，交互型域给摘要与子命令提示；
-查询 / 分发型裸命令在非 TTY 退出 `0`；校验型裸命令（`toolkit docs`）按校验结论退出，存在 error 时为 `1`，
-未检测到 `docs/` 目录时跳过并退出 `0`；
-需要强制交互时用 `--interactive`（无终端时按无交互退出码结束）。
+规则：查询型域给默认视图，配置 / 分发型域给帮助，交互型域给摘要与子命令提示；查询 / 分发型裸命令在非 TTY 退出 `0`；校验型裸命令（`toolkit docs`）按校验结论退出，存在 error 时为 `1`，未检测到 `docs/` 目录时跳过并退出 `0`。需要强制交互时用 `--interactive`（无终端时按无交互退出码结束）。
 
 ## 术语表
 
-CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossary#cli-参数与机器键)；
-跨面术语（任务档、落档、触达面、质量门与门禁等）同在[术语表](./glossary)。
+CLI 参数与机器键的术语见 [术语表 · CLI 参数与机器键](./glossary#cli-参数与机器键)；跨面术语（任务档、落档、触达面、质量门与门禁等）同在 [术语表](./glossary)。
 
 
 ## 文案约定
@@ -88,7 +83,7 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 - 报告行写「对象 + 结论 + 依据 / 下一步」，不把裸问句或内部术语当标签。
 - 枚举默认只写中文；用户需要手写配置时才写「中文（原值）」。
 - 交互菜单标题写「选择…」，选项描述结果而不是实现；只有组件支持默认值时才标「（默认）」。
-- 交互列表的辅助说明（技能简介、禁用原因）单行、暗色，按终端列数与前后缀宽度截断；提交后的答案行只显示选项名，不夹带辅助说明，超过 6 项折叠为「前 5 个 等 N 项」。
+- 交互列表的辅助说明（技能简介、禁用原因）单行、暗色，按终端列数与前后缀宽度截断；提交后的答案行只显示选项名，不夹带辅助说明，超过 6 项折叠为「前 5 个等 N 项」。
 - 中文句子用全角标点，命令 / 键 / 路径用反引号，强调用「」；中英之间留一个空格。
 - 结果与机器可读内容走 stdout，提示、告警与进度走 stderr。
 - help 文案写「做什么 + 何时用」，取值列中文并在需要时括注原值，不写内部排序算法。
@@ -125,7 +120,7 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 
 开关为**双向三档**，优先级从高到低：CLI 参数 > 环境变量 > 配置文件 > 默认开启。
 
-对应环境变量：`FX_TOOLKIT_REDACT`、`FX_TOOLKIT_CHECK_WARN`（认 `0/1`、`true/false`、`on/off`、`yes/no`）；配置项见[配置参考](./config)。
+对应环境变量：`FX_TOOLKIT_REDACT`、`FX_TOOLKIT_CHECK_WARN`（认 `0/1`、`true/false`、`on/off`、`yes/no`）；配置项见 [配置参考](./config)。
 
 <!-- toolkit:env-vars:start -->
 本工具自身的环境变量只认 `FX_TOOLKIT_` 前缀，当前清单：
@@ -145,21 +140,17 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 
 另有独立环境变量 `FX_TOOLKIT_NO_UPDATE_CHECK`：设为真值时关闭升级检查提示。
 
-升级检查自 1.7.0 引入；变量名随前缀统一为 `FX_TOOLKIT_`，行为详见[配置参考 · 升级检查](./config)。
+升级检查自 1.7.0 引入；变量名随前缀统一为 `FX_TOOLKIT_`，行为详见 [配置参考 · 升级检查](./config)。
 
 **升级提示收口**：命令成功（退出码 0）时，按 `updateCheck.notify`（默认 `always`）在输出结尾给出一句话提示；TTY 下走 stderr，非 TTY 走 stdout。
 
-已尝试修复（执行过 `skill install`）的同一版本不再重复提示。哪些子命令不输出、版本比较口径、关闭方式见[配置参考 · 升级检查](./config/update)。
+已尝试修复（执行过 `skill install`）的同一版本不再重复提示。哪些子命令不输出、版本比较口径、关闭方式见 [配置参考 · 升级检查](./config/update)。
 
 ## 输出约定
 
-颜色**仅在交互终端启用**：输出被重定向到文件或管道、`TERM=dumb`、
-旧版 Windows 控制台（无 Windows Terminal / VS Code 终端标记）时自动关闭。
-`NO_COLOR` 非空或 `--no-color` 可关闭，`FORCE_COLOR` 非 `0` 可强制开启。
+颜色**仅在交互终端启用**：输出被重定向到文件或管道、`TERM=dumb`、旧版 Windows 控制台（无 Windows Terminal / VS Code 终端标记）时自动关闭。`NO_COLOR` 非空或 `--no-color` 可关闭，`FORCE_COLOR` 非 `0` 可强制开启。
 
-成功结论（`✔`）绿色、告警（`⚠️`）黄色、失败（`✖`）红色、次要说明与操作指引（`·`）暗色，
-`[预演]` 标记青色，路径与命令名等强调文本青色。关闭颜色时符号保留、文案不变。
-符号集固定为这四种，不再使用 `✓` / `ℹ️` 等同义符号。
+成功结论（`✔`）绿色、告警（`⚠️`）黄色、失败（`✖`）红色、次要说明与操作指引（`·`）暗色，`[预演]` 标记青色，路径与命令名等强调文本青色。关闭颜色时符号保留、文案不变。符号集固定为这四种，不再使用 `✓` / `ℹ️` 等同义符号。
 
 机器可读输出不着色：`--format json`、`--out` 写入文件、`scope guard` 技能正文等数据通道恒为纯文本。
 
@@ -176,11 +167,9 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 | `debug` | object | 调试信息，缺省 `{}` |
 | `issues` | array | 聚合问题（`level` / `scope` / `message`），缺省 `[]` |
 
-`code` 与 `extend.exitCode` 分离：`code` 只表达报告结论，`extend.exitCode` 才是进程退出码。
-例如 `status` 不带 `--check` 时报告含 error，仍为 `code=422`、`extend.exitCode=0`。
+`code` 与 `extend.exitCode` 分离：`code` 只表达报告结论，`extend.exitCode` 才是进程退出码。例如 `status` 不带 `--check` 时报告含 error，仍为 `code=422`、`extend.exitCode=0`。
 
-数据流输出不套信封：`usage data export`、`task export`（写文件或标准输出）与 `release changeset` 透传保持原格式；
-业务错误仍写 stderr 并保留原退出码，不在 stdout 输出半截 JSON。
+数据流输出不套信封：`usage data export`、`task export`（写文件或标准输出）与 `release changeset` 透传保持原格式；业务错误仍写 stderr 并保留原退出码，不在 stdout 输出半截 JSON。
 
 文本表格、报告数据行与规则正文同样不着色，便于复制与日志比对；交互菜单由组件库自行渲染，不在本约定内。
 
@@ -188,7 +177,7 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 
 交互提示统一走同一套基座（`rule` / `scope` / `usage` / `skill` 已接入，其余域按同一口径演进）：
 
-- 有上级步骤时按 ESC 返回上一级；首步或顶层按 ESC、选中末位「退出」都属正常取消，按 `0` 结束；强行中断用 Ctrl+C（取消退出码见[退出码](./cli/exit-codes)）。
+- 有上级步骤时按 ESC 返回上一级；首步或顶层按 ESC、选中末位「退出」都属正常取消，按 `0` 结束；强行中断用 Ctrl+C（取消退出码见 [退出码](./cli/exit-codes)）。
 - 出口位置固定：单选在首步 / 顶层菜单末位放「退出」，子流程步骤末位放「← 返回」。
 - 多选不设出口项——`a` 全选会把出口一并勾上——改为在提示文案里标注「ESC 取消」或「ESC 返回上一步」；输入与确认同样用文案标注。
 - 子流程结束行为：菜单驱动的命令（`scope`、`usage setup`）回到主菜单；单用途命令（`skill install`、`upgrade`、`usage config upload setup`）完成后直接结束。
@@ -197,9 +186,9 @@ CLI 参数与机器键的术语见[术语表 · CLI 参数与机器键](./glossa
 
 ## 退出码
 
-退出码的数值、含义与场景以[退出码与解析错误](./cli/exit-codes)为单一真源，本页不再重复。
+退出码的数值、含义与场景以 [退出码与解析错误](./cli/exit-codes) 为单一真源，本页不再重复。
 
-软告警（warn 级）不影响退出码。解析错误的提示格式与 `release` 透传差异见[退出码与解析错误](./cli/exit-codes)。
+软告警（warn 级）不影响退出码。解析错误的提示格式与 `release` 透传差异见 [退出码与解析错误](./cli/exit-codes)。
 
 **诊断类命令语义**：
 

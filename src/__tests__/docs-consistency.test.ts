@@ -126,6 +126,16 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 收尾顺序缺沉淀").toContain("验收 → 归档 → 沉淀 → 提交")
   })
 
+  // 出表是用户可见动作：工具输出不等于回复正文，规则文本须写死两步硬停与固定自检句
+  it("计划表两步硬停：贴回正文前不得建档", () => {
+    for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/plan-table.md"]) {
+      const text = readDoc(file)
+      expect(text, `${file} 未写回复正文`).toContain("回复正文")
+      expect(text, `${file} 未写未贴表不得建档`).toContain("未贴表不得建档")
+      expect(text, `${file} 未写固定自检句`).toContain("用户能看到表吗")
+    }
+  })
+
   it("概念包含归档感知重写能力", () => {
     const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
     expect(reference, "参考缺少归档感知重写").toContain("归档感知重写")
@@ -637,14 +647,32 @@ describe("文档一致性：规则层更新锚点", () => {
     expect(rule.split("\n")[0]).toMatch(/^> 规则更新时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
     expect(rule).not.toContain("重新复制本规则即可")
   })
+})
 
-  it("SPEC.md 正文首行为合法规范更新时间锚点", () => {
-    // 无围栏包裹，整篇即快照：标题行之后的首个非空行即锚点
-    const body = readDoc("SPEC.md")
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l !== "" && !l.startsWith("#"))
-    expect(body[0], "SPEC.md 正文首行不是合法规范更新时间锚点").toMatch(/^> 规范更新时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}。/)
+// 发布规范随包分发，不承载本仓维护流程：维护时间戳与「快照对照」说明只属于用户可复制的规则块
+describe("文档一致性：发布规范不写维护流程语", () => {
+  const FORBIDDEN = ["实现方与规范快照", "据此对照是否失同步", "本规范内容变更时以变更时刻更新此值"]
+
+  // 递归列出发布目录下的 Markdown
+  function listMarkdown(dir: string): string[] {
+    const abs = join(process.cwd(), dir)
+    if (!existsSync(abs)) return []
+    return readdirSync(abs, { withFileTypes: true }).flatMap((entry) => {
+      const rel = `${dir}/${entry.name}`
+      return entry.isDirectory() ? listMarkdown(rel) : entry.name.endsWith(".md") ? [rel] : []
+    })
+  }
+
+  it("package.json files 内的规范与技能正文不含维护流程语", () => {
+    const pkg = JSON.parse(readDoc("package.json")) as { files?: string[] }
+    const rootFiles = (pkg.files ?? []).filter((item) => item.endsWith(".md") && item !== "CHANGELOG.md")
+    const files = [...rootFiles, ...["skills", "templates", "concepts"].flatMap(listMarkdown)]
+    for (const file of new Set(files)) {
+      const text = readDoc(file)
+      for (const phrase of FORBIDDEN) {
+        expect(text, `${file} 不应出现维护流程语「${phrase}」`).not.toContain(phrase)
+      }
+    }
   })
 })
 

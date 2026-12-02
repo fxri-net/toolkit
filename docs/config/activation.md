@@ -6,8 +6,7 @@ title: 作用域配置（activation / policies）
 
 # 作用域配置（activation / policies）
 
-> 控制技能在哪些项目 / 目录生效。现行配置以 `policies`（策略规则）与 `skillProfiles`（技能档案）为主，
-> 旧 `activation` 字段仍兼容读取，加载时编译为同层策略；**不配置时全域生效**。
+> 控制技能在哪些项目 / 目录生效。现行配置以 `policies`（策略规则）与 `skillProfiles`（技能档案）为主，旧 `activation` 字段仍兼容读取，加载时编译为同层策略；**不配置时全域生效**。
 
 ## 字段
 
@@ -37,8 +36,7 @@ title: 作用域配置（activation / policies）
 }
 ```
 
-放在 `~/.toolkitrc.json`（全局层）即对整个目录树生效；团队或个人也可在项目里自建 `.toolkitrc.json` / `.toolkitrc.local.json`，
-按就近覆盖参与判定。工具只在 `toolkit scope` 的写入命令（`add` / `remove` / 交互向导）中改动这些文件，其他场景不主动创建或修改。
+放在 `~/.toolkitrc.json`（全局层）即对整个目录树生效；团队或个人也可在项目里自建 `.toolkitrc.json` / `.toolkitrc.local.json`，按就近覆盖参与判定。工具只在 `toolkit scope` 的写入命令（`add` / `remove` / 交互向导）中改动这些文件，其他场景不主动创建或修改。
 
 ## 路径写法
 
@@ -54,17 +52,11 @@ title: 作用域配置（activation / policies）
 
 ## 判定目录
 
-判定按**项目根**而非当前目录进行：优先 git 根，其次向上最近的项目标志目录
-（`.toolkitrc.json`、`.toolkitrc.local.json`、`.toolkit/state.json`、项目技能目录），都没有则回落当前目录。
-`.tasks` 是任务区路径、可配置到项目外，不参与项目根判定。
-因此在仓库子目录里执行时，规则只要命中该项目的根即可覆盖整个项目，无需为每个子目录重复写；但父目录的裸路径不会覆盖其下各个独立项目，需要写 `<目录>/**`。
-基准从 cwd 变为项目根后，若同一目录的新旧结论不同，`scope status` 会给出提示。
+判定按**项目根**而非当前目录进行：优先 git 根，其次向上最近的项目标志目录 （`.toolkitrc.json`、`.toolkitrc.local.json`、`.toolkit/state.json`、项目技能目录），都没有则回落当前目录。`.tasks` 是任务区路径、可配置到项目外，不参与项目根判定。因此在仓库子目录里执行时，规则只要命中该项目的根即可覆盖整个项目，无需为每个子目录重复写；但父目录的裸路径不会覆盖其下各个独立项目，需要写 `<目录>/**`。基准从 cwd 变为项目根后，若同一目录的新旧结论不同，`scope status` 会给出提示。
 
 ## 技能级规则（旧字段）
 
-`activation.skills` 保留兼容：加载时编译为同层技能策略，优先级高于同层目录规则；未命中时回落目录级。
-新配置建议直接用 `policies` + `skillProfiles`。由 `activation` 编译的名单规则在 `scope status --policies` 中标注「由名单配置生成，只读」，
-`scope reset --what policies` 不会清除它，需用 `scope reset --what lists`。
+`activation.skills` 保留兼容：加载时编译为同层技能策略，优先级高于同层目录规则；未命中时回落目录级。新配置建议直接用 `policies` + `skillProfiles`。由 `activation` 编译的名单规则在 `scope status --policies` 中标注「由名单配置生成，只读」，`scope reset --what policies` 不会清除它，需用 `scope reset --what lists`。
 
 ## 策略规则
 
@@ -80,12 +72,10 @@ title: 作用域配置（activation / policies）
 | `delivery` | 该范围的内容形态：`full` 全文安装 / `gated` 入口壳 / `off` 不安装；不写则按命中结论推导 |
 
 - `effect: allow` 时按 `skills.mode`：`allowlist` 需命中 `profiles` / `allow` 且不在 `deny`；`denylist` 与 `all` 仅 `deny` 排除
-- `effect: deny` 不读取技能名单，写入带名单且无 `skills.match` 的 deny 规则会被拒绝；
-  只拒绝某个技能时用 `scope deny --skill` 生成带 `skills.match` 的规则
+- `effect: deny` 不读取技能名单，写入带名单且无 `skills.match` 的 deny 规则会被拒绝；只拒绝某个技能时用 `scope deny --skill` 生成带 `skills.match` 的规则
 - `when` 为空或全空数组即兜底规则，加载时会告警
-- `delivery` 让「技能 × 目录」矩阵写进策略本身：`allow` + `gated` 表示该目录可用但只安装入口壳，
-  `allow` + `off` 表示可用但不产出安装产物；`deny` + `full` 互斥（拒绝的规则不能声明全文），加载时告警并丢弃 `delivery`
-- 不写 `delivery` 时按命中结论推导：允许 → 全文；拒绝 / 不在允许名单 → 该目录不提供正文（产物侧见 [skillDelivery](../config/skill#skilldelivery-技能分发形态)）
+- `delivery` 让「技能 × 目录」矩阵写进策略本身：`allow` + `gated` 表示该目录可用但只安装入口壳，`allow` + `off` 表示可用但不产出安装产物；`deny` + `full` 互斥（拒绝的规则不能声明全文），加载时告警并丢弃 `delivery`
+- 不写 `delivery` 时按命中结论推导：允许 → 全文；拒绝 / 不在允许名单 → 该目录不提供正文（产物侧见 [skillDelivery](../config/skill#技能分发形态-skilldelivery)）
 
 ```json
 {
@@ -102,10 +92,8 @@ title: 作用域配置（activation / policies）
 
 ## 档案
 
-`skillProfiles` 与 `activation` 同级：键为档案名，值为 `{ allow?, deny? }` 技能名 / glob。
-策略通过 `skills.profiles` 引用档案；同名档案按最近层**整份覆盖**，不做名单合并。
-策略只能引用其所在层及更低层定义的档案（全局策略只能引用全局档案）；手写配置越层引用时加载告警但保留。
-档案 `allow` / `deny` 中的精确技能名按包内清单校验；只含 `deny` 的档案不能用于 allowlist 或 `scope deny --profile` 展开。
+`skillProfiles` 与 `activation` 同级：键为档案名，值为 `{ allow?, deny? }` 技能名 / glob。策略通过 `skills.profiles` 引用档案；同名档案按最近层**整份覆盖**，不做名单合并。策略只能引用其所在层及更低层定义的档案（全局策略只能引用全局档案）；手写配置越层引用时加载告警但保留。档案 `allow` / `deny` 中的精确技能名按包内清单校验；只含 `deny` 的档案不能用于 allowlist 或 `scope deny --profile` 展开。
+
 `scope profile` 可查看 / 写入 / 移除档案。
 
 ## 优先级与合并
@@ -116,18 +104,13 @@ title: 作用域配置（activation / policies）
 2. 同层具体度：带 `subpaths` > 带 `paths` > 无条件；技能精确名 > glob > 无技能约束；条件更多、路径更长者更具体
 3. 同具体度：`deny` > `allow`；仍相同则后写覆盖
 
-无规则命中时默认允许。规则是覆盖而非叠加：项目要追加技能时，引用同一档案并补一条更具体的增量规则。
-每条命中规则同时决定**是否生效**与**该目录的形态**：拒绝一律为不安装，允许取规则的 `delivery`，未写即全文。
-用 `scope allow` / `deny` / `remove` / `reset` / `profile` 写配置后会自动收敛技能产物（写前预览形态变更、写后逐技能报告），不需要再手动跑安装；
-手工改配置文件后可用 `toolkit skill reconcile` 对齐。
-旧 `activation` 编译为同层策略；最近一份 `activation` 仍整段覆盖更远层，是该模型唯一的例外。
-父目录 glob（如 `~/work/**`）自动覆盖其后新建的项目，无需逐项目配置。
+无规则命中时默认允许。规则是覆盖而非叠加：项目要追加技能时，引用同一档案并补一条更具体的增量规则。每条命中规则同时决定**是否生效**与**该目录的形态**：拒绝一律为不安装，允许取规则的 `delivery`，未写即全文。用 `scope allow` / `deny` / `remove` / `reset` / `profile` 写配置后会自动收敛技能产物（写前预览形态变更、写后逐技能报告），不需要再手动跑安装；手工改配置文件后可用 `toolkit skill reconcile` 对齐。
+
+旧 `activation` 编译为同层策略；最近一份 `activation` 仍整段覆盖更远层，是该模型唯一的例外。父目录 glob（如 `~/work/**`）自动覆盖其后新建的项目，无需逐项目配置。
 
 ## 子目录
 
-`subpaths` 按项目根相对当前 cwd 匹配，用于「同一项目只在某个子目录生效」。
-在项目根执行时，带 `subpaths` 的 allow 规则按**失败关闭**处理，deny 规则视为不适用。
-查看结论用 `toolkit scope status --skills --at <目录>`；`--at` 不改进程 cwd。
+`subpaths` 按项目根相对当前 cwd 匹配，用于「同一项目只在某个子目录生效」。在项目根执行时，带 `subpaths` 的 allow 规则按**失败关闭**处理，deny 规则视为不适用。查看结论用 `toolkit scope status --skills --at <目录>`；`--at` 不改进程 cwd。
 
 ## 软限制边界
 

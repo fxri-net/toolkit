@@ -17,18 +17,28 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 
 | 子命令 | 行为 |
 | --- | --- |
-| `check` | 校验主题与模板是否一致：模板目录下全部文件逐字一致，站点主题多出的文件按漂移报出；`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号），品牌段只允许 `:root` / `.dark` 的令牌声明，出现选择器或普通属性即报错；仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1。另检查站点配置接线：`markdown.config` 未注册 `fxriMarkdownTables`、`head` 未接入 `widthInitHeadEntry` / `widthInitScript` 或 `themeConfig.fxri.defaultWidth` 未引用 `DEFAULT_WIDTH` 时只告警并给可复制片段，不改退出码 |
-| `write` | 写入或刷新模板：把模板目录下全部文件写入站点；保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，其余模板文件按原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，站点配置缺注册项时直接给出片段 |
+| `check` | 校验主题与模板是否一致、版本标记与品牌段是否合规，并检查站点配置接线；不一致退出 1，接线缺失只告警 |
+| `write` | 写入或刷新模板：迁移品牌令牌、冲突文件先备份再覆盖；缺标记行需 `--force`；结束打印接线提醒 |
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.7 */` 标记版本
-（视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
-`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
+`check` 的检查项：
 
-模板源码只导入 `vitepress` 与相对模块，不直接导入 `vue`；下游不需要额外安装 `vue` 或 `vue-tsc`
-即可在 IDE 中解析组件依赖，VitePress 构建期会处理 Vue 运行时。
+- 模板目录下全部文件逐字一致，站点主题多出的文件按漂移报出。
+- `custom.css` 首行版本标记一致、公共段逐字一致（报首个差异行号）。
+- 品牌段只允许 `:root` / `.dark` 的令牌声明，出现选择器或普通属性即报错；仍用 1.x 的 `--site-*` 令牌时报废弃提示。
+- 站点配置接线缺失时只告警并给可复制片段，不改退出码：`markdown.config` 未注册 `fxriMarkdownTables`、`head` 未接入 `widthInitHeadEntry` / `widthInitScript`、`themeConfig.fxri.defaultWidth` 未引用 `DEFAULT_WIDTH`。
 
-模板版本是否已对外发布，以发布标签上的模板首行为准：`git show v<版本>:templates/docs-theme/custom.css`。
-未随任何版本发布的批次内不重复升版，本仓的提交次数不构成升版理由。
+`write` 的行为：
+
+- 把模板目录下全部文件写入站点，保留既有品牌段。
+- 把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-*` 同名令牌。
+- `index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，其余模板文件原样覆盖。
+- 既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，配置缺注册项时直接给出片段。
+
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.7 */` 标记版本 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
+
+模板源码只导入 `vitepress` 与相对模块，不直接导入 `vue`；下游不需要额外安装 `vue` 或 `vue-tsc` 即可在 IDE 中解析组件依赖，VitePress 构建期会处理 Vue 运行时。
+
+模板版本是否已对外发布，以发布标签上的模板首行为准：`git show v<版本>:templates/docs-theme/custom.css`。未随任何版本发布的批次内不重复升版，本仓的提交次数不构成升版理由。
 
 ### 站点骨架
 
@@ -42,10 +52,7 @@ cp templates/docs-site/404.example.md docs/404.md
 cp templates/docs-site/tsconfig.example.json docs/tsconfig.json
 ```
 
-通用接线保持模板内容（表格插件、宽度首帧脚本、`themeConfig.fxri.defaultWidth`、sitemap 404 排除、中文界面文案）；
-站点名、简介、仓库地址、部署子路径、页脚、logo / og 图、hero / features 与 `site-nav.json` 按站点替换。
-骨架只含结构与占位符，角色、步骤、能力与链接都由使用方替换，不预设业务；`heroAside` 是可选通用侧栏卡片。
-`docs theme check` 会核对 `themeConfig.fxri.defaultWidth` 是否引用 `DEFAULT_WIDTH`，缺失只告警。
+通用接线保持模板内容（表格插件、宽度首帧脚本、`themeConfig.fxri.defaultWidth`、sitemap 404 排除、中文界面文案）；站点名、简介、仓库地址、部署子路径、页脚、logo / og 图、hero / features 与 `site-nav.json` 按站点替换。骨架只含结构与占位符，角色、步骤、能力与链接都由使用方替换，不预设业务；`heroAside` 是可选通用侧栏卡片。`docs theme check` 会核对 `themeConfig.fxri.defaultWidth` 是否引用 `DEFAULT_WIDTH`，缺失只告警。
 
 ### 整站宽窄切换
 
@@ -57,17 +64,11 @@ cp templates/docs-site/tsconfig.example.json docs/tsconfig.json
 | ≥ 1600 | 1600 | 1536 | 1216 |
 | ≥ 1920 | 1728 | 1664 | 1216 |
 
-宽屏是默认模式；窄屏模式把 `--fxri-shell` 固定为 1280（框架 1216），顶栏、首页、文档页整体一起收窄。
-首页 hero、卡片、首页正文与文档页整体始终取页面框架宽度，与顶栏内容区对齐，两种模式只差框架宽度。
-顶栏开关是文字内置的滑杆开关：滑杆位置与底色表示状态，宽屏用浅品牌底、窄屏用中性底，左侧另有竖线隔离；
-偏好写入 `localStorage` 的 `fxri-site-width`，本地选择优先于站点默认；< 1024px 视口隐藏。
-开关的两个状态各有一个静态按钮，由 `html.fx-narrow` 与 CSS 决定显示；点击只切换根类与本地偏好，
-首帧由 head 脚本在绘制前应用。
+宽屏是默认模式；窄屏模式把 `--fxri-shell` 固定为 1280（框架 1216），顶栏、首页、文档页整体一起收窄。首页 hero、卡片、首页正文与文档页整体始终取页面框架宽度，与顶栏内容区对齐，两种模式只差框架宽度。顶栏开关是文字内置的滑杆开关：滑杆位置与底色表示状态，宽屏用浅品牌底、窄屏用中性底，左侧另有竖线隔离；偏好写入 `localStorage` 的 `fxri-site-width`，本地选择优先于站点默认；< 1024px 视口隐藏。
 
-默认宽度只由 `theme/width-init.ts` 的 `DEFAULT_WIDTH` 决定（缺省 `wide`，可改 `narrow`），
-`themeConfig.fxri.defaultWidth` 与 head 脚本都引用它，不在站点配置里另写一份字面量。
-`html` 类若只在客户端挂载后添加，默认窄屏或本地选了窄屏的访客会看到一次「先宽后窄」的首屏切换；
-用 `widthInitHeadEntry()` 生成 head 条目即可在首次绘制前应用，需要自组装标签时改用 `widthInitScript()`：
+开关的两个状态各有一个静态按钮，由 `html.fx-narrow` 与 CSS 决定显示；点击只切换根类与本地偏好，首帧由 head 脚本在绘制前应用。
+
+默认宽度只由 `theme/width-init.ts` 的 `DEFAULT_WIDTH` 决定（缺省 `wide`，可改 `narrow`），`themeConfig.fxri.defaultWidth` 与 head 脚本都引用它，不在站点配置里另写一份字面量。`html` 类若只在客户端挂载后添加，默认窄屏或本地选了窄屏的访客会看到一次「先宽后窄」的首屏切换；用 `widthInitHeadEntry()` 生成 head 条目即可在首次绘制前应用，需要自组装标签时改用 `widthInitScript()`：
 
 ```ts
 import { DEFAULT_WIDTH, widthInitHeadEntry } from "./theme/width-init"
@@ -78,26 +79,21 @@ export default defineConfig({
 })
 ```
 
-脚本读取 `localStorage` 的 `fxri-site-width`，无本地选择时回落到 `DEFAULT_WIDTH`；`WidthToggle.vue` 与它共用同一存储键。
-`docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables`、是否接入宽度脚本，缺失只告警；`docs theme write` 结束时也会打印接线提醒。
-写入时同步确保站点运行态（`.vitepress/cache`、`dist`、`.temp`）在项目 `.gitignore` 中被忽略；文档目录不在项目根内时跳过并提示。
+脚本读取 `localStorage` 的 `fxri-site-width`，无本地选择时回落到 `DEFAULT_WIDTH`；`WidthToggle.vue` 与它共用同一存储键。`docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables`、是否接入宽度脚本，缺失只告警；`docs theme write` 结束时也会打印接线提醒。写入时同步确保站点运行态（`.vitepress/cache`、`dist`、`.temp`）在项目 `.gitignore` 中被忽略；文档目录不在项目根内时跳过并提示。
 
-### 首页右侧展示（可选）
+### 可选：首页右侧展示
 
-首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏。
-双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48。
-左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。
-< 960px 改单列，流程卡铺满显示在按钮下方；< 480px 步骤行改为「序号 + 正文」两行，角色标签另起一行，避免挤压正文。自定义展示下隐藏默认图片的装饰底（`image-bg`）。
+首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏。双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48。左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。 < 960px 改单列，流程卡铺满显示在按钮下方；< 480px 步骤行改为「序号 + 正文」两行，角色标签另起一行，避免挤压正文。自定义展示下隐藏默认图片的装饰底（`image-bg`）。
 
 ```yaml
 heroAside:
-  title: 一条任务的一生
+  title: <卡片标题>
   steps:
-    - role: 你
-      text: 说出需求
-    - role: AI
-      text: 出方案并落成任务档
-  note: 方案 → 任务档 → 归档
+    - role: <角色>
+      text: <步骤说明>
+    - role: <角色>
+      text: <步骤说明>
+  note: <摘要>
 ```
 
 步骤由各站自填，组件只负责编号、角色标签、连接线与末步强调；也可以继续用 `hero.image` 或自写组件替换。
@@ -106,14 +102,9 @@ heroAside:
 
 公共段按 390 / 480 / 640 / 768 / 960 / 1280 / 1600 断点适配：标题与代码块流体字号、卡片 1 / 2 / 4 列、代码块块内横滑、图示可横滑。
 
-表格在桌面渲染为带外框的数据表：表头 12px / 600、行分隔、整行悬浮、首列强调；窄内容区允许在壳内横滑。
-≤ 768px 改为记录列表：2 列为定义行（左标签右值），3–6 列为记录卡（首列标题，其余字段标签与值同行，768px 字段两列）；
-≤ 480px 记录卡字段改为上下排列，长标签不再与值争用同一行。超过 6 列才保留横滑兜底并显示顶部提示。5–6 列宽表在桌面壳内横滑（最小宽 760px），保持列宽可读，不固定首列；
-仅当桌面且实际溢出时外壳可聚焦，移动端记录卡与无溢出的宽屏不产生假焦点。
-无表头、嵌套表格不改写，记录卡通过 `role` 补回表格语义。
+表格在桌面渲染为带外框的数据表：表头 12px / 600、行分隔、整行悬浮、首列强调；窄内容区允许在壳内横滑。 ≤ 768px 改为记录列表：2 列为定义行（左标签右值），3–6 列为记录卡（首列标题，其余字段标签与值同行，768px 字段两列）； ≤ 480px 记录卡字段改为上下排列，长标签不再与值争用同一行。超过 6 列才保留横滑兜底并显示顶部提示。5–6 列宽表在桌面壳内横滑（最小宽 760px），保持列宽可读，不固定首列；仅当桌面且实际溢出时外壳可聚焦，移动端记录卡与无溢出的宽屏不产生假焦点。无表头、嵌套表格不改写，记录卡通过 `role` 补回表格语义。
 
-列数判定、外壳与字段标签由 `theme/markdown-tables.ts` 在构建期写入，首帧即为移动端最终形态；
-在站点配置注册插件后生效（`docs theme write` 只写主题文件，不改站点配置）：
+列数判定、外壳与字段标签由 `theme/markdown-tables.ts` 在构建期写入，首帧即为移动端最终形态；在站点配置注册插件后生效（`docs theme write` 只写主题文件，不改站点配置）：
 
 ```ts
 import { fxriMarkdownTables } from "./theme/markdown-tables"
@@ -123,15 +114,11 @@ export default defineConfig({
 })
 ```
 
-未注册时由 `ResponsiveTables.vue` 在客户端兜底改写，功能一致但会出现一次「桌面表格 → 移动端记录列表」的切换；
-运行期兜底仍保留，用于覆盖组件内动态渲染的表格。
+未注册时由 `ResponsiveTables.vue` 在客户端兜底改写，功能一致但会出现一次「桌面表格 → 移动端记录列表」的切换；运行期兜底仍保留，用于覆盖组件内动态渲染的表格。
 
 ### 间距与表面
 
-公共段提供 `--fx-space-1` 至 `--fx-space-7`（4 / 8 / 12 / 16 / 24 / 32 / 48），内外边距优先从刻度取值；图标、最小高与行高等结构性尺寸不在此限。
-标题、段落、列表、引用属文字流，只设块间外边距；代码块、表格、折叠块、提示块、卡片与图片属背景表面，
-统一外边距、内边距与圆角，内部首尾 margin 清零。移动端表面元素一律内缩、左右与正文对齐，折叠块 summary 最小高 44px。
-窄屏顶栏「更多」菜单去掉负外边距，768px 不再出现横向滚动。
+公共段提供 `--fx-space-1` 至 `--fx-space-7`（4 / 8 / 12 / 16 / 24 / 32 / 48），内外边距优先从刻度取值；图标、最小高与行高等结构性尺寸不在此限。标题、段落、列表、引用属文字流，只设块间外边距；代码块、表格、折叠块、提示块、卡片与图片属背景表面，统一外边距、内边距与圆角，内部首尾 margin 清零。移动端表面元素一律内缩、左右与正文对齐，折叠块 summary 最小高 44px。窄屏顶栏「更多」菜单去掉负外边距，768px 不再出现横向滚动。
 
 模板共十个文件（含图示基座），`check` 逐个校验、`write` 一并写入：
 
@@ -150,22 +137,15 @@ export default defineConfig({
 
 `ConceptMap` / `ModelMap` / `TaskJourney`、`RuleComposer` 等本站内容组件不在通用主题内，放在站点 `docs/components/` 下。
 
-⚠️ 定制边界：颜色与间距走品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；站点私有样式写独立 CSS 文件并在站点入口引入。宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，
-即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。
-模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
+⚠️ 定制边界：颜色与间距走品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；站点私有样式写独立 CSS 文件并在站点入口引入。宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
-⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。
-⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，
-下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。从 2.4 及更早版本升级还会补齐 2.5 新增的
-`Layout.vue`、`components/WidthToggle.vue`、`components/HeroAside.vue`、
-`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check`
-会报缺少文件。再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，否则首帧仍会
-切换一次；品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。
-下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
+⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。 ⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。
 
-⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 行宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；
-需要站点差异时只改品牌段里的 `--fx-accent` / `--fx-accent-strong` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，
-不要把站点样式写进公共段。自定义令牌统一用 `--fx-` 前缀，`--vp-` 保留为 VitePress 契约层，不在品牌段直接改写。
+从 2.4 及更早版本升级还会补齐 2.5 新增的 `Layout.vue`、`components/WidthToggle.vue`、`components/HeroAside.vue`、`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件。
+
+再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，否则首帧仍会切换一次；品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
+
+⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 行宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；需要站点差异时只改品牌段里的 `--fx-accent` / `--fx-accent-strong` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，不要把站点样式写进公共段。自定义令牌统一用 `--fx-` 前缀，`--vp-` 保留为 VitePress 契约层，不在品牌段直接改写。
 
 ⚠️ 主题文件是跨仓库复制分发，`docs theme check` 是唯一能发现漂移的入口；建议接入各仓库的聚合验收命令，未安装全局 toolkit 时自行跳过。
 
@@ -177,8 +157,7 @@ export default defineConfig({
 | --- | --- | --- |
 | GitHub Pages | https://fxri-net.github.io/toolkit/ | `deploy-docs.yml` workflow，push main 自动构建部署（默认 `/toolkit/`，可用 `VITEPRESS_BASE` 覆盖） |
 
-构建统一为 `pnpm docs:build`，站点根路径由 `VITEPRESS_BASE` 适配；
-默认「在 GitHub 上编辑此页」与 sitemap / og 回链 GitHub 主仓库，值经 `SITE_URL` / `REPO_URL` 环境变量注入，不写进仓库源码。
+构建统一为 `pnpm docs:build`，站点根路径由 `VITEPRESS_BASE` 适配；默认「在 GitHub 上编辑此页」与 sitemap / og 回链 GitHub 主仓库，值经 `SITE_URL` / `REPO_URL` 环境变量注入，不写进仓库源码。
 
 ## 相关页面
 

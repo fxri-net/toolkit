@@ -1,0 +1,5 @@
+{
+  "businessWords": ["AI", "任务", "归档", "技能", "规范载体", "概念", "工作流", "委托语"],
+  "genericSurfaces": ["templates/docs-site", "templates/docs-theme", "docs/cli/docs-theme.md", "docs/cli/docs-check.md"],
+  "allowedIdentifiers": ["toolkit", "fxri"]
+}

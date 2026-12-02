@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="./docs/public/logo.png" width="128" alt="方弦工具集">
-</p>
+<p align="center"> <img src="./docs/public/logo.png" width="128" alt="方弦工具集"> </p>
 
 # 方弦工具集
 
@@ -10,24 +8,16 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![文档站](https://img.shields.io/badge/docs-fxri--net.github.io%2Ftoolkit-blueviolet)](https://fxri-net.github.io/toolkit/)
 
-> 国内网络建议优先 [Gitee 镜像](https://gitee.com/fxri/toolkit)（与 GitHub 同源同步，仓库、issues 与 skills 可用；在线文档站以 GitHub Pages 为准）。
-> 问题反馈走 [GitHub Issues](https://github.com/fxri-net/toolkit/issues)，
-> 或 [Gitee Issues](https://gitee.com/fxri/toolkit/issues)。
+> 国内网络建议优先 [Gitee 镜像](https://gitee.com/fxri/toolkit)（与 GitHub 同源同步，仓库、issues 与 skills 可用；在线文档站以 GitHub Pages 为准）。问题反馈走 [GitHub Issues](https://github.com/fxri-net/toolkit/issues)，或 [Gitee Issues](https://gitee.com/fxri/toolkit/issues)。
 
 专为**多人 + AI 跨项目协作**打造：把对话里的方案与交付，沉淀为仓库内可校验、可分发、可迁移的工程资产。
 
-AI 参与开发后，方案与决策散落在对话记录里，会话一关什么都不剩；任务记录零散，谁在做、做到哪，无从查起；
-发版 CHANGELOG 还要人肉维护多语言。本工具把这条链路沉淀为**仓库内可检索、可校验、可归档的文件**——人离开会话，记忆留在仓库里。
-AI 负责执行、校验与归档，人负责确认方案、选择与验收；工具与技能按同一套规范协作。
+AI 参与开发后，方案与决策散落在对话记录里，会话一关什么都不剩；任务记录零散，谁在做、做到哪，无从查起；发版 CHANGELOG 还要人肉维护多语言。本工具把这条链路沉淀为**仓库内可检索、可校验、可归档的文件**——人离开会话，记忆留在仓库里。 AI 负责执行、校验与归档，人负责确认方案、选择与验收；工具与技能按同一套规范协作。
 
-三层能力覆盖全链路：**协作过程可校验**，包括任务、规范载体与整体状态；**能力可分发**，包括技能包、全局规则、作用域与使用统计；
-**交付可治理**，包括多语言 CHANGELOG、文档站校验、隐私脱敏与升级迁移。对应到命令：协作侧是 `task` / `convention` / `status`，
-分发侧是 `skill` / `rule` / `scope` / `usage` / `concept`，交付侧是 `release` / `docs`，隐私脱敏与版本迁移贯穿其中。
+三层能力覆盖全链路：**协作过程可校验**，包括任务、规范载体与整体状态；**能力可分发**，包括技能包、全局规则、作用域与使用统计；**交付可治理**，包括多语言 CHANGELOG、文档站校验、隐私脱敏与升级迁移。对应到命令：协作侧是 `task` / `convention` / `status`，分发侧是 `skill` / `rule` / `scope` / `usage` / `concept`，交付侧是 `release` / `docs`，隐私脱敏与版本迁移贯穿其中。
 
-- **零依赖 AI 技能包（skills）**：方案落盘、会话收尾、发版 CHANGELOG 等工作流沉淀为 Agent Skills，不绑定任何 AI 工具；skills 可以独立工作，
-  CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq/install.md#工具和-skills-都得装吗)）
-- **没有 AI 时也能用**：任务管理与多语言 CHANGELOG 有等价的纯 CLI 路径，属兜底通道；
-  术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语先说人话)）
+- **零依赖 AI 技能包（skills）**：方案落盘、会话收尾、发版 CHANGELOG 等工作流沉淀为 Agent Skills，不绑定任何 AI 工具；skills 可以独立工作， CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq/install.md#工具和-skills-都得装吗)）
+- **没有 AI 时也能用**：任务管理与多语言 CHANGELOG 有等价的纯 CLI 路径，属兜底通道；术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语先说人话)）
 
 ## 🚀 30 秒上手
 
@@ -42,15 +32,11 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 
 进入项目后技能会自行初始化任务区与规范载体；需要手工兜底时执行 `toolkit task init`。
 
-> **官方只推荐全局安装**：每人装一次、升级一次，所有项目共用。团队约定锁定全局版本
-> （`pnpm add -g @fxri/toolkit@X.Y.Z`），下个稳定版全员统一执行升级命令。
-> 本工具面向任意本地项目目录，不绑定语言、框架与包管理器；项目内安装仅作特殊环境兜底、官方不推荐
-> （见 [完整安装](./docs/getting-started.md#完整安装)）。
+> **官方只推荐全局安装**：每人装一次、升级一次，所有项目共用。团队约定锁定全局版本 （`pnpm add -g @fxri/toolkit@X.Y.Z`），下个稳定版全员统一执行升级命令。本工具面向任意本地项目目录，不绑定语言、框架与包管理器；项目内安装仅作特殊环境兜底、官方不推荐 （见 [完整安装](./docs/getting-started.md#完整安装)）。
 
-之后对 AI 说「把刚才确认的方案落盘为任务」，AI 会建档并跑校验；说「任务做完了，归档」，AI 会归档并做规范沉淀。
-手工兜底时才自己执行 `toolkit task check` / `toolkit task archive`，命令见 [任务管理](./docs/cli/task.md)。
-多任务 / 多仓方案先出纯展示计划表，确认后说「开始」即一次建完全部任务档并校验，再按序逐个交付提交。
-完整步骤见 [快速开始](./docs/getting-started.md)。按场景选路径见 [适用场景](./docs/scenarios.md)，整体结构见 [一图看懂](./docs/overview.md)。
+之后对 AI 说「把刚才确认的方案落盘为任务」，AI 会建档并跑校验；说「任务做完了，归档」，AI 会归档并做规范沉淀。手工兜底时才自己执行 `toolkit task check` / `toolkit task archive`，命令见 [任务管理](./docs/cli/task.md)。多任务 / 多仓方案先出纯展示计划表，确认后说「开始」即一次建完全部任务档并校验，再按序逐个交付提交。完整步骤见 [快速开始](./docs/getting-started.md)。
+
+按场景选路径见 [适用场景](./docs/scenarios.md)，整体结构见 [一图看懂](./docs/overview.md)。
 
 > 已装过旧版本：升级 CLI 后在项目内跑 `toolkit upgrade`，把旧工程与本机契约数据迁到当前版本（自带预览与确认）；`toolkit status` 可自查。
 
@@ -67,7 +53,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 能力复读（capability） | 分组列出规则模块、技能、概念与命令组，新会话与上下文压缩后快速校准可用能力；支持 `--brief` 与 JSON | [CLI 参考](./docs/cli/capability.md) |
 | 全局规则（rule） | 按模块组合、排序与复制 AI 全局规则（含提交信息、技能使用情况等模块），预设与缓存随包分发 | [CLI 参考](./docs/cli/rule.md) |
 | 作用域（scope） | 按项目 / 目录决定技能是否生效：策略规则、白名单 / 黑名单、标记与 git 远端；默认全域；技能矩阵与内容闸门联动 | [CLI 参考](./docs/cli/scope.md) · [配置参考](./docs/config/activation.md) |
-| 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md#ai-技能包-skills) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
+| 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
 | 技能使用情况（usage） | 统计技能调用次数、触发词与结果；默认关闭、不联网、数据只留本机 | [CLI 参考](./docs/cli/usage.md) · [技能使用情况概览](./docs/usage/index.md) |
 | 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions规范沉淀地) |
 | 发版与更新日志（release） | 封装 changesets 发版、分组标题本地化 | [CLI 参考](./docs/cli/release.md) |
@@ -119,26 +105,18 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
 - **默认形态**：`toolkit skill install` 默认软链，链接创建失败自动降级副本；`toolkit skill status` 查现场，`toolkit skill uninstall` 卸载
 - **交互两步**：先按 `metadata.tier` 选技能，再选目标（`canonical` 主目标 + 已检测 agent；项目面为候选薄壳目录）
   - `core`：`fxri-plan-task`、`fxri-plan-recap`、`fxri-plan-review`，`skills` 模式必装、`package` 模式可选
-  - `optional`：`fxri-release-changelog`、`fxri-base-encoding`、`fxri-writing-skill`、`fxri-writing-docs`、
-    `fxri-test-tty`、`fxri-base-adoption`
-- **跳过交互**：`--skills` / `--all` / `--no-optional` / `--agent` / `--all-agents` / `--yes`
-  首次按模式默认（`skills` 装 `core`、`package` 零装）与全部可用目标，`--no-save-agents` 只影响本次
-- **模式**：`--mode package` 切纯包管理器模式（core 也可不装、允许零选），`--no-skills` 仅本次零装
-  选择集分别写入 `~/.toolkitrc.json` 的 `skillInstall` 与项目层 `.toolkitrc.json` 的 `projectSkill`；
-  旧段名 `skillsInstall` / `projectSkills` 仍可读，`toolkit task init` 会自动重写
-- **外部来源**：`--source <name|path>` 临时纳入（已登记来源名、目录或 Git 地址；副本、只写本次），
-  加 `--save [name]` 登记为永久来源（默认软链）；`toolkit skill source` 查看 / 注销来源
-- **作用域**：`--scope project` 换到项目面——真源放在 `<仓库根>/.agents/skills/`，其余候选目录各放一份项目面薄壳；
-  随 git 入库后，队友 clone 时由 `toolkit task init` 写入的 `prepare` 钩子自动刷新已有产物（不新增技能）
+  - `optional`：`fxri-release-changelog`、`fxri-base-encoding`、`fxri-writing-skill`、`fxri-writing-docs`、`fxri-test-tty`、`fxri-base-adoption`
+- **跳过交互**：`--skills` / `--all` / `--no-optional` / `--agent` / `--all-agents` / `--yes` 首次按模式默认（`skills` 装 `core`、`package` 零装）与全部可用目标，`--no-save-agents` 只影响本次
+- **模式**：`--mode package` 切纯包管理器模式（core 也可不装、允许零选），`--no-skills` 仅本次零装选择集分别写入 `~/.toolkitrc.json` 的 `skillInstall` 与项目层 `.toolkitrc.json` 的 `projectSkill`；旧段名 `skillsInstall` / `projectSkills` 仍可读，`toolkit task init` 会自动重写
+- **外部来源**：`--source <name|path>` 临时纳入（已登记来源名、目录或 Git 地址；副本、只写本次），加 `--save [name]` 登记为永久来源（默认软链）；`toolkit skill source` 查看 / 注销来源
+- **作用域**：`--scope project` 换到项目面——真源放在 `<仓库根>/.agents/skills/`，其余候选目录各放一份项目面薄壳；随 git 入库后，队友 clone 时由 `toolkit task init` 写入的 `prepare` 钩子自动刷新已有产物（不新增技能）
 
 - [fxri-plan-task](./skills/fxri-plan-task/SKILL.md)：方案确认后落盘为任务文件（任务分解与纯展示计划表、一次建完全部任务档、check、归档 + 任务级规范沉淀为强制终点）
 - [fxri-release-changelog](./skills/fxri-release-changelog/SKILL.md)：发版时创建变更集、格式化多语言 CHANGELOG
 - [fxri-plan-recap](./skills/fxri-plan-recap/SKILL.md)：会话收尾全量沉淀、新会话三层恢复、历史任务时间批量修正（1.7.0 新增技能）
 - [fxri-plan-review](./skills/fxri-plan-review/SKILL.md)：复核已落档任务拆分，输出新增疏漏与建议，按后续是否落档标记
-- [fxri-base-encoding](./skills/fxri-base-encoding/SKILL.md)：文本字节形态基线（文件、管道、命令行、API 请求体，含临时脚本与一次性命令），
-  非 ASCII 文本丢失 / 乱码与首行报错的定位与修复
-- [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、
-  文案可读性、收件人与委托语、导航短别名、顶栏与 404、代码块注释对齐）
+- [fxri-base-encoding](./skills/fxri-base-encoding/SKILL.md)：文本字节形态基线（文件、管道、命令行、API 请求体，含临时脚本与一次性命令），非 ASCII 文本丢失 / 乱码与首行报错的定位与修复
+- [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、文案可读性、收件人与委托语、导航短别名、顶栏与 404、代码块注释对齐）
 - [fxri-writing-skill](./skills/fxri-writing-skill/SKILL.md)：技能编写规范（新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint 与 bump）
 - [fxri-test-tty](./skills/fxri-test-tty/SKILL.md)：交互路径真终端测试（PTY 驱动按键序列，断言退出码、落盘产物与沙箱隔离）
 - [fxri-base-adoption](./skills/fxri-base-adoption/SKILL.md)：概念目录与能力采纳（读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入）
@@ -152,13 +130,11 @@ pnpm add -g @fxri/toolkit    # 全局安装（官方推荐；pnpm 不受 nvm 切
 pnpm dlx @fxri/toolkit task  # 不安装临时执行
 ```
 
-npm / yarn / bun 用户与各方式对比见 [快速开始 · 完整安装](./docs/getting-started.md#完整安装)；
-项目内安装（devDependency）仅作特殊环境兜底，官方不推荐。
+npm / yarn / bun 用户与各方式对比见 [快速开始 · 完整安装](./docs/getting-started.md#完整安装)；项目内安装（devDependency）仅作特殊环境兜底，官方不推荐。
 
 ## 🔒 隐私脱敏
 
-落盘记录默认按内置规则脱敏（敏感信息不落盘），支持自定义规则与禁用，规则清单见[配置参考 · 隐私脱敏](./docs/config/redact.md)。
-开关三档（CLI 参数 > 环境变量 > 配置文件），详见 [配置参考](./docs/config.md)。
+落盘记录默认按内置规则脱敏（敏感信息不落盘），支持自定义规则与禁用，规则清单见 [配置参考 · 隐私脱敏](./docs/config/redact.md)。开关三档（CLI 参数 > 环境变量 > 配置文件），详见 [配置参考](./docs/config.md)。
 
 ## ⚙️ 环境要求
 
@@ -177,6 +153,6 @@ npm / yarn / bun 用户与各方式对比见 [快速开始 · 完整安装](./do
 
 协议：[MIT License](./LICENSE)
 
-商标："方弦®"为第42类注册商标（注册号89648411），本开源许可不授予商标使用权，详见 [TRADEMARK.md](./TRADEMARK.md)
+商标："方弦®"为第 42 类注册商标（注册号 89648411），本开源许可不授予商标使用权，详见 [TRADEMARK.md](./TRADEMARK.md)
 
 > 方弦研究所为唐启云个人项目品牌与出品方，非独立法人实体；本软件著作权归唐启云所有。

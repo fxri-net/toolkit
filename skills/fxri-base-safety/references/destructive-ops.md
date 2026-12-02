@@ -11,8 +11,7 @@
 | 备份 | 项目与全局 `.toolkit/backup` | 只清带 `manifest.json` 的已知目录 |
 | 临时 | 系统临时目录下自建目录 | 一次性产物，可安全删除 |
 
-受保护目标本身不得作为删除对象：磁盘根、用户主目录、`AppData` / `LocalAppData` / `ProgramData`、`Program Files`、`Windows`。
-其子目录仍按所属允许根判断——「在允许根内」不等于「可以整目录清空」。
+受保护目标本身不得作为删除对象：磁盘根、用户主目录、`AppData` / `LocalAppData` / `ProgramData`、`Program Files`、`Windows`。其子目录仍按所属允许根判断——「在允许根内」不等于「可以整目录清空」。
 
 ## 二、预览与确认
 
@@ -33,7 +32,7 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `toolkit trash list [--scope project\|global\|all] [--command <name>] [--older-than <days>]` | 查看条目与来源 |
+| `toolkit trash list [--scope project|global|all] [--command <name>] [--older-than <days>]` | 查看条目与来源 |
 | `toolkit trash restore [id] [--to <dir>] [--overwrite] [--dry-run]` | 恢复到原路径或指定目录 |
 | `toolkit trash prune --keep <n>` / `--older-than <days>` / `--all` | 按策略彻底清理 |
 | `toolkit trash stats` | 条数、占用与来源分布 |

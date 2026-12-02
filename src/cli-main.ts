@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import { installConsoleStyle, line, setStyleEnabled, style } from "./term-style"
+import { versionNotice } from "./version-notice"
 
 // 命令路径前若干段：用于回收站登记来源命令，遇到首个选项即停止
 function commandWordsOf(args: readonly string[]): string[] {
@@ -229,6 +230,9 @@ export async function runCli(version: string): Promise<void> {
     if (repaired > 0) {
       console.error(`${line.ok(`已自动修复 ${repaired} 个技能链接`)}（${style.hint("如不需要可配置 .toolkitrc.json 的 skills.autoLink: false 关闭")}）`)
     }
+    // 升级后一次性提醒：只比对本机记录的包版本，不联网；同一版本只提示一次
+    const notice = versionNotice({ version, tty: process.stderr.isTTY === true })
+    if (notice) console.error(notice)
   }
   try {
     await program.parseAsync([cliArgv[0]!, cliArgv[1]!, ...cliArgs])

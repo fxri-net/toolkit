@@ -168,12 +168,11 @@ bun add -g @fxri/toolkit
 toolkit setup  # 装技能、配规则、设生效范围（交互向导，可在任意目录执行）
 ```
 
-内网方案与完整步骤见[快速开始](./getting-started#完整安装)。进入项目后技能会自行初始化任务区与规范载体，手工兜底用 `toolkit task init`。
-官方只推荐全局安装：团队约定锁定全局版本，下个稳定版全员统一升级；工具面向任意本地项目目录，不绑定语言、框架与包管理器。
+内网方案与完整步骤见 [快速开始](./getting-started#完整安装)。进入项目后技能会自行初始化任务区与规范载体，手工兜底用 `toolkit task init`。官方只推荐全局安装：团队约定锁定全局版本，下个稳定版全员统一升级；工具面向任意本地项目目录，不绑定语言、框架与包管理器。
 
 如果装过旧版本，先升级 CLI，再让 AI 在项目里运行 `toolkit upgrade`，把旧工程和本机数据迁到当前版本；升级前会先预览并等你确认。之后随时可以让 AI 运行 `toolkit status` 自查。
 
-详细步骤见[快速开始](./getting-started)。
+详细步骤见 [快速开始](./getting-started)。
 
 ## 文档索引
 
@@ -207,8 +206,7 @@ toolkit setup  # 装技能、配规则、设生效范围（交互向导，可在
 ## 相关仓库文件
 
 - [任务文件规范 SPEC.md](https://github.com/fxri-net/toolkit/blob/main/SPEC.md)：任务文件格式的单一事实源
-- [AI 技能包 skills/](https://github.com/fxri-net/toolkit/tree/main/skills)：零依赖 Agent Skills，
-   可用 `toolkit skill install` 分发到各 agent 全局技能目录
+- [AI 技能包 skills/](https://github.com/fxri-net/toolkit/tree/main/skills)：零依赖 Agent Skills，可用 `toolkit skill install` 分发到各 agent 全局技能目录
 
 ## 相关页面
 

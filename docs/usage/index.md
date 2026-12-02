@@ -38,19 +38,18 @@ toolkit usage config scope --mode all
 toolkit usage show stats               # 查看统计
 ```
 
-首次使用建议直接跑 `toolkit usage setup init`：向导已默认启用，一路回车即按「一方 + 第三方技能、数据只留本机、规则通道、不采集明细字段」完成配置
-（配置文件未写 `channel` 时仍按 `hook` 兼容存量）；需要收窄来源或打开触发词与参数时，再逐项调整。
+首次使用建议直接跑 `toolkit usage setup init`：向导已默认启用，一路回车即按「一方 + 第三方技能、数据只留本机、规则通道、不采集明细字段」完成配置 （配置文件未写 `channel` 时仍按 `hook` 兼容存量）；需要收窄来源或打开触发词与参数时，再逐项调整。
 
 ## 命令总览
 
 | 命令 | 用途 |
 | --- | --- |
 | `show` | 开关、通道、配置路径、数据目录、Hook 与上传汇总（默认命令） |
-| `show stats` | 统计与查询（`--by skill\|session\|trigger`） |
+| `show stats` | 统计与查询（`--by skill|session|trigger`） |
 | `setup init` / `setup uninstall` | 初始化 / 停用并卸载 Hook（默认保留数据） |
 | `config channel` | 采集通道：`rule`（全局规则上报）/ `hook`（Agent Hook） |
 | `record` | 规则通道批量上报一批技能调用（入队即返回，按次计数，失败不阻断任务） |
-| `config set usage.enabled true\|false` | 打开 / 关闭总开关 |
+| `config set usage.enabled true|false` | 打开 / 关闭总开关 |
 | `config origins` | 一方 / 第三方 / 未托管来源开关 |
 | `config scope` | `none` / `all` / `include` / `exclude` 技能范围 |
 | `config capture` | 触发词 / 参数 / 结果字段开关 |
@@ -62,8 +61,7 @@ toolkit usage show stats               # 查看统计
 
 全局规则文案由 `toolkit rule compose --module usage --no-cache` 输出（原 `usage rule` 已移除）。
 
-完整参数见 [CLI 参考 · 技能使用情况](../cli/usage)，配置字段见 [使用情况配置](./configuration)，数据边界见 [隐私与数据边界](./privacy)，
-事件结构见 [事件 Schema](./schema)。
+完整参数见 [CLI 参考 · 技能使用情况](../cli/usage)，配置字段见 [使用情况配置](./configuration)，数据边界见 [隐私与数据边界](./privacy)，事件结构见 [事件 Schema](./schema)。
 
 ## 边界与注意
 
@@ -74,5 +72,4 @@ toolkit usage show stats               # 查看统计
 
 ## 相关页面
 
-- 参考：[使用情况配置](./configuration) · [Agent 接入](./agent-integration) · [隐私与数据边界](./privacy) · [事件 Schema](./schema) ·
-  [CLI 参考 · 技能使用情况](../cli/usage)
+- 参考：[使用情况配置](./configuration) · [Agent 接入](./agent-integration) · [隐私与数据边界](./privacy) · [事件 Schema](./schema) · [CLI 参考 · 技能使用情况](../cli/usage)

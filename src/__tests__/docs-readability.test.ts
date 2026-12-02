@@ -31,56 +31,87 @@ afterEach(() => {
   for (const dir of fixtures.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe("文档可读性检查：正文阈值", () => {
-  it("121 字符的段落退出 1，120 字符放行", () => {
-    const long = createFixture({ "docs/long.md": `${"a".repeat(121)}\n` })
-    expect(run(long).status).toBe(1)
-    const fit = createFixture({ "docs/fit.md": `${"a".repeat(120)}\n` })
+describe("文档可读性检查：渲染段与逻辑句", () => {
+  it("段落 300 字符放行、301 字符阻断", () => {
+    const fit = createFixture({ "docs/fit.md": `${"a".repeat(300)}\n` })
     expect(run(fit).status).toBe(0)
+    const over = createFixture({ "docs/over.md": `${"a".repeat(301)}\n` })
+    const result = run(over)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("段落 301 字符（上限 300）")
   })
 
-  it("一行 3 个全角分号即退出 1", () => {
-    const root = createFixture({ "docs/semicolon.md": "开头；一；二；三\n" })
+  it("一段跨两个源码行即阻断（要求一段一行）", () => {
+    const root = createFixture({ "docs/wrap.md": "第一行。\n第二行。\n" })
     const result = run(root)
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain("分号 3")
+    expect(result.stderr).toContain("同一段占 2 个源码行")
   })
 
-  it("表格行、标题、代码块不参与计长", () => {
+  it("逻辑句 3 个全角分号即阻断，跨行软换行同样合并计句", () => {
+    const single = createFixture({ "docs/semicolon.md": "开头；一；二；三。\n" })
+    const singleResult = run(single)
+    expect(singleResult.status).toBe(1)
+    expect(singleResult.stderr).toContain("第 1 句分号 3（上限 2）")
+    const wrapped = createFixture({ "docs/wrapped.md": "开头；一；\n二；三。\n" })
+    expect(run(wrapped).status).toBe(1)
+  })
+
+  it("标题、代码块与徽章不参与正文段落计长", () => {
+    const badge = `[![CI](https://example.com/${"a".repeat(160)}.svg)](https://example.com/ci)`
     const root = createFixture({
-      "docs/skip.md": `# ${"标".repeat(200)}\n\n| ${"表".repeat(200)} |\n\n\`\`\`\n${"码".repeat(200)}\n\`\`\`\n`,
+      "docs/skip.md": `# ${"标".repeat(200)}\n\n\`\`\`\n${"码".repeat(200)}\n\`\`\`\n\n${badge}\n`,
+    })
+    expect(run(root).status).toBe(0)
+  })
+})
+
+describe("文档可读性检查：表格单元格", () => {
+  it("表格数据单元格 120 字符放行、121 字符阻断", () => {
+    const fit = createFixture({ "docs/table.md": `| 列 |\n| --- |\n| ${"a".repeat(120)} |\n` })
+    expect(run(fit).status).toBe(0)
+    const over = createFixture({ "docs/table.md": `| 列 |\n| --- |\n| ${"a".repeat(121)} |\n` })
+    const result = run(over)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("第 1 列单元格 121 字符（上限 120）")
+  })
+
+  it("表头与分隔行不计单元格长度", () => {
+    const root = createFixture({ "docs/header.md": `| ${"表".repeat(200)} |\n| --- |\n| 短值 |\n` })
+    expect(run(root).status).toBe(0)
+  })
+
+  it("代码块内的表格不参与单元格检查", () => {
+    const root = createFixture({
+      "docs/code-table.md": `\`\`\`\n| ${"a".repeat(200)} |\n| --- |\n| ${"b".repeat(200)} |\n\`\`\`\n`,
     })
     expect(run(root).status).toBe(0)
   })
 
-  it("徽章与图片行是机器生成的标记，不计入正文长度", () => {
-    const badge = `[![CI](https://example.com/${"a".repeat(160)}.svg)](https://example.com/ci)`
-    const root = createFixture({ "README.md": `${badge}\n` })
+  it("生成页 docs/changelog.md 豁免单元格检查", () => {
+    const root = createFixture({ "docs/changelog.md": `| 列 |\n| --- |\n| ${"a".repeat(200)} |\n` })
     expect(run(root).status).toBe(0)
   })
 })
 
 describe("文档可读性检查：基线语义", () => {
   it("无基线文件时违规即阻断", () => {
-    const root = createFixture({ "docs/long.md": `${"a".repeat(130)}\n` })
+    const root = createFixture({ "docs/long.md": `${"a".repeat(310)}\n` })
     const result = run(root)
     expect(result.status).toBe(1)
-    // 报错逐项标出阈值，长度超限可直接定位，不会与分号数混淆
-    expect(result.stderr).toContain(`长度 130（上限 120）`)
-    expect(result.stderr).toContain("分号 0（上限 2）")
+    expect(result.stderr).toContain("段落 310 字符（上限 300）")
   })
 
-  it("基线按文件允许行数放行时退出 0", () => {
-    const content = `${"a".repeat(130)}\n`
+  it("基线按文件允许条数放行时退出 0", () => {
     const root = createFixture({
-      "docs/long.md": content,
+      "docs/long.md": `${"a".repeat(310)}\n`,
       "scripts/docs-readability-baseline.json": `${JSON.stringify({ "docs/long.md": 1 }, null, 2)}\n`,
     })
     expect(run(root).status).toBe(0)
   })
 
   it("--write-baseline 按实测重写基线后即通过", () => {
-    const content = `${"a".repeat(130)}\n`
+    const content = `${"a".repeat(310)}\n`
     const root = createFixture({ "docs/long.md": content })
     expect(run(root).status).toBe(1)
     const written = spawnSync(process.execPath, [script, "--write-baseline"], { cwd: root, encoding: "utf8" })
@@ -89,18 +120,15 @@ describe("文档可读性检查：基线语义", () => {
   })
 })
 
-describe("文档可读性检查：页面体量（C-40）", () => {
-  it("正文超过 150 行即阻断，正好 150 行放行", () => {
-    const over = createFixture({ "docs/long.md": `${Array.from({ length: 151 }, () => "a").join("\n")}\n` })
-    const result = run(over)
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain("正文 151 行")
-    const fit = createFixture({ "docs/fit.md": `${Array.from({ length: 150 }, () => "a").join("\n")}\n` })
-    expect(run(fit).status).toBe(0)
+describe("文档可读性检查：页面体量只按字符", () => {
+  it("行数不设限：200 段短文放行", () => {
+    const body = Array.from({ length: 200 }, () => "短段").join("\n\n")
+    const root = createFixture({ "docs/many.md": `${body}\n` })
+    expect(run(root).status).toBe(0)
   })
 
-  it("正文字符超过 12k 即阻断（按正文字符计，代码块不计）", () => {
-    const body = Array.from({ length: 120 }, () => "a".repeat(110)).join("\n")
+  it("正文字符超过 12000 即阻断（代码块不计）", () => {
+    const body = Array.from({ length: 120 }, () => "a".repeat(110)).join("\n\n")
     const root = createFixture({ "docs/heavy.md": `${body}\n` })
     const result = run(root)
     expect(result.status).toBe(1)
@@ -153,6 +181,86 @@ describe("文档可读性检查：标题空行", () => {
         "内容。",
         "",
       ].join("\n"),
+    })
+    expect(run(root).status).toBe(0)
+  })
+})
+
+describe("文档可读性检查：中文排版空格", () => {
+  it("汉字之间的空格即阻断", () => {
+    const root = createFixture({ "docs/cjk.md": "中文 排版。\n" })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("多余空格（汉字之间）")
+  })
+
+  it("收尾标点两侧的空格即阻断", () => {
+    const root = createFixture({ "docs/punct.md": "结尾） 下一句。\n另一句 ；继续。\n" })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("多余空格（标点与汉字之间）")
+    expect(result.stderr).toContain("多余空格（标点前空格）")
+  })
+
+  it("粗体标记边界合并后残留的空格即阻断", () => {
+    const root = createFixture({ "docs/mark.md": "检索：； **检索型**（查命令）。\n" })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("多余空格（标点与汉字之间）")
+  })
+
+  it("表格内边距、链接目标、行内代码与括号前空格不误报", () => {
+    const root = createFixture({
+      "docs/ok.md": [
+        "| 项 | 说明 |",
+        "| --- | --- |",
+        "| 值 （示例） | [链接](https://example.com/a,b) |",
+        "",
+        "`a， b` 是代码示例。",
+        "",
+        "版本 （1.2.3）可用。",
+        "",
+      ].join("\n"),
+    })
+    expect(run(root).status).toBe(0)
+  })
+
+  it("templates 目录随包分发，同样纳入空格检查", () => {
+    const root = createFixture({ "templates/rules/sample.md": "中文 排版。\n" })
+    expect(run(root).status).toBe(1)
+  })
+})
+
+describe("文档可读性检查：缺空格", () => {
+  it("汉字紧贴链接或链接后紧贴汉字即阻断", () => {
+    const root = createFixture({
+      "docs/link.md": ["见[快速开始](./start)。", "[快速开始](./start)后文。", ""].join("\n"),
+    })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("缺少空格（汉字紧贴链接）")
+    expect(result.stderr).toContain("缺少空格（链接后紧贴汉字）")
+  })
+
+  it("行内代码与汉字紧贴即阻断", () => {
+    const root = createFixture({ "docs/code.md": "运行`toolkit status`查看。\n" })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("缺少空格（汉字紧贴行内代码）")
+    expect(result.stderr).toContain("缺少空格（行内代码后紧贴汉字）")
+  })
+
+  it("汉字与西文或数字紧贴即阻断", () => {
+    const root = createFixture({ "docs/latin.md": "版本v3三分区。\n" })
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("缺少空格（汉字紧贴西文）")
+    expect(result.stderr).toContain("缺少空格（西文紧贴汉字）")
+  })
+
+  it("已留空格、复选框、脚注与占位符不误报", () => {
+    const root = createFixture({
+      "docs/ok.md": ["见 [快速开始](./start) 后文。", "", "- [ ] 选中项", "", "中文[^1]与第 <N> 个。", ""].join("\n"),
     })
     expect(run(root).status).toBe(0)
   })

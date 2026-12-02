@@ -8,13 +8,11 @@ title: 技能来源（skill source）
 
 ## 纳入与缓存
 
-`--source <name|path>` 把已登记来源名、符合技能源格式的本地目录或 Git 远程地址纳入同一套分级（tier）、选择、状态与清理（prune）管理；
-`--from` 已弃用为隐藏别名，命中时 stderr 提示改用 `--source`。
+`--source <name|path>` 把已登记来源名、符合技能源格式的本地目录或 Git 远程地址纳入同一套分级（tier）、选择、状态与清理（prune）管理；`--from` 已弃用为隐藏别名，命中时 stderr 提示改用 `--source`。
 
 - 远程地址支持 `https://`、`ssh://`、`git@`、`github:owner/repo`，可带 `#分支/标签/提交`
 - 浅克隆到 `~/.toolkit/cache/skill-sources/` 缓存后复用同一套解析；缓存刷新失败时回落到旧缓存并告警
-- `--save [name]` 将来源登记为永久来源（写入全局层 `skillInstall.sources`）：本地记 `root`，远程记 `url` + `ref`；
-  省略名字时按清单 `name`、仓库名或目录名派生
+- `--save [name]` 将来源登记为永久来源（写入全局层 `skillInstall.sources`）：本地记 `root`，远程记 `url` + `ref`；省略名字时按清单 `name`、仓库名或目录名派生
 
 ## 来源格式
 

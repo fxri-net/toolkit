@@ -40,7 +40,7 @@ features:
 <安装命令>
 ```
 
-详细步骤见[开始使用](./getting-started)。
+详细步骤见 [开始使用](./getting-started)。
 
 ## 文档索引
 

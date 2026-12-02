@@ -4,14 +4,9 @@ title: 一图看懂
 
 # 一图看懂
 
-> 读完这页能回答三个问题：由哪几块组成、各自管什么、怎么配合。名词解释见[快速开始 · 几个术语](./getting-started#几个术语-先说人话)；
-> 想先对号入座见[适用场景](./scenarios)。
+> 读完这页能回答三个问题：由哪几块组成、各自管什么、怎么配合。名词解释见 [快速开始 · 几个术语](./getting-started#几个术语-先说人话)；想先对号入座见 [适用场景](./scenarios)。
 
-<script setup>
-import ConceptMap from './components/diagrams/ConceptMap.vue'
-import TaskJourney from './components/diagrams/TaskJourney.vue'
-import ModelMap from './components/diagrams/ModelMap.vue'
-</script>
+<script setup> import ConceptMap from './components/diagrams/ConceptMap.vue' import TaskJourney from './components/diagrams/TaskJourney.vue' import ModelMap from './components/diagrams/ModelMap.vue' </script>
 
 ## 一句话
 
@@ -47,7 +42,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 | `toolkit privacy` | 本机路径扫描与归一 | `privacy` | [隐私体检](./cli/privacy) |
 | `toolkit docs` | 文档站主题、导航与产物校验 | `docs` | [文档站校验](./cli/docs-check) |
 
-技能与配置不在页内复制清单，分别见[推荐技能包](./packages)与[配置参考](./config)。
+技能与配置不在页内复制清单，分别见 [推荐技能包](./packages) 与 [配置参考](./config)。
 
 :::
 
@@ -55,8 +50,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 
 <TaskJourney />
 
-对话里说需求 → AI 出方案 → 你确认 → 建档落盘 → 执行 → 校验 → 归档 → 规范沉淀。
-其中校验与归档由工具完成；校验不通过就回到执行。提交与发版是可选的下一步，不是必经环节。
+对话里说需求 → AI 出方案 → 你确认 → 建档落盘 → 执行 → 校验 → 归档 → 规范沉淀。其中校验与归档由工具完成；校验不通过就回到执行。提交与发版是可选的下一步，不是必经环节。
 
 ## 五类资产怎么配合
 

@@ -11,11 +11,10 @@ title: v1 → v2 升级
 1. 升级 CLI：`pnpm add -g @fxri/toolkit`（可选：项目内安装时用 `pnpm add -D @fxri/toolkit@2`）
 2. 在当前工程执行 `toolkit upgrade`（TTY 预览后确认；CI / 脚本用 `toolkit upgrade --all --yes`）
    - 需要只读门禁时用 `toolkit upgrade --check`（有可自动处理的残留时退出 1）
-   - 自动处理三层配置段名、`package.json` 旧钩子与旧命令名、技能旧名登记、规范载体、历史 `.bak`，
-     以及技能状态、使用事件、索引、队列、上传账本和回收站清单的旧版本写法
+   - 自动处理三层配置段名、`package.json` 旧钩子与旧命令名、技能旧名登记、规范载体、历史 `.bak`，以及技能状态、使用事件、索引、队列、上传账本和回收站清单的旧版本写法
 3. 重新生成规则快照：`toolkit rule compose --copy --no-cache`，把输出粘贴回 Agent 全局规则入口
 
-细节与退出码见[升级迁移](./cli/upgrade)。迁移只改形态与版本写法、不改行为；迁移后再跑 `toolkit task init`，应该不会再产生改动。
+细节与退出码见 [升级迁移](./cli/upgrade)。迁移只改形态与版本写法、不改行为；迁移后再跑 `toolkit task init`，应该不会再产生改动。
 
 ## 手工兜底（自动迁移没覆盖到时）
 
@@ -62,8 +61,7 @@ title: v1 → v2 升级
 | `fxri-code-encoding` | `fxri-base-encoding` |
 | `fxri-code-safety` | `fxri-base-safety` |
 
-`fxri-plan-review` 与 `fxri-release-changelog` 保留原名；新增 `fxri-test-tty`（test 族）。
-旧名写入 `metadata.previousNames`，已保存选择集与安装迁移会自动跟随新名。
+`fxri-plan-review` 与 `fxri-release-changelog` 保留原名；新增 `fxri-test-tty`（test 族）。旧名写入 `metadata.previousNames`，已保存选择集与安装迁移会自动跟随新名。
 
 ## 配置段名
 
@@ -74,9 +72,7 @@ title: v1 → v2 升级
 | `projectSkills` | `projectSkill` |
 | `tasks` | `task` |
 
-三层配置均由 `toolkit upgrade` 就地重写（含全局层 `~/.toolkitrc.json`）；新旧段并存且内容不同、或段写错层时，
-先按 `toolkit upgrade --check` 的提示确认，再执行 `toolkit upgrade --prune-legacy` 删除已失效的旧段 / 误放段。
-手工兜底时，项目层与本地层可用 `toolkit task init`，全局层用 `toolkit upgrade --layers global`，2.1.0 起移除兼容。
+三层配置均由 `toolkit upgrade` 就地重写（含全局层 `~/.toolkitrc.json`）；新旧段并存且内容不同、或段写错层时，先按 `toolkit upgrade --check` 的提示确认，再执行 `toolkit upgrade --prune-legacy` 删除已失效的旧段 / 误放段。手工兜底时，项目层与本地层可用 `toolkit task init`，全局层用 `toolkit upgrade --layers global`，2.1.0 起移除兼容。
 
 ## JSON 输出
 
@@ -95,9 +91,7 @@ title: v1 → v2 升级
 }
 ```
 
-读取变化：原顶层字段移入 `data`，`command` 标识命令来源，`code` / `message` 表达结论，
-`extend.exitCode` 承载进程退出码，`issues` 汇总问题。
-数据流保持原格式，不套信封：`usage data export`、`task export` 写出的文件、`release changeset` 透传。
+读取变化：原顶层字段移入 `data`，`command` 标识命令来源，`code` / `message` 表达结论，`extend.exitCode` 承载进程退出码，`issues` 汇总问题。数据流保持原格式，不套信封：`usage data export`、`task export` 写出的文件、`release changeset` 透传。
 
 ## 全局工作目录
 
@@ -113,8 +107,7 @@ title: v1 → v2 升级
 
 ## 安装旧版本
 
-v1 最后一个版本保留为 `1.x` 标签：`npm install -g @fxri/toolkit@1.x`。
-v1 文档只存在于 `v1.17.8` 标签源码，不另建在线归档站。
+v1 最后一个版本保留为 `1.x` 标签：`npm install -g @fxri/toolkit@1.x`。 v1 文档只存在于 `v1.17.8` 标签源码，不另建在线归档站。
 
 ## 相关页面
 

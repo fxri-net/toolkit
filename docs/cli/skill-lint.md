@@ -18,32 +18,21 @@ toolkit skill lint skills/ --ignore 'fxri-temp-*'  # 跳过误报技能（按目
 
 ## 检查项
 
-- **目录与 frontmatter**：目录名小写 kebab 且带 `--prefix` 前缀（默认 `fxri-`）；
-  必填 `name` / `description` / `license` / `metadata.version` / `metadata.tier` / `metadata.author` / `metadata.source`；
-  `tier` 仅 `core` / `optional`；`name` 与目录名一致
+- **目录与 frontmatter**：目录名小写 kebab 且带 `--prefix` 前缀（默认 `fxri-`）；必填 `name` / `description` / `license` / `metadata.version` / `metadata.tier` / `metadata.author` / `metadata.source`；`tier` 仅 `core` / `optional`。`name` 与目录名一致
 - **版本双写**：`metadata.version` 为严格 `x.y.z`，正文首部「本技能版本」必须存在且与 frontmatter 一致（缺失按错误处理）
-- **入口篇幅**：超告警线只告警，超硬上限报错；默认 150 行 / 8000 字符告警、200 行 / 12000 字符报错，
-  `--warn-lines` / `--max-lines` / `--budget` 可调，字符告警线按硬上限的 2/3 推导；行数只计有内容的行、空行不计；
-  `references/` 不计入
-- **references**：相对引用必须可达，且不得越出本次检查根（同一检查根内的跨技能引用允许）；
-  `references/` 下未被任何文档引用的文件只告警
-- **敏感信息**：私钥块、常见令牌前缀、机器相关绝对路径（盘符 + 用户目录、`/Users/`、`/home/`）命中即错误；
-  通用占位示例（如 `/home/<user>`、`C:\Users\<name>`）放行
-- **通用性**：通用技能正文不得出现本仓开发命令、产物入口、`scripts/*.mjs` 与 `src/**` 路径，命中即错误；
-  生成物（`references/skill-dirs.generated.md`）豁免
+- **入口篇幅**：超告警线只告警，超硬上限报错；默认 150 行 / 8000 字符告警、200 行 / 12000 字符报错，`--warn-lines` / `--max-lines` / `--budget` 可调，字符告警线按硬上限的 2/3 推导；行数只计有内容的行、空行不计。`references/` 不计入
+- **references**：相对引用必须可达，且不得越出本次检查根（同一检查根内的跨技能引用允许）；`references/` 下未被任何文档引用的文件只告警
+- **敏感信息**：私钥块、常见令牌前缀、机器相关绝对路径（盘符 + 用户目录、`/Users/`、`/home/`）命中即错误；通用占位示例（如 `/home/<user>`、`C:\Users\<name>`）放行
+- **通用性**：通用技能正文不得出现本仓开发命令、产物入口、`scripts/*.mjs` 与 `src/**` 路径，命中即错误；生成物（`references/skill-dirs.generated.md`）豁免
 - **重复与基准**：跨检查根同名技能报错；传 `--base <ref>` 时，技能内容相对基准有变更（行尾归一后比较）则版本必须更高
 
-`--ignore` 按技能目录名或相对检查根的路径匹配；`--prefix` 传空串表示不要求前缀。
-敏感信息误报同样用 `--ignore` 跳过整个技能，不提供关闭整类检查的开关。
+`--ignore` 按技能目录名或相对检查根的路径匹配；`--prefix` 传空串表示不要求前缀。敏感信息误报同样用 `--ignore` 跳过整个技能，不提供关闭整类检查的开关。
 
 ## 退出码与输出
 
-无问题按成功结束；存在错误（`--strict` 下告警同样按失败处理）与用法错误（非法数值、`--warn-lines` 大于 `--max-lines`、空 `--base` 等）
-均按[退出码与解析错误](./exit-codes)的对应约定结束。
+无问题按成功结束；存在错误（`--strict` 下告警同样按失败处理）与用法错误（非法数值、`--warn-lines` 大于 `--max-lines`、空 `--base` 等）均按 [退出码与解析错误](./exit-codes) 的对应约定结束。
 
-stdout 只放校验数据（文本或 JSON），诊断信息写 stderr。JSON 走统一信封（字段见[输出约定](../cli#输出约定)）：
-校验结果位于 `data`，问题项同时映射到顶层 `issues`；`--strict` 下告警按失败处理，此时 `code` 为 `422`、`extend.exitCode` 为 `1`。
-非 git 仓库、浅克隆缺基准或基准不存在时，`--base` 的递增校验会被跳过并在 stderr 说明原因，不静默通过。
+stdout 只放校验数据（文本或 JSON），诊断信息写 stderr。JSON 走统一信封（字段见 [输出约定](../cli#输出约定)）：校验结果位于 `data`，问题项同时映射到顶层 `issues`；`--strict` 下告警按失败处理，此时 `code` 为 `422`、`extend.exitCode` 为 `1`。非 git 仓库、浅克隆缺基准或基准不存在时，`--base` 的递增校验会被跳过并在 stderr 说明原因，不静默通过。
 
 ## 外部仓接入
 

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { checkPlanLease } from "./plan-gate"
-import { carrierRegistrationIssues } from "./validate-file"
+import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { findGitRoot } from "../scope/paths"
@@ -156,6 +156,9 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     if (waived.has("carrier-registration")) warnings.push("已按授权豁免：carrier-registration")
     else issues.push(...carrierIssues.map((issue) => issue.message))
   }
+  // 变更集登记：`- 变更集：` 的路径须同时写进 `- 文件：`，只跑 commit 时也拦下
+  const changesetIssues = changesetRegistrationIssues(basename(file), content)
+  if (changesetIssues.length > 0) issues.push(...changesetIssues.map((issue) => issue.message))
   const missing = scoped.filter((path) => !existsSync(join(cwd, path)) && !isDeleted(cwd, path))
   if (missing.length > 0) issues.push(`登记的文件不存在：${missing.join("、")}`)
 

@@ -317,6 +317,47 @@ export function carrierRegistrationIssues(name: string, content: string): CheckI
   ]
 }
 
+// 变更集登记：影响范围里的 `- 变更集：` 路径须同时写进 `- 文件：` / `- 文档触达：`；
+// task commit 只暂存登记路径，漏登记的变更集会静默漏提交。validate 与 commit 共用这一份判断
+export function changesetRegistrationIssues(name: string, content: string): CheckIssue[] {
+  const lines = stripBom(content).split(/\r?\n/)
+  const fmEnd = FRONTMATTER_RE.exec(content)?.[0].split(/\r?\n/).length ?? 0
+  const registered = new Set<string>()
+  for (const line of lines.slice(fmEnd)) {
+    if (!CARRIER_REGISTER_RE.test(line)) continue
+    for (const item of line.replace(/^.*?[：:]/, "").split(/[、,，]/)) {
+      const path = item
+        .replace(/`/g, "")
+        .replace(/[（(][^）)]*[）)]\s*$/g, "")
+        .replace(/[。；;]+$/g, "")
+        .trim()
+      if (path) registered.add(path)
+    }
+  }
+  const issues: CheckIssue[] = []
+  lines.forEach((line, index) => {
+    if (index < fmEnd) return
+    const matched = /^\s*[-*+]\s*变更集\s*[：:]\s*(.*)$/.exec(line)
+    if (!matched) return
+    for (const raw of (matched[1] ?? "").split(/[、,，]/)) {
+      const path = raw
+        .replace(/`/g, "")
+        .replace(/[（(][^）)]*[）)]\s*$/g, "")
+        .replace(/[。；;]+$/g, "")
+        .trim()
+      if (!/^\.changeset\/[^/\\\s]+\.md$/.test(path) || registered.has(path)) continue
+      issues.push({
+        level: "error",
+        file: name,
+        line: index + 1,
+        check: "changeset-registration",
+        message: `变更集「${path}」未登记到「- 文件：」；task commit 只暂存登记路径，漏登记会静默漏提交`,
+      })
+    }
+  })
+  return issues
+}
+
 // 阻塞节规范：三行固定（阻塞原因 / 解除条件 / 阻塞日期），解除后保留并追加解除记录
 const BLOCK_LABELS = ["阻塞原因", "解除条件", "阻塞日期"] as const
 const BLOCK_HEADING_RE = /^##\s+阻塞\s*$/
@@ -743,6 +784,8 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
 
   // 载体登记：规范面说「载体已同步」时，影响范围须登记载体文件
   issues.push(...carrierRegistrationIssues(name, content))
+  // 变更集登记：`- 变更集：` 的路径须同时写进 `- 文件：`，避免提交时静默漏文件
+  issues.push(...changesetRegistrationIssues(name, content))
   // 门禁豁免行：未知检查项、硬门、空原句与重复登记一次性报出，避免先修一条再发现下一条
   for (const problem of validateGateWaivers(content).problems) {
     issues.push({ level: "error", file: name, line: problem.line, message: problem.message })

@@ -28,9 +28,9 @@
 - 执行态首条回复即贴表：在调用任何写工具前，先把完整表格贴进回复正文；`task resume` / `task plan --show` 只重印缓存，工具输出不等于正文。
 - 授权到达后必须在回复正文重出一次；未在正文展示不得执行 `task add` 或 `task update --status 进行中`。工具只校验计划缓存哈希，不校验展示，展示是执行者的责任。
 - 出表与建档分两步：先在本回复贴表，再另起一步执行 `task add`；不把两步合并在同一工具批次。
+- **硬停**：`task plan` 后下一条回复只贴表，不调用 `task add` / `task update --status 进行中`；自检句「用户能看到表吗？看不到就是没出表，未贴表不得建档」。
 - 表只作展示与排序：不写入任务正文；正文只留计划位置、`> 计划：<YYYYMMDD>-<hash>` 与前后继。
-- 出表后缓存写 `.toolkit/cache/plan/<YYYYMMDD>-<hash>.md`，保留 24 小时；仍被 active 任务引用的缓存不清理。
-  `task add` 与 `task update --status 进行中` 校验哈希对应真实计划，伪造、过期或不一致即拒绝。
+- 出表后缓存写 `.toolkit/cache/plan/<YYYYMMDD>-<hash>.md`，保留 24 小时；仍被 active 任务引用的缓存不清理。`task add` 与 `task update --status 进行中` 校验哈希对应真实计划，伪造、过期或不一致即拒绝。
 - 恢复执行用 `task resume <键>` 重印并续租；`task verify` / `task commit` 对计划漏出只提示，不阻断。
 - 授权到达即按表一次建完全部任务档，`task check`（error 0 且 warn 0）通过后才改第一处文件。
 - 批量执行以用户明确整批推进的意图为判据：按表推进、不逐个请示；提交仍逐任务，不因批量而并档。
