@@ -1,10 +1,10 @@
 import { spawn, spawnSync } from "node:child_process"
-import { mkdirSync, readFileSync, statSync, existsSync } from "node:fs"
+import { mkdirSync, readFileSync, readdirSync, statSync, existsSync } from "node:fs"
 import { createRequire } from "node:module"
-import { dirname, join } from "node:path"
+import { dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
-import { isTransientFailure, touchesBuild } from "./verify-logic.mjs"
+import { fullRunAuthorizationProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "./verify-logic.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
 // 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与四处 CI（GitHub check / windows / macos、GitLab test）共用同一份清单。
@@ -26,6 +26,45 @@ function collectGateWaivers() {
 }
 
 const flags = new Set(process.argv.slice(2))
+// 全量放行与步骤排除：--allow-full 须附 --authorization 用户原句；--exclude <id,...> 跳过调用方已执行的检查
+const allowFull = flags.has("--allow-full")
+let fullAuthorization = ""
+{
+  const args = process.argv.slice(2)
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]
+    if (arg === "--authorization") {
+      const value = args[i + 1]
+      if (value && !value.startsWith("--")) {
+        fullAuthorization = value
+        i += 1
+      }
+      continue
+    }
+    if (arg.startsWith("--authorization=")) fullAuthorization = arg.slice("--authorization=".length)
+  }
+}
+const excludeIds = new Set()
+{
+  const args = process.argv.slice(2)
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]
+    if (arg === "--exclude") {
+      const value = args[i + 1]
+      if (value && !value.startsWith("--")) {
+        value.split(",").forEach((id) => id.trim() && excludeIds.add(id.trim()))
+        i += 1
+      }
+      continue
+    }
+    if (arg.startsWith("--exclude=")) {
+      arg
+        .slice("--exclude=".length)
+        .split(",")
+        .forEach((id) => id.trim() && excludeIds.add(id.trim()))
+    }
+  }
+}
 // 授权豁免：--waive <id> / --waive=<id> 显式放行；CI 另从提交尾注 Gate-Waiver 读取
 const cliWaiveIds = []
 {
@@ -143,6 +182,21 @@ function diffNames(base) {
   const res = spawnSync("git", ["diff", "--name-only", base, "HEAD"], { cwd: root, encoding: "utf8" })
   if (res.status !== 0) return null
   return res.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+}
+
+// 本次改动面：CI 取事件 diff，本地取工作区未提交改动；取不到时返回 null（按可能触及保守执行）
+function currentDiffPaths() {
+  const base = (process.env.VERIFY_DIFF_BASE ?? "").trim()
+  if (base) return diffNames(base)
+  const names = changedFiles()
+  return names === null ? null : [...names]
+}
+const diffPaths = currentDiffPaths()
+
+// 改动面是否触及给定前缀 / 文件：diffPaths 未知时保守返回 true
+function touched(prefixes, files = []) {
+  if (diffPaths === null) return true
+  return diffPaths.some((path) => files.includes(path) || prefixes.some((prefix) => path.startsWith(prefix)))
 }
 
 /**
@@ -320,29 +374,29 @@ mkdirSync(join(root, ".toolkit", "cache"), { recursive: true })
 
 // 阶段一：互不依赖、可并行的前置检查；类型 / 规范一致性 / 静态检查都不读 dist、不写工作区
 const parallelSteps = [
-  { id: "typecheck", label: "类型检查", tool: "tsc", args: ["--noEmit", "--incremental", "--tsBuildInfoFile", join(root, ".toolkit", "cache", "tsconfig.tsbuildinfo"), "-p", "tsconfig.typecheck.json"] },
+  { id: "typecheck", label: "类型检查", tool: "tsc", args: ["--noEmit", "--incremental", "--tsBuildInfoFile", join(root, ".toolkit", "cache", "tsconfig.tsbuildinfo"), "-p", "tsconfig.typecheck.json"], skip: touched(["src/"], ["tsconfig.json", "tsconfig.typecheck.json"]) ? undefined : "未触及 src / tsconfig" },
   // 文档站类型检查：VitePress 构建只转译不类型检查，?raw / JSON / .vue 导入需 vue-tsc 兜住
-  { id: "docs-typecheck", label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip },
+  { id: "docs-typecheck", label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip || (touched(["docs/"], ["README.md"]) ? undefined : "未触及 docs / README") },
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
   { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
   // 退出码数值唯一来源：阻止 src 下重新出现 2 / 3 / 130 字面量
-  { id: "exit-codes", label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"] },
+  { id: "exit-codes", label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"], skip: touched(["src/"]) ? undefined : "未触及 src" },
   // 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务触达路径存在
-  { id: "consistency", label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"] },
-  // 仓库自检：一提交一归档——业务面提交必须同时增改归档块；任务区外置或未初始化时整步跳过并说明
-  { id: "commit-archive", label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"] },
+  { id: "consistency", label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"], skip: touched(["skills/", "docs/", "templates/", ".tasks/active/"]) ? undefined : "未触及技能 / 文档 / active 任务" },
+  // 仓库自检：一提交一归档——本次提交的校验已在 task commit 完成，历史审计只在推送范围或手动 --base 时执行
+  { id: "commit-archive", label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"], skip: preflight ? "预检口径不扫历史（提交时已逐次校验）" : undefined },
   // 仓库自检：清单顺序（命令注册表 / 总览 / 能力矩阵 / 技能表 / 概念目录与概念页 / 载体索引）
-  { id: "order", label: "清单顺序（清单排序）", args: ["scripts/check-order.mjs"] },
+  { id: "order", label: "清单顺序（清单排序）", args: ["scripts/check-order.mjs"], skip: touched(["concepts/", "templates/rules/", "docs/.vitepress/", "scripts/order"], ["src/command-registry.ts"]) ? undefined : "未触及清单排序相关面" },
   // 仓库自检：src 下除 safe-remove 与缓存白名单外，禁止裸递归删除
-  { id: "destructive-fs", label: "破坏性删除检查", args: ["scripts/check-destructive-fs.mjs"] },
+  { id: "destructive-fs", label: "破坏性删除检查", args: ["scripts/check-destructive-fs.mjs"], skip: touched(["src/"]) ? undefined : "未触及 src" },
   // 仓库自检：正文段落单行行宽与分号数（规范 C-43），存量按基线棘轮、只在超出时失败
-  { id: "docs-readability", label: "文档可读性（段落行宽 / 分号）", args: ["scripts/check-docs-readability.mjs"] },
+  { id: "docs-readability", label: "文档可读性（段落行宽 / 分号）", args: ["scripts/check-docs-readability.mjs"], skip: touched(["docs/", "skills/", "templates/"], ["README.md"]) ? undefined : "未触及 docs / skills / README" },
   // 仓库自检：代码块内联注释按分组基准对齐（C-40 配套，口径见 skills/fxri-writing-docs）
-  { id: "docs-comments", label: "文档注释对齐（代码块内联注释）", args: ["scripts/check-docs-comments.mjs"] },
+  { id: "docs-comments", label: "文档注释对齐（代码块内联注释）", args: ["scripts/check-docs-comments.mjs"], skip: touched(["docs/", "skills/", "templates/"], ["README.md"]) ? undefined : "未触及 docs / skills / README" },
   // 仓库自检：命令总览引用的命令必须存在于命令注册表，防止已移除命令残留
-  { id: "command-docs", label: "命令总览对照（docs/cli.md × registry）", args: ["scripts/check-command-docs.mjs"] },
+  { id: "command-docs", label: "命令总览对照（docs/cli.md × registry）", args: ["scripts/check-command-docs.mjs"], skip: touched(["docs/cli", "src/command-registry.ts"]) ? undefined : "未触及命令注册表 / 命令文档" },
   // 仓库自检：中文提示里的枚举原值按「中文（原值）」或命令片段书写（口径见 docs/cli.md 文案约定）
-  { id: "cli-wording", label: "CLI 文案中英混用（裸枚举）", args: ["scripts/check-cli-wording.mjs"] },
+  { id: "cli-wording", label: "CLI 文案中英混用（裸枚举）", args: ["scripts/check-cli-wording.mjs"], skip: touched(["src/commands/", "src/cli-main.ts", "src/status.ts"]) ? undefined : "未触及 CLI 文案" },
   // eslint 默认缓存加速本地重复运行；流水线与 --full 走冷缓存，且本地冷缓存抖动时缓存本身也会造成「本地绿、CI 红」，故只作本地提速手段
   // 告警与错误一并阻断：警告不许放行，避免靠提级规则层层补漏
   {
@@ -512,9 +566,101 @@ async function runSerial(steps) {
   return failures
 }
 
+// 调用方已执行的检查：按 --exclude 跳过，避免 task verify 与 preflight 重复
+if (excludeIds.size > 0) {
+  for (const step of [...parallelSteps, ...heavySteps, ...buildSteps, ...tailSteps]) {
+    if (step.id && excludeIds.has(step.id) && !step.skip) step.skip = "调用方已执行该检查"
+  }
+}
+
+// 任务区解析：读项目层 / 本地层配置的 task.dir，默认 .tasks（供全量闸门判断）
+function resolveTasksDir() {
+  let dir = root
+  for (;;) {
+    for (const name of [".toolkitrc.local.json", ".toolkitrc.json"]) {
+      const file = join(dir, name)
+      if (!existsSync(file)) continue
+      try {
+        const config = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""))
+        const taskDir = config?.task?.dir
+        if (typeof taskDir === "string" && taskDir.trim()) return resolve(root, taskDir.trim())
+      } catch {
+        // 配置损坏由 CLI 统一告警：此处按未配置继续向上查找
+      }
+    }
+    const parent = dirname(dir)
+    if (parent === dir) return join(root, ".tasks")
+    dir = parent
+  }
+}
+
+// active 任务状态：仓库根相对路径 → frontmatter status
+function activeTaskStatuses(tasksDir) {
+  const statuses = new Map()
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (entry.name.endsWith(".md")) {
+        try {
+          const text = readFileSync(full, "utf8").replace(/\r\n?/g, "\n")
+          const status = /^status:\s*(.+)$/m.exec(text)?.[1]?.trim().replace(/^['"]|['"]$/g, "")
+          if (status) statuses.set(relative(root, full).split(sep).join("/"), status)
+        } catch {
+          // 读不到的任务档不参与豁免
+        }
+      }
+    }
+  }
+  try {
+    walk(join(tasksDir, "active"))
+  } catch {
+    // 任务区不存在时无豁免项
+  }
+  return statuses
+}
+
+// 工作区未提交改动：忽略文件不出现在 git status 里
+function workingTreeEntries() {
+  const res = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" })
+  if (res.status !== 0) return null
+  return res.stdout
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => ({ path: line.slice(3).trim().replace(/^"|"$/g, "") }))
+}
+
 reportToolchain()
 if (gateWaivers.size > 0) console.log(`授权豁免（只提醒、不计入失败）：${[...gateWaivers].join("、")}`)
 const startedAt = Date.now()
+
+// 本地全量闸门：任务期间只要有未提交改动（阻塞 / 搁置 / 待办的 active 任务档除外）就拒绝全量
+if (!isCI && !preflight) {
+  const authorizationProblem = fullRunAuthorizationProblem(allowFull, fullAuthorization)
+  if (authorizationProblem) {
+    console.error(`\n✖ ${authorizationProblem}`)
+    process.exit(1)
+  }
+}
+if (!isCI && !preflight && !allowFull) {
+  const tasksDir = resolveTasksDir()
+  const gate = shouldBlockFullRun({
+    isCI,
+    preflight,
+    allowFull,
+    entries: workingTreeEntries(),
+    tasksRel: relative(root, tasksDir).split(sep).join("/"),
+    statusByPath: activeTaskStatuses(tasksDir),
+  })
+  if (gate.block) {
+    console.error(`\n✖ 本地全量门禁被拒绝：存在 ${gate.files.length} 个未提交改动`)
+    for (const file of gate.files.slice(0, 10)) console.error(`  - ${file}`)
+    if (gate.files.length > 10) console.error(`  …另有 ${gate.files.length - 10} 个`)
+    console.error('  ↳ 任务循环请用 task verify；确需全量（如发版准备）加 --allow-full --authorization "<用户原句>"')
+    process.exit(1)
+  }
+}
+if (allowFull) console.log(`\n⚠️ 已按用户授权放行本地全量门禁：${fullAuthorization}`)
 
 // 预检口径：只复用静态与仓库自检清单，不安装依赖、不跑单测 / 构建 / 文档构建 / 收尾步骤
 if (preflight) {

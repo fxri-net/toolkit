@@ -3,7 +3,7 @@ title: 全局规则
 ---
 
 <script setup>
-import RuleComposer from '../.vitepress/theme/components/RuleComposer.vue'
+import RuleComposer from '../components/RuleComposer.vue'
 </script>
 
 # 全局规则

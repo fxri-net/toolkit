@@ -13,12 +13,12 @@ Cursor、Codex、Gemini CLI 等兼容 agent 按需加载。
 | [fxri-base-encoding](./fxri-base-encoding/SKILL.md) | 1.3.0 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
 | [fxri-base-safety](./fxri-base-safety/SKILL.md) | 0.2.0 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
 | [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.8.2 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.2.3 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
-| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.30 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
-| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.21 | changesets 发版与多语言 CHANGELOG 维护 | optional |
+| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.2.4 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档 | core |
+| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.35 | 方案落盘：任务分解与纯展示计划表 → 逐仓逐任务建档 → 校验 → 归档 → 任务级规范沉淀（能力终点）；开工闸门按闸门态 + 授权态判定；规范载体迁移与升级；`task check` 告警的轻量处置（确认 / 拒绝） | core |
+| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.23 | changesets 发版与多语言 CHANGELOG 维护 | optional |
 | [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.2.0 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
-| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.2 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案可读性）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
-| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.6 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |
+| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.3 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案可读性）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
+| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.7 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |
 
 表中按名称升序排列，能力族与归属见 [namespaces.json](./namespaces.json)；
 技能名统一为 `fxri-<族>-<主题>`。

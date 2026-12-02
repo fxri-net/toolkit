@@ -80,6 +80,22 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("载体已同步")
   })
 
+  it("业务面提交缺归档变更时拒绝，含归档后放行", () => {
+    const { dir, tasksDir } = makeRepo()
+    mkdirSync(join(dir, "src"), { recursive: true })
+    writeFileSync(join(dir, "src", "a.ts"), "export const a = 1\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["src/a.ts"])
+    stamp(dir, tasksDir, "任务甲", ["src/a.ts"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("没有归档变更")
+
+    mkdirSync(join(tasksDir, "archive", "202612"), { recursive: true })
+    writeFileSync(join(tasksDir, "archive", "202612", "20261201.md"), "# 归档\n")
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(file, readFileSync(file, "utf8").replace("- 文件：src/a.ts", "- 文件：src/a.ts、.tasks/archive/202612/20261201.md"))
+    stamp(dir, tasksDir, "任务甲", ["src/a.ts"])
+    expect(commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir }).paths).toContain(".tasks/archive/202612/20261201.md")
+  })
+
   it("只提交登记文件，其余改动留在工作区", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")

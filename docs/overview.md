@@ -8,9 +8,9 @@ title: 一图看懂
 > 想先对号入座见[适用场景](./scenarios)。
 
 <script setup>
-import ConceptMap from './.vitepress/theme/components/diagrams/ConceptMap.vue'
-import TaskJourney from './.vitepress/theme/components/diagrams/TaskJourney.vue'
-import ModelMap from './.vitepress/theme/components/diagrams/ModelMap.vue'
+import ConceptMap from './components/diagrams/ConceptMap.vue'
+import TaskJourney from './components/diagrams/TaskJourney.vue'
+import ModelMap from './components/diagrams/ModelMap.vue'
 </script>
 
 ## 一句话

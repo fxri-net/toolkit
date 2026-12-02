@@ -5,6 +5,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, wri
 import { basename, join } from "node:path"
 import { compactDate } from "../date"
 import { findProjectRoot } from "../scope/paths"
+import { parseFrontmatter } from "./parse"
+import { listTaskFiles } from "./scan"
 
 export interface PlanRow {
   order: number
@@ -102,15 +104,63 @@ export function readPlanTable(cwd: string, hash: string, now = Date.now()): stri
   }
 }
 
+// 计划表当前状态：按任务标题匹配同计划标识的任务档，归档块与 active 都读
+function currentStatuses(tasksDir: string, planId: string): Map<string, string> {
+  const statuses = new Map<string, string>()
+  const wanted = normalizePlanHash(planId)
+  const collect = (content: string, status: string, title: string | undefined, plan: string | undefined): void => {
+    if (!title || !wanted || normalizePlanHash(plan ?? "") !== wanted || !status) return
+    statuses.set(title.trim(), status.trim())
+  }
+  for (const file of listTaskFiles(join(tasksDir, "active"))) {
+    const content = readFileSync(file, "utf8")
+    collect(content, parseFrontmatter(content).status ?? "", /^# (.+)$/m.exec(content)?.[1], /^> 计划：(\S+)/m.exec(content)?.[1])
+  }
+  for (const file of listTaskFiles(join(tasksDir, "archive"))) {
+    const content = readFileSync(file, "utf8")
+    for (const block of content.split(/\n(?=## )/)) {
+      const status = /状态：([^\s　]+)/.exec(block)?.[1]
+      // 真实归档块首行是 `## 日期-负责人-简述`，任务标题在 `# …`；测试夹具可直接用 `## 标题`
+      const title = /^# (.+)$/m.exec(block)?.[1] ?? /^## (.+)$/m.exec(block)?.[1]
+      collect(block, status ?? "", title, /^> 计划：(\S+)/m.exec(block)?.[1])
+    }
+  }
+  return statuses
+}
+
+// 重印前刷新「状态」列：计划表缓存是计划时快照，恢复时按任务档当前状态覆盖
+export function refreshPlanStatuses(table: string, tasksDir: string, planId: string): string {
+  const statuses = currentStatuses(tasksDir, planId)
+  if (statuses.size === 0) return table
+  const lines = table.split("\n")
+  const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
+  if (headerIndex < 0) return table
+  const header = (lines[headerIndex] ?? "").split("|").slice(1, -1).map((cell) => cell.trim())
+  const taskIndex = header.indexOf("任务")
+  const statusIndex = header.indexOf("状态")
+  if (taskIndex < 0 || statusIndex < 0) return table
+  for (let index = headerIndex + 2; index < lines.length; index++) {
+    const line = lines[index] ?? ""
+    if (!line.startsWith("|")) break
+    const cells = line.split("|").slice(1, -1).map((cell) => cell.trim())
+    const task = cells[taskIndex]
+    const status = task ? statuses.get(task) : undefined
+    if (!status) continue
+    cells[statusIndex] = status
+    lines[index] = `| ${cells.join(" | ")} |`
+  }
+  return lines.join("\n")
+}
+
 // 重印用读取：忽略有效期，并把 mtime 续到当前时刻（恢复执行时续租）
-export function showPlanTable(cwd: string, hash: string, now = new Date()): string | null {
+export function showPlanTable(cwd: string, hash: string, now = new Date(), tasksDir?: string): string | null {
   const file = findPlanTemp(cwd, hash)
   if (!file) return null
   try {
-    const table = readFileSync(file, "utf8").trim()
-    if (!table) return null
+    const cached = readFileSync(file, "utf8").trim()
+    if (!cached) return null
     utimesSync(file, now, now)
-    return table
+    return tasksDir ? refreshPlanStatuses(cached, tasksDir, hash) : cached
   } catch {
     return null
   }

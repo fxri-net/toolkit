@@ -11,13 +11,13 @@
     ".vitepress/theme/Layout.vue",
     ".vitepress/theme/components/HeroAside.vue",
     ".vitepress/theme/components/ResponsiveTables.vue",
-    ".vitepress/theme/components/RuleComposer.vue",
     ".vitepress/theme/components/WidthToggle.vue",
-    ".vitepress/theme/components/diagrams/ConceptMap.vue",
     ".vitepress/theme/components/diagrams/DiagramFrame.vue",
     ".vitepress/theme/components/diagrams/DiagramNode.vue",
-    ".vitepress/theme/components/diagrams/TaskJourney.vue",
-    ".vitepress/theme/components/diagrams/ModelMap.vue"
+    "components/RuleComposer.vue",
+    "components/diagrams/ConceptMap.vue",
+    "components/diagrams/TaskJourney.vue",
+    "components/diagrams/ModelMap.vue"
   ],
   "exclude": ["node_modules", ".vitepress/cache", ".vitepress/dist"]
 }

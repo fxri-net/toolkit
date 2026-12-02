@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join, normalize } from "node:path"
 import { createMarkdownRenderer } from "vitepress"
 import { COMMAND_REGISTRY } from "../command-registry"
-import { JOURNEY_LINKS, MODEL_LINKS, PIPELINE_LAYERS } from "../../docs/.vitepress/theme/components/diagrams/links"
+import { JOURNEY_LINKS, MODEL_LINKS, PIPELINE_LAYERS } from "../../docs/components/diagrams/links"
 
 // 图示节点合集：三层结构 + 任务旅程 + 五类资产
 const DIAGRAM_LINKS = [...PIPELINE_LAYERS.flatMap((layer) => layer.nodes), ...JOURNEY_LINKS, ...MODEL_LINKS]

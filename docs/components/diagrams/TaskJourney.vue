@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 任务旅程图：编号徽标 + 自适应网格，列数随可用宽度增减，窄屏两列
 import { JOURNEY_LINKS } from "./links"
-import DiagramNode from "./DiagramNode.vue"
+import DiagramNode from "../../.vitepress/theme/components/diagrams/DiagramNode.vue"
 </script>
 
 <template>

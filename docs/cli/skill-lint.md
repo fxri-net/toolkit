@@ -29,6 +29,8 @@ toolkit skill lint skills/ --ignore 'fxri-temp-*'  # 跳过误报技能（按目
   `references/` 下未被任何文档引用的文件只告警
 - **敏感信息**：私钥块、常见令牌前缀、机器相关绝对路径（盘符 + 用户目录、`/Users/`、`/home/`）命中即错误；
   通用占位示例（如 `/home/<user>`、`C:\Users\<name>`）放行
+- **通用性**：通用技能正文不得出现本仓开发命令、产物入口、`scripts/*.mjs` 与 `src/**` 路径，命中即错误；
+  生成物（`references/skill-dirs.generated.md`）豁免
 - **重复与基准**：跨检查根同名技能报错；传 `--base <ref>` 时，技能内容相对基准有变更（行尾归一后比较）则版本必须更高
 
 `--ignore` 按技能目录名或相对检查根的路径匹配；`--prefix` 传空串表示不要求前缀。

@@ -200,6 +200,22 @@ describe("敏感信息", () => {
   })
 })
 
+describe("通用技能不写本仓专有实现", () => {
+  it("开发命令与源码路径命中即错误，生成物豁免", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", { extraBody: "运行 `pnpm verify --full`，见 `src/gates/registry.ts` 与 `scripts/verify.mjs`。" })
+    const report = lintSkills({ dirs: [root] })
+    expect(codes(report)).toEqual(expect.arrayContaining(["repo-command", "repo-path"]))
+    expect(report.issues.filter((issue) => issue.code === "repo-command").length).toBeGreaterThan(0)
+
+    const generated = makeRoot()
+    writeSkill(generated, "fxri-beta", {
+      extraReferences: { "references/skill-dirs.generated.md": "由 `scripts/generate-skill-dirs.mjs` 生成，勿手改" },
+    })
+    expect(codes(lintSkills({ dirs: [generated] }))).not.toContain("repo-path")
+  })
+})
+
 describe("目标解析", () => {
   it("目录缺失、无技能与同名技能均按错误处理", () => {
     const missing = join(makeRoot(), "nope")

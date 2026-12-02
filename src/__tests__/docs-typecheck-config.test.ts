@@ -23,7 +23,7 @@ describe("文档类型检查配置", () => {
       files?: string[]
     }
     // TS 的 include 不会展开 .vue，必须有 files 显式列出
-    expect(config.files).toContain(".vitepress/theme/components/RuleComposer.vue")
+    expect(config.files).toContain("components/RuleComposer.vue")
   })
 
   it("docs 下所有 .vue 都显式列入 tsconfig files", () => {
@@ -36,7 +36,7 @@ describe("文档类型检查配置", () => {
   })
 
   it("生成的 RULESET 使用可变类型，不再退回 as const 只读断言", () => {
-    const generated = readFileSync(join(docsRoot, ".vitepress", "theme", "components", "rules.generated.ts"), "utf8")
+    const generated = readFileSync(join(docsRoot, "components", "rules.generated.ts"), "utf8")
     expect(generated).toContain("export const RULESET: Ruleset")
     expect(generated).not.toContain("as const")
   })

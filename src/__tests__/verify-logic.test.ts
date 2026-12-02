@@ -1,6 +1,6 @@
 // 构建触发面：测试文件不触发构建，源码、构建配置与 tsconfig 仍触发
 import { describe, expect, it } from "vitest"
-import { isTransientFailure, touchesBuild } from "../../scripts/verify-logic.mjs"
+import { fullRunAuthorizationProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "../../scripts/verify-logic.mjs"
 
 describe("verify 构建触发面", () => {
   it("测试文件不触发构建", () => {
@@ -31,8 +31,7 @@ describe("verify 构建触发面", () => {
   })
 })
 
-describe("verify 环境抖动判定", () => {
-  it("文件占用、权限与超时类错误判为可重试", () => {
+describe("verify 环境抖动判定", () => {  it("文件占用、权限与超时类错误判为可重试", () => {
     for (const text of [
       "Error: EPERM: operation not permitted, unlink 'docs/.temp/x.js'",
       "EBUSY: resource busy or locked",
@@ -55,6 +54,57 @@ describe("verify 环境抖动判定", () => {
       "",
     ]) {
       expect(isTransientFailure(text), text).toBe(false)
+    }
+  })
+})
+
+describe("本地全量授权", () => {
+  it("未申请放行时不限制", () => {
+    expect(fullRunAuthorizationProblem(false, "")).toBeNull()
+  })
+
+  it("--allow-full 缺授权原句或原句为空时拒绝", () => {
+    expect(fullRunAuthorizationProblem(true, "")).toContain("--authorization")
+    expect(fullRunAuthorizationProblem(true, "   ")).toContain("--authorization")
+  })
+
+  it("附用户授权原句时放行", () => {
+    expect(fullRunAuthorizationProblem(true, "发版前跑一次全量")).toBeNull()
+  })
+})
+
+describe("本地全量闸门", () => {
+  const tasksRel = ".tasks"
+  const statusOf = (status: string) => new Map([[".tasks/active/202612/a.md", status]])
+  const taskEntry = [{ path: ".tasks/active/202612/a.md" }]
+
+  it("仅阻塞 / 搁置 / 待办任务档未提交时放行", () => {
+    for (const status of ["阻塞", "搁置", "待办"]) {
+      const gate = shouldBlockFullRun({ isCI: false, preflight: false, allowFull: false, entries: taskEntry, tasksRel, statusByPath: statusOf(status) })
+      expect(gate.block, status).toBe(false)
+    }
+  })
+
+  it("进行中、已完成任务档与其他未提交文件都拦", () => {
+    for (const status of ["进行中", "已完成"]) {
+      const gate = shouldBlockFullRun({ isCI: false, preflight: false, allowFull: false, entries: taskEntry, tasksRel, statusByPath: statusOf(status) })
+      expect(gate.block, status).toBe(true)
+    }
+    for (const path of ["src/a.ts", "docs/a.md", ".tasks/archive/202612/20261202.md"]) {
+      const gate = shouldBlockFullRun({ isCI: false, preflight: false, allowFull: false, entries: [{ path }], tasksRel, statusByPath: new Map() })
+      expect(gate.block, path).toBe(true)
+    }
+  })
+
+  it("CI、预检口径与 --allow-full 不拦", () => {
+    const entries = [{ path: "src/a.ts" }]
+    const statusByPath = new Map()
+    for (const flags of [
+      { isCI: true, preflight: false, allowFull: false },
+      { isCI: false, preflight: true, allowFull: false },
+      { isCI: false, preflight: false, allowFull: true },
+    ]) {
+      expect(shouldBlockFullRun({ ...flags, entries, tasksRel, statusByPath }).block).toBe(false)
     }
   })
 })

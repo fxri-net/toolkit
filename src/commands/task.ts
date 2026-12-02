@@ -1,5 +1,5 @@
 // tasks 命令：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出的注册入口与打印
-import { existsSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import type { Command } from "commander"
 import { renderSummaryLines, renderTaskBoard } from "../tasks/list"
@@ -26,9 +26,9 @@ import { validateTasks, type CheckIssue } from "../tasks/validate"
 import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo } from "../tasks/staged"
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
-import { createTask, defaultOwner, updateTask } from "../tasks/edit"
+import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
 import { normalizePlanHash, parsePlanRows, planHash, planIdFor, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
-import { assertPlanStart, collectReferencedPlanHashes, showPlan } from "../tasks/plan-gate"
+import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { pairWaiverInputs } from "../tasks/waivers"
 import { inferScopeDefault } from "../tasks/scope-default"
 import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
@@ -1005,7 +1005,7 @@ export function registerTasksCommands(program: Command): void {
         const cwd = process.cwd()
         const dir = resolveTasksPath(undefined)
         if (options.show) {
-          const table = showPlan(cwd, options.show)
+          const table = showPlan(cwd, options.show, dir)
           if (!table) throw new Error(`计划表缓存不存在：${options.show}；用 --row 重新出表`)
           console.log(table)
           console.log(`\n计划表哈希：${normalizePlanHash(options.show)}`)
@@ -1025,6 +1025,27 @@ export function registerTasksCommands(program: Command): void {
         console.log(table)
         console.log(`\n计划表哈希：${hash}`)
         console.log(`计划表标识：${planIdFor(cwd, hash)}`)
+      } catch (e) {
+        console.error(`⚠️ ${(e as Error).message}`)
+        process.exitCode = 1
+      }
+    })
+
+  // 恢复执行：按任务已登记的计划标识重印并续租，避免中断后忘记重贴计划表
+  addTasksCommonOptions(tasksCmd.command("resume <key>").description("恢复执行：重印任务登记的计划表并续租"))
+    .action((key: string, options: TasksCommonOptions) => {
+      const dir = resolveTasksPath(options.dir)
+      try {
+        const file = findActiveTask(dir, key)
+        const result = resumePlan({ cwd: process.cwd(), tasksDir: dir, content: readFileSync(file, "utf8") })
+        if (!result.ok) {
+          console.error(`⚠️ ${result.detail}`)
+          process.exitCode = 1
+          return
+        }
+        console.log("计划表（重印并续租）：")
+        console.log(result.table)
+        console.log(line.hint("已续租；把表格贴回回复正文后继续执行"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1263,8 +1284,40 @@ export function registerTasksCommands(program: Command): void {
     .requiredOption("-m, --message <text>", "提交信息（类型：描述）")
     .action(async (key: string, options: TasksCommonOptions & { message: string }) => {
       if (!(await ensureProjectSelected())) return
+      const dir = resolveTasksPath(options.dir)
+      // 提交前提示暂存区多块候选：TTY 让用户选择，选合并 / 拆分则停下执行命令，不自动改写
+      const archiveDir = join(dir, "archive").replace(/\\/g, "/")
+      const candidates = checkStagedArchiveCandidates(process.cwd(), archiveDir)
+      if (candidates.length > 0) {
+        console.warn(`⚠️ 暂存区单提交新增多个归档块：${candidates.length} 项`)
+        for (const candidate of candidates) {
+          console.warn(`  ${candidate.file}：${candidate.blocks.join("、")}`)
+          renderArchiveCandidateOptions(candidate)
+        }
+        if (isInteractive()) {
+          const choice = await askSelect<"merge" | "split" | "skip">({
+            message: "如何处置这些归档块？",
+            choices: [
+              { name: "合并同类需求的归档块（推荐）", value: "merge" },
+              { name: "按任务拆分提交", value: "split" },
+              { name: "暂不处理，继续提交", value: "skip" },
+            ],
+            default: "merge",
+          })
+          if (choice === null) {
+            reportCancelled()
+            return
+          }
+          if (choice !== "skip") {
+            console.log(line.hint("请先执行上面的命令处理归档块，再重新提交"))
+            return
+          }
+        } else {
+          console.log(line.hint("非交互环境：默认推荐合并同类需求的归档块；本次继续提交，请在提交前处理"))
+        }
+      }
       try {
-        const result = commitTask({ tasksDir: resolveTasksPath(options.dir), key, message: options.message })
+        const result = commitTask({ tasksDir: dir, key, message: options.message })
         console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
         for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
         // 任务区在仓库外：归档不进项目仓库，只提示边界，不阻断代码提交

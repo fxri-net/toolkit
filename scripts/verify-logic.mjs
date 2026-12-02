@@ -35,3 +35,47 @@ const TRANSIENT_PATTERNS = [
 export function isTransientFailure(output) {
   return TRANSIENT_PATTERNS.some((pattern) => pattern.test(output))
 }
+
+// 未提交改动里可豁免全量闸门的任务状态：阻塞 / 搁置 / 待办不是在推进的工作
+export const EXEMPT_TASK_STATUSES = ["阻塞", "搁置", "待办"]
+
+/**
+ * 过滤出会阻止本地全量的未提交改动：仅任务区 active/ 下状态为阻塞 / 搁置 / 待办的任务档可豁免。
+ * @param {Array<{path: string}>} entries git status 解析结果（仓库根相对路径）
+ * @param {string} tasksRel 任务区相对仓库根的路径
+ * @param {Map<string, string>} statusByPath 任务档相对路径 → 状态
+ * @return {Array<{path: string}>} 阻止项
+ */
+export function blockingWorkingTreeChanges(entries, tasksRel, statusByPath) {
+  const prefix = tasksRel ? `${tasksRel.replace(/\\/g, "/")}/active/` : "active/"
+  return entries.filter((entry) => {
+    const path = entry.path.replace(/\\/g, "/")
+    if (!path.startsWith(prefix) || !path.endsWith(".md")) return true
+    const status = statusByPath.get(path) ?? statusByPath.get(entry.path) ?? ""
+    return !EXEMPT_TASK_STATUSES.includes(status)
+  })
+}
+
+/**
+ * 全量放行授权：--allow-full 必须附用户授权原句，避免任务期用标志绕过未提交改动检查。
+ * @param {boolean} allowFull 是否给了 --allow-full
+ * @param {string} authorization 用户授权原句
+ * @return {string|null} 问题说明；null 表示可放行或未申请放行
+ */
+export function fullRunAuthorizationProblem(allowFull, authorization) {
+  if (!allowFull) return null
+  if (String(authorization ?? "").trim()) return null
+  return "已给 --allow-full 但缺少 --authorization <用户授权原句>；任务期请用 task verify，发版等确需全量时附用户原句"
+}
+
+/**
+ * 本地全量闸门判定：CI、预检口径与 --allow-full 不拦；git 不可用（entries 为 null）不拦。
+ * @param {object} input 判定输入
+ * @return {{block: boolean, files: string[]}} 是否拒绝与阻止文件清单
+ */
+export function shouldBlockFullRun(input) {
+  if (input.isCI || input.preflight || input.allowFull) return { block: false, files: [] }
+  if (input.entries === null) return { block: false, files: [] }
+  const blocking = blockingWorkingTreeChanges(input.entries, input.tasksRel, input.statusByPath)
+  return { block: blocking.length > 0, files: blocking.map((entry) => entry.path) }
+}

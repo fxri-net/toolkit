@@ -15,6 +15,7 @@
     { "text": "改一处漏了别处", "expect": "derived-sync" },
     { "text": "文档死链", "expect": "docs-quality" },
     { "text": "本地过 CI 报错", "expect": "quality-gate" },
+    { "text": "门禁挡住已授权的改动", "expect": "authorized-waiver" },
     { "text": "规则越补越漏", "expect": "admission-first" },
     { "text": "删除后无法恢复", "expect": "safe-delete" },
     { "text": "产物跑到父目录", "expect": "path-boundary" },

@@ -28,7 +28,7 @@
 | C-22 | 门禁单源与时点 | 改验收或发版：任务级只跑改动面（归档前）、各检查项互不短路一次列全；全量只在发版等不可逆流程前跑一次，提交与推送不跑；派生点前置补齐 | common | [AGENTS.md](../../AGENTS.md)、`scripts/verify.mjs`、[task-spec.md](../../skills/fxri-plan-task/references/task-spec.md) §6 |
 | C-23 | 测试现场形态 | 写模拟现场的测试时：每种真实现场形态都要有用例，不得只造一种（路径写法含真实路径与链接别名）；实现返回真实形态时期望值同归一 | testing | [testing.md](./testing.md) |
 | C-25 | 版本括注 | 写文档时：版本括注只标单一能力点首次引入且紧邻对象，演进史交 CHANGELOG | docs | [docs.md](./docs.md) |
-| C-26 | 降级不静默 | 处理用户显式传值时：无法采纳须 stderr 告警并说明回落，否则非 0 退出 | common | [common.md](./common.md) C-26 |
+| C-26 | 降级不静默 | 处理用户显式传值时：无法采纳须 stderr 告警并说明回落，否则非 0 退出 | common | [common.md](./common.md) |
 | C-28 | 规则落门禁 | 新增可检出要求时：同批补检测入口，且置于不可逆动作之前 | common | [common.md](./common.md) |
 | C-29 | 门禁环境无关 | 新增或改门禁步骤时：固定时区等环境变量，合成数据 UTC、真实任务数据东八区 | common | [common.md](./common.md) |
 | C-30 | 配置分层 | 读写配置时：三层（全局→项目→本地）分层覆盖，`config status` 只列来源不打印值；可写键与默认值以 `src/config-keys.ts` 为单源 | common | [config.md](../../docs/config.md)、[cli.md](../../docs/cli.md)、`src/config-keys.ts` |
@@ -43,28 +43,29 @@
 | C-45 | 命名与封装统一 | 写代码或命名时：动词族与谓词形态固定、参数用 options/config、当前源码不用 fx 前缀（新增前缀须先立目录与白名单）、全局命名带 FX_TOOLKIT_ 标识；展示基建须收敛单模块并落门禁；兼容读取须写明移除版本 | common | [common.md](./common.md) |
 | C-46 | 运行时版本基线 | 写代码时：以 engines 为唯一基线、只用基线已稳定 API、最低版本须有 CI 回归入口、类型声明与基线一致 | platform | [platform.md](./platform.md) |
 | C-47 | 交互与入口统一 | 新增或改命令入口 / 交互时：交互走 `cli-ui` 基座，写操作预览 + 确认 + `--yes`，裸命令按域类型给视图，强制交互用 `--interactive`，入口矩阵以 `docs/cli.md` 为准 | common | [common.md](./common.md)、[cli.md](../../docs/cli.md) |
-| C-48 | 单一真源与事实注册表 | 改代码、文档或技能前：同一事实只留一个 owner，按派生 > 指针 > 生成 > 校验选手段，用户可见事实不得只放本仓，新增事实先登记 `F-<n>` | common | [common.md](./common.md) C-48 |
-| C-49 | 离线自包含 | 写技能或工具提示时：规范正文、候选清单与升级步骤随包分发，技能内远端链接须标可选，跨技能引用带兜底，升级提示给本地入口 | common | [common.md](./common.md) C-49、`scripts/check-consistency.mjs` |
+| C-48 | 单一真源与事实注册表 | 改代码、文档或技能前：同一事实只留一个 owner，按派生 > 指针 > 生成 > 校验选手段，用户可见事实不得只放本仓，新增事实先登记 `F-<n>` | common | [common.md](./common.md) |
+| C-49 | 离线自包含 | 写技能或工具提示时：规范正文、候选清单与升级步骤随包分发，技能内远端链接须标可选，跨技能引用带兜底，升级提示给本地入口 | common | [common.md](./common.md)、`scripts/check-consistency.mjs` |
 | C-50 | 人读文案与机器键分离 | 写 CLI 人读文案时：文本层只给中文，机器键只进 JSON；交互选项带一行影响面说明（只作展示）；称谓、符号与提示语按 `docs/glossary.md` 术语与 `docs/cli.md` 文案约定 | common | [docs/cli.md](../../docs/cli.md) 文案约定 |
-| C-51 | 声明式写入即收敛 | 改配置后需要同步派生物时：写命令内完成预览 → 落配置 → 收敛 → 报告，幂等且失败不静默；低层写入口只提示漂移与收敛命令 | common | [common.md](./common.md) C-51 |
-| C-52 | 命令域归属 | 加命令时：顶层只做跨域编排，单域初始化与配置动作归该域，编排层调用域内命令而非复制实现 | common | [common.md](./common.md) C-52 |
-| C-53 | 规则模块独立可读 | 写规则模块时：不得具名引用其它模块，跨模块说明改语义自述，推荐预设须能独立读通 | common | [common.md](./common.md) C-53 |
-| C-55 | 入口收敛优先 | 新增或改命令入口时：同一能力只留一条入口，裸命令承担默认行为，强制交互用 `--interactive`，旧入口直接移除不留别名，破坏性变更标 `重大：` | common | [common.md](./common.md) C-55 |
-| C-56 | 测试文件归并 | 写或补测试时：按被测主题归并到既有测试文件、源删测删、每版盘点冗余；存量碎片不强制合并 | testing | [testing.md](./testing.md) C-56 |
-| C-57 | 测试临时目录前缀与入口 | 建测试临时目录时：只能走 `helpers.tempDir` / `tempPath`，前缀须为 `fxts-tk-`，不得直接引用系统临时目录 | testing | [testing.md](./testing.md) C-57 |
-| C-58 | 使用者文案口径 | 写使用者页面时：主语是工具、单页只对一个收件人说话、面向调度者以委托语为组织单位、命令只进一次性接入或参考页、日常动作写结果、本仓纪律不写成义务 | docs | [docs.md](./docs.md) C-58 |
-| C-59 | 规则文本收件人 | 写规则模块或规则页可复制块时：收件人是 AI，凡指向用户的授权、确认与选择一律写「用户」，`你` 只用于给 AI 定角色 | common | [common.md](./common.md) C-59 |
+| C-51 | 声明式写入即收敛 | 改配置后需要同步派生物时：写命令内完成预览 → 落配置 → 收敛 → 报告，幂等且失败不静默；低层写入口只提示漂移与收敛命令 | common | [common.md](./common.md) |
+| C-52 | 命令域归属 | 加命令时：顶层只做跨域编排，单域初始化与配置动作归该域，编排层调用域内命令而非复制实现 | common | [common.md](./common.md) |
+| C-53 | 规则模块独立可读 | 写规则模块时：不得具名引用其它模块，跨模块说明改语义自述，推荐预设须能独立读通 | common | [common.md](./common.md) |
+| C-55 | 入口收敛优先 | 新增或改命令入口时：同一能力只留一条入口，裸命令承担默认行为，强制交互用 `--interactive`，旧入口直接移除不留别名，破坏性变更标 `重大：` | common | [common.md](./common.md) |
+| C-56 | 测试文件归并 | 写或补测试时：按被测主题归并到既有测试文件、源删测删、每版盘点冗余；存量碎片不强制合并 | testing | [testing.md](./testing.md) |
+| C-57 | 测试临时目录前缀与入口 | 建测试临时目录时：只能走 `helpers.tempDir` / `tempPath`，前缀须为 `fxts-tk-`，不得直接引用系统临时目录 | testing | [testing.md](./testing.md) |
+| C-58 | 使用者文案口径 | 写使用者页面时：主语是工具、单页只对一个收件人说话、面向调度者以委托语为组织单位、命令只进一次性接入或参考页、日常动作写结果、本仓纪律不写成义务 | docs | [docs.md](./docs.md) |
+| C-59 | 规则文本收件人 | 写规则模块或规则页可复制块时：收件人是 AI，凡指向用户的授权、确认与选择一律写「用户」，`你` 只用于给 AI 定角色 | common | [common.md](./common.md) |
 | C-60 | 能力变更多面一致 | 能力变更归档前：按面清单逐面核对并标注已同步 / 无触达；最少两方即成立，本仓面含能力自身、文档、skills、concepts、变更集、规则锚点、conventions | common | [AGENTS.md](../../AGENTS.md) 质量门 |
-| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 `MAJOR.MINOR` 两位并用 `schemaVersion`；各契约独立递增，同批次同影响只升一次；读取兼容旧写法 | common | [common.md](./common.md) C-61 |
+| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 `MAJOR.MINOR` 两位并用 `schemaVersion`；各契约独立递增，同批次同影响只升一次；读取兼容旧写法 | common | [common.md](./common.md) |
 | C-62 | 单一主入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
-| C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) C-63 |
-| C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有可核验的交付物改动即可，类型不作限定（仓库文件只是其中一类）；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) C-64 |
-| C-65 | 概念本体实现中立 | 写概念条目时：正文只用通用词，产品名 / 路径 / 命令 / 自有机制名只进参考实现；新增概念走六项自检，文档不写数量硬编码 | common | [common.md](./common.md) C-65 |
-| C-68 | 分发依赖边界 | 新增或修改跨仓分发产物时：源码只导入接收方已声明的直接依赖与相对模块，不得依赖其传递依赖，并补导入面守卫 | common | [common.md](./common.md) C-68 |
-| C-69 | 文档索引分层 | 写高层文档索引时：只收无标识入口页，带标识子页由总页与侧栏承载；行序取侧栏遍历顺序的子序列 | docs | [docs.md](./docs.md) C-69 |
+| C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) |
+| C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有可核验的交付物改动即可，类型不作限定（仓库文件只是其中一类）；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) |
+| C-65 | 概念本体实现中立 | 写概念条目时：正文只用通用词，产品名 / 路径 / 命令 / 自有机制名只进参考实现；新增概念走六项自检，文档不写数量硬编码 | common | [common.md](./common.md) |
+| C-68 | 分发依赖边界 | 新增或修改跨仓分发产物时：源码只导入接收方已声明的直接依赖与相对模块，不得依赖其传递依赖，并补导入面守卫 | common | [common.md](./common.md) |
+| C-69 | 文档索引分层 | 写高层文档索引时：只收无标识入口页，带标识子页由总页与侧栏承载；行序取侧栏遍历顺序的子序列 | docs | [docs.md](./docs.md) |
 | C-70 | 清单排序 | 写清单或新增条目时：参考面按稳定键升序、发现面按任务分组、主题面组序声明、相关度面按声明维度、生成物交生成器；同一对象跨面同序，命令域序取 `DOMAIN_ORDER`，豁免登记台账 | common | 概念「清单排序」（`concepts/catalog.json`）、`scripts/order-policy.mjs`、`scripts/check-order.mjs` |
-| C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判分发物本体 / 分发等价物 / 本仓特有项三问，只允许指针、触发面与差异说明，不以归档面替代索引 | common | [common.md](./common.md) C-71 |
+| C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判分发物本体 / 分发等价物 / 本仓特有项三问，只允许指针、触发面与差异说明，不以归档面替代索引 | common | [common.md](./common.md) |
 | C-72 | 规则通用性与可选标注 | 写全局规则或规则模块时：只写跨项目通用纪律；仅部分项目成立的步骤（发布、CI、变更集、特定工具）用「【可选】」标注适用条件；必然事件（流水线自动执行、工具默认行为）不复述 | common | [AGENTS.md](../../AGENTS.md) 质量门 5、[docs/rules/ai.md](../../docs/rules/ai.md)「怎么改这份规则」 |
+| C-73 | 分发技能实现中立 | 写随包分发的技能时：正文与 references 只写角色、判据与占位符；本仓开发命令、产物入口、脚本与源码路径不得出现；生成物由脚本维护并豁免正文检查 | common | `src/skills/lint.ts`（机检）、[SKILL.md](../../skills/fxri-writing-skill/SKILL.md)「实现中立」 |
 
 ## 三、用法说明
 
@@ -72,3 +73,5 @@
 - **本项目**：单端 `toolkit`；条文按主题分册承载（见索引归属列），`common` 只放跨面原则。
 - **读写与维护**：读取与写入判定见 `skills/fxri-plan-task/references/conventions-spec.md`；退休条目看 `retired.md`，常规不读。
 - **技能已承载的条目不入索引**：规则全文已在随包 `skills/` 内的，直接按对应 SKILL.md 执行。
+
+

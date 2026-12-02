@@ -1,5 +1,5 @@
 // 文档站统一主题：模板随包分发，--check 校验公共规则未漂移，--write 刷新模板并保留各站品牌段
-import { copyFileSync, existsSync, mkdirSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
@@ -10,16 +10,20 @@ export const THEME_VERSION = "2.7"
 
 const HEADER = `/* fxri-docs-theme: ${THEME_VERSION} */`
 // 站点可能定制的入口文件：覆盖前先备份，避免 docs theme write 静默丢改动
-const ROOT_FILES = ["index.ts", "Layout.vue"] as const
-// 框架组件与构建期辅助：随模板原样覆盖，站点差异只写在品牌段
-const COMPONENT_FILES = [
-  "components/WidthToggle.vue",
-  "components/HeroAside.vue",
-  "components/ResponsiveTables.vue",
-  // 表格构建期增强与宽度首帧初始化：均被配置或组件直接引用
-  "markdown-tables.ts",
-  "width-init.ts",
-] as const
+const CUSTOMIZABLE_FILES = ["index.ts", "Layout.vue"] as const
+// 模板目录即分发清单：递归读取，新增文件自动纳入 check / write，不再依赖手工枚举
+function listFiles(root: string, prefix = ""): string[] {
+  const dir = prefix ? join(root, prefix) : root
+  if (!existsSync(dir)) return []
+  const files: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || entry.name.includes(".toolkit-backup-")) continue
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) files.push(...listFiles(root, rel))
+    else if (entry.isFile()) files.push(rel)
+  }
+  return files.sort()
+}
 // 任一合法版本标记都可解析（兼容早期的整数式 v1）：升级时据此保留品牌段，再由 --check 判定版本是否落后
 const HEADER_PATTERN = /^\/\* fxri-docs-theme: (?:v\d+|\d+\.\d+) \*\/$/
 const BRAND_START = "/* fxri-docs-theme:brand-start */"
@@ -89,6 +93,13 @@ export function checkDocsWiring(docsDir: string): ThemeWiringResult {
         `    head: [widthInitHeadEntry()]`,
     )
   }
+  if (!/fxri\s*:\s*\{[\s\S]*?defaultWidth\s*:\s*DEFAULT_WIDTH[\s\S]*?\}/.test(source)) {
+    problems.push(
+      `站点配置未把 DEFAULT_WIDTH 接入 themeConfig.fxri.defaultWidth，本地宽度偏好可能失效（${configFile}）：\n` +
+        `    import { DEFAULT_WIDTH, widthInitHeadEntry } from "./theme/width-init"\n` +
+        `    themeConfig: { fxri: { defaultWidth: DEFAULT_WIDTH } }`,
+    )
+  }
   return { checked: true, problems }
 }
 
@@ -141,7 +152,30 @@ function firstDiffLine(expected: string, actual: string): number {
   return line + 1
 }
 
-// 校验主题目录：入口与组件全文一致，custom.css 页头与公共段一致；品牌段自由
+// 品牌段只允许令牌声明：出现选择器或普通属性即说明站点私有样式混进了分发模板
+function checkBrandTokens(brand: string): string[] {
+  const problems: string[] = []
+  const lines = brand.replace(/\/\*[\s\S]*?\*\//g, "").split("\n")
+  const selectorAllowed = /^(?::root|\.dark|html(?:\.dark)?|@media[^{]*|@supports[^{]*)$/
+  for (const [index, raw] of lines.entries()) {
+    const line = raw.trim()
+    if (!line) continue
+    if (line.includes("{")) {
+      const selector = line.slice(0, line.indexOf("{")).trim()
+      if (selector && !selectorAllowed.test(selector)) {
+        problems.push(`品牌段只允许 :root / .dark 的令牌声明，第 ${index + 1} 行出现选择器「${selector}」`)
+      }
+    }
+    const declaration = line.match(/^([-\w]+)\s*:/)
+    const token = declaration?.[1]
+    if (token && !token.startsWith("--")) {
+      problems.push(`品牌段只允许自定义属性声明，第 ${index + 1} 行出现「${token}」`)
+    }
+  }
+  return problems
+}
+
+// 校验主题目录：模板目录全文一致，custom.css 页头与公共段一致；品牌段只允许令牌声明
 export function checkDocsTheme(themeDir: string, templateDir = defaultThemeTemplateDir()): ThemeCheckResult {
   const problems: string[] = []
   const templateCss = splitTheme(readTextFile(join(templateDir, "custom.css")))
@@ -151,8 +185,9 @@ export function checkDocsTheme(themeDir: string, templateDir = defaultThemeTempl
     problems.push(`模板版本标记与 THEME_VERSION 不一致（模板 ${templateCss.header}，期望 ${HEADER}）；同步模板首行`)
   }
 
-  // 入口与组件逐字比对：站点定制应写进品牌段，其余按模板刷新
-  for (const file of [...ROOT_FILES, ...COMPONENT_FILES]) {
+  // 模板目录即分发清单：模板有的文件必须存在且逐字一致
+  const templateFiles = listFiles(templateDir).filter((file) => file !== "custom.css")
+  for (const file of templateFiles) {
     const target = join(themeDir, file)
     if (!existsSync(target)) {
       problems.push(`缺少 ${file}（执行 toolkit docs theme write 生成）：${target}`)
@@ -160,6 +195,14 @@ export function checkDocsTheme(themeDir: string, templateDir = defaultThemeTempl
     }
     if (normalize(readTextFile(target)) !== normalize(readTextFile(join(templateDir, file)))) {
       problems.push(`${file} 与模板不一致（执行 toolkit docs theme write 刷新）`)
+    }
+  }
+  // 站点主题目录多出的文件不自动删除，但必须报出：主题目录应整体可分发，站点私有内容移出 theme
+  for (const file of listFiles(themeDir).filter((file) => file !== "custom.css")) {
+    if (!templateFiles.includes(file)) {
+      problems.push(
+        `站点主题存在模板未分发的文件 ${file}：把站点私有内容移出 theme，或补入 templates/docs-theme 后再分发`,
+      )
     }
   }
 
@@ -181,6 +224,7 @@ export function checkDocsTheme(themeDir: string, templateDir = defaultThemeTempl
         const replacements = legacy.map((token) => `${token} → ${LEGACY_BRAND_TOKENS[token]}`).join("、")
         problems.push(`custom.css 品牌段仍使用 1.x 令牌（${replacements}）；执行 toolkit docs theme write 迁移`)
       }
+      problems.push(...checkBrandTokens(site.brand))
     }
   }
   return { ok: problems.length === 0, problems }
@@ -201,11 +245,11 @@ export function writeDocsTheme(
   const backups: string[] = []
   mkdirSync(themeDir, { recursive: true })
 
-  for (const file of [...ROOT_FILES, ...COMPONENT_FILES]) {
+  for (const file of listFiles(templateDir).filter((item) => item !== "custom.css")) {
     const target = join(themeDir, file)
     const content = readTextFile(join(templateDir, file))
-    // 入口文件可能被站点定制：内容与模板不同时先备份；组件属框架文件，按模板原样覆盖
-    const customizable = (ROOT_FILES as readonly string[]).includes(file)
+    // 入口文件可能被站点定制：内容与模板不同时先备份；其余模板文件按原样覆盖
+    const customizable = (CUSTOMIZABLE_FILES as readonly string[]).includes(file)
     if (customizable && existsSync(target) && normalize(readTextFile(target)) !== normalize(content)) {
       backups.push(backupFile(target))
     }

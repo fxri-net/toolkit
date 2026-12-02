@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 const root = process.cwd()
 const rulesDir = join(root, "templates", "rules")
-const outFile = join(root, "docs", ".vitepress", "theme", "components", "rules.generated.ts")
+const outFile = join(root, "docs", "components", "rules.generated.ts")
 const ruleset = JSON.parse(readFileSync(join(rulesDir, "ruleset.json"), "utf8"))
 const modules = Object.fromEntries(
   ruleset.modules.map((mod) => [mod.id, readFileSync(join(rulesDir, mod.file), "utf8").replace(/\r\n/g, "\n")]),

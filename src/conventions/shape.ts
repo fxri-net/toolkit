@@ -212,6 +212,77 @@ function indexCellDefects(state: CarrierState): ShapeDefect[] {
   return defects
 }
 
+// S11：索引表被空行 / 非表格行隔断后仍出现 `| C-<n> |` 行时，后续条目不会被解析
+function indexBreakDefects(state: CarrierState): ShapeDefect[] {
+  if (!existsSync(state.indexFile)) return []
+  const lines = readTextFile(state.indexFile).split(/\r?\n/)
+  const table = findTable(lines, INDEX_ANCHOR_HEADER)
+  if (!table) return []
+  const end = table.rowLines[table.rowLines.length - 1] ?? table.separatorLine
+  for (let index = end + 1; index < lines.length; index++) {
+    const line = lines[index] ?? ""
+    if (/^#{1,6}\s/.test(line)) break
+    if (/^\|\s*C-\d+\s*\|/.test(line)) {
+      return [
+        {
+          file: state.indexFile,
+          line: index + 1,
+          message: `${INDEX_FILE} 第 ${index + 1} 行前存在空行或非表格行，索引表被隔断：该条及后续条目不会被解析；删除断行后重跑 convention status`,
+        },
+      ]
+    }
+  }
+  return []
+}
+
+// S12：history.md 中未退休的活跃 ID 必须出现在索引表，避免只留演进记录、常规读面缺条
+function historyIndexDefects(state: CarrierState): ShapeDefect[] {
+  if (!state.hasHistory || !existsSync(state.historyFile)) return []
+  const historyTable = findTable(readTextFile(state.historyFile).split(/\r?\n/), HISTORY_ANCHOR_HEADER)
+  if (!historyTable) return []
+  const indexIds = new Set(readIndexRows(readTextFile(state.indexFile)).map((row) => row.id.trim()))
+  const retiredIds = new Set<string>()
+  if (existsSync(state.retiredFile)) {
+    const retired = findTable(readTextFile(state.retiredFile).split(/\r?\n/), RETIRED_ANCHOR_HEADER)
+    for (const row of retired?.rows ?? []) {
+      const id = (row[0] ?? "").replace(/`/g, "").trim()
+      if (/^C-\d+$/.test(id)) retiredIds.add(id)
+    }
+  }
+  for (let index = 0; index < historyTable.rows.length; index++) {
+    const row = historyTable.rows[index] ?? []
+    const id = (row[0] ?? "").replace(/`/g, "").trim()
+    if (!/^C-\d+$/.test(id) || indexIds.has(id) || retiredIds.has(id)) continue
+    return [
+      {
+        file: state.historyFile,
+        line: (historyTable.rowLines[index] ?? 0) + 1,
+        message: `${HISTORY_FILE} 的活跃条目 ${id} 未出现在索引表：一级读面缺条；补索引行，或确认作废后迁入 ${RETIRED_FILE}`,
+      },
+    ]
+  }
+  return []
+}
+
+// S13：源列重复本行 ID 属冗余（链接已指向分册）；有额外定位信息时写短述，不重复 ID
+function sourceSelfIdDefects(state: CarrierState): ShapeDefect[] {
+  const defects: ShapeDefect[] = []
+  for (const row of readIndexRows(readTextFile(state.indexFile))) {
+    const matched = /^C-(\d+)$/.exec(row.id.trim())
+    if (!matched) continue
+    const self = new RegExp(`(^|[^A-Za-z0-9_-])C-${matched[1]}(?![0-9-])`)
+    if (self.test(row.source)) {
+      defects.push({
+        file: state.indexFile,
+        line: row.line,
+        message: `${INDEX_FILE} 条目 ${row.id} 的「${SOURCE_HEADER}」列重复本行 ID：链接已指向分册，删掉重复 ID；有额外定位信息时写短述`,
+      })
+      break
+    }
+  }
+  return defects
+}
+
 // 载体表形态检测入口：无 index.md 一律无偏离；文风与列集合类只在 v3 校验，列数脱节对任何形态都校验
 export function detectShapeDefects(state: CarrierState): ShapeDefect[] {
   if (!state.hasIndex) return []
@@ -223,6 +294,9 @@ export function detectShapeDefects(state: CarrierState): ShapeDefect[] {
       ...straySourceDefects(state),
       ...historyWordingDefects(state),
       ...indexCellDefects(state),
+      ...indexBreakDefects(state),
+      ...historyIndexDefects(state),
+      ...sourceSelfIdDefects(state),
     )
   defects.push(...columnCountDefects(state))
   return defects

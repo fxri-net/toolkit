@@ -44,7 +44,7 @@ function findVueImports(files: string[]): string[] {
 describe("writeDocsTheme / checkDocsTheme", () => {
   it("空目录写入后校验通过，生成入口、切换组件与样式", () => {
     const result = writeDocsTheme(dir)
-    expect(result.written).toHaveLength(8)
+    expect(result.written).toHaveLength(10)
     expect(checkDocsTheme(dir)).toEqual({ ok: true, problems: [] })
   })
 
@@ -97,6 +97,31 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     const changed = checkDocsTheme(dir)
     expect(changed.ok).toBe(false)
     expect(changed.problems[0]).toContain("公共规则与模板不一致（第")
+  })
+
+  it("品牌段出现选择器或普通属性时报错，令牌声明仍放行", () => {
+    writeDocsTheme(dir)
+    const cssPath = join(dir, "custom.css")
+    const original = readFileSync(cssPath, "utf8")
+    writeFileSync(
+      cssPath,
+      original.replace(
+        "}\n/* fxri-docs-theme:brand-end */",
+        "}\n.fx-diagram .fx-frame {\n  margin: 0;\n}\n/* fxri-docs-theme:brand-end */",
+      ),
+    )
+    const result = checkDocsTheme(dir)
+    expect(result.ok).toBe(false)
+    expect(result.problems.join("\n")).toContain("品牌段只允许")
+  })
+
+  it("站点主题多出模板未分发的文件时报漂移", () => {
+    writeDocsTheme(dir)
+    mkdirSync(join(dir, "components", "site"), { recursive: true })
+    writeFileSync(join(dir, "components", "site", "Only.vue"), "<template><div /></template>\n")
+    const result = checkDocsTheme(dir)
+    expect(result.ok).toBe(false)
+    expect(result.problems.join("\n")).toContain("components/site/Only.vue")
   })
 
   it("缺少文件或缺少标记行时给出可执行的修复提示", () => {
@@ -236,10 +261,11 @@ describe("默认宽度单源与站点接线", () => {
       join(dir, ".vitepress", "config.mts"),
       [
         'import { fxriMarkdownTables } from "./theme/markdown-tables"',
-        'import { widthInitHeadEntry } from "./theme/width-init"',
+        'import { DEFAULT_WIDTH, widthInitHeadEntry } from "./theme/width-init"',
         "export default {",
         "  markdown: { config: (md) => md.use(fxriMarkdownTables) },",
         "  head: [widthInitHeadEntry()],",
+        "  themeConfig: { fxri: { defaultWidth: DEFAULT_WIDTH } },",
         "}",
       ].join("\n"),
     )
@@ -251,9 +277,29 @@ describe("默认宽度单源与站点接线", () => {
     writeFileSync(join(dir, ".vitepress", "config.mts"), "export default {}\n")
     const result = checkDocsWiring(dir)
     expect(result.checked).toBe(true)
-    expect(result.problems).toHaveLength(2)
+    expect(result.problems).toHaveLength(3)
     expect(result.problems.join("\n")).toContain('import { fxriMarkdownTables } from "./theme/markdown-tables"')
     expect(result.problems.join("\n")).toContain('import { widthInitHeadEntry } from "./theme/width-init"')
+    expect(result.problems.join("\n")).toContain("defaultWidth: DEFAULT_WIDTH")
+  })
+
+  it("缺少 themeConfig.fxri.defaultWidth 时单独告警", () => {
+    mkdirSync(join(dir, ".vitepress"), { recursive: true })
+    writeFileSync(
+      join(dir, ".vitepress", "config.mts"),
+      [
+        'import { fxriMarkdownTables } from "./theme/markdown-tables"',
+        'import { widthInitHeadEntry } from "./theme/width-init"',
+        "export default {",
+        "  markdown: { config: (md) => md.use(fxriMarkdownTables) },",
+        "  head: [widthInitHeadEntry()],",
+        "}",
+      ].join("\n"),
+    )
+    const result = checkDocsWiring(dir)
+    expect(result.checked).toBe(true)
+    expect(result.problems).toHaveLength(1)
+    expect(result.problems[0]).toContain("themeConfig.fxri.defaultWidth")
   })
 
   it("未找到站点配置时跳过接线检查", () => {

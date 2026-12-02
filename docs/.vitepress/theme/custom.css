@@ -15,6 +15,8 @@
   --fx-accent-soft: rgba(143, 155, 255, 0.16);
   --fx-shadow: rgba(0, 0, 0, 0.32);
 }
+/* fxri-docs-theme:brand-end */
+/* 以下为公共视觉规则：由 toolkit 统一分发，逐字一致，勿手改 */
 
 /* 图示共享基座：层框、节点卡与徽标只在这里定义，组件只负责排列 */
 .fx-diagram {
@@ -134,8 +136,6 @@
     transition: none;
   }
 }
-/* fxri-docs-theme:brand-end */
-/* 以下为公共视觉规则：由 toolkit 统一分发，逐字一致，勿手改 */
 
 /* 宽度体系：整站两种宽度模式，默认宽屏 */
 :root {

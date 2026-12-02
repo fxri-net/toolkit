@@ -5,6 +5,7 @@
     "addressee-first": { "commands": [], "skills": ["fxri-writing-docs"], "templates": [], "checks": ["src/__tests__/docs-narrative.test.ts"] },
     "admission-first": { "commands": [], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
     "agent-catalog-adapters": { "commands": ["toolkit skill"], "skills": [], "templates": [], "checks": [] },
+    "authorized-waiver": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/__tests__/gate-waivers.test.ts"] },
     "build-trigger": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
     "config-layers": { "commands": ["toolkit config"], "skills": [], "templates": [], "checks": [] },
     "conventions-carrier": { "commands": ["toolkit convention", "toolkit rule"], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },

@@ -59,6 +59,15 @@ export function parseRegisteredPaths(content: string): string[] {
 const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
   spawnSync("git", args, { cwd, encoding: "utf8", env })
 
+// 已登记但工作区不存在的路径：只有 git 确认是删除（暂存或未暂存）才放行，避免把漏建文件当成删除
+function isDeleted(cwd: string, path: string): boolean {
+  const result = git(cwd, ["status", "--porcelain", "--", path])
+  if (result.status !== 0) return false
+  return (result.stdout ?? "")
+    .split("\n")
+    .some((line) => line.length > 2 && (line[0] === "D" || line[1] === "D"))
+}
+
 // 在途任务：已开工（进行中 / 阻塞）才可能已有未提交改动；待办 / 搁置尚未动文件，不算冲突
 const IN_FLIGHT_STATUSES = new Set(["进行中", "阻塞"])
 
@@ -126,6 +135,17 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
   // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
   const issues: string[] = []
+  // 本次提交的归档一致性：含业务面文件时须同时含任务区 archive/ 变更；O(登记路径)，不扫历史。
+  // 绕过 task commit 的手工提交由 CI 的推送范围校验兜底
+  const ARCHIVE_BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "concepts/"]
+  if (!external) {
+    const tasksRel = relative(cwd, input.tasksDir).split(sep).join("/")
+    const hasBusiness = scoped.some((path) => ARCHIVE_BUSINESS_PREFIXES.some((prefix) => path.startsWith(prefix)))
+    const hasArchive = Boolean(tasksRel) && scoped.some((path) => path.startsWith(`${tasksRel}/archive/`))
+    if (hasBusiness && !hasArchive) {
+      issues.push("本次提交含业务面文件但没有归档变更：先运行 toolkit task archive，或确认只改文档 / 变更集")
+    }
+  }
   // 用户授权豁免：非法豁免行本身是问题；合法豁免只放宽对应可豁免项，硬门不受影响
   const { valid: waivers, problems: waiverProblems } = validateGateWaivers(content)
   if (waiverProblems.length > 0) issues.push(...waiverProblems.map((problem) => problem.message))
@@ -136,7 +156,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     if (waived.has("carrier-registration")) warnings.push("已按授权豁免：carrier-registration")
     else issues.push(...carrierIssues.map((issue) => issue.message))
   }
-  const missing = scoped.filter((path) => !existsSync(join(cwd, path)))
+  const missing = scoped.filter((path) => !existsSync(join(cwd, path)) && !isDeleted(cwd, path))
   if (missing.length > 0) issues.push(`登记的文件不存在：${missing.join("、")}`)
 
   const overlap = findOverlap(input.tasksDir, file, paths)

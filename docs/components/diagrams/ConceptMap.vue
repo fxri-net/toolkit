@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // 三层结构图：上层为仓库资产，中层为随包分发的能力，下层为一次性接入动作，节点均可点
 import { PIPELINE_LAYERS } from "./links"
-import DiagramFrame from "./DiagramFrame.vue"
-import DiagramNode from "./DiagramNode.vue"
+import DiagramFrame from "../../.vitepress/theme/components/diagrams/DiagramFrame.vue"
+import DiagramNode from "../../.vitepress/theme/components/diagrams/DiagramNode.vue"
 </script>
 
 <template>

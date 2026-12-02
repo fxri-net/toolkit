@@ -45,7 +45,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 46、命令组 17
+能力简报：规则模块 6、技能 10、概念 47、命令组 17
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -67,7 +67,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs <version>
   fxri-writing-skill <version>
 
-概念（46）：
+概念（47）：
   test-tiers｜测试分层
   single-source｜单一真源
   coverage-tiers｜覆盖率分层
@@ -81,6 +81,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   three-way-consistency｜多面一致
   release-pipeline｜发版链路
   derived-sync｜派生内容同步
+  authorized-waiver｜授权豁免
   docs-quality｜文档质量门
   admission-first｜先定放行条件
   responsive-docs｜响应式文档站
@@ -117,7 +118,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
 
 命令组（17）：
   setup
-  task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、plan、stats、update、verify
+  task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、plan、resume、stats、update、verify
   status
   workspace：context、init、open
   capability
@@ -960,11 +961,13 @@ Commands:
 exports[`各域行为与错误路径 > docs theme 写入 1`] = `
 "退出码：0
 --- stdout ---
-✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/index.ts
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/Layout.vue
-✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/HeroAside.vue
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/ResponsiveTables.vue
+✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
+✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramFrame.vue
+✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramNode.vue
+✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/index.ts
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/markdown-tables.ts
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/width-init.ts
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/custom.css
@@ -979,12 +982,14 @@ exports[`各域行为与错误路径 > docs theme 校验 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 主题与模板不一致（8 项）
-  - 缺少 index.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/index.ts
+⚠️ 主题与模板不一致（10 项）
   - 缺少 Layout.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/Layout.vue
-  - 缺少 components/WidthToggle.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
   - 缺少 components/HeroAside.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/HeroAside.vue
   - 缺少 components/ResponsiveTables.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/ResponsiveTables.vue
+  - 缺少 components/WidthToggle.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
+  - 缺少 components/diagrams/DiagramFrame.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramFrame.vue
+  - 缺少 components/diagrams/DiagramNode.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramNode.vue
+  - 缺少 index.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/index.ts
   - 缺少 markdown-tables.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/markdown-tables.ts
   - 缺少 width-init.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/width-init.ts
   - 缺少 custom.css（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/custom.css"
@@ -1011,15 +1016,17 @@ exports[`各域行为与错误路径 > docs 导航校验 1`] = `
 exports[`各域行为与错误路径 > docs 裸命令 1`] = `
 "退出码：1
 --- stdout ---
-⚠️ 主题校验失败（8 项）
+⚠️ 主题校验失败（10 项）
 跳过产物校验：未找到 .vitepress/dist（需先执行文档站构建）
 ✔ 标题与索引校验通过：1 页、0 个目录表
 --- stderr ---
-  ✖ 缺少 index.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/index.ts
   ✖ 缺少 Layout.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/Layout.vue
-  ✖ 缺少 components/WidthToggle.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
   ✖ 缺少 components/HeroAside.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/HeroAside.vue
   ✖ 缺少 components/ResponsiveTables.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/ResponsiveTables.vue
+  ✖ 缺少 components/WidthToggle.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
+  ✖ 缺少 components/diagrams/DiagramFrame.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramFrame.vue
+  ✖ 缺少 components/diagrams/DiagramNode.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramNode.vue
+  ✖ 缺少 index.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/index.ts
   ✖ 缺少 markdown-tables.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/markdown-tables.ts
   ✖ 缺少 width-init.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/width-init.ts
   ✖ 缺少 custom.css（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/custom.css
@@ -2816,6 +2823,7 @@ Commands:
                                prepare 刷新钩子）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   plan [options]               渲染计划表并输出哈希与标识；--show 重印已缓存计划并续租
+  resume [options] <key>       恢复执行：重印任务登记的计划表并续租
   stats [options]              任务统计：周期 / 滞留 / 吞吐
   update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash
                                与执行类开工原句

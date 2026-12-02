@@ -57,8 +57,20 @@ export function assertPlanLease(input: { cwd: string; tasksDir: string; content:
 }
 
 // 重印计划表并续租；返回 null 表示缓存不存在
-export function showPlan(cwd: string, hash: string): string | null {
-  return showPlanTable(cwd, hash)
+export function showPlan(cwd: string, hash: string, tasksDir?: string): string | null {
+  return showPlanTable(cwd, hash, new Date(), tasksDir)
+}
+
+// 恢复执行：按任务档登记的计划标识重印并续租；失败时给出可照做的原因
+export function resumePlan(input: { cwd: string; tasksDir: string; content: string }): { ok: boolean; table?: string; detail?: string } {
+  const hash = parsePlanHash(input.content)
+  if (!hash) return { ok: false, detail: "任务档未登记计划标识：先运行 toolkit task plan 出表，并用 --plan-hash 登记" }
+  if (isExternal(input.tasksDir, input.cwd)) {
+    return { ok: false, detail: "任务区在当前项目外：请在目标任务项目内运行 toolkit task resume <键>" }
+  }
+  const table = showPlanTable(input.cwd, hash, new Date(), input.tasksDir)
+  if (!table) return { ok: false, detail: `计划表缓存缺失或已过期：${hash}；先运行 toolkit task plan 重新出表` }
+  return { ok: true, table }
 }
 
 // 收集 active 任务引用的计划哈希：清理只删无人引用的缓存

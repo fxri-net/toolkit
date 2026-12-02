@@ -211,6 +211,16 @@ const SENSITIVE_PATTERNS: Array<{ code: string; label: string; re: RegExp }> = [
   },
 ]
 
+// 通用技能不写本仓专有实现：开发命令、产物入口与源码路径换一个项目就不成立，须改角色表述或占位符
+const REPO_SPECIFIC_PATTERNS: Array<{ code: string; re: RegExp }> = [
+  { code: "repo-command", re: /\bpnpm (?:verify|build|typecheck|test)(?:[ \t]+--?[a-z-]+)*/g },
+  { code: "repo-command", re: /node dist\/cli\.js/g },
+  { code: "repo-path", re: /\bscripts\/[a-z0-9-]+\.mjs\b/g },
+  { code: "repo-path", re: /\bsrc\/[a-z0-9-]+\/[a-z0-9./-]+/g },
+]
+// 生成物不在正文检查面：文件头已声明由脚本生成，请改生成器而不是手改正文
+const REPO_SPECIFIC_EXEMPT = new Set(["references/skill-dirs.generated.md"])
+
 // 展示路径：cwd 内用相对路径（统一正斜杠），cwd 外用绝对路径
 function displayPath(file: string): string {
   const rel = relative(process.cwd(), file)
@@ -441,6 +451,21 @@ function checkSensitive(target: SkillTarget, files: SkillFile[], issues: SkillLi
   }
 }
 
+// 通用技能不写本仓专有实现：入口与 references 同时生效，生成物豁免
+function checkRepoSpecific(files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
+  for (const file of files) {
+    const inFace = file.rel === SKILL_ENTRY || file.rel.startsWith(`${REFERENCES_DIR}/`)
+    if (!inFace || !file.rel.endsWith(".md") || REPO_SPECIFIC_EXEMPT.has(file.rel)) continue
+    const text = normalizeText(contentOf(file.abs, overrides))
+    for (const pattern of REPO_SPECIFIC_PATTERNS) {
+      for (const matched of text.matchAll(pattern.re)) {
+        const line = text.slice(0, matched.index).split("\n").length
+        pushIssue(issues, file.abs, "error", pattern.code, `通用技能不写本仓专有实现：${matched[0]}（改为角色表述或占位符）`, line)
+      }
+    }
+  }
+}
+
 // 入口篇幅：字符硬上限与行数两档阈值；超硬上限报错，超告警线只告警
 function checkBudget(entry: string, issues: SkillLintIssue[], options: { warnLines: number; maxLines: number; budget: number; warnChars: number }, overrides: ContentOverrides): void {
   const text = normalizeText(contentOf(entry, overrides))
@@ -581,6 +606,7 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   checkReferences(target, files, issues, overrides)
   checkUnusedReferences(target, files, issues, overrides)
   checkSensitive(target, files, issues, overrides)
+  checkRepoSpecific(files, issues, overrides)
   return files
 }
 

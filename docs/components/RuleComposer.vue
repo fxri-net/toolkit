@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 规则组合器：模块选择、拖拽排序、实时预览、一键复制与本机记忆
 import { computed, onMounted, ref } from "vue"
-import { composeModules, type RuleModule } from "../../../../src/rules/core"
+import { composeModules, type RuleModule } from "../../src/rules/core"
 import { RULESET, RULE_MODULES } from "./rules.generated"
 
 const STORAGE_KEY = "fxri-toolkit:rules:v1"

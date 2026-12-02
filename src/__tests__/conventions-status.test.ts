@@ -245,6 +245,42 @@ describe("索引体检", () => {
     expect(report.items.filter((i) => i.message.includes(`索引表存在重复 ID ${idOf(1)}`))).toHaveLength(1)
   })
 
+  it("索引表被空行隔断时告警，后续条目不再静默丢失", () => {
+    const root = makeDir("fxts-tk-status-break-")
+    const cwd = makeDir("fxts-tk-status-break-cwd-")
+    makeCarrier(
+      root,
+      `| ${idOf(1)} | 四级时间源 | 建档时：当场打点优先 | common | [common.md](./common.md) |
+
+| ${idOf(2)} | 路径书写 | 写路径时：仓库根相对路径 | common | [common.md](./common.md) |`,
+    )
+
+    const report = conventionsStatus(root, cwd)
+    expect(report.items.filter((i) => i.message.includes("索引表被隔断"))).toHaveLength(1)
+  })
+
+  it("history.md 的活跃 ID 不在索引表时告警", () => {
+    const root = makeDir("fxts-tk-status-history-")
+    const cwd = makeDir("fxts-tk-status-history-cwd-")
+    makeCarrier(root, cleanRows, {
+      extra: {
+        [HISTORY_FILE]: `${HISTORY_TITLE}\n\n${HISTORY_TABLE_HEADER}\n| --- | --- | --- |\n| \`C-9\` | 新立：测试条目 | 任务 |\n`,
+      },
+    })
+
+    const report = conventionsStatus(root, cwd)
+    expect(report.items.filter((i) => i.message.includes("活跃条目 C-9 未出现在索引表"))).toHaveLength(1)
+  })
+
+  it("源列重复本行 ID 时告警", () => {
+    const root = makeDir("fxts-tk-status-selfid-")
+    const cwd = makeDir("fxts-tk-status-selfid-cwd-")
+    makeCarrier(root, `| ${idOf(1)} | 四级时间源 | 建档时：当场打点优先 | common | [common.md](./common.md) C-1 |`)
+
+    const report = conventionsStatus(root, cwd)
+    expect(report.items.filter((i) => i.message.includes("重复本行 ID"))).toHaveLength(1)
+  })
+
   it("归属悬空时告警，保留归属 common / index 不误报", () => {
     const root = makeDir("fxts-tk-status-owner-")
     const cwd = makeDir("fxts-tk-status-owner-cwd-")
@@ -703,7 +739,11 @@ describe("演进记录首列体检", () => {
   it("v3 载体首列均为行内代码包裹的稳定 ID 时不告警", () => {
     const root = makeDir("fxts-tk-status-hid-ok-")
     const cwd = makeDir("fxts-tk-status-hid-ok-cwd-")
-    makeCarrier(root, cleanRows, { extra: { "history.md": makeHistory(`| \`${idOf(1)}\` | 当场打点优先 | 建档评估 |\n| \`${idOf(2)}\` | 先查后写 | 建档评估 |\n`) } })
+    makeCarrier(
+      root,
+      `${cleanRows}\n| ${idOf(2)} | 路径书写 | 写路径时：仓库根相对路径 | common | [common.md](./common.md) |`,
+      { extra: { "history.md": makeHistory(`| \`${idOf(1)}\` | 当场打点优先 | 建档评估 |\n| \`${idOf(2)}\` | 先查后写 | 建档评估 |\n`) } },
+    )
 
     const report = conventionsStatus(root, cwd)
     expect(report.items.filter((i) => i.message.includes("行首列不是稳定的规则 ID"))).toEqual([])

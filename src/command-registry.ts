@@ -60,6 +60,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "task list", stage: "current", tier: "advanced" },
   { path: "task normalize", stage: "current" },
   { path: "task plan", stage: "current" },
+  { path: "task resume", stage: "current" },
   { path: "task stats", stage: "current" },
   { path: "task update", stage: "current" },
   { path: "task verify", stage: "current" },

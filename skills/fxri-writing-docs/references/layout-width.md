@@ -51,14 +51,14 @@
   `themeConfig.fxri.defaultWidth` 与 head 条目都引用同一常量，不在站点配置另写字面量；
 - `html` 类由 `widthInitHeadEntry()` 生成的 head 条目在首次绘制前应用（需要自组装标签时用 `widthInitScript()`）；
   站点在 `head` 接入后，默认窄屏与本地窄屏偏好都不再出现首屏切换；未接入时仍会有一次切换；
-- `docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables` 与宽度脚本，缺失只告警并给可复制片段；
-  `docs theme write` 结束时同样打印接线提醒。
+- `docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables`、接入宽度脚本与 `themeConfig.fxri.defaultWidth: DEFAULT_WIDTH`，
+  缺失只告警并给可复制片段；`docs theme write` 结束时同样打印接线提醒。
 
 ## 下游接入
 
 ```bash
-toolkit docs theme write   # 写入 index.ts / Layout.vue / 组件 / markdown-tables.ts / width-init.ts / custom.css
-toolkit docs theme check   # 校验入口与组件全文一致、公共段逐字一致
+toolkit docs theme write   # 写入模板目录下全部文件（入口、组件、图示基座、构建期辅助与 custom.css）
+toolkit docs theme check   # 校验模板目录全文一致、公共段逐字一致、站点多出文件与品牌段非令牌样式
 ```
 
 - 从 2.5 及更早版本升级只需跑一次 `write`；模板 2.6 不再要求下游安装 `vue` / `vue-tsc`；
@@ -78,6 +78,7 @@ toolkit docs theme check   # 校验入口与组件全文一致、公共段逐字
 - 开关排序：只把组件塞进插槽不设 `order`，会跑到亮暗按钮右侧；竖线要么复用 `::before`，要么统一自绘，不能两套并存。
 - 首屏闪烁：选了窄屏模式的用户刷新时会先见宽屏——接入 `widthInitHeadEntry` 生成的 head 内联脚本后消失，不要再靠挂载后改类硬扛。
 - 组件缺失或漂移：只刷 `custom.css` 不补组件，`check` 报缺少文件；手改组件会被下一次 `write` 覆盖。
+- 把站点私有选择器写进品牌段：`check` 会报「品牌段只允许令牌声明」；样式应放独立 CSS 或公共段，品牌段只留 `--fx-*` 令牌。
 - 无条件提供 hero 插槽：没配置也会把 hero 判成双栏，右侧空着、正文变窄；插槽必须按配置存在。
 - 把业务文案写进模板组件：分发出去会污染其他站点；组件只做通用渲染，内容走 frontmatter。
 - 分发组件直接 `import "vue"`：下游只声明 `vitepress` 时，pnpm 严格布局下解析不到，IDE 报 2307；

@@ -9,12 +9,11 @@ import { fileURLToPath } from "node:url"
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 // 业务面：这些目录承载对外行为或随包内容，改动须留下归档块
 const BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "concepts/"]
-// 基线默认取远端主分支；浅克隆取不到时打印跳过原因，由推送后 CI 的全量口径兜底
-const DEFAULT_BASE = "origin/main"
-
+// 基线取本次推送范围（CI 传入 VERIFY_DIFF_BASE）或显式 --base；本地未提供时不扫历史：
+// 每次提交的归档一致性已在 task commit 中逐次校验，历史审计改为按需手动执行
 const args = process.argv.slice(2)
 const baseIndex = args.indexOf("--base")
-const base = baseIndex >= 0 ? (args[baseIndex + 1] ?? DEFAULT_BASE) : DEFAULT_BASE
+const base = baseIndex >= 0 ? (args[baseIndex + 1] ?? "") : (process.env.VERIFY_DIFF_BASE ?? "").trim()
 
 // 执行 git 并取 stdout；失败返回 null，由调用方决定跳过还是报错
 function git(list) {
@@ -55,6 +54,11 @@ if (outside) {
 
 if (!existsSync(join(tasksAbs, "archive"))) {
   console.log(`提交归档一致性：跳过（未发现 ${tasksRel}/archive，任务区尚未初始化）`)
+  process.exit(0)
+}
+
+if (!base) {
+  console.log("提交归档一致性：跳过（本地未提供推送范围；每次提交已由 task commit 逐次校验，历史审计用 --base 手动执行）")
   process.exit(0)
 }
 

@@ -2,7 +2,7 @@
 // RuleComposer 交互：默认选择、预设、排序、复制与 localStorage 恢复
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
-import RuleComposer from "../../docs/.vitepress/theme/components/RuleComposer.vue"
+import RuleComposer from "../../docs/components/RuleComposer.vue"
 
 const STORAGE_KEY = "fxri-toolkit:rules:v1"
 const originalClipboard = navigator.clipboard

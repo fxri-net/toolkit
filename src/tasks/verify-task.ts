@@ -43,8 +43,11 @@ export interface RunAffectedOptions {
 // 显式测试别名：源码文件名与实际覆盖测试不同名时登记，先于同名候选
 const TEST_ALIASES: Record<string, string[]> = {
   "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
+  "src/conventions/shape.ts": ["src/__tests__/conventions-status.test.ts"],
+  "src/docs/theme.ts": ["src/__tests__/docs-theme.test.ts"],
   "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
   "src/gates/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
+  "src/skills/lint.ts": ["src/__tests__/skills-lint.test.ts"],
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
   "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
@@ -115,10 +118,15 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
     const result = runner(process.execPath, [cli, "docs", "check"], cwd)
     push("文档校验", result, "四项通过", "docs-check")
   }
-  // 仓库静态自检：复用 pnpm verify 的 preflight 单一步骤清单（类型 / 派生 / 可读性等），脚本不存在时跳过
+  // 仓库静态自检：复用 pnpm verify 的 preflight 单一步骤清单（类型 / 派生 / 可读性等），脚本不存在时跳过；
+  // 已在上面执行的 lint / 规范一致性按 --exclude 跳过，避免同一次验收重复跑
   if (existsSync(join(cwd, "scripts", "verify.mjs"))) {
+    const excludes: string[] = []
+    if (plan.sources.length > 0) excludes.push("lint")
+    if (plan.skills || plan.docs || plan.templates) excludes.push("consistency")
     const waiveArgs = (options.waive ?? []).flatMap((id) => ["--waive", id])
-    const result = runner(process.execPath, ["scripts/verify.mjs", "--preflight", ...waiveArgs], cwd)
+    const excludeArgs = excludes.length > 0 ? ["--exclude", excludes.join(",")] : []
+    const result = runner(process.execPath, ["scripts/verify.mjs", "--preflight", ...excludeArgs, ...waiveArgs], cwd)
     push("仓库静态自检（preflight）", result, "通过")
   }
   const suites = new Set(plan.tests)

@@ -371,6 +371,36 @@
       "examples": ["改命令清单后，同步升级说明、帮助快照与总览表一次完成"]
     },
     {
+      "id": "authorized-waiver",
+      "name": "授权豁免",
+      "aliases": ["门禁豁免", "授权降级"],
+      "category": "delivery",
+      "summary": "门禁默认阻断；用户明确授权的一次性偏离凭原句降为提醒，硬门不可豁免，长期偏离转配置。",
+      "problem": "默认全拦会把已授权的偏离当成失败；全部改提醒又等于没有门禁。",
+      "value": ["已授权偏离不被反复阻断", "偏离留痕可审计", "硬门不被放行"],
+      "adoptionLevel": "tooling",
+      "triggers": ["门禁挡住已授权的改动", "授权后还要反复改", "能不能临时放行", "豁免太严或太松"],
+      "signals": ["用户已明确授权但门禁仍阻断", "把检查全部改成提醒来绕开门禁"],
+      "variants": [
+        { "id": "task-waiver", "name": "任务级豁免", "summary": "任务记录登记检查项与用户原句，命中项只提醒；任务归档后失效。" },
+        { "id": "commit-trailer", "name": "提交尾注", "summary": "提交信息写入豁免标识，流水线按提交范围放行，不长期生效。" },
+        { "id": "config-exemption", "name": "配置型豁免", "summary": "长期偏离改用基线、排除清单或档位，不挂任务豁免。" }
+      ],
+      "related": ["quality-gate", "admission-first", "fail-loud"],
+      "adoption": {
+        "prerequisites": ["能区分硬门与策略门", "能引用用户授权原句"],
+        "steps": [
+          { "title": "分级", "detail": "先列检查项并标注硬门 / 策略门；硬门始终阻断，不参与豁免。" },
+          { "title": "绑定证据", "detail": "策略门偏离由用户原句授权并登记检查项与原句，缺证据不放行。" },
+          { "title": "限定范围", "detail": "豁免随任务或提交生效，归档或提交范围结束后失效。" },
+          { "title": "转长期", "detail": "长期偏离改配置型豁免（基线 / 排除清单 / 档位），不长期挂任务豁免。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["用户授权归档块迁移，命中项只提醒并留原句", "永久放宽文档体量改用排除清单"]
+    },
+    {
       "id": "docs-quality",
       "name": "文档质量门",
       "aliases": ["文档检查"],
@@ -466,7 +496,7 @@
       "name": "质量门禁",
       "aliases": ["verify", "门禁"],
       "category": "delivery",
-      "summary": "本地与 CI 共用同一份步骤清单，按改动面分层、一次列全，失败阻断交付。",
+      "summary": "本地与 CI 共用同一份步骤清单，按改动面分层、一次列全；默认阻断，用户授权的一次性偏离可降为提醒。",
       "problem": "每处各写一份检查清单，本地与 CI 容易漂移。",
       "value": ["本地能复现 CI", "失败时一次列出全部问题"],
       "adoptionLevel": "tooling",
@@ -478,7 +508,7 @@
         { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动面跳过无关步骤，保留全量入口；本地取未推送批次，CI 取事件 diff。" },
         { "id": "counter-assertions", "name": "计数器断言", "summary": "性能与缓存回归用编译 / 排序计数判定，不用墙钟阈值，避免并行负载误报。" },
         { "id": "typecheck-tests", "name": "测试纳入类型检查", "summary": "类型检查须覆盖测试文件：测试目录常被配置排除，改测试时容易落进盲区。" },
-        { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；全量口径只在发版前一次，提交与推送交给 CI；用户授权的一次性偏离登记豁免后只提醒，硬门不放行。" }
+        { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；全量口径只在发版前跑一次，推送后由 CI 承担；用户授权的一次性偏离登记后只提醒，硬门不放行。" }
       ],
       "related": ["coverage-tiers", "docs-quality", "build-trigger"],
       "adoption": {
@@ -735,7 +765,7 @@
       "name": "任务生命周期",
       "aliases": ["任务流", "建档归档"],
       "category": "collaboration",
-      "summary": "方案确认后建档，按状态机推进，完成后归档并沉淀规范；归档记录不可变，验收在归档前。",
+      "summary": "方案确认后建档，按状态机推进，完成后归档并沉淀规范；恢复执行先重印计划表；归档记录不可变，验收在归档前。",
       "problem": "决策只留在对话里，会话结束就丢失。",
       "value": ["任务可追踪", "决策与交付留在仓库"],
       "adoptionLevel": "generic",
@@ -935,6 +965,7 @@
       "variants": [
         { "id": "three-questions", "name": "三问判定", "summary": "换一个项目还成立吗、是否已有规则或技能承载、它是判据还是实例参数，三问都指向通用才上移。" },
         { "id": "place-by-kind", "name": "按性质落点", "summary": "稳定纪律进规则，流程细节进技能，可迁移做法进概念，骨架进模板。" },
+        { "id": "portable-examples", "name": "示例可移植", "summary": "通用技能的示例用占位符与角色表述，不写本仓开发命令、产物入口或源码路径。" },
         { "id": "instance-stays", "name": "实例留项", "summary": "命令名、路径与阈值等实例参数留在项目侧，通用层只写角色与判据。" },
         { "id": "inward-restatement", "name": "内部复述收敛", "summary": "对外分发的内容不在本仓重复展开，只留指针、触发面与差异说明；退役前先判分发物本体、等价物与本仓特有项。" }
       ],

@@ -17,8 +17,8 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 
 | 子命令 | 行为 |
 | --- | --- |
-| `check` | 校验主题与模板是否一致：`index.ts`、`Layout.vue`、`components/WidthToggle.vue` 与模板全文一致，`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号）；品牌段改动不影响结果，但仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1。另检查站点配置接线：`markdown.config` 未注册 `fxriMarkdownTables` 或 `head` 未接入 `widthInitHeadEntry` / `widthInitScript` 时只告警并给可复制片段，不改退出码 |
-| `write` | 写入或刷新模板：保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，只替换页头与公共段；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，`WidthToggle.vue` 按模板原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，站点配置缺注册项时直接给出片段 |
+| `check` | 校验主题与模板是否一致：模板目录下全部文件逐字一致，站点主题多出的文件按漂移报出；`custom.css` 首行版本标记一致、公共段逐字一致（报出首个差异行号），品牌段只允许 `:root` / `.dark` 的令牌声明，出现选择器或普通属性即报错；仍用 1.x 的 `--site-*` 令牌时报废弃提示；不一致时退出码 1。另检查站点配置接线：`markdown.config` 未注册 `fxriMarkdownTables`、`head` 未接入 `widthInitHeadEntry` / `widthInitScript` 或 `themeConfig.fxri.defaultWidth` 未引用 `DEFAULT_WIDTH` 时只告警并给可复制片段，不改退出码 |
+| `write` | 写入或刷新模板：把模板目录下全部文件写入站点；保留既有品牌段，并把 `--site-accent` / `--site-glow` / `--site-shadow` / `--site-hero-angle` 迁移为 `--fx-accent` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`；`index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，其余模板文件按原样覆盖；既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，站点配置缺注册项时直接给出片段 |
 
 模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.7 */` 标记版本
 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本），
@@ -29,6 +29,23 @@ toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitep
 
 模板版本是否已对外发布，以发布标签上的模板首行为准：`git show v<版本>:templates/docs-theme/custom.css`。
 未随任何版本发布的批次内不重复升版，本仓的提交次数不构成升版理由。
+
+### 站点骨架
+
+`templates/docs-site/` 提供配置、首页、404 与 tsconfig 骨架，配合主题文件一起复用：
+
+```bash
+toolkit docs theme write
+cp templates/docs-site/config.example.mts docs/.vitepress/config.mts
+cp templates/docs-site/index.example.md docs/index.md
+cp templates/docs-site/404.example.md docs/404.md
+cp templates/docs-site/tsconfig.example.json docs/tsconfig.json
+```
+
+通用接线保持模板内容（表格插件、宽度首帧脚本、`themeConfig.fxri.defaultWidth`、sitemap 404 排除、中文界面文案）；
+站点名、简介、仓库地址、部署子路径、页脚、logo / og 图、hero / features 与 `site-nav.json` 按站点替换。
+骨架只含结构与占位符，角色、步骤、能力与链接都由使用方替换，不预设业务；`heroAside` 是可选通用侧栏卡片。
+`docs theme check` 会核对 `themeConfig.fxri.defaultWidth` 是否引用 `DEFAULT_WIDTH`，缺失只告警。
 
 ### 整站宽窄切换
 
@@ -116,7 +133,7 @@ export default defineConfig({
 统一外边距、内边距与圆角，内部首尾 margin 清零。移动端表面元素一律内缩、左右与正文对齐，折叠块 summary 最小高 44px。
 窄屏顶栏「更多」菜单去掉负外边距，768px 不再出现横向滚动。
 
-模板共八个文件，`check` 逐个校验、`write` 一并写入：
+模板共十个文件（含图示基座），`check` 逐个校验、`write` 一并写入：
 
 | 文件 | 作用 | 站点可定制 |
 | --- | --- | --- |
@@ -125,13 +142,17 @@ export default defineConfig({
 | `components/WidthToggle.vue` | 宽窄开关与偏好存储 | 否，按模板覆盖 |
 | `components/HeroAside.vue` | 首页右侧流程卡渲染 | 否，按模板覆盖 |
 | `components/ResponsiveTables.vue` | 动态表格的运行时兜底与宽表可聚焦 | 否，按模板覆盖 |
+| `components/diagrams/DiagramFrame.vue` | 图示层框（层号 + 层名 + 说明 + 插槽） | 否，按模板覆盖 |
+| `components/diagrams/DiagramNode.vue` | 图示节点卡（可选序号 + 标题 + 说明） | 否，按模板覆盖 |
 | `markdown-tables.ts` | 构建期表格增强插件（列数判定、外壳、字段标签） | 否，按模板覆盖 |
 | `width-init.ts` | 宽度偏好首帧初始化（`DEFAULT_WIDTH`、head 内联脚本与 head 条目生成） | 否，按模板覆盖 |
 | `custom.css` | 品牌段 + 公共视觉规则 | 品牌段保留，公共段逐字一致 |
 
-⚠️ 定制边界：颜色与间距走品牌段；宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，
+`ConceptMap` / `ModelMap` / `TaskJourney`、`RuleComposer` 等本站内容组件不在通用主题内，放在站点 `docs/components/` 下。
+
+⚠️ 定制边界：颜色与间距走品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；站点私有样式写独立 CSS 文件并在站点入口引入。宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，
 即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。
-组件文件与入口文件由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
+模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
 ⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。
 ⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，
