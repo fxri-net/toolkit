@@ -230,8 +230,16 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     clearVerifyStamp(cwd, input.key)
     const commit = (head.stdout ?? "").trim()
     const hash = parsePlanHash(content)
-    const planTasks = hash ? collectPlanTasks(input.tasksDir, hash) : null
-    const report = buildReport({ file, content, commit, planTable: hash ? readPlanTable(cwd, hash) : null, planTasks })
+    const planTable = hash ? readPlanTable(cwd, hash) : null
+    const fm = parseFrontmatter(content)
+    const planTasks = hash
+      ? collectPlanTasks(input.tasksDir, hash, {
+          created: (fm.created ?? "").trim(),
+          owner: (fm.owner ?? "").trim(),
+          planTable,
+        })
+      : null
+    const report = buildReport({ file, content, commit, planTable, planTasks })
     const reportText = report ? renderReport(report) : null
     return { task: basename(file, ".md"), paths: scoped, excluded, commit, warnings, external, report, reportText }
   } finally {

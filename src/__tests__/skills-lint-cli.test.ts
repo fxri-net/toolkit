@@ -97,7 +97,7 @@ describe("skills lint", () => {
 
   it("--strict 让告警按失败处理", async () => {
     const root = makeRoot()
-    writeSkill(root, "fxri-alpha", { bodyLines: 160 })
+    writeSkill(root, "fxri-alpha", { bodyLines: 1200 })
     expect((await runCli(["skill", "lint", root])).code).toBe(0)
     expect((await runCli(["skill", "lint", root, "--strict"])).code).toBe(1)
   })

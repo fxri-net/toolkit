@@ -19,15 +19,15 @@ import { tempDir } from "./helpers"
 
 describe("计划表临时渲染", () => {
   it("渲染固定列并按传入顺序编号", () => {
-    const rows = parsePlanRows(["R1|原句一|任务甲|写文件|待执行", "R2|原句二|任务乙|只读|待执行"])
+    const rows = parsePlanRows(["R1|任务甲|原句一|写文件|待执行", "R2|任务乙|原句二|只读|待执行"])
     const table = renderPlanTable(rows)
-    expect(table).toContain("| 顺序 | 需求 ID | 原始指令 | 任务 | 授权 | 状态 |")
-    expect(table).toContain("| 1 | R1 | 原句一 | 任务甲 | 写文件 | 待执行 |")
-    expect(table).toContain("| 2 | R2 | 原句二 | 任务乙 | 只读 | 待执行 |")
+    expect(table).toContain("| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |")
+    expect(table).toContain("| 1 | R1 | 任务甲 | 原句一 | 写文件 | 待执行 |")
+    expect(table).toContain("| 2 | R2 | 任务乙 | 原句二 | 只读 | 待执行 |")
   })
 
   it("哈希稳定且只取 12 位", () => {
-    const table = renderPlanTable(parsePlanRows(["R1|原句|任务|写文件|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|写文件|待执行"]))
     expect(planHash(table)).toMatch(/^[0-9a-f]{12}$/)
     expect(planHash(table)).toBe(planHash(table))
   })
@@ -36,7 +36,7 @@ describe("计划表临时渲染", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     mkdirSync(join(dir, "docs"), { recursive: true })
-    const table = renderPlanTable(parsePlanRows(["R1|原句|任务|写文件|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|写文件|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
     expect(file.replace(/\\/g, "/")).toMatch(/\/\.toolkit\/cache\/plan\/\d{8}-[0-9a-f]{12}\.md$/)
@@ -52,7 +52,7 @@ describe("计划表临时渲染", () => {
   it("计划缓存可按哈希读取，过期后返回 null", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|原句|任务|写文件|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|写文件|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     expect(readPlanTable(dir, hash)).toBe(table.trim())
@@ -63,7 +63,7 @@ describe("计划表临时渲染", () => {
   it("过期清理删旧留新，仍被引用的缓存跳过", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|原句|任务|写文件|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|写文件|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
     sweepPlanTemps(dir)
@@ -77,7 +77,7 @@ describe("计划表临时渲染", () => {
   it("重印读取忽略有效期并续租", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|原句|任务|写文件|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|写文件|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
     const stale = new Date(Date.now() - PLAN_TTL_MS - 1000)
@@ -98,7 +98,7 @@ describe("计划表临时渲染", () => {
   it("计划标识带日期，可按标识反查缓存", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|原句|任务|写文件|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|写文件|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     const id = planIdFor(dir, hash)

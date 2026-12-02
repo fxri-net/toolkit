@@ -44,7 +44,7 @@
 - 导航与侧栏以 `docs/site-nav.json` 为单一真源，站点配置只做引用展开；检查器读数据，不解析站点配置。
 - 排版默认紧凑：叶子对象一行，含 `items` 的分组、数组与对象形态侧栏多行；`toolkit docs nav init` 直接输出该格式，已有文件用 `toolkit docs nav format` 规范化。
 - 项目自有格式化配置优先：`.toolkitrc` 的 `docs.nav.itemFormat` 可设 `compact` / `project`；未显式配置时探测到 Prettier 配置即按 `project` 处理。
-- `toolkit docs nav check` 校验顶栏项数与首末项、帮助必备项、分组名显示单位长度、导航排版、404 的 `search: false` 与单页体量；`toolkit docs dist check` 校验构建产物中站点地图与搜索索引排除 404。
+- `toolkit docs nav check` 校验顶栏项数与首末项、帮助必备项、分组名显示单位长度、导航排版、404 的 `search: false` 与单页体量；`toolkit docs check` 校验构建产物中站点地图与搜索索引排除 404。
 
 ## 示例
 

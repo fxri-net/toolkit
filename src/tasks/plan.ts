@@ -11,22 +11,45 @@ import { listTaskFiles } from "./scan"
 export interface PlanRow {
   order: number
   requirement: string
-  instruction: string
   task: string
+  instruction: string
   authorization: string
   status: string
 }
 
-const PLAN_COLUMNS = ["顺序", "需求 ID", "原始指令", "任务", "授权", "状态"] as const
+const PLAN_COLUMNS = ["顺序", "需求 ID", "任务", "原始指令", "授权", "状态"] as const
 
 // 渲染固定列 Markdown 表：顺序从 1 连续、行序即执行顺序
 export function renderPlanTable(rows: PlanRow[]): string {
   const header = `| ${PLAN_COLUMNS.join(" | ")} |`
   const divider = `| ${PLAN_COLUMNS.map(() => "---").join(" | ")} |`
   const body = rows.map((row) =>
-    `| ${[row.order, row.requirement, row.instruction, row.task, row.authorization, row.status].join(" | ")} |`,
+    `| ${[row.order, row.requirement, row.task, row.instruction, row.authorization, row.status].join(" | ")} |`,
   )
   return [header, divider, ...body].join("\n")
+}
+
+// 拆分计划表行：去掉首尾竖线后按竖线取单元格
+function tableCells(line: string): string[] {
+  return line.split("|").slice(1, -1).map((cell) => cell.trim())
+}
+
+// 从计划表按顺序取任务名；表缺失或列不匹配时返回空数组
+export function planTasks(planTable: string | null | undefined): string[] {
+  if (!planTable) return []
+  const lines = planTable.replace(/\r\n?/g, "\n").split("\n")
+  const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
+  if (headerIndex < 0) return []
+  const taskIndex = tableCells(lines[headerIndex] ?? "").indexOf("任务")
+  if (taskIndex < 0) return []
+  const tasks: string[] = []
+  for (let i = headerIndex + 2; i < lines.length; i += 1) {
+    const line = lines[i] ?? ""
+    if (!line.startsWith("|")) break
+    const task = tableCells(line)[taskIndex]?.trim()
+    if (task) tasks.push(task)
+  }
+  return tasks
 }
 
 // 计划哈希：取表格内容的 sha256 前 12 位，任务档只记这个值
@@ -200,15 +223,15 @@ export function removePlanTemp(file: string): void {
   rmSync(file, { force: true })
 }
 
-// 解析 --row：需求ID|原始指令|任务|授权|状态；顺序按传入次序自动编号
+// 解析 --row：需求ID|任务|原始指令|授权|状态；顺序按传入次序自动编号
 export function parsePlanRows(values: string[]): PlanRow[] {
   return values.map((value, index) => {
-    const [requirement = "", instruction = "", task = "", authorization = "", status = "待执行"] = value
+    const [requirement = "", task = "", instruction = "", authorization = "", status = "待执行"] = value
       .split("|")
       .map((item) => item.trim())
     if (!requirement || !instruction || !task) {
-      throw new Error(`计划行缺少必填列（需求 ID / 原始指令 / 任务）：${value}`)
+      throw new Error(`计划行缺少必填列（需求 ID / 任务 / 原始指令）：${value}`)
     }
-    return { order: index + 1, requirement, instruction, task, authorization, status }
+    return { order: index + 1, requirement, task, instruction, authorization, status }
   })
 }

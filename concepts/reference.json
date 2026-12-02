@@ -43,6 +43,6 @@
     "test-tiers": { "commands": [], "skills": ["fxri-test-tty"], "templates": [], "checks": [] },
     "three-way-consistency": { "commands": ["toolkit skill lint", "toolkit task check"], "skills": ["fxri-plan-review"], "templates": [], "checks": [] },
     "trigger-routing": { "commands": [], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
-    "version-matrix-testing": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml"] }
+    "version-matrix-testing": { "commands": [], "skills": ["fxri-base-adoption"], "templates": [], "checks": [".github/workflows/ci.yml"] }
   }
 }

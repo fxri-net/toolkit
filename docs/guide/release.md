@@ -33,8 +33,28 @@ toolkit release changelog --history  # 连带追溯改写历史版本块
 ## 升级与版本兼容
 
 - 环境要求 Node.js >= 18.17.0（Node 18 已 EOL，仅保证可运行）；低于该版本时 CLI 会输出中文提示并以非 0 退出
+- 开发与门禁需 Node.js >= 20.19（`rolldown` 等开发依赖要求，以 `.node-version` 为准）；它与运行时下限分开判定
 - 运行时基线：CLI 只使用 Node 18.17 已稳定的 API，新增 API 须先在最低版本验证
 - 升级：`pnpm add -g @fxri/toolkit`——默认软链模式下技能随 CLI 自动更新；副本形式需重跑 `toolkit skill install`；项目面由 `prepare` 钩子自动刷新。**升级后开新会话**使 AI 侧技能与 CLI 版本对齐
 - 旧资产迁移：在项目内跑 `toolkit upgrade`（自带预览与确认），把旧工程与本机契约数据迁到当前版本；`toolkit status` 可自查
 - CLI 内置升级检查提示：命令成功时按 `updateCheck.notify`（默认 `always`）在结尾给出一句话， TTY 走 stderr、非 TTY 走 stdout，帮助 / 版本 / JSON / 透传子命令不输出（见 [配置参考 · 升级检查](../config/update)）
 - 不希望发起请求时设 `FX_TOOLKIT_NO_UPDATE_CHECK=1` 或配置 `updateCheck.enabled: false`
+
+## 多版本运行时测试
+
+多版本测试默认验证发布后的运行时，不验证开发树。开发工具链（单测框架、构建工具）只保证项目基线版本，不能用它判定运行时下限。
+
+```bash
+pnpm build
+npm pack
+# 在干净目录只装生产依赖
+npm install <tarball> --omit=dev --ignore-scripts
+# 逐个 Node 版本运行打包后的 CLI
+node node_modules/@fxri/toolkit/dist/cli.js --help
+```
+
+- 默认矩阵：声明的最低运行时版本、全部 LTS 与最新大版本；最低版本用发布制品验证。
+- 非 LTS 只保证打包 CLI 可运行，不进回归基线。
+- 开发门禁单独在 `.node-version` 执行；开发依赖要求的版本与运行时下限分开记录。
+- 当前实测：18.17 / 20 / 22 / 24 / 26 五个版本的打包 CLI 冒烟全部通过。
+- 概念与操作口径见 `toolkit concept show version-matrix-testing`。

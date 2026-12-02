@@ -15,7 +15,8 @@
       "variants": [
         { "id": "contract", "name": "契约测试", "summary": "断言命令输出、结构化返回与退出码。" },
         { "id": "snapshot", "name": "快照", "summary": "锁定长文本与帮助输出。" },
-        { "id": "tty", "name": "真终端", "summary": "用伪终端驱动交互路径，断言按键与落盘。" }
+        { "id": "tty", "name": "真终端", "summary": "用伪终端驱动交互路径，断言按键与落盘。" },
+        { "id": "runtime-smoke", "name": "运行时冒烟", "summary": "发布制品在目标运行时跑核心路径冒烟，不依赖开发测试框架。" }
       ],
       "related": ["coverage-tiers", "quality-gate"],
       "adoption": {
@@ -260,7 +261,8 @@
       "variants": [
         { "id": "source-first", "name": "源优先", "summary": "开发与验证一律从仓库产物或源文件执行，不依赖已安装副本。" },
         { "id": "version-align", "name": "版本对齐", "summary": "分发副本的版本以仓库声明为准，不一致先重装再验证。" },
-        { "id": "copy-degrade", "name": "副本降级", "summary": "只能用副本时显式说明其版本落后，并在结论里注明依据。" }
+        { "id": "copy-degrade", "name": "副本降级", "summary": "只能用副本时显式说明其版本落后，并在结论里注明依据。" },
+        { "id": "packaged-verification", "name": "制品验证", "summary": "验证发布行为时用打包制品与生产依赖，不用源码树或已安装开发副本；源优先只用于开发。" }
       ],
       "related": ["skill-distribution", "single-source"],
       "adoption": {
@@ -323,7 +325,7 @@
         { "id": "change-note", "name": "变更说明", "summary": "逐条记录用户可感知变化并声明版本类型。" },
         { "id": "net-change", "name": "净变更合并", "summary": "同对象多次改动合并为最终效果。" },
         { "id": "mirror", "name": "镜像", "summary": "更新日志镜像到文档站，保持同源。" },
-        { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" },
+        { "id": "irreversible-gate", "name": "不可逆闸门", "summary": "发布前跑完整门禁与发布制品运行时矩阵，发布、打标签与推送逐次确认，破坏性变更附迁移映射。" },
         { "id": "ci-preflight", "name": "发布前 CI 预检", "summary": "有 CI 与发布渠道且有未推送提交时，先推同一提交跑 CI，绿后再发布；无 CI 或已绿不提醒。" },
         { "id": "two-part-version", "name": "两段式批次版本", "summary": "兼容标记只分主次版本：同一未发布批次内同影响改动共享一次递增，结构不兼容才升主版本；不把两段式版本当改动计数器。" }
       ],
@@ -508,7 +510,7 @@
         { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动面跳过无关步骤，保留全量入口；本地取未推送批次，CI 取事件 diff。" },
         { "id": "counter-assertions", "name": "计数器断言", "summary": "性能与缓存回归用编译 / 排序计数判定，不用墙钟阈值，避免并行负载误报。" },
         { "id": "typecheck-tests", "name": "测试纳入类型检查", "summary": "类型检查须覆盖测试文件：测试目录常被配置排除，改测试时容易落进盲区。" },
-        { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；全量口径只在发版前跑一次，推送后由 CI 承担；用户授权的一次性偏离登记后只提醒，硬门不放行。" }
+        { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；全量口径只在发版前跑一次，推送后由 CI 承担；运行时下限用发布制品验证，不用开发工具链判定；用户授权的一次性偏离登记后只提醒，硬门不放行。" }
       ],
       "related": ["coverage-tiers", "docs-quality", "build-trigger"],
       "adoption": {
@@ -935,7 +937,8 @@
       "variants": [
         { "id": "shipped-only", "name": "只引分发物", "summary": "正文只引用随包或随技能安装的文件。" },
         { "id": "fallback", "name": "跨技能降级", "summary": "引用兄弟技能时给未安装时的读取路径。" },
-        { "id": "guard", "name": "引用守卫", "summary": "用门禁扫描分发物里的越界路径与不可达引用。" }
+        { "id": "guard", "name": "引用守卫", "summary": "用门禁扫描分发物里的越界路径与不可达引用。" },
+        { "id": "production-only", "name": "仅生产依赖", "summary": "验证分发物时只装生产依赖；开发依赖不代表用户环境。" }
       ],
       "related": ["skill-distribution", "single-source", "trigger-routing"],
       "adoption": {
@@ -1145,36 +1148,38 @@
     },
     {
       "id": "version-matrix-testing",
-      "name": "多版本环境测试",
-      "aliases": ["版本矩阵", "最低版本验证", "多环境回归"],
+      "name": "多版本运行时测试",
+      "aliases": ["多版本环境测试", "版本矩阵", "最低版本验证", "多环境回归", "运行时矩阵"],
       "category": "platform",
-      "summary": "常驻 CI 只保最低支持版本与 LTS 基线；本地按批次覆盖最低版到当前最新大版本，默认只测当前分支未推送批次，发现问题修复，其后不必常驻。",
-      "problem": "只在当前开发版本验证，真实下限与上游依赖门槛被 CI 基线掩盖。",
-      "value": ["真实下限有证据", "升级不再靠单点验证"],
+      "summary": "默认验证发布后的运行时制品：按当前未推送批次构建并打包一次，在目标版本只装生产依赖运行打包后的 CLI；开发门禁另在项目基线版本执行，不参与运行时下限判定。",
+      "problem": "把开发工具链当成运行时下限，低版本被 devDependencies 误判为不可用；或只在源码树验证，未覆盖真实发布产物与生产依赖。",
+      "value": ["真实运行时下限有证据", "验证对象等于用户拿到的制品", "开发工具链问题不再污染运行时结论"],
       "adoptionLevel": "tooling",
-      "triggers": ["多版本测试", "版本矩阵", "验证最低版本", "多环境回归", "本地多版本验证", "批量验证 Node 大版本"],
-      "signals": ["只在当前开发版本跑过", "用户报告低版本不可用"],
+      "triggers": ["多版本测试", "多版本运行时测试", "版本矩阵", "验证最低版本", "多环境回归", "运行时下限", "发布制品验证", "生产依赖验证", "批量验证 Node 大版本"],
+      "signals": ["只在当前开发版本跑过", "低版本因单测框架或构建工具起不来被误判", "只在源码树验证，未安装生产依赖", "用户报告低版本不可用"],
       "variants": [
-        { "id": "local-batch-matrix", "name": "本地按批次矩阵（默认对象）", "summary": "默认作用于当前分支未推送批次（含工作区改动）；按批次切换多个大版本，复用同一门禁；通过后不必常驻。" },
-        { "id": "floor-and-top", "name": "常驻基线", "summary": "最低支持版本与最高 LTS 各一个常驻 CI 入口。" },
-        { "id": "boundary-patch", "name": "边界补丁号", "summary": "对下限前后的补丁号逐一实测，确定真实门槛。" },
-        { "id": "shared-gate", "name": "复用同一门禁", "summary": "各环境调用同一份验收脚本，按平台裁剪步骤。" },
-        { "id": "smoke-non-lts", "name": "非 LTS 冒烟", "summary": "奇数版本只保证命令可运行，不纳入回归基线。" }
+        { "id": "packaged-runtime", "name": "发布制品运行时（默认对象）", "summary": "打包一次，在干净目录只装生产依赖，运行打包后的 CLI 与核心路径冒烟；不复用开发树，不使用 devDependencies。" },
+        { "id": "runtime-smoke", "name": "运行时冒烟", "summary": "按命令域与核心流程跑冒烟与契约检查，不依赖单测框架、构建工具等开发依赖。" },
+        { "id": "floor-and-top", "name": "常驻基线", "summary": "常驻 CI 只保最低运行时版本与最高 LTS；最低版本同样用发布制品验证。" },
+        { "id": "boundary-patch", "name": "边界补丁号", "summary": "对下限前后的补丁号逐一实测，确定真实运行时门槛。" },
+        { "id": "dev-gate-separate", "name": "开发门禁分离", "summary": "开发门禁只在项目基线版本（如 .node-version）执行；结果与运行时矩阵分开记录，互不替代。" },
+        { "id": "smoke-non-lts", "name": "非 LTS 冒烟", "summary": "非 LTS 版本只保证打包 CLI 可运行，不纳入回归基线。" }
       ],
-      "related": ["quality-gate", "test-tiers", "coverage-tiers"],
+      "related": ["quality-gate", "test-tiers", "coverage-tiers", "self-hosting", "release-pipeline"],
       "adoption": {
-        "prerequisites": ["明确声明的最低运行版本", "本机可切换多个运行版本", "能确定当前分支未推送范围（多远端取并集）；无未推送且工作区干净时说明无对象可测"],
+        "prerequisites": ["能构建并打包发布制品", "明确声明的运行时最低版本与目标矩阵", "本机可切换多个运行时版本", "能确定当前批次范围；无未推送且工作区干净时说明无对象可测"],
         "steps": [
-          { "title": "定对象与范围", "detail": "默认只测当前分支未推送批次（含工作区改动），对象是最终树而非逐条提交；已推送内容、指定版本或全量矩阵须用户显式要求；无未推送且工作区干净时明确说明无对象可测。" },
-          { "title": "定矩阵", "detail": "列出最低支持版本到当前最新大版本，含边界补丁号；常驻 CI 只需最低版与 LTS。" },
-          { "title": "本地逐版本跑", "detail": "批次积累后在本机切换各版本，复用同一门禁脚本；记录失败版本与原因。" },
-          { "title": "修复与复跑", "detail": "有问题先修复，再复跑受影响版本；通过后不必把全量矩阵接入每次 CI。" },
-          { "title": "写进文档", "detail": "环境要求写真实下限，非 LTS 标注「只保证可运行」。" }
+          { "title": "定对象与范围", "detail": "默认对象是当前未推送批次的发布制品，不是开发树；由最终树构建并打包，不逐条提交各测一遍；已推送内容、指定版本或全量矩阵须用户显式要求；无未推送且工作区干净时明确说明无对象可测。" },
+          { "title": "定矩阵", "detail": "列出运行时最低版本到当前最新大版本，含边界补丁号；常驻 CI 只保最低版与最高 LTS。" },
+          { "title": "打包并只装生产依赖", "detail": "先构建一次并打包，再在干净目录只装生产依赖；不复用开发树的 node_modules，不把开发工具链纳入运行时判定。" },
+          { "title": "逐版本运行", "detail": "用目标 Node 版本运行打包后的 CLI 与核心路径冒烟，记录「版本 × 能力 × 结果」；失败写明版本、命令与首条错误。" },
+          { "title": "修复与复跑", "detail": "运行时问题修代码后重新打包复跑；仅开发工具链问题留在基线版本处理，不据此判定运行时下限。" },
+          { "title": "写进文档", "detail": "运行时下限与开发工具链下限分开写；非 LTS 标注「只保证可运行」。" }
         ],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["六个主版本实测后把环境要求从模糊的主版本改为具体补丁号"]
+      "examples": ["低版本因开发依赖无法跑单测，但打包 CLI 在全部目标版本通过冒烟", "六个主版本实测后把环境要求从模糊的主版本改为具体补丁号"]
     },
     {
       "id": "cross-platform",
@@ -1190,6 +1195,7 @@
       "variants": [
         { "id": "adapter", "name": "适配层", "summary": "路径、命令与 shell 差异集中到适配模块。" },
         { "id": "ci-matrix", "name": "CI 矩阵", "summary": "关键平台各有回归入口。" },
+        { "id": "runtime-artifact", "name": "运行时制品", "summary": "平台运行时验证用发布制品与目标平台运行时；开发 CI 平台只作开发基线。" },
         { "id": "path-identity", "name": "路径同一性", "summary": "同一磁盘资源两侧先取真实形态再比；测试用目录链接与短名别名覆盖，本地即可复现跨 runner 差异。" },
         { "id": "tty-noise", "name": "终端噪声", "summary": "交互测试处理不同终端的噪声差异。" }
       ],

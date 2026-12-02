@@ -109,7 +109,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   license-attribution｜许可与署名
   scope｜作用域
   agent-catalog-adapters｜agent 清单与适配器
-  version-matrix-testing｜多版本环境测试
+  version-matrix-testing｜多版本运行时测试
   cross-platform｜多系统基线
   fail-loud｜降级不静默
   optional-accelerator｜可选加速器

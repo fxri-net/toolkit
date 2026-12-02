@@ -28,6 +28,8 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   // 策略门：口径 / 形态 / 一致性，可凭用户授权降为提醒
   { id: "docs-readability", label: "文档可读性（行宽 / 分号 / 体量）", waivable: true },
   { id: "docs-comments", label: "文档注释对齐", waivable: true },
+  { id: "docs-generic", label: "通用示例守卫（模板与文档页业务词）", waivable: true },
+  { id: "docs-headings", label: "文档标题形态（显示名（标识））", waivable: true },
   { id: "docs-check", label: "文档校验（导航 / 标题 / 产物）", waivable: true },
   { id: "docs-nav", label: "文档站导航与标题", waivable: true },
   { id: "doc-loss", label: "文档无损（整句比对）", waivable: true },
@@ -38,6 +40,7 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "command-docs", label: "命令总览对照", waivable: true },
   { id: "cli-wording", label: "CLI 文案中英混用", waivable: true },
   { id: "consistency", label: "规范一致性（技能版本 / 用途列 / 触达）", waivable: true },
+  { id: "conventions-history", label: "演进记录追加位次", waivable: true },
   { id: "skill-lint", label: "技能规范校验", waivable: true },
   { id: "commit-archive", label: "提交归档一致性", waivable: true },
   { id: "archive-normalize", label: "归档块归一", waivable: true },

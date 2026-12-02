@@ -1,7 +1,10 @@
 // 进度汇报：多任务中间任务输出一行简报，计划内任务全部归档后输出完成总结
 import { basename } from "node:path"
 import { titleOf } from "./parse"
+import { planTasks } from "./plan"
 import { isResolved, type PlanTask } from "./plan-progress"
+
+export { planTasks }
 
 // 一行简报：当前进度、完成任务、提交与下一步
 export interface BriefReport {
@@ -50,29 +53,6 @@ export function parsePlanPosition(content: string): PlanPosition | null {
   const total = Number(matched[2])
   if (!Number.isInteger(current) || !Number.isInteger(total) || current < 1 || total < 1 || current > total) return null
   return { current, total, next: (matched[3] ?? "").trim() }
-}
-
-// 拆分计划表行：去掉首尾竖线后按竖线取单元格
-function tableCells(line: string): string[] {
-  return line.split("|").slice(1, -1).map((cell) => cell.trim())
-}
-
-// 从计划表缓存按顺序取任务名；表缺失或列不匹配时返回空数组
-export function planTasks(planTable: string | null | undefined): string[] {
-  if (!planTable) return []
-  const lines = planTable.replace(/\r\n?/g, "\n").split("\n")
-  const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
-  if (headerIndex < 0) return []
-  const taskIndex = tableCells(lines[headerIndex] ?? "").indexOf("任务")
-  if (taskIndex < 0) return []
-  const tasks: string[] = []
-  for (let i = headerIndex + 2; i < lines.length; i += 1) {
-    const line = lines[i] ?? ""
-    if (!line.startsWith("|")) break
-    const task = tableCells(line)[taskIndex]?.trim()
-    if (task) tasks.push(task)
-  }
-  return tasks
 }
 
 // 计划内任务全部归档且已终结时出总结；其余出一行简报；无计划位置返回 null

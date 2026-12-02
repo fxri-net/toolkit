@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest"
 import { buildReport, parsePlanPosition, planTasks, renderReport } from "../tasks/brief"
 
 const planTable = [
-  "| 顺序 | 需求 ID | 原始指令 | 任务 | 授权 | 状态 |",
+  "| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |",
   "| --- | --- | --- | --- | --- | --- |",
-  "| 1 | R1 | 甲 | 任务甲 | 已授权 | 已完成 |",
-  "| 2 | R2 | 乙 | 任务乙 | 已授权 | 进行中 |",
-  "| 3 | R3 | 丙 | 任务丙 | 已授权 | 待办 |",
+  "| 1 | R1 | 任务甲 | 甲 | 已授权 | 已完成 |",
+  "| 2 | R2 | 任务乙 | 乙 | 已授权 | 进行中 |",
+  "| 3 | R3 | 任务丙 | 丙 | 已授权 | 待办 |",
 ].join("\n")
 
 // 带计划位置与标题的最小归档块
