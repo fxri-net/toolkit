@@ -74,6 +74,9 @@ describe("tasks archive --task", () => {
       )
       const result = archiveTasks(dir, false, { task: KEY_A })
       expect(result.warnings.join("\n")).not.toContain("残留「## 搁置」")
+      const archived = readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")
+      expect(archived).not.toContain("status 为搁置时")
+      expect(archived).toContain("## 背景")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -11,11 +11,10 @@ let dir = ""
 // 带四行摘要的搁置节（模拟搁置档正文）
 const HELD_SECTION = ["## 搁置", "", "- 搁置原因：等待上游契约", "- 重启条件：契约冻结", "- 进度锚点：方案已定稿", "- 搁置日期：2026-11-21", "", ""].join("\n")
 
-// 在正文首个二级标题前插入搁置节并置为搁置态（先去掉模板里的占位注释，模拟真实建档）
+// 在正文首个二级标题前插入搁置节并置为搁置态
 function markHeld(key: string): void {
   const file = findActiveTask(dir, key)
-  const cleaned = readFileSync(file, "utf8").replace(/<!--\s*status 为搁置时[\s\S]*?-->\n?/, "")
-  writeFileSync(file, cleaned.replace("## 背景", `${HELD_SECTION}## 背景`), "utf8")
+  writeFileSync(file, readFileSync(file, "utf8").replace("## 背景", `${HELD_SECTION}## 背景`), "utf8")
   updateTask({ dir, key, status: "搁置", now: new Date("2026-11-21T10:00:00") })
 }
 
@@ -160,6 +159,27 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
     expect(content).toContain("status: 进行中")
   })
 
+  it("同一批给出状态与开工凭据时先写凭据再做写实校验", () => {
+    const created = createTask({ dir, title: "同批凭据", owner: "测试员", scope: "cli", planId: "20261202-abcdef123456", now: new Date("2026-11-21T10:00:00") })
+    // 保留开工凭据占位，其余骨架填实，验证凭据在同批更新里先生效
+    const content = readFileSync(created.file, "utf8")
+      .replace("（补充需求来源与现状）", "背景")
+      .replace(/（待补）/g, "已补")
+      .replace(/<!--[\s\S]*?-->/g, "")
+    writeFileSync(created.file, content, "utf8")
+    updateTask({
+      dir,
+      key: "同批凭据",
+      status: "进行中",
+      planId: "20261202-abcdef123456",
+      startProof: "开始执行",
+      now: new Date("2026-11-21T11:00:00"),
+    })
+    const updated = readFileSync(created.file, "utf8")
+    expect(updated).toContain("status: 进行中")
+    expect(updated).toContain("> 开工凭据：用户原句「开始执行」")
+  })
+
   it("转已放弃保留搁置节作终结理由", () => {
     const created = createTask({ dir, title: "搁置终止", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
     markHeld("搁置终止")
@@ -167,10 +187,16 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
     expect(readFileSync(created.file, "utf8")).toContain("## 搁置")
   })
 
+  it("建档产物不含模板说明注释", () => {
+    const created = createTask({ dir, title: "模板注释", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
+    const content = readFileSync(created.file, "utf8")
+    expect(content).not.toContain("status 为搁置时")
+    expect(content).toContain("## 背景")
+  })
+
   it("非搁置档的残留搁置节不被改写", () => {
     const created = createTask({ dir, title: "残留搁置节", owner: "测试员", scope: "cli", planId: "20261202-abcdef123456", now: new Date("2026-11-21T10:00:00") })
-    const cleaned = readFileSync(created.file, "utf8").replace(/<!--\s*status 为搁置时[\s\S]*?-->\n?/, "")
-    writeFileSync(created.file, cleaned.replace("## 背景", `${HELD_SECTION}## 背景`), "utf8")
+    writeFileSync(created.file, readFileSync(created.file, "utf8").replace("## 背景", `${HELD_SECTION}## 背景`), "utf8")
     fillTask(created.file)
     updateTask({ dir, key: "残留搁置节", status: "进行中", planId: "20261202-abcdef123456", now: new Date("2026-11-21T11:00:00") })
     expect(readFileSync(created.file, "utf8")).toContain("## 搁置")

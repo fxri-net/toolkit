@@ -519,7 +519,7 @@ function authorizationIssues(name: string, content: string, status: string): Che
   return issues
 }
 
-// 元数据引用块卫生：空引用行、旧来源链写法与裸计划标识（软告警，可用 normalize --fix 归一）
+// 元数据引用块卫生：空引用行、旧来源写法、裸计划标识与字段乱序（软告警，可用 normalize --fix 归一）
 function metadataBlockquoteIssues(name: string, lines: string[], fmEnd: number): CheckIssue[] {
   let seenTitle = false
   let start = -1
@@ -545,7 +545,7 @@ function metadataBlockquoteIssues(name: string, lines: string[], fmEnd: number):
       level: "warn",
       file: name,
       line: start + 1,
-      message: "元数据引用块含空引用行、旧来源链写法或裸计划标识，建议用 toolkit task normalize --fix 归一",
+      message: "元数据引用块含空引用行、旧来源写法、裸计划标识或字段乱序，建议用 toolkit task normalize --fix 归一",
     },
   ]
 }

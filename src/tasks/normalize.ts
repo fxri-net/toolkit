@@ -13,6 +13,7 @@ import type { ArchiveBlockInfo } from "./archive-block"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { writeFileAtomic } from "../write-atomic"
 import { migrateLegacyTaskFields, scanLegacyTaskFields } from "./legacy-fields"
+import { hasTemplateComment, stripTemplateComments } from "./template-residue"
 
 // 归一化问题
 export interface NormalizeIssue {
@@ -153,6 +154,15 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
     const display = displayRel(tasksDir, file)
     const fileDate = basename(file).replace(/\.md$/, "")
     const content = readFileSync(file, "utf8")
+
+    // 模板说明注释：建档时由旧模板带出，归档时未清理；--fix 可确定性删除
+    if (hasTemplateComment(content)) {
+      issues.push({
+        file: display,
+        message: "含任务模板说明注释，归档时应清除（可用 --fix 删除）",
+        fixable: true,
+      })
+    }
 
     // 文件卫生：BOM 不影响解析（parseArchiveBlocks 已剥），但对其它工具不友好；独立报告，不与冲突标记互斥
     if (content.startsWith("\uFEFF")) {
@@ -481,11 +491,18 @@ function fixArchiveFile(
   }
   // 冲突标记并集解析：pull 产生的归档冲突（双方各新增任务块）先按并集去重 + 降序确定性解决，
   // 再走既有「补元数据 / 范围归一 / 漂移迁移 / 重排」链路；无冲突标记时原文透传
-  const { resolved: content, hadConflict } = resolveConflictMarkers(readFileSync(file, "utf8"))
+  const original = readFileSync(file, "utf8")
+  const stripped = stripTemplateComments(original)
+  const { resolved: content, hadConflict } = resolveConflictMarkers(stripped)
   const { header, blocks } = parseArchiveBlocks(content)
 
   const actions: string[] = []
   let changed = file !== file0
+  if (stripped !== original) {
+    actions.push("清除模板说明注释")
+    fixed++
+    changed = true
+  }
   if (file !== file0) {
     actions.push(`移动至 ${basename(dirname(file))} 月份目录`)
     fixed++

@@ -19,6 +19,7 @@ import { line } from "../term-style"
 import { displayRel } from "./paths"
 import { taskBrief } from "./name"
 import { hasValidStartProof } from "./auth"
+import { stripTemplateComments } from "./template-residue"
 
 const require = createRequire(import.meta.url)
 
@@ -378,7 +379,7 @@ function buildArchiveBlock(t: TaskWrite, warnings: string[]): { date: string; bl
   const date = dateStr.replace(/-/g, "")
   const metaLine = `> 负责人：${t.owner}　状态：${t.status}　范围：${t.scope}　完成时间：${completed}`
   // 块标题已由 renderBlock 以 `## {title}` 渲染，正文只保留描述，避免重复 H1 标题
-  return { date, block: { title: t.title, metaLine, completed, body: t.body } }
+  return { date, block: { title: t.title, metaLine, completed, body: stripTemplateComments(t.body ?? "") } }
 }
 
 // 归档块目标文件路径（按完成日期落到 archive/<YYYYMM>/<YYYYMMDD>.md）

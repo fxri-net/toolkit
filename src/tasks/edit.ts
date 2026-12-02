@@ -9,6 +9,8 @@ import { assertPlanStart } from "./plan-gate"
 import { isSingleSegmentName } from "../safe-remove"
 import { normalizeCompleted } from "./archive-block"
 import { inspectTaskCompleteness } from "./completeness"
+import { stripTemplateComments } from "./template-residue"
+import { normalizeMetadataBlockquote } from "./archive-block"
 import { assertGateWaivers, renderGateWaiver } from "./waivers"
 
 // 完成时间必须精确到秒：分钟精度或自由文本一律报错，由调用方改为实际时间后重试
@@ -147,7 +149,7 @@ export function createTask(input: AddTaskInput): { file: string; content: string
   const file = join(monthDir, `${stamp}-${owner}-${slug}.md`)
   if (existsSync(file)) throw new Error(`任务档已存在：${file}`)
 
-  let content = readTemplate()
+  let content = stripTemplateComments(readTemplate())
     .replace("<负责人 git 用户名>", owner)
     .replace("<负责人>", owner)
     .replace("<创建日 YYYYMMDD，随每次修改同步>", stamp)
@@ -323,12 +325,21 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
     }
   }
 
+  // 先应用本次凭据再做写实校验：避免 `--start-proof` 同批更新时仍被「（待补）」误拦
+  let previewBody = raw.slice(match[0].length)
+  if (input.startProof !== undefined) {
+    const intent = input.executionIntent ?? inferExecutionIntent(input.startProof)
+    previewBody = setStartProofInBody(previewBody, input.startProof, intent)
+  } else if (input.executionIntent !== undefined) {
+    previewBody = setExecutionIntentInBody(previewBody, input.executionIntent)
+  }
+
   // 校验状态并处理 completed 与终态约束
   if (input.status !== undefined) {
     if (!ALL_STATUSES.includes(input.status as TaskStatus)) throw new Error(`非法状态：${input.status}`)
     // 硬门禁：转进行中 / 阻塞前必须已写实，防止建空档直接开工
     if (input.status === "进行中" || input.status === "阻塞") {
-      const { complete, missing } = inspectTaskCompleteness(raw)
+      const { complete, missing } = inspectTaskCompleteness(previewBody)
       if (!complete) throw new Error(`任务档未写实，补齐后再转「${input.status}」：${missing.join("、")}`)
     }
     const terminal = DONE_STATUSES.includes(input.status as TaskStatus)
@@ -383,6 +394,8 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
     if (body !== before) changes.push("gate-waivers")
   }
 
+  // 元数据字段顺序与旧来源写法在每次更新时归一，避免只依赖手工维护
+  body = normalizeMetadataBlockquote(body)
   const content = `${match[1]}${lines.join("\n")}${match[3]}${body}`
   if (!input.dryRun) writeFile(file, content)
   return { file, content, changes }

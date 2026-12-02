@@ -194,23 +194,44 @@ function metadataGroupRange(lines: string[]): [number, number] | null {
   return [start, end]
 }
 
-// 元数据引用块组：删除空引用行，归一旧来源链前缀与裸计划标识（不改正文语义、不挪位置）
+// 元数据字段的固定顺序：来源任务（有则首行）→ 计划位置 → 计划 → 需求来源 → 开工凭据 → 执行意图 → 门禁豁免
+const METADATA_ORDER = ["来源任务", "计划位置", "计划", "需求来源", "开工凭据", "执行意图", "门禁豁免"] as const
+
+// 元数据行排序键：未知字段排在已知字段之后，保持原相对顺序
+function metadataRank(line: string): number {
+  const key = /^\s*>\s*([^：:]+)[：:]/.exec(line)?.[1]?.trim()
+  const index = key ? METADATA_ORDER.indexOf(key as (typeof METADATA_ORDER)[number]) : -1
+  return index === -1 ? METADATA_ORDER.length : index
+}
+
+// 单行元数据归一：旧「延续 / 来源链」写法迁到「来源任务」，默认省略关系词，仅扩展 / 重新实现保留前缀
+function normalizeMetadataLine(line: string, title?: string): string {
+  const own = /^(\s*)>\s*来源任务\s*[：:]\s*延续\s+(.+)$/.exec(line)
+  if (own) return `${own[1]}> 来源任务：${own[2]}`
+  const legacy = /^(\s*)>\s*延续\s*[：:]?\s*(.+)$/.exec(line)
+  if (legacy) return `${legacy[1]}> 来源任务：${legacy[2]}`
+  const chain = /^(\s*)>\s*来源链\s*[：:]\s*(.+)$/.exec(line)
+  if (chain) {
+    const value = (chain[2] ?? "").trim()
+    const relation = /^(延续|扩展|重新实现)\s+(.+)$/.exec(value)
+    return `${chain[1]}> 来源任务：${relation && relation[1] === "延续" ? relation[2] ?? value : value}`
+  }
+  return normalizePlanLine(line, title)
+}
+
+// 元数据引用块组：删除空引用行，归一旧来源写法并按固定顺序重排（不改正文语义）
 export function normalizeMetadataBlockquote(body: string, title?: string): string {
   const lines = body.split("\n")
   const range = metadataGroupRange(lines)
   if (!range) return body
   const [start, end] = range
-  const cleaned: string[] = []
-  for (const line of lines.slice(start, end)) {
-    if (line.trim() === ">") continue
-    const legacy = /^(\s*)>\s*延续\s*[：:]?\s*(.+)$/.exec(line)
-    if (legacy) {
-      cleaned.push(`> 来源链：延续 ${legacy[2]}`)
-      continue
-    }
-    cleaned.push(normalizePlanLine(line, title))
-  }
-  return [...lines.slice(0, start), ...cleaned, ...lines.slice(end)].join("\n")
+  const cleaned = lines
+    .slice(start, end)
+    .filter((line) => line.trim() !== ">")
+    .map((line) => normalizeMetadataLine(line, title))
+  // sort 在 Node 下稳定：同 rank 的未知字段保持原有相对顺序
+  const ordered = [...cleaned].sort((a, b) => metadataRank(a) - metadataRank(b))
+  return [...lines.slice(0, start), ...ordered, ...lines.slice(end)].join("\n")
 }
 
 // 元数据引用块是否需要归一（供检查与修复共用）

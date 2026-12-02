@@ -16,7 +16,7 @@ function makeDir(): string {
 }
 
 describe("元数据引用块归一", () => {
-  it("删除空引用行并归一旧来源链前缀，正文里的引用行保留", () => {
+  it("删除空引用行并归一旧来源写法，正文里的引用行保留", () => {
     const body = [
       "> 计划位置：第 2 个（共 3 个）",
       ">",
@@ -28,7 +28,7 @@ describe("元数据引用块归一", () => {
     ].join("\n")
     const out = normalizeMetadataBlockquote(body)
     expect(out).not.toContain("\n>\n")
-    expect(out).toContain("> 来源链：延续 20261201-唐启云-前序（见 archive/202612/20261201.md）")
+    expect(out).toContain("> 来源任务：20261201-唐启云-前序（见 archive/202612/20261201.md）")
     expect(out).toContain("正文 > 引用保留")
   })
 
@@ -63,18 +63,42 @@ describe("元数据引用块归一", () => {
     fixArchive(dir)
     const fixed = readFileSync(file, "utf8")
     expect(fixed).not.toContain("\n>\n")
-    expect(fixed).toContain("> 来源链：延续 20261201-唐启云-前序（见 archive/202612/20261201.md）")
+    expect(fixed).toContain("> 来源任务：20261201-唐启云-前序（见 archive/202612/20261201.md）")
     // 裸计划标识按块标题日期补全为 `YYYYMMDD-<hash>`
     expect(fixed).toContain("> 计划：20261201-abcdef123456")
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("裸计划标识按块标题日期补全，标题无日期时保持原样", () => {
+  it("裸计划标识按块标题日期补全，并按固定顺序重排", () => {
     const body = ["> 计划：abcdef123456", "> 计划位置：第 1 个（共 1 个）"].join("\n")
     expect(normalizeMetadataBlockquote(body, "20261202-唐启云-示例")).toBe(
-      ["> 计划：20261202-abcdef123456", "> 计划位置：第 1 个（共 1 个）"].join("\n"),
+      ["> 计划位置：第 1 个（共 1 个）", "> 计划：20261202-abcdef123456"].join("\n"),
     )
-    expect(normalizeMetadataBlockquote(body)).toBe(body)
+    expect(normalizeMetadataBlockquote(body)).toBe(
+      ["> 计划位置：第 1 个（共 1 个）", "> 计划：abcdef123456"].join("\n"),
+    )
+  })
+
+  it("来源字段改名、默认省略延续，并按固定顺序排列", () => {
+    const body = [
+      "> 计划：20261202-abcdef123456",
+      "> 需求来源：用户原句「执行」",
+      "> 来源链：扩展 20261201-唐启云-前序（见 archive/202612/20261201.md）",
+      "> 计划位置：第 1 个（共 1 个）",
+      "> 开工凭据：用户原句「执行」",
+    ].join("\n")
+    expect(normalizeMetadataBlockquote(body)).toBe(
+      [
+        "> 来源任务：扩展 20261201-唐启云-前序（见 archive/202612/20261201.md）",
+        "> 计划位置：第 1 个（共 1 个）",
+        "> 计划：20261202-abcdef123456",
+        "> 需求来源：用户原句「执行」",
+        "> 开工凭据：用户原句「执行」",
+      ].join("\n"),
+    )
+    expect(normalizeMetadataBlockquote("> 来源任务：延续 20261201-唐启云-前序（见 archive/202612/20261201.md）")).toBe(
+      "> 来源任务：20261201-唐启云-前序（见 archive/202612/20261201.md）",
+    )
   })
 })
 

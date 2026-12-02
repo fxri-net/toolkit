@@ -5,6 +5,28 @@ import { join, resolve } from "node:path"
 import { findProjectRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 import { normalizePlanHash, parsePlanHash, parsePlanId, planIdFor, readPlanTable, showPlanTable } from "./plan"
+import { titleOf } from "./parse"
+
+// 计划表授权列：只有开工闸门确认后才写「已授权」；落档 / 复核 / 方案接受仍是待授权
+function assertPlanAuthorized(table: string, content: string): void {
+  const lines = table.replace(/\r\n?/g, "\n").split("\n").filter((line) => line.trim().startsWith("|"))
+  const header = (lines[0] ?? "").split("|").slice(1, -1).map((cell) => cell.trim())
+  const taskIndex = header.indexOf("任务")
+  const authIndex = header.indexOf("授权")
+  if (taskIndex < 0 || authIndex < 0) throw new Error("计划表缺少「任务」或「授权」列；先重出计划表")
+  const rows = lines.slice(2).map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()))
+  const title = titleOf(content)
+  const matched = title
+    ? rows.find((cells) => cells[taskIndex] === title || cells[taskIndex]?.includes(title) || title.includes(cells[taskIndex] ?? ""))
+    : rows.length === 1
+      ? rows[0]
+      : undefined
+  if (!matched) throw new Error("计划表中未找到本任务行；先重出计划表并确认任务名一致")
+  const authorization = matched[authIndex] ?? ""
+  if (authorization !== "已授权") {
+    throw new Error(`计划表授权仍为「${authorization || "待授权"}」：授权到达后先重出并在回复正文展示计划表，再转「进行中」`)
+  }
+}
 
 // 任务目录是否在当前项目之外：项目外没有缓存可查，只校验哈希一致
 function isExternal(tasksDir: string, cwd: string): boolean {
@@ -35,8 +57,13 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
       throw new Error(`计划哈希与任务档不一致：--plan-hash ${provided}，任务档 ${planned}；确认展示的是同一张计划表`)
     }
   }
-  if (!external && !readPlanTable(input.cwd, provided)) {
-    throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan --format json，并把 data.table 贴回回复正文一次`)
+  if (!external) {
+    const table = readPlanTable(input.cwd, provided)
+    if (!table) {
+      throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan --format json，并把 data.table 贴回回复正文一次`)
+    }
+    // 建档只登记待授权表；转进行中才要求该任务行已写「已授权」
+    if (input.content !== undefined) assertPlanAuthorized(table, input.content)
   }
   return { external, planId: planIdFor(input.cwd, provided) }
 }

@@ -11,7 +11,7 @@ function setup() {
   const root = tempDir("fxts-tk-plan-gate-")
   writeFileSync(join(root, "package.json"), "{}\n")
   const tasksDir = join(root, ".tasks")
-  const table = renderPlanTable(parsePlanRows(["R1|任务|原句|写文件|待执行"]))
+  const table = renderPlanTable(parsePlanRows(["R1|任务|原句|已授权|待办"]))
   const hash = planHash(table)
   const file = writePlanTemp(root, hash, table)
   const id = planIdFor(root, hash)
@@ -38,6 +38,17 @@ describe("计划门禁：开始", () => {
     const started = assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: `> 计划：${ctx.id}` })
     expect(started.external).toBe(false)
     expect(started.planId).toBe(ctx.id)
+  })
+
+  it("计划表仍为待授权时拒绝转进行中", () => {
+    const root = tempDir("fxts-tk-plan-gate-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|待授权|待办"]))
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    const id = planIdFor(root, hash)
+    expect(() => assertPlanStart({ cwd: root, tasksDir, planId: id, content: `> 计划：${id}` })).toThrow("待授权")
   })
 })
 

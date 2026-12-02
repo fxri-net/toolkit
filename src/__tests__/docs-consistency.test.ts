@@ -134,6 +134,18 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写不得重复贴表").toContain("不要重复贴表")
   })
 
+  // 落档 / 复核 / 方案接受不是开工：计划表授权列只在开工确认后写已授权
+  it("计划表授权列按闸门态填写，落档 / 复核不等于开工", () => {
+    for (const file of ["skills/fxri-plan-task/references/plan-table.md", "skills/fxri-plan-task/references/gate-auth.md"]) {
+      const text = readDoc(file)
+      expect(text, `${file} 未写待授权`).toContain("待授权")
+      expect(text, `${file} 未写落档`).toContain("落档")
+    }
+    const table = readDoc("skills/fxri-plan-task/references/plan-table.md")
+    expect(table).toContain("已授权")
+    expect(table).toContain("不等于开工")
+  })
+
   it("概念包含归档感知重写能力", () => {
     const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
     expect(reference, "参考缺少归档感知重写").toContain("归档感知重写")
@@ -197,6 +209,32 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(variant?.summary, "概念归档感知重写未写提交升序").toContain("升序")
     const details = (concept?.adoption.steps ?? []).map((step) => step.detail).join("\n")
     expect(details, "概念步骤未写归档块降序").toContain("降序")
+  })
+
+  // 历史整理的主判据是终态存活：按行 / hunk 收敛，普通修正优先；来源字段与顺序须统一
+  it("历史整理按终态存活收敛，来源字段与头部顺序统一", () => {
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    for (const phrase of ["终态存活", "按行 / hunk", "普通修正优先", "提交信息、任务归属与文件重叠只用于定位候选"]) {
+      expect(reference, `history-compaction 缺少「${phrase}」`).toContain(phrase)
+    }
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{
+        id: string
+        variants: Array<{ id: string; summary: string }>
+        adoption: { steps: Array<{ title: string; detail: string }> }
+      }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "history-compaction")
+    expect(concept?.variants.find((variant) => variant.id === "light-pass")?.summary).toContain("终态存活")
+    const details = (concept?.adoption.steps ?? []).map((step) => `${step.title}\n${step.detail}`).join("\n")
+    expect(details).toContain("终态存活")
+    expect(details).toContain("按行检测")
+    for (const file of ["skills/fxri-plan-task/references/task-spec.md", "SPEC.md", "docs/guide/tasks.md"]) {
+      expect(readDoc(file), `${file} 未使用来源任务字段`).toContain("来源任务")
+      expect(readDoc(file), `${file} 仍残留旧来源链字段`).not.toContain("> 来源链：")
+      expect(readDoc(file), `${file} 仍残留旧延续字段`).not.toContain("> 延续：")
+    }
+    expect(readDoc("skills/fxri-plan-task/references/archive-spec.md"), "归档步骤未写固定字段顺序").toContain("来源任务")
   })
 
   // 技能写作的三条通用纪律：写前看体量、引用必须可解析、同一判据只留一处权威表述

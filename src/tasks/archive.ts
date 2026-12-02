@@ -15,6 +15,7 @@ import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
 import { startProofHint, hasValidStartProof } from "./auth"
 import { hasHeldSection } from "./edit"
+import { findTemplatePlaceholders, stripTemplateComments } from "./template-residue"
 
 // 删除空目录，并从父目录往上递归清理，直到 stopDir 或遇到非空目录（archive/normalize 共用，供错月迁移后清空目录）
 export function removeEmptyDirs(dir: string, stopDir: string) {
@@ -98,15 +99,24 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       console.log(line.hint(`跳过 ${taskName}：已完成但缺少有效开工凭据；${startProofHint(taskName)}`))
       continue
     }
+    const body = stripTemplateComments(stripFrontmatter(content).trim())
+    // 模板占位一律不得进入归档：整行匹配，正文引用占位词不算
+    const placeholders = findTemplatePlaceholders(body)
+    if (placeholders.length > 0) {
+      if (options.task === taskName) throw new Error(`任务仍含模板占位：${taskName}（${placeholders.join("、")}）`)
+      blocked.push(taskName)
+      console.log(line.hint(`跳过 ${taskName}：仍含模板占位 ${placeholders.join("、")}，补齐后再归档`))
+      continue
+    }
     doneTasks.push({
       file,
-      name: basename(file, ".md"),
+      name: taskName,
       title: titleOf(content),
       owner: fm.owner || UNLABELED,
       status: fm.status || UNLABELED,
       scope: fm.scope || "-",
       completed: normalizeCompleted(raw),
-      body: stripFrontmatter(content).trim(),
+      body,
     })
   }
 
