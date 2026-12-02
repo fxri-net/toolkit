@@ -1,6 +1,7 @@
-// 进度汇报：多任务中间任务输出一行简报，单任务或末任务输出完成总结
+// 进度汇报：多任务中间任务输出一行简报，计划内任务全部归档后输出完成总结
 import { basename } from "node:path"
 import { titleOf } from "./parse"
+import { isResolved, type PlanTask } from "./plan-progress"
 
 // 一行简报：当前进度、完成任务、提交与下一步
 export interface BriefReport {
@@ -16,6 +17,8 @@ export interface BriefReport {
 export interface SummaryReport {
   kind: "summary"
   total: number
+  resolved: number
+  abandoned: number
   commit: string
   tasks: string[]
 }
@@ -27,8 +30,10 @@ export interface ReportInput {
   // 归档块正文（含计划位置）
   content: string
   commit: string
-  // 计划表缓存内容；缺失时总结只列当前任务
+  // 计划表缓存内容；任务块扫描不可用时兜底
   planTable?: string | null
+  // 按计划哈希扫描到的任务列表；优先于缓存
+  planTasks?: PlanTask[] | null
 }
 
 export interface PlanPosition {
@@ -70,23 +75,32 @@ export function planTasks(planTable: string | null | undefined): string[] {
   return tasks
 }
 
-// 单任务或末任务出总结，其余任务出一行简报；无计划位置返回 null（存量任务不报）
+// 计划内任务全部归档且已终结时出总结；其余出一行简报；无计划位置返回 null
 export function buildReport(input: ReportInput): ProgressReport | null {
   const position = parsePlanPosition(input.content)
   if (!position) return null
   const title = titleOf(input.content) || basename(input.file, ".md")
-  if (position.total > 1 && position.current < position.total) {
-    return {
-      kind: "brief",
-      current: position.current,
-      total: position.total,
-      task: title,
-      commit: input.commit,
-      next: position.next === "无" ? "" : position.next,
-    }
+  const found = input.planTasks ?? []
+  const total = Math.max(position.total, ...found.map((task) => task.total), 1)
+  const fullSet = found.length >= total
+  const allArchived = found.length > 0 && found.every((task) => task.archived)
+  const allResolved = allArchived && found.every(isResolved)
+  // 无任务块可扫描时退回旧口径：单任务或 N=M 即视为最后一项
+  const isSummary = total === 1 || (fullSet && allResolved) || (found.length === 0 && position.current === position.total)
+  if (!isSummary) {
+    const nextTask =
+      found.find((task) => !task.archived && !isResolved(task) && task.current > position.current) ??
+      found.find((task) => !task.archived && !isResolved(task))
+    const next = nextTask?.title ?? (position.next === "无" ? "" : position.next)
+    return { kind: "brief", current: position.current, total, task: title, commit: input.commit, next }
   }
-  const tasks = planTasks(input.planTable)
-  return { kind: "summary", total: position.total, commit: input.commit, tasks: tasks.length > 0 ? tasks : [title] }
+  const fallback = found.length > 0 ? [] : planTasks(input.planTable)
+  const names = fallback.length > 0 ? fallback : [title]
+  const tasks = found.length > 0 ? found.map((task) => (task.status === "已放弃" ? `${task.title}（已放弃）` : task.title)) : names
+  const abandoned = found.filter((task) => task.status === "已放弃").length
+  // 「已完成」只计完成态；已放弃单独计数
+  const resolved = found.length > 0 ? found.filter((task) => task.status === "已完成").length : tasks.length
+  return { kind: "summary", total: Math.max(total, tasks.length), resolved, abandoned, commit: input.commit, tasks }
 }
 
 // 文本输出：简报一行；总结为标题 + 任务清单 + 验证与收尾
@@ -95,10 +109,14 @@ export function renderReport(report: ProgressReport): string[] {
     const next = report.next ? `；下一步：${report.next}` : ""
     return [`进度 ${report.current}/${report.total}：${report.task} 已完成（${report.commit}）${next}`]
   }
+  const head =
+    report.abandoned > 0
+      ? `计划结束：${report.tasks.length}/${report.total}（已完成 ${report.resolved}，已放弃 ${report.abandoned}）`
+      : `计划完成：${report.resolved}/${report.total}`
   return [
-    `计划完成：${report.total}/${report.total}（最近提交 ${report.commit}）`,
+    `${head}（最近提交 ${report.commit}）`,
     ...report.tasks.map((task) => `- ${task}`),
-    "验证：各任务提交前均通过 task verify（提交门禁校验）",
-    "收尾：计划内任务已全部完成，推送 / 发版按需执行",
+    "验证：有交付物的任务提交前均通过 task verify（提交门禁校验）",
+    "收尾：计划内任务已全部归档，推送 / 发版按需执行",
   ]
 }

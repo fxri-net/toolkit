@@ -62,6 +62,40 @@ describe("tasks archive --task", () => {
     }
   })
 
+  it("模板注释里的 ## 搁置 不触发残留提示", () => {
+    const dir = taskDir()
+    try {
+      putTask(
+        dir,
+        KEY_A,
+        "已完成",
+        "2026-11-12 10:00:00",
+        "> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n\n> 开工凭据：用户原句「执行」\n\n<!-- 模板说明：\n## 搁置\n\n- 搁置原因：……\n-->\n\n## 背景\n\n说明",
+      )
+      const result = archiveTasks(dir, false, { task: KEY_A })
+      expect(result.warnings.join("\n")).not.toContain("残留「## 搁置」")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("真实的 ## 搁置 节仍提示残留", () => {
+    const dir = taskDir()
+    try {
+      putTask(
+        dir,
+        KEY_A,
+        "已完成",
+        "2026-11-12 10:00:00",
+        "> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n\n> 开工凭据：用户原句「执行」\n\n## 搁置\n\n- 搁置原因：等契约\n\n## 背景\n\n说明",
+      )
+      const result = archiveTasks(dir, false, { task: KEY_A })
+      expect(result.warnings.join("\n")).toContain("残留「## 搁置」")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("已完成但授权行仍写未进入执行时拒绝归档", () => {
     const dir = taskDir()
     try {

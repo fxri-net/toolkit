@@ -53,6 +53,40 @@ describe("进度汇报", () => {
     expect(renderReport(report!)).toContain("- 任务乙")
   })
 
+  it("任务块未全部归档时仍出一行简报，下一步取剩余任务", () => {
+    const planTasks = [
+      { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+      { title: "任务乙", current: 2, total: 3, status: "进行中", archived: false },
+      { title: "任务丙", current: 3, total: 3, status: "待办", archived: false },
+    ]
+    const report = buildReport({ file: "x.md", content: block(2, 3, "任务丙"), commit: "abc1234", planTasks })
+    expect(report?.kind).toBe("brief")
+    expect(renderReport(report!)[0]).toContain("下一步：任务丙")
+  })
+
+  it("乱序且含已放弃任务时，全部归档仍出完成总结并标注放弃", () => {
+    const planTasks = [
+      { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+      { title: "任务乙", current: 2, total: 3, status: "已放弃", archived: true },
+      { title: "任务丙", current: 3, total: 3, status: "已完成", archived: true },
+    ]
+    const report = buildReport({ file: "x.md", content: block(2, 3, "无"), commit: "def5678", planTasks })
+    expect(report?.kind).toBe("summary")
+    const lines = renderReport(report!)
+    expect(lines[0]).toContain("计划结束：3/3（已完成 2，已放弃 1）")
+    expect(lines).toContain("- 任务乙（已放弃）")
+  })
+
+  it("计划缓存缺失但任务块可扫描时，仍出完成总结", () => {
+    const planTasks = [
+      { title: "任务甲", current: 1, total: 2, status: "已完成", archived: true },
+      { title: "任务乙", current: 2, total: 2, status: "已完成", archived: true },
+    ]
+    const report = buildReport({ file: "x.md", content: block(2, 2, "无"), commit: "def5678", planTasks })
+    expect(report?.kind).toBe("summary")
+    expect(renderReport(report!)[0]).toContain("计划完成：2/2")
+  })
+
   it("缺计划位置返回 null，存量任务不产出汇报", () => {
     expect(buildReport({ file: "x.md", content: "# 任务乙", commit: "abc1234" })).toBeNull()
   })

@@ -15,8 +15,9 @@ import { findUnregistered } from "./unregistered"
 import { validateGateWaivers, waivedGateIds } from "./waivers"
 import { startStateIssue } from "./start-state"
 import { parseRegisteredPaths } from "./registered-paths"
-import { buildReport, type ProgressReport } from "./brief"
+import { buildReport, renderReport, type ProgressReport } from "./brief"
 import { parsePlanHash, readPlanTable } from "./plan"
+import { collectPlanTasks } from "./plan-progress"
 
 export interface TaskCommitInput {
   tasksDir: string
@@ -36,6 +37,8 @@ export interface TaskCommitResult {
   external: boolean
   // 进度汇报：中间任务一行简报，单任务或末任务完成总结；无计划位置为 null
   report: ProgressReport | null
+  // 汇报文本：agent 直接贴回回复正文一次；无汇报为 null
+  reportText: string[] | null
 }
 
 // 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
@@ -227,8 +230,10 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     clearVerifyStamp(cwd, input.key)
     const commit = (head.stdout ?? "").trim()
     const hash = parsePlanHash(content)
-    const report = buildReport({ file, content, commit, planTable: hash ? readPlanTable(cwd, hash) : null })
-    return { task: basename(file, ".md"), paths: scoped, excluded, commit, warnings, external, report }
+    const planTasks = hash ? collectPlanTasks(input.tasksDir, hash) : null
+    const report = buildReport({ file, content, commit, planTable: hash ? readPlanTable(cwd, hash) : null, planTasks })
+    const reportText = report ? renderReport(report) : null
+    return { task: basename(file, ".md"), paths: scoped, excluded, commit, warnings, external, report, reportText }
   } finally {
     rmSync(indexFile, { force: true })
   }

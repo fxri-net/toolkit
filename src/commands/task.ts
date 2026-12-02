@@ -30,6 +30,7 @@ import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/e
 import { normalizePlanHash, parsePlanHash, parsePlanRows, planHash, planIdFor, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { pairWaiverInputs } from "../tasks/waivers"
+import { planPayload } from "../tasks/plan-json"
 import { inferScopeDefault } from "../tasks/scope-default"
 import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
 import { askConfirm, askInput, askSelect } from "../cli-ui"
@@ -1015,7 +1016,7 @@ export function registerTasksCommands(program: Command): void {
             printJson(
               jsonEnvelope({
                 command: "task plan",
-                data: { table, hash: normalizePlanHash(options.show), id: planIdFor(cwd, options.show), reminder: "把 data.table 贴回回复正文一次；不要重复贴表" },
+                data: planPayload(table, normalizePlanHash(options.show), planIdFor(cwd, options.show)),
               }),
             )
             return
@@ -1040,7 +1041,7 @@ export function registerTasksCommands(program: Command): void {
           printJson(
             jsonEnvelope({
               command: "task plan",
-              data: { table, hash, id: planIdFor(cwd, hash), reminder: "把 data.table 贴回回复正文一次；不要重复贴表" },
+              data: planPayload(table, hash, planIdFor(cwd, hash)),
             }),
           )
           return
@@ -1074,11 +1075,7 @@ export function registerTasksCommands(program: Command): void {
           printJson(
             jsonEnvelope({
               command: "task resume",
-              data: {
-                table: result.table,
-                id: planIdFor(process.cwd(), parsePlanHash(content)),
-                reminder: "把 data.table 贴回回复正文一次；不要重复贴表",
-              },
+              data: planPayload(result.table ?? "", parsePlanHash(content), planIdFor(process.cwd(), parsePlanHash(content))),
             }),
           )
           return

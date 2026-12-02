@@ -53,6 +53,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
   "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
+  "src/tasks/archive.ts": ["src/__tests__/archive-task.test.ts"],
   "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
   "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
 }

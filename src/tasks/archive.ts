@@ -14,6 +14,7 @@ import type { ArchiveBlockInfo } from "./archive-block"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
 import { startProofHint, hasValidStartProof } from "./auth"
+import { hasHeldSection } from "./edit"
 
 // 删除空目录，并从父目录往上递归清理，直到 stopDir 或遇到非空目录（archive/normalize 共用，供错月迁移后清空目录）
 export function removeEmptyDirs(dir: string, stopDir: string) {
@@ -176,7 +177,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       warnings.push(`已放弃但正文缺少「> 放弃原因：」的 ${noReason.length} 个任务：${noReason.join("、")}`)
     }
     // 残留搁置节：已放弃保留该节作终结理由，其余终结态说明唤醒时未删节；归档后即成冻结记录，只提示不阻断
-    const staleHeld = doneTasks.filter((t) => t.status !== "已放弃" && /^##\s+搁置\s*$/m.test(t.body)).map((t) => t.name)
+    const staleHeld = doneTasks.filter((t) => t.status !== "已放弃" && hasHeldSection(t.body)).map((t) => t.name)
     if (staleHeld.length > 0) {
       warnings.push(
         `正文仍残留「## 搁置」节、归档后将固化为过期摘要的 ${staleHeld.length} 个任务：${staleHeld.join("、")}（可用 task update 改写状态触发自动删节）`,

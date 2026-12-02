@@ -20,4 +20,4 @@
 
 ## 归档
 
-任务完成后由 AI 主动调用 `toolkit task archive`；工具不可用时按 `task-spec.md` §4 手工归档；未归档不得提交。
+任务完成后由 AI 主动调用 `toolkit task archive`；工具不可用时按 `archive-spec.md` 手工归档；未归档不得提交。

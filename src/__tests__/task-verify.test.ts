@@ -48,6 +48,18 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("归档模块映射到 archive-task 测试，不再提示未映射", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "tasks"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "tasks", "archive.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "archive-task.test.ts"), "")
+    const plan = planAffected(["src/tasks/archive.ts"], dir)
+    expect(plan.tests).toEqual(["src/__tests__/archive-task.test.ts"])
+    expect(plan.unmatched).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("显式测试别名先于同名候选，消除不同名覆盖的误报", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "scope"), { recursive: true })

@@ -248,12 +248,9 @@ export function findActiveTask(dir: string, key: string): string {
   return hits[0]!
 }
 
-// 删除正文中的「## 搁置」整节：从精确标题到下一个二级标题（或文末），连同紧随空行
-export function stripHeldSection(body: string): string {
-  const lines = body.replace(/\r\n?/g, "\n").split("\n")
-  // 模板注释里也含「## 搁置」占位，跳过 HTML 注释块避免删到一半留下残缺注释
+// 定位真实的「## 搁置」节：模板注释里也含同名占位，跳过 HTML 注释块
+function heldSectionStart(lines: string[]): number {
   let inComment = false
-  let start = -1
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? ""
     if (inComment) {
@@ -264,11 +261,20 @@ export function stripHeldSection(body: string): string {
       if (!line.includes("-->")) inComment = true
       continue
     }
-    if (/^##\s+搁置\s*$/.test(line)) {
-      start = i
-      break
-    }
+    if (/^##\s+搁置\s*$/.test(line)) return i
   }
+  return -1
+}
+
+// 正文是否残留真实的搁置节：忽略模板注释，供归档检查使用
+export function hasHeldSection(body: string): boolean {
+  return heldSectionStart(body.replace(/\r\n?/g, "\n").split("\n")) !== -1
+}
+
+// 删除正文中的「## 搁置」整节：从精确标题到下一个二级标题（或文末），连同紧随空行
+export function stripHeldSection(body: string): string {
+  const lines = body.replace(/\r\n?/g, "\n").split("\n")
+  const start = heldSectionStart(lines)
   if (start === -1) return body
   let end = start + 1
   while (end < lines.length && !/^##\s+\S/.test(lines[end] ?? "")) end++

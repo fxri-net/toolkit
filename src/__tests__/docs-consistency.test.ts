@@ -199,7 +199,8 @@ describe("文档一致性：进度汇报", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 缺少一行简报").toContain("一行简报")
     expect(report, "report 缺少完成总结").toContain("完成总结")
-    expect(report, "report 未写回复不重复").toContain("不再重复")
+    expect(report, "report 未写 reportText").toContain("data.reportText")
+    expect(report, "report 未写回复不重复").toContain("不重复")
   })
 })
 

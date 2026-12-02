@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { commitTask, parseRegisteredPaths } from "../tasks/commit"
+import { renderReport } from "../tasks/brief"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
 
@@ -70,6 +71,7 @@ describe("任务级提交隔离", () => {
     expect(result.warnings.join("\n")).toContain("task plan --show")
     // 缺计划位置：不产出进度汇报，存量任务保持原行为
     expect(result.report).toBeNull()
+    expect(result.reportText).toBeNull()
   })
 
   it("单任务计划提交后返回完成总结", () => {
@@ -85,6 +87,9 @@ describe("任务级提交隔离", () => {
       expect(result.report.total).toBe(1)
       expect(result.report.tasks).toEqual(["20261201-测试-任务甲"])
     }
+    // reportText 与人类输出同源，agent 可直接贴回正文
+    expect(result.reportText).toEqual(renderReport(result.report!))
+    expect(result.reportText?.[0]).toContain("计划完成：1/1")
   })
 
   it("待办任务已有登记文件改动时拒绝提交并提示转进行中", () => {

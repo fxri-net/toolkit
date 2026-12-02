@@ -4,7 +4,7 @@
 
 ## 何时输出
 
-`task commit` 成功后由工具直接输出，回复正文不再重复贴出，AI 不自行撰写。按任务档「计划位置：第 N 个（共 M 个）」判定：
+`task commit` 成功后由工具生成。Agent 用 `task commit --format json` 取 `data.reportText`，把文本行原样贴回回复正文一次；不贴 JSON、不重复。人类在终端直接运行则打印同样文本。按任务档「计划位置：第 N 个（共 M 个）」判定：
 
 - 单任务（M=1）：直接出完成总结，不经过简报。
 - 多任务中间任务（N<M）：出一行简报。
@@ -34,5 +34,5 @@
 
 ## 展示边界
 
-- 工具输出即汇报，回复正文不再重复；计划表同样只在 `task plan` / `task resume` 输出中出现一次。
-- `--format json` 时汇报对象在 `data.report`（`kind: brief | summary`），既有信封字段不变。
+- Agent 用 `--format json`：工具输出是 JSON，不是展示位；把 `data.reportText` 贴回正文一次。
+- 人类默认输出与 `data.reportText` 同源；汇报对象在 `data.report`（`kind: brief | summary`）。
