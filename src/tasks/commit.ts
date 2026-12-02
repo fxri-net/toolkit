@@ -13,6 +13,10 @@ import { isInside } from "../skills/source/paths"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
 import { validateGateWaivers, waivedGateIds } from "./waivers"
+import { startStateIssue } from "./start-state"
+import { parseRegisteredPaths } from "./registered-paths"
+import { buildReport, type ProgressReport } from "./brief"
+import { parsePlanHash, readPlanTable } from "./plan"
 
 export interface TaskCommitInput {
   tasksDir: string
@@ -30,31 +34,12 @@ export interface TaskCommitResult {
   warnings: string[]
   // 任务区在仓库外：归档不随提交，调用方据此提示而不阻断
   external: boolean
+  // 进度汇报：中间任务一行简报，单任务或末任务完成总结；无计划位置为 null
+  report: ProgressReport | null
 }
 
-// 从任务档「影响范围」解析登记路径：- 文件：… / - 文档触达：…，顿号或逗号分隔；
-// 去掉反引号、引号、行尾括注（如「（生成）」），只收含路径分隔符或点号的项
-export function parseRegisteredPaths(content: string): string[] {
-  const paths = new Set<string>()
-  for (const line of content.replace(/\r\n?/g, "\n").split("\n")) {
-    const matched = /^\s*-\s*(?:文件|文档触达)：(.*)$/.exec(line)
-    if (!matched) continue
-    for (const raw of (matched[1] ?? "").split(/[、,，]/)) {
-      const path = raw
-        .replace(/`/g, "")
-        .replace(/[（(][^）)]*[）)]\s*$/g, "")
-        .replace(/^["']|["']$/g, "")
-        .trim()
-        // 行尾句读符随中文书写出现（如登记行以「。」收尾），不属路径本身
-        .replace(/[。；;]+$/g, "")
-        .replace(/\\/g, "/")
-      if (!path || /^(无|不涉及|—|-)$/.test(path)) continue
-      if (!/[./]/.test(path)) continue
-      paths.add(path)
-    }
-  }
-  return [...paths]
-}
+// 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
+export { parseRegisteredPaths } from "./registered-paths"
 
 const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
   spawnSync("git", args, { cwd, encoding: "utf8", env })
@@ -150,6 +135,17 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const { valid: waivers, problems: waiverProblems } = validateGateWaivers(content)
   if (waiverProblems.length > 0) issues.push(...waiverProblems.map((problem) => problem.message))
   const waived = waivedGateIds(content)
+  // 开工状态：active 任务已有登记文件改动却仍是待办 / 搁置时阻断；从归档块提交（active=false）跳过
+  if (active) {
+    const startIssue = startStateIssue({
+      cwd,
+      tasksDir: input.tasksDir,
+      key: input.key,
+      status: parseFrontmatter(content).status ?? "",
+      paths,
+    })
+    if (startIssue) issues.push(startIssue)
+  }
   // 载体登记与 task check 共用同一判断：规范面说「载体已同步」却漏登记路径时一并拦下
   const carrierIssues = carrierRegistrationIssues(basename(file), content)
   if (carrierIssues.length > 0) {
@@ -229,7 +225,10 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       .filter((path) => path && !scoped.includes(path.replace(/\\/g, "/"))).length
     // 提交成功即删戳，避免旧验收被后续提交复用
     clearVerifyStamp(cwd, input.key)
-    return { task: basename(file, ".md"), paths: scoped, excluded, commit: (head.stdout ?? "").trim(), warnings, external }
+    const commit = (head.stdout ?? "").trim()
+    const hash = parsePlanHash(content)
+    const report = buildReport({ file, content, commit, planTable: hash ? readPlanTable(cwd, hash) : null })
+    return { task: basename(file, ".md"), paths: scoped, excluded, commit, warnings, external, report }
   } finally {
     rmSync(indexFile, { force: true })
   }

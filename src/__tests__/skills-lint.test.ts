@@ -135,21 +135,31 @@ describe("结构与字段", () => {
 })
 
 describe("入口篇幅", () => {
-  it("超过告警线只告警", () => {
+  it("超过字符告警线只告警", () => {
     const root = makeRoot()
-    writeSkill(root, "fxri-alpha", { extraBody: Array.from({ length: 160 }, (_, index) => `- 行 ${index}`).join("\n") })
+    writeSkill(root, "fxri-alpha", { extraBody: "字".repeat(8100) })
     const report = lintSkills({ dirs: [root] })
     expect(report.issues.map((issue) => [issue.code, issue.level])).toEqual([["budget-warn", "warn"]])
     expect(report.summary.warnings).toBe(1)
   })
 
-  it("超过硬上限报错，且 --budget 同步收紧字符线", () => {
+  it("超过字符硬上限报错，且 --budget 同步收紧字符线", () => {
     const root = makeRoot()
-    writeSkill(root, "fxri-alpha", { extraBody: Array.from({ length: 220 }, (_, index) => `- 行 ${index}`).join("\n") })
+    writeSkill(root, "fxri-alpha", { extraBody: "字".repeat(12100) })
     expect(codes(lintSkills({ dirs: [root] }))).toContain("budget-exceeded")
     const tight = makeRoot()
     writeSkill(tight, "fxri-alpha")
     expect(codes(lintSkills({ dirs: [tight], budget: 100 }))).toContain("budget-exceeded")
+  })
+
+  it("同一字符数不同行数结果一致：行数不作判据", () => {
+    // 两份正文均为 4000 字符：一份单行、一份 400 行，行数差异不影响预算判定
+    const oneLine = makeRoot()
+    writeSkill(oneLine, "fxri-alpha", { extraBody: "x".repeat(4000) })
+    const manyLines = makeRoot()
+    writeSkill(manyLines, "fxri-alpha", { extraBody: `${"x".repeat(9)}\n`.repeat(400) })
+    expect(codes(lintSkills({ dirs: [oneLine] })).filter((code) => code.startsWith("budget"))).toEqual([])
+    expect(codes(lintSkills({ dirs: [manyLines] })).filter((code) => code.startsWith("budget"))).toEqual([])
   })
 })
 

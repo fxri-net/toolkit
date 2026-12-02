@@ -12,7 +12,7 @@ import { runScopeMount } from "../scope/interactive"
 import { analyzeSkillLinkage, formatLinkageHints, type SkillLinkageReport } from "../scope/linkage"
 import { isHomeDirectory } from "../scope/paths"
 import { collectSkillVersionUpdates, type SkillVersionReport } from "../skills/version-status"
-import { DEFAULT_MAX_CHARS, DEFAULT_MAX_LINES, DEFAULT_WARN_LINES } from "../skills/lint"
+import { DEFAULT_MAX_CHARS } from "../skills/lint"
 import { SKILL_PREFIX } from "../skills/prefix"
 import { versionGt } from "../version"
 import {
@@ -1559,8 +1559,8 @@ export function registerSkillsCommands(program: Command): void {
     .option("--dir <path>", "技能目录（可重复，与位置参数并用）", collectDir, [])
     .option("--base <ref>", "版本递增基准（git ref）；不传则不校验递增")
     .option("--budget <chars>", `入口字符硬上限（默认 ${DEFAULT_MAX_CHARS}；告警线为 2/3）`)
-    .option("--max-lines <n>", `入口行数硬上限（默认 ${DEFAULT_MAX_LINES}）`)
-    .option("--warn-lines <n>", `入口行数告警线（默认 ${DEFAULT_WARN_LINES}）`)
+    .option("--max-lines <n>", "已移除：行数不再作篇幅判据，传入即报错，请改用 --budget")
+    .option("--warn-lines <n>", "已移除：行数不再作篇幅判据，传入即报错，请改用 --budget")
     .option("--ignore <glob>", "跳过匹配的技能目录（可重复）", collectDir, [])
     .option("--prefix <name>", `技能目录名前缀（默认 ${SKILL_PREFIX}）`)
     .option("--strict", "告警按失败处理")
@@ -1577,16 +1577,15 @@ export function registerSkillsCommands(program: Command): void {
     .action((dirs: string[], options: { dir?: string[]; base?: string; budget?: string; maxLines?: string; warnLines?: string; ignore?: string[]; prefix?: string; strict?: boolean; json?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
-        const budget = parsePositiveInt(options.budget)
-        const maxLines = parsePositiveInt(options.maxLines)
-        const warnLines = parsePositiveInt(options.warnLines)
-        if (budget === null || maxLines === null || warnLines === null) {
-          console.error("⚠️ --budget / --max-lines / --warn-lines 须为正整数")
+        // 旧行数参数不静默忽略：明确报迁移错误，避免用户以为阈值仍生效
+        if (options.maxLines !== undefined || options.warnLines !== undefined) {
+          console.error("⚠️ 行数阈值已移除：篇幅只按字符计，请改用 --budget（告警线按 2/3 推导）")
           process.exitCode = EXIT.USAGE
           return
         }
-        if (warnLines !== undefined && maxLines !== undefined && warnLines > maxLines) {
-          console.error("⚠️ --warn-lines 不能大于 --max-lines")
+        const budget = parsePositiveInt(options.budget)
+        if (budget === null) {
+          console.error("⚠️ --budget 须为正整数")
           process.exitCode = EXIT.USAGE
           return
         }
@@ -1599,8 +1598,6 @@ export function registerSkillsCommands(program: Command): void {
           dirs: [...dirs, ...(options.dir ?? [])],
           base: options.base?.trim() || undefined,
           budget,
-          maxLines,
-          warnLines,
           ignore: options.ignore ?? [],
           prefix: options.prefix,
         })

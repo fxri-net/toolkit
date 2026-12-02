@@ -32,9 +32,9 @@ const MINIMAL = {
   sidebar: [{ text: "开始", items: [{ text: "首页", link: "/" }] }],
 }
 
-// 超过 300 行的页面内容
+// 超过 12000 字符的页面内容：行数很少但字符数超限，验证只按字符判定
 function longPage(): string {
-  return `${Array.from({ length: 301 }, (_, index) => `第 ${index} 行`).join("\n")}\n`
+  return `${Array.from({ length: 121 }, (_, index) => `${index} ${"字".repeat(100)}`).join("\n")}\n`
 }
 
 // 按导航数据补齐目标页：新链接规则要求站内链接都有对应页面
@@ -311,13 +311,14 @@ describe("checkDocsNav", () => {
     expect(checkDocsNav(dir).problems).toEqual([])
   })
 
-  it("单页超过 300 行只告警，不影响通过", () => {
+  it("单页正文超过 12000 字符只告警，不影响通过", () => {
     writeSite(MINIMAL)
     writeFileSync(join(dir, "long.md"), longPage())
     const result = checkDocsNav(dir)
     expect(result.ok).toBe(true)
     expect(result.problems.map((problem) => problem.id)).toContain("nav/page-size")
     expect(result.problems.every((problem) => problem.level === "warn")).toBe(true)
+    expect(result.problems.find((problem) => problem.id === "nav/page-size")?.message).toContain("字符")
   })
 
   // 更新日志按主版本分页后归档到 changelog/ 目录：默认豁免须覆盖整目录，避免每个版本页各报一次

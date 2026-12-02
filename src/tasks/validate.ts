@@ -10,6 +10,7 @@ import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
 import { readDeclaredEndpoints, validateTaskFile } from "./validate-file"
 import { parseGateWaivers } from "./waivers"
+import { startStateIssue } from "./start-state"
 // 单文件校验是公开 API 的一部分，从本文件统一出口转发
 export { validateTaskFile }
 import { validateConventions, validateHistoryIdColumn, validateTableForm } from "./validate-conventions"
@@ -98,6 +99,16 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
   const endpoints = readDeclaredEndpoints(tasksDir)
   for (const f of files) {
     issues.push(...validateTaskFile(f, endpoints))
+    // 开工状态：登记文件已有改动却仍是待办 / 搁置，说明改动先于开工登记
+    const content = readFileSync(f, "utf8")
+    const startIssue = startStateIssue({
+      cwd,
+      tasksDir,
+      key: basename(f, ".md"),
+      status: parseFrontmatter(content).status ?? "",
+      paths: parseRegisteredPaths(content),
+    })
+    if (startIssue) issues.push({ level: "error", file: basename(f), message: startIssue })
     // 按规范 active 任务应放在 {YYYYMM}/ 月份子目录，直放 active 根目录给出软告警
     if (dirname(f) === activeDir) {
       const stem = basename(f, ".md")

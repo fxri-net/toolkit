@@ -21,10 +21,8 @@ const DEFAULT_PREFIX = SKILL_PREFIX
 const DIR_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 // 版本号严格三段式：技能版本独立于产品包版本，不接受预发布后缀
 const STRICT_VERSION_PATTERN = STRICT_SKILL_VERSION
-// 入口篇幅默认档：150 行 / 8000 字符只告警，200 行 / 12000 字符报错
+// 入口篇幅只按字符计：12000 字符硬上限、8000 字符告警线
 // 导出供 `skill lint --help` 文案拼接，避免帮助里再写一份数字
-export const DEFAULT_WARN_LINES = 150
-export const DEFAULT_MAX_LINES = 200
 export const DEFAULT_MAX_CHARS = 12000
 // 告警字符线取硬上限的 2/3（默认 8000 / 12000 同比例），随 --budget 同步缩放
 const WARN_CHARS_RATIO = 2 / 3
@@ -46,10 +44,6 @@ export interface SkillLintOptions {
   base?: string
   // 入口字符硬上限；告警线按 2/3 推导
   budget?: number
-  // 入口行数硬上限
-  maxLines?: number
-  // 入口行数告警线
-  warnLines?: number
   // 跳过匹配的技能目录（名称或相对路径，glob）
   ignore?: string[]
   // 目录名前缀
@@ -238,13 +232,6 @@ type ContentOverrides = Map<string, string>
 function contentOf(file: string, overrides: ContentOverrides): string {
   const key = file.replace(/\\/g, "/").toLowerCase()
   return overrides.get(key) ?? readTextFile(file)
-}
-
-// 行数：只计有内容的行，空行与文件末尾换行不计入
-export function countLines(text: string): number {
-  return normalizeText(text)
-    .split("\n")
-    .filter((line) => line.trim() !== "").length
 }
 
 // 写入一条问题：路径统一走 displayPath，level 与 code 由调用方给出
@@ -466,18 +453,15 @@ function checkRepoSpecific(files: SkillFile[], issues: SkillLintIssue[], overrid
   }
 }
 
-// 入口篇幅：字符硬上限与行数两档阈值；超硬上限报错，超告警线只告警
-function checkBudget(entry: string, issues: SkillLintIssue[], options: { warnLines: number; maxLines: number; budget: number; warnChars: number }, overrides: ContentOverrides): void {
-  const text = normalizeText(contentOf(entry, overrides))
-  const chars = text.length
-  const lines = countLines(text)
-  const hard = chars > options.budget || lines > options.maxLines
-  if (hard) {
-    pushIssue(issues, entry, "error", "budget-exceeded", `入口超出硬上限：${lines} 行 / ${chars} 字符（上限 ${options.maxLines} 行 / ${options.budget} 字符）`)
+// 入口篇幅只按字符：超硬上限报错，超告警线只告警；行数不作判据
+function checkBudget(entry: string, issues: SkillLintIssue[], options: { budget: number; warnChars: number }, overrides: ContentOverrides): void {
+  const chars = normalizeText(contentOf(entry, overrides)).length
+  if (chars > options.budget) {
+    pushIssue(issues, entry, "error", "budget-exceeded", `入口超出硬上限：${chars} 字符（上限 ${options.budget} 字符）`)
     return
   }
-  if (chars > options.warnChars || lines > options.warnLines) {
-    pushIssue(issues, entry, "warn", "budget-warn", `入口超出告警线：${lines} 行 / ${chars} 字符（告警线 ${options.warnLines} 行 / ${options.warnChars} 字符）`)
+  if (chars > options.warnChars) {
+    pushIssue(issues, entry, "warn", "budget-warn", `入口超出告警线：${chars} 字符（告警线 ${options.warnChars} 字符）`)
   }
 }
 
@@ -566,8 +550,6 @@ function checkVersionBump(target: SkillTarget, files: SkillFile[], base: string,
 
 // 单个技能的结构与规范检查
 interface LintRules {
-  warnLines: number
-  maxLines: number
   budget: number
   warnChars: number
   prefix: string
@@ -614,8 +596,6 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
 export function lintSkills(options: SkillLintOptions = {}): SkillLintReport {
   const issues: SkillLintIssue[] = []
   const prefix = options.prefix ?? DEFAULT_PREFIX
-  const warnLines = options.warnLines ?? DEFAULT_WARN_LINES
-  const maxLines = options.maxLines ?? DEFAULT_MAX_LINES
   const maxChars = options.budget ?? DEFAULT_MAX_CHARS
   // 未显式给 --budget 时直接用默认常量，显式给值时按同比例缩放
   const warnChars = options.budget === undefined ? DEFAULT_WARN_CHARS : Math.floor(maxChars * WARN_CHARS_RATIO)
@@ -663,7 +643,7 @@ export function lintSkills(options: SkillLintOptions = {}): SkillLintReport {
   for (const target of selected) {
     files.push(displayPath(join(target.dir, SKILL_ENTRY)))
     const namespace = namespaceCache.get(target.root)?.table
-    const skillFiles = lintSkill(target, { warnLines, maxLines, budget: maxChars, warnChars, prefix }, issues, overrides, namespace)
+    const skillFiles = lintSkill(target, { budget: maxChars, warnChars, prefix }, issues, overrides, namespace)
     if (!base) continue
     const repo = resolveBaseRepo(target, base, repoCache)
     if (repo.skip) {

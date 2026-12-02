@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
-import { normalizePlanHash, parsePlanRows, planHash, planIdFor, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
+import { normalizePlanHash, parsePlanHash, parsePlanRows, planHash, planIdFor, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { pairWaiverInputs } from "../tasks/waivers"
 import { inferScopeDefault } from "../tasks/scope-default"
@@ -42,6 +42,7 @@ import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
 import { commitTask } from "../tasks/commit"
+import { renderReport } from "../tasks/brief"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
@@ -986,7 +987,7 @@ export function registerTasksCommands(program: Command): void {
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))
           console.log(line.hint("下一步：补齐背景 / 实施方案 / 影响范围 / 验证方式，再运行 toolkit task check"))
-          console.log(line.hint("先确认计划表已贴回回复正文；未贴表不得继续开工。"))
+          console.log(line.hint("计划表已在上一步生成；确认回复正文已贴表一次，不要重复。"))
         }
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
@@ -1000,18 +1001,29 @@ export function registerTasksCommands(program: Command): void {
     .description("渲染计划表并输出哈希与标识；--show 重印已缓存计划并续租")
     .option("--row <row>", "计划行（可重复）：需求ID|原始指令|任务|授权|状态", collectRow, [])
     .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用）")
-    .action(async (options: { row?: string[]; show?: string }) => {
+    .option("--format <format>", "输出格式（json，输出到 stdout；供 agent 取 data.table）")
+    .action(async (options: { row?: string[]; show?: string; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
+      if (!assertJsonFormat(options.format)) return
       try {
         const cwd = process.cwd()
         const dir = resolveTasksPath(undefined)
         if (options.show) {
           const table = showPlan(cwd, options.show, dir)
           if (!table) throw new Error(`计划表缓存不存在：${options.show}；用 --row 重新出表`)
+          if (options.format === "json") {
+            printJson(
+              jsonEnvelope({
+                command: "task plan",
+                data: { table, hash: normalizePlanHash(options.show), id: planIdFor(cwd, options.show), reminder: "把 data.table 贴回回复正文一次；不要重复贴表" },
+              }),
+            )
+            return
+          }
           console.log(table)
           console.log(`\n计划表哈希：${normalizePlanHash(options.show)}`)
           console.log(`计划表标识：${planIdFor(cwd, options.show)}`)
-          console.log(line.hint("提醒：本表只在工具输出中，必须先把完整表格贴回回复正文；未贴表不得建档。"))
+          console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次。"))
           return
         }
         const rows = parsePlanRows(options.row ?? [])
@@ -1024,31 +1036,56 @@ export function registerTasksCommands(program: Command): void {
         const hash = planHash(table)
         sweepPlanTemps(cwd, Date.now(), collectReferencedPlanHashes(dir))
         writePlanTemp(cwd, hash, table)
+        if (options.format === "json") {
+          printJson(
+            jsonEnvelope({
+              command: "task plan",
+              data: { table, hash, id: planIdFor(cwd, hash), reminder: "把 data.table 贴回回复正文一次；不要重复贴表" },
+            }),
+          )
+          return
+        }
         console.log(table)
         console.log(`\n计划表哈希：${hash}`)
         console.log(`计划表标识：${planIdFor(cwd, hash)}`)
-        console.log(line.hint("提醒：本表只在工具输出中，必须先把完整表格贴回回复正文；未贴表不得建档。"))
+        console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
       }
     })
 
-  // 恢复执行：按任务已登记的计划标识重印并续租，避免中断后忘记重贴计划表
+  // 恢复执行：按任务已登记的计划标识重印并续租，避免中断后忘记重印计划表
   addTasksCommonOptions(tasksCmd.command("resume <key>").description("恢复执行：重印任务登记的计划表并续租"))
-    .action((key: string, options: TasksCommonOptions) => {
+    .option("--format <format>", "输出格式（json，输出到 stdout；供 agent 取 data.table）")
+    .action((key: string, options: TasksCommonOptions & { format?: string }) => {
+      if (!assertJsonFormat(options.format)) return
       const dir = resolveTasksPath(options.dir)
       try {
         const file = findActiveTask(dir, key)
-        const result = resumePlan({ cwd: process.cwd(), tasksDir: dir, content: readFileSync(file, "utf8") })
+        const content = readFileSync(file, "utf8")
+        const result = resumePlan({ cwd: process.cwd(), tasksDir: dir, content })
         if (!result.ok) {
           console.error(`⚠️ ${result.detail}`)
           process.exitCode = 1
           return
         }
+        if (options.format === "json") {
+          printJson(
+            jsonEnvelope({
+              command: "task resume",
+              data: {
+                table: result.table,
+                id: planIdFor(process.cwd(), parsePlanHash(content)),
+                reminder: "把 data.table 贴回回复正文一次；不要重复贴表",
+              },
+            }),
+          )
+          return
+        }
         console.log("计划表（重印并续租）：")
         console.log(result.table)
-        console.log(line.hint("已续租；把表格贴回回复正文后继续执行"))
+        console.log(line.hint("已续租；agent 场景用 --format json 并把 data.table 贴回回复正文一次。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1098,7 +1135,7 @@ export function registerTasksCommands(program: Command): void {
         })
         if (options.dryRun) console.log(line.hint(`[预演] 将更新：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))
         else console.log(line.ok(`已更新任务：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))
-        if (!options.dryRun && options.status === "进行中") console.log(line.hint("开工提醒：先确认计划表已贴回回复正文；未贴表不得开工。"))
+        if (!options.dryRun && options.status === "进行中") console.log(line.hint("开工提醒：确认计划表已在回复正文展示一次；不要重复贴表。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1286,7 +1323,8 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksCommonOptions(tasksCmd.command("commit <key>").description("按任务登记文件提交：临时索引，工作区其余改动不参与"))
     .requiredOption("-m, --message <text>", "提交信息（类型：描述）")
-    .action(async (key: string, options: TasksCommonOptions & { message: string }) => {
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action(async (key: string, options: TasksCommonOptions & { message: string; format?: string }) => {
       if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
       // 提交前提示暂存区多块候选：TTY 让用户选择，选合并 / 拆分则停下执行命令，不自动改写
@@ -1322,7 +1360,16 @@ export function registerTasksCommands(program: Command): void {
       }
       try {
         const result = commitTask({ tasksDir: dir, key, message: options.message })
-        console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
+        if (options.format === "json") {
+          console.log(JSON.stringify({ schemaVersion: "1.0", command: "task commit", code: 200, message: "已提交", data: result }, null, 2))
+        } else if (result.report) {
+          // 工具生成即汇报：中间任务一行简报，单任务或末任务完成总结
+          for (const text of renderReport(result.report)) console.log(text)
+        } else {
+          // 存量任务缺「计划位置」：保留原有提交摘要，不做自由撰写
+          console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
+        }
+        if (result.report && result.excluded > 0) console.warn(`⚠️ 工作区另有 ${result.excluded} 项改动未参与本次提交`)
         for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
         // 任务区在仓库外：归档不进项目仓库，只提示边界，不阻断代码提交
         if (result.external) console.warn("⚠️ 任务区在仓库外：归档不随本次提交，留在任务库")

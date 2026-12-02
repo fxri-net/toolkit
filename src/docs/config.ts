@@ -29,7 +29,7 @@ export interface DocsNavConfig {
   firstItem: string
   lastItem: string
   helpChildren: string[]
-  maxPageLines: number
+  maxPageChars: number
   pageSizeExclude: string[]
   // 排版口径：未显式配置时探测项目 Prettier 配置
   itemFormat: SiteNavItemFormat
@@ -65,7 +65,7 @@ export const DEFAULT_DOCS_NAV: Readonly<DocsNavConfig> = {
   firstItem: "快速开始",
   lastItem: "帮助",
   helpChildren: ["常见问题", "更新日志"],
-  maxPageLines: 300,
+  maxPageChars: 12000,
   // 条目按文件名或相对文档目录的路径前缀匹配；changelog/ 覆盖按主版本分页的归档目录
   pageSizeExclude: ["changelog.md", "changelog/"],
   itemFormat: "compact",
@@ -147,8 +147,11 @@ function resolveItemFormat(value: unknown): SiteNavItemFormat {
   return hasProjectPrettierConfig(process.cwd()) ? "project" : "compact"
 }
 
-// 解析导航配置：逐字段取配置值，缺省落默认
+// 解析导航配置：逐字段取配置值，缺省落默认；旧行数键直接报迁移错误，不静默忽略
 function resolveNav(section: Record<string, unknown>): DocsNavConfig {
+  if (section.maxPageLines !== undefined) {
+    throw new Error("docs.nav.maxPageLines 已移除，改用 docs.nav.maxPageChars（建议 12000）")
+  }
   return {
     dir: text(section.dir, DEFAULT_DOCS_NAV.dir),
     maxItems: positiveInt(section.maxItems, DEFAULT_DOCS_NAV.maxItems),
@@ -156,7 +159,7 @@ function resolveNav(section: Record<string, unknown>): DocsNavConfig {
     firstItem: text(section.firstItem, DEFAULT_DOCS_NAV.firstItem),
     lastItem: text(section.lastItem, DEFAULT_DOCS_NAV.lastItem),
     helpChildren: textList(section.helpChildren, DEFAULT_DOCS_NAV.helpChildren),
-    maxPageLines: positiveInt(section.maxPageLines, DEFAULT_DOCS_NAV.maxPageLines),
+    maxPageChars: positiveInt(section.maxPageChars, DEFAULT_DOCS_NAV.maxPageChars),
     pageSizeExclude: textList(section.pageSizeExclude, DEFAULT_DOCS_NAV.pageSizeExclude),
     itemFormat: resolveItemFormat(section.itemFormat),
     locales: resolveLocales(section.locales),

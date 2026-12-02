@@ -10,6 +10,8 @@ import { stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
 import { inspectTaskCompleteness } from "./completeness"
 import { waivedGateIds } from "./waivers"
+import { startStateIssue } from "./start-state"
+import { parseFrontmatter } from "./parse"
 
 export interface AffectedPlan {
   sources: string[]
@@ -50,6 +52,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/skills/lint.ts": ["src/__tests__/skills-lint.test.ts"],
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
+  "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
   "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
   "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
 }
@@ -195,12 +198,25 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   const lease = checkPlanLease({ cwd, tasksDir: input.tasksDir, content })
   const warnings = lease.ok ? [] : [lease.detail ?? "计划表租约已过期"]
   const completeness = inspectTaskCompleteness(content)
+  // 开工状态：登记文件已有改动却仍是待办 / 搁置，验收前必须先转进行中（硬门，不可豁免）
+  const startIssue = startStateIssue({
+    cwd,
+    tasksDir: input.tasksDir,
+    key: input.key,
+    status: parseFrontmatter(content).status ?? "",
+    paths,
+  })
   const steps: CheckStep[] = [
     {
       name: "任务档写实",
       id: "task-structure",
       ok: completeness.complete,
       detail: completeness.complete ? "通过" : `缺少：${completeness.missing.join("、")}`,
+    },
+    {
+      name: "开工状态",
+      ok: !startIssue,
+      detail: startIssue ?? "通过",
     },
   ]
   const unregistered = findUnregistered(cwd, paths, input.tasksDir)

@@ -44,7 +44,7 @@ toolkit skill bump --all --dry-run           # 预演批量递增全部技能，
 toolkit skill bump --all minor --yes         # 批量递增（非交互须 --yes）
 toolkit skill bump fxri-plan-review --set 2.0.0 # 直接设定版本（与递增类型互斥）
 toolkit skill bump --dir skills --all patch  # 外部仓：对指定技能目录批量递增
-toolkit skill lint                           # 校验本包 skills/（150 行（不计空行）/ 8000 字符告警，200 行 / 12000 字符报错）
+toolkit skill lint                           # 校验本包 skills/（8000 字符告警，12000 字符报错；行数不作判据）
 toolkit skill lint skills/ --base HEAD       # 技能内容相对基准有变更时，版本必须已递增
 toolkit skill status                         # 查看技能现场状态与包内技能真源版本（缺省按现场判定作用域）
 toolkit skill status --scope all             # 项目面与全局面都体检

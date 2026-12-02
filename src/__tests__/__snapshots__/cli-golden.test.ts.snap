@@ -272,7 +272,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   docs.nav.lastItem：未配置（默认 帮助）
   docs.nav.maxGroupUnits：未配置（默认 4）
   docs.nav.maxItems：未配置（默认 5）
-  docs.nav.maxPageLines：未配置（默认 300）
+  docs.nav.maxPageChars：未配置（默认 12000）
   docs.nav.pageSizeExclude：未配置（默认 changelog.md、changelog/）
   docs.dist.dir：未配置（默认 .vitepress/dist）
   docs.dist.searchProvider：未配置（默认 local）
@@ -466,15 +466,15 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "docs.nav.maxPageLines",
+        "key": "docs.nav.maxPageChars",
         "type": "number",
-        "summary": "单页行数上限",
+        "summary": "单页正文字符上限",
         "source": null
       },
       {
         "key": "docs.nav.pageSizeExclude",
         "type": "stringList",
-        "summary": "不计入单页行数的文件或目录前缀（逗号分隔）",
+        "summary": "不计入单页字符数的文件或目录前缀（逗号分隔）",
         "source": null
       },
       {
@@ -657,7 +657,7 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   docs.nav.lastItem：未写
   docs.nav.maxGroupUnits：未写
   docs.nav.maxItems：未写
-  docs.nav.maxPageLines：未写
+  docs.nav.maxPageChars：未写
   docs.nav.pageSizeExclude：未写
   docs.dist.dir：未写
   docs.dist.searchProvider：未写

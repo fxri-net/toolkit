@@ -202,6 +202,39 @@ function isPageSizeExcluded(file: string, docsDir: string, patterns: string[]): 
   })
 }
 
+// 正文渲染字符：剔除 frontmatter、代码块与 HTML 注释后按字符计数，与文档可读性检查同口径
+function countProseChars(text: string): number {
+  const lines = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n")
+  let inFence = false
+  let inComment = false
+  let inFrontmatter = lines[0]?.trim() === "---"
+  let chars = 0
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    const trimmed = line.trim()
+    if (inFrontmatter) {
+      if (i > 0 && trimmed === "---") inFrontmatter = false
+      continue
+    }
+    if (trimmed.startsWith("```")) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    if (inComment) {
+      if (trimmed.includes("-->")) inComment = false
+      continue
+    }
+    if (trimmed.startsWith("<!--")) {
+      if (!trimmed.includes("-->")) inComment = true
+      continue
+    }
+    if (!trimmed) continue
+    chars += [...line].length + 1
+  }
+  return chars
+}
+
 // 分组名收集：一级项一律参与，更深层级只取带子项的节点（纯页面条目豁免长度限制）
 function collectNavGroupNames(items: NavItemLike[], depth = 0, out: string[] = []): string[] {
   for (const item of items) {
@@ -428,11 +461,11 @@ export function checkDocsNav(
   // 遍历范围走共用判据（跳过依赖、产物与 gitignore 目录），站点自有的 cache / public 一并排除
   for (const page of walkFiles(docsDir, (name) => name.endsWith(".md"), { exclude: ["cache", "public"] })) {
     if (isPageSizeExcluded(page, docsDir, config.pageSizeExclude)) continue
-    const lines = readTextFile(page).replace(/\r\n/g, "\n").split("\n").length
-    if (lines > config.maxPageLines) {
+    const chars = countProseChars(readTextFile(page))
+    if (chars > config.maxPageChars) {
       add(
         "nav/page-size",
-        `页面超过 ${config.maxPageLines} 行（${lines} 行），考虑拆分（或运行 toolkit config set docs.nav.pageSizeExclude <文件或目录前缀> --layer project 豁免该页）`,
+        `页面正文超过 ${config.maxPageChars} 字符（${chars} 字符），考虑拆分（或运行 toolkit config set docs.nav.pageSizeExclude <文件或目录前缀> --layer project 豁免该页）`,
         "warn",
         displayPath(page),
       )

@@ -61,7 +61,7 @@ export default defineConfig({
 | `nav/group-name-length` | error | 顶栏一级项或侧栏分组名超过 4 个显示单位（CJK 按字、空格分词语言按词） |
 | `nav/not-found-page` | error | 缺少 `docs/404.md`，或其 frontmatter 缺 `search: false` |
 | `nav/config-not-wired` | error | 站点配置未引用 `site-nav.json`，数据不会生效 |
-| `nav/page-size` | warn | 单页超过 300 行（`changelog.md` 除外）；只统计本仓自身页面，依赖与产物目录下的 md 不计入 |
+| `nav/page-size` | warn | 单页正文超过 12000 字符（`changelog.md` 除外）；只统计本仓自身页面，依赖与产物目录下的 md 不计入 |
 | `nav/link-missing` | error | 站内链接找不到目标页（页面缺失或路径写错） |
 | `nav/link-slash` | error | 目录页链接未以 `/` 结尾（VitePress 会补 `.html`） |
 | `dist/sitemap-missing` | error | 产物缺少 `sitemap.xml` |
@@ -102,7 +102,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
       "firstItem": "快速开始",
       "lastItem": "帮助",
       "helpChildren": ["常见问题", "更新日志"],
-      "maxPageLines": 300,
+      "maxPageChars": 12000,
       "pageSizeExclude": ["changelog.md"]
     },
     "dist": { "dir": ".vitepress/dist", "sitemap": "error", "searchProvider": "local" },
@@ -119,7 +119,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs.nav.maxGroupUnits` | `4` | 分组名显示单位上限（CJK 按字、空格分词语言按词）；旧键 `maxGroupHan` 继续读取，两者同时存在时以本键为准 |
 | `docs.nav.firstItem` / `lastItem` | 快速开始 / 帮助 | 顶栏首末项文案 |
 | `docs.nav.helpChildren` | 常见问题、更新日志 | 末项下拉的必备项 |
-| `docs.nav.maxPageLines` | `300` | 单页体量告警阈值 |
+| `docs.nav.maxPageChars` | `12000` | 单页正文字符告警阈值；旧键 `maxPageLines` 已移除，配置后读取即报迁移错误 |
 | `docs.nav.itemFormat` | `compact` | 导航排版：`compact` 强制紧凑 / `project` 跟随项目格式化配置 |
 | `docs.nav.pageSizeExclude` | `["changelog.md", "changelog/"]` | 不参与体量告警的文件或目录前缀（如 `changelog/` 整目录豁免） |
 | `docs.nav.locales` | `{}` | 各语言包的首末项与帮助必备项，未声明则跳过语言相关规则 |

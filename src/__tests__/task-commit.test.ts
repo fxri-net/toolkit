@@ -68,6 +68,31 @@ describe("任务级提交隔离", () => {
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.paths).toEqual(["a.txt"])
     expect(result.warnings.join("\n")).toContain("task plan --show")
+    // 缺计划位置：不产出进度汇报，存量任务保持原行为
+    expect(result.report).toBeNull()
+  })
+
+  it("单任务计划提交后返回完成总结", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.report?.kind).toBe("summary")
+    if (result.report?.kind === "summary") {
+      expect(result.report.total).toBe(1)
+      expect(result.report.tasks).toEqual(["20261201-测试-任务甲"])
+    }
+  })
+
+  it("待办任务已有登记文件改动时拒绝提交并提示转进行中", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "待办")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("--status 进行中")
   })
 
   it("规范面写载体已同步但未登记载体文件时拒绝提交", () => {

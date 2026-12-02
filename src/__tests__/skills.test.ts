@@ -39,7 +39,6 @@ import {
   skillsStatus,
   skillTargetLabel,
 } from "../skills"
-import { countLines } from "../skills/lint"
 import { tempDir } from "./helpers"
 
 // 软链类型：Windows 必须用 junction（免管理员、免开发者模式）
@@ -262,21 +261,6 @@ describe("技能作者侧核对清单项门禁", () => {
       expect(description.length, `${skill.name} 的 description 为空`).toBeGreaterThan(0)
       expect(description.length, `${skill.name} 的 description 超过 1024 字符`).toBeLessThanOrEqual(1024)
     }
-  })
-
-  it("每份主干 SKILL.md 行数小于 200（细节应下沉 references/）", () => {
-    for (const skill of listPackageSkills()) {
-      const lines = countLines(readFileSync(join(skill.dir, "SKILL.md"), "utf8"))
-      expect(lines, `${skill.name} 的 SKILL.md 达 ${lines} 行，超过 200 行上限`).toBeLessThan(200)
-    }
-  })
-
-  it("入口行数不计空行", () => {
-    // 151 行里每 15 行插一个空行，内容行应为 140
-    const withBlank = Array.from({ length: 151 }, (_, index) => (index % 15 === 0 ? "" : `- 行 ${index}`)).join("\n")
-    expect(countLines(withBlank)).toBe(140)
-    const full = Array.from({ length: 151 }, (_, index) => `- 行 ${index}`).join("\n")
-    expect(countLines(full)).toBe(151)
   })
 
   // 技能体量检查已并入 scripts/check-consistency.mjs（单一真源，task verify 与 CI 共用）

@@ -111,6 +111,14 @@ describe("resolveDocsCheckConfig", () => {
     expect(config.rules).toEqual({ "nav/page-size": "off", "nav/max-items": "warn" })
   })
 
+  it("单页体量按字符配置，旧行数键报迁移错误", () => {
+    expect(resolveDocsCheckConfig().nav.maxPageChars).toBe(DEFAULT_DOCS_NAV.maxPageChars)
+    writeConfig({ docs: { nav: { maxPageChars: 9000 } } })
+    expect(resolveDocsCheckConfig().nav.maxPageChars).toBe(9000)
+    writeConfig({ docs: { nav: { maxPageLines: 300 } } })
+    expect(() => resolveDocsCheckConfig()).toThrow("maxPageChars")
+  })
+
   it("分组名上限支持新键 maxGroupUnits，旧键 maxGroupHan 继续生效且新键优先", () => {
     writeConfig({ docs: { nav: { maxGroupHan: 3 } } })
     expect(resolveDocsCheckConfig().nav.maxGroupUnits).toBe(3)
@@ -141,7 +149,7 @@ describe("resolveDocsCheckConfig", () => {
   it("类型非法与非法枚举回落默认，不产生半截配置", () => {
     writeConfig({
       docs: {
-        nav: { maxItems: "6", helpChildren: [1, 2], maxPageLines: -1, dir: "" },
+        nav: { maxItems: "6", helpChildren: [1, 2], maxPageChars: -1, dir: "" },
         dist: { sitemap: "ignore", searchProvider: "algolia" },
         titles: { extraFiles: "README.md", exclude: [1, 2] },
         rules: { "nav/max-items": "fatal", "nav/page-size": "warn" },
@@ -150,7 +158,7 @@ describe("resolveDocsCheckConfig", () => {
     const config = resolveDocsCheckConfig()
     expect(config.nav.maxItems).toBe(DEFAULT_DOCS_NAV.maxItems)
     expect(config.nav.helpChildren).toEqual(DEFAULT_DOCS_NAV.helpChildren)
-    expect(config.nav.maxPageLines).toBe(DEFAULT_DOCS_NAV.maxPageLines)
+    expect(config.nav.maxPageChars).toBe(DEFAULT_DOCS_NAV.maxPageChars)
     expect(config.nav.dir).toBe(DEFAULT_DOCS_NAV.dir)
     expect(config.dist.sitemap).toBe(DEFAULT_DOCS_DIST.sitemap)
     expect(config.dist.searchProvider).toBe(DEFAULT_DOCS_DIST.searchProvider)

@@ -36,7 +36,7 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
     }
   }
   if (!external && !readPlanTable(input.cwd, provided)) {
-    throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan，并在回复正文展示表格`)
+    throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan --format json，并把 data.table 贴回回复正文一次`)
   }
   return { external, planId: planIdFor(input.cwd, provided) }
 }

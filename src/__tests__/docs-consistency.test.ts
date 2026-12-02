@@ -126,14 +126,12 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 收尾顺序缺沉淀").toContain("验收 → 归档 → 沉淀 → 提交")
   })
 
-  // 出表是用户可见动作：工具输出不等于回复正文，规则文本须写死两步硬停与固定自检句
-  it("计划表两步硬停：贴回正文前不得建档", () => {
+  // 出表以工具输出为唯一展示位：回复正文再贴一次会在客户端里重复
+  it("计划表用 data.table 在回复展示一次，禁止重复贴表", () => {
     for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/plan-table.md"]) {
-      const text = readDoc(file)
-      expect(text, `${file} 未写回复正文`).toContain("回复正文")
-      expect(text, `${file} 未写未贴表不得建档`).toContain("未贴表不得建档")
-      expect(text, `${file} 未写固定自检句`).toContain("用户能看到表吗")
+      expect(readDoc(file), `${file} 未写 data.table`).toContain("data.table")
     }
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写不得重复贴表").toContain("不要重复贴表")
   })
 
   it("概念包含归档感知重写能力", () => {
@@ -190,6 +188,18 @@ describe("文档一致性：规划态与执行态分离", () => {
       expect(text, `${file} 未写明按意图与最终动作判定`).toContain("意图")
       expect(text, `${file} 未声明示例非穷举`).toContain("非穷举")
     }
+  })
+})
+
+describe("文档一致性：进度汇报", () => {
+  it("技能入口与 report 参考都写死进度汇报的三种形态", () => {
+    for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/report.md"]) {
+      expect(readDoc(file), `${file} 缺少进度汇报`).toContain("进度汇报")
+    }
+    const report = readDoc("skills/fxri-plan-task/references/report.md")
+    expect(report, "report 缺少一行简报").toContain("一行简报")
+    expect(report, "report 缺少完成总结").toContain("完成总结")
+    expect(report, "report 未写回复不重复").toContain("不再重复")
   })
 })
 

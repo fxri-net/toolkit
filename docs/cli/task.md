@@ -24,7 +24,7 @@ toolkit task stats --format json  # 统计结果 JSON 输出
 toolkit task export 报表.xlsx     # 导出任务（写文件按扩展名识别 csv / xlsx / json）
 toolkit task import 需求清单.csv --dry-run # 导入预演
 toolkit task add --title "命令分组" --scope cli --plan-hash <hash> --yes # 新建任务档（TTY 无参进入交互；非 TTY 须 --yes）
-toolkit task resume 命令分组      # 恢复执行：重印计划表、刷新状态列并续租
+toolkit task resume 命令分组 --format json # 恢复：返回 data.table 并续租
 toolkit task update 命令分组 --status 进行中 --plan-hash <hash> --yes # 改状态 / 字段；转进行中须带计划哈希，终态须同时给 --completed
 toolkit task update 命令分组 --start-proof "全部开始，按计划执行" --yes # 补记开工凭据；无执行动作写 无需执行（仅评估/记录）
 toolkit task --dir <path>         # 指定任务目录（CLI 参数 > 配置 task.dir > 默认 .tasks）
@@ -47,7 +47,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 | `list` | 待完成看板（等价于裸 `task`；隐式子命令，帮助中不展示；工作区根自动逐项目聚合） |
 | `init` | 初始化任务区：目录骨架、规范载体、技能入口壳、忽略片段与 prepare 钩子（幂等；显式 `--dir` 默认写入项目层配置，`--no-save` 可关闭） |
 | `add` | 按模板建档；TTY 无参交互补齐，非 TTY 须 `--title` 与 `--yes`；非 `--dry-run` 须带 `--plan-hash`（24 小时内缓存） |
-| `plan` | 渲染计划表并输出哈希；缓存 24 小时，`--show <hash>` 重印续租 |
+| `plan` | 渲染计划表并输出哈希；缓存 24 小时，`--show <hash>` 重印续租，`--format json` 取 `data.table` |
 | `update <key>` | 改状态 / 负责人 / 范围 / 依赖；终态须 `--completed`，非终态清空；转 `进行中` / `阻塞` 校验计划哈希、档写实与开工原句，`--start-proof` 配 `--execution-intent`，搁置转出删节 |
 | `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺有效开工凭据时拒绝归档 |
 | `check` | 校验 active 任务、载体、入口壳、产物忽略、变更集写法与登记、文件卫生 |
@@ -68,11 +68,11 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 ### 计划表（plan）
 
-- 按 `--row "需求ID|原始指令|任务|授权|状态"` 渲染固定列计划表，行序即执行顺序；表格须在正文展示
-- `task plan` 后下一条回复只贴表，不调用 `task add` / `task update --status 进行中`；未贴表不得建档
-- 输出在哈希后附带提醒：本表只在工具输出中，必须贴回回复正文；`task add` 与转进行中也会提示确认贴表
-- 表格写 `.toolkit/cache/plan/<YYYYMMDD>-<hash>.md`，保留 24 小时；被引用时不清理，超期无人引用时清掉
-- 建档 / 转进行中共用门禁：`--plan-hash` 须与任务档 `> 计划` 一致且缓存未过期；恢复用 `task resume <键>` 重印；收尾只提示
+- 按 `--row` 渲染固定列计划表，行序即执行顺序
+- `--format json` 返回 `data.table` / `data.hash` / `data.id`；agent 把 `data.table` 贴回正文一次，不贴 JSON、不重复
+- 用 `data.hash` 执行 `task add --plan-hash`；哈希校验即证明已读到该表
+- 缓存写 `.toolkit/cache/plan/<hash>.md`，保留 24 小时；被引用时不清理
+- 建档 / 转进行中共用门禁：哈希须与任务档 `> 计划` 一致且缓存未过期；恢复用 `task resume <键> --format json` 重印
 
 ### 初始化任务区（init）
 
@@ -129,6 +129,7 @@ toolkit task archive check --range 基线..HEAD  # 可选：历史审计
 - 按源码名推导测试：同名测试优先，其次 `task-<name>.test.ts`（`x-task.ts → task-x.test.ts`）。
 - 按触达面补齐：技能 → `skill lint` + 规范一致性，文档 / 模板 → 一致性测试与 `docs check`，源码 → 映射测试 + `cli-golden`；始终跑任务档体检。
 - 未登记业务改动：业务面改动减去登记路径与任务区后一次列全；默认仅提示，`--strict` 阻断。
+- 开工状态：登记文件已有改动而任务仍为待办 / 搁置时判为不通过，提示先转进行中；仓库外或无 git 时跳过。
 - 各步不短路：任一步失败仍继续执行其余检查，一次列全全部问题。
 - 任务档登记 `> 门禁豁免：<id>（用户原句「…」）` 时，对应策略门只提醒并标注「已按授权豁免」；类型、测试、覆盖率、隐私、破坏性删除等硬门不可豁免。
 - 全部通过后写验收戳（交付文件内容哈希，任务区文件不计入）；失败即清戳。
@@ -138,11 +139,12 @@ toolkit task archive check --range 基线..HEAD  # 可选：历史审计
 ### 提交任务（commit）
 
 - 读任务档「影响范围」里的 `- 文件：…` 与 `- 文档触达：…`，只把这些路径写进临时索引（`GIT_INDEX_FILE`）后提交，工作区其余改动不进入提交。
-- 校验：`-m` 必填；登记文件须存在且有改动；同一路径被其它在途任务登记时中止并列出任务，提示改用独立工作树。在途只算进行中 / 阻塞，待办 / 搁置尚未动文件、共写同一文档不构成冲突。
+- 校验：`-m` 必填，登记文件须存在且有改动。开工状态闸门要求待办 / 搁置任务在登记文件有改动时先转进行中，从归档块提交时跳过。同一路径被其它在途任务登记时中止并列出任务，提示改用独立工作树；在途只算进行中 / 阻塞，待办 / 搁置尚未动文件、共写同一文档不构成冲突。
 - 预检一次收集全部问题后分行抛出：登记文件不存在、在途任务占用路径、未验收或验收后改动、未登记业务改动；git 索引操作保持串行。
 - 业务面提交须同时含任务区 `archive/` 变更；暂存区单提交多块在 TTY 弹出三选一。
 - 提交前校验验收戳：未验收或验收后有改动即拒绝，提示重跑 `task verify`；提交成功删戳。
 - 任务区在仓库外时只提交仓库内文件，归档留在任务库并提示，不阻断提交。
+- 提交成功后按「计划位置」输出进度汇报：多任务中间任务一行简报，单任务或末任务出完成总结；`--format json` 时在 `data.report`。
 - 提交后按登记路径把真实索引刷到新 HEAD，工作区不残留假变更；其他已暂存内容不受影响。
 - 不跑门禁、不改工作区；提交可用 `git reset` 回退。
 
@@ -151,6 +153,7 @@ toolkit task archive check --range 基线..HEAD  # 可选：历史审计
 校验 active 任务与下列形态，只报不改：
 
 - **在途登记冲突**：同一路径被多个进行中 / 阻塞任务登记时软告警（提交时无法按文件切分），待办 / 搁置不计入
+- **开工状态**：待办 / 搁置任务的登记文件已有改动时报 error，提示先转进行中；已归档、仓库外或无 git 时跳过
 - **计划哈希**：每个任务须登记 `> 计划：<YYYYMMDD>-<hash>`；缺失告警，同日同负责人哈希不一致报 error
 - **同目录共用登记**：任务区 `.toolkit-projects.json` 记录了至少两个仍有效的项目时软告警，提示各指向共享根下的独立子目录；登记文件无法解析时同样软告警。只诊断，不阻断写命令
 - **暂存区（`--staged`）**：读取一次 git 暂存区，`<任务区>/active/` 下的任务档默认不入库，命中即 error；先 `toolkit task archive` 再提交，确需提交时用 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1` 放行；未传该选项不读取 git。流水线环境（`FX_TOOLKIT_PIPELINE` 非空且非 `0`）直接跳过，不启动 git
