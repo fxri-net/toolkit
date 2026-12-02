@@ -2,7 +2,7 @@
 // 供 tasks normalize --check（只读）与 --fix（补齐元数据 + 降序重排 + 漂移块迁移）使用
 import { readFileSync, unlinkSync, existsSync, mkdirSync, renameSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
-import { normalizeCompleted, isRecognizableCompleted, hasCompletedSeconds, parseArchiveBlocks, completeMetaLine, scanOrphanBlocks, renderArchiveFile } from "./archive-block"
+import { normalizeCompleted, isRecognizableCompleted, hasCompletedSeconds, parseArchiveBlocks, completeMetaLine, scanOrphanBlocks, renderArchiveFile, normalizeMetadataBlockquote, scanMetadataBlockquoteIssues } from "./archive-block"
 import { collectBlockIntroducedAt, resolveCompletedSeconds } from "./archive-seconds"
 import { parseMetaSegments } from "./meta"
 import { removeEmptyDirs } from "./archive"
@@ -210,6 +210,17 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
       })
     }
 
+    // 元数据引用块：空引用行与旧来源链写法（纯格式，--fix 归一）
+    for (const block of blocks) {
+      if (scanMetadataBlockquoteIssues(block.body)) {
+        issues.push({
+          file: display,
+          message: `块「${block.title}」元数据引用块含空引用行或旧来源链写法（--fix 归一）`,
+          fixable: true,
+        })
+      }
+    }
+
     // 排序检查：仅对完成时间可识别的块两两比较（自由文本块无法定序，不参与），completed 定宽后是否降序
     let precisionCount = 0
     const ordered = blocks.filter((b) => isRecognizableCompleted(b.completed))
@@ -359,7 +370,35 @@ function stripBomFiles(files: string[]): number {
   return count
 }
 
-// 修复可自动修复的问题（补元数据 + 漂移迁移 + 降序重排 + 去 BOM），返回修复数
+// active 任务档的元数据引用块归一：只处理 H1 之后的第一段 `>` 组，删除空引用行并归一旧来源链前缀
+function normalizeActiveMetadataFile(file: string): boolean {
+  const raw = readFileSync(file, "utf8")
+  const lines = raw.split("\n")
+  let seenTitle = false
+  let start = -1
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    if (!seenTitle) {
+      if (/^#\s+/.test(line)) seenTitle = true
+      continue
+    }
+    if (/^\s*>/.test(line)) {
+      start = i
+      break
+    }
+    if (/^##\s/.test(line)) break
+  }
+  if (start < 0) return false
+  let end = start
+  while (end < lines.length && /^\s*>/.test(lines[end] ?? "")) end++
+  const group = lines.slice(start, end).join("\n")
+  const normalized = normalizeMetadataBlockquote(group)
+  if (normalized === group) return false
+  writeFileAtomic(file, [...lines.slice(0, start), ...normalized.split("\n"), ...lines.slice(end)].join("\n"))
+  return true
+}
+
+// 修复可自动修复的问题（补元数据 + 漂移迁移 + 降序重排 + 去 BOM + 元数据引用块归一），返回修复数
 export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
   const archiveDir = join(tasksDir, "archive")
   const files = listTaskFiles(archiveDir)
@@ -378,6 +417,13 @@ export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
     // 文件卫生：active 与 archive 下带 BOM 的任务档一并剥离，补上 check 只报不修的缺口
     const bomFixed = stripBomFiles([...files, ...listTaskFiles(join(tasksDir, "active"))])
 
+    // active 档元数据引用块归一：删除空引用行、归一旧来源链前缀
+    let activeMetaFixed = 0
+    for (const file of listTaskFiles(join(tasksDir, "active"))) {
+      if (normalizeActiveMetadataFile(file)) activeMetaFixed++
+    }
+    if (activeMetaFixed > 0) console.log(`  active 元数据引用块归一 ${activeMetaFixed} 个文件`)
+
     // 旧字段名迁移：与归档归一化同批执行，先探测后改写，未命中的文件不写盘
     const fields = migrateLegacyTaskFields(tasksDir)
 
@@ -393,7 +439,7 @@ export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
       }
     }
 
-    return { issues, fixed, bomFixed, fieldsMigrated: fields.lines, fieldsFiles: fields.files.length }
+    return { issues, fixed: fixed + activeMetaFixed, bomFixed, fieldsMigrated: fields.lines, fieldsFiles: fields.files.length }
   } finally {
     // 释放排他锁
     if (lockFd !== null) {

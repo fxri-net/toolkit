@@ -1012,14 +1012,14 @@ export function registerTasksCommands(program: Command): void {
   // 更新任务：只改 frontmatter 字段，正文原样保留
   tasksCmd
     .command("update <key>")
-    .description("更新任务字段与状态（非交互写入须 --yes）")
+    .description("更新任务字段与状态（非交互写入须 --yes）；转进行中 / 阻塞须有命中开工词族的执行原句")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--status <status>", `状态：${ALL_STATUSES.join(" / ")}`)
     .option("--owner <name>", "负责人")
     .option("--scope <scope>", "影响范围（单值）")
     .option("--depends-on <keys...>", "依赖的任务唯一键（可多个；传空清除）")
     .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm:ss（终态必填；只有时分会被拒绝）")
-    .option("--start-proof <sentence>", "开工凭据原句；写入「> 开工凭据：用户原句「…」」，无执行动作写 无需执行（仅评估/记录）")
+    .option("--start-proof <sentence>", "开工凭据原句；先判句子类型，再要求命中开工词族（执行 / 动作 / 交付 / 委托），疑问、请求方案、陈述愿望、评价、否定会被拒绝；无执行动作写 无需执行（仅评估/记录）")
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
     .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; startProof?: string; dryRun?: boolean; yes?: boolean }) => {

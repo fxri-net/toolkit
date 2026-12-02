@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest"
 import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync, readdirSync, utimesSync } from "node:fs"
 import { join } from "node:path"
-import { normalizeCompleted, parseArchiveBlocks, renderBlock, scanOrphanBlocks } from "../tasks/archive-block"
+import { normalizeCompleted, parseArchiveBlocks, renderBlock, scanOrphanBlocks, normalizeMetadataBlockquote } from "../tasks/archive-block"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { archiveTasks } from "../tasks/archive"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
@@ -14,6 +14,58 @@ function makeDir(): string {
   mkdirSync(join(dir, "archive"), { recursive: true })
   return dir
 }
+
+describe("元数据引用块归一", () => {
+  it("删除空引用行并归一旧来源链前缀，正文里的引用行保留", () => {
+    const body = [
+      "> 计划位置：第 2 个（共 3 个）",
+      ">",
+      "> 延续 20261201-唐启云-前序（见 archive/202612/20261201.md）",
+      "",
+      "## 背景",
+      "",
+      "正文 > 引用保留",
+    ].join("\n")
+    const out = normalizeMetadataBlockquote(body)
+    expect(out).not.toContain("\n>\n")
+    expect(out).toContain("> 来源链：延续 20261201-唐启云-前序（见 archive/202612/20261201.md）")
+    expect(out).toContain("正文 > 引用保留")
+  })
+
+  it("归档检查报出旧写法，--fix 归一", () => {
+    const dir = makeDir()
+    mkdirSync(join(dir, "archive", "202612"), { recursive: true })
+    const file = join(dir, "archive", "202612", "20261201.md")
+    writeFileSync(
+      file,
+      [
+        "# 20261201 归档",
+        "",
+        "> 本文件由 `toolkit task archive` 自动生成。",
+        "",
+        "## 20261201-唐启云-示例",
+        "",
+        "> 负责人：唐启云　状态：已完成　范围：common　完成时间：2026-12-01 10:00:00",
+        "",
+        "> 计划位置：第 2 个（共 3 个）",
+        ">",
+        "> 延续 20261201-唐启云-前序（见 archive/202612/20261201.md）",
+        "",
+        "## 背景",
+        "",
+        "正文",
+        "",
+      ].join("\n"),
+      "utf8",
+    )
+    expect(checkArchive(dir).some((issue) => issue.message.includes("元数据引用块"))).toBe(true)
+    fixArchive(dir)
+    const fixed = readFileSync(file, "utf8")
+    expect(fixed).not.toContain("\n>\n")
+    expect(fixed).toContain("> 来源链：延续 20261201-唐启云-前序（见 archive/202612/20261201.md）")
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
 
 describe("normalizeCompleted", () => {
   it("定宽补位与纯日期补 00:00", () => {

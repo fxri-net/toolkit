@@ -1,6 +1,16 @@
 // 开工凭据单一校验器：有效值、代码块跳过、写入与替换
 import { describe, expect, it } from "vitest"
-import { startProofHint, hasValidStartProof, isValidStartProofValue, readStartProof, renderStartProof, setStartProofInBody } from "../tasks/auth"
+import {
+  startProofHint,
+  hasValidStartProof,
+  hasExecutionStartProof,
+  isExecutionStartProofValue,
+  isValidStartProofValue,
+  readStartProof,
+  renderStartProof,
+  setStartProofInBody,
+  classifyStartProof,
+} from "../tasks/auth"
 
 describe("开工凭据校验器", () => {
   it("有效值仅接受用户原句与无需执行", () => {
@@ -13,9 +23,29 @@ describe("开工凭据校验器", () => {
     expect(isValidStartProofValue("用户原句「…」")).toBe(false)
   })
 
+  it("只接受明确执行意图，方案评价与模糊应答不算", () => {
+    expect(isValidStartProofValue("用户原句「方案可以，定稿」")).toBe(false)
+    expect(isValidStartProofValue("用户原句「接受方案」")).toBe(false)
+    expect(isValidStartProofValue("用户原句「好的」")).toBe(false)
+    expect(isValidStartProofValue("用户原句「可以」")).toBe(false)
+    expect(isValidStartProofValue("用户原句「先别执行」")).toBe(false)
+    expect(isValidStartProofValue("用户原句「方案可以，执行吧」")).toBe(true)
+    expect(isValidStartProofValue("用户原句「继续，按计划执行」")).toBe(true)
+    expect(isExecutionStartProofValue("用户原句「执行」")).toBe(true)
+    expect(isExecutionStartProofValue("无需执行（仅评估/记录）")).toBe(false)
+    expect(hasExecutionStartProof("> 开工凭据：用户原句「执行」")).toBe(true)
+    expect(hasExecutionStartProof("> 开工凭据：无需执行（仅评估/记录）")).toBe(false)
+  })
+
+  it("多行凭据只采纳第一条，不能用后补合法行绕过", () => {
+    const body = "> 开工凭据：用户原句「方案可以，定稿」\n> 开工凭据：用户原句「执行」"
+    expect(readStartProof(body).valid).toBe(false)
+    expect(hasValidStartProof(body)).toBe(false)
+  })
+
   it("读取首个开工凭据并跳过代码块", () => {
-    const body = ["# t", "", "```", "> 开工凭据：用户原句「示例」", "```", "", "> 开工凭据：用户原句「真实」"].join("\n")
-    expect(readStartProof(body)).toEqual({ line: 7, value: "用户原句「真实」", valid: true })
+    const body = ["# t", "", "```", "> 开工凭据：用户原句「示例」", "```", "", "> 开工凭据：用户原句「开始执行」"].join("\n")
+    expect(readStartProof(body)).toEqual({ line: 7, value: "用户原句「开始执行」", valid: true })
     expect(hasValidStartProof(body)).toBe(true)
     expect(hasValidStartProof("```\n> 开工凭据：用户原句「示例」\n```")).toBe(false)
   })
@@ -25,7 +55,7 @@ describe("开工凭据校验器", () => {
     expect(renderStartProof("用户原句「执行」")).toBe("> 开工凭据：用户原句「执行」")
     expect(renderStartProof("无需执行（仅评估/记录）")).toBe("> 开工凭据：无需执行（仅评估/记录）")
     expect(() => renderStartProof("（待补）")).toThrow("待补")
-    expect(() => renderStartProof("用户原句「…」")).toThrow("格式无效")
+    expect(() => renderStartProof("用户原句「…」")).toThrow("缺少明确执行意图")
     expect(() => renderStartProof("  ")).toThrow("不能为空")
   })
 
@@ -53,5 +83,74 @@ describe("开工凭据校验器", () => {
     const hint = startProofHint("20261130-唐启云-任务")
     expect(hint).toContain("toolkit task update 20261130-唐启云-任务 --start-proof")
     expect(hint).not.toContain("…")
+  })
+})
+
+describe("开工凭据：句子类型与开工词族", () => {
+  const ok = (s: string) => isValidStartProofValue(`用户原句「${s}」`)
+  const kind = (s: string) => classifyStartProof(`用户原句「${s}」`)
+
+  it("交付 / 收尾 / 动作 / 英文动作词族放行", () => {
+    expect(ok("收尾，发版，推送")).toBe(true)
+    expect(ok("修复 C-57 的语义长度提示")).toBe(true)
+    expect(ok("先处理 CLI 边界修正任务")).toBe(true)
+    expect(ok("【1、3】做掉")).toBe(true)
+    expect(ok("按你推荐方案来")).toBe(true)
+    expect(ok("go ahead")).toBe(true)
+    expect(ok("ship it")).toBe(true)
+    expect(ok("fix X")).toBe(true)
+    expect(ok("搞定，开整")).toBe(true)
+  })
+
+  it("疑问 / 请求方案 / 陈述愿望 / 只读规划 / 评价 / 否定都拒绝", () => {
+    expect(ok("方案定好了，现在开始合适吗")).toBe(false)
+    expect(kind("方案定好了，现在开始合适吗").category).toContain("疑问")
+    expect(ok("我想要修复 X，你出个方案")).toBe(false)
+    expect(kind("我想要修复 X，你出个方案").category).toContain("愿望")
+    expect(ok("方案可以，全部接受，落档，复核任务，确保符合项目相关规范，列总计划表")).toBe(false)
+    expect(kind("方案可以，全部接受，落档，复核任务，确保符合项目相关规范，列总计划表").category).toContain("只读")
+    expect(ok("方案可以，定稿")).toBe(false)
+    expect(ok("先别发版")).toBe(false)
+    expect(kind("先别发版").category).toContain("否定")
+    expect(ok("你能理解我的意思吗")).toBe(false)
+  })
+
+  it("评价 + 执行动作以执行动作为准", () => {
+    expect(ok("方案可以，全部接受，修复 X")).toBe(true)
+    expect(ok("方案可以，检查并修复")).toBe(true)
+  })
+
+  it("未命中词族返回需确认，不静默拒绝", () => {
+    expect(kind("混合方案（推荐），默认推荐不强制").kind).toBe("needsConfirmation")
+  })
+
+  it("真实语料回归：常见执行原句放行", () => {
+    const realProofs = [
+      "好的，执行吧",
+      "按你推荐方案来",
+      "把未提交的内容全部撤掉，回归任务态重新做",
+      "针对环境抖动问题，在 verify 中增加重试机制",
+      "【1、3】做掉",
+      "1.先立一条 C-<n> 规范",
+      "全部更新（推荐）",
+      "按最优解为搜索索引建立体积预算",
+      "修复 C-57 的语义长度提示",
+      "按这个方案修复 completedSeconds 并更新测试用例",
+      "修复那 5 处文档可读性错误",
+      "先处理 CLI 边界修正任务",
+      "1.好的，补上清理逻辑并测试",
+      "这个问题挺重要的，要先解决",
+      "先修复配置写入器的换行问题",
+      "加豁免，然后顺手更新",
+      "先固化流程修正任务",
+      "全部开始",
+      "执行",
+    ]
+    for (const proof of realProofs) expect(ok(proof), proof).toBe(true)
+  })
+
+  it("渲染时按类别拒绝并提示", () => {
+    expect(() => renderStartProof("我想要修复 X，你出个方案")).toThrow("陈述愿望")
+    expect(() => renderStartProof("混合方案（推荐），默认推荐不强制")).toThrow("未命中开工词族")
   })
 })

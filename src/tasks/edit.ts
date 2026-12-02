@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { userInfo } from "node:os"
 import { basename, join } from "node:path"
 import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
-import { startProofHint, hasValidStartProof, setStartProofInBody } from "./auth"
+import { startProofHint, hasValidStartProof, hasExecutionStartProof, setStartProofInBody, readStartProof, classifyStartProof } from "./auth"
 import { isSingleSegmentName } from "../safe-remove"
 import { normalizeCompleted } from "./archive-block"
 import { inspectTaskCompleteness } from "./completeness"
@@ -309,6 +309,14 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
   }
   if (input.status !== undefined && previousStatus === "搁置" && input.status !== "已放弃") {
     body = stripHeldSection(body)
+  }
+  if (input.status === "进行中" && !hasExecutionStartProof(body)) {
+    // 未命中开工词族但语句像指令：提示先向用户确认，不静默拒绝也不自行开工
+    const proof = readStartProof(body)
+    if (proof.line !== null && classifyStartProof(proof.value).kind === "needsConfirmation") {
+      throw new Error(`未命中开工词族，需向用户确认后再转「进行中」：${startProofHint(input.key)}`)
+    }
+    throw new Error(`状态改为「进行中」需要明确的执行类开工凭据：${startProofHint(input.key)}`)
   }
   if (input.status === "已完成" && !hasValidStartProof(body)) {
     throw new Error(`状态改为「已完成」需要有效开工凭据：${startProofHint(input.key)}`)

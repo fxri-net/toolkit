@@ -65,6 +65,13 @@ describe("本机路径归一", () => {
     expect(normalizeLocalPaths(text)).toEqual({ text, count: 0 })
   })
 
+  it("省略号结尾的文档写法不命中也不归一，真实路径照常命中", () => {
+    const text = "示例：D:\\Work\\…、/home/me/…、D:/skills/…"
+    expect(findLocalPaths(text)).toEqual([])
+    expect(normalizeLocalPaths(text)).toEqual({ text, count: 0 })
+    expect(findLocalPaths("D:\\Work\\demo 与 /home/me/proj")).toHaveLength(2)
+  })
+
   it("重复归一幂等：第二次不再命中", () => {
     const first = normalizeLocalPaths("D:\\Work\\demo\\toolkit")
     expect(first.count).toBe(1)

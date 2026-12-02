@@ -13,6 +13,7 @@ import {
   type ConfigLayers,
 } from "./config"
 import { readTextFile } from "./read-text"
+import { formatJsonText } from "./json-format"
 import { findProjectRoot, isHomeDirectory, isProjectRoot, selectWritableProject } from "./scope/paths"
 import { writeFileAtomic } from "./write-atomic"
 import type { ConfigKeyLayer } from "./config-keys"
@@ -142,7 +143,7 @@ function readConfigRoot(file: string): Record<string, unknown> {
 // 不再生成同级 .bak：原子写已避免半截文件，历史 .bak 由升级备份统一收编
 function persist(file: string, root: Record<string, unknown>): void {
   mkdirSync(dirname(file), { recursive: true })
-  writeFileAtomic(file, `${JSON.stringify(root, null, 2)}\n`)
+  writeFileAtomic(file, formatJsonText(root))
   resetToolkitConfigCache()
 }
 

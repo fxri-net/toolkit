@@ -246,6 +246,8 @@ exports[`各域行为与错误路径 > config list 1`] = `
 "退出码：0
 --- stdout ---
   task.dir：.tasks（项目层）
+  task.startProofFallback：未配置（默认 ask）
+  task.startProofMarkers：未配置（默认 []）
   redact.disable：未配置（默认 []）
   redact.enabled：未配置（默认 true）
   privacy.localPaths：未配置（默认 off）
@@ -294,7 +296,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   usage.upload.enabled：未配置（默认 false）
   usage.upload.endpoint：未配置
   usage.upload.protocol：未配置（默认 webhook）
-共 49 个可写键；写入用 toolkit config set <key> <value>
+共 51 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -316,6 +318,18 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "summary": "任务区目录（相对路径基于项目根解析）",
         "value": ".tasks",
         "source": "project"
+      },
+      {
+        "key": "task.startProofFallback",
+        "type": "enum",
+        "summary": "未命中开工词族时的处置（ask 提示确认 / deny 直接拒绝）",
+        "source": null
+      },
+      {
+        "key": "task.startProofMarkers",
+        "type": "stringList",
+        "summary": "追加开工词族（逗号分隔；默认内置中英执行 / 动作 / 交付词族）",
+        "source": null
       },
       {
         "key": "redact.disable",
@@ -621,6 +635,8 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
 "退出码：0
 --- stdout ---
   task.dir：.tasks
+  task.startProofFallback：未写
+  task.startProofMarkers：未写
   redact.disable：未写
   redact.enabled：未写
   privacy.localPaths：未写
@@ -646,7 +662,7 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   docs.dist.sitemap：未写
   docs.titles.exclude：未写
   docs.titles.extraFiles：未写
-共 26 个项目层可写键；写入用 toolkit config set <key> <value>
+共 28 个项目层可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -1786,7 +1802,8 @@ exports[`各域行为与错误路径 > tasks check 1`] = `
 "退出码：1
 --- stdout ---
 任务校验：
-✖ 错误 1 项
+✖ 错误 2 项
+  20261110-唐启云-基线示例进行中任务.md: status 进行中 但缺少明确执行类开工凭据：运行 toolkit task update 20261110-唐启云-基线示例进行中任务 --start-proof "全部开始，按计划执行" 补齐；无执行动作写 --start-proof "无需执行（仅评估/记录）"
   20261111-唐启云-基线示例已完成任务.md: status 已完成但缺少有效开工凭据：运行 toolkit task update 20261111-唐启云-基线示例已完成任务 --start-proof "全部开始，按计划执行" 补齐；无执行动作写 --start-proof "无需执行（仅评估/记录）"
 ⚠️ 警告 3 项
   20261111-唐启云-基线示例已完成任务.md: 文件名日期 20261111 与 created 20261109 不一致（重命名为 20261109-唐启云-基线示例已完成任务.md）
@@ -2800,7 +2817,7 @@ Commands:
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   plan [options]               渲染计划表：缓存保留 2 小时，输出计划哈希供 task add 校验
   stats [options]              任务统计：周期 / 滞留 / 吞吐
-  update [options] <key>       更新任务字段与状态（非交互写入须 --yes）
+  update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中 / 阻塞须有命中开工词族的执行原句
   verify [options] <key>       改动面验收：任务登记文件的 lint、映射测试、技能 / 文档校验、未登记业务改动与任务档体检
 
 --- stderr ---

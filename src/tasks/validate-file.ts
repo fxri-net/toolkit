@@ -10,7 +10,8 @@ import { CONVENTIONS_DIR, ENDPOINT_ANCHOR_HEADER, INDEX_FILE, findTable } from "
 import { ALL_STATUSES, DONE_STATUSES, FRONTMATTER_KEYS } from "./types"
 import type { TaskFrontmatter, TaskStatus } from "./types"
 import type { CheckIssue } from "./validate"
-import { startProofHint, hasValidStartProof } from "./auth"
+import { startProofHint, hasValidStartProof, hasExecutionStartProof, startProofLines, readStartProof, classifyStartProof } from "./auth"
+import { normalizeMetadataBlockquote } from "./archive-block"
 
 
 // 词标记：仅认行首子项形态（列表项或「标记词：」开头），句中引用与标题不算
@@ -400,12 +401,64 @@ function blockSectionIssues(name: string, lines: string[], fmEnd: number, status
 // 放弃理由行：与计划位置同范式的引用行元数据，值为空视为未写
 const ABANDON_REASON_RE = /^\s*>\s*放弃原因\s*[：:]\s*(.*)$/
 
-// 开工凭据一致性（硬错误）：已完成档必须给出有效执行结论，避免归档固化落档时点状态
+// 开工凭据一致性（硬错误）：进行中 / 阻塞必须是执行类原句，已完成需有效凭据
 function authorizationIssues(name: string, content: string, status: string): CheckIssue[] {
-  if (status !== "已完成") return []
-  if (hasValidStartProof(content)) return []
-  const stem = name.replace(/\.md$/, "")
-  return [{ level: "error", file: name, message: `status 已完成但缺少有效开工凭据：${startProofHint(stem)}` }]
+  const issues: CheckIssue[] = []
+  const proofs = startProofLines(content)
+  if (proofs.length > 1) {
+    issues.push({ level: "error", file: name, line: proofs[1]?.line, message: "存在多条开工凭据，只采纳第一条；请删除多余行" })
+  }
+  if (status === "进行中" || status === "阻塞") {
+    if (!hasExecutionStartProof(content)) {
+      const stem = name.replace(/\.md$/, "")
+      const proof = readStartProof(content)
+      const needsConfirmation = proof.line !== null && classifyStartProof(proof.value).kind === "needsConfirmation"
+      issues.push({
+        level: "error",
+        file: name,
+        message: needsConfirmation
+          ? `status ${status} 未命中开工词族，需向用户确认：${startProofHint(stem)}`
+          : `status ${status} 但缺少明确执行类开工凭据：${startProofHint(stem)}`,
+      })
+    }
+    return issues
+  }
+  if (status === "已完成" && !hasValidStartProof(content)) {
+    const stem = name.replace(/\.md$/, "")
+    issues.push({ level: "error", file: name, message: `status 已完成但缺少有效开工凭据：${startProofHint(stem)}` })
+  }
+  return issues
+}
+
+// 元数据引用块卫生：空引用行与旧来源链写法（软告警，可用 normalize --fix 归一）
+function metadataBlockquoteIssues(name: string, lines: string[], fmEnd: number): CheckIssue[] {
+  let seenTitle = false
+  let start = -1
+  for (let i = fmEnd; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    if (!seenTitle) {
+      if (/^#\s+/.test(line)) seenTitle = true
+      continue
+    }
+    if (/^\s*>/.test(line)) {
+      start = i
+      break
+    }
+    if (/^##\s/.test(line)) break
+  }
+  if (start < 0) return []
+  let end = start
+  while (end < lines.length && /^\s*>/.test(lines[end] ?? "")) end++
+  const group = lines.slice(start, end).join("\n")
+  if (normalizeMetadataBlockquote(group) === group) return []
+  return [
+    {
+      level: "warn",
+      file: name,
+      line: start + 1,
+      message: "元数据引用块含空引用行或旧来源链写法，建议用 toolkit task normalize --fix 归一",
+    },
+  ]
 }
 
 // 放弃理由校验（软告警）：已放弃须有非空理由；其它状态残留该行说明状态改回时未清理
@@ -630,6 +683,9 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
 
   // 授权一致性：已完成档仍写「未进入执行 / 未授予执行」时提示补记，避免归档固化落档时点状态
   issues.push(...authorizationIssues(name, content, fm.status ?? ""))
+
+  // 元数据引用块：空引用行与旧来源链写法（软告警，可用 task normalize --fix 归一）
+  issues.push(...metadataBlockquoteIssues(name, lines, fmEnd))
 
   // 阻塞节：仅约束当前处于阻塞的档，非阻塞档保留该节不校验
   issues.push(...blockSectionIssues(name, lines, fmEnd, fm.status ?? ""))

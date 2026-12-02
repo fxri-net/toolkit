@@ -167,9 +167,36 @@ function normalizeHeadingSpacing(body: string): string {
   return out.join("\n")
 }
 
-// 正文归一：与 renderBlock 使用同一排版规则（标题后空行、去首尾空行），供历史比对忽略纯格式差异
+// 元数据引用块组：块正文开头连续的 `>` 行；删除空引用行，归一旧来源链前缀（不改正文语义、不挪位置）
+export function normalizeMetadataBlockquote(body: string): string {
+  const lines = body.split("\n")
+  let i = 0
+  while (i < lines.length && (lines[i] ?? "").trim() === "") i++
+  const start = i
+  let end = i
+  while (end < lines.length && /^\s*>/.test(lines[end] ?? "")) end++
+  if (end === start) return body
+  const cleaned: string[] = []
+  for (const line of lines.slice(start, end)) {
+    if (line.trim() === ">") continue
+    const legacy = /^(\s*)>\s*延续\s*[：:]?\s*(.+)$/.exec(line)
+    if (legacy) {
+      cleaned.push(`> 来源链：延续 ${legacy[2]}`)
+      continue
+    }
+    cleaned.push(line)
+  }
+  return [...lines.slice(0, start), ...cleaned, ...lines.slice(end)].join("\n")
+}
+
+// 元数据引用块是否需要归一（供检查与修复共用）
+export function scanMetadataBlockquoteIssues(body: string): boolean {
+  return normalizeMetadataBlockquote(body) !== body
+}
+
+// 正文归一：与 renderBlock 使用同一排版规则（标题后空行、去首尾空行、元数据引用块归一），供历史比对忽略纯格式差异
 export function normalizeBlockBody(body: string): string {
-  return normalizeHeadingSpacing(body.replace(/\r\n/g, "\n")).trim()
+  return normalizeMetadataBlockquote(normalizeHeadingSpacing(body.replace(/\r\n/g, "\n"))).trim()
 }
 
 // 组装块文本（无元数据行且无可识别完成时间时，保持无元数据行的原始结构，避免为垃圾串生成伪造元数据行）；
@@ -182,7 +209,7 @@ export function renderBlock(b: ArchiveBlockInfo): string {
     : isRecognizableCompleted(b.completed)
       ? buildMetaLine(b.title, b.completed)
       : null
-  const body = normalizeHeadingSpacing(b.body)
+  const body = normalizeMetadataBlockquote(normalizeHeadingSpacing(b.body))
   return meta ? `## ${b.title}\n\n${meta}\n\n${body}` : `## ${b.title}\n\n${body}`
 }
 

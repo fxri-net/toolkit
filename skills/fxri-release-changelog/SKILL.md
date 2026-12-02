@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次要写或改变更集、抬版本、写 CHANGELOG、打标签、发布、推送，或用户说发一版、出个版本、记一下这次改动，就默认加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常 commit message 撰写与 git 提交操作（由提交规则承接）。
 license: MIT
 metadata:
-  version: "1.4.19"
+  version: "1.4.20"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.19（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.4.20（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -77,7 +77,7 @@ metadata:
    - **级别**：按用户影响阶梯选 bump（整体重做→major、破坏既有用法且无自动迁移 / 重装路径需手动改→minor、
       其余含新增小能力与同能力替代实现→patch，拿不准按 patch，升级须举证既有用法失效，含 SemVer 偏离与迁移护栏的完整口径见
       `references/changelog-format.md` 的「版本口径」）；前缀只看变更性质，与 bump 正交，patch 也可挂 `重大：` / `新增：`
-   - **归属**：一个变更集只记一个任务内的用户可感知改动；同一任务可有多条变更集，一个变更集不得跨任务记录（任务粒度见 `fxri-plan-task`）
+   - **归属**：变更集必须可归属到任务；允许同一发布主题的多个任务共用一个变更集（在条目或批次映射中列出任务唯一键），同一任务也可有多条变更集。默认一任务一变更集，同主题优先合并（任务粒度见 `fxri-plan-task`）
    - **早期自查**：写完可跑 `toolkit task check`，它扫 `.changeset/` 下待发布变更集，逐文件报出缺前缀条目与未加 `- ` 的裸行及条数（免得到发版、
       变更集源被消费删除后才由 changelog 侧兜底告警）
 2. 合并同版本变更集：消费前逐条核对 `.changeset/*.md`，以「从上一已发布版本升级上来的用户」为视角，只保留净用户可见结果；可先跑 `toolkit release audit` 获取同对象候选（只提示，不自动改写）

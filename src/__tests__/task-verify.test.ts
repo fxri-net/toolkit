@@ -48,6 +48,20 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("显式测试别名先于同名候选，消除不同名覆盖的误报", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "scope"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "config-edit.ts"), "")
+    writeFileSync(join(dir, "src", "scope", "config-file.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "config-entry.test.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "scope-edit.test.ts"), "")
+    const plan = planAffected(["src/config-edit.ts", "src/scope/config-file.ts"], dir)
+    expect(plan.tests).toEqual(["src/__tests__/config-entry.test.ts", "src/__tests__/scope-edit.test.ts"])
+    expect(plan.unmatched).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("任一步失败即整体不通过，命令不可用不静默跳过", () => {
     const dir = tempDir("fxts-tk-affected-")
     const calls: string[] = []

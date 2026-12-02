@@ -51,7 +51,7 @@ title: 技能分发偏好（skills）
     "selection": { "toolkit": ["fxri-plan-task", "fxri-plan-recap", "fxri-plan-review", "fxri-base-encoding"] },
     "targets": ["canonical", "claude-code"],
     "sources": {
-      "play": { "root": "D:/skills/playbook" },
+      "play": { "root": "<本机>/…/playbook" },
       "remote": { "url": "https://github.com/fxri-net/playbook", "ref": "vX.Y.Z" }
     }
   }

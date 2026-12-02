@@ -34,12 +34,19 @@ export interface RunAffectedOptions {
   unregistered?: string[]
 }
 
-// 测试映射候选：同名测试优先，其次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
+// 显式测试别名：源码文件名与实际覆盖测试不同名时登记，先于同名候选
+const TEST_ALIASES: Record<string, string[]> = {
+  "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
+  "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
+}
+
+// 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
 function testCandidates(source: string): string[] {
-  const name = basename(source).replace(/\.(ts|tsx)$/, "")
+  const key = source.replace(/\\/g, "/")
+  const name = basename(key).replace(/\.(ts|tsx)$/, "")
   const candidates = [`src/__tests__/${name}.test.ts`, `src/__tests__/task-${name}.test.ts`]
   if (name.endsWith("-task")) candidates.push(`src/__tests__/task-${name.slice(0, -"-task".length)}.test.ts`)
-  return candidates
+  return [...(TEST_ALIASES[key] ?? []), ...candidates]
 }
 
 // 改动面映射：源码按测试命名候选推导测试；技能 / 文档 / 模板触达各自置位；

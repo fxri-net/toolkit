@@ -5,6 +5,7 @@ import { getHomeDir } from "../config"
 import { readTextFile } from "../read-text"
 import { findProjectRoot, isProjectRoot } from "./paths"
 import { writeFileAtomic } from "../write-atomic"
+import { formatJsonText } from "../json-format"
 
 // 配置层：全局跨项目、项目层随仓库共享、本地层不入库
 export type ConfigLayer = "global" | "project" | "local"
@@ -53,7 +54,7 @@ export function readLayerConfig(layer: ConfigLayer, startDir = process.cwd()): R
 // 原子写回指定层：保留其它段，只覆盖本次变更
 export function writeLayerConfig(layer: ConfigLayer, config: Record<string, unknown>, startDir = process.cwd()): string {
   const { file } = layerConfigTarget(layer, startDir)
-  writeFileAtomic(file, `${JSON.stringify(config, null, 2)}\n`)
+  writeFileAtomic(file, formatJsonText(config))
   return file
 }
 

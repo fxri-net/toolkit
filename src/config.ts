@@ -14,6 +14,7 @@ import { existsSync } from "node:fs"
 import { join, dirname, resolve } from "node:path"
 import { homedir } from "node:os"
 import { readTextFile } from "./read-text"
+import { formatJsonText } from "./json-format"
 import { normalizePathForCompare, canonicalPath } from "./git-ignore"
 import { writeFileAtomic } from "./write-atomic"
 import { ENV_CHECK_WARN, ENV_NO_UPDATE_CHECK, ENV_REDACT } from "./env"
@@ -330,7 +331,7 @@ export function rewriteLegacySections(file: string, options: { dryRun?: boolean 
   }
   if (renamed.length === 0) return { renamed: [], invalid: false }
   if (options.dryRun) return { renamed, invalid: false }
-  writeFileAtomic(file, `${JSON.stringify(parsed, null, 2)}\n`)
+  writeFileAtomic(file, formatJsonText(parsed))
   resetToolkitConfigCache()
   return { renamed, invalid: false }
 }

@@ -22,6 +22,8 @@ title: 校验与任务区（check / task）
 | --- | --- | --- | --- |
 | `dir` | string | `".tasks"` | 任务目录；支持绝对路径或 `../` 相对路径，任务区可放项目外（如独立文档仓库）；不支持 `~` 家目录写法（会直接拒绝，请用项目根相对路径或绝对路径）；被 CLI `--dir` 覆盖，`init`、`tasks` 与 `conventions` 同口径。多项目共用同一任务根时，各项目指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个目录。`task init --dir` 默认把该目录写入项目层配置，`--no-save` 可关闭。旧段名 `tasks` 仍可读取，`toolkit task init` 自动重写 |
 | `importColumns` | object | 无 | 键 = 实际表头列名（匹配不区分大小写），值 = 标准字段名（`title`/`status`/`owner`/`scope`/`created`/`updated`/`completed`/`depends`/`body`）；优先级高于内置别名表 |
+| `startProofFallback` | enum | `"ask"` | 未命中开工词族时的处置：`ask` 提示反问 / `deny` 直接拒绝 |
+| `startProofMarkers` | string[] | `[]` | 追加开工词族（中英执行 / 动作 / 交付 / 委托词）；默认内置词族，未命中走反问兜底 |
 
 ```json
 {

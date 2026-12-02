@@ -108,6 +108,45 @@ describe("授权一致性校验", () => {
   })
 })
 
+describe("进行中开工凭据校验", () => {
+  // 进行中任务：只需 status 与正文，不要求 completed
+  function withInProgress(body: string): string {
+    const dir = tempDir("fxts-tk-auth-progress-")
+    mkdirSync(join(dir, "active", "209901"), { recursive: true })
+    writeFileSync(
+      join(dir, "active", "209901", "20990101-唐启云-进行中校验.md"),
+      `---\nowner: 唐启云\nstatus: 进行中\ncreated: 20990101\nupdated: 20990101\ncompleted: ''\ndepends_on: []\nscope: x\n---\n\n# t\n\n${body}\n`,
+      "utf8",
+    )
+    return dir
+  }
+  const authIssues = (dir: string) => validateTasks(dir).issues.filter((i) => i.message.includes("开工凭据"))
+
+  it("方案评价类凭据判 error", () => {
+    const dir = withInProgress("> 开工凭据：用户原句「方案可以，定稿」")
+    expect(authIssues(dir).some((i) => i.level === "error")).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("明确执行凭据通过", () => {
+    const dir = withInProgress("> 开工凭据：用户原句「执行，按计划推进」")
+    expect(authIssues(dir)).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("无需执行不能用于进行中", () => {
+    const dir = withInProgress("> 开工凭据：无需执行（仅评估/记录）")
+    expect(authIssues(dir).some((i) => i.level === "error")).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("多条凭据行判 error", () => {
+    const dir = withInProgress("> 开工凭据：用户原句「执行」\n> 开工凭据：用户原句「继续」")
+    expect(authIssues(dir).some((i) => i.message.includes("多条开工凭据"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
+
 describe("isBeyondTzFuture 跨时区容差边界", () => {
   // 固定基准取本地整分时刻，避免渲染截断秒导致取整误差
   const now = new Date(2026, 5, 15, 12, 0, 0, 0).getTime()

@@ -1,14 +1,7 @@
 {
-  "privacy": {
-    "localPaths": "error"
-  },
+  "privacy": { "localPaths": "error" },
   "docs": {
-    "nav": {
-      "itemFormat": "compact",
-      "pageSizeExclude": ["changelog.md", "changelog/", "concepts.md"]
-    },
-    "titles": {
-      "extraFiles": ["README.md"]
-    }
+    "nav": { "itemFormat": "compact", "pageSizeExclude": ["changelog.md", "changelog/", "concepts.md"] },
+    "titles": { "extraFiles": ["README.md"] }
   }
 }

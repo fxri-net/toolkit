@@ -125,6 +125,7 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
   const fillTask = (file: string): void => {
     const content = readFileSync(file, "utf8")
       .replace("（补充需求来源与现状）", "背景")
+      .replace("> 开工凭据：（待补）", "> 开工凭据：用户原句「执行」")
       .replace(/（待补）/g, "已补")
       .replace(/<!--[\s\S]*?-->/g, "")
     writeFileSync(file, content, "utf8")
@@ -173,5 +174,25 @@ describe("updateTask：从搁置转出时删除搁置节", () => {
     fillTask(created.file)
     updateTask({ dir, key: "残留搁置节", status: "进行中", now: new Date("2026-11-21T11:00:00") })
     expect(readFileSync(created.file, "utf8")).toContain("## 搁置")
+  })
+})
+
+describe("updateTask：开工凭据内容门禁", () => {
+  it("转进行中拒绝方案评价凭据，明确执行凭据才放行", () => {
+    const created = createTask({ dir, title: "开工凭据门禁", owner: "测试员", scope: "cli", now: new Date("2026-11-21T10:00:00") })
+    const content = readFileSync(created.file, "utf8")
+      .replace("（补充需求来源与现状）", "背景")
+      .replace("> 开工凭据：（待补）", "> 开工凭据：用户原句「方案可以，定稿」")
+      .replace(/（待补）/g, "已补")
+      .replace(/<!--[\s\S]*?-->/g, "")
+    writeFileSync(created.file, content, "utf8")
+    expect(() => updateTask({ dir, key: "开工凭据门禁", status: "进行中", now: new Date("2026-11-21T11:00:00") })).toThrow(
+      "明确的执行类开工凭据",
+    )
+    expect(() =>
+      updateTask({ dir, key: "开工凭据门禁", status: "进行中", startProof: "方案可以，定稿", now: new Date("2026-11-21T11:00:00") }),
+    ).toThrow("缺少明确执行意图")
+    updateTask({ dir, key: "开工凭据门禁", status: "进行中", startProof: "执行", now: new Date("2026-11-21T11:00:00") })
+    expect(readFileSync(created.file, "utf8")).toContain("status: 进行中")
   })
 })

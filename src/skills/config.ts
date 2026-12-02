@@ -8,6 +8,7 @@ import { compilePattern } from "../scope/pattern"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
+import { formatJsonText } from "../json-format"
 import { DELIVERY_MODES, gateRulesToDeliveryRules, type DeliveryMode, type DeliveryRule, type SkillsDeliveryConfig } from "./delivery"
 import { BUILTIN_SOURCE, type GateRules, type SkillsMode } from "./types"
 
@@ -364,7 +365,7 @@ function writeConfigSection(file: string, sectionName: string, patch: Record<str
   if (Object.keys(section).length === 0) delete root[sectionName]
   else root[sectionName] = section
   mkdirSync(dirname(file), { recursive: true })
-  writeFileAtomic(file, `${JSON.stringify(root, null, 2)}\n`)
+  writeFileAtomic(file, formatJsonText(root))
   resetToolkitConfigCache()
 }
 
