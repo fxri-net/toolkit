@@ -42,7 +42,7 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
-import { commitTask } from "../tasks/commit"
+import { assertNoPendingReports, clearPendingReport, commitTask, readPendingReports } from "../tasks/commit"
 import { renderReport } from "../tasks/brief"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { verifyTask } from "../tasks/verify-task"
@@ -683,6 +683,27 @@ export function registerTasksCommands(program: Command): void {
   }
 
   const tasksCmd = program.command("task").description("任务管理")
+
+  // 待回显门禁：有未回显的进度汇报时，阻断会推进任务的写命令；只读与恢复重印放行
+  tasksCmd.hook("preSubcommand", (thisCommand, actionCommand) => {
+    const name = actionCommand.name()
+    const options = (actionCommand.opts?.() ?? {}) as { show?: boolean; fix?: boolean }
+    // 只读的 archive check 放行；归档写入仍阻断
+    const chain = (thisCommand.args ?? []) as string[]
+    const allowArchiveCheck = name === "archive" && chain[1] === "check"
+    const blocked =
+      !allowArchiveCheck &&
+      (["add", "update", "archive", "verify", "commit", "import"].includes(name) ||
+        (name === "plan" && !options.show) ||
+        (name === "normalize" && Boolean(options.fix)))
+    if (!blocked) return
+    try {
+      assertNoPendingReports(process.cwd())
+    } catch (error) {
+      console.error(`⚠️ ${(error as Error).message}`)
+      process.exit(1)
+    }
+  })
 
   // init 动作标签：逐项如实报告实际动作，替代只讲「会做什么」的固定话术
   const INIT_ACTION_LABEL: Record<InitAction, string> = {
@@ -1374,6 +1395,39 @@ export function registerTasksCommands(program: Command): void {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
       }
+    })
+
+  addTasksCommonOptions(tasksCmd.command("report").description("进度汇报：列出待回显汇报，或 --ack 清除"))
+    .option("--ack [task]", "清除待回显汇报（只有一个时可省略任务键）")
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action((options: TasksCommonOptions & { ack?: string | boolean; format?: string }) => {
+      const cwd = process.cwd()
+      if (options.ack !== undefined) {
+        const ackKey = typeof options.ack === "string" ? options.ack : undefined
+        const cleared = clearPendingReport(cwd, ackKey)
+        if (options.format === "json") {
+          printJson(jsonEnvelope({ command: "task report", data: { acked: cleared } }))
+        } else if (cleared.length === 0) {
+          console.log("无待回显汇报")
+        } else {
+          console.log(`已清除待回显：${cleared.join("、")}`)
+        }
+        return
+      }
+      const items = readPendingReports(cwd).map(({ task, commit, reportText, createdAt }) => ({ task, commit, reportText, createdAt }))
+      if (options.format === "json") {
+        printJson(jsonEnvelope({ command: "task report", data: { items } }))
+        return
+      }
+      if (items.length === 0) {
+        console.log("无待回显汇报")
+        return
+      }
+      items.forEach((item, index) => {
+        if (index > 0) console.log("")
+        console.log(`待回显：${item.task}（${item.commit}）`)
+        for (const line of item.reportText) console.log(line)
+      })
     })
 
   addTasksCommonOptions(tasksCmd.command("check").description("校验任务区：规则与变更集写法，存在错误时退出码 1"))

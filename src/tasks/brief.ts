@@ -86,17 +86,19 @@ export function buildReport(input: ReportInput): ProgressReport | null {
 // 文本输出：简报一行；总结为标题 + 任务清单 + 验证与收尾
 export function renderReport(report: ProgressReport): string[] {
   if (report.kind === "brief") {
-    const next = report.next ? `；下一步：${report.next}` : ""
-    return [`进度 ${report.current}/${report.total}：${report.task} 已完成（${report.commit}）${next}`]
+    const next = report.next ? ` · 下一步：${report.next}` : ""
+    return [`进度：${report.current}/${report.total} · 提交：${report.commit} · 任务：${report.task}（已完成）${next}`]
   }
   const head =
     report.abandoned > 0
-      ? `计划结束：${report.tasks.length}/${report.total}（已完成 ${report.resolved}，已放弃 ${report.abandoned}）`
+      ? `计划结束：${report.tasks.length}/${report.total}（已完成 ${report.resolved} · 已放弃 ${report.abandoned}）`
       : `计划完成：${report.resolved}/${report.total}`
+  const tasks = report.tasks
+    .map((task) => (task.endsWith("（已放弃）") ? task : `${task}（已完成）`))
+    .join(" · ")
   return [
-    `${head}（最近提交 ${report.commit}）`,
-    ...report.tasks.map((task) => `- ${task}`),
-    "验证：有交付物的任务提交前均通过 task verify（提交门禁校验）",
-    "收尾：计划内任务已全部归档，推送 / 发版按需执行",
+    `${head} · 最近提交：${report.commit}`,
+    `任务：${tasks}`,
+    "验证：task verify 通过 · 收尾：已归档，推送 / 发版按需",
   ]
 }

@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 任务生命周期管理与改动留痕：从方案确认到任务归档的全过程——拆解任务、出计划表、逐仓建档、状态流转、开工授权、规范载体迁移升级、归档与沉淀；任何真实改动（文件、平台 / 低代码配置、数据、文档、设计稿、外部系统对象）都归这里。只要本次会改动、已经改动业务内容，或正在定方案、要改法 / 要落地方案，或用户提到拆任务、建档、落盘、归档、任务跟踪、规范升级，就默认加载；用户没点名任务管理也算。进入后按首屏分诊取用，没有对应条款直接退出。唯一不覆盖：无改动、无方案的纯问答与只读查询。
 license: MIT
 metadata:
-  version: "1.14.48"
+  version: "1.14.52"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.48（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.14.52（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -134,7 +134,7 @@ metadata:
 
 ### 6. 收尾边界
 
-按 `task-spec.md` §6 执行：归档 + 沉淀即终点，逐任务交付；提交成功后取进度汇报：用 `task commit --format json` 的 `data.reportText`，贴回回复正文一次，不重复（见 `references/report.md`）。工具探测见 `references/tooling.md`，不可用即未安装，按手工继续、不阻塞。
+按 `task-spec.md` §6 执行：归档 + 沉淀即终点，逐任务交付；提交成功后取进度汇报：用 `task commit --format json` 的 `data.reportText` 在紧接着的下一条回复贴出，逐条展示、不跨任务合并，报告用纯文本贴出、块末不留空行，报告后可继续写总结或说明，再 `task report --ack`；未贴不得 ack，未确认前下一条写命令会被阻断（见 `references/report.md`）。工具探测见 `references/tooling.md`，不可用即未安装，按手工继续、不阻塞。
 
 ## 失败模式
 

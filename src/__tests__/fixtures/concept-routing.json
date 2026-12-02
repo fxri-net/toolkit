@@ -27,6 +27,7 @@
     { "text": "命令太多记不住", "expect": "minimal-entry" },
     { "text": "多项目会话", "expect": "structural-isolation" },
     { "text": "方案定完就散", "expect": "task-lifecycle" },
+    { "text": "进度回显", "expect": "progress-echo" },
     { "text": "整理历史", "expect": "history-compaction" },
     { "text": "低代码应用", "expect": "external-deliverable" },
     { "text": "这套做法别的项目也能用", "expect": "distribution-first" },

@@ -29,6 +29,7 @@
     "plan-first-authorization": { "commands": [], "skills": ["fxri-plan-task", "fxri-plan-review"], "templates": [], "checks": [] },
     "practicality-first": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-docs-readability.mjs"] },
     "privacy-redaction": { "commands": ["toolkit privacy"], "skills": [], "templates": [], "checks": [] },
+    "progress-echo": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/__tests__/task-commit.test.ts"] },
     "project-root": { "commands": ["toolkit status", "toolkit workspace"], "skills": [], "templates": [], "checks": [] },
     "quality-gate": { "commands": ["toolkit status"], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
     "release-pipeline": { "commands": ["toolkit release"], "skills": ["fxri-release-changelog"], "templates": [], "checks": [] },

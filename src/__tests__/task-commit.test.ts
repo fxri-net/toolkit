@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { commitTask, parseRegisteredPaths } from "../tasks/commit"
+import { assertNoPendingReports, clearPendingReport, commitTask, parseRegisteredPaths, readPendingReports, reportKey } from "../tasks/commit"
 import { renderReport } from "../tasks/brief"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
@@ -90,6 +90,38 @@ describe("任务级提交隔离", () => {
     // reportText 与人类输出同源，agent 可直接贴回正文
     expect(result.reportText).toEqual(renderReport(result.report!))
     expect(result.reportText?.[0]).toContain("计划完成：1/1")
+  })
+
+  it("报告键与计划表同款：日期 + 12 位哈希", () => {
+    expect(reportKey("20261201-测试-任务甲")).toMatch(/^20261201-[0-9a-f]{12}$/)
+    expect(reportKey("20261201-测试-任务甲")).toBe(reportKey("20261201-测试-任务甲"))
+    expect(reportKey("20261201-测试-任务乙")).not.toBe(reportKey("20261201-测试-任务甲"))
+  })
+
+  it("提交产生汇报后写待回显，下一次提交前必须 ack", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.reportText).not.toBeNull()
+    const pending = readPendingReports(dir)
+    expect(pending.map((item) => item.task)).toEqual(["20261201-测试-任务甲"])
+    expect(pending[0]?.reportText).toEqual(result.reportText)
+    expect(() => assertNoPendingReports(dir)).toThrow("待回显")
+    expect(clearPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(readPendingReports(dir)).toEqual([])
+    expect(() => assertNoPendingReports(dir)).not.toThrow()
+  })
+
+  it("待回显文件损坏时报错并给恢复路径", () => {
+    const { dir } = makeRepo()
+    const reportDir = join(dir, ".toolkit", "cache", "report")
+    mkdirSync(reportDir, { recursive: true })
+    writeFileSync(join(reportDir, "20261201-abcdef123456.json"), "{bad", "utf8")
+    expect(() => readPendingReports(dir)).toThrow("待回显汇报文件损坏")
   })
 
   it("待办任务已有登记文件改动时拒绝提交并提示转进行中", () => {
@@ -263,6 +295,7 @@ describe("任务级提交隔离", () => {
     )
     stamp(dir, tasksDir, "任务丙", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务丙", message: "修改：提交丙", cwd: dir })
+    expect(result.task).toBe("20261201-测试-任务丙")
     expect(result.paths).toContain("a.txt")
     // 归档文件未在影响范围登记时自动补入，归档与代码同提交
     expect(result.paths).toContain(".tasks/archive/202612/20261201.md")

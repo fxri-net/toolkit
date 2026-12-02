@@ -46,7 +46,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 47、命令组 17
+能力简报：规则模块 6、技能 10、概念 48、命令组 17
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -68,7 +68,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs <version>
   fxri-writing-skill <version>
 
-概念（47）：
+概念（48）：
   test-tiers｜测试分层
   single-source｜单一真源
   coverage-tiers｜覆盖率分层
@@ -96,6 +96,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   minimal-entry｜单一主入口
   plan-first-authorization｜方案先行与授权
   conventions-carrier｜规范载体
+  progress-echo｜进度回显
   task-lifecycle｜任务生命周期
   history-compaction｜提交历史压缩
   external-deliverable｜外部交付物任务
@@ -119,7 +120,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
 
 命令组（17）：
   setup
-  task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、plan、resume、stats、update、verify
+  task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、plan、report、resume、stats、update、verify
   status
   workspace：context、init、open
   capability
@@ -2825,6 +2826,7 @@ Commands:
                                prepare 刷新钩子）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   plan [options]               渲染计划表并输出哈希与标识；--show 重印已缓存计划并续租
+  report [options]             进度汇报：列出待回显汇报，或 --ack 清除
   resume [options] <key>       恢复执行：重印任务登记的计划表并续租
   stats [options]              任务统计：周期 / 滞留 / 吞吐
   update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash

@@ -32,7 +32,7 @@ describe("进度汇报", () => {
     expect(report?.kind).toBe("brief")
     const lines = renderReport(report!)
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toContain("进度 2/3")
+    expect(lines[0]).toContain("进度：2/3")
     expect(lines[0]).toContain("下一步：任务丙")
   })
 
@@ -41,8 +41,8 @@ describe("进度汇报", () => {
     expect(report?.kind).toBe("summary")
     const lines = renderReport(report!)
     expect(lines[0]).toContain("计划完成：3/3")
-    expect(lines).toContain("- 任务甲")
-    expect(lines).toContain("- 任务丙")
+    expect(lines[1]).toContain("任务甲（已完成）")
+    expect(lines[1]).toContain("任务丙（已完成）")
     expect(lines.join("\n")).toContain("验证：")
     expect(lines.join("\n")).toContain("收尾：")
   })
@@ -50,7 +50,7 @@ describe("进度汇报", () => {
   it("单任务直接出完成总结", () => {
     const report = buildReport({ file: "x.md", content: block(1, 1, "无"), commit: "abc1234" })
     expect(report?.kind).toBe("summary")
-    expect(renderReport(report!)).toContain("- 任务乙")
+    expect(renderReport(report!).join("\n")).toContain("任务：任务乙（已完成）")
   })
 
   it("任务块未全部归档时仍出一行简报，下一步取剩余任务", () => {
@@ -73,8 +73,8 @@ describe("进度汇报", () => {
     const report = buildReport({ file: "x.md", content: block(2, 3, "无"), commit: "def5678", planTasks })
     expect(report?.kind).toBe("summary")
     const lines = renderReport(report!)
-    expect(lines[0]).toContain("计划结束：3/3（已完成 2，已放弃 1）")
-    expect(lines).toContain("- 任务乙（已放弃）")
+    expect(lines[0]).toContain("计划结束：3/3（已完成 2 · 已放弃 1）")
+    expect(lines[1]).toContain("任务乙（已放弃）")
   })
 
   it("计划缓存缺失但任务块可扫描时，仍出完成总结", () => {

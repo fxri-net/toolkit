@@ -202,6 +202,26 @@ describe("文档一致性：进度汇报", () => {
     expect(report, "report 未写 reportText").toContain("data.reportText")
     expect(report, "report 未写回复不重复").toContain("不重复")
   })
+
+  it("任务指南与技能统一为 reportText 回显，不再写工具输出一次", () => {
+    const guide = readDoc("docs/guide/tasks.md")
+    expect(guide, "任务指南仍写只以工具输出展示").not.toContain("只以工具输出展示")
+    expect(guide, "任务指南缺少 reportText 回显").toContain("data.reportText")
+    for (const file of [
+      "skills/fxri-plan-task/SKILL.md",
+      "skills/fxri-plan-task/references/report.md",
+      "skills/fxri-plan-task/references/task-spec.md",
+    ]) {
+      expect(readDoc(file), `${file} 缺少 task report`).toContain("task report")
+    }
+    const report = readDoc("skills/fxri-plan-task/references/report.md")
+    for (const phrase of ["逐条回显", "不得合并", "先贴后 ack", "尾随空行", "报告后可继续写总结", "纯文本"]) {
+      expect(report, `report 缺少「${phrase}」`).toContain(phrase)
+    }
+    expect(guide, "任务指南缺少逐条展示").toContain("逐条展示")
+    expect(guide, "任务指南缺少先贴后确认").toContain("只能在贴出之后")
+    expect(guide, "任务指南缺少报告后可继续写总结").toContain("报告后可继续写总结")
+  })
 })
 
 // 版本登记：规则 / 主题 / 契约版本必须在源码与文档中一致，未登记即视为未纳入监管

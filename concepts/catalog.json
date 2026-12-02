@@ -763,6 +763,38 @@
       "examples": ["把「删除先限定范围」提炼为一条稳定规范"]
     },
     {
+      "id": "progress-echo",
+      "name": "进度回显",
+      "aliases": ["执行进度回显", "进度汇报", "汇报确认"],
+      "category": "collaboration",
+      "summary": "每完成一个执行单元就回显进度并等确认：逐条展示不合并，确认前阻断后续写操作，报告用纯文本展示且块末不留空行。",
+      "problem": "执行进度只留在对话里，或被攒到最后一次性抛出，用户无法逐条确认。",
+      "value": ["进度可逐条确认", "汇报不被合并掩盖"],
+      "adoptionLevel": "generic",
+      "triggers": ["进度回显", "执行进度", "汇报被合并", "报告尾部空行", "逐条汇报", "先贴后确认"],
+      "signals": ["多步执行只在最后汇报一次", "多次汇报被合并展示", "确认前又开始下一步写操作"],
+      "variants": [
+        { "id": "position-based", "name": "按位分档", "summary": "单步直接给完成总结，多步中间给一行简报，末步给完成总结。" },
+        { "id": "sequential-echo", "name": "逐条回显", "summary": "一次执行对应一次回显，不同单元的汇报不跨条合并。" },
+        { "id": "paste-then-ack", "name": "先贴后确认", "summary": "先展示汇报再确认；未确认前阻断写操作，只放行只读查询。" },
+        { "id": "display-boundary", "name": "展示边界", "summary": "汇报用纯文本展示，块末不留空行；汇报后可继续写总结或说明。" }
+      ],
+      "related": ["task-lifecycle", "admission-first", "output-contract"],
+      "adoption": {
+        "prerequisites": ["能判断执行单元的边界与次序", "流程能在未确认前拦截写操作"],
+        "steps": [
+          { "title": "定单元与次序", "detail": "按计划位置把执行拆成可独立确认的单元，标出中间与末位。" },
+          { "title": "出回显", "detail": "每完成一个单元输出一次：中间给一行简报，末位给完成总结。" },
+          { "title": "逐条不合并", "detail": "一次执行对应一次回显，不把多次结果攒到最后一起展示。" },
+          { "title": "先贴后确认", "detail": "先展示回显内容再确认；未确认前只放行只读操作。" },
+          { "title": "守展示边界", "detail": "回显用纯文本展示，块末不留空行；回显后可继续写总结或说明。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["多步任务每步结束回显一次，未确认前不开始下一步写操作"]
+    },
+    {
       "id": "task-lifecycle",
       "name": "任务生命周期",
       "aliases": ["任务流", "建档归档"],
@@ -778,9 +810,10 @@
         { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
         { "id": "plan-table", "name": "计划表", "summary": "每个任务先出计划表到回复正文，单任务也出一行；讨论表不替代，授权后、建档前重出。" },
         { "id": "completeness-gate", "name": "写实门禁", "summary": "任务记录的背景 / 方案 / 影响 / 验证未写实或仍是占位时，不得转进行中或开工。" },
-        { "id": "plan-hash", "name": "计划表与哈希", "summary": "计划表须出现在回复正文；建档与转进行中校验缓存哈希，伪造、过期或与登记不一致即拒绝；恢复执行先重印续租。" }
+        { "id": "plan-hash", "name": "计划表与哈希", "summary": "计划表须出现在回复正文；建档与转进行中校验缓存哈希，伪造、过期或与登记不一致即拒绝；恢复执行先重印续租。" },
+        { "id": "progress-echo", "name": "进度回显", "summary": "每完成一个单元回显一次并逐条确认，明细见同名概念。" }
       ],
-      "related": ["conventions-carrier", "plan-first-authorization", "admission-first"],
+      "related": ["conventions-carrier", "plan-first-authorization", "admission-first", "progress-echo"],
       "adoption": {
         "prerequisites": ["团队接受任务文件入库"],
         "steps": [

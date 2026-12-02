@@ -52,6 +52,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 | `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺有效开工凭据时拒绝归档 |
 | `check` | 校验 active 任务、载体、入口壳、产物忽略、变更集写法与登记、文件卫生 |
 | `commit <key>` | 按登记文件提交：临时索引，其余改动不参与；同文件被多任务登记时中止 |
+| `report` | 待回显进度汇报：默认列出，`--format json` 取 `data.items`，`--ack [键]` 清除；未回显前阻断写命令 |
 | `verify <key>` | 改动面验收：档写实、lint、静态预检（含类型）、映射测试、任务档体检一次列全；不含全量回归 |
 | `normalize` | 检查并修复归档块；`--fix` 修复，`--check` 显式声明只读 |
 | `stats` | 周期统计（人用视图，不落盘；工作区根逐项目统计并给合计） |
@@ -64,7 +65,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 `task add` 交互的影响范围默认取自项目内最近一条任务（含归档），读不到时回落 `cli`；负责人默认取 git 用户名。
 
-机器可读：`list` / `stats`（`--format json`）与 `export`（json 或标准输出）；其余仅文本报告。
+机器可读：`list` / `stats` / `report`（`--format json`）与 `export`（json 或标准输出）；其余仅文本报告。
 
 ### 计划表（plan）
 
@@ -140,6 +141,20 @@ toolkit task commit <键> -m "类型：描述"
 ```
 
 只提交任务档登记的文件，提交前校验验收戳与在途任务占用；未验收或验收后有改动即拒绝。适用范围、失败处置与提交后的索引刷新见 [提交与验收](../guide/tasks#提交与验收)。
+
+### 进度汇报（report）
+
+```bash
+toolkit task report                # 列出待回显汇报
+toolkit task report --format json  # 机器可读：data.items
+toolkit task report --ack          # 只有一个待回显时清除
+toolkit task report --ack <键>     # 多个待回显时点名清除
+```
+
+- `task commit` 产生简报 / 总结时写待回显；每条汇报在提交后的下一条回复逐条贴出，不跨任务合并，再 `--ack`。
+- 报告用纯文本贴出，块末不留空行；报告后可继续写总结或说明，紧接下一行，不要求报告必须放在最后。
+- 存在待回显时，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 被阻断；`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。
+- 待回显按任务唯一键存于 `.toolkit/cache/report/`，文件损坏时命令报错并给出文件路径。
 
 ### 任务体检（check）
 
