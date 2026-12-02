@@ -82,6 +82,7 @@ export function scanParagraphs(lines) {
   const violations = []
   let inFence = false
   let inComment = false
+  let inHtmlBlock = false
   let inFrontmatter = lines[0]?.trim() === "---"
   let current = null
   const flush = () => {
@@ -116,6 +117,17 @@ export function scanParagraphs(lines) {
       return
     }
     if (inFence) return
+    // script / style 块属代码，不参与正文段落判定
+    if (inHtmlBlock) {
+      if (/<\/(?:script|style)>/i.test(trimmed)) inHtmlBlock = false
+      flush()
+      return
+    }
+    if (/^<(?:script|style)\b/i.test(trimmed)) {
+      flush()
+      if (!/<\/(?:script|style)>/i.test(trimmed)) inHtmlBlock = true
+      return
+    }
     // HTML 注释块整体跳过，注释里的列表与缩进不参与段落判定
     if (inComment) {
       if (trimmed.includes("-->")) inComment = false

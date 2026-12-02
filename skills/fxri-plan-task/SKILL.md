@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 任务生命周期管理与改动留痕：从方案确认到任务归档的全过程——拆解任务、出计划表、逐仓建档、状态流转、开工授权、规范载体迁移升级、归档与沉淀；任何真实改动（文件、平台 / 低代码配置、数据、文档、设计稿、外部系统对象）都归这里。只要本次会改动、已经改动业务内容，或正在定方案、要改法 / 要落地方案，或用户提到拆任务、建档、落盘、归档、任务跟踪、规范升级，就默认加载；用户没点名任务管理也算。进入后按首屏分诊取用，没有对应条款直接退出。唯一不覆盖：无改动、无方案的纯问答与只读查询。
 license: MIT
 metadata:
-  version: "1.14.52"
+  version: "1.14.55"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.52（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.14.55（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -38,7 +38,7 @@ metadata:
 | 建档、填 frontmatter、归档、落档边界 | `references/task-spec.md`、`references/archive-spec.md` | 其余 |
 | 判断工具是否可用、用加速命令替代手工步骤 | `references/tooling.md` | 其余 |
 | 出开发计划表、定顺序与需求编号 | `references/plan-table.md` | 其余 |
-| 多任务冲突体检 | `references/conflict-check.md` | 其余 |
+| 执行态入口体检（冲突 + 方案合规） | `references/conflict-check.md` | 其余 |
 | 判断方案适用哪些规范并留痕 | `references/norm-check.md` | 其余 |
 | `task check` / `status` 报可修复告警，判断是否问用户执行修复 | `references/warning-actions.md` | 其余 |
 | 读写 / 修订载体、处置存量或 v1 / v2 升级、落笔条文与文风 | `conventions-spec.md`、`conventions-maintenance.md`、`conventions-migration.md`、`conventions-templates.md` | 无 |
@@ -85,7 +85,7 @@ metadata:
 
 ### 1. 动手前置：全部任务建档（所有交付物改动前必做）
 
-- **冲突体检（≥2 个任务时）**：进入执行态先体检，再 init / 建档，最后改交付物；按 `references/conflict-check.md` 执行，规则见该篇
+- **执行态入口体检（冲突 + 方案合规）**：每次进入执行态先体检，再 init / 建档，最后改交付物；单任务跳过冲突维度但仍做方案合规复核；按 `references/conflict-check.md` 执行，阻断时不建档、不写文件，规则见该篇
 - 无 `.tasks/` 时先执行 `toolkit task init`（幂等，不覆盖已存在）；**多仓工作区选仓**：唯一信号自动选中并回显依据
 - 推断不出按候选「改动数 + 是否已初始化」用 `--project` 选（TTY 可交互）；会话目录与起点口径见 `task-spec.md` §1
 - **容器根壳**：容器会话按 `task-spec.md` §1 自动检测，缺失/过期时生成根路由壳，不询问用户
@@ -98,7 +98,7 @@ metadata:
 - **技能前置**：开工前按交付物加载对应技能（建档归档 / 发版 / 文档 / 不可逆动作等，示例非穷举）并执行 `toolkit usage record --skill <名>`；未加载即流程缺陷，补加载后再改交付物
 - 列出 `active/` 下全部 `.md`（含 `{YYYYMM}/` 一层），并核对 `archive/` 是否已有同主题任务
 - 读 conventions 载体（存在时）：只读 `index.md`，按索引行的适用面与归属读取命中的分册（或单一事实源）；**无命中即止，不兜底、不全读**；`history.md` / `retired.md` 按需读。旧单文件 `.tasks/conventions.md` 兼容读取并提示迁移（见 `conventions-maintenance.md`）；载体不属任务，不为其建档
-- **规范对照**：按 `references/norm-check.md` 判断本次命中哪些项目规范，把命中项与结论写进任务档的影响范围或验证方式；影响范围须有一行 `- 规范面：…` 逐项标注 `已同步` / `无触达（理由）`，缺该行时 `task check` 会软告警，属被动兜底；无命中写理由。新概念 / 新事实先登记或请用户确认，不硬套旧条目
+- **规范对照**：按 `references/norm-check.md` 判断本次命中哪些项目规范，把命中项与结论写进任务档的影响范围或验证方式。影响范围须有一行 `- 规范面：…` 逐项标注 `已同步` / `无触达（理由）`，缺该行时 `task check` 与 `task commit` 报错。体检通过后建档时即写入，不依赖事后补齐；无命中写理由。新概念 / 新事实先登记或请用户确认，不硬套旧条目
 - **同主题判别**（完整判别表见 `task-spec.md` §6.1）：active 同主题 → 更新原档；archive 有且本次不产生改动 → 不重复建档（仅修时间走 recap 模式三）；延续扩展 → 重新建档并标「延续 {原任务名}」。均无 → **建档后再动手**（硬前置）
 - 唯一键 `{YYYYMMDD}-{用户名}-{任务简述}`；多人同一需求共用一个文件
 

@@ -41,6 +41,7 @@ export async function runCli(version: string): Promise<void> {
     { registerRulesCommands },
     { registerScopeCommands },
     { registerTrashCommands },
+    { registerCleanCommands },
     { registerConceptCommands },
     { registerCapabilityCommands },
     { setTrashContext },
@@ -70,6 +71,7 @@ export async function runCli(version: string): Promise<void> {
     import("./commands/rule"),
     import("./commands/scope"),
     import("./commands/trash"),
+    import("./commands/clean"),
     import("./commands/concept"),
     import("./commands/capability"),
     import("./trash/store"),
@@ -209,6 +211,8 @@ export async function runCli(version: string): Promise<void> {
   registerScopeCommands(program)
   // 回收站：查看 / 恢复 / 按策略清理用户可见删除
   registerTrashCommands(program)
+  // 统一清理：缓存 / 备份 / 历史整理过程档（默认只预览）
+  registerCleanCommands(program)
   // 概念目录：给 AI 读取的概念清单与采纳步骤
   registerConceptCommands(program)
   // 能力复读：新会话与上下文压缩后校准规则 / 技能 / 概念 / 命令组

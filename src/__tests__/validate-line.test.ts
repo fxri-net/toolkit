@@ -58,11 +58,11 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("影响范围缺少规范面结论时给出软告警", () => {
+  it("影响范围缺少规范面结论时报 error", () => {
     const dir = makeTasksDir("fxts-tk-face-")
     writeActiveTask(dir, "20260903-唐启云-规范面.md", { body: "## 影响范围\n\n- 代码：src/a.ts" })
     const hit = validateTasks(dir).issues.find((i) => i.message.includes("规范面"))
-    expect(hit?.level).toBe("warn")
+    expect(hit?.level).toBe("error")
     rmSync(dir, { recursive: true, force: true })
   })
 

@@ -46,7 +46,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 48、命令组 17
+能力简报：规则模块 6、技能 10、概念 48、命令组 18
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -118,7 +118,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   output-contract｜输出契约
   encoding-eol｜文本编码与行尾
 
-命令组（17）：
+命令组（18）：
   setup
   task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、plan、report、resume、stats、update、verify
   status
@@ -132,6 +132,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   release：audit、bump、changelog、changeset、changeset add、changeset init、changeset list、changeset pre、changeset status、changeset tag、mirror、publish、status
   upgrade
   trash：list、prune、restore、stats
+  clean
   concept：list、route、show
   config：get、list、set、status、unset
   privacy：scan
@@ -2593,6 +2594,7 @@ Commands:
   upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
                                   状态与事件数据，支持预览、复检与恢复
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
+  clean [options]                 统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
   config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
                                   只读体检三层配置文件
@@ -2915,6 +2917,7 @@ Commands:
   upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
                                   状态与事件数据，支持预览、复检与恢复
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
+  clean [options]                 统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
   config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
                                   只读体检三层配置文件
@@ -2968,6 +2971,7 @@ Commands:
   upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
                                   状态与事件数据，支持预览、复检与恢复
   trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
+  clean [options]                 统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
   concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
   config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
                                   只读体检三层配置文件

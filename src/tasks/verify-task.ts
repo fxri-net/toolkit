@@ -56,6 +56,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/tasks/archive.ts": ["src/__tests__/archive-task.test.ts"],
   "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
   "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
+  "src/cli-main.ts": ["src/__tests__/command-registry.test.ts"],
 }
 
 // 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）

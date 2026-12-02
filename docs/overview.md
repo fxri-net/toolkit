@@ -6,7 +6,11 @@ title: 一图看懂
 
 > 读完这页能回答三个问题：由哪几块组成、各自管什么、怎么配合。名词解释见 [快速开始 · 几个术语](./getting-started#几个术语-先说人话)；想先对号入座见 [适用场景](./scenarios)。
 
-<script setup> import ConceptMap from './components/diagrams/ConceptMap.vue' import TaskJourney from './components/diagrams/TaskJourney.vue' import ModelMap from './components/diagrams/ModelMap.vue' </script>
+<script setup>
+import ConceptMap from './components/diagrams/ConceptMap.vue'
+import TaskJourney from './components/diagrams/TaskJourney.vue'
+import ModelMap from './components/diagrams/ModelMap.vue'
+</script>
 
 ## 一句话
 
@@ -37,6 +41,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 | `toolkit release` | 多语言 CHANGELOG 与发版 | `release` | [发版与更新日志](./cli/release) |
 | `toolkit upgrade` | 旧工程与本机契约数据迁移 | `upgrade` | [升级迁移](./cli/upgrade) |
 | `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
+| `toolkit clean` | 统一清理缓存、备份残留与历史整理过程档（默认只预览） | — | [统一清理](./cli/clean) |
 | `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤（本仓参考实现单独登记） | `list` / `show` | [概念目录](./cli/concept) |
 | `toolkit config` | 配置分层读写与体检 | `config` | [配置体检](./cli/config) |
 | `toolkit privacy` | 本机路径扫描与归一 | `privacy` | [隐私体检](./cli/privacy) |

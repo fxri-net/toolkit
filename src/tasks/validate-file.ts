@@ -259,9 +259,9 @@ const SCOPE_HEADING_RE = /^##\s+影响范围\s*$/
 const SPEC_FACE_RE = /^\s*[-*+]\s*规范面\s*[：:]/
 const CARRIER_REGISTER_RE = /^\s*[-*+]\s*(?:文件|文档触达)\s*[：:]/
 
-// 影响范围规范面（软告警）：已写影响范围时须逐项给出规范面结论，
+// 影响范围规范面（硬错误）：已写影响范围时须逐项给出规范面结论，
 // 避免「文档 / 技能 / 变更集 / 概念 / 规则锚点」只在被追问后补
-function specFaceIssues(name: string, lines: string[], fmEnd: number): CheckIssue[] {
+export function specFaceIssues(name: string, lines: string[], fmEnd: number): CheckIssue[] {
   const issues: CheckIssue[] = []
   let head = -1
   for (let i = fmEnd; i < lines.length; i += 1) {
@@ -280,7 +280,7 @@ function specFaceIssues(name: string, lines: string[], fmEnd: number): CheckIssu
   }
   if (lines.slice(head + 1, end).some((line) => SPEC_FACE_RE.test(line))) return issues
   issues.push({
-    level: "warn",
+    level: "error",
     file: name,
     line: head + 1,
     message: "影响范围缺少「规范面」结论：补一行 - 规范面：能力自身 / 文档 / 技能 / 变更集 / 规则锚点 / 概念 / 载体 逐项标注 已同步 或 无触达（理由）",

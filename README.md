@@ -59,6 +59,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 发版与更新日志（release） | 封装 changesets 发版、分组标题本地化 | [CLI 参考](./docs/cli/release.md) |
 | 升级迁移（upgrade） | 旧工程与本机契约数据一键迁移，涵盖三层配置、工程脚本、技能旧名、规范载体，以及状态与事件的版本；支持预演、复检与备份恢复 | [升级迁移](./docs/cli/upgrade.md) |
 | 回收站（trash） | 用户可见删除先入项目内回收站，可列出、恢复、按策略清理与统计 | [CLI 参考](./docs/cli/trash.md) |
+| 统一清理（clean） | 集中预览与清理 `.toolkit` 下的缓存、备份残留与历史整理过程档；默认只预览，迁移备份仍走升级清理 | [CLI 参考](./docs/cli/clean.md) |
 | 概念目录（concept） | 按场景查看可迁移的工程概念与采纳步骤，概念本体不绑定工具；本仓参考实现单独登记，JSON 输出供 AI 读取 | [CLI 参考](./docs/cli/concept.md) |
 | 配置体检（config） | 三层（全局 / 项目 / 本地）定制脱敏、告警、导入列映射、语言表；`toolkit config status` 只读查看生效情况与来源 | [CLI 参考](./docs/cli/config.md) · [配置参考](./docs/config.md) |
 | 隐私体检（privacy） | 扫描并归一仓库内的本机绝对路径，按档位告警或阻断 | [CLI 参考](./docs/cli/privacy.md) · [配置参考](./docs/config/redact.md) |

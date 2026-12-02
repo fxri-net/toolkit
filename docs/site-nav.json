@@ -108,6 +108,7 @@
                 { "text": "发版与更新日志", "link": "/cli/release" },
                 { "text": "升级迁移", "link": "/cli/upgrade" },
                 { "text": "回收站", "link": "/cli/trash" },
+                { "text": "统一清理", "link": "/cli/clean" },
                 { "text": "概念目录", "link": "/cli/concept" }
               ]
             },

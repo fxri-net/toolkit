@@ -143,7 +143,41 @@ describe("文档一致性：规划态与执行态分离", () => {
     const concept = catalog.concepts.find((item) => item.id === "history-compaction")
     const variant = concept?.variants.find((item) => item.id === "archive-aware-rewrite")
     expect(variant?.summary, "概念缺少归档感知重写变体").toBeDefined()
-    expect(variant?.summary).toContain("重新生成归档数据")
+    expect(variant?.summary).toContain("排除归档路径")
+  })
+
+  // 操作细节归技能、概念只留原则：补录并回与按归属物化只写在参考，概念不得复述
+  it("历史整理的补录并回、块按归属物化与独立提交隔离只落在技能参考", () => {
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    expect(reference, "参考未写补录不得跳过").toContain("不得直接跳过")
+    expect(reference, "参考未写按归属提交引入").toContain("按归属提交引入")
+    expect(reference, "参考未写独立提交隔离").toContain("隔离未终态组内改动")
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; adoption: { steps: Array<{ detail: string }> } }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "history-compaction")
+    const details = (concept?.adoption.steps ?? []).map((step) => step.detail).join("\n")
+    expect(details, "概念步骤复述了应归技能的操作细节").not.toContain("按归属提交引入")
+    expect(details, "概念步骤复述了应归技能的操作细节").not.toContain("隔离未终态组内改动")
+  })
+
+  // 版本回落漏掉主题 / 契约 / 快照任一类都会让未发布状态失真；交错重叠组不先拆分必然隔离失败
+  it("版本重判覆盖全部未发布产物且交错重叠先拆分", () => {
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    for (const phrase of ["覆盖全部未发布版本产物", "每个终态提交里最多一次增量", "THEME_VERSION", "交错重叠", "拆不开即中止"]) {
+      expect(reference, `history-compaction 缺少「${phrase}」`).toContain(phrase)
+    }
+  })
+
+  // 过程型操作没有提交，但仍须计划表、里程碑简报与收尾总结；豁免只到任务档与归档
+  it("过程型操作仍出计划表、发里程碑简报并给完成总结", () => {
+    for (const [file, phrases] of [
+      ["skills/fxri-plan-task/references/traceability.md", ["过程型操作", "里程碑", "完成总结"]],
+      ["skills/fxri-plan-task/references/plan-table.md", ["过程型操作", "不建档"]],
+      ["skills/fxri-plan-task/references/report.md", ["过程型操作", "不执行 `task report --ack`"]],
+    ] as const) {
+      for (const phrase of phrases) expect(readDoc(file), `${file} 缺少「${phrase}」`).toContain(phrase)
+    }
   })
 
   // 合并后的时间既决定提交时间也决定排列：提交升序、归档块降序，二者互为逆序
@@ -166,6 +200,16 @@ describe("文档一致性：规划态与执行态分离", () => {
   })
 
   // 技能写作的三条通用纪律：写前看体量、引用必须可解析、同一判据只留一处权威表述
+  // 一段一行曾被套到脚本块上，导致文档站脚本被压成一行、构建失败：技能与载体都要写明豁免
+  it("一段一行豁免代码块与脚本样式块，触达示例路径不加反引号", () => {
+    for (const file of ["skills/fxri-writing-docs/references/page-copy.md", ".tasks/conventions/docs.md"]) {
+      const text = readDoc(file)
+      expect(text, `${file} 未写代码块豁免`).toContain("不参与一段一行判定")
+      expect(text, `${file} 未写脚本样式块豁免`).toContain("<script>")
+    }
+    expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "触达示例仍带反引号").toContain("- 文档触达：docs/example.md")
+  })
+
   it("技能写作要求体量预算、引用可解析与单一真源", () => {
     const text = readDoc("skills/fxri-writing-skill/SKILL.md")
     expect(text, "写作技能未写写前体量预算").toContain("先看入口当前体量与告警线")

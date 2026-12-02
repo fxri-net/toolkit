@@ -36,6 +36,7 @@ export const DOMAIN_ORDER: readonly string[] = [
   "release",
   "upgrade",
   "trash",
+  "clean",
   "concept",
   "config",
   "privacy",
@@ -166,6 +167,8 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "trash prune", stage: "current" },
   { path: "trash restore", params: "[id]", stage: "current" },
   { path: "trash stats", stage: "current" },
+
+  { path: "clean", params: "[--scope <list>] [--target <project|global|all>] [--older-than <days> | --keep <n> | --all] [--dry-run] [--yes] [--format json]", stage: "current" },
 
   { path: "concept", stage: "current" },
   { path: "concept list", stage: "current" },

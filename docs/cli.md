@@ -21,13 +21,14 @@
 | `toolkit release` | 多语言 CHANGELOG 与发版 | `status` / `bump` / `changelog` / `mirror` / `publish` / `audit` / `changeset` | [发版与更新日志](./cli/release) |
 | `toolkit upgrade` | 旧工程与本机契约数据升级：配置、脚本、技能旧名、规范载体与版本，含预演与复检 | — | [升级迁移](./cli/upgrade) |
 | `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
+| `toolkit clean` | 统一清理缓存、备份残留与历史整理过程档（默认只预览） | — | [统一清理](./cli/clean) |
 | `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤 | `list` / `route` / `show` | [概念目录](./cli/concept) |
 | `toolkit config` | 配置唯一写入口（键清单 + 分层写入）与只读体检 | `list` / `get` / `set` / `unset` / `status` | [配置体检](./cli/config) |
 | `toolkit privacy` | 隐私体检：本机路径扫描与归一 | `scan` | [隐私体检](./cli/privacy) |
 | `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
 | `toolkit help` | 显示帮助 | — | — |
 
-命令清单顺序：顶层按固定域序（接入 → 任务 → 状态 → 工作区 → 能力 → 规则 → 作用域 → 技能 → 使用 → 载体 → 发版 → 升级 → 回收 → 概念 → 配置 → 隐私 → 文档），域内按名称升序；「常用子命令」列按使用频率排列，不参与排序。
+命令清单顺序：顶层按固定域序（接入 → 任务 → 状态 → 工作区 → 能力 → 规则 → 作用域 → 技能 → 使用 → 载体 → 发版 → 升级 → 回收 → 清理 → 概念 → 配置 → 隐私 → 文档），域内按名称升序；「常用子命令」列按使用频率排列，不参与排序。
 
 `toolkit task` 的子命令另含 `plan` / `resume` / `report` 与隐式 `list`；完整用法见 [任务管理](./cli/task)。
 
@@ -47,6 +48,7 @@
 | 改配置 | `toolkit config set <key> <value>`（`--layer` 选层；非交互加 `--yes`），删除用 `config unset` |
 | 工具升级后 / 从 1.x 升级 | `toolkit status` 出现升级提示 → 项目内跑 `toolkit upgrade`（预览后确认，含本机数据版本）→ 再 `toolkit status` 复检 |
 | 误删恢复 | `toolkit trash list` → `toolkit trash restore <id>`（或 `latest`）；确认不再需要再 `toolkit trash prune` |
+| 清理本地缓存与残留 | `toolkit clean`（默认预览；按类别与 `--older-than` / `--keep` / `--all` 选择） |
 | 发版 | `toolkit release bump` → `pnpm verify` → 打标签发布 |
 | 看技能用了多少次 | `toolkit usage show stats`（`--by session` / `--by trigger` / `--limit`） |
 | 文档站主题漂移 | `toolkit docs theme check` |

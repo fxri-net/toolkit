@@ -64,6 +64,29 @@ describe("文档可读性检查：渲染段与逻辑句", () => {
     })
     expect(run(root).status).toBe(0)
   })
+
+  it("script 与 style 块内多行代码不参与段落判定，正文软换行仍阻断", () => {
+    const root = createFixture({
+      "docs/script-block.md": [
+        "<script setup>",
+        "import A from './a.vue'",
+        "import B from './b.vue'",
+        "</script>",
+        "",
+        "<style>",
+        ".a {",
+        "  color: red;",
+        "}",
+        "</style>",
+        "",
+        "正文一行。",
+        "",
+      ].join("\n"),
+    })
+    expect(run(root).status).toBe(0)
+    const wrapped = createFixture({ "docs/wrap.md": "第一行。\n第二行。\n" })
+    expect(run(wrapped).status).toBe(1)
+  })
 })
 
 describe("文档可读性检查：表格单元格", () => {
