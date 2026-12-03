@@ -42,8 +42,8 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
-import { assertNoPendingReports, clearPendingReport, commitTask, readPendingReports } from "../tasks/commit"
-import { renderReport } from "../tasks/brief"
+import { assertNoPendingReports, commitReportHint, commitTask, readPendingReports } from "../tasks/commit"
+import { clearPendingReport, deliverPendingReport } from "../tasks/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
@@ -684,7 +684,7 @@ export function registerTasksCommands(program: Command): void {
 
   const tasksCmd = program.command("task").description("任务管理")
 
-  // 待回显门禁：有未回显的进度汇报时，阻断会推进任务的写命令；只读与恢复重印放行
+  // 待交付门禁：有未交付的进度汇报时，阻断会推进任务的写命令；只读与恢复重印放行
   tasksCmd.hook("preSubcommand", (thisCommand, actionCommand) => {
     const name = actionCommand.name()
     const options = (actionCommand.opts?.() ?? {}) as { show?: boolean; fix?: boolean }
@@ -699,7 +699,7 @@ export function registerTasksCommands(program: Command): void {
         (name === "normalize" && Boolean(options.fix)))
     if (!blocked) return
     try {
-      // 待回显按命令实际任务目录判定：独立 --dir 不受仓库根的报告影响
+      // 待交付按命令实际任务目录判定：独立 --dir 不受仓库根的报告影响
       assertNoPendingReports(process.cwd(), dir.dir)
     } catch (error) {
       console.error(`⚠️ ${(error as Error).message}`)
@@ -1024,8 +1024,8 @@ export function registerTasksCommands(program: Command): void {
     .command("plan")
     .description("渲染计划表并输出哈希与标识；--show 重印已缓存计划并续租")
     .option("--row <row>", "计划行（可重复）：需求ID|任务|原始指令|授权|状态", collectRow, [])
+    .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
     .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用）")
-    .option("--format <format>", "输出格式（json，输出到 stdout；供 agent 取 data.table）")
     .action(async (options: { row?: string[]; show?: string; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       if (!assertJsonFormat(options.format)) return
@@ -1047,7 +1047,7 @@ export function registerTasksCommands(program: Command): void {
           console.log(table)
           console.log(`\n计划表哈希：${normalizePlanHash(options.show)}`)
           console.log(`计划表标识：${planIdFor(cwd, options.show)}`)
-          console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次；贴后不得再调工具，已授权时先执行、展示放本轮末尾。"))
+          console.log(line.hint("本输出即展示；必要时在回复末尾复述，其后不再调工具。"))
           return
         }
         const rows = parsePlanRows(options.row ?? [])
@@ -1072,7 +1072,7 @@ export function registerTasksCommands(program: Command): void {
         console.log(table)
         console.log(`\n计划表哈希：${hash}`)
         console.log(`计划表标识：${planIdFor(cwd, hash)}`)
-        console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次；贴后不得再调工具，已授权时先执行、展示放本轮末尾。"))
+        console.log(line.hint("本输出即展示；必要时在回复末尾复述，其后不再调工具。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1081,7 +1081,7 @@ export function registerTasksCommands(program: Command): void {
 
   // 恢复执行：按任务已登记的计划标识重印并续租，避免中断后忘记重印计划表
   addTasksCommonOptions(tasksCmd.command("resume <key>").description("恢复执行：重印任务登记的计划表并续租"))
-    .option("--format <format>", "输出格式（json，输出到 stdout；供 agent 取 data.table）")
+    .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
     .action((key: string, options: TasksCommonOptions & { format?: string }) => {
       if (!assertJsonFormat(options.format)) return
       const dir = resolveTasksPath(options.dir)
@@ -1105,7 +1105,7 @@ export function registerTasksCommands(program: Command): void {
         }
         console.log("计划表（重印并续租）：")
         console.log(result.table)
-        console.log(line.hint("已续租；agent 场景用 --format json 并把 data.table 贴回回复正文一次。"))
+        console.log(line.hint("已续租；本输出即展示；必要时在回复末尾复述，其后不再调工具。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1383,8 +1383,8 @@ export function registerTasksCommands(program: Command): void {
         if (options.format === "json") {
           console.log(JSON.stringify({ schemaVersion: "1.0", command: "task commit", code: 200, message: "已提交", data: result }, null, 2))
         } else if (result.report) {
-          // 工具生成即汇报：中间任务一行简报，单任务或末任务完成总结
-          for (const text of renderReport(result.report)) console.log(text)
+          // 汇报由 CLI 产物承载：提示下一命令打印并交付，不再要求人工粘贴正文
+          console.log(commitReportHint(result.task, result.commit))
         } else {
           // 存量任务缺「计划位置」：保留原有提交摘要，不做自由撰写
           console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
@@ -1399,35 +1399,38 @@ export function registerTasksCommands(program: Command): void {
       }
     })
 
-  addTasksCommonOptions(tasksCmd.command("report").description("进度汇报：列出待回显汇报，或 --ack 清除"))
-    .option("--ack [task]", "清除待回显汇报（只有一个时可省略任务键）")
-    .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action((options: TasksCommonOptions & { ack?: string | boolean; format?: string }) => {
+  addTasksCommonOptions(tasksCmd.command("report [task]").description("汇报：打印并交付待交付汇报（删除记录）；--ack 仅清除"))
+    .option("--ack [task]", "兼容别名：只清除待交付汇报、不打印（只有一个时可省略任务键）")
+    .option("--format <format>", "输出格式（json，输出到 stdout；返回 data.items）")
+    .action((task: string | undefined, options: TasksCommonOptions & { ack?: string | boolean; format?: string }) => {
       const cwd = process.cwd()
+      // --ack 兼容旧脚本：只删除不打印；位置参数同样可作为任务键
       if (options.ack !== undefined) {
-        const ackKey = typeof options.ack === "string" ? options.ack : undefined
+        const ackKey = typeof options.ack === "string" ? options.ack : task
         const cleared = clearPendingReport(cwd, ackKey)
         if (options.format === "json") {
           printJson(jsonEnvelope({ command: "task report", data: { acked: cleared } }))
         } else if (cleared.length === 0) {
-          console.log("无待回显汇报")
+          console.log("无待交付汇报")
         } else {
-          console.log(`已清除待回显：${cleared.join("、")}`)
+          console.log(`已清除待交付：${cleared.join("、")}`)
         }
         return
       }
-      const items = readPendingReports(cwd).map(({ task, commit, reportText, createdAt }) => ({ task, commit, reportText, createdAt }))
+      // 机器读取：只列出 items，不消耗待交付记录
       if (options.format === "json") {
+        const items = readPendingReports(cwd).map(({ task: key, commit, reportText, createdAt }) => ({ task: key, commit, reportText, createdAt }))
         printJson(jsonEnvelope({ command: "task report", data: { items } }))
         return
       }
-      if (items.length === 0) {
-        console.log("无待回显汇报")
+      // 一次命令完成展示与交付：打印汇报文本并删除记录；多条时要求指定任务键
+      const delivered = deliverPendingReport(cwd, task)
+      if (delivered.length === 0) {
+        console.log("无待交付汇报")
         return
       }
-      items.forEach((item, index) => {
+      delivered.forEach((item, index) => {
         if (index > 0) console.log("")
-        console.log(`待回显：${item.task}（${item.commit}）`)
         for (const line of item.reportText) console.log(line)
       })
     })

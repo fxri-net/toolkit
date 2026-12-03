@@ -126,12 +126,14 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 收尾顺序缺沉淀").toContain("验收 → 归档 → 沉淀 → 提交")
   })
 
-  // 出表以工具输出为唯一展示位：回复正文再贴一次会在客户端里重复
-  it("计划表用 data.table 在回复展示一次，禁止重复贴表", () => {
+  // 计划表由 CLI 默认文本输出承载：回复只按需复述，不再要求取 data.table 贴正文
+  it("计划表由 task plan / task resume 文本输出承载，不再要求 data.table", () => {
     for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/plan-table.md"]) {
-      expect(readDoc(file), `${file} 未写 data.table`).toContain("data.table")
+      const text = readDoc(file)
+      expect(text, `${file} 仍在要求 data.table`).not.toContain("data.table")
+      expect(text, `${file} 未写默认文本输出`).toContain("默认文本输出")
     }
-    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写不得重复贴表").toContain("不要重复贴表")
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写默认文本输出即展示位").toContain("默认文本输出即展示位")
   })
 
   // 落档 / 复核 / 方案接受不是开工：计划表授权列只在开工确认后写已授权
@@ -231,7 +233,7 @@ describe("文档一致性：规划态与执行态分离", () => {
     for (const [file, phrases] of [
       ["skills/fxri-plan-task/references/traceability.md", ["过程型操作", "里程碑", "完成总结"]],
       ["skills/fxri-plan-task/references/plan-table.md", ["过程型操作", "不建档"]],
-      ["skills/fxri-plan-task/references/report.md", ["过程型操作", "不执行 `task report --ack`"]],
+      ["skills/fxri-plan-task/references/report.md", ["过程型操作", "不执行 `task report`"]],
     ] as const) {
       for (const phrase of phrases) expect(readDoc(file), `${file} 缺少「${phrase}」`).toContain(phrase)
     }
@@ -342,58 +344,71 @@ describe("文档一致性：规划态与执行态分离", () => {
 })
 
 describe("文档一致性：进度汇报", () => {
-  it("技能入口与 report 参考都写死进度汇报的三种形态", () => {
+  it("技能入口与 report 参考写死进度汇报的三种形态，并只指向单一交付规则", () => {
     for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/report.md"]) {
       expect(readDoc(file), `${file} 缺少进度汇报`).toContain("进度汇报")
     }
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 缺少一行简报").toContain("一行简报")
     expect(report, "report 缺少完成总结").toContain("完成总结")
-    expect(report, "report 未写 reportText").toContain("data.reportText")
-    expect(report, "report 未写回复不重复").toContain("不重复")
+    expect(report, "report 未写交付命令").toContain("task report")
+    expect(report, "report 未声明唯一展示规则").toContain("唯一展示规则")
   })
 
-  it("任务指南与技能统一为 reportText 回显，不再写工具输出一次", () => {
-    const guide = readDoc("docs/guide/tasks.md")
-    expect(guide, "任务指南仍写只以工具输出展示").not.toContain("只以工具输出展示")
-    expect(guide, "任务指南缺少 reportText 回显").toContain("data.reportText")
-    for (const file of [
+  // 旧模型要求人工粘贴 data.reportText 再 ack；新模型由命令一次完成展示与交付
+  it("任务技能收敛到 report.md 单一交付规则，不再要求 data.table / reportText / --ack", () => {
+    const files = [
       "skills/fxri-plan-task/SKILL.md",
+      "skills/fxri-plan-task/references/plan-table.md",
       "skills/fxri-plan-task/references/report.md",
       "skills/fxri-plan-task/references/task-spec.md",
+      "skills/fxri-plan-task/references/traceability.md",
+      "skills/fxri-plan-task/references/gate-auth.md",
+    ]
+    for (const file of files) {
+      const text = readDoc(file)
+      for (const stale of ["data.table", "data.reportText", "--ack", "先贴后 ack", "先贴后确认"]) {
+        expect(text, `${file} 仍残留旧规则「${stale}」`).not.toContain(stale)
+      }
+    }
+    for (const file of [
+      "skills/fxri-plan-task/SKILL.md",
+      "skills/fxri-plan-task/references/task-spec.md",
+      "skills/fxri-plan-task/references/traceability.md",
     ]) {
+      expect(readDoc(file), `${file} 未指向 report.md 单一规则`).toContain("report.md")
+    }
+  })
+
+  it("任务指南与 CLI 页统一为 task report 交付，不再要求粘贴 data.reportText", () => {
+    const guide = readDoc("docs/guide/tasks.md")
+    expect(guide, "任务指南缺少 task report").toContain("task report")
+    expect(guide, "任务指南缺少打印并交付").toContain("打印并交付")
+    expect(guide, "任务指南仍要求 data.reportText").not.toContain("data.reportText")
+    expect(guide, "任务指南仍要求 data.table").not.toContain("data.table")
+    const cli = readDoc("docs/cli/task.md")
+    expect(cli, "CLI 页缺少 task report").toContain("task report")
+    expect(cli, "CLI 页仍要求 data.reportText").not.toContain("data.reportText")
+    expect(cli, "CLI 页仍要求取 data.table 贴正文").not.toContain("取 `data.table`")
+  })
+
+  it("末任务先跑全量门禁再提交、再交付，交付命令作为本轮最后一次工具调用", () => {
+    const report = readDoc("skills/fxri-plan-task/references/report.md")
+    expect(report, "report 未写先跑门禁").toContain("在 `task commit` 之前跑")
+    expect(report, "report 未写最后一次工具调用").toContain("本轮最后一次工具调用")
+    for (const file of ["docs/guide/tasks.md", "docs/cli/task.md"]) {
       expect(readDoc(file), `${file} 缺少 task report`).toContain("task report")
     }
-    const report = readDoc("skills/fxri-plan-task/references/report.md")
-    for (const phrase of ["逐条回显", "不得合并", "先贴后 ack", "尾随空行", "报告后可继续写总结", "纯文本"]) {
-      expect(report, `report 缺少「${phrase}」`).toContain(phrase)
-    }
-    expect(guide, "任务指南缺少逐条展示").toContain("逐条展示")
-    expect(guide, "任务指南缺少先贴后确认").toContain("只能在贴出之后")
-    expect(guide, "任务指南缺少报告后可继续写总结").toContain("报告后可继续写总结")
   })
 
-  // 末任务收尾曾先贴报告再跑全量门禁，通过后又贴一次；顺序与单次输出须写死
-  it("末任务先跑全量门禁再贴报告，同一份报告只贴一次", () => {
-    for (const [file, phrases] of [
-      ["skills/fxri-plan-task/references/report.md", ["在 `task commit` 之前跑", "只贴一次", "不重贴旧报告"]],
-      ["docs/guide/tasks.md", ["先跑门禁", "只贴一次"]],
-      ["docs/cli/task.md", ["先跑全量门禁", "只贴一次"]],
-    ] as const) {
-      for (const phrase of phrases) expect(readDoc(file), `${file} 缺少「${phrase}」`).toContain(phrase)
-    }
-  })
-
-  // 压缩 CLI 页时曾删掉展示约束，测试只覆盖指南与技能而漏检；CLI 页须保留关键约束并指向指南单一真源
-  it("CLI 任务页保留进度汇报的展示约束与指南指针", () => {
+  it("CLI 任务页保留交付命令用法与指南指针", () => {
     const cli = readDoc("docs/cli/task.md")
-    for (const phrase of ["纯文本不加代码块", "不合并", "块末不留空行", "报告后可继续写总结", "`--ack` 下一轮执行"]) {
+    for (const phrase of ["toolkit task report <键>", "打印即删除", "兼容旧脚本"]) {
       expect(cli, `docs/cli/task.md 缺少「${phrase}」`).toContain(phrase)
     }
     expect(cli, "docs/cli/task.md 未指向任务指南的进度汇报小节").toContain("../guide/tasks#计划表与进度汇报")
     const guide = readDoc("docs/guide/tasks.md")
-    expect(guide, "任务指南缺少报告块末尾不留空行").toContain("报告块末尾不留空行")
-    expect(guide, "任务指南缺少待回显文件位置").toContain(".toolkit/cache/report/")
+    expect(guide, "任务指南缺少待交付文件位置").toContain(".toolkit/cache/report/")
   })
 })
 
@@ -426,19 +441,19 @@ describe("文档一致性：可见输出收尾", () => {
     expect(readDoc("skills/fxri-plan-task/references/gate-auth.md"), "gate-auth 未写展示不是新闸门").toContain("展示不是新闸门")
   })
 
-  it("报告参考写明报告后不得再调工具、展示放本轮末尾", () => {
+  it("报告参考把交付命令写成本轮最后一次工具调用，输出后不再调工具", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
-    expect(report, "report 未写报告后不得再发起工具调用").toContain("不得再发起工具调用")
-    expect(report, "report 未写展示放本轮末尾").toContain("展示放本轮末尾")
+    expect(report, "report 未写最后一次工具调用").toContain("本轮最后一次工具调用")
+    expect(report, "report 未写输出后不再发起工具调用").toContain("不再发起工具调用")
   })
 
-  it("概念目录的进度回显含展示不阻断执行变体", () => {
+  it("概念目录的进度回显含命令交付变体", () => {
     const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
       concepts: Array<{ id: string; variants: Array<{ id: string; summary: string }> }>
     }
-    const variant = catalog.concepts.find((item) => item.id === "progress-echo")?.variants.find((item) => item.id === "no-blocking")
-    expect(variant, "progress-echo 缺少 no-blocking 变体").toBeDefined()
-    expect(variant?.summary, "no-blocking 未写展示不阻断执行").toContain("先执行、展示放本轮末尾")
+    const variant = catalog.concepts.find((item) => item.id === "progress-echo")?.variants.find((item) => item.id === "report-command")
+    expect(variant, "progress-echo 缺少 report-command 变体").toBeDefined()
+    expect(variant?.summary, "report-command 未写打印并删除记录").toContain("打印并删除记录")
   })
 })
 

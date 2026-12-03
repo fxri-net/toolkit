@@ -38,14 +38,14 @@ export interface TaskCommitResult {
   external: boolean
   // 进度汇报：中间任务一行简报，单任务或末任务完成总结；无计划位置为 null
   report: ProgressReport | null
-  // 汇报文本：agent 直接贴回回复正文一次；无汇报为 null
+  // 汇报文本：供 --format json 与兼容读取；交付走 task report，不再要求人工粘贴
   reportText: string[] | null
 }
 
 // 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
 export { parseRegisteredPaths } from "./registered-paths"
 
-// 待回显汇报：提交产生简报 / 总结后落盘，下一条写命令前必须回显并确认
+// 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并交付
 export interface PendingReport {
   task: string
   commit: string
@@ -64,11 +64,16 @@ export function reportKey(taskKey: string): string {
   return `${stamp}-${createHash("sha256").update(taskKey).digest("hex").slice(0, 12)}`
 }
 
+// 提交成功后的汇报提示：只给下一步命令，不输出正文
+export function commitReportHint(task: string, commit: string): string {
+  return `汇报已生成：${task} · ${commit}；运行 toolkit task report ${task} 打印并交付`
+}
+
 function pendingReportDir(cwd: string): string {
   return join(findProjectRoot(cwd), ".toolkit", "cache", "report")
 }
 
-// 读取全部待回显；损坏文件直接报错并给出恢复路径，不静默忽略
+// 读取全部待交付；损坏文件直接报错并给出恢复路径，不静默忽略
 export function readPendingReports(cwd: string): PendingReportRecord[] {
   const dir = pendingReportDir(cwd)
   if (!existsSync(dir)) return []
@@ -80,15 +85,15 @@ export function readPendingReports(cwd: string): PendingReportRecord[] {
     try {
       data = JSON.parse(readFileSync(file, "utf8"))
     } catch (error) {
-      throw new Error(`待回显汇报文件损坏：${file}（${(error as Error).message}）；修复该 JSON 或删除后重试`, {
+      throw new Error(`待交付汇报文件损坏：${file}（${(error as Error).message}）；修复该 JSON 或删除后重试`, {
         cause: error,
       })
     }
-    if (!data || typeof data !== "object") throw new Error(`待回显汇报文件格式非法：${file}；删除该文件后重试`)
+    if (!data || typeof data !== "object") throw new Error(`待交付汇报文件格式非法：${file}；删除该文件后重试`)
     const record = data as Partial<PendingReport>
     const validText = Array.isArray(record.reportText) && record.reportText.every((line) => typeof line === "string")
     if (!record.task || typeof record.task !== "string" || !record.commit || typeof record.commit !== "string" || !validText) {
-      throw new Error(`待回显汇报文件缺少必填字段：${file}；删除该文件后重试`)
+      throw new Error(`待交付汇报文件缺少必填字段：${file}；删除该文件后重试`)
     }
     items.push({
       task: record.task,
@@ -101,17 +106,17 @@ export function readPendingReports(cwd: string): PendingReportRecord[] {
   return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.task.localeCompare(b.task))
 }
 
-// 提交前的机械门禁：存在待回显时阻断，避免连续提交把上一条简报压掉。
+// 提交前的机械门禁：存在待交付汇报时阻断，避免连续提交把上一条简报压掉。
 // 显式 --dir 指向独立任务目录时按该目录判定，仓库根的报告不阻断其它项目 / 测试沙箱。
 export function assertNoPendingReports(cwd: string, dir?: string): void {
   const scope = typeof dir === "string" && dir.trim() ? resolve(cwd, dir) : cwd
   const items = readPendingReports(scope)
   if (items.length === 0) return
   const tasks = items.map((item) => item.task).join("、")
-  throw new Error(`存在待回显的进度汇报：${tasks}；先运行 toolkit task report 取出并贴回正文，再运行 toolkit task report --ack 后继续`)
+  throw new Error(`存在待交付的汇报：${tasks}；先运行 toolkit task report <任务键> 打印并交付后继续`)
 }
 
-// 原子写待回显：同任务稳定落同一个键，重复写覆盖而不是堆多份
+// 原子写待交付：同任务稳定落同一个键，重复写覆盖而不是堆多份
 export function writePendingReport(cwd: string, payload: PendingReport): string {
   const dir = pendingReportDir(cwd)
   mkdirSync(dir, { recursive: true })
@@ -120,24 +125,6 @@ export function writePendingReport(cwd: string, payload: PendingReport): string 
   writeFileSync(temp, `${JSON.stringify({ schemaVersion: "1.0", ...payload }, null, 2)}\n`, "utf8")
   renameSync(temp, file)
   return file
-}
-
-// 清除待回显：给键时按完整键或唯一片段匹配；不给键时只允许清唯一一条
-export function clearPendingReport(cwd: string, key?: string): string[] {
-  const items = readPendingReports(cwd)
-  if (items.length === 0) return []
-  const wanted = key?.trim()
-  let targets = items
-  if (wanted) {
-    const exact = items.filter((item) => item.task === wanted)
-    targets = exact.length > 0 ? exact : items.filter((item) => item.task.includes(wanted))
-    if (targets.length === 0) throw new Error(`未找到待回显汇报：${wanted}；运行 toolkit task report 查看`)
-    if (targets.length > 1) throw new Error(`待回显汇报不唯一：${targets.map((item) => item.task).join("、")}；请写完整任务键`)
-  } else if (items.length > 1) {
-    throw new Error(`存在多个待回显汇报：${items.map((item) => item.task).join("、")}；请用 --ack <任务键> 指定`)
-  }
-  for (const item of targets) rmSync(item.file, { force: true })
-  return targets.map((item) => item.task)
 }
 
 const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
@@ -344,7 +331,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       try {
         writePendingReport(cwd, { task: taskKey, commit, reportText, createdAt: new Date().toISOString() })
       } catch (error) {
-        throw new Error(`提交已完成（${commit}），但待回显记录写入失败：${(error as Error).message}\n${reportText.join("\n")}`, {
+        throw new Error(`提交已完成（${commit}），但待交付记录写入失败：${(error as Error).message}\n${reportText.join("\n")}`, {
           cause: error,
         })
       }

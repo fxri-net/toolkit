@@ -2834,7 +2834,7 @@ Commands:
                                prepare 刷新钩子）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   plan [options]               渲染计划表并输出哈希与标识；--show 重印已缓存计划并续租
-  report [options]             进度汇报：列出待回显汇报，或 --ack 清除
+  report [options] [task]      汇报：打印并交付待交付汇报（删除记录）；--ack 仅清除
   resume [options] <key>       恢复执行：重印任务登记的计划表并续租
   stats [options]              任务统计：周期 / 滞留 / 吞吐
   update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash

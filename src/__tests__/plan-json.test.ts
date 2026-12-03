@@ -1,4 +1,4 @@
-// 计划表 JSON 载荷：agent 取 data.table 展示一次
+// 计划表 JSON 载荷：默认文本输出即展示位，JSON 供机器读取
 import { describe, expect, it } from "vitest"
 import { planPayload } from "../tasks/plan-json"
 
@@ -9,11 +9,10 @@ describe("计划表 JSON 载荷", () => {
       table: "| 表 |",
       hash: "abcdef123456",
       id: "20261202-abcdef123456",
-      reminder: "把 data.table 贴回回复正文一次；贴后不得再调工具，已授权时先执行、展示放本轮末尾；不要重复贴表",
+      reminder: "本输出即展示；必要时在回复末尾复述，其后不再调工具",
     })
-    expect(payload.reminder).toContain("data.table")
-    expect(payload.reminder).toContain("不得再调工具")
-    expect(payload.reminder).toContain("展示放本轮末尾")
-    expect(payload.reminder).toContain("不要重复贴表")
+    expect(payload.reminder).toContain("本输出即展示")
+    expect(payload.reminder).toContain("不再调工具")
+    expect(payload.reminder).not.toContain("data.table")
   })
 })

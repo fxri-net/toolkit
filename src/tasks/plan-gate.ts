@@ -60,7 +60,7 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
   if (!external) {
     const table = readPlanTable(input.cwd, provided)
     if (!table) {
-      throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan --format json，并把 data.table 贴回回复正文一次`)
+      throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan 重新出表（默认文本输出即展示位）`)
     }
     // 建档只登记待授权表；转进行中才要求该任务行已写「已授权」
     if (input.content !== undefined) assertPlanAuthorized(table, input.content)

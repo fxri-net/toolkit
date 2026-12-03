@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { assertNoPendingReports, clearPendingReport, commitTask, parseRegisteredPaths, readPendingReports, reportKey } from "../tasks/commit"
+import { assertNoPendingReports, commitReportHint, commitTask, parseRegisteredPaths, readPendingReports, reportKey } from "../tasks/commit"
+import { clearPendingReport, deliverPendingReport } from "../tasks/report"
 import { renderReport } from "../tasks/brief"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
@@ -87,10 +88,14 @@ describe("任务级提交隔离", () => {
       expect(result.report.total).toBe(1)
       expect(result.report.tasks).toEqual(["20261201-测试-任务甲"])
     }
-    // reportText 与人类输出同源，agent 可直接贴回正文
+    // reportText 供 --format json 与兼容读取；交付由 task report 一次完成
     expect(result.reportText).toEqual(renderReport(result.report!))
     expect(result.reportText?.[0]).toContain("进度：1/1")
     expect(result.reportText?.[1]).toContain("计划完成：已完成（1）")
+    // 提交输出只给下一步命令提示，不再要求人工粘贴正文
+    expect(commitReportHint(result.task, result.commit)).toBe(
+      `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印并交付`,
+    )
   })
 
   it("报告键与计划表同款：日期 + 12 位哈希", () => {
@@ -99,7 +104,7 @@ describe("任务级提交隔离", () => {
     expect(reportKey("20261201-测试-任务乙")).not.toBe(reportKey("20261201-测试-任务甲"))
   })
 
-  it("提交产生汇报后写待回显，下一次提交前必须 ack", () => {
+  it("提交产生汇报后写待交付，交付前下一次写命令被阻断", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
@@ -111,13 +116,27 @@ describe("任务级提交隔离", () => {
     const pending = readPendingReports(dir)
     expect(pending.map((item) => item.task)).toEqual(["20261201-测试-任务甲"])
     expect(pending[0]?.reportText).toEqual(result.reportText)
-    expect(() => assertNoPendingReports(dir)).toThrow("待回显")
-    expect(clearPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(() => assertNoPendingReports(dir)).toThrow("待交付")
+    const delivered = deliverPendingReport(dir)
+    expect(delivered.map((item) => item.task)).toEqual(["20261201-测试-任务甲"])
+    expect(delivered[0]?.reportText).toEqual(result.reportText)
     expect(readPendingReports(dir)).toEqual([])
     expect(() => assertNoPendingReports(dir)).not.toThrow()
   })
 
-  it("显式独立任务目录不受仓库根待回显阻断", () => {
+  it("--ack 兼容别名只清除不打印", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(clearPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(readPendingReports(dir)).toEqual([])
+  })
+
+  it("显式独立任务目录不受仓库根待交付阻断", () => {
     const { dir } = makeRepo()
     const reportDir = join(dir, ".toolkit", "cache", "report")
     mkdirSync(reportDir, { recursive: true })
@@ -128,17 +147,17 @@ describe("任务级提交隔离", () => {
     )
     // 独立任务目录在仓库外：与测试沙箱、跨项目任务库的真实形态一致
     const independent = tempDir("fxts-tk-independent-")
-    expect(() => assertNoPendingReports(dir)).toThrow("待回显")
+    expect(() => assertNoPendingReports(dir)).toThrow("待交付")
     expect(() => assertNoPendingReports(dir, independent)).not.toThrow()
     rmSync(independent, { recursive: true, force: true })
   })
 
-  it("待回显文件损坏时报错并给恢复路径", () => {
+  it("待交付文件损坏时报错并给恢复路径", () => {
     const { dir } = makeRepo()
     const reportDir = join(dir, ".toolkit", "cache", "report")
     mkdirSync(reportDir, { recursive: true })
     writeFileSync(join(reportDir, "20261201-abcdef123456.json"), "{bad", "utf8")
-    expect(() => readPendingReports(dir)).toThrow("待回显汇报文件损坏")
+    expect(() => readPendingReports(dir)).toThrow("待交付汇报文件损坏")
   })
 
   it("待办任务已有登记文件改动时拒绝提交并提示转进行中", () => {
