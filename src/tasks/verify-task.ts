@@ -59,6 +59,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
   "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
   "src/tasks/cache-key.ts": ["src/__tests__/verify-stamp.test.ts"],
+  "src/changelog/doc.ts": ["src/__tests__/changelog-doc.test.ts"],
   "src/tasks/archive.ts": ["src/__tests__/archive-task.test.ts"],
   "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
   "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
@@ -66,6 +67,11 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/tasks/import.ts": ["src/__tests__/template-residue.test.ts"],
   "src/tasks/archive-block.ts": ["src/__tests__/normalize.test.ts"],
   "src/concepts/tools.ts": ["src/__tests__/concept-tools.test.ts"],
+}
+
+// 脚本别名：scripts/ 下的校验脚本改动时一并带出对应测试，避免只能手工补跑
+const SCRIPT_TEST_ALIASES: Record<string, string> = {
+  "scripts/check-coverage.mjs": "src/__tests__/coverage-gate.test.ts",
 }
 
 // 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
@@ -87,6 +93,10 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
     const test = testCandidates(source).find((candidate) => existsSync(`${cwd}/${candidate}`))
     if (test) tests.add(test)
     else unmatched.push(source)
+  }
+  // scripts/ 校验脚本不属于 src 源码，单独按别名带出测试
+  for (const [script, test] of Object.entries(SCRIPT_TEST_ALIASES)) {
+    if (paths.includes(script) && existsSync(`${cwd}/${test}`)) tests.add(test)
   }
   // 规则页与规则模板的变化会在 CLI 快照里体现，任务级验收时一并跑，避免漂移拖到全量才暴露
   if (paths.some((p) => p.startsWith("templates/rules/") || p.startsWith("docs/rules/"))) {

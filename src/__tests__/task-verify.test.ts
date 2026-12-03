@@ -110,6 +110,15 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("scripts 校验脚本映射到对应测试", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "coverage-gate.test.ts"), "")
+    const plan = planAffected(["scripts/check-coverage.mjs"], dir)
+    expect(plan.tests).toEqual(["src/__tests__/coverage-gate.test.ts"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("显式测试别名先于同名候选，消除不同名覆盖的误报", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "scope"), { recursive: true })

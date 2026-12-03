@@ -100,7 +100,7 @@ export interface DocSyncResult {
 // 由根 CHANGELOG 原文构造整篇镜像页；纯字符串转换，幂等
 export function buildDocPage(changelog: string, options: Partial<DocOptions> = {}): string {
   const body = stripSourceTitle(changelog)
-  return `${pageHead(options, options.title ?? DEFAULT_TITLE, options.note ?? DEFAULT_NOTE)}${body}`
+  return `${pageHead(options, options.title ?? DEFAULT_TITLE, options.note ?? DEFAULT_NOTE, false)}${body}`
 }
 
 // 分页转换：只有单一主版本时直接复用整篇镜像，保证与既有页面逐字一致
@@ -126,7 +126,7 @@ export function buildDocPages(changelog: string, options: Partial<DocOptions> = 
     .join("\n\n")
   const history = `历史版本：${older.map((major) => `[${major}.x](./${archiveDirName}/${major}.x)`).join(" · ")}`
   const homeBody = preamble === "" ? `${homeBlocks}\n` : `${preamble}\n\n${homeBlocks}\n`
-  const home = `${pageHead(options, title, note)}${history}\n\n${homeBody}`
+  const home = `${pageHead(options, title, note, false)}${history}\n\n${homeBody}`
 
   // 归档页：返回链接相对归档目录指回主页，生成标记供同步安全清理
   const homeLink = `../${archiveDirName}`
@@ -232,7 +232,7 @@ export function resolveDocOptions(cli: DocCliOptions = {}): DocOptions {
 }
 
 // 页头：frontmatter + H1 + 来源说明；frontmatter 关闭时按纯文本页输出
-// search=false 只用于历史归档页：上千行历史版本不进站内搜索索引，避免索引分块超限
+// search=false 用于变更日志页（主页与历史归档页）：版本条目多且体积大，统一不进站内搜索索引，避免单块索引超限
 function pageHead(options: Partial<DocOptions>, title: string, note: string, search = true): string {
   const outline = options.outline ?? DEFAULT_OUTLINE
   const searchLine = search ? "" : "search: false\n"

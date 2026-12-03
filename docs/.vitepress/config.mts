@@ -17,7 +17,8 @@ const githubRepo = "https://github.com/fxri-net/toolkit"
 const siteUrl = process.env.SITE_URL || "https://fxri-net.github.io" + base
 const repo = process.env.REPO_URL || githubRepo
 
-// 构建体积预算：常规 chunk 超过 500KB 仍告警；本地搜索索引单块按 900KB 预算单独放行
+// 构建体积预算：常规 chunk 超过 500KB 仍告警；本地搜索索引单块按 900KB 预算单独放行。
+// 变更日志主页与历史归档页已在生成器里排除搜索索引，用这部分余量保证索引不超预算。
 const CHUNK_WARN_LIMIT = 500 * 1024
 const SEARCH_INDEX_BUDGET = 900 * 1024
 

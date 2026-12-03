@@ -199,4 +199,12 @@ describe("覆盖率门禁：双轨判定", () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("src/rules/sync.ts:6")
   })
+
+  it("test:coverage 同时产出文本、json 与 json-summary 报告", () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { scripts: Record<string, string> }
+    const command = pkg.scripts["test:coverage"] ?? ""
+    for (const reporter of ["--coverage.reporter=text", "--coverage.reporter=json", "--coverage.reporter=json-summary"]) {
+      expect(command, reporter).toContain(reporter)
+    }
+  })
 })

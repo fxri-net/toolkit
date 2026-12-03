@@ -18,7 +18,7 @@ title: AI 技能包与项目级激活
 | `fxri-plan-task` | 1.14.86 | 方案落盘：七列计划表（执行方式 / 整表预建档 / 展示确认去重 / 最新哈希）→ 逐仓建档 → 校验 → 归档 → 规范沉淀；落档覆盖最近几轮细节并做规范复核；汇报先打印、贴正文后标记展示 | core |
 | `fxri-release-changelog` | 1.4.34 | changesets 发版与多语言 CHANGELOG 维护；润色在各自文件内完成，禁止 consolidated-* 聚合文件 | optional |
 | `fxri-test-tty` | 0.2.3 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
-| `fxri-writing-docs` | 0.3.14 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案与表格可读性、标题形态）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
+| `fxri-writing-docs` | 0.3.15 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案与表格可读性、标题形态）、分类骨架、标题与索引、导航与 404、更新日志搜索索引、命令示例对齐 | optional |
 | `fxri-writing-skill` | 1.1.13 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |
 
 表中按名称升序排列。族名与归属见 [skills/namespaces.json](https://github.com/fxri-net/toolkit/blob/main/skills/namespaces.json)。技能名统一为 `fxri-<族>-<主题>`。

@@ -121,6 +121,10 @@ describe("buildDocPage：更新日志镜像转换", () => {
     expect(page.startsWith("# 更新日志")).toBe(true)
     expect(page).not.toContain("---")
   })
+
+  it("变更日志页统一排除搜索索引", () => {
+    expect(buildDocPage(minimal)).toContain("search: false")
+  })
 })
 
 describe("buildDocPages：按主版本分页", () => {
@@ -145,6 +149,9 @@ describe("buildDocPages：按主版本分页", () => {
     expect(archive).toContain("返回[更新日志](../changelog)")
     // 块顺序保持源文件顺序
     expect(archive.indexOf("## 1.1.0")).toBeLessThan(archive.indexOf("## 1.0.0"))
+    // 主页与归档页统一不进搜索索引
+    expect(pages.home).toContain("search: false")
+    expect(archive).toContain("search: false")
   })
 
   it("非 semver 块随所属主版本处理：Unreleased 留主页，预发布按数字首段归组", () => {
