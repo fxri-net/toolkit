@@ -48,7 +48,10 @@
     { "text": "没装工具", "expect": "optional-accelerator" },
     { "text": "配置该放哪一层", "expect": "config-layers" },
     { "text": "脚本解析输出不稳定", "expect": "output-contract" },
-    { "text": "中文乱码", "expect": "encoding-eol" }
+    { "text": "中文乱码", "expect": "encoding-eol" },
+    { "text": "概念和技能有什么区别", "expect": "concept-distribution" },
+    { "text": "历史检查可信吗", "expect": "history-integrity-check" },
+    { "text": "为什么只检查部分文件", "expect": "history-integrity-check" }
   ],
   "paraphrases": [
     { "text": "帮我把提交历史整理一下", "expect": "history-compaction" },

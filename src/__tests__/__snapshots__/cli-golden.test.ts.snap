@@ -46,7 +46,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 48、命令组 18
+能力简报：规则模块 6、技能 10、概念 50、命令组 18
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -68,7 +68,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs <version>
   fxri-writing-skill <version>
 
-概念（48）：
+概念（50）：
   test-tiers｜测试分层
   single-source｜单一真源
   coverage-tiers｜覆盖率分层
@@ -97,6 +97,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   plan-first-authorization｜方案先行与授权
   conventions-carrier｜规范载体
   progress-echo｜进度回显
+  history-integrity-check｜历史校验透明
   task-lifecycle｜任务生命周期
   history-compaction｜提交历史压缩
   external-deliverable｜外部交付物任务
@@ -104,6 +105,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   plain-terms｜常用词优先
   distribution-reachability｜分发引用可达
   distribution-first｜分发优先
+  concept-distribution｜概念分发
   skill-distribution｜技能分发
   trigger-routing｜能力触发分层
   practicality-first｜实用性优先排序

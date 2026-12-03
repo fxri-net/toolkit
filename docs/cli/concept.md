@@ -52,7 +52,8 @@ toolkit concept run history-compaction check --range origin/main..HEAD
 - 概念包（`bundles`）把一组概念按场景组合，与规则预设、技能推荐包分属不同层。
 - `run <id>` 不带 action 时列出该概念的可用动作；未知 id 或 action 报错并提示可用项。
 - 只读动作直接执行；写动作默认只预览，须显式 `--write`，并按 `fxri-base-safety` 披露影响与回滚。
-- 首个动作是 `history-compaction check`：逐提交解析 JSON / JSONC / TS / JS，发现中间提交的结构破坏；TS 优先用项目内 `typescript`，缺失时降级为结构平衡检查。
+- 首个动作是 `history-compaction check`：逐提交解析 JSON / JSONC / TS / JS / Vue / Svelte，发现中间提交的结构破坏；同时输出「已检查 / 已跳过」扩展名摘要，跳过项不会被静默放过。TS 优先用项目内 `typescript`，缺失时降级为结构平衡检查。
+- 该检查只做语法层校验，不替代类型检查、lint 与测试；未覆盖的语言（如 Python、Go、YAML）请用项目自己的检查命令。
 
 ## JSON 契约
 
@@ -63,9 +64,9 @@ toolkit concept run history-compaction check --range origin/main..HEAD
 | `list` | `category` / `adoption` / `match` / `concepts`（每个概念见 `concepts/catalog.json`） |
 | `route` | `query` / `matches`（每项含 `id` / `name` / `score` / `hits`） |
 | `show` | `concept` / `reference` |
-| `run` | `id` / `action` / `readOnly` / `range` / `commits` / `files` / `issues` |
+| `run` | `id` / `action` / `readOnly` / `range` / `commits` / `files` / `checked` / `skipped` / `issues` |
 
-结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。
+`checked` / `skipped` 为扩展名到文件数的映射。结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。
 
 [schema]: https://github.com/fxri-net/toolkit/blob/main/schemas/concept-catalog.schema.json [reference-schema]: https://github.com/fxri-net/toolkit/blob/main/schemas/concept-reference.schema.json
 

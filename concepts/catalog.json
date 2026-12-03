@@ -795,6 +795,39 @@
       "examples": ["多步任务每步结束回显一次，未确认前不开始下一步写操作"]
     },
     {
+      "id": "history-integrity-check",
+      "name": "历史校验透明",
+      "aliases": ["历史检查覆盖", "提交校验透明", "按需提醒"],
+      "category": "collaboration",
+      "summary": "历史整理后逐提交做语法层校验，列出已检查与已跳过的扩展名；跳过项交给项目自己的检查，提醒按需发起。",
+      "problem": "只校验少数文件类型却不说明跳过项，会让人误以为历史完全没问题；校验与提醒也容易被做成常驻打扰。",
+      "value": ["校验范围与盲区可见", "未覆盖语言有明确去处", "提醒不打扰"],
+      "adoptionLevel": "generic",
+      "triggers": ["历史检查可信吗", "为什么只检查部分文件", "历史整理后怎么验证", "检查覆盖哪些文件"],
+      "signals": ["检查只覆盖少数扩展名却不报告跳过", "把语法检查当成类型检查或测试", "每次收尾都提醒整理历史"],
+      "variants": [
+        { "id": "syntax-only", "name": "语法层边界", "summary": "只解析语法结构，不替代类型检查、lint 与测试；结论要写明这一边界。" },
+        { "id": "checked-skipped", "name": "范围透明", "summary": "按扩展名输出已检查与已跳过；跳过项不静默放过，交给项目自己的检查命令。" },
+        { "id": "lang-coverage", "name": "覆盖常见格式", "summary": "JSON 先严格再按 JSONC 兜底；覆盖 TS / JS 与单文件组件的 script 块，其他语言不假装支持。" },
+        { "id": "ondemand-reminder", "name": "按需提醒", "summary": "只在同一需求散成多条提交、连续修复或用户说历史乱时提一次；拒绝后不再提。" },
+        { "id": "per-commit", "name": "逐提交校验", "summary": "按提交逐一解析，不只看终态；终态一致不能代替中间提交可解析。" }
+      ],
+      "related": ["history-compaction", "fail-loud", "quality-gate", "distribution-reachability"],
+      "adoption": {
+        "prerequisites": ["能按提交或范围取文件", "知道项目自己的类型检查与 lint 入口"],
+        "steps": [
+          { "title": "定范围", "detail": "默认只校验未推送批次，按提交逐一解析；已推送或指定范围须显式声明。" },
+          { "title": "列检查面", "detail": "列出支持的文件类型与解析方式；JSON 先严格后 JSONC，脚本块与 TS / JS 分开处理。" },
+          { "title": "输出盲区", "detail": "按扩展名统计已检查与已跳过；跳过项给出项目自己的检查入口，不静默略过。" },
+          { "title": "写明边界", "detail": "结论标明只做语法层校验，不替代类型检查、lint 与测试。" },
+          { "title": "按需提醒", "detail": "仅在信号出现时提一次；用户拒绝后本会话不再提，不做常驻推销。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["整理历史后逐提交解析，并列出 Python / YAML 等跳过项", "用户拒绝整理后不再重复提醒"]
+    },
+    {
       "id": "task-lifecycle",
       "name": "任务生命周期",
       "aliases": ["任务流", "建档归档"],
@@ -846,7 +879,7 @@
         { "id": "theme-block", "name": "跨任务主题块", "summary": "按用户指定的功能块跨多个任务合并；须显式选择并接受时间线重排，归档按终态落点规则合并。" },
         { "id": "archive-presentation", "name": "归档呈现（默认摘要化）", "summary": "把被吸收记录的结论追加进终态记录；可改用计数与时间，或选择不合并归档。" }
       ],
-      "related": ["quality-gate", "release-pipeline"],
+      "related": ["quality-gate", "release-pipeline", "history-integrity-check"],
       "adoption": {
         "prerequisites": ["硬约束：只处理未推送的本地提交，已推送内容须用户显式要求才纳入", "普通修正优先：能改当前文件并提交解决的，不改写历史；重写仅用于历史本身需要无痕", "确认目标提交未被他人依赖", "工作区与暂存区干净", "版本重判仅限未发布版本", "准备好备份分支或标签", "整理动作自身不留归档与提交痕迹，按用户约定先行确认"],
         "steps": [
@@ -909,7 +942,8 @@
         { "id": "delegation-utterance", "name": "委托语目录", "summary": "面向调度者的页面以「说什么 → 会发生什么」为主键，不以能力清单或命令为主键。" },
         { "id": "subject-chain", "name": "主语单一链", "summary": "流程句的施动者在一段内保持一致，转成裸命令前补齐归属。" },
         { "id": "fallback-layering", "name": "主路径与兜底分层", "summary": "主路径写交给执行者会怎样，人工命令放兜底或一次性接入段并标注。" },
-        { "id": "machine-entry", "name": "机器可读入口", "summary": "执行者直接读取的正文单独成块或单独成篇，给稳定定位，不依赖叙事顺序。" }
+        { "id": "machine-entry", "name": "机器可读入口", "summary": "执行者直接读取的正文单独成块或单独成篇，给稳定定位，不依赖叙事顺序。" },
+        { "id": "ai-first", "name": "让执行者优先", "summary": "面向使用者的页面先说对执行者说什么、它会做什么，命令退居调用与兜底；参考与安装页例外。" }
       ],
       "related": ["practicality-first", "docs-quality", "three-way-consistency"],
       "adoption": {
@@ -973,7 +1007,7 @@
         { "id": "guard", "name": "引用守卫", "summary": "用门禁扫描分发物里的越界路径与不可达引用。" },
         { "id": "production-only", "name": "仅生产依赖", "summary": "验证分发物时只装生产依赖；运行时下限判定统一见「多版本运行时测试」，不在此重复。" }
       ],
-      "related": ["skill-distribution", "single-source", "trigger-routing", "version-matrix-testing"],
+      "related": ["skill-distribution", "single-source", "trigger-routing", "version-matrix-testing", "concept-distribution"],
       "adoption": {
         "prerequisites": ["知道分发物包含哪些文件", "有引用扫描入口"],
         "steps": [
@@ -1005,7 +1039,7 @@
         { "id": "instance-stays", "name": "实例留项", "summary": "命令名、路径与阈值等实例参数留在项目侧，通用层只写角色与判据。" },
         { "id": "inward-restatement", "name": "内部复述收敛", "summary": "对外分发的内容不在本仓重复展开，只留指针、触发面与差异说明；退役前先判分发物本体、等价物与本仓特有项。" }
       ],
-      "related": ["single-source", "skill-distribution", "self-hosting"],
+      "related": ["single-source", "skill-distribution", "self-hosting", "concept-distribution"],
       "adoption": {
         "prerequisites": ["能指出这段经验在其它项目是否成立", "知道现有规则、技能与概念各承载什么"],
         "steps": [
@@ -1018,6 +1052,39 @@
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
       "examples": ["把重复出现的验收纪律抽成通用规则，项目侧只留本仓命令"]
+    },
+    {
+      "id": "concept-distribution",
+      "name": "概念分发",
+      "aliases": ["三层分发", "概念技能工具分层", "分发元概念"],
+      "category": "distribution",
+      "summary": "可迁移的判断、流程与检查分三层分发：概念给判断，技能给流程，工具给检查；每层各自可达、可降级。",
+      "problem": "把做法只写成命令或只写成原则，换项目后要么无法执行，要么无法判断；分发物之间还容易互相悬空。",
+      "value": ["判断、流程与检查各归其位", "分发面与降级路径可检查", "项目只保留实例参数"],
+      "adoptionLevel": "generic",
+      "triggers": ["概念技能工具三层", "把做法分发出去", "分发物分层", "概念和技能有什么区别", "概念技能工具各自负责什么"],
+      "signals": ["概念里写满命令与路径", "技能只有原则没有可执行步骤", "工具没有对应的判断口径", "分发后引用悬空或缺失"],
+      "variants": [
+        { "id": "three-layers", "name": "三层分工", "summary": "概念给判断与边界，技能给可执行流程，工具给可重复检查；不把三者混在一层。" },
+        { "id": "shipped-surface", "name": "分发面", "summary": "逐层列出随包清单与安装落点，只引用安装后仍存在的文件。" },
+        { "id": "reachability", "name": "可达与降级", "summary": "跨层引用必须可达；缺失时给替代读取路径或明确跳过，不静默中断。" },
+        { "id": "instance-boundary", "name": "实例边界", "summary": "通用层写角色、判据与占位符；命令名、路径与阈值留在项目侧。" },
+        { "id": "feedback", "name": "回流沉淀", "summary": "项目里反复出现的做法按判断、流程与检查逐层上移，只上移可迁移部分。" }
+      ],
+      "related": ["distribution-first", "distribution-reachability", "skill-distribution", "trigger-routing", "single-source"],
+      "adoption": {
+        "prerequisites": ["能区分判断、流程与检查三类内容", "知道各层随包与安装落点", "能列出跨层引用"],
+        "steps": [
+          { "title": "拆三层", "detail": "把做法拆成判断（何时用、边界）、流程（步骤、分支）与检查（可重复执行）；同一内容只归一层。" },
+          { "title": "定分发面", "detail": "逐层列出随包与安装落点，确认用户项目能读到；源码仓维护物标注不随包。" },
+          { "title": "补可达", "detail": "跨层或跨单元引用改为安装后路径；缺失时给降级读取或明确跳过。" },
+          { "title": "留实例", "detail": "命令名、路径与阈值留在项目侧，通用层只写角色与判据。" },
+          { "title": "加守卫", "detail": "用门禁检查越界路径、不可达引用与概念本体的实现标记。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["概念只写判断与步骤，命令与检查由技能和工具承载", "项目侧只保留命令名与阈值"]
     },
     {
       "id": "skill-distribution",
@@ -1038,7 +1105,7 @@
         { "id": "host-repo", "name": "宿主仓", "summary": "专设一个仓库只放通用技能与清单，每条记录名称、路径、分类、版本与依赖。" },
         { "id": "version-pin", "name": "版本约定", "summary": "消费方声明可接受的最低版本，升级后按约定重装。" }
       ],
-      "related": ["agent-catalog-adapters", "scope", "distribution-first"],
+      "related": ["agent-catalog-adapters", "scope", "distribution-first", "concept-distribution"],
       "adoption": {
         "prerequisites": ["技能有统一入口文件"],
         "steps": [{ "title": "建账本", "detail": "安装时登记来源、目标目录与产物形态，卸载只清理归属产物。" }],
@@ -1063,7 +1130,7 @@
         { "id": "rule-fallback", "name": "规则兜底", "summary": "规则只在描述触达不到的时点补自检，并给技能兜底索引。" },
         { "id": "missing-skill", "name": "未装降级", "summary": "未装技能时按规则与项目文档执行，不按技能名硬找、不阻塞。" }
       ],
-      "related": ["distribution-first", "skill-distribution", "repo-charter"],
+      "related": ["distribution-first", "skill-distribution", "repo-charter", "concept-distribution"],
       "adoption": {
         "prerequisites": ["技能有可读的 description", "规则层能列出兜底索引"],
         "steps": [

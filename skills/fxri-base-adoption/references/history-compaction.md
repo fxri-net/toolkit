@@ -151,8 +151,9 @@
 
 ## 逐提交完整性校验
 
-- 重写后运行 `toolkit concept run history-compaction check --range <基线>..HEAD`：逐提交解析 JSON / JSONC / TS / JS，输出文件、提交与错误，退出码 1。
-- TS 优先用项目内 `typescript`；缺失时降级为结构平衡检查，并提示补跑 `tsc`。
+- 重写后运行 `toolkit concept run history-compaction check --range <基线>..HEAD`：逐提交解析 JSON / JSONC / TS / JS / Vue / Svelte，输出文件、提交与错误，退出码 1。
+- 输出「已检查 / 已跳过」扩展名摘要：跳过项不会被静默放过，须用项目自己的检查命令补查。
+- 只做语法层检查，不替代类型检查、lint 与测试；TS 优先用项目内 `typescript`，缺失时降级为结构平衡检查，并提示补跑 `tsc`。
 - 纯技能安装未带工具时，手工逐提交检出并跑项目自己的解析 / 类型检查；不得以终态树一致代替逐提交校验。
 
 ## 校验

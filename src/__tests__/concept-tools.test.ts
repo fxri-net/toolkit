@@ -44,6 +44,38 @@ describe("concept run：历史完整性检查", () => {
     expect(result.issues[0]?.path).toBe("a.json")
   })
 
+  it("普通 JSON 失败后按 JSONC 兜底，注释与尾逗号不误报", () => {
+    writeFileSync(join(dir, "config.json"), '{\n  // 注释\n  "a": 1,\n}\n', "utf8")
+    git("add", ".")
+    git("commit", "-m", "jsonc")
+    const result = runConceptTool("history-compaction", "check", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues).toEqual([])
+    // 每个提交按完整树统计，package.json 与 config.json 都计入
+    expect(result.checked[".json"]).toBe(2)
+  })
+
+  it("Vue / Svelte 的 script 块参与语法检查", () => {
+    writeFileSync(join(dir, "Good.vue"), '<template><div /></template>\n<script setup lang="ts">\nconst a = 1\n</script>\n', "utf8")
+    writeFileSync(join(dir, "Bad.svelte"), "<script>const a = (</script>\n", "utf8")
+    git("add", ".")
+    git("commit", "-m", "sfc")
+    const result = runConceptTool("history-compaction", "check", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues.map((issue) => issue.path)).toEqual(["Bad.svelte"])
+    expect(result.checked[".vue"]).toBe(1)
+    expect(result.checked[".svelte"]).toBe(1)
+  })
+
+  it("未覆盖的扩展名计入已跳过并显式列出", () => {
+    writeFileSync(join(dir, "a.py"), "print(1)\n", "utf8")
+    writeFileSync(join(dir, "b.yaml"), "a: 1\n", "utf8")
+    writeFileSync(join(dir, "c.png"), "not-really-png\n", "utf8")
+    git("add", ".")
+    git("commit", "-m", "others")
+    const result = runConceptTool("history-compaction", "check", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues).toEqual([])
+    expect(result.skipped).toEqual({ ".py": 1, ".yaml": 1, ".png": 1 })
+  })
+
   it("未知概念与未知动作报错并提示可用项", () => {
     expect(() => runConceptTool("nope", "check", { cwd: dir })).toThrow("未知概念工具")
     expect(() => runConceptTool("history-compaction", "nope", { cwd: dir })).toThrow("没有动作")

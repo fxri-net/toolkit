@@ -173,6 +173,51 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(details, "概念步骤复述了应归技能的操作细节").not.toContain("隔离未终态组内改动")
   })
 
+  // 历史整理要能被用户自然发现，但只在信号出现时提醒一次；文档与技能同时锁住，避免变回常驻推销
+  it("历史整理有按需入口，提醒限定为信号触发且拒绝后不再提", () => {
+    const readme = readDoc("README.md")
+    expect(readme, "README 缺少历史整理入口").toContain("整理未推送的提交历史")
+    expect(readme, "README 未写明先建备份").toContain("先建备份分支")
+    expect(readme, "README 把历史整理写成收尾必做").toContain("不是每次收尾必做的步骤")
+    const guide = readDoc("docs/guide/tasks.md")
+    for (const phrase of ["同一需求反复来回改", "默认只整理未推送的本地提交", "备份分支", "同一会话最多提醒一次", "拒绝后不再提"]) {
+      expect(guide, `docs/guide/tasks.md 缺少「${phrase}」`).toContain(phrase)
+    }
+    const scenarios = readDoc("docs/scenarios.md")
+    expect(scenarios, "docs/scenarios.md 缺少历史整理入口").toContain("整理未推送的提交历史")
+    expect(scenarios, "docs/scenarios.md 把历史整理写成收尾必做").toContain("不是每次收尾必做的步骤")
+    const skill = readDoc("skills/fxri-plan-task/SKILL.md")
+    for (const phrase of ["历史整理不是收尾默认步骤", "同一计划散成多条提交", "只处理未推送", "用户拒绝后本会话不再提"]) {
+      expect(skill, `fxri-plan-task 缺少「${phrase}」`).toContain(phrase)
+    }
+  })
+
+  // 用户文档的主路径是让 AI 做，命令只在 AI 调用或手工兜底时出现；写作规范与代表页同时锁住
+  it("用户文档先给对 AI 的指令，命令退居调用与兜底", () => {
+    const skill = readDoc("skills/fxri-writing-docs/SKILL.md")
+    expect(skill, "写作规范缺少让 AI 做优先").toContain("让 AI 做优先")
+    expect(skill, "写作规范未写例外面").toContain("CLI 参考页与安装步骤例外")
+    expect(readDoc("README.md"), "README 缺少对 AI 说话的入口").toContain("对 AI 说")
+    expect(readDoc("docs/scenarios.md"), "场景页未先给对 AI 的指令").toContain("对 AI 说「升级到当前版本」")
+    expect(readDoc("docs/guide/tasks.md"), "任务指南未区分 AI 主路径与手工兜底").toContain("日常由 AI 完成验收、归档与提交")
+  })
+
+  // 概念分发本身是一层元概念；R12 / R16 / R17 的概念层补充要有落点，不能只停在文档
+  it("分发元概念与历史校验、让执行者优先的变体可解析", () => {
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; related: string[]; variants: Array<{ id: string }> }>
+    }
+    const ids = new Set(catalog.concepts.map((item) => item.id))
+    expect(ids.has("concept-distribution"), "缺少概念分发元概念").toBe(true)
+    expect(ids.has("history-integrity-check"), "缺少历史校验透明概念").toBe(true)
+    const meta = catalog.concepts.find((item) => item.id === "concept-distribution")
+    for (const id of ["distribution-first", "distribution-reachability", "skill-distribution", "trigger-routing"]) {
+      expect(meta?.related, `概念分发未关联 ${id}`).toContain(id)
+    }
+    const addressee = catalog.concepts.find((item) => item.id === "addressee-first")
+    expect(addressee?.variants.some((item) => item.id === "ai-first"), "按读者写缺少让执行者优先变体").toBe(true)
+  })
+
   // 版本回落漏掉主题 / 契约 / 快照任一类都会让未发布状态失真；交错重叠组不先拆分必然隔离失败
   it("版本重判覆盖全部未发布产物且交错重叠先拆分", () => {
     const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")

@@ -25,6 +25,9 @@ export interface ConceptToolResult {
   range: string
   commits: number
   files: number
+  // 按扩展名统计的已检查 / 已跳过文件数：跳过项必须显式列出，不能静默放过
+  checked: Record<string, number>
+  skipped: Record<string, number>
   issues: ConceptToolIssue[]
 }
 
@@ -148,22 +151,60 @@ function balanceProblem(text: string): string {
   return ""
 }
 
-// 单文件检查：JSON / JSONC / TS / JS；缓存按 blob 去重
+// 检查面：这些扩展名会做语法层解析，其余扩展名计入「已跳过」
+const CHECKED_EXTS = new Set([".json", ".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".vue", ".svelte"])
+
+// 用 Node 语法检查一段代码：脚本块按 ESM 处理，普通 .js 保持原扩展名语义
+function checkNodeSyntax(code: string, ext: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "fxri-concept-check-"))
+  const file = join(dir, `check${ext}`)
+  try {
+    writeFileSync(file, code, "utf8")
+    execFileSync(process.execPath, ["--check", file], { stdio: "pipe" })
+    return ""
+  } catch (error) {
+    const stderr = String((error as { stderr?: Buffer }).stderr ?? "")
+    return stderr.split("\n").find((line) => line.trim())?.trim() ?? "JS 语法检查失败"
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// 从 Vue / Svelte 单文件组件中提取 script 块；未闭合的 script 单独报错
+function scriptBlocks(text: string): { code: string; lang: string }[] | string {
+  const blocks: { code: string; lang: string }[] = []
+  const pattern = /<script\b([^>]*)>([\s\S]*?)(<\/script>|$)/gi
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(text))) {
+    if (!match[3]) return "script 块未闭合"
+    const lang = /lang\s*=\s*["']([^"']+)["']/i.exec(match[1] ?? "")?.[1]?.toLowerCase() ?? "js"
+    blocks.push({ code: match[2] ?? "", lang })
+  }
+  return blocks
+}
+
+// 单文件检查：JSON / JSONC / TS / JS / Vue / Svelte；缓存按 blob + 扩展名去重
 function checkFile(cwd: string, path: string, text: string, ts: TsModule | null): string {
   const ext = extname(path).toLowerCase()
-  if (ext === ".json" && !/tsconfig[^/]*\.json$/i.test(path)) {
-    try { JSON.parse(text) } catch (error) { return (error as Error).message }
-    return ""
-  }
   if (ext === ".json") {
-    if (ts) {
-      const parsed = ts.parseConfigFileTextToJson(path, text)
-      return parsed.error ? ts.flattenDiagnosticMessageText(parsed.error.messageText, " ") : ""
+    // 全部 .json 先严格解析，失败再按 JSONC 兜底；tsconfig 等带注释配置同样适用
+    try {
+      JSON.parse(text)
+      return ""
+    } catch (strictError) {
+      if (ts && /tsconfig[^/]*\.json$/i.test(path)) {
+        const parsed = ts.parseConfigFileTextToJson(path, text)
+        return parsed.error ? ts.flattenDiagnosticMessageText(parsed.error.messageText, " ") : ""
+      }
+      try {
+        parseJsonc(text)
+        return ""
+      } catch {
+        return (strictError as Error).message
+      }
     }
-    try { parseJsonc(text) } catch (error) { return (error as Error).message }
-    return ""
   }
-  if (ext === ".ts" || ext === ".tsx") {
+  if (ext === ".ts" || ext === ".tsx" || ext === ".mts" || ext === ".cts") {
     if (ts) {
       const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ext === ".tsx" ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
       return source.parseDiagnostics.length
@@ -172,47 +213,75 @@ function checkFile(cwd: string, path: string, text: string, ts: TsModule | null)
     }
     return balanceProblem(text)
   }
-  if (ext === ".js" || ext === ".mjs" || ext === ".cjs") {
-    const dir = mkdtempSync(join(tmpdir(), "fxri-concept-check-"))
-    const file = join(dir, `check${ext}`)
-    try {
-      writeFileSync(file, text, "utf8")
-      execFileSync(process.execPath, ["--check", file], { stdio: "pipe" })
-      return ""
-    } catch (error) {
-      const stderr = String((error as { stderr?: Buffer }).stderr ?? "")
-      return stderr.split("\n").find((line) => line.trim())?.trim() ?? "JS 语法检查失败"
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
+  if (ext === ".js" || ext === ".mjs" || ext === ".cjs") return checkNodeSyntax(text, ext)
+  if (ext === ".vue" || ext === ".svelte") {
+    const blocks = scriptBlocks(text)
+    if (typeof blocks === "string") return blocks
+    for (const block of blocks) {
+      if (block.lang === "ts" || block.lang === "tsx") {
+        if (ts) {
+          const source = ts.createSourceFile(path, block.code, ts.ScriptTarget.Latest, true, block.lang === "tsx" ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+          if (source.parseDiagnostics.length) {
+            return `TS 语法错误：${ts.flattenDiagnosticMessageText(source.parseDiagnostics[0]!.messageText, " ")}`
+          }
+        } else {
+          const problem = balanceProblem(block.code)
+          if (problem) return problem
+        }
+        continue
+      }
+      if (block.lang === "js" || block.lang === "javascript") {
+        const problem = checkNodeSyntax(block.code, ".mjs")
+        if (problem) return problem
+        continue
+      }
+      return `不支持的 script lang：${block.lang}（请用项目自己的 lint / 类型检查）`
     }
+    return ""
   }
   return ""
 }
 
-// 历史完整性检查：逐提交解析全部源码 / 配置文件
+// 按扩展名累加计数：无扩展名统一记为「(无扩展名)」
+function countByExt(counts: Record<string, number>, path: string): void {
+  const ext = extname(path).toLowerCase() || "(无扩展名)"
+  counts[ext] = (counts[ext] ?? 0) + 1
+}
+
+// 历史完整性检查：逐提交解析全部源码 / 配置文件，并显式统计已跳过项
 function runHistoryCheck(options: ConceptToolOptions): ConceptToolResult {
   const cwd = options.cwd ?? process.cwd()
   const ts = loadTypeScript(cwd)
   const { range, commits } = resolveRange(cwd, options.range)
   const cache = new Map<string, string>()
   const issues: ConceptToolIssue[] = []
+  const checked: Record<string, number> = {}
+  const skipped: Record<string, number> = {}
   let files = 0
   for (const commit of commits) {
     const entries = git(cwd, "ls-tree", "-r", "-z", commit).split("\0").filter(Boolean)
     for (const entry of entries) {
       const [meta = "", path = ""] = entry.split("\t")
       const blob = meta.split(/\s+/)[2]
-      if (!blob || !/\.(json|tsx?|(m|c)?js)$/i.test(path)) continue
+      if (!blob) continue
       files += 1
-      let message = cache.get(blob)
+      const ext = extname(path).toLowerCase()
+      if (!CHECKED_EXTS.has(ext)) {
+        countByExt(skipped, path)
+        continue
+      }
+      countByExt(checked, path)
+      // 同一内容在不同扩展名下检查方式不同，缓存键带上扩展名
+      const key = `${blob}:${ext}`
+      let message = cache.get(key)
       if (message === undefined) {
         message = checkFile(cwd, path, git(cwd, "cat-file", "-p", blob), ts)
-        cache.set(blob, message)
+        cache.set(key, message)
       }
       if (message) issues.push({ commit: commit.slice(0, 8), path, message })
     }
   }
-  return { id: "history-compaction", action: "check", readOnly: true, range, commits: commits.length, files, issues }
+  return { id: "history-compaction", action: "check", readOnly: true, range, commits: commits.length, files, checked, skipped, issues }
 }
 
 export const CONCEPT_TOOLS: Record<string, ConceptTool> = {
@@ -220,7 +289,7 @@ export const CONCEPT_TOOLS: Record<string, ConceptTool> = {
     description: "提交历史整理：检查每个提交的文件是否仍可解析",
     actions: {
       check: {
-        description: "逐提交解析 JSON/JSONC/TS/JS，发现中间提交的结构破坏",
+        description: "逐提交解析 JSON/JSONC/TS/JS/Vue/Svelte 语法，并列出已跳过的扩展名",
         readOnly: true,
         run: runHistoryCheck,
       },

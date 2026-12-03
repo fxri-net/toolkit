@@ -299,6 +299,14 @@ function printConcept(concept: Concept, reference: ConceptReferenceEntry | null)
   if (reference.checks.length > 0) console.log(line.hint(`    检查：${reference.checks.join("、")}`))
 }
 
+// 按扩展名计数摘要：数量降序、同数按扩展名排序，保证输出稳定
+function formatFileCounts(counts: Record<string, number>): string {
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([ext, count]) => `${ext} ${count}`)
+    .join("、")
+}
+
 export function registerConceptCommands(program: Command): void {
   const conceptCmd = program.command("concept").description("概念目录：查看可引入的工程概念与采纳步骤（默认列出）")
 
@@ -428,6 +436,9 @@ export function registerConceptCommands(program: Command): void {
           return
         }
         console.log(`概念工具 ${id} / ${action}；范围 ${result.range}；提交 ${result.commits}；文件 ${result.files}`)
+        console.log(`已检查：${formatFileCounts(result.checked) || "无"}`)
+        if (Object.keys(result.skipped).length > 0) console.log(`已跳过：${formatFileCounts(result.skipped)}`)
+        console.log(line.hint("只做语法层检查，不替代类型检查、lint 与测试；跳过项请用项目自己的检查命令"))
         for (const issue of result.issues) console.error(`✖ ${issue.commit} ${issue.path}：${issue.message}`)
         if (result.issues.length > 0) {
           console.error(`发现 ${result.issues.length} 处问题`)
