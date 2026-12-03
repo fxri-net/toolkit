@@ -265,7 +265,7 @@ describe("技能作者侧核对清单项门禁", () => {
       expect(name.length, `${skill.name} 的 name 超过 64 字符`).toBeLessThanOrEqual(64)
       const description = frontmatterField(frontmatter, "description")
       expect(description.length, `${skill.name} 的 description 为空`).toBeGreaterThan(0)
-      expect(description.length, `${skill.name} 的 description 超过 1024 字符`).toBeLessThanOrEqual(1024)
+      expect(description.length, `${skill.name} 的 description 超过 400 字符`).toBeLessThanOrEqual(400)
     }
   })
 

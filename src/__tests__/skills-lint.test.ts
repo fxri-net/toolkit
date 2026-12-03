@@ -14,6 +14,7 @@ interface SkillOptions {
   author?: string | null
   source?: string | null
   nameInFrontmatter?: string
+  description?: string
   // 命名族元数据：null 表示不写该行
   type?: string | null
   scope?: string | null
@@ -38,7 +39,7 @@ function writeSkill(root: string, name: string, options: SkillOptions = {}): str
   mkdirSync(join(dir, "references"), { recursive: true })
   const version = options.version ?? "1.0.0"
   const bodyVersion = options.bodyVersion === null ? null : (options.bodyVersion ?? version)
-  const lines = ["---", `name: ${options.nameInFrontmatter ?? name}`, "description: 测试技能"]
+  const lines = ["---", `name: ${options.nameInFrontmatter ?? name}`, `description: ${options.description ?? "测试技能：域定义；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。"}`]
   if (options.license !== null) lines.push(`license: ${options.license ?? "MIT"}`)
   lines.push("metadata:", `  version: "${version}"`)
   if (options.tier !== null) lines.push(`  tier: ${options.tier ?? "core"}`)
@@ -99,6 +100,15 @@ describe("结构与字段", () => {
     expect(report.issues).toEqual([])
     expect(report.summary).toMatchObject({ skills: 1, errors: 0, warnings: 0, base: null, baseSkipped: null })
     expect(report.files).toHaveLength(1)
+  })
+
+  it("description 超长或缺唯一排除段按错误处理", () => {
+    const long = makeRoot()
+    writeSkill(long, "fxri-alpha", { description: `${"域".repeat(401)}唯一不覆盖：无。` })
+    expect(codes(lintSkills({ dirs: [long] }))).toContain("description-length")
+    const missing = makeRoot()
+    writeSkill(missing, "fxri-beta", { description: "测试技能：没有排除段" })
+    expect(codes(lintSkills({ dirs: [missing] }))).toContain("description-exclusion")
   })
 
   it("版本两处不一致与正文缺声明按错误处理", () => {
@@ -315,7 +325,7 @@ describe("版本递增（--base）", () => {
   it("内容变更未递增时报错，递增后通过", () => {
     const skills = makeRepo()
     const entry = join(skills, "fxri-alpha", "SKILL.md")
-    const original = `---\nname: fxri-alpha\ndescription: 测试技能\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [建档, 归档]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n\n- 新增内容\n`
+    const original = `---\nname: fxri-alpha\ndescription: 测试技能：域定义；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [建档, 归档]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n\n- 新增内容\n`
     writeFileSync(entry, original, "utf8")
     expect(codes(lintSkills({ dirs: [skills], base: "HEAD" }))).toContain("version-not-bumped")
     writeFileSync(entry, original.replaceAll('"1.0.0"', '"1.0.1"').replace("本技能版本 1.0.0", "本技能版本 1.0.1"), "utf8")
@@ -325,7 +335,7 @@ describe("版本递增（--base）", () => {
   it("仅行尾变化不算内容变更", () => {
     const skills = makeRepo()
     const entry = join(skills, "fxri-alpha", "SKILL.md")
-    const lf = `---\nname: fxri-alpha\ndescription: 测试技能\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [建档, 归档]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n`
+    const lf = `---\nname: fxri-alpha\ndescription: 测试技能：域定义；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [建档, 归档]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n`
     writeFileSync(entry, lf.replaceAll("\n", "\r\n"), "utf8")
     expect(codes(lintSkills({ dirs: [skills], base: "HEAD" }))).toEqual([])
   })

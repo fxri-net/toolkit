@@ -580,6 +580,12 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   }
   const name = readSkillFrontmatterValueFromContent(content, "name")
   if (name && name !== target.name) pushIssue(issues, entry, "error", "name-mismatch", `frontmatter name 与目录名不一致：${name} ≠ ${target.name}`)
+  // description：域准入四段式，长度 ≤400 字，必须写唯一排除段
+  const description = readSkillFrontmatterValueFromContent(content, "description")
+  if (description) {
+    if (description.length > 400) pushIssue(issues, entry, "error", "description-length", `description 超过 400 字：${description.length}`)
+    if (!description.includes("唯一不覆盖")) pushIssue(issues, entry, "error", "description-exclusion", "description 缺少「唯一不覆盖」段：按域定义 / 准入 / 退出 / 唯一排除四段式书写")
+  }
   const tier = readSkillFrontmatterValueFromContent(content, "tier")
   if (tier && !TIERS.includes(tier)) pushIssue(issues, entry, "error", "tier-invalid", `metadata.tier 仅支持 ${TIERS.join(" / ")}：${tier}`)
   // 版本：严格三段式 + 正文双写一致

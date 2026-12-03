@@ -101,6 +101,9 @@ function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string)
     const content = readFileSync(file, "utf8")
     const hash = parsePlanHash(content)
     if (!hash) continue
+    // 计划结构只约束执行态：搁置 / 待办任务尚未开工，旧计划缓存不阻断任务区体检
+    const status = (parseFrontmatter(content).status ?? "").trim()
+    if (status !== "进行中" && status !== "阻塞") continue
     const name = basename(file)
     if (latest && latest !== hash) {
       issues.push({

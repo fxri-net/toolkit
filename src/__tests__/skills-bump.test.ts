@@ -21,7 +21,7 @@ function writeSkill(dir: string, name: string, options: SkillFixture = {}): stri
   const body = options.bodyVersion === null ? null : (options.bodyVersion ?? version)
   const skillDir = join(dir, name)
   mkdirSync(skillDir, { recursive: true })
-  const lines = ["---", `name: ${name}`, "description: 测试技能"]
+  const lines = ["---", `name: ${name}`, "description: 测试技能：域定义；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。"]
   if (options.license !== false) lines.push("license: MIT")
   lines.push("metadata:", `  version: "${version}"`, "  tier: core", "  author: fxri", "  source: https://github.com/fxri-net/toolkit", "---", "", `# ${name}`, "")
   if (body !== null) lines.push(`> 本技能版本 ${body}（测试）`, "")

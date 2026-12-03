@@ -4,6 +4,7 @@ import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { latestPlanHash, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
 import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
+import { validateTasks } from "../tasks/validate"
 import { tempDir, writeActiveTask, writeArchiveFile } from "./helpers"
 
 // 项目根 + 任务区 + 计划缓存：门禁的三个前置条件一次备齐
@@ -267,5 +268,19 @@ describe("计划门禁：错误分支与边界", () => {
     const id = `20261202-${"abcdef123456"}`
     const started = assertPlanStart({ cwd: root, tasksDir: outside, planId: id, content: `> 计划：${id}` })
     expect(started.external).toBe(true)
+  })
+
+  it("计划列结构只约束执行态，搁置任务不被旧缓存阻断", () => {
+    const root = tempDir("fxts-tk-plan-status-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const legacy = ["| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |", "| --- | --- | --- | --- | --- | --- |", "| 1 | R1 | 搁置任务 | 原句 | 已授权 | 搁置 |"].join("\n")
+    const hash = planHash(legacy)
+    writePlanTemp(root, hash, legacy)
+    const id = planIdFor(root, hash)
+    writeActiveTask(tasksDir, "20261203-测试-搁置.md", { status: "搁置", title: "搁置任务", body: `> 计划：${id}` })
+    expect(validateTasks(tasksDir, root).issues.filter((issue) => issue.check === "plan-schema")).toHaveLength(0)
+    writeActiveTask(tasksDir, "20261203-测试-进行.md", { status: "进行中", title: "进行任务", body: `> 计划：${id}` })
+    expect(validateTasks(tasksDir, root).issues.filter((issue) => issue.check === "plan-schema").length).toBeGreaterThan(0)
   })
 })
