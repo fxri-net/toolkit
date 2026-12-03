@@ -14,6 +14,21 @@ export function touchesBuild(name) {
   return /^tsconfig[^/]*\.json$/.test(name)
 }
 
+/**
+ * 判断改动面是否触及给定前缀 / 文件：--full 时忽略改动面，一律视为触及；
+ * diffPaths 为 null 表示取不到改动面，同样保守视为触及。
+ * @param {boolean} full 是否 --full 口径
+ * @param {string[]|null} diffPaths 改动面
+ * @param {string[]} prefixes 前缀清单
+ * @param {string[]} files 精确文件清单
+ * @return {boolean} true 表示需要执行对应步骤
+ */
+export function touchesSurface(full, diffPaths, prefixes, files = []) {
+  if (full) return true
+  if (diffPaths === null) return true
+  return diffPaths.some((path) => files.includes(path) || prefixes.some((prefix) => path.startsWith(prefix)))
+}
+
 // 环境抖动特征：Windows 文件占用、杀软扫描与并行负载造成的瞬时失败，重试一次通常即过。
 // 只匹配明确的系统级错误；断言失败、类型错误与普通退出码不在其列，避免把真实缺陷当抖动放过
 const TRANSIENT_PATTERNS = [

@@ -101,9 +101,11 @@ export function readPendingReports(cwd: string): PendingReportRecord[] {
   return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.task.localeCompare(b.task))
 }
 
-// 提交前的机械门禁：存在待回显时阻断，避免连续提交把上一条简报压掉
-export function assertNoPendingReports(cwd: string): void {
-  const items = readPendingReports(cwd)
+// 提交前的机械门禁：存在待回显时阻断，避免连续提交把上一条简报压掉。
+// 显式 --dir 指向独立任务目录时按该目录判定，仓库根的报告不阻断其它项目 / 测试沙箱。
+export function assertNoPendingReports(cwd: string, dir?: string): void {
+  const scope = typeof dir === "string" && dir.trim() ? resolve(cwd, dir) : cwd
+  const items = readPendingReports(scope)
   if (items.length === 0) return
   const tasks = items.map((item) => item.task).join("、")
   throw new Error(`存在待回显的进度汇报：${tasks}；先运行 toolkit task report 取出并贴回正文，再运行 toolkit task report --ack 后继续`)

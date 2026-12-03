@@ -1,6 +1,6 @@
 // 构建触发面：测试文件不触发构建，源码、构建配置与 tsconfig 仍触发
 import { describe, expect, it } from "vitest"
-import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "../../scripts/verify-logic.mjs"
+import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
 
 describe("verify 构建触发面", () => {
   it("测试文件不触发构建", () => {
@@ -28,6 +28,20 @@ describe("verify 构建触发面", () => {
     for (const name of ["docs/cli.md", "skills/README.md", "README.md", ".tasks/active/x.md", "scripts/verify.mjs"]) {
       expect(touchesBuild(name), name).toBe(false)
     }
+  })
+})
+
+describe("verify 改动面判定", () => {
+  it("--full 时忽略改动面，工作区干净也视为触及", () => {
+    expect(touchesSurface(true, [], ["src/"])).toBe(true)
+    expect(touchesSurface(true, null, ["docs/"], ["README.md"])).toBe(true)
+  })
+
+  it("普通口径按改动面判断，取不到改动面时保守触及", () => {
+    expect(touchesSurface(false, ["src/a.ts"], ["src/"])).toBe(true)
+    expect(touchesSurface(false, ["docs/a.md"], ["src/"])).toBe(false)
+    expect(touchesSurface(false, ["README.md"], ["docs/"], ["README.md"])).toBe(true)
+    expect(touchesSurface(false, null, ["src/"])).toBe(true)
   })
 })
 

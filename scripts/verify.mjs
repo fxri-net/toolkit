@@ -4,7 +4,7 @@ import { createRequire } from "node:module"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
-import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "./verify-logic.mjs"
+import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
 // 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与四处 CI（GitHub check / windows / macos、GitLab test）共用同一份清单。
@@ -220,10 +220,9 @@ function currentDiffPaths() {
 }
 const diffPaths = currentDiffPaths()
 
-// 改动面是否触及给定前缀 / 文件：diffPaths 未知时保守返回 true
+// 改动面是否触及给定前缀 / 文件：--full 忽略改动面，diffPaths 未知时保守返回 true
 function touched(prefixes, files = []) {
-  if (diffPaths === null) return true
-  return diffPaths.some((path) => files.includes(path) || prefixes.some((prefix) => path.startsWith(prefix)))
+  return touchesSurface(full, diffPaths, prefixes, files)
 }
 
 /**

@@ -372,6 +372,17 @@ describe("文档一致性：进度汇报", () => {
     expect(guide, "任务指南缺少先贴后确认").toContain("只能在贴出之后")
     expect(guide, "任务指南缺少报告后可继续写总结").toContain("报告后可继续写总结")
   })
+
+  // 末任务收尾曾先贴报告再跑全量门禁，通过后又贴一次；顺序与单次输出须写死
+  it("末任务先跑全量门禁再贴报告，同一份报告只贴一次", () => {
+    for (const [file, phrases] of [
+      ["skills/fxri-plan-task/references/report.md", ["先跑门禁", "只贴一次", "不重贴旧报告"]],
+      ["docs/guide/tasks.md", ["先跑门禁", "只贴一次"]],
+      ["docs/cli/task.md", ["先跑全量门禁", "只贴一次"]],
+    ] as const) {
+      for (const phrase of phrases) expect(readDoc(file), `${file} 缺少「${phrase}」`).toContain(phrase)
+    }
+  })
 })
 
 // 版本登记：规则 / 主题 / 契约版本必须在源码与文档中一致，未登记即视为未纳入监管

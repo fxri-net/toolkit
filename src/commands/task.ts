@@ -688,6 +688,7 @@ export function registerTasksCommands(program: Command): void {
   tasksCmd.hook("preSubcommand", (thisCommand, actionCommand) => {
     const name = actionCommand.name()
     const options = (actionCommand.opts?.() ?? {}) as { show?: boolean; fix?: boolean }
+    const dir = (thisCommand.opts?.() ?? {}) as { dir?: string }
     // 只读的 archive check 放行；归档写入仍阻断
     const chain = (thisCommand.args ?? []) as string[]
     const allowArchiveCheck = name === "archive" && chain[1] === "check"
@@ -698,7 +699,8 @@ export function registerTasksCommands(program: Command): void {
         (name === "normalize" && Boolean(options.fix)))
     if (!blocked) return
     try {
-      assertNoPendingReports(process.cwd())
+      // 待回显按命令实际任务目录判定：独立 --dir 不受仓库根的报告影响
+      assertNoPendingReports(process.cwd(), dir.dir)
     } catch (error) {
       console.error(`⚠️ ${(error as Error).message}`)
       process.exit(1)

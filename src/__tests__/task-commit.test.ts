@@ -117,6 +117,22 @@ describe("任务级提交隔离", () => {
     expect(() => assertNoPendingReports(dir)).not.toThrow()
   })
 
+  it("显式独立任务目录不受仓库根待回显阻断", () => {
+    const { dir } = makeRepo()
+    const reportDir = join(dir, ".toolkit", "cache", "report")
+    mkdirSync(reportDir, { recursive: true })
+    writeFileSync(
+      join(reportDir, "20261201-abcdef123456.json"),
+      JSON.stringify({ schemaVersion: "1.0", task: "仓库根任务", commit: "abcdef12", reportText: ["进度：1/1"] }),
+      "utf8",
+    )
+    // 独立任务目录在仓库外：与测试沙箱、跨项目任务库的真实形态一致
+    const independent = tempDir("fxts-tk-independent-")
+    expect(() => assertNoPendingReports(dir)).toThrow("待回显")
+    expect(() => assertNoPendingReports(dir, independent)).not.toThrow()
+    rmSync(independent, { recursive: true, force: true })
+  })
+
   it("待回显文件损坏时报错并给恢复路径", () => {
     const { dir } = makeRepo()
     const reportDir = join(dir, ".toolkit", "cache", "report")
