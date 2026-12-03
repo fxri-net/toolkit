@@ -1011,7 +1011,7 @@ export function registerTasksCommands(program: Command): void {
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))
           console.log(line.hint("下一步：补齐背景 / 实施方案 / 影响范围 / 验证方式，再运行 toolkit task check"))
-          console.log(line.hint("计划表已在上一步生成；确认回复正文已贴表一次，不要重复。"))
+          console.log(line.hint("计划表已在上一步生成；确认回复正文已贴表一次，不要重复；贴后不得再调工具，已授权时先执行、展示放本轮末尾。"))
         }
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
@@ -1047,7 +1047,7 @@ export function registerTasksCommands(program: Command): void {
           console.log(table)
           console.log(`\n计划表哈希：${normalizePlanHash(options.show)}`)
           console.log(`计划表标识：${planIdFor(cwd, options.show)}`)
-          console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次。"))
+          console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次；贴后不得再调工具，已授权时先执行、展示放本轮末尾。"))
           return
         }
         const rows = parsePlanRows(options.row ?? [])
@@ -1072,7 +1072,7 @@ export function registerTasksCommands(program: Command): void {
         console.log(table)
         console.log(`\n计划表哈希：${hash}`)
         console.log(`计划表标识：${planIdFor(cwd, hash)}`)
-        console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次。"))
+        console.log(line.hint("提醒：计划表已生成；agent 场景用 --format json 并把 data.table 贴回回复正文一次；贴后不得再调工具，已授权时先执行、展示放本轮末尾。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1155,7 +1155,7 @@ export function registerTasksCommands(program: Command): void {
         })
         if (options.dryRun) console.log(line.hint(`[预演] 将更新：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))
         else console.log(line.ok(`已更新任务：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))
-        if (!options.dryRun && options.status === "进行中") console.log(line.hint("开工提醒：确认计划表已在回复正文展示一次；不要重复贴表。"))
+        if (!options.dryRun && options.status === "进行中") console.log(line.hint("开工提醒：确认计划表已在回复正文展示一次；不要重复贴表；展示不是新闸门，已授权请在同一流程转进行中，不得停在展示。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1

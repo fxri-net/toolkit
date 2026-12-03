@@ -456,7 +456,8 @@ if (diffBase) {
 // 额度 1250 → 1280（实测 1276）；再涨须说明理由，不随文案润色例行抬高
 // 2026-12-01：新增「任何真实改动先出方案并同步建档 / 归档」默认纪律（细节在 fxri-plan-task），
 // 规则快照必须保留该判定，额度 1280 → 1460（实测 1426）
-const RULE_BUDGETS = { "workflow.md": 1460, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 230, "commit.md": 1040 }
+// 2026-12-03：output 新增「可见输出收尾」（输出后不得再调工具、展示不阻断已授权执行），额度 230 → 260（实测 247）
+const RULE_BUDGETS = { "workflow.md": 1460, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 260, "commit.md": 1040 }
 for (const [file, budget] of Object.entries(RULE_BUDGETS)) {
   const rel = `templates/rules/${file}`
   // 假现场 / 裁剪仓库可能没有规则模块：缺失即跳过，不把 ENOENT 当违规抛出

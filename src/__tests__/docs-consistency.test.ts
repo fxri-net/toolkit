@@ -385,6 +385,37 @@ describe("文档一致性：进度汇报", () => {
   })
 })
 
+// 可见输出之后不得再调工具：规则层、计划表与报告参考、概念目录须同时锁住，避免只改一处
+describe("文档一致性：可见输出收尾", () => {
+  it("规则层写明可见输出收尾且展示不阻断已授权执行", () => {
+    const rule = readDoc("templates/rules/output.md")
+    expect(rule, "output 规则缺少可见输出收尾").toContain("可见输出收尾")
+    expect(rule, "output 规则缺少展示不阻断已授权执行").toContain("展示不阻断已授权执行")
+  })
+
+  it("计划表与闸门参考写明展示不是新闸门、不因展示结束本轮", () => {
+    const table = readDoc("skills/fxri-plan-task/references/plan-table.md")
+    expect(table, "plan-table 未写展示计划表不是新闸门").toContain("展示计划表不是新闸门")
+    expect(table, "plan-table 未写不得因展示结束本轮").toContain("不得因展示结束本轮")
+    expect(readDoc("skills/fxri-plan-task/references/gate-auth.md"), "gate-auth 未写展示不是新闸门").toContain("展示不是新闸门")
+  })
+
+  it("报告参考写明报告后不得再调工具、展示放本轮末尾", () => {
+    const report = readDoc("skills/fxri-plan-task/references/report.md")
+    expect(report, "report 未写报告后不得再发起工具调用").toContain("不得再发起工具调用")
+    expect(report, "report 未写展示放本轮末尾").toContain("展示放本轮末尾")
+  })
+
+  it("概念目录的进度回显含展示不阻断执行变体", () => {
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; variants: Array<{ id: string; summary: string }> }>
+    }
+    const variant = catalog.concepts.find((item) => item.id === "progress-echo")?.variants.find((item) => item.id === "no-blocking")
+    expect(variant, "progress-echo 缺少 no-blocking 变体").toBeDefined()
+    expect(variant?.summary, "no-blocking 未写展示不阻断执行").toContain("先执行、展示放本轮末尾")
+  })
+})
+
 // 版本登记：规则 / 主题 / 契约版本必须在源码与文档中一致，未登记即视为未纳入监管
 describe("文档一致性：版本登记", () => {
   it("规则 / 主题 / 契约版本与文档登记一致且格式合法", () => {

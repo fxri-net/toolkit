@@ -46,7 +46,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 50、命令组 18
+能力简报：规则模块 6、技能 10、概念 53、命令组 18
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -68,7 +68,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs <version>
   fxri-writing-skill <version>
 
-概念（50）：
+概念（53）：
   test-tiers｜测试分层
   single-source｜单一真源
   coverage-tiers｜覆盖率分层
@@ -81,12 +81,14 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   self-hosting｜自举
   three-way-consistency｜多面一致
   release-pipeline｜发版链路
+  tiered-gates｜分层门禁
   derived-sync｜派生内容同步
   authorized-waiver｜授权豁免
   docs-quality｜文档质量门
   admission-first｜先定放行条件
   responsive-docs｜响应式文档站
   quality-gate｜质量门禁
+  self-healing｜自愈闭环
   safe-delete｜安全删除
   path-boundary｜路径边界
   migration-backup｜迁移备份
@@ -105,6 +107,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   plain-terms｜常用词优先
   distribution-reachability｜分发引用可达
   distribution-first｜分发优先
+  concept-evolution｜概念迭代
   concept-distribution｜概念分发
   skill-distribution｜技能分发
   trigger-routing｜能力触发分层
@@ -1058,7 +1061,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-03 10:22
+> 规则更新时间 2026-12-03 13:22
 
 你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
 
@@ -1082,6 +1085,7 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 - 执行类任务开头一句目标与范围，结尾一句结论（给判断，不复述过程）
 - 只读请求只给结论，不套开头结尾
 - 长任务中间只报关键节点，不逐条播报
+- 可见输出收尾：输出后不得再调工具；展示不阻断已授权执行。
 
 ## 工作流
 
@@ -1177,7 +1181,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 --- stdout ---
 规则模块：
     core     2026-12-02 17:31  角色定位与代码规范（recommended / full）
-    output   2026-11-27 04:08  输出要求（recommended / full）
+    output   2026-12-03 13:22  输出要求（recommended / full）
     workflow 2026-12-03 10:22  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
@@ -1270,7 +1274,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "输出要求",
         "summary": "回答风格：直奔主题、不写客套话、代码附中文注释",
         "file": "output.md",
-        "anchor": "2026-11-27 04:08",
+        "anchor": "2026-12-03 13:22",
         "presets": [
           "recommended",
           "full"

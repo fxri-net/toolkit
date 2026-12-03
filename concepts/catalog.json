@@ -64,10 +64,11 @@
       "signals": ["覆盖率数字很高但没有断言行为", "命令注册层被要求写单测"],
       "variants": [
         { "id": "changed-lines", "name": "改动行覆盖", "summary": "只对改动面内的核心源文件要求阈值；本地取未推送批次，CI 取事件 diff。" },
+        { "id": "task-changed-lines", "name": "任务级改动行覆盖", "summary": "任务级检查只对本次任务触达的核心源文件要求改动行覆盖，未触达的文件不改动；全量再按未推送批次统一核算。" },
         { "id": "exempt-layer", "name": "编排层豁免", "summary": "命令注册、输出文案与交互向导等编排代码不参与改动行判定。" },
         { "id": "global-floor", "name": "全局下限", "summary": "流水线保留全局最低线，本地按改动面采集。" }
       ],
-      "related": ["quality-gate", "test-tiers"],
+      "related": ["quality-gate", "test-tiers", "tiered-gates"],
       "adoption": {
         "prerequisites": ["能区分核心域与编排层"],
         "steps": [{ "title": "定义分层", "detail": "列出核心域前缀与豁免层，阈值只在一处维护。" }],
@@ -343,6 +344,41 @@
       "examples": ["发版脚本生成版本块并同步文档站镜像"]
     },
     {
+      "id": "tiered-gates",
+      "name": "分层门禁",
+      "aliases": ["门禁分层", "任务级与全量", "门禁升级回流"],
+      "category": "delivery",
+      "summary": "门禁分任务级与全量两层：任务级每次改动都跑、一次列全；全量只在发布前或有明确缺口时升级，升级须写原因并关联修复任务，不跳静态步骤。",
+      "problem": "把全量门禁当每步必跑，反馈慢、成本高；只跑任务级又容易漏掉跨面问题，缺口无人跟进。",
+      "value": ["常规改动快反馈", "全量升级有据可查", "缺口有归属，不被搁置"],
+      "adoptionLevel": "tooling",
+      "triggers": ["任务级和全量的分工", "全量门禁升级条件", "门禁缺口跟进", "发布前才跑全量"],
+      "signals": ["平时也要跑完整门禁", "全量跑不过就跳过静态步骤", "门禁缺口没有关联修复任务"],
+      "variants": [
+        { "id": "task-first", "name": "任务级先行", "summary": "每次改动跑任务级检查，覆盖本次触达面，一次列全不短路。" },
+        { "id": "full-on-release", "name": "发布前全量", "summary": "全量只在发布等不可逆流程前跑一次，日常循环与推送交给流水线。" },
+        { "id": "reasoned-escalation", "name": "定点升级", "summary": "确有跨面缺口时升级全量，写清原因分类并关联修复任务。" },
+        { "id": "repair-linkage", "name": "缺口关联修复", "summary": "任务级暂缺的检查登记为缺口并关联修复任务，不留悬空。" },
+        { "id": "no-step-skip", "name": "全量不跳步", "summary": "升级到全量后按步骤清单全跑，不因已知通过而跳过静态步骤。" },
+        { "id": "scoped-isolation", "name": "作用域隔离", "summary": "门禁按任务目录隔离，一个任务的缺口与豁免不污染其它任务。" }
+      ],
+      "related": ["quality-gate", "coverage-tiers", "self-healing"],
+      "adoption": {
+        "prerequisites": ["有可复用的任务级与全量两套检查入口", "能记录升级原因与缺口归属"],
+        "steps": [
+          { "title": "拆两层", "detail": "把检查拆成任务级与全量两层：任务级覆盖本次触达面，全量覆盖全部步骤。" },
+          { "title": "任务级一次列全", "detail": "任务级检查互不短路，失败时一次列出全部问题。" },
+          { "title": "全量按需升级", "detail": "全量只在发布前或出现明确跨面缺口时升级，日常循环不跑全量。" },
+          { "title": "升级写原因", "detail": "升级全量时写明原因分类，并把待补检查关联到修复任务。" },
+          { "title": "全量不跳步", "detail": "升级后按步骤清单全跑，不因部分步骤已通过而跳过静态检查。" },
+          { "title": "作用域隔离", "detail": "门禁状态按任务目录隔离，任务之间不共享缺口与豁免。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["日常改动只跑任务级，发布前才升级全量", "任务级暂缺的跨面检查登记为缺口并关联修复任务"]
+    },
+    {
       "id": "derived-sync",
       "name": "派生内容同步",
       "aliases": ["派生点同步", "派生产物", "生成物同步", "改一处同步多处"],
@@ -510,9 +546,9 @@
         { "id": "changed-surface", "name": "改动面裁剪", "summary": "按改动面跳过无关步骤，保留全量入口；本地取未推送批次，CI 取事件 diff。" },
         { "id": "counter-assertions", "name": "计数器断言", "summary": "性能与缓存回归用编译 / 排序计数判定，不用墙钟阈值，避免并行负载误报。" },
         { "id": "typecheck-tests", "name": "测试纳入类型检查", "summary": "类型检查须覆盖测试文件：测试目录常被配置排除，改测试时容易落进盲区。" },
-        { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；全量口径只在发版前跑一次，推送后由 CI 承担；运行时下限用发布制品验证，不用开发工具链判定；用户授权的一次性偏离登记后只提醒，硬门不放行。" }
+        { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；分层执行、全量升级条件与缺口关联见「分层门禁」；运行时下限用发布制品验证，不用开发工具链判定；用户授权的一次性偏离登记后只提醒，硬门不放行。" }
       ],
-      "related": ["coverage-tiers", "docs-quality", "build-trigger"],
+      "related": ["coverage-tiers", "docs-quality", "build-trigger", "tiered-gates"],
       "adoption": {
         "prerequisites": ["确定可重复的验收命令"],
         "steps": [{ "title": "收敛入口", "detail": "把安装、静态检查、测试、构建收敛到一个脚本；CI 只调用该脚本。" }],
@@ -520,6 +556,40 @@
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
       "examples": ["所有检查收敛到一条命令，CI 只调用这一条"]
+    },
+    {
+      "id": "self-healing",
+      "name": "自愈闭环",
+      "aliases": ["问题回流", "修复加约束", "不自动自愈"],
+      "category": "delivery",
+      "summary": "问题暴露后先列修复与约束候选，由用户选择；只实施被选项，修完补检查并回归；禁止自动自愈、禁止自动扩面。",
+      "problem": "门禁或线上暴露问题后直接改动并顺手加约束，修复方向与范围都不由用户决定。",
+      "value": ["修复方向由用户选定", "约束与问题一一对应", "改动范围不失控"],
+      "adoptionLevel": "generic",
+      "triggers": ["暴露问题后的修复方向", "自动修复太激进", "修复时顺手加约束", "问题回流闭环"],
+      "signals": ["问题暴露后直接改代码", "修复时附带没人要的约束", "同类问题反复出现却没有检查"],
+      "variants": [
+        { "id": "candidate-list", "name": "候选清单", "summary": "先列修复方案与约束候选，标出各自范围与代价。" },
+        { "id": "user-select", "name": "用户选择", "summary": "只实施用户选中的候选，未被选中的不顺手做。" },
+        { "id": "fix-then-guard", "name": "修复补检查", "summary": "被选的修复完成后补上对应检查，让同类问题能被门禁发现。" },
+        { "id": "regression", "name": "修复后回归", "summary": "修复与新增检查一起回归，确认问题消失且无新破坏。" },
+        { "id": "no-auto-heal", "name": "禁止自动自愈", "summary": "不因发现缺口就自动修复或自动加约束，须用户确认。" },
+        { "id": "no-auto-expand", "name": "禁止自动扩面", "summary": "修复只处理被选问题，不顺手扩到未要求的范围。" }
+      ],
+      "related": ["quality-gate", "tiered-gates", "plan-first-authorization"],
+      "adoption": {
+        "prerequisites": ["问题可复现或可定位", "能区分修复与约束两类改动"],
+        "steps": [
+          { "title": "列候选", "detail": "问题暴露后先列出修复方案与约束候选，各自写明范围、代价与风险。" },
+          { "title": "等选择", "detail": "交出候选等用户选择，不自行决定修复方向或附加约束。" },
+          { "title": "只做被选", "detail": "只实施被选中的项，未选中的留作后续，不顺手一起改。" },
+          { "title": "修复补检查", "detail": "被选修复完成后补上能发现同类问题的检查，接入门禁。" },
+          { "title": "回归确认", "detail": "修复与新增检查一起回归；问题消失且无新破坏才算闭环。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["门禁暴露缺口后先给修复与约束候选，用户勾选后再改", "用户只选修复时，不自动补加约束"]
     },
     {
       "id": "safe-delete",
@@ -724,7 +794,9 @@
         { "id": "auth-criteria", "name": "授权判据", "summary": "执行指向明确、范围唯一、方案已定稿。" },
         { "id": "micro-op", "name": "微操作", "summary": "单文件、单命令且无派生影响才可对象级执行。" },
         { "id": "scope-reset", "name": "扩面回方案", "summary": "范围扩大时回到方案态重新确认。" },
-        { "id": "object-unique", "name": "对象唯一", "summary": "不可逆动作须指令明确且对象唯一（闸门写明或仓库唯一确定），回显解析结果后执行；对象不唯一另出卡。" }
+        { "id": "object-unique", "name": "对象唯一", "summary": "不可逆动作须指令明确且对象唯一（闸门写明或仓库唯一确定），回显解析结果后执行；对象不唯一另出卡。" },
+        { "id": "gate-not-blocking", "name": "闸门不阻断已授权", "summary": "闸门卡作为未授权时的本轮最后内容；已授权后展示不构成新闸门，执行与转态在同一流程完成，不因展示停在待办。" },
+        { "id": "structured-signal", "name": "结构化授权信号", "summary": "授权只认对当前闸门的结构化肯定答复，用闭集字段或专用开关判定，不按自由文本关键词白名单授予或拒绝。" }
       ],
       "related": ["task-lifecycle", "conventions-carrier", "admission-first"],
       "adoption": {
@@ -777,7 +849,9 @@
         { "id": "position-based", "name": "按位分档", "summary": "单步直接给完成总结，多步中间给一行简报，末步给完成总结。" },
         { "id": "sequential-echo", "name": "逐条回显", "summary": "一次执行对应一次回显，不同单元的汇报不跨条合并。" },
         { "id": "paste-then-ack", "name": "先贴后确认", "summary": "先展示汇报再确认；未确认前阻断写操作，只放行只读查询。" },
-        { "id": "display-boundary", "name": "展示边界", "summary": "汇报用纯文本展示，块末不留空行；汇报后可继续写总结或说明。" }
+        { "id": "display-boundary", "name": "展示边界", "summary": "汇报用纯文本展示，块末不留空行；汇报后可继续写总结或说明，但不得再发起工具调用。" },
+        { "id": "gate-scope", "name": "门禁作用域", "summary": "回显闸门只作用于当前执行单元的后续写操作，不跨单元或跨任务继承；只读查询不受影响。" },
+        { "id": "no-blocking", "name": "展示不阻断执行", "summary": "可见输出之后不得再发起工具调用；未授权时展示后结束本轮等待确认，已授权时先执行、展示放本轮末尾，不再要求二次确认。" }
       ],
       "related": ["task-lifecycle", "admission-first", "output-contract"],
       "adoption": {
@@ -841,7 +915,7 @@
       "variants": [
         { "id": "state-machine", "name": "状态机", "summary": "待办 / 进行中 / 阻塞 / 搁置 / 已完成 / 已放弃。" },
         { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
-        { "id": "plan-table", "name": "计划表", "summary": "每个任务先出计划表到回复正文，单任务也出一行；讨论表不替代，授权后、建档前重出。" },
+        { "id": "plan-table", "name": "计划表", "summary": "每个任务先出计划表到回复正文，单任务也出一行；讨论表不替代，授权后、建档前重出；未授权时贴完结束本轮，已授权时先执行、展示放本轮末尾。" },
         { "id": "completeness-gate", "name": "写实门禁", "summary": "任务记录的背景 / 方案 / 影响 / 验证未写实或仍是占位时，不得转进行中或开工。" },
         { "id": "plan-hash", "name": "计划表与哈希", "summary": "计划表须出现在回复正文；建档与转进行中校验缓存哈希，伪造、过期或与登记不一致即拒绝；恢复执行先重印续租。" },
         { "id": "progress-echo", "name": "进度回显", "summary": "每完成一个单元回显一次并逐条确认，明细见同名概念。" }
@@ -1054,6 +1128,39 @@
       "examples": ["把重复出现的验收纪律抽成通用规则，项目侧只留本仓命令"]
     },
     {
+      "id": "concept-evolution",
+      "name": "概念迭代",
+      "aliases": ["概念目录维护", "概念增删改", "概念审计"],
+      "category": "distribution",
+      "summary": "概念目录按增量审计演进：从上次变更到当前做取舍，守住摘要、变体与步骤上限，并补路由探针与多面同步。",
+      "problem": "概念目录越加越多却无人收敛，重复概念、超长摘要与失效引用逐渐堆积。",
+      "value": ["目录精简、边界清楚", "迭代有固定做法", "新增概念可被路由到"],
+      "adoptionLevel": "generic",
+      "triggers": ["概念目录迭代", "概念太多合并", "概念删除检查", "概念目录整理"],
+      "signals": ["同一判断散在多个概念", "摘要越来越长、变体越加越多", "新增概念后无法被检索到"],
+      "variants": [
+        { "id": "incremental-audit", "name": "增量审计", "summary": "只审上次目录变更到当前之间的新增与改动，不每次全量重排。" },
+        { "id": "add-modify-merge-delete", "name": "四类取舍", "summary": "按新增、修改、合并、删除四类决定每个候选的去留。" },
+        { "id": "size-limits", "name": "条目上限", "summary": "摘要不超上限、变体不超六个、采纳步骤不超八步，超了就拆或删。" },
+        { "id": "routing-probe", "name": "路由探针", "summary": "每个新增或改名的概念补一条探针语料，并确认负例不误命中。" },
+        { "id": "multi-face-sync", "name": "多面同步", "summary": "概念页、参考实现与一致性检查随概念同批更新。" }
+      ],
+      "related": ["concept-distribution", "single-source", "three-way-consistency"],
+      "adoption": {
+        "prerequisites": ["能定位上次概念目录变更的节点", "有可运行的路由与一致性检查"],
+        "steps": [
+          { "title": "定增量", "detail": "以上次目录变更为起点，收集此后的新增候选与改动点。" },
+          { "title": "四类取舍", "detail": "逐条判断新增、修改、合并或删除；重复概念合并，过时概念删除。" },
+          { "title": "守上限", "detail": "摘要、变体与步骤控制在约定上限内，超出优先拆分或收敛。" },
+          { "title": "补探针", "detail": "为新增或改名概念补探针语料，并确认负例不误命中。" },
+          { "title": "多面同步", "detail": "同批更新概念页、参考实现与一致性检查，跑排序检查通过。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["把两个高度重叠的概念合并，旧名留作别名", "新增概念时同时补一条探针与参考实现"]
+    },
+    {
       "id": "concept-distribution",
       "name": "概念分发",
       "aliases": ["三层分发", "概念技能工具分层", "分发元概念"],
@@ -1071,7 +1178,7 @@
         { "id": "instance-boundary", "name": "实例边界", "summary": "通用层写角色、判据与占位符；命令名、路径与阈值留在项目侧。" },
         { "id": "feedback", "name": "回流沉淀", "summary": "项目里反复出现的做法按判断、流程与检查逐层上移，只上移可迁移部分。" }
       ],
-      "related": ["distribution-first", "distribution-reachability", "skill-distribution", "trigger-routing", "single-source"],
+      "related": ["distribution-first", "distribution-reachability", "skill-distribution", "trigger-routing", "single-source", "concept-evolution"],
       "adoption": {
         "prerequisites": ["能区分判断、流程与检查三类内容", "知道各层随包与安装落点", "能列出跨层引用"],
         "steps": [
@@ -1259,11 +1366,11 @@
       "signals": ["只在当前开发版本跑过", "低版本因单测框架或构建工具起不来被误判", "只在源码树验证，未安装生产依赖", "用户报告低版本不可用"],
       "variants": [
         { "id": "packaged-runtime", "name": "发布制品运行时（默认对象）", "summary": "打包一次，在干净目录只装生产依赖，运行打包后的 CLI 与核心路径冒烟；不复用开发树，不使用 devDependencies。" },
-        { "id": "runtime-smoke", "name": "运行时冒烟", "summary": "按命令域与核心流程跑冒烟与契约检查，不依赖单测框架、构建工具等开发依赖。" },
+        { "id": "runtime-smoke", "name": "运行时冒烟", "summary": "按命令域与核心流程跑冒烟与契约检查，不依赖单测框架、构建工具等开发依赖；非 LTS 版本只保证打包 CLI 可运行，不纳入回归基线。" },
         { "id": "floor-and-top", "name": "常驻基线", "summary": "常驻 CI 只保最低运行时版本与最高 LTS；最低版本同样用发布制品验证。" },
         { "id": "boundary-patch", "name": "边界补丁号", "summary": "对下限前后的补丁号逐一实测，确定真实运行时门槛。" },
         { "id": "dev-gate-separate", "name": "开发门禁分离", "summary": "开发门禁只在项目基线版本（如 .node-version）执行；结果与运行时矩阵分开记录，互不替代。" },
-        { "id": "smoke-non-lts", "name": "非 LTS 冒烟", "summary": "非 LTS 版本只保证打包 CLI 可运行，不纳入回归基线。" }
+        { "id": "local-installed", "name": "本地已装版本矩阵", "summary": "用本机已安装的运行时版本组成矩阵，只覆盖引擎声明承诺支持的版本；低于下限的版本不纳入、不下载、不做负向测试。" }
       ],
       "related": ["quality-gate", "test-tiers", "coverage-tiers", "self-hosting", "release-pipeline"],
       "adoption": {

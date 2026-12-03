@@ -8,6 +8,7 @@
     "authorized-waiver": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/__tests__/gate-waivers.test.ts"] },
     "build-trigger": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
     "concept-distribution": { "commands": ["toolkit concept"], "skills": ["fxri-writing-skill", "fxri-writing-docs", "fxri-plan-task"], "templates": ["templates/rules"], "checks": ["src/__tests__/concept.test.ts"] },
+    "concept-evolution": { "commands": ["toolkit concept"], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": [], "checks": ["src/__tests__/concept.test.ts", "scripts/check-order.mjs"] },
     "config-layers": { "commands": ["toolkit config"], "skills": [], "templates": [], "checks": [] },
     "conventions-carrier": { "commands": ["toolkit convention", "toolkit rule"], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
     "coverage-tiers": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-coverage.mjs"] },
@@ -39,12 +40,14 @@
     "responsive-docs": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": ["src/__tests__/docs-theme.test.ts"] },
     "safe-delete": { "commands": ["toolkit trash"], "skills": ["fxri-base-safety"], "templates": [], "checks": [] },
     "scope": { "commands": ["toolkit scope"], "skills": [], "templates": [], "checks": [] },
+    "self-healing": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/gates/registry.ts"] },
     "single-source": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-consistency.mjs"] },
     "skill-distribution": { "commands": ["toolkit skill"], "skills": ["fxri-writing-skill"], "templates": [], "checks": [] },
     "structural-isolation": { "commands": ["toolkit workspace", "toolkit status"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
     "task-lifecycle": { "commands": ["toolkit task"], "skills": ["fxri-plan-task", "fxri-plan-recap"], "templates": [], "checks": [] },
     "test-tiers": { "commands": [], "skills": ["fxri-test-tty"], "templates": [], "checks": [] },
     "three-way-consistency": { "commands": ["toolkit skill lint", "toolkit task check"], "skills": ["fxri-plan-review"], "templates": [], "checks": [] },
+    "tiered-gates": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["scripts/verify.mjs"] },
     "trigger-routing": { "commands": [], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
     "version-matrix-testing": { "commands": [], "skills": ["fxri-base-adoption"], "templates": [], "checks": [".github/workflows/ci.yml"] }
   }

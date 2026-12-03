@@ -69,7 +69,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 ### 计划表（plan）
 
-- 渲染固定列计划表并缓存 24 小时；`--format json` 返回 `data.table` / `hash` / `id`
+- 渲染固定列计划表并缓存 24 小时；`--format json` 返回 `data.table` / `hash` / `id`；贴表不是新闸门，已授权先执行、展示放末尾
 - 建档、恢复与哈希校验的完整口径见 [任务指南](../guide/tasks#计划表与进度汇报)
 
 ### 初始化任务区（init）
@@ -158,9 +158,8 @@ toolkit task report --ack          # 只有一个待回显时清除
 toolkit task report --ack <键>     # 多个待回显时点名清除
 ```
 
-- `task commit` 简报 / 总结写待回显；中间贴第 1 行，末任务贴两行，行间空一行，纯文本不加代码块；每条下一条回复贴出、不合并，再 `--ack`。
-- 末任务先跑全量门禁再贴报告；同一份报告只贴一次。
-- 报告后可继续写总结或说明，紧接下一行，块末不留空行。
+- `task commit` 简报 / 总结写待回显；中间贴第 1 行，末任务贴两行，行间空一行；下一条回复贴出、不合并、结束本轮，`--ack` 下一轮执行。
+- 末任务先跑全量门禁再贴报告；同一份报告只贴一次；块末不留空行，之后不得再调工具。
 - 存在待回显时，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 被阻断；`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。
 - 待回显按任务唯一键存于 `.toolkit/cache/report/`，文件损坏时命令报错并给出文件路径。
 

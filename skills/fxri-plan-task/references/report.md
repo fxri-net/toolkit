@@ -4,7 +4,7 @@
 
 ## 何时输出
 
-`task commit` 成功后由工具生成。Agent 用 `task commit --format json` 取 `data.reportText`，把文本行原样贴回回复正文一次，再运行 `task report --ack`；未确认前，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 会被阻断，只读 `archive check` 放行。不贴 JSON、不重复。人类在终端直接运行则打印同样文本。按任务档「计划位置：第 N 个（共 M 个）」判定：
+`task commit` 成功后由工具生成。Agent 用 `task commit --format json` 取 `data.reportText`，把文本行原样贴回回复正文一次、结束本轮，`task report --ack` 下一轮执行；未确认前，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 会被阻断，只读 `archive check` 放行。不贴 JSON、不重复。人类在终端直接运行则打印同样文本。按任务档「计划位置：第 N 个（共 M 个）」判定：
 
 - 单任务（M=1）：直接出完成总结，不经过简报。
 - 多任务中间任务（N<M）：出一行简报。
@@ -16,7 +16,7 @@
 
 ## 收尾顺序与单次输出
 
-- 末任务若还要跑全量门禁，在 `task commit` 之前跑；通过后再提交生成报告、贴最终两行并 `task report --ack`；门禁失败先修复，不提交、不贴完成总结。
+- 末任务若还要跑全量门禁，在 `task commit` 之前跑；通过后再提交生成报告、贴最终两行、结束本轮，`task report --ack` 下一轮执行；门禁失败先修复，不提交、不贴完成总结。
 - 全量原因须分类：发布前，或任务级缺口并关联修复任务；泛化的「批次收尾」不作全量原因。
 - 同一份 `reportText` 只贴一次；已贴或已 ack 的提交不再重复，门禁通过后不重贴旧报告。
 - 中间任务只贴第 1 行；末任务贴两行，两行之间空一行，报告块末尾不留空行。
@@ -45,13 +45,13 @@
 
 - Agent 用 `--format json`：工具输出是 JSON，不是展示位；把 `data.reportText` 贴回正文一次。
 - 人类默认输出与 `data.reportText` 同源；汇报对象在 `data.report`（`kind: brief | summary`）。
-- **展示无尾随空行**：报告块末尾不留空行；报告后可继续写总结或说明，紧接下一行。报告不必放在回复最后。
+- **展示无尾随空行**：报告块末尾不留空行；报告后可继续写总结或纯文字说明，紧接下一行。报告之后不得再发起工具调用，已授权时先执行、展示放本轮末尾。
 - **优先纯文本**：不要把报告放进代码块、列表符或缩进；中间任务只贴第 1 行，末任务贴两行且两行之间空一行。客户端合并多行时用单个块，但不要尾随空行。
 
 ## 逐条回显与确认
 
 - **逐条回显**：每次 `task commit` 后，紧接着的下一条回复必须贴该条 `data.reportText`；多任务计划中间只贴第 1 行、末任务贴两行总结，单任务计划每次独立贴两行总结。
 - **不得合并**：不同提交的报告不得跨任务累积到最后一起贴；一条提交对应一条回显。
-- **先贴后 ack**：`task report --ack` 只能在报告已贴出之后执行；未贴不得 ack。
+- **先贴后 ack**：`task report --ack` 只能在报告已贴出之后、下一轮执行；贴出即结束本轮，未贴不得 ack。
 - `task commit` 有汇报时写待回显文件（`.toolkit/cache/report/<YYYYMMDD>-<哈希>.json`，与计划表缓存同款键）；只有一个待回显时可省略任务键，多个时必须点名。
 - 未 ack 前阻断写命令与新建计划；`task report` / `task check` / 恢复重印放行。文件损坏时命令报错并给出路径，不静默忽略。
