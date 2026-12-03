@@ -46,6 +46,7 @@
     { "text": "技能在所有项目生效", "expect": "scope" },
     { "text": "换 agent 要重配", "expect": "agent-catalog-adapters" },
     { "text": "多版本测试", "expect": "version-matrix-testing" },
+    { "text": "非 LTS 版本怎么测", "expect": "version-matrix-testing" },
     { "text": "只在 Windows 验证过", "expect": "cross-platform" },
     { "text": "参数不生效也不报错", "expect": "fail-loud" },
     { "text": "没装工具", "expect": "optional-accelerator" },

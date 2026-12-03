@@ -1,10 +1,11 @@
 // 本地多版本矩阵冒烟：对 engines 承诺支持的每个已装 Node 大版本，用打包制品 + 生产依赖跑 CLI 冒烟
-// 只读取本机已安装版本（优先 fnm list，回退 fnm 版本目录），绝不调用安装命令下载 Node；未安装版本只在结果里提示
+// 只读取本机已安装版本（依次尝试 fnm / nvm / volta / asdf，再回退常见安装目录），绝不调用安装命令下载 Node
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { discoverNodeVersions, findNodeBinary, NO_MANAGER_MESSAGE, versionParts } from "./version-discovery.mjs"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const isWindows = process.platform === "win32"
@@ -16,69 +17,6 @@ const MATRIX_MAJORS = [18, 19, 21, 22, 23, 24, 25, 26]
 function fail(label, detail) {
   console.error(`⚠️ ${label}${detail ? `：${detail}` : ""}`)
   process.exit(1)
-}
-
-// 剥掉 fnm 输出里的 ANSI 颜色，避免版本号带控制字符；ESC 用字符码拼接，规避正则控制字符告警
-const ANSI_PATTERN = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")
-
-function stripAnsi(text) {
-  return text.replace(ANSI_PATTERN, "")
-}
-
-// 从文本里收集 vX.Y.Z：fnm list 的星号、default 标记与 system 行自然跳过
-function parseVersions(text) {
-  const versions = new Set()
-  for (const matched of stripAnsi(text).matchAll(/v(\d+)\.(\d+)\.(\d+)/g)) {
-    versions.add(`${matched[1]}.${matched[2]}.${matched[3]}`)
-  }
-  return [...versions]
-}
-
-function versionParts(version) {
-  const [major = 0, minor = 0, patch = 0] = version.split(".").map((part) => Number(part))
-  return { major, minor, patch }
-}
-
-function compareVersions(left, right) {
-  const [a, b] = [versionParts(left), versionParts(right)]
-  return a.major - b.major || a.minor - b.minor || a.patch - b.patch
-}
-
-// fnm 版本根目录候选：环境变量优先，其次 Windows / POSIX 默认位置
-function fnmRoots() {
-  const candidates = [
-    process.env.FNM_DIR,
-    process.env.APPDATA ? join(process.env.APPDATA, "fnm") : "",
-    join(homedir(), ".fnm"),
-    join(homedir(), ".local", "share", "fnm"),
-  ]
-  return [...new Set(candidates.filter(Boolean))].filter((dir) => existsSync(join(dir, "node-versions")))
-}
-
-// 已安装版本：优先 fnm list（含同大版本多个补丁），命令不可用时回退扫描版本目录
-function installedVersions() {
-  const listed = spawnSync("fnm", ["list"], { encoding: "utf8", shell: isWindows })
-  if (!listed.error && listed.status === 0) {
-    const versions = parseVersions(`${listed.stdout ?? ""}\n${listed.stderr ?? ""}`)
-    if (versions.length > 0) return { versions: versions.sort(compareVersions), source: "fnm list" }
-  }
-  const versions = new Set()
-  for (const fnmRoot of fnmRoots()) {
-    for (const entry of readdirSync(join(fnmRoot, "node-versions"))) {
-      if (/^v\d+\.\d+\.\d+$/.test(entry)) versions.add(entry.slice(1))
-    }
-  }
-  return { versions: [...versions].sort(compareVersions), source: fnmRoots().length > 0 ? "fnm 版本目录" : "" }
-}
-
-// 目标版本的可执行文件：只按已装目录定位，不触发 fnm 安装或切换
-function nodeBinary(version) {
-  for (const fnmRoot of fnmRoots()) {
-    const installation = join(fnmRoot, "node-versions", `v${version}`, "installation")
-    const candidate = isWindows ? join(installation, "node.exe") : join(installation, "bin", "node")
-    if (existsSync(candidate)) return candidate
-  }
-  return null
 }
 
 // 运行命令并收集输出：冒烟默认安静，失败时才把首条错误带进结果
@@ -132,14 +70,15 @@ function pack(work) {
 
 // 单版本冒烟：干净临时目录只装生产依赖，用该版本运行打包后的 CLI
 function smoke(version, tarball) {
-  const node = nodeBinary(version)
-  if (!node) return { ok: false, error: `未找到 Node ${version} 可执行文件（检查 fnm 版本目录）` }
+  const node = findNodeBinary(version)
+  if (!node) return { ok: false, error: `未找到 Node ${version} 可执行文件（检查各版本管理器安装目录）` }
   const dir = mkdtempSync(join(tmpdir(), `fxts-matrix-${version}-`))
   try {
     // 每版本独立临时 HOME：不读用户 .toolkitrc.json 与用户级技能缓存，并行运行也不争用同一份缓存
+    // 关闭更新检查：后台 worker 会在 CLI 退出后写缓存，与临时目录清理竞争导致删除失败
     const home = join(dir, "home")
     mkdirSync(home)
-    const env = { ...process.env, HOME: home, USERPROFILE: home }
+    const env = { ...process.env, HOME: home, USERPROFILE: home, FX_TOOLKIT_NO_UPDATE_CHECK: "1" }
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "smoke-matrix", version: "1.0.0" }, null, 2))
     const install = run("npm", ["install", tarball, "--omit=dev", "--no-audit", "--no-fund"], {
       cwd: dir,
@@ -184,10 +123,10 @@ const floor = /(\d+)\.(\d+)/.exec(pkg.engines?.node ?? "")
 // 只测 engines 承诺支持的大版本：下限上调时更低的版本自动退出矩阵
 const matrixMajors = MATRIX_MAJORS.filter((major) => major >= (floor ? Number(floor[1]) : 0))
 
-const { versions, source } = installedVersions()
+const { versions, source } = discoverNodeVersions()
 console.log(`本地多版本矩阵：Node ${matrixMajors.join("、")}（版本来源：${source || "无"}）`)
 if (!source) {
-  console.log("未找到 fnm 命令与版本目录，无可测版本（不下载）")
+  console.log(`${NO_MANAGER_MESSAGE}，无可测版本（不下载）`)
   process.exit(0)
 }
 
