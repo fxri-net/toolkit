@@ -76,3 +76,19 @@
 - skills：需要查阅/遵循技能指引时，直接读仓库内 `skills/` 下的 SKILL.md 与 references（源文件即最新版）；全局安装的 skills 仅在发版后同步，仓库内与全局不一致时以仓库内为准；
 - 开工前运行 `node scripts/check-skill-live.mjs`：校验已安装技能是指向仓库 `skills/` 的链接且版本一致；若 Skill 工具返回的正文版本低于 `node dist/cli.js skill status` 显示的版本，直接 Read 仓库 `skills/<name>/SKILL.md`，以仓库源为准；
 - CLI：执行 `toolkit` 命令时使用 `node dist/cli.js` 直调本仓库产物；修改 `src/` 后先 `pnpm build` 再执行，保证验证的是最新代码。
+
+## 维护者发布前核对
+
+> 本节仅本包维护者发布 `@fxri/toolkit` 时适用；使用技能的项目无需执行。内容不随包分发。
+
+- [ ] name：`fxri-<族>-<主题>`、与目录名一致、≤64 字符，族已在 `skills/namespaces.json` 登记
+- [ ] metadata.type / metadata.scope / metadata.triggers 已声明（type ∈ profile / practice / template；triggers 为非空短触发词，新技能建议 3–6 个）
+- [ ] description：按四段式（域定义 / 准入 / 退出 / 唯一排除），≤400 字，排除项 ≤1，不列正文条款清单
+- [ ] metadata.version：内容变更即递增，且与正文首部版本声明一致
+- [ ] 主干 SKILL.md 控制在篇幅告警线内（默认档见 `node dist/cli.js skill lint --help`），细节下沉 `references/`，可复制资产放 `assets/`
+- [ ] 引用的 references / assets 相对路径有效
+- [ ] 技能用途描述已同步 `docs/guide/skills.md` 技能表与 `skills/README.md`「技能列表」表（含版本标注）
+- [ ] 涉规范载体（convention）的改动：`fxri-plan-recap/SKILL.md` 的 R3 压缩要点已与 `fxri-plan-task/references/conventions-spec.md` 同步
+- [ ] 涉规范载体（convention）的改动：`src/tasks/init.ts` 的 `index.md` / `history.md` 骨架模板与入口壳版本分流、`src/tasks/validate.ts` 的形态告警口径、`src/conventions/` 的形态识别与升级链路、`src/conventions/entry.ts` 的入口壳生成与版本告警已同步
+- [ ] 发布前跑 `node dist/cli.js release audit`，有同对象净变更候选先人工合并；该检查只提示，不挂进 `pnpm verify`
+- [ ] 变更已跑 `pnpm verify` 全绿（单一步骤清单真源，步骤见 `scripts/verify.mjs`）；能力 / 文档 / 技能 / 概念等多面一致已按 `AGENTS.md` 逐面复核

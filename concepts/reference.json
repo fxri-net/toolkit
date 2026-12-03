@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.1",
-  "note": "本仓参考实现：仅在安装 @fxri/toolkit 后可用，不属于概念本体；未登记的 id 表示本仓无可指认实现，不代表概念不存在。",
+  "note": "本仓参考实现：commands / skills / templates 随包可用；checks 指本仓源码，不随包；概念配套工具统一写 toolkit concept run <id> <action>，不属于概念本体。未登记的 id 表示本仓无可指认实现，不代表概念不存在。",
   "references": {
     "addressee-first": { "commands": [], "skills": ["fxri-writing-docs"], "templates": [], "checks": ["src/__tests__/docs-narrative.test.ts"] },
     "admission-first": { "commands": [], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },

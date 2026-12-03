@@ -74,7 +74,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["核心模块改动行覆盖 ≥80%，编排层不参与改动行判定"]
+      "examples": ["核心模块改动行覆盖 ≥80%，编排层不参与改动行判定", "核心域按改动行、编排层由契约测试、交互层由终端测试，豁免层只登记"]
     },
     {
       "id": "build-trigger",
@@ -99,7 +99,7 @@
         "files": []
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["只改测试文件时跳过构建，产物缺失时强制构建"]
+      "examples": ["只改测试文件时跳过构建，产物缺失时强制构建", "源码 / 构建配置 / 依赖触发构建，测试与文档复用产物，仅归档跳过", "构建打包一次，干净目录只装生产依赖，目标 Node 跑 CLI 冒烟"]
     },
     {
       "id": "ordering-by-surface",
@@ -245,7 +245,7 @@
         "files": []
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["配置写入先落临时文件，再改名覆盖"]
+      "examples": ["配置写入先落临时文件，再改名覆盖", "临时文件先写后改名，锁带陈旧判定，文本按读取方定 BOM / 行尾"]
     },
     {
       "id": "self-hosting",
@@ -308,7 +308,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["两处版本声明不一致时检查失败", "文档引用了已删除的入口时测试失败"]
+      "examples": ["两处版本声明不一致时检查失败", "文档引用了已删除的入口时测试失败", "面清单按能力、文档、技能、规则、概念与载体逐项写结论"]
     },
     {
       "id": "release-pipeline",
@@ -370,7 +370,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["改命令清单后，同步升级说明、帮助快照与总览表一次完成"]
+      "examples": ["改命令清单后，同步升级说明、帮助快照与总览表一次完成", "按「源头 → 派生点」映射表一次补齐生成物、清单与索引；生成写、检查只读"]
     },
     {
       "id": "authorized-waiver",
@@ -428,7 +428,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["新增页面未进索引与导航时检查失败"]
+      "examples": ["新增页面未进索引与导航时检查失败", "死链或构建失败按阻断处理，站点导航链接单独校验"]
     },
     {
       "id": "admission-first",
@@ -683,7 +683,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["章程只剩三节，通用纪律一节全是引用", "工具升级后只需重跑一次一致性检查"]
+      "examples": ["章程只剩三节，通用纪律一节全是引用", "工具升级后只需重跑一次一致性检查", "规则模块用组合、校验与同步命令维护，锚点取模块最大值"]
     },
     {
       "id": "minimal-entry",
@@ -1102,7 +1102,7 @@
         "files": []
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["把「30 秒上手」放在能力清单之前，长参数表下沉到参考页"]
+      "examples": ["把「30 秒上手」放在能力清单之前，长参数表下沉到参考页", "可读性检查是可选项，技能给人工口径"]
     },
     {
       "id": "license-attribution",
@@ -1213,7 +1213,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["低版本因开发依赖无法跑单测，但打包 CLI 在全部目标版本通过冒烟", "六个主版本实测后把环境要求从模糊的主版本改为具体补丁号"]
+      "examples": ["低版本因开发依赖无法跑单测，但打包 CLI 在全部目标版本通过冒烟", "六个主版本实测后把环境要求从模糊的主版本改为具体补丁号", "构建打包一次，干净目录只装生产依赖，目标 Node 跑 CLI 冒烟"]
     },
     {
       "id": "cross-platform",
@@ -1240,7 +1240,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["两个平台各有路径与命令单测"]
+      "examples": ["两个平台各有路径与命令单测", "路径 / 大小写 / 换行 / 终端差异只进适配层，两平台各有测试"]
     },
     {
       "id": "fail-loud",
@@ -1346,7 +1346,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": false },
-      "examples": ["机器可读输出固定信封，退出码集中定义"]
+      "examples": ["机器可读输出固定信封，退出码集中定义", "stdout 只放机器可读结果，stderr 放诊断，退出码 0 / 1"]
     },
     {
       "id": "encoding-eol",

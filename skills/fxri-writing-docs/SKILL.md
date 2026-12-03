@@ -3,7 +3,7 @@ name: fxri-writing-docs
 description: 文档写作与文档站规范：只要是写给人看的文档——README、docs/ 下手写页、站点导航与页面——都归这里。只要本次交付落在文档域就默认加载：新建或改写文档页，调整分类、导航、标题、索引或站内链接，写命令示例与代码块，新建或改版文档站；用户没点名文档规范也算。进入后按首屏分诊取用，没有对应条款直接退出，不必读完。唯一不覆盖：配图与品牌视觉资产。
 license: MIT
 metadata:
-  version: "0.3.11"
+  version: "0.3.12"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.3.11（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.3.12（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -106,7 +106,7 @@ metadata:
 
 - `toolkit docs nav check`：顶栏项数与首末项、帮助必备项、分组名长度、404 的 `search: false`、单页体量告警。
 - `toolkit docs titles check`：已声明 `title` 的页面校验 title=H1，目录表链接文案校验等于目标页标题。
-- `toolkit docs check`：构建产物中站点地图与搜索索引排除 404。
+- `toolkit docs check`：构建期死链与产物校验，站点地图与搜索索引排除 404；站点导航链接不在 VitePress 死链范围，由 `docs nav check` 单独校验；死链或构建失败按阻断处理。
 - 代码块内联注释对齐由仓库自检脚本守护；未接入的站点按 `references/code-blocks.md` 人工核对。
 - 工具未安装时跳过并提示，不阻断无关仓库；命令与条款不一致时以条款为准并修命令。
 

@@ -118,3 +118,11 @@ const naked = scanChangesetLines(...)
 - `toolkit convention status` 反向统计：`checkCoverage.covered` / `uncovered` / `unknownIds`，一句话结论追加「其中 N 条无检测入口」；
 - 只作可见度统计，不阻断；语义类规范（文风、用词）允许长期无检测入口；
 - 引用索引中不存在的 ID（拼写错误、条目已退休）以 info 提示，由人工核对。
+
+## 规则模块命令
+
+- `toolkit rule list`：列出模块与预设。
+- `toolkit rule compose`：组合输出，锚点取所含模块的最大值。
+- `toolkit rule check`：校验锚点与复制块。
+- `toolkit rule sync`：把组合结果同步到目标文件。
+- 修改规则模块后先 `compose` 再 `check`，最后 `sync`；未变更模块不刷新锚点。

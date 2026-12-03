@@ -813,4 +813,11 @@ describe("文档一致性：根描述文案单一真源", () => {
     const tagline = /^ {2}tagline: (.*)$/m.exec(readDoc("docs/index.md"))?.[1]
     expect(tagline?.startsWith(sharedPrefix)).toBe(true)
   })
+
+  it("随包文件不引用本仓根 scripts/，参考实现说明区分随包与不随包", () => {
+    for (const file of ["skills/README.md", "skills/fxri-plan-task/references/skill-dirs.generated.md"]) {
+      expect(readDoc(file), `${file} 仍引用根 scripts/`).not.toMatch(/(^|[^a-zA-Z0-9_.-])scripts\//m)
+    }
+    expect(readDoc("concepts/reference.json"), "reference.json note 未说明 checks 不随包").toContain("checks 指本仓源码，不随包")
+  })
 })
