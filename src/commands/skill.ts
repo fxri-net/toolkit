@@ -984,6 +984,7 @@ export function registerSkillsCommands(program: Command): void {
     .option("--source <name|path>", "外部技能来源：已登记来源名、目录或 Git 地址（可重复；默认临时，只写本次）", collectDir, [])
     .addOption(new Option("--from <path|url>", "已弃用：改用 --source").argParser(collectDir).default([]).hideHelp())
     .option("--save [name]", "把外部来源登记为永久来源（可选来源名，缺省按目录 / 清单派生）")
+    .option("--no-source-refresh", "跳过远程来源缓存刷新，只用现有缓存（离线或并行冒烟时避免多进程争用同一缓存）")
     .option("--agent <names>", "只写入指定 agent（逗号分隔，含 canonical；本机未检测到的跳过）")
     .option("--all-agents", "写入全部已检测的 agent")
     .option("--no-save-agents", "目标选择只对本次生效，不写回配置")
@@ -1014,7 +1015,7 @@ export function registerSkillsCommands(program: Command): void {
         "  交互流程：技能 → 目标 → 确认；ESC 逐级返回，Ctrl+C 退出码 130",
       ].join("\n"),
     )
-    .action(async (options: { scope?: string; skills?: string; all?: boolean; optional?: boolean; source: string[]; from: string[]; save?: string | boolean; agent?: string; allAgents?: boolean; saveAgents?: boolean; yes?: boolean; useSaved?: boolean; copy?: boolean; dir: string[]; dryRun?: boolean; check?: boolean; refresh?: boolean; force?: boolean; prune?: boolean; mode?: string; gate?: boolean; embed?: boolean; format?: string }) => {
+    .action(async (options: { scope?: string; skills?: string; all?: boolean; optional?: boolean; source: string[]; from: string[]; save?: string | boolean; sourceRefresh?: boolean; agent?: string; allAgents?: boolean; saveAgents?: boolean; yes?: boolean; useSaved?: boolean; copy?: boolean; dir: string[]; dryRun?: boolean; check?: boolean; refresh?: boolean; force?: boolean; prune?: boolean; mode?: string; gate?: boolean; embed?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
         const rawScope = resolveScopeChoice(options.scope)
@@ -1023,6 +1024,8 @@ export function registerSkillsCommands(program: Command): void {
         if (!faces) return
         const scope = faces.scope
         const dryRun = Boolean(options.dryRun)
+        // --no-source-refresh 由 commander 记为 sourceRefresh=false；缺省保持既有刷新行为
+        const sourceRefresh = options.sourceRefresh !== false
         // --no-skills 用 argv 判定：commander 的 --no- 前缀默认值会与 --skills 的字符串属性冲突
         const noSkills = process.argv.includes("--no-skills")
         // 互斥声明集中一处：命中即「原因 + 未执行安装」，避免各分支手写文案漂移
@@ -1081,7 +1084,7 @@ export function registerSkillsCommands(program: Command): void {
         })
         let items: SkillItem[]
         try {
-          items = collectSkillItems({ externalSources, dryRun })
+          items = collectSkillItems({ externalSources, dryRun, sourceRefresh })
         } catch (e) {
           console.error(`⚠️ 技能来源解析失败：${(e as Error).message}`)
           process.exitCode = 1
@@ -1156,10 +1159,10 @@ export function registerSkillsCommands(program: Command): void {
         if (options.check || refreshReportOnly) {
           if (options.refresh) warnRefreshIgnored(options)
           const plans: SkillsPlanReport[] = []
-          if (runGlobal) plans.push(planSkills({ skills: selection, targets: globalTargets, dirs: options.dir, externalSources, gate: gateOption }))
+          if (runGlobal) plans.push(planSkills({ skills: selection, targets: globalTargets, dirs: options.dir, externalSources, gate: gateOption, sourceRefresh }))
           // 项目面从未启用技能副本（无归属账、无项目层选择集）且未显式点名时，不把核心技能算作缺失
           const skipProjectCheck = runProject && options.skills === undefined && !hasProjectSkillAdoption(resolveProjectTargets().root)
-          if (runProject && !skipProjectCheck) plans.push(planProjectSkills({ cwd: process.cwd(), skills: selection, targetDirs: projectTargets, refreshOnly: Boolean(options.refresh) }))
+          if (runProject && !skipProjectCheck) plans.push(planProjectSkills({ cwd: process.cwd(), skills: selection, targetDirs: projectTargets, refreshOnly: Boolean(options.refresh), sourceRefresh }))
           const pending = plans.reduce((count, plan) => count + plan.pending, 0)
           if (options.format === "json") {
             printJson(jsonEnvelope({ command: "skill install", data: { check: Boolean(options.check), refresh: Boolean(options.refresh), scope: scope.choice, plans, projectSkipped: skipProjectCheck }, exitCode: options.check && pending > 0 ? 1 : 0 }))
@@ -1187,6 +1190,7 @@ export function registerSkillsCommands(program: Command): void {
             mode: selectionResult.mode,
             gate: gateOption,
             refresh: true,
+            sourceRefresh,
           })
           if (options.format === "json") printJson(jsonEnvelope({ command: "skill install", data: { refresh: true, scope: "project", project: refreshed } }))
           else {
@@ -1199,10 +1203,10 @@ export function registerSkillsCommands(program: Command): void {
         // --dry-run：只预览分发计划，不写任何文件
         if (dryRun) {
           const plan = runGlobal
-            ? planSkills({ skills: selection, targets: globalTargets, dirs: options.dir, externalSources, gate: gateOption })
+            ? planSkills({ skills: selection, targets: globalTargets, dirs: options.dir, externalSources, gate: gateOption, sourceRefresh })
             : null
           const preview = runProject
-            ? planProjectSkills({ cwd: process.cwd(), skills: selection, targetDirs: projectTargets })
+            ? planProjectSkills({ cwd: process.cwd(), skills: selection, targetDirs: projectTargets, sourceRefresh })
             : null
           if (options.format === "json") printJson(jsonEnvelope({ command: "skill install", data: { dryRun, scope: scope.choice, plan, project: preview } }))
           else {
@@ -1248,6 +1252,7 @@ export function registerSkillsCommands(program: Command): void {
               saveSelection: selectionResult.saveSelection,
               mode: selectionResult.mode,
               gate: gateOption,
+              sourceRefresh,
             })
           : null
         const global = runGlobal
@@ -1264,6 +1269,7 @@ export function registerSkillsCommands(program: Command): void {
               saveSelection: selectionResult.saveSelection,
               mode: selectionResult.mode,
               gate: gateOption,
+              sourceRefresh,
             })
           : null
         if (selection.length === 0) {
@@ -1275,6 +1281,7 @@ export function registerSkillsCommands(program: Command): void {
             const source = resolveSource(externalSources[0]!.path, {
               name: typeof options.save === "string" ? options.save : undefined,
               temporary: false,
+              refresh: sourceRefresh,
             })
             const config = readSkillsInstallConfig()
             // 远程来源只记地址与 ref，不把本机缓存路径写进配置

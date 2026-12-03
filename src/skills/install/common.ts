@@ -30,6 +30,8 @@ export interface InstallOptions {
   mode?: SkillsMode
   // 内容闸门：true 开启、false 回退全文，亦可传规则对象；省略时读全局配置
   gate?: boolean | GateRules
+  // 显式关闭远程来源刷新（--no-source-refresh）：只用现有缓存，缺省保持既有刷新行为
+  sourceRefresh?: boolean
 }
 
 // 外部来源入参：path 为来源根，name 可与目录派生名不同（--save 名）
@@ -61,14 +63,14 @@ export function filterSkillItems(items: SkillItem[], requested?: string[]): Skil
 
 // 收集本次参与安装的来源：内置源 + 已登记永久来源 + 临时 --from
 // 已登记来源失效时告警跳过（不阻断其他来源）；临时来源显式传入，解析失败直接抛错
-export function collectSources(options: { externalSources?: ExternalSourceOption[]; dryRun?: boolean } = {}): SkillSource[] {
+export function collectSources(options: { externalSources?: ExternalSourceOption[]; dryRun?: boolean; sourceRefresh?: boolean } = {}): SkillSource[] {
   const sources: SkillSource[] = [resolveBuiltinSource()]
   const config = readSkillsInstallConfig()
   for (const [name, entry] of Object.entries(config.sources ?? {})) {
     const location = entry.url ?? entry.root
     if (!location) continue
     try {
-      const source = resolveSource(location, { name, temporary: false })
+      const source = resolveSource(location, { name, temporary: false, refresh: options.sourceRefresh })
       const duplicate = sources.find((item) => item.name === source.name)
       if (duplicate) {
         if (pathKey(duplicate.root) !== pathKey(source.root)) throw new Error(`来源名冲突：${name}（${duplicate.root} / ${source.root}）`)
@@ -80,7 +82,7 @@ export function collectSources(options: { externalSources?: ExternalSourceOption
     }
   }
   for (const ext of options.externalSources ?? []) {
-    const source = resolveSource(ext.path, { name: ext.name, temporary: ext.temporary, dryRun: options.dryRun })
+    const source = resolveSource(ext.path, { name: ext.name, temporary: ext.temporary, dryRun: options.dryRun, refresh: options.sourceRefresh })
     const duplicate = sources.find((item) => item.name === source.name)
     if (duplicate && pathKey(duplicate.root) !== pathKey(source.root)) {
       throw new Error(`来源名冲突：${source.name}（${duplicate.root} / ${source.root}）`)
@@ -91,7 +93,7 @@ export function collectSources(options: { externalSources?: ExternalSourceOption
 }
 
 // 收集统一技能条目：CLI 选择交互、安装与状态共用同一份视图
-export function collectSkillItems(options: { externalSources?: ExternalSourceOption[]; dryRun?: boolean } = {}): SkillItem[] {
+export function collectSkillItems(options: { externalSources?: ExternalSourceOption[]; dryRun?: boolean; sourceRefresh?: boolean } = {}): SkillItem[] {
   const items = collectSources(options).flatMap(sourceSkillItems)
   assertUniqueSkillNames(items)
   return items

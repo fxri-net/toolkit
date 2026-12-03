@@ -56,6 +56,8 @@ export interface PlanOptions {
   externalSources?: ExternalSourceOption[]
   // 内容闸门：与 install 同口径的显式取值，缺省读 skillDelivery 配置
   gate?: boolean | GateRules
+  // 显式关闭远程来源刷新（--no-source-refresh）：只用现有缓存
+  sourceRefresh?: boolean
 }
 
 // 现场形态判定：链接 / 同内容副本算全文，本包入口壳算入口壳，其余归漂移
@@ -86,7 +88,7 @@ function planAction(target: DeliveryMode, current: CurrentForm): DeliveryAction 
 
 // 计划入口：与 installSkills 共用来源收集、选择过滤与目标解析，避免两套口径漂移
 export function planSkills(options: PlanOptions = {}): SkillsPlanReport {
-  const sources = collectSources({ externalSources: options.externalSources, dryRun: true })
+  const sources = collectSources({ externalSources: options.externalSources, dryRun: true, sourceRefresh: options.sourceRefresh })
   const allItems = sources.flatMap(sourceSkillItems)
   assertUniqueSkillNames(allItems)
   const items = filterSkillItems(allItems, options.skills)
@@ -217,6 +219,8 @@ export interface ProjectPlanOptions {
   targetDirs?: string[]
   // 只预览归属账已登记的技能：prepare 钩子刷新时不新增技能
   refreshOnly?: boolean
+  // 显式关闭远程来源刷新（--no-source-refresh）：只用现有缓存
+  sourceRefresh?: boolean
 }
 
 // 项目面现场形态：真源比对内容，薄壳按目标形态比对入口壳或项目薄壳
@@ -251,7 +255,7 @@ function projectAction(target: DeliveryMode, current: CurrentForm, source: boole
 // 项目面计划：真源副本 + 已存在候选目录，与全局面共用计划结构与渲染
 export function planProjectSkills(options: ProjectPlanOptions = {}): SkillsPlanReport {
   const cwd = options.cwd ?? process.cwd()
-  const sources = collectSources({ dryRun: true })
+  const sources = collectSources({ dryRun: true, sourceRefresh: options.sourceRefresh })
   const allItems = sources.flatMap(sourceSkillItems)
   assertUniqueSkillNames(allItems)
   const targets = resolveProjectTargets(cwd)

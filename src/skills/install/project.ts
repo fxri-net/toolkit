@@ -37,6 +37,8 @@ export interface ProjectInstallOptions {
   gate?: boolean | GateRules
   // 只刷新归属账已存在的本包产物，不新增技能（prepare 钩子）
   refresh?: boolean
+  // 显式关闭远程来源刷新（--no-source-refresh）：只用现有缓存
+  sourceRefresh?: boolean
 }
 
 // 项目面是否已启用技能副本：归属账存在，或项目层显式保存过选择集即视为已启用；
@@ -54,7 +56,7 @@ export function installProjectSkills(options: ProjectInstallOptions = {}): Proje
   if (isHomeDirectory(cwd)) {
     throw new Error("用户主目录不作为项目根，不能执行项目面安装：请进入项目仓库，或改用 --scope global")
   }
-  const sources = collectSources({ externalSources: options.externalSources, dryRun: options.dryRun })
+  const sources = collectSources({ externalSources: options.externalSources, dryRun: options.dryRun, sourceRefresh: options.sourceRefresh })
   const allItems = sources.flatMap(sourceSkillItems)
   assertUniqueSkillNames(allItems)
   let items = filterSkillItems(allItems, options.skills)

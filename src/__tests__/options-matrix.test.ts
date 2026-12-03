@@ -307,6 +307,34 @@ describe("顶层命令与外部域", () => {
     expect(r.log.join("\n")).toContain("[预演]")
   })
 
+  it("skills install --no-source-refresh：开关被接受，预演不报告来源刷新失败", async () => {
+    const r = await runCli(["skill", "install", "--scope", "global", "--dry-run", "--yes", "--no-source-refresh"])
+    expect(r.code).toBe(0)
+    expect(r.log.join("\n")).toContain("[预演]")
+    expect(`${r.warn.join("\n")}${r.err.join("\n")}`).not.toContain("远程来源刷新失败")
+  })
+
+  it("skills install --no-source-refresh 与本地外部来源并用：来源照常纳入预演", async () => {
+    const sourceRoot = join(sandbox, "no-refresh-source")
+    mkdirSync(join(sourceRoot, "skills", "ext-no-refresh"), { recursive: true })
+    writeFileSync(join(sourceRoot, "skills", "ext-no-refresh", "SKILL.md"), "---\nname: ext-no-refresh\ndescription: 本地来源\n---\n", "utf8")
+    const r = await runCli([
+      "skill",
+      "install",
+      "--scope",
+      "global",
+      "--dry-run",
+      "--yes",
+      "--skills",
+      "ext-no-refresh",
+      "--source",
+      sourceRoot,
+      "--no-source-refresh",
+    ])
+    expect(r.code).toBe(0)
+    expect(r.log.join("\n")).toContain("ext-no-refresh")
+  })
+
   it("skills uninstall --dry-run：退出码 0", async () => {
     const r = await runCli(["skill", "uninstall", "--dry-run"])
     expect(r.code).toBe(0)

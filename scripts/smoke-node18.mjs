@@ -1,13 +1,29 @@
 // Node 18 运行下限冒烟：验证已发布形态的 CLI 在该版本上可加载交互组件、关键命令可用、changesets 透传可跑
 // CI 由 node18 作业调用；本地验证可传 --cli dist/cli.js 直接跑构建产物（不依赖全局安装）
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
 const args = process.argv.slice(2)
 const cliFlagIndex = args.indexOf("--cli")
 const cliPath = cliFlagIndex >= 0 ? resolve(args[cliFlagIndex + 1] ?? "") : null
+
+// 临时目录统一登记：正常结束与失败退出都清理，避免在 %TEMP% 留残留
+const tempDirs = []
+function makeTemp(prefix) {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
+process.on("exit", () => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
+
+// 隔离用户环境：独立临时 HOME（Windows 认 USERPROFILE、POSIX 认 HOME），
+// 避免读到用户 .toolkitrc.json 与用户级技能缓存，并行冒烟也不再争用同一份远程来源缓存
+const home = makeTemp("fxts-tk-node18-home-")
+const childEnv = { ...process.env, HOME: home, USERPROFILE: home }
 
 // 统一失败出口：打印实际执行的命令与退出码，便于 CI 定位
 function fail(command, code) {
@@ -21,6 +37,7 @@ function runCli(cliArgs, cwd) {
   const finalArgs = cliPath ? [cliPath, ...cliArgs] : cliArgs
   const result = spawnSync(command, finalArgs, {
     cwd,
+    env: childEnv,
     stdio: "inherit",
     // Windows 下全局命令是 .cmd 包装，需要 shell 才可执行
     shell: !cliPath && process.platform === "win32",
@@ -64,10 +81,13 @@ if (major < needMajor || (major === needMajor && minor < needMinor)) {
 runCli(["--version"], process.cwd())
 probePrompts(packageRoot)
 
-const work = mkdtempSync(join(tmpdir(), "fxts-tk-node18-"))
+// 工作目录放在临时 HOME 之内：配置查找向上到临时 HOME 即截断，不会把真实 ~/.toolkitrc.json 当成项目层读进来
+const work = join(home, "work")
+mkdirSync(work)
 try {
   runCli(["task", "list"], work)
-  runCli(["skill", "install", "--scope", "global", "--dry-run", "--yes"], work)
+  // 冒烟不刷新远程来源：用户来源已被临时 HOME 隔离，--no-source-refresh 再确保不联网刷新缓存
+  runCli(["skill", "install", "--scope", "global", "--dry-run", "--yes", "--no-source-refresh"], work)
   // changesets 透传：真正加载 changesets 的是动作子命令，--help 会被 commander 短路
   writeFileSync(join(work, "package.json"), JSON.stringify({ name: "smoke-pkg", version: "1.0.0" }, null, 2))
   runCli(["release", "changeset", "init"], work)

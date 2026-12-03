@@ -1,7 +1,7 @@
 // 远程技能来源：地址解析、file:// 克隆与项目面状态不落本机缓存路径
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
@@ -83,6 +83,25 @@ describe("resolveSource：远程克隆与项目面状态", { timeout: 15000 }, (
     expect(source.url).toBe(url)
     expect(source.ref).toBe("v1.0.0")
     expect(source.skills.map((skill) => skill.name)).toEqual(["demo"])
+  })
+
+  it("refresh: false 复用现有缓存，不发 fetch / checkout", () => {
+    const repo = makeRepo()
+    const url = pathToFileURL(repo).href
+    // 先正常解析一次，把来源克隆进缓存
+    resolveSource(`${url}#v1.0.0`, { name: "remote-demo", temporary: false })
+    // 移走源仓库：默认刷新会因 fetch 失败而告警，跳过刷新则应直接复用缓存
+    renameSync(repo, `${repo}-moved`)
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    try {
+      const cached = resolveSource(`${url}#v1.0.0`, { name: "remote-demo", temporary: false, refresh: false })
+      expect(cached.skills.map((skill) => skill.name)).toEqual(["demo"])
+      expect(warn.mock.calls.flat().join("\n")).not.toContain("远程来源刷新失败")
+      resolveSource(`${url}#v1.0.0`, { name: "remote-demo", temporary: false })
+      expect(warn.mock.calls.flat().join("\n")).toContain("远程来源刷新失败")
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it("项目面状态不写缓存绝对路径，只记地址与 ref", () => {

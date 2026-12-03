@@ -18,7 +18,7 @@ import { collectSources, filterSkillItems, canRemoveOrphanArtifact, pruneEntries
 
 
 export function installSkills(options: InstallOptions = {}): InstallReport {
-  const sources = collectSources({ externalSources: options.externalSources, dryRun: options.dryRun })
+  const sources = collectSources({ externalSources: options.externalSources, dryRun: options.dryRun, sourceRefresh: options.sourceRefresh })
   const allItems = sources.flatMap(sourceSkillItems)
   assertUniqueSkillNames(allItems)
   const items = filterSkillItems(allItems, options.skills)

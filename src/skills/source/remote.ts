@@ -21,6 +21,14 @@ export interface RemoteSpec {
   ref?: string
 }
 
+// 来源解析选项：dryRun 不写持久缓存；refresh=false 跳过已缓存来源的 fetch / checkout
+export interface ResolveSourceOptions {
+  name?: string
+  temporary?: boolean
+  dryRun?: boolean
+  refresh?: boolean
+}
+
 // 判断输入是否为远程地址（本地盘符路径不在此列）
 function isRemoteSpec(spec: string): boolean {
   return /^(?:https?:\/\/|ssh:\/\/|git@|github:|file:\/\/)/.test(spec.trim())
@@ -64,7 +72,7 @@ export function parseRemoteSpec(spec: string): RemoteSpec {
 }
 
 // 统一来源入口：本地路径优先，其余按远程地址克隆到缓存后再复用本地解析
-export function resolveSource(spec: string, options: { name?: string; temporary?: boolean; dryRun?: boolean } = {}): SkillSource {
+export function resolveSource(spec: string, options: ResolveSourceOptions = {}): SkillSource {
   if (isRemoteSpec(spec)) return resolveRemoteSource(spec, options)
   return resolveLocalSource(spec, options)
 }
@@ -149,13 +157,14 @@ export function installTempDirCleanup(root: string): void {
   })
 }
 
-// 解析远程来源：缓存命中直接复用；dry-run 不写持久缓存
-export function resolveRemoteSource(spec: string, options: { name?: string; temporary?: boolean; dryRun?: boolean } = {}): SkillSource {
+// 解析远程来源：缓存命中直接复用；refresh=false 只读现有缓存；dry-run 不写持久缓存
+export function resolveRemoteSource(spec: string, options: ResolveSourceOptions = {}): SkillSource {
   const remote = parseRemoteSpec(spec)
   const cacheDir = remoteCacheDir(remote)
   let root: string
   if (existsSync(cacheDir)) {
-    refreshRemote(cacheDir, remote)
+    // 显式关闭刷新：直接复用现有缓存，不发 fetch / checkout；无缓存时仍走下方既有克隆路径
+    if (options.refresh !== false) refreshRemote(cacheDir, remote)
     root = cacheDir
   } else if (options.dryRun) {
     root = mkdtempSync(join(tmpdir(), "fxts-tk-src-"))

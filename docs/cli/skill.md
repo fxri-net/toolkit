@@ -92,6 +92,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 - 用户可见删除默认进项目内回收站；`--no-trash` 才永久删除（含被替换旧产物与 `--prune` 清理项）
 - `--check` 只报告待收敛项，有漂移时退出码 1；不进入交互。项目面既无归属账、又无项目层选择集，且未显式传 `--skills` 时，不把核心技能算作缺失（与 `skill status` 同口径）
 - `--refresh` 只收敛已存在的项目面产物，不新增技能、不改选择集；不进入交互，非 TTY / CI 只打印漂移
+- `--no-source-refresh` 显式跳过远程来源缓存的 fetch / checkout，直接复用现有缓存；缓存缺失时仍按既有路径克隆，失败照常报错。用于离线环境或并行冒烟，避免多个进程争用同一缓存目录
 - `skill reconcile`：按当前配置把已装产物的形态对齐到矩阵，不改选择集、不新增技能；`--scope project|global|all`、`--skills`、`--dry-run` 可选，零差异时报「产物已一致」，未收敛条目非 0 退出
 - `skill status --matrix [--at <目录>] [--format json]`：逐技能列出产物形态、当前目录形态、命中规则的策略 id 与条件；末尾附旧配置迁移提示。JSON 的 `data` 为 `at` / `matrix` / `migrationHints`
 - **技能多选展示**：按「包内 · 必装 / 包内 · 可选 / 各外部来源名」分组并插入分隔行，组内按技能名升序；每项在名称后跟暗色单行简介（`SKILL.md` 的 `description` 首句，按终端列数并扣除勾选符与禁用原因宽度后截断），非 TTY 不展示；提交后的答案行只保留技能名，简介不进入答案。`--mode package` 下包内合并为「包内」一组、core 也可取消，选择语义不变

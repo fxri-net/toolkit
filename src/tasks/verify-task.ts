@@ -50,6 +50,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
   "src/gates/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/skills/lint.ts": ["src/__tests__/skills-lint.test.ts"],
+  "src/skills/source/remote.ts": ["src/__tests__/skills-remote.test.ts"],
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
   "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],

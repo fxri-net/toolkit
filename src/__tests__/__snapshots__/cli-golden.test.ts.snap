@@ -2736,6 +2736,7 @@ Options:
   --no-optional         只安装 core 技能（不含可选技能）
   --source <name|path>  外部技能来源：已登记来源名、目录或 Git 地址（可重复；默认临时，只写本次） (default: [])
   --save [name]         把外部来源登记为永久来源（可选来源名，缺省按目录 / 清单派生）
+  --no-source-refresh   跳过远程来源缓存刷新，只用现有缓存（离线或并行冒烟时避免多进程争用同一缓存）
   --agent <names>       只写入指定 agent（逗号分隔，含 canonical；本机未检测到的跳过）
   --all-agents          写入全部已检测的 agent
   --no-save-agents      目标选择只对本次生效，不写回配置
