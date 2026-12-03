@@ -47,23 +47,29 @@ let fullAuthorization = ""
 // 全量意图与原因：闭集意图判授权，原因用于记录「为什么任务级门禁不够」；授权原句只作审计
 let fullIntent = ""
 let fullReason = ""
+let fullReasonKind = ""
+let fullReasonTask = ""
 {
   const args = process.argv.slice(2)
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]
-    for (const name of ["--full-intent", "--full-reason"]) {
+    for (const name of ["--full-intent", "--full-reason", "--full-reason-kind", "--full-reason-task"]) {
+      const assign = (value) => {
+        if (name === "--full-intent") fullIntent = value
+        else if (name === "--full-reason") fullReason = value
+        else if (name === "--full-reason-kind") fullReasonKind = value
+        else fullReasonTask = value
+      }
       if (arg === name) {
         const value = args[i + 1]
         if (value && !value.startsWith("--")) {
-          if (name === "--full-intent") fullIntent = value
-          else fullReason = value
+          assign(value)
           i += 1
         }
         break
       }
       if (arg.startsWith(`${name}=`)) {
-        if (name === "--full-intent") fullIntent = arg.slice(name.length + 1)
-        else fullReason = arg.slice(name.length + 1)
+        assign(arg.slice(name.length + 1))
         break
       }
     }
@@ -707,6 +713,8 @@ function recordFullRunReason({ head, reason, authorization, taskKeys, missing })
     `- 时间：${now}`,
     `- 批次：${head}`,
     `- 意图：${fullIntent}`,
+    `- 原因分类：${fullReasonKind}`,
+    `- 修复任务：${fullReasonTask || "无（发布前流程）"}`,
     `- 原因：${reason}`,
     `- 授权原句（审计）：${authorization || "(未提供)"}`,
     `- 进行中任务：${taskKeys.length > 0 ? taskKeys.join("、") : "无"}`,
@@ -739,6 +747,8 @@ if (!isCI && !preflight) {
     allowFull,
     intent: fullIntent,
     reason: fullReason,
+    kind: fullReasonKind,
+    reasonTask: fullReasonTask,
     forced: flags.has("--force"),
     attempts: batchAttempts(fullHead),
   })
@@ -772,6 +782,7 @@ if (allowFull && !isCI && !preflight) {
   recordFullRunAttempt(fullHead)
   recordFullRunReason({ head: fullHead, reason: fullReason, authorization: fullAuthorization, taskKeys, missing })
   console.log(`\n⚠️ 已按全量意图放行本地全量门禁：${fullReason}`)
+  console.log(`  原因分类：${fullReasonKind}；修复任务：${fullReasonTask || "无（发布前流程）"}`)
   console.log(`  授权原句（仅审计）：${fullAuthorization || "(未提供)"}；记录：.toolkit/cache/full-run-reason.md`)
   if (missing.length > 0) {
     console.warn(`⚠️ 全量门禁将跳过任务级门禁；以下进行中任务没有验收戳，请确认已跑 task verify 且映射测试无漏项：${missing.join("、")}`)

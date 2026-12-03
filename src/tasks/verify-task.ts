@@ -87,6 +87,11 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
     const snapshotTest = "src/__tests__/cli-golden.test.ts"
     if (existsSync(`${cwd}/${snapshotTest}`)) tests.add(snapshotTest)
   }
+  // 命令入口改动会牵动选项矩阵与错误路径，任务级补齐，避免只在全量里暴露
+  if (paths.some((p) => p.startsWith("src/commands/") || p === "src/cli-main.ts")) {
+    const matrixTest = "src/__tests__/options-matrix.test.ts"
+    if (existsSync(`${cwd}/${matrixTest}`)) tests.add(matrixTest)
+  }
   const docs = paths.some((p) => p.startsWith("docs/") || p === "README.md")
   const skills = paths.some((p) => p.startsWith("skills/") || p.startsWith("src/skills/"))
   const templates = paths.some((p) => p.startsWith("templates/"))
@@ -130,6 +135,9 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   if (plan.docs || plan.templates) {
     const result = runner(process.execPath, [cli, "docs", "check"], cwd)
     push("文档校验", result, "四项通过", "docs-check")
+    // 文档站构建补在任务级：死链与构建失败不再留到全量才暴露
+    const build = runner(bin("vitepress"), ["build", "docs"], cwd)
+    push("文档站构建", build, "通过")
   }
   // 仓库静态自检：复用 pnpm verify 的 preflight 单一步骤清单（类型 / 派生 / 可读性等），脚本不存在时跳过；
   // 已在上面执行的 lint / 规范一致性按 --exclude 跳过，避免同一次验收重复跑
@@ -147,8 +155,14 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   if (plan.skills || plan.docs || plan.templates) suites.add("src/__tests__/docs-consistency.test.ts")
   if (plan.sources.some((p) => p.startsWith("src/skills/"))) suites.add("src/__tests__/skills.test.ts")
   if (suites.size > 0) {
-    const result = runner(bin("vitest"), ["run", ...suites], cwd)
+    // 源码改动时顺带采集改动文件覆盖率，覆盖率不再只靠全量门禁
+    const coverageArgs = plan.sources.length > 0 ? ["--coverage", ...plan.sources.map((source) => `--coverage.include=${source}`)] : []
+    const result = runner(bin("vitest"), ["run", ...coverageArgs, ...suites], cwd)
     push("映射测试", result, [...suites].join("、"), "mapping-tests")
+  }
+  if (plan.sources.length > 0 && existsSync(join(cwd, "scripts", "check-coverage.mjs"))) {
+    const coverage = runner(process.execPath, ["scripts/check-coverage.mjs", "--no-floors"], cwd)
+    push("改动行覆盖率", coverage, "通过", "coverage")
   }
   const check = runner(process.execPath, [cli, "task", "check"], cwd)
   push("任务档体检", check, "无问题")

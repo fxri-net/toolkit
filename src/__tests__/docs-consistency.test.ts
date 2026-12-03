@@ -376,7 +376,7 @@ describe("文档一致性：进度汇报", () => {
   // 末任务收尾曾先贴报告再跑全量门禁，通过后又贴一次；顺序与单次输出须写死
   it("末任务先跑全量门禁再贴报告，同一份报告只贴一次", () => {
     for (const [file, phrases] of [
-      ["skills/fxri-plan-task/references/report.md", ["先跑门禁", "只贴一次", "不重贴旧报告"]],
+      ["skills/fxri-plan-task/references/report.md", ["在 `task commit` 之前跑", "只贴一次", "不重贴旧报告"]],
       ["docs/guide/tasks.md", ["先跑门禁", "只贴一次"]],
       ["docs/cli/task.md", ["先跑全量门禁", "只贴一次"]],
     ] as const) {

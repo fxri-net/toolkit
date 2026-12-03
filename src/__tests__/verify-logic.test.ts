@@ -73,7 +73,7 @@ describe("verify 环境抖动判定", () => {  it("文件占用、权限与超�
 })
 
 describe("本地全量授权", () => {
-  const ok = { allowFull: true, intent: "全量", reason: "任务级门禁漏了规则快照", forced: false, attempts: 0 }
+  const ok = { allowFull: true, intent: "全量", reason: "任务级门禁漏了规则快照", kind: "任务级缺口", reasonTask: "20261203-示例任务", forced: false, attempts: 0 }
 
   it("未申请放行时不限制", () => {
     expect(fullRunIntentProblem({ ...ok, allowFull: false })).toBeNull()
@@ -88,6 +88,13 @@ describe("本地全量授权", () => {
   it("全量意图缺原因拒绝，有原因放行", () => {
     expect(fullRunIntentProblem({ ...ok, reason: "  " })).toContain("--full-reason")
     expect(fullRunIntentProblem(ok)).toBeNull()
+  })
+
+  it("原因必须分类；任务级缺口必须关联修复任务", () => {
+    expect(fullRunIntentProblem({ ...ok, kind: "" })).toContain("--full-reason-kind")
+    expect(fullRunIntentProblem({ ...ok, kind: "随便" })).toContain("发布前 / 任务级缺口")
+    expect(fullRunIntentProblem({ ...ok, reasonTask: "" })).toContain("--full-reason-task")
+    expect(fullRunIntentProblem({ ...ok, kind: "发布前", reasonTask: "" })).toBeNull()
   })
 
   it("自由文本不参与判定：只认意图、原因与频次等结构化字段", () => {

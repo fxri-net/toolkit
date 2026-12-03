@@ -53,7 +53,7 @@ title: 任务文件与方案落盘
 - `无需执行` 只用于仅评估 / 记录，不能用于 `进行中` / `阻塞`；凭据与意图行各只采纳第一条，多余行报错。
 - 词族可在 `task.startProofMarkers` 追加；`task.startProofFallback` 控制未命中时反问或拒绝。
 - `task update` 转 `进行中` 须带与任务档 `> 计划` 一致的 `--plan-hash`（缓存 24 小时）；任务已进行中时，任何开工指令都算恢复，先 `task resume <键>` 重印并按任务档刷新状态列。
-- 本地全量：工作区有未提交改动（阻塞 / 搁置 / 待办任务档除外）时 `pnpm verify` 会被拒绝；任务循环用 `task verify`，发版准备加 `--allow-full --full-intent 全量 --full-reason "<为什么任务级门禁不够>"`，同批次最多两次、第三次须 `--force`。`--start-proof` 可配 `--execution-intent` 写入；`task check` 对无效凭据或意图记 error。
+- 本地全量：工作区有未提交改动（阻塞 / 搁置 / 待办任务档除外）时 `pnpm verify` 会被拒绝；任务循环用 `task verify`，发版准备加 `--allow-full --full-intent 全量 --full-reason-kind 发布前 --full-reason "<原因>"`；任务级缺口须加 `--full-reason-task <键>`。同批次最多两次、第三次须 `--force`。`--start-proof` 可配 `--execution-intent` 写入；`task check` 对无效凭据或意图记 error。
 
 ### 门禁豁免
 

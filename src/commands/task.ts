@@ -1336,7 +1336,7 @@ export function registerTasksCommands(program: Command): void {
         for (const step of result.steps) console.log(`${step.ok ? "✔" : "✖"} ${step.name}：${step.detail}`)
         for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
         if (result.plan.unmatched.length > 0) console.log(`⚠️ 未映射到测试：${result.plan.unmatched.join("、")}（如有测试，请同步补登记）`)
-        console.log("未覆盖：跨文件类型检查与全量回归，由合并级全量门禁兜底")
+        console.log("未覆盖：全量测试回归、全局覆盖率下限与发布构建，由发布前全量门禁校验")
       }
       if (!result.ok) process.exitCode = 1
     })

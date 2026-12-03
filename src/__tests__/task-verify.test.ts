@@ -45,6 +45,44 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("命令入口改动映射到选项矩阵测试", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "options-matrix.test.ts"), "")
+    for (const path of ["src/commands/task.ts", "src/cli-main.ts"]) {
+      const plan = planAffected([path], dir)
+      expect(plan.tests, path).toContain("src/__tests__/options-matrix.test.ts")
+    }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("文档触达时补文档站构建", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const flat: string[] = []
+    const runner = (command: string, args: string[]) => {
+      flat.push([command, ...args].join(" "))
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    runAffected({ sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] }, dir, runner)
+    expect(flat.some((line) => line.includes("vitepress") && line.includes("build docs"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("源码改动时映射测试带覆盖率并跑改动行门禁", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "scripts"), { recursive: true })
+    writeFileSync(join(dir, "scripts", "check-coverage.mjs"), "")
+    const calls: string[] = []
+    const runner = (command: string, args: string[]) => {
+      calls.push([command, ...args].join(" "))
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    runAffected({ sources: ["src/a.ts"], tests: ["src/__tests__/a.test.ts"], docs: false, skills: false, templates: false, unmatched: [] }, dir, runner)
+    expect(calls.some((line) => line.includes("vitest") && line.includes("--coverage.include=src/a.ts"))).toBe(true)
+    expect(calls.some((line) => line.includes("check-coverage.mjs") && line.includes("--no-floors"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("任务模块测试按 task- 前缀命名也能映射", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "tasks"), { recursive: true })
