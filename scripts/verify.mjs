@@ -98,6 +98,8 @@ const testsOnly = flags.has("--tests-only")
 const forceLocal = flags.has("--local")
 // --full 强制全量：忽略本地缓存与改动面判断，等价于 CI 口径；与 --local 同时出现时以 --full 为准
 const full = flags.has("--full")
+// 概念配套检查需要未推送范围；没有 origin/main 时明确跳过，不静默当成通过
+const hasOriginMain = spawnSync("git", ["rev-parse", "--verify", "origin/main"], { cwd: root, stdio: "pipe" }).status === 0
 // --preflight：只跑静态与仓库自检，不做安装 / 单测 / 构建 / 文档构建，用于归档前快速发现任务档与文档同步问题
 const preflight = flags.has("--preflight")
 // 覆盖率是门禁最重单项，本地口径默认跳过；CI 全量仍跑覆盖率（--full 优先）
@@ -485,6 +487,14 @@ const tailSteps = [
     label: "归档落位检查（task archive check，本地）",
     args: ["dist/cli.js", "task", "archive", "check"],
     env: { TZ: "Asia/Shanghai", ...cliEnv },
+  },
+  // 概念配套检查：全量门禁逐提交解析未推送历史，防止中间提交被逐行改坏
+  {
+    id: "concept-history",
+    label: "概念配套检查（历史完整性）",
+    args: ["dist/cli.js", "concept", "run", "history-compaction", "check"],
+    env: { TZ: "Asia/Shanghai", ...cliEnv },
+    skip: full ? (hasOriginMain ? undefined : "无 origin/main，无法确定检查范围") : "仅全量门禁执行",
   },
 ]
 

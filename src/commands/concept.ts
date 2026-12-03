@@ -6,6 +6,7 @@ import type { Command } from "commander"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { isContractVersion, type ContractVersion } from "../contract-version"
 import { line, style } from "../term-style"
+import { listConceptActions, runConceptTool } from "../concepts/tools"
 import { printJson } from "./shared"
 
 // 概念分类与落地形态：与 schemas/concept-catalog.schema.json 的枚举一致
@@ -384,5 +385,59 @@ export function registerConceptCommands(program: Command): void {
         console.log(line.hint(`    命中：${hits}`))
       }
       console.log(line.hint("查看采纳步骤：toolkit concept show <id>；JSON：--format json"))
+    })
+
+  conceptCmd
+    .command("run <id> [action]")
+    .description("运行概念配套工具：只读动作直接执行，写动作默认预览并需 --write")
+    .option("--range <range>", "检查范围，默认 origin/main..HEAD")
+    .option("--write", "执行写动作（默认只预览）")
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action((id: string, action: string | undefined, options: { range?: string; write?: boolean; format?: string }) => {
+      if (!assertJsonFormat(options.format)) return
+      const listing = listConceptActions(id)
+      if (!listing) {
+        console.error(`⚠️ 未知概念工具「${id}」；可用：toolkit concept list`)
+        process.exitCode = 1
+        return
+      }
+      if (!action) {
+        if (options.format === "json") {
+          printJson(jsonEnvelope({ command: "concept run", data: { id, description: listing.description, actions: listing.actions } }))
+          return
+        }
+        console.log(`概念工具 ${id}：${listing.description}`)
+        for (const item of listing.actions) {
+          console.log(`  ${item.name}  只读：${item.readOnly ? "是" : "否"}  ${item.description}`)
+        }
+        console.log(line.hint("运行：toolkit concept run <id> <action>"))
+        return
+      }
+      try {
+        const result = runConceptTool(id, action, { cwd: process.cwd(), range: options.range, write: options.write })
+        if (options.format === "json") {
+          printJson(
+            jsonEnvelope({
+              command: "concept run",
+              data: result,
+              issues: result.issues.map((issue) => ({ level: "error" as const, scope: "concept run", message: `${issue.commit} ${issue.path}：${issue.message}` })),
+              exitCode: result.issues.length > 0 ? 1 : 0,
+            }),
+          )
+          if (result.issues.length > 0) process.exitCode = 1
+          return
+        }
+        console.log(`概念工具 ${id} / ${action}；范围 ${result.range}；提交 ${result.commits}；文件 ${result.files}`)
+        for (const issue of result.issues) console.error(`✖ ${issue.commit} ${issue.path}：${issue.message}`)
+        if (result.issues.length > 0) {
+          console.error(`发现 ${result.issues.length} 处问题`)
+          process.exitCode = 1
+        } else {
+          console.log("✔ 未发现问题")
+        }
+      } catch (error) {
+        console.error(`⚠️ ${(error as Error).message}`)
+        process.exitCode = 1
+      }
     })
 }

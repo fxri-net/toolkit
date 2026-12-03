@@ -133,7 +133,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   upgrade
   trash：list、prune、restore、stats
   clean
-  concept：list、route、show
+  concept：list、route、run、show
   config：get、list、set、status、unset
   privacy：scan
   docs：check、nav、nav check、nav format、nav init、theme、theme check、theme write、titles、titles check

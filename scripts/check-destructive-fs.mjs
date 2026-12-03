@@ -10,6 +10,7 @@ const ALLOW = new Map([
   ["src/cache.ts", "用户级缓存目录，删除的是可重建派生数据"],
   ["src/rules/clipboard.ts", "临时剪贴板目录"],
   ["src/skills/source/remote.ts", "技能来源缓存 / 临时克隆目录"],
+  ["src/concepts/tools.ts", "概念检查临时目录，删除的是可重建缓存"],
 ])
 
 // 只匹配带 recursive: true 的递归删除；单文件 rmSync 走 safeRemoveFile 或自身固定缓存不在本门禁范围

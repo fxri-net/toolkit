@@ -211,10 +211,10 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(details, "概念步骤未写归档块降序").toContain("降序")
   })
 
-  // 历史整理的主判据是终态存活：按行 / hunk 收敛，普通修正优先；来源字段与顺序须统一
-  it("历史整理按终态存活收敛，来源字段与头部顺序统一", () => {
+  // 历史整理的主判据是终态存活：提交级合并、不逐行删除，普通修正优先；来源字段与顺序须统一
+  it("历史整理按提交级合并收敛，来源字段与头部顺序统一", () => {
     const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
-    for (const phrase of ["终态存活", "按行 / hunk", "普通修正优先", "提交信息、任务归属与文件重叠只用于定位候选"]) {
+    for (const phrase of ["终态存活", "提交级合并", "逐提交完整性校验", "普通修正优先", "提交信息、任务归属与文件重叠只用于定位候选"]) {
       expect(reference, `history-compaction 缺少「${phrase}」`).toContain(phrase)
     }
     const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
@@ -225,10 +225,11 @@ describe("文档一致性：规划态与执行态分离", () => {
       }>
     }
     const concept = catalog.concepts.find((item) => item.id === "history-compaction")
-    expect(concept?.variants.find((variant) => variant.id === "light-pass")?.summary).toContain("终态存活")
+    expect(concept?.variants.find((variant) => variant.id === "light-pass")?.summary).toContain("提交级合并")
     const details = (concept?.adoption.steps ?? []).map((step) => `${step.title}\n${step.detail}`).join("\n")
     expect(details).toContain("终态存活")
-    expect(details).toContain("按行检测")
+    expect(details).toContain("前增后删")
+    expect(details).toContain("逐提交解析校验")
     for (const file of ["skills/fxri-plan-task/references/task-spec.md", "SPEC.md", "docs/guide/tasks.md"]) {
       expect(readDoc(file), `${file} 未使用来源任务字段`).toContain("来源任务")
       expect(readDoc(file), `${file} 仍残留旧来源链字段`).not.toContain("> 来源链：")

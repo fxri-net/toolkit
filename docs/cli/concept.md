@@ -4,7 +4,7 @@ title: 概念目录（concept）
 
 # 概念目录（concept）
 
-`toolkit concept` 读取随包分发的概念目录，列出可迁移到任意项目的工程概念、变体与采纳步骤。它面向 AI 与脚本：默认输出人读摘要，加 `--format json` 输出统一信封，便于 AI 直接取用。人读的完整详情已就地展开在 [概念清单](../concepts)，本页只说明命令与机器输出。
+`toolkit concept` 读取随包分发的概念目录，列出可迁移到任意项目的工程概念、变体与采纳步骤。它面向 AI 与脚本：默认输出人读摘要，加 `--format json` 输出统一信封，便于 AI 直接取用。人读的完整详情已就地展开在 [概念清单](../concepts)，本页只说明命令与机器输出。概念配套的可执行检查统一由 `concept run` 分发，一级命令不随概念数量增长。
 
 概念分两层：`concepts/catalog.json` 是概念本体，不含任何具体工具；`concepts/reference.json` 单独登记本仓参考实现，只在安装 @fxri/toolkit 后可见，供已用本工具的用户对照。
 
@@ -20,6 +20,8 @@ toolkit concept list --match 文档质量    # 咨询类：本仓还能用什么
 toolkit concept route "整理历史"         # 按原话路由到候选概念
 toolkit concept show 质量门禁            # 按名称查看单个概念（也可用 id）
 toolkit concept show quality-gate --format json
+toolkit concept run history-compaction   # 列出该概念的配套动作
+toolkit concept run history-compaction check --range origin/main..HEAD
 ```
 
 人读输出统一为 `名称（id）`：名称用于选择与交流，id 只作机器键。
@@ -32,6 +34,8 @@ toolkit concept show quality-gate --format json
 | `--adoption <level>` | 按落地形态过滤：`generic`（照步骤即可做）/ `tooling`（需配套脚本或工具） |
 | `--match <text>` | 按触发词 / 别名 / 名称 / 摘要匹配：两侧去空白与标点，多词全部命中；字面辅助，语义优先 |
 | `--limit <n>` | 仅 `route`：返回候选数，默认 3，须为正整数 |
+| `--range <range>` | 仅 `run`：检查范围，默认 `origin/main..HEAD` |
+| `--write` | 仅 `run`：写动作默认只预览，显式加此参数才落盘 |
 | `--format <format>` | `json`，输出统一信封到 stdout |
 
 ## 行为
@@ -46,6 +50,9 @@ toolkit concept show quality-gate --format json
 - 命中参考实现时，`show` 末尾单独输出「本仓参考实现（可选）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查。
 - 参考实现是可选的：只有能指认到本仓命令 / 技能 / 模板 / 检查的概念才登记，其余概念只提供本体与采纳步骤；未登记不影响 `show` 输出概念详情。
 - 概念包（`bundles`）把一组概念按场景组合，与规则预设、技能推荐包分属不同层。
+- `run <id>` 不带 action 时列出该概念的可用动作；未知 id 或 action 报错并提示可用项。
+- 只读动作直接执行；写动作默认只预览，须显式 `--write`，并按 `fxri-base-safety` 披露影响与回滚。
+- 首个动作是 `history-compaction check`：逐提交解析 JSON / JSONC / TS / JS，发现中间提交的结构破坏；TS 优先用项目内 `typescript`，缺失时降级为结构平衡检查。
 
 ## JSON 契约
 
@@ -56,6 +63,7 @@ toolkit concept show quality-gate --format json
 | `list` | `category` / `adoption` / `match` / `concepts`（每个概念见 `concepts/catalog.json`） |
 | `route` | `query` / `matches`（每项含 `id` / `name` / `score` / `hits`） |
 | `show` | `concept` / `reference` |
+| `run` | `id` / `action` / `readOnly` / `range` / `commits` / `files` / `issues` |
 
 结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。
 
@@ -63,7 +71,7 @@ toolkit concept show quality-gate --format json
 
 ## 退出码
 
-复用 [退出码与解析错误](./exit-codes)：`0` 成功（含 `route` 无匹配）、`1` 参数错误或概念不存在。
+复用 [退出码与解析错误](./exit-codes)：`0` 成功（含 `route` 无匹配）、`1` 参数错误、概念 / 动作不存在或检查发现问题。
 
 ## 相关页面
 

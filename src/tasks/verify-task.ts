@@ -59,6 +59,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/cli-main.ts": ["src/__tests__/command-registry.test.ts"],
   "src/tasks/import.ts": ["src/__tests__/template-residue.test.ts"],
   "src/tasks/archive-block.ts": ["src/__tests__/normalize.test.ts"],
+  "src/concepts/tools.ts": ["src/__tests__/concept-tools.test.ts"],
 }
 
 // 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）

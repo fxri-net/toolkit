@@ -66,6 +66,7 @@
 | C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判分发物本体 / 分发等价物 / 本仓特有项三问，只允许指针、触发面与差异说明，不以归档面替代索引 | common | [common.md](./common.md) |
 | C-72 | 规则通用性与可选标注 | 写全局规则或规则模块时：只写跨项目通用纪律；仅部分项目成立的步骤（发布、CI、变更集、特定工具）用「【可选】」标注适用条件；必然事件（流水线自动执行、工具默认行为）不复述 | common | [AGENTS.md](../../AGENTS.md) 质量门 5、[docs/rules/ai.md](../../docs/rules/ai.md)「怎么改这份规则」 |
 | C-73 | 分发技能实现中立 | 写随包分发的技能时：正文与 references 只写角色、判据与占位符；本仓开发命令、产物入口、脚本与源码路径不得出现；生成物由脚本维护并豁免正文检查 | common | `src/skills/lint.ts`（机检）、[SKILL.md](../../skills/fxri-writing-skill/SKILL.md)「实现中立」 |
+| C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
 
 ## 三、用法说明
 

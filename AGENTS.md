@@ -49,6 +49,7 @@
 
 - 方案先行、默认拒绝与授权闸门：口径以 `skills/fxri-plan-task/` 为准（入口 `SKILL.md`，判据 `references/gate-auth.md`）。写操作前先回读 gate-auth；方案评价、落档、复核、追加需求与重复规划指令都不构成开工授权，判不准就重出闸门。
 - 建档评估与任务全流程走本仓 CLI 的 task 域：先 `node dist/cli.js task init` 建任务区，再建档、执行、归档、沉淀。 active 任务档默认不入库（不 `git add`、不加入 `.gitignore`）；归档后只提交 archive 与代码；用户明确要求提交 active 时才用 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1` 放行暂存检查。
+- **命令归属**：一级命令只留工具主业务；概念配套工具统一进 `node dist/cli.js concept run <id> <action>`，不按概念新增一级命令；只读动作直接执行，写动作默认预览并需 `--write`。
 - **破坏性文件操作先限定范围**：递归删除 / 清理 / 迁移只允许作用于仓库、临时目录、`.toolkit/backup` 与已登记技能目录；执行前列出目标并确认，优先用本仓 CLI（`node dist/cli.js`），不用原生 `Remove-Item -Recurse` / `rm -rf`；代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底。披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
 - 任务收尾流程（verify、归档、沉淀、commit 的顺序与校验口径）以 `skills/fxri-plan-task/` 的 §6 为准；本仓只要求：提交前必须通过 `node dist/cli.js task verify`，归档后用 `node dist/cli.js task commit`。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。

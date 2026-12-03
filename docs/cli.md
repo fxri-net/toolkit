@@ -22,7 +22,7 @@
 | `toolkit upgrade` | 旧工程与本机契约数据升级：配置、脚本、技能旧名、规范载体与版本，含预演与复检 | — | [升级迁移](./cli/upgrade) |
 | `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
 | `toolkit clean` | 统一清理缓存、备份残留与历史整理过程档（默认只预览） | — | [统一清理](./cli/clean) |
-| `toolkit concept` | 概念目录：查看可迁移的工程概念与采纳步骤 | `list` / `route` / `show` | [概念目录](./cli/concept) |
+| `toolkit concept` | 概念目录：查看可迁移的工程概念、采纳步骤与配套工具 | `list` / `route` / `show` / `run` | [概念目录](./cli/concept) |
 | `toolkit config` | 配置唯一写入口（键清单 + 分层写入）与只读体检 | `list` / `get` / `set` / `unset` / `status` | [配置体检](./cli/config) |
 | `toolkit privacy` | 隐私体检：本机路径扫描与归一 | `scan` | [隐私体检](./cli/privacy) |
 | `toolkit docs` | 文档站校验、主题写入与分项校验 | `check` / `theme` / `nav` / `titles` | [文档站主题](./cli/docs-theme) · [文档站校验](./cli/docs-check) |
