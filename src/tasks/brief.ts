@@ -83,22 +83,19 @@ export function buildReport(input: ReportInput): ProgressReport | null {
   return { kind: "summary", total: Math.max(total, tasks.length), resolved, abandoned, commit: input.commit, tasks }
 }
 
-// 文本输出：简报一行；总结为标题 + 任务清单 + 验证与收尾
+// 文本输出：简报一行；总结固定两行，第二行只给状态计数，不展开任务名
 export function renderReport(report: ProgressReport): string[] {
   if (report.kind === "brief") {
-    const next = report.next ? ` · 下一步：${report.next}` : ""
-    return [`进度：${report.current}/${report.total} · 提交：${report.commit} · 任务：${report.task}（已完成）${next}`]
+    return [`进度：${report.current}/${report.total} · 提交：${report.commit} · 任务：${report.task}（已完成） · 下一步：${report.next || "无"}`]
   }
-  const head =
-    report.abandoned > 0
-      ? `计划结束：${report.tasks.length}/${report.total}（已完成 ${report.resolved} · 已放弃 ${report.abandoned}）`
-      : `计划完成：${report.resolved}/${report.total}`
-  const tasks = report.tasks
-    .map((task) => (task.endsWith("（已放弃）") ? task : `${task}（已完成）`))
-    .join(" · ")
+  const last = report.tasks[report.tasks.length - 1] ?? "任务"
+  const lastStatus = last.endsWith("（已放弃）") ? "已放弃" : "已完成"
+  const lastTitle = last.replace(/（已放弃）$/, "")
+  const statuses = [`已完成（${report.resolved}）`]
+  if (report.abandoned > 0) statuses.push(`已放弃（${report.abandoned}）`)
+  const head = report.resolved > 0 ? "计划完成" : "计划结束"
   return [
-    `${head} · 最近提交：${report.commit}`,
-    `任务：${tasks}`,
-    "验证：task verify 通过 · 收尾：已归档，推送 / 发版按需",
+    `进度：${report.resolved}/${report.total} · 提交：${report.commit} · 任务：${lastTitle}（${lastStatus}） · 下一步：无`,
+    `${head}：${statuses.join(" · ")} · 验证：task verify 通过 · 收尾：已归档，推送 / 发版按需`,
   ]
 }

@@ -174,7 +174,7 @@ describe("references", () => {
     const report = lintSkills({ dirs: [root] })
     expect(codes(report)).toContain("reference-invalid")
     expect(codes(report)).toContain("reference-unused")
-    expect(report.issues.find((issue) => issue.code === "reference-unused")?.level).toBe("warn")
+    expect(report.issues.find((issue) => issue.code === "reference-unused")?.level).toBe("error")
     expect(report.summary.errors).toBeGreaterThan(0)
   })
 

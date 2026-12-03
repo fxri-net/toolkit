@@ -1,10 +1,10 @@
 // 概念配套工具：历史完整性检查的注册、列出与逐提交解析
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { listConceptActions, runConceptTool } from "../concepts/tools"
+import { tempDir } from "./helpers"
 
 let dir = ""
 
@@ -13,7 +13,7 @@ const git = (...args: string[]): string =>
   execFileSync("git", ["-c", "user.name=测试", "-c", "user.email=test@example.com", ...args], { cwd: dir, encoding: "utf8" })
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "fxri-concept-tools-"))
+  dir = tempDir("fxts-tk-concept-tools-")
   git("init")
   writeFileSync(join(dir, "package.json"), "{}\n", "utf8")
   git("add", ".")

@@ -74,7 +74,7 @@
 本仓库即 @fxri/toolkit 源仓库，开发时直接使用仓库内最新能力，不依赖全局或项目内安装的（可能过期的）副本：
 
 - skills：需要查阅/遵循技能指引时，直接读仓库内 `skills/` 下的 SKILL.md 与 references（源文件即最新版）；全局安装的 skills 仅在发版后同步，仓库内与全局不一致时以仓库内为准；
-- 开工前运行 `node scripts/check-skill-live.mjs`：校验已安装技能是指向仓库 `skills/` 的链接且版本一致；若 Skill 工具返回的正文版本低于 `node dist/cli.js skill status` 显示的版本，直接 Read 仓库 `skills/<name>/SKILL.md`，以仓库源为准；
+- 【可选】开工前可运行 `node scripts/check-skill-live.mjs` 作本机环境体检；本仓开发直接读仓库 `skills/`，全局副本过期不影响仓库开发，若 Skill 工具返回的正文版本低于 `node dist/cli.js skill status` 显示的版本，直接 Read 仓库 `skills/<name>/SKILL.md`，以仓库源为准；
 - CLI：执行 `toolkit` 命令时使用 `node dist/cli.js` 直调本仓库产物；修改 `src/` 后先 `pnpm build` 再执行，保证验证的是最新代码。
 
 ## 维护者发布前核对

@@ -89,7 +89,8 @@ describe("任务级提交隔离", () => {
     }
     // reportText 与人类输出同源，agent 可直接贴回正文
     expect(result.reportText).toEqual(renderReport(result.report!))
-    expect(result.reportText?.[0]).toContain("计划完成：1/1")
+    expect(result.reportText?.[0]).toContain("进度：1/1")
+    expect(result.reportText?.[1]).toContain("计划完成：已完成（1）")
   })
 
   it("报告键与计划表同款：日期 + 12 位哈希", () => {

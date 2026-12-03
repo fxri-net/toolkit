@@ -473,8 +473,6 @@ const tailSteps = [
   { id: "cli-smoke", label: "CLI 冒烟 --help", args: ["dist/cli.js", "--help"], env: cliEnv },
   { id: "cli-smoke", label: "CLI 冒烟 task --help", args: ["dist/cli.js", "task", "--help"], env: cliEnv },
   { id: "cli-smoke", label: "CLI 冒烟 release --help", args: ["dist/cli.js", "release", "--help"], env: cliEnv },
-  // 技能真源：安装落点必须指向仓库 skills/ 且版本一致，防止会话继续读旧副本
-  { id: "skill-live", label: "技能真源一致性（安装落点）", args: ["scripts/check-skill-live.mjs"] },
   // 技能规范：本仓技能必须通过 lint；--base 下内容变更未递增即失败，默认档只告警篇幅
   { id: "skill-lint", label: "技能规范校验（skill lint）", args: ["dist/cli.js", "skill", "lint", "skills", "--base", skillBase], env: cliEnv },
   { label: "任务区体检与 active 暂存检查（task check --staged）", args: ["dist/cli.js", "task", "check", "--staged"], env: { TZ: "Asia/Shanghai", ...cliEnv } },

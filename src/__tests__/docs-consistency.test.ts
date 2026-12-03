@@ -814,6 +814,14 @@ describe("文档一致性：根描述文案单一真源", () => {
     expect(tagline?.startsWith(sharedPrefix)).toBe(true)
   })
 
+  it("工作流规则要求开工前先复述需求理解", () => {
+    const workflow = readDoc("templates/rules/workflow.md")
+    expect(workflow).toContain("先复述再行动")
+    expect(workflow).toContain("需求理解")
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md")).toContain("一句自然语言需求理解")
+    expect(readDoc("docs/rules/ai.md")).toContain("先复述再行动")
+  })
+
   it("随包文件不引用本仓根 scripts/，参考实现说明区分随包与不随包", () => {
     for (const file of ["skills/README.md", "skills/fxri-plan-task/references/skill-dirs.generated.md"]) {
       expect(readDoc(file), `${file} 仍引用根 scripts/`).not.toMatch(/(^|[^a-zA-Z0-9_.-])scripts\//m)

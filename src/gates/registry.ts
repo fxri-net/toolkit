@@ -45,6 +45,7 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "commit-archive", label: "提交归档一致性", waivable: true },
   { id: "archive-normalize", label: "归档块归一", waivable: true },
   { id: "archive-placement", label: "归档落位检查", waivable: true },
+  { id: "concept-history", label: "概念配套检查（历史完整性）", waivable: true },
   { id: "mapping-tests", label: "映射测试", waivable: true },
   { id: "unregistered-changes", label: "未登记业务改动", waivable: true },
   { id: "carrier-registration", label: "载体登记", waivable: true },

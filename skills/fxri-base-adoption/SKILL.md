@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 概念采纳：任何「某类做法怎么落地 / 要不要引入 / 有没有更规范的做法」的请求都归这里，含评估未推送提交是否值得整合，以及工程、交付、安全、协作、分发各域的做法与工具选型（示例非穷举）。只要用户描述做法类现象、要求改法或落地方案，或遇到不熟悉 / 非常规做法，就默认加载；用户没点名概念目录也算。进入后先用 toolkit concept route 按原话定位，再取采纳步骤；无匹配即退出，不强行套用。唯一不覆盖：直接编写业务代码。
 license: MIT
 metadata:
-  version: "0.1.44"
+  version: "0.1.45"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.44（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 0.1.45（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -63,3 +63,6 @@ metadata:
 - 多版本运行时测试口径：[version-matrix.md](./references/version-matrix.md)。
 - 多面一致走查口径：[multi-face.md](./references/multi-face.md)。
 - 改动面口径：[change-surface.md](./references/change-surface.md)。
+- 派生同步口径：[derived-sync.md](./references/derived-sync.md)。
+- 跨平台基线：[cross-platform.md](./references/cross-platform.md)。
+- 输出契约：[output-contract.md](./references/output-contract.md)。

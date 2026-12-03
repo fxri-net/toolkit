@@ -419,7 +419,7 @@ function checkUnusedReferences(target: SkillTarget, files: SkillFile[], issues: 
   for (const file of files) {
     if (!file.rel.startsWith(`${REFERENCES_DIR}/`)) continue
     if (referenced.has(basename(file.rel))) continue
-    pushIssue(issues, file.abs, "warn", "reference-unused", `未被引用的 reference：${file.rel}`)
+    pushIssue(issues, file.abs, "error", "reference-unused", `未被引用的 reference：${file.rel}`)
   }
 }
 

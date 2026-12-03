@@ -158,8 +158,8 @@ toolkit task report --ack          # 只有一个待回显时清除
 toolkit task report --ack <键>     # 多个待回显时点名清除
 ```
 
-- `task commit` 产生简报 / 总结时写待回显；每条汇报在提交后的下一条回复逐条贴出，不跨任务合并，再 `--ack`。
-- 报告用纯文本贴出，块末不留空行；报告后可继续写总结或说明，紧接下一行，不要求报告必须放在最后。
+- `task commit` 简报 / 总结写待回显；中间贴第 1 行，末任务贴两行（进度 + 计数），行间空一行，纯文本不加代码块；每条下一条回复贴出、不合并，再 `--ack`。
+- 报告后可继续写总结或说明，紧接下一行，块末不留空行，不要求报告必须放在最后。
 - 存在待回显时，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 被阻断；`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。
 - 待回显按任务唯一键存于 `.toolkit/cache/report/`，文件损坏时命令报错并给出文件路径。
 

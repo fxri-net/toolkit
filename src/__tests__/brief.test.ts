@@ -36,13 +36,13 @@ describe("进度汇报", () => {
     expect(lines[0]).toContain("下一步：任务丙")
   })
 
-  it("末任务输出完成总结并列计划内全部任务", () => {
+  it("末任务输出完成总结与状态计数", () => {
     const report = buildReport({ file: "x.md", content: block(3, 3, "无"), commit: "def5678", planTable })
     expect(report?.kind).toBe("summary")
     const lines = renderReport(report!)
-    expect(lines[0]).toContain("计划完成：3/3")
-    expect(lines[1]).toContain("任务甲（已完成）")
-    expect(lines[1]).toContain("任务丙（已完成）")
+    expect(lines[0]).toContain("进度：3/3")
+    expect(lines[0]).toContain("任务：任务丙（已完成）")
+    expect(lines[1]).toContain("计划完成：已完成（3）")
     expect(lines.join("\n")).toContain("验证：")
     expect(lines.join("\n")).toContain("收尾：")
   })
@@ -73,8 +73,8 @@ describe("进度汇报", () => {
     const report = buildReport({ file: "x.md", content: block(2, 3, "无"), commit: "def5678", planTasks })
     expect(report?.kind).toBe("summary")
     const lines = renderReport(report!)
-    expect(lines[0]).toContain("计划结束：3/3（已完成 2 · 已放弃 1）")
-    expect(lines[1]).toContain("任务乙（已放弃）")
+    expect(lines[0]).toContain("进度：2/3")
+    expect(lines[1]).toContain("计划完成：已完成（2） · 已放弃（1）")
   })
 
   it("计划缓存缺失但任务块可扫描时，仍出完成总结", () => {
@@ -84,7 +84,7 @@ describe("进度汇报", () => {
     ]
     const report = buildReport({ file: "x.md", content: block(2, 2, "无"), commit: "def5678", planTasks })
     expect(report?.kind).toBe("summary")
-    expect(renderReport(report!)[0]).toContain("计划完成：2/2")
+    expect(renderReport(report!)[0]).toContain("进度：2/2")
   })
 
   it("缺计划位置返回 null，存量任务不产出汇报", () => {
