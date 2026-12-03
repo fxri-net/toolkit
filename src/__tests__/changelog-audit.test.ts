@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { auditChangesets, formatAuditReport } from "../changelog/audit"
+import { auditChangesets, formatAuditReport, readChangesetSummaries } from "../changelog/audit"
+import { findUntypedChangesetEntries } from "../changelog/format"
+import { assertNoConsolidatedChangesets, findConsolidatedChangesets } from "../changelog/changeset-files"
 import { tempDir } from "./helpers"
 
 // 临时目录统一清理
@@ -41,6 +43,27 @@ describe("formatAuditReport", () => {
     expect(output).toContain("- toolkit usage")
     expect(output).toContain("a.md｜新增：`toolkit usage` 命令域")
     expect(output).toContain("b.md｜修复：`toolkit usage` 统计错误")
+  })
+})
+
+describe("变更集文件身份", () => {
+  it("发现 consolidated-* 时拒绝审计与概览", () => {
+    const dir = changesetDir({
+      "a.md": "---\n\"@fxri/toolkit\": patch\n---\n\n- 修复：独立问题\n",
+      "consolidated-x.md": "---\n\"@fxri/toolkit\": patch\n---\n\n- 修复：聚合条目\n",
+    })
+    expect(findConsolidatedChangesets(dir)).toEqual(["consolidated-x.md"])
+    expect(() => assertNoConsolidatedChangesets(dir)).toThrow("聚合变更集")
+    expect(() => auditChangesets(dir)).toThrow("聚合变更集")
+    expect(() => readChangesetSummaries(dir)).toThrow("聚合变更集")
+    expect(() => findUntypedChangesetEntries(dir, [])).toThrow("聚合变更集")
+  })
+
+  it("无聚合文件时正常通过", () => {
+    const dir = changesetDir({ "a.md": "---\n\"@fxri/toolkit\": patch\n---\n\n- 修复：独立问题\n" })
+    expect(findConsolidatedChangesets(dir)).toEqual([])
+    expect(() => assertNoConsolidatedChangesets(dir)).not.toThrow()
+    expect(readChangesetSummaries(dir)).toHaveLength(1)
   })
 })
 

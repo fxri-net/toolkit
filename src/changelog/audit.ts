@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from "node:fs"
 import { readTextFile } from "../read-text"
 import { join } from "node:path"
 import { SKILL_PREFIX } from "../skills/prefix"
+import { assertNoConsolidatedChangesets } from "./changeset-files"
 
 // 参与净变更合并的类型：文档、清理、依赖与重大变更不参与
 const NET_TYPES = ["新增", "修改", "修复", "优化"] as const
@@ -62,6 +63,7 @@ function summarizeChangeset(file: string, content: string): ChangesetSummary {
 
 // 列出待发布变更集：跳过 README，按文件名排序
 export function readChangesetSummaries(dir = ".changeset"): ChangesetSummary[] {
+  assertNoConsolidatedChangesets(dir)
   if (!existsSync(dir)) return []
   return readdirSync(dir)
     .filter((name) => name.endsWith(".md") && name !== "README.md")
@@ -163,6 +165,7 @@ function parseEntry(line: string): { type: string; text: string } | null {
 
 // 扫描变更集目录：按对象聚合，返回可能需要在发布前合并的候选
 export function auditChangesets(dir = ".changeset"): AuditCandidate[] {
+  assertNoConsolidatedChangesets(dir)
   if (!existsSync(dir)) return []
   const entries: AuditEntry[] = []
   for (const name of readdirSync(dir).sort()) {

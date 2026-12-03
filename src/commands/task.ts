@@ -39,6 +39,7 @@ import { EXIT } from "../exit-codes"
 import type { TaskRow, TaskSummary, TaskView, TaskFilter, ImportTarget } from "../tasks/types"
 import { ALL_STATUSES } from "../tasks/types"
 import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
+import { findConsolidatedChangesets } from "../changelog/changeset-files"
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
@@ -92,7 +93,14 @@ function hasPendingChangeset(dir = ".changeset"): boolean {
 // 前缀识别遍历全部配置语言，自定义语言不误报；与 changelog 侧 warnUntypedEntries 互补，不在同一命令内重复触发
 function changesetPrefixIssues(): CheckIssue[] {
   const langs = Object.values(resolveLanguages())
+  // 聚合变更集是硬错误：文件身份被破坏，必须恢复原文件后逐文件润色
+  const aggregated = findConsolidatedChangesets(".changeset").map((file) => ({
+    level: "error" as const,
+    file,
+    message: "聚合变更集：润色必须在各自文件内完成，删除该文件并恢复原变更集",
+  }))
   return [
+    ...aggregated,
     ...findUntypedChangesetEntries(".changeset", langs).map((entry) => ({
       level: "warn" as const,
       file: entry.file,

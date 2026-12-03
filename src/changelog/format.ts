@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import { collectChangelogs, type CollectOptions } from "./collect"
+import { assertNoConsolidatedChangesets } from "./changeset-files"
 import { redactText } from "../privacy/redact"
 import { todayDash } from "../date"
 import { line, style } from "../term-style"
@@ -187,6 +188,7 @@ export interface UntypedChangesetEntry {
 // 前缀识别取全局表与各配置语言自有前缀的并集，自定义语言不误报；
 // 依赖源条目经 explicitSlot 归 deps 不计缺前缀；缩进续行随父条目迁属，不参与识别
 export function findUntypedChangesetEntries(dir: string, langs: ChangelogLanguage[]): UntypedChangesetEntry[] {
+  assertNoConsolidatedChangesets(dir)
   const extra = extraPrefixes(langs.flatMap((lang) => lang.groups ?? []))
   const found: UntypedChangesetEntry[] = []
   let names: string[]

@@ -14,7 +14,7 @@
 | [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.8.8 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝） | core |
 | [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.2.11 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档；新增落档完整性复核（最近几轮全覆盖、共识清单、规范复核） | core |
 | [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.77 | 方案落盘：七列计划表（执行方式 / 整表预建档 / ack 去重 / 最新哈希）→ 逐仓建档 → 校验 → 归档 → 规范沉淀；落档覆盖最近几轮细节并做规范复核；汇报先打印、贴正文后 ack | core |
-| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.33 | changesets 发版与多语言 CHANGELOG 维护 | optional |
+| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.34 | changesets 发版与多语言 CHANGELOG 维护；润色在各自文件内完成，禁止 consolidated-* 聚合文件 | optional |
 | [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.2.3 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
 | [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.14 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案与表格可读性、标题形态）、分类骨架、标题与索引、导航与 404、命令示例对齐 | optional |
 | [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.13 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |

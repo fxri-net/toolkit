@@ -46,7 +46,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 
 行为细节：
 
-- `audit`：只读扫描 `.changeset/*.md`，先按显式对象标识（反引号、`fxri-*`、`toolkit <命令>`、`--flag`）聚合，再用自然语言短语相似度兜底
+- `audit`：只读扫描 `.changeset/*.md`，先按显式对象标识（反引号、`fxri-*`、`toolkit <命令>`、`--flag`）聚合，再用自然语言短语相似度兜底；遇到 `consolidated-*` 聚合文件直接报错，要求恢复原文件后逐文件处理
   - 同一对象出现至少两种净变更类型时列出候选，不修改任何文件
 - `mirror`：从根 `CHANGELOG.md` 生成文档站镜像页，剥离源 H1、拼固定页头并校验至少一个版本块
   - 默认 `CHANGELOG.md` → `docs/changelog.md`
