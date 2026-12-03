@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { defaultRunner, planAffected, runAffected, verifyTask } from "../tasks/verify-task"
+import { ackPlan } from "../tasks/plan"
 import { tempDir } from "./helpers"
 
 describe("改动面验收", () => {
@@ -185,7 +186,7 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("计划租约缺失只提示，不阻断验收", () => {
+  it("计划表未确认展示时不通过验收", () => {
     const dir = tempDir("fxts-tk-affected-")
     const tasksDir = join(dir, ".tasks")
     mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
@@ -222,6 +223,50 @@ describe("改动面验收", () => {
       "",
     ].join("\n")
     writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    expect(result.ok).toBe(false)
+    expect(result.steps.find((step) => step.name === "计划表展示")?.detail).toContain("未确认展示")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("计划已展示但租约缺失时只提示，不阻断验收", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const tasksDir = join(dir, ".tasks")
+    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const body = [
+      "---",
+      "owner: 测试",
+      "status: 进行中",
+      "created: 20261201",
+      "updated: 20261201",
+      "completed: ''",
+      "depends_on: []",
+      "scope: cli",
+      "---",
+      "",
+      "# 任务甲",
+      "",
+      "> 计划：20261201-abcdef123456",
+      "",
+      "## 背景",
+      "",
+      "背景",
+      "",
+      "## 实施方案",
+      "",
+      "1. 步骤",
+      "",
+      "## 影响范围",
+      "",
+      "- 文件：src/alpha.ts",
+      "",
+      "## 验证方式",
+      "",
+      "- 无",
+      "",
+    ].join("\n")
+    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    ackPlan(dir, "20261201-abcdef123456")
     const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
     expect(result.warnings.join("\n")).toContain("task plan --show")
     expect(result.ok).toBe(true)

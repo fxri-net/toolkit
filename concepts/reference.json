@@ -22,6 +22,7 @@
     "first-paint-stability": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },
     "history-compaction": { "commands": ["toolkit task", "toolkit concept run"], "skills": ["fxri-base-adoption", "fxri-base-safety"], "templates": [], "checks": [] },
     "history-integrity-check": { "commands": ["toolkit concept run"], "skills": ["fxri-base-adoption"], "templates": [], "checks": ["src/__tests__/concept-tools.test.ts"] },
+    "holistic-rename": { "commands": [], "skills": ["fxri-plan-task"], "templates": [], "checks": ["scripts/check-consistency.mjs"] },
     "license-attribution": { "commands": [], "skills": [], "templates": [], "checks": ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md"] },
     "migration-backup": { "commands": ["toolkit upgrade"], "skills": ["fxri-base-safety"], "templates": [], "checks": [] },
     "minimal-entry": { "commands": ["toolkit upgrade"], "skills": [], "templates": [], "checks": [] },

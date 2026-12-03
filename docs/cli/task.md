@@ -24,7 +24,7 @@ toolkit task stats --format json  # 统计结果 JSON 输出
 toolkit task export 报表.xlsx     # 导出任务（写文件按扩展名识别 csv / xlsx / json）
 toolkit task import 需求清单.csv --dry-run # 导入预演
 toolkit task add --title "命令分组" --scope cli --plan-hash <hash> --yes # 新建任务档（TTY 无参进入交互；非 TTY 须 --yes）
-toolkit task resume 命令分组      # 恢复：打印计划表并续租（默认文本输出即展示位）
+toolkit task resume 命令分组      # 恢复：打印计划表并续租（贴正文后手动 --ack）
 toolkit task report 命令分组      # 打印该条汇报（贴入回复正文后 --ack 删除记录）
 toolkit task update 命令分组 --status 进行中 --plan-hash <hash> --yes # 改状态 / 字段；转进行中须带计划哈希，终态须同时给 --completed
 toolkit task update 命令分组 --start-proof "全部开始，按计划执行" --yes # 补记开工凭据；无执行动作写 无需执行（仅评估/记录）
@@ -71,8 +71,8 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 ### 计划表（plan）
 
 - 渲染固定七列计划表并缓存 24 小时；执行方式取闭集（执行 / 仅建档 / 单独授权 / 只读）。
-- 文本输出即展示位：贴入回复正文后运行 `task plan --ack <hash>`；同一哈希再次调用只提示「已展示」，不重复打印；显式重印用 `task plan --show <hash>`。`--format json` 供机器读取，不受 ack 抑制。
-- 展示计划表不是新闸门，已授权先执行、展示放末尾；只认最新计划哈希，旧表须重算并回写任务档。
+- 输出即展示位：贴入回复正文后运行 `task plan --ack <hash>`；同一哈希只提示已展示，重印用 `task plan --show <hash>`；`--format json` 供机器读取。
+- 展示不是授权闸门，但未 ack 时 `add` / 转进行中 / `verify` / `commit` 被拒；`task resume` 只重印续租，需手动 `ack`。
 - 建档、恢复与哈希校验的完整口径见 [任务指南](../guide/tasks#计划表与进度汇报)
 
 ### 初始化任务区（init）

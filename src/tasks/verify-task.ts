@@ -5,7 +5,7 @@ import { basename, join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
 import { parseRegisteredPaths } from "./commit"
-import { checkPlanConsistency, checkPlanLease } from "./plan-gate"
+import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
 import { stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
 import { inspectTaskCompleteness } from "./completeness"
@@ -228,6 +228,8 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   const warnings = lease.ok ? [] : [lease.detail ?? "计划表租约已过期"]
   // 计划一致性是硬门：列结构、最新哈希、任务行与位置必须与最新计划表对齐
   const consistency = checkPlanConsistency({ cwd, tasksDir: input.tasksDir, content })
+  // 计划展示是硬门：全新开始、中断重启与中断继续都要求计划表已确认展示
+  const display = checkPlanDisplayed({ cwd, tasksDir: input.tasksDir, content })
   const completeness = inspectTaskCompleteness(content)
   // 开工状态：登记文件已有改动却仍是待办 / 搁置，验收前必须先转进行中（硬门，不可豁免）
   const startIssue = startStateIssue({
@@ -254,6 +256,11 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
       id: "plan-consistency",
       ok: consistency.ok,
       detail: consistency.ok ? "通过" : consistency.detail ?? "任务档与最新计划表不一致",
+    },
+    {
+      name: "计划表展示",
+      ok: display.ok,
+      detail: display.ok ? "通过" : display.detail ?? "计划表未确认展示",
     },
   ]
   const unregistered = findUnregistered(cwd, paths, input.tasksDir)

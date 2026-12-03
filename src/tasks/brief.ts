@@ -1,4 +1,4 @@
-// 进度汇报：多任务中间任务输出一行简报，计划内任务全部归档后输出完成总结
+// 进度汇报：多任务中间任务输出一行简报，计划内任务全部归档后输出结束汇报
 import { basename } from "node:path"
 import { titleOf } from "./parse"
 import { planTasks } from "./plan"
@@ -16,9 +16,9 @@ export interface BriefReport {
   next: string
 }
 
-// 完成总结：计划内全部任务与最终提交
-export interface SummaryReport {
-  kind: "summary"
+// 结束汇报：计划内全部任务与最终提交
+export interface FinalReport {
+  kind: "final"
   total: number
   resolved: number
   abandoned: number
@@ -26,7 +26,7 @@ export interface SummaryReport {
   tasks: string[]
 }
 
-export type ProgressReport = BriefReport | SummaryReport
+export type ProgressReport = BriefReport | FinalReport
 
 export interface ReportInput {
   file: string
@@ -66,8 +66,8 @@ export function buildReport(input: ReportInput): ProgressReport | null {
   const allArchived = found.length > 0 && found.every((task) => task.archived)
   const allResolved = allArchived && found.every(isResolved)
   // 无任务块可扫描时退回旧口径：单任务或 N=M 即视为最后一项
-  const isSummary = total === 1 || (fullSet && allResolved) || (found.length === 0 && position.current === position.total)
-  if (!isSummary) {
+  const isFinal = total === 1 || (fullSet && allResolved) || (found.length === 0 && position.current === position.total)
+  if (!isFinal) {
     const nextTask =
       found.find((task) => !task.archived && !isResolved(task) && task.current > position.current) ??
       found.find((task) => !task.archived && !isResolved(task))
@@ -80,10 +80,10 @@ export function buildReport(input: ReportInput): ProgressReport | null {
   const abandoned = found.filter((task) => task.status === "已放弃").length
   // 「已完成」只计完成态；已放弃单独计数
   const resolved = found.length > 0 ? found.filter((task) => task.status === "已完成").length : tasks.length
-  return { kind: "summary", total: Math.max(total, tasks.length), resolved, abandoned, commit: input.commit, tasks }
+  return { kind: "final", total: Math.max(total, tasks.length), resolved, abandoned, commit: input.commit, tasks }
 }
 
-// 文本输出：简报一行；总结固定两行，第二行只给状态计数，不展开任务名
+// 文本输出：简报一行；结束汇报固定两行，第二行固定以「计划结束」开头，只给状态计数，不展开任务名
 export function renderReport(report: ProgressReport): string[] {
   if (report.kind === "brief") {
     return [`进度：${report.current}/${report.total} · 提交：${report.commit} · 任务：${report.task}（已完成） · 下一步：${report.next || "无"}`]
@@ -93,9 +93,13 @@ export function renderReport(report: ProgressReport): string[] {
   const lastTitle = last.replace(/（已放弃）$/, "")
   const statuses = [`已完成（${report.resolved}）`]
   if (report.abandoned > 0) statuses.push(`已放弃（${report.abandoned}）`)
-  const head = report.resolved > 0 ? "计划完成" : "计划结束"
   return [
     `进度：${report.resolved}/${report.total} · 提交：${report.commit} · 任务：${lastTitle}（${lastStatus}） · 下一步：无`,
-    `${head}：${statuses.join(" · ")} · 验证：task verify 通过 · 收尾：已归档，推送 / 发版按需`,
+    `计划结束：${statuses.join(" · ")} · 验证：task verify 通过 · 收尾：已归档`,
   ]
+}
+
+// 展示文本：中间任务一行；结束汇报两行之间留空行，避免 Markdown 把两行并成一段
+export function formatReportText(lines: string[]): string {
+  return lines.join("\n\n")
 }

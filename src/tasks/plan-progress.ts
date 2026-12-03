@@ -1,4 +1,4 @@
-// 计划进度：按计划哈希汇总 active 与 archive 中的任务块，供完成总结使用
+// 计划进度：按计划哈希汇总 active 与 archive 中的任务块，供结束汇报使用
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { listTaskFiles } from "./scan"

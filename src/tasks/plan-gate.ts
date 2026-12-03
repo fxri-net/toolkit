@@ -6,6 +6,7 @@ import { findProjectRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 import {
   collectFiledPlanTasks,
+  isPlanAcked,
   latestPlanHash,
   normalizePlanHash,
   parsePlanHash,
@@ -112,13 +113,36 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
       throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan 重新出表（默认文本输出即展示位）`)
     }
     const rows = planRowsOrThrow(table)
-    // 建档只登记待授权表；转进行中要求该任务行已授权，且整表执行 / 仅建档行已建档
-    if (input.content !== undefined) {
-      assertPlanAuthorized(rows, input.content)
-      if (titleOf(input.content)) assertPlanPrefiled(rows, provided, input.tasksDir)
+    // 建档只登记待授权表；转进行中要求该任务行已授权，且整表执行 / 仅建档行已建档；
+    // 两种入口都要求计划表已在回复正文确认展示，覆盖全新开始与中断后重启
+    if (input.content !== undefined) assertPlanAuthorized(rows, input.content)
+    if (!isPlanAcked(input.cwd, provided)) {
+      throw new Error(
+        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --ack ${planIdFor(input.cwd, provided)}，再重试`,
+      )
     }
+    if (input.content !== undefined && titleOf(input.content)) assertPlanPrefiled(rows, provided, input.tasksDir)
   }
   return { external, planId: planIdFor(input.cwd, provided) }
+}
+
+// 计划展示检查：任务登记了计划表时，必须先重印、贴入回复正文并 ack，才能继续任何写操作；
+// 全新开始、中断后重启与中断后继续共用这一份判定，避免只在状态流转处设卡
+export function checkPlanDisplayed(input: { cwd: string; tasksDir: string; content: string }): { ok: boolean; detail?: string } {
+  const hash = parsePlanHash(input.content)
+  if (!hash) return { ok: true }
+  if (isExternalTasksDir(input.tasksDir, input.cwd)) return { ok: true }
+  if (isPlanAcked(input.cwd, hash)) return { ok: true }
+  return {
+    ok: false,
+    detail: `未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, hash)} 重印，贴入回复正文后运行 toolkit task plan --ack ${planIdFor(input.cwd, hash)}，再重试`,
+  }
+}
+
+// 展示断言：verify / commit 等必经路径用，失败即抛错由调用方统一捕获
+export function assertPlanDisplayed(input: { cwd: string; tasksDir: string; content: string }): void {
+  const result = checkPlanDisplayed(input)
+  if (!result.ok) throw new Error(`计划表${result.detail ?? "未确认展示"}`)
 }
 
 // 租约检查：验收 / 提交前计划表须仍在有效期内；存量任务无「> 计划」时跳过

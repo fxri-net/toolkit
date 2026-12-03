@@ -29,6 +29,7 @@ import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
 import { ackPlan, isPlanAcked, normalizePlanHash, parsePlanHash, parsePlanRows, planHash, planIdFor, planPositionFor, readPlanTable, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
+import { formatReportText } from "../tasks/brief"
 import { pairWaiverInputs } from "../tasks/waivers"
 import { planPayload } from "../tasks/plan-json"
 import { inferScopeDefault } from "../tasks/scope-default"
@@ -1140,10 +1141,13 @@ export function registerTasksCommands(program: Command): void {
           )
           return
         }
-        ackPlan(process.cwd(), parsePlanHash(content))
         console.log("计划表（重印并续租）：")
         console.log(result.table)
-        console.log(line.hint("已续租；工具输出用户不可见，必须贴入回复正文。"))
+        console.log(
+          line.hint(
+            `工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --ack ${planIdFor(process.cwd(), parsePlanHash(content))} 解除开工阻断。`,
+          ),
+        )
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
@@ -1483,7 +1487,7 @@ export function registerTasksCommands(program: Command): void {
           console.log(`已展示，待 ack：${presented.task}；确认已贴入回复正文后运行 toolkit task report ${presented.task} --ack`)
           return
         }
-        for (const line of presented.reportText) console.log(line)
+        console.log(formatReportText(presented.reportText))
         console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task report ${presented.task} --ack`))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)

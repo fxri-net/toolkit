@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { assertNoPendingReports, commitReportHint, commitTask, parseRegisteredPaths, readPendingReports, reportKey } from "../tasks/commit"
 import { ackPendingReport, presentPendingReport } from "../tasks/report"
+import { ackPlan } from "../tasks/plan"
 import { renderReport } from "../tasks/brief"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
@@ -62,10 +63,19 @@ describe("任务级提交隔离", () => {
     expect(paths).toEqual(["a.ts", ".tasks/archive/202612/20261201.md"])
   })
 
-  it("计划租约缺失只提示，不阻断提交", () => {
+  it("计划表未确认展示时阻断提交", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("未确认展示")
+  })
+
+  it("计划已展示但租约缺失时只提示，不阻断提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
+    ackPlan(dir, "20261202-abcdef123456")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.paths).toEqual(["a.txt"])
@@ -92,7 +102,7 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("计划表与任务档不一致")
   })
 
-  it("单任务计划提交后返回完成总结", () => {
+  it("单任务计划提交后返回结束汇报", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
@@ -100,15 +110,15 @@ describe("任务级提交隔离", () => {
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
-    expect(result.report?.kind).toBe("summary")
-    if (result.report?.kind === "summary") {
+    expect(result.report?.kind).toBe("final")
+    if (result.report?.kind === "final") {
       expect(result.report.total).toBe(1)
       expect(result.report.tasks).toEqual(["20261201-测试-任务甲"])
     }
     // reportText 供 --format json 与兼容读取；交付由 task report 一次完成
     expect(result.reportText).toEqual(renderReport(result.report!))
     expect(result.reportText?.[0]).toContain("进度：1/1")
-    expect(result.reportText?.[1]).toContain("计划完成：已完成（1）")
+    expect(result.reportText?.[1]).toContain("计划结束：已完成（1）")
     // 提交输出只给下一步命令提示，不再要求人工粘贴正文
     expect(commitReportHint(result.task, result.commit)).toBe(
       `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印，贴入回复正文后 --ack`,

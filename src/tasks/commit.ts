@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { findActiveTask } from "./edit"
-import { checkPlanConsistency, checkPlanLease } from "./plan-gate"
+import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
 import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
@@ -36,7 +36,7 @@ export interface TaskCommitResult {
   warnings: string[]
   // 任务区在仓库外：归档不随提交，调用方据此提示而不阻断
   external: boolean
-  // 进度汇报：中间任务一行简报，单任务或末任务完成总结；无计划位置为 null
+  // 进度汇报：中间任务一行简报，单任务或末任务结束汇报；无计划位置为 null
   report: ProgressReport | null
   // 汇报文本：供 --format json 与兼容读取；交付走 task report，不再要求人工粘贴
   reportText: string[] | null
@@ -227,6 +227,11 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
   // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
   const issues: string[] = []
+  // 计划展示是硬门：未确认展示的计划表不得进入提交，覆盖中断后直接继续的场景
+  if (active) {
+    const display = checkPlanDisplayed({ cwd, tasksDir: input.tasksDir, content })
+    if (!display.ok) issues.push(`计划表${display.detail ?? "未确认展示"}`)
+  }
   if (!planConsistency.ok) issues.push(`计划表与任务档不一致：${planConsistency.detail ?? "先重算计划表并回写任务档"}`)
   // 本次提交的归档一致性：含业务面文件时须同时含任务区 archive/ 变更；O(登记路径)，不扫历史。
   // 绕过 task commit 的手工提交由 CI 的推送范围校验兜底

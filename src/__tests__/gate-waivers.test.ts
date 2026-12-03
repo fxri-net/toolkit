@@ -11,6 +11,7 @@ import { validateTaskFile, validateTasks } from "../tasks/validate"
 import { GATE_CHECKS } from "../gates/registry"
 import { commitTask } from "../tasks/commit"
 import { stampVerified } from "../tasks/verify-stamp"
+import { ackPlan } from "../tasks/plan"
 import { tempDir } from "./helpers"
 
 const PLAN = "> 计划：20261202-abcdef123456"
@@ -133,6 +134,7 @@ describe("豁免生效", () => {
       taskBody([renderGateWaiver("docs-readability", "允许超长")]).replace("status: 进行中", "status: 已完成"),
     )
     writeFileSync(join(dir, "a.txt"), "a\n")
+    ackPlan(dir, "20261202-abcdef123456")
     stampVerified(dir, "豁免提交", ["a.txt"], tasksDir)
     commitTask({ tasksDir, key: "豁免提交", message: "修改：提交豁免", cwd: dir })
     expect(git(["log", "-1", "--format=%B"])).toContain("Gate-Waiver: docs-readability")
@@ -214,6 +216,7 @@ describe("提交豁免分支", () => {
     mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
     writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-豁免提交.md"), body)
     writeFileSync(join(dir, "a.txt"), "a\n")
+    ackPlan(dir, "20261202-abcdef123456")
     stampVerified(dir, "豁免提交", ["a.txt"], tasksDir)
     return { dir, tasksDir, key: "豁免提交" }
   }

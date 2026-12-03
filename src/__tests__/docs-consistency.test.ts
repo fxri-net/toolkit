@@ -236,10 +236,10 @@ describe("文档一致性：规划态与执行态分离", () => {
     }
   })
 
-  // 过程型操作没有提交，但仍须计划表、里程碑简报与收尾总结；豁免只到任务档与归档
-  it("过程型操作仍出计划表、发里程碑简报并给完成总结", () => {
+  // 过程型操作没有提交，但仍须计划表、里程碑简报与结束汇报；豁免只到任务档与归档
+  it("过程型操作仍出计划表、发里程碑简报并给结束汇报", () => {
     for (const [file, phrases] of [
-      ["skills/fxri-plan-task/references/traceability.md", ["过程型操作", "里程碑", "完成总结"]],
+      ["skills/fxri-plan-task/references/traceability.md", ["过程型操作", "里程碑", "结束汇报"]],
       ["skills/fxri-plan-task/references/plan-table.md", ["过程型操作", "不建档"]],
       ["skills/fxri-plan-task/references/report.md", ["过程型操作", "不执行 `task report`"]],
     ] as const) {
@@ -358,7 +358,7 @@ describe("文档一致性：进度汇报", () => {
     }
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 缺少一行简报").toContain("一行简报")
-    expect(report, "report 缺少完成总结").toContain("完成总结")
+    expect(report, "report 缺少结束汇报").toContain("结束汇报")
     expect(report, "report 未写交付命令").toContain("task report")
     expect(report, "report 未声明唯一展示规则").toContain("唯一展示规则")
   })

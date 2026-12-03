@@ -55,7 +55,8 @@
     { "text": "中文乱码", "expect": "encoding-eol" },
     { "text": "概念和技能有什么区别", "expect": "concept-distribution" },
     { "text": "历史检查可信吗", "expect": "history-integrity-check" },
-    { "text": "为什么只检查部分文件", "expect": "history-integrity-check" }
+    { "text": "为什么只检查部分文件", "expect": "history-integrity-check" },
+    { "text": "整体重命名要改哪些地方", "expect": "holistic-rename" }
   ],
   "paraphrases": [
     { "text": "帮我把提交历史整理一下", "expect": "history-compaction" },

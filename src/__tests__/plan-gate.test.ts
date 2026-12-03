@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { latestPlanHash, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
+import { ackPlan, latestPlanHash, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
 import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { validateTasks } from "../tasks/validate"
 import { tempDir, writeActiveTask, writeArchiveFile } from "./helpers"
@@ -15,6 +15,7 @@ function setup() {
   const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|已授权|待办"]))
   const hash = planHash(table)
   const file = writePlanTemp(root, hash, table)
+  ackPlan(root, hash)
   const id = planIdFor(root, hash)
   writeActiveTask(tasksDir, "20261202-唐启云-任务.md", { body: `> 计划：${id}` })
   return { root, tasksDir, table, hash, id, file }
@@ -50,6 +51,20 @@ describe("计划门禁：开始", () => {
     writePlanTemp(root, hash, table)
     const id = planIdFor(root, hash)
     expect(() => assertPlanStart({ cwd: root, tasksDir, planId: id, content: `> 计划：${id}` })).toThrow("待授权")
+  })
+
+  it("计划表未确认展示时拒绝建档与转进行中", () => {
+    const root = tempDir("fxts-tk-plan-gate-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|已授权|待办"]))
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    const id = planIdFor(root, hash)
+    expect(() => assertPlanStart({ cwd: root, tasksDir, planId: id })).toThrow("未确认展示")
+    expect(() => assertPlanStart({ cwd: root, tasksDir, planId: id, content: `> 计划：${id}` })).toThrow("未确认展示")
+    ackPlan(root, hash)
+    expect(assertPlanStart({ cwd: root, tasksDir, planId: id, content: `> 计划：${id}` }).external).toBe(false)
   })
 })
 
@@ -123,6 +138,7 @@ describe("计划门禁：最新哈希与整表预建档", () => {
     )
     const hash = planHash(table)
     writePlanTemp(root, hash, table)
+    ackPlan(root, hash)
     return { root, tasksDir, table, hash, id: planIdFor(root, hash) }
   }
 
@@ -186,6 +202,7 @@ describe("计划门禁：错误分支与边界", () => {
     )
     const hash = planHash(table)
     writePlanTemp(root, hash, table)
+    ackPlan(root, hash)
     return { root, tasksDir, hash, id: planIdFor(root, hash) }
   }
 
