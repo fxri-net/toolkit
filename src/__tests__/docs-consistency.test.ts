@@ -283,6 +283,28 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/archive-spec.md"), "归档步骤未写固定字段顺序").toContain("来源任务")
   })
 
+  // 授权判定只认结构化信号；新增闸门不得退回关键词白名单
+  it("所有授权闸门共用结构化判据，禁止关键词白名单", () => {
+    const auth = readDoc("skills/fxri-plan-task/references/gate-auth.md")
+    expect(auth, "gate-auth 未写结构化授权原则").toContain("只用结构化信号判定")
+    expect(auth, "gate-auth 未禁止关键词白名单").toContain("禁止关键词白名单")
+    expect(readDoc("AGENTS.md"), "AGENTS 未写授权闸门结构化").toContain("授权闸门结构化")
+    for (const file of ["skills/fxri-base-safety/SKILL.md", "skills/fxri-release-changelog/SKILL.md"]) {
+      expect(readDoc(file), `${file} 未同步结构化授权原则`).toContain("不按关键词白名单")
+    }
+    expect(readDoc("docs/guide/tasks.md"), "任务指南仍是旧的全量授权参数").toContain("--full-intent 全量")
+  })
+
+  // 任务级 / 全量门禁拆分是本仓特有做法；随包技能只写通用分层，不复制本仓命令与流水线细节
+  it("随包技能不出现本仓特有的门禁命令与流水线细节", () => {
+    const forbidden = ["pnpm verify", "--allow-full", "--full-intent", "FX_TOOLKIT_PIPELINE", "concept-history", "cli-golden"]
+    const files = (readdirSync(join(process.cwd(), "skills"), { recursive: true }) as string[]).filter((file) => file.endsWith(".md"))
+    for (const file of files) {
+      const text = readDoc(join("skills", file).split("\\").join("/"))
+      for (const token of forbidden) expect(text.includes(token), `skills/${file} 出现本仓特有细节 ${token}`).toBe(false)
+    }
+  })
+
   // 技能写作的三条通用纪律：写前看体量、引用必须可解析、同一判据只留一处权威表述
   // 一段一行曾被套到脚本块上，导致文档站脚本被压成一行、构建失败：技能与载体都要写明豁免
   it("一段一行豁免代码块与脚本样式块，触达示例路径不加反引号", () => {

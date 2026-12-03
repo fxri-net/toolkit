@@ -29,7 +29,7 @@
 ## 验收方式
 
 - 全量门禁跑 `pnpm verify --full`——**单一步骤清单真源**，步骤定义在 `scripts/verify.mjs`，本地与四处 CI 调用同一份 （GitHub `check` / `windows` / `macos`、GitLab `test`）；**禁止在本文件或 CI 配置里另写步骤枚举**。裁剪参数、流水线判别与适用范围以 `scripts/verify.mjs` 为准（流水线判别只认 `FX_TOOLKIT_PIPELINE`）。
-- **全量门禁只在发版等不可逆流程前跑一次**；任务循环只跑 `task verify`，提交与推送不跑全量（CI 自动承担），归档前只做秒级自检。本地存在未提交改动时 `pnpm verify` / `--full` 会被拒绝（仅阻塞 / 搁置 / 待办任务档除外）；发版准备显式加 `--allow-full --authorization "<用户原句>"`。
+- **全量门禁只在发版等不可逆流程前跑一次**；任务循环只跑 `task verify`，提交与推送不跑全量（CI 自动承担），归档前只做秒级自检。本地存在未提交改动时 `pnpm verify` / `--full` 会被拒绝（仅阻塞 / 搁置 / 待办任务档除外）；发版准备显式加 `--allow-full --full-intent 全量 --full-reason "<为什么任务级门禁不够>"`，同批次最多两次，第三次须 `--force`；原因与任务级门禁反查写入 `.toolkit/cache/full-run-reason.md`。
 - **提交归档一致性在提交时校验**：`task commit` 检查本次提交含业务面文件时必须有归档变更，不扫历史；绕过它的手工提交由 CI 按推送范围兜底。任务级验收与全量口径都内置了「一次列全、不短路」，失败时按输出清单一次改完再重跑。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
 - **任务级验收**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准；归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
@@ -48,6 +48,7 @@
 ## 协作流程约束
 
 - 方案先行、默认拒绝与授权闸门：口径以 `skills/fxri-plan-task/` 为准（入口 `SKILL.md`，判据 `references/gate-auth.md`）。写操作前先回读 gate-auth；方案评价、落档、复核、追加需求与重复规划指令都不构成开工授权，判不准就重出闸门。
+- **授权闸门结构化**：新增任何授权闸门先复用 gate-auth 的闭集字段 / 专用开关 / 上下文模式；自由文本只作审计，禁止另起关键词白名单授予或拒绝授权。
 - 建档评估与任务全流程走本仓 CLI 的 task 域：先 `node dist/cli.js task init` 建任务区，再建档、执行、归档、沉淀。 active 任务档默认不入库（不 `git add`、不加入 `.gitignore`）；归档后只提交 archive 与代码；用户明确要求提交 active 时才用 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1` 放行暂存检查。
 - **命令归属**：一级命令只留工具主业务；概念配套工具统一进 `node dist/cli.js concept run <id> <action>`，不按概念新增一级命令；只读动作直接执行，写动作默认预览并需 `--write`。
 - **破坏性文件操作先限定范围**：递归删除 / 清理 / 迁移只允许作用于仓库、临时目录、`.toolkit/backup` 与已登记技能目录；执行前列出目标并确认，优先用本仓 CLI（`node dist/cli.js`），不用原生 `Remove-Item -Recurse` / `rm -rf`；代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底。披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。

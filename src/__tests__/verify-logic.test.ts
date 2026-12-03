@@ -1,6 +1,6 @@
 // 构建触发面：测试文件不触发构建，源码、构建配置与 tsconfig 仍触发
 import { describe, expect, it } from "vitest"
-import { fullRunAuthorizationProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "../../scripts/verify-logic.mjs"
+import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "../../scripts/verify-logic.mjs"
 
 describe("verify 构建触发面", () => {
   it("测试文件不触发构建", () => {
@@ -59,17 +59,32 @@ describe("verify 环境抖动判定", () => {  it("文件占用、权限与超�
 })
 
 describe("本地全量授权", () => {
+  const ok = { allowFull: true, intent: "全量", reason: "任务级门禁漏了规则快照", forced: false, attempts: 0 }
+
   it("未申请放行时不限制", () => {
-    expect(fullRunAuthorizationProblem(false, "")).toBeNull()
+    expect(fullRunIntentProblem({ ...ok, allowFull: false })).toBeNull()
   })
 
-  it("--allow-full 缺授权原句或原句为空时拒绝", () => {
-    expect(fullRunAuthorizationProblem(true, "")).toContain("--authorization")
-    expect(fullRunAuthorizationProblem(true, "   ")).toContain("--authorization")
+  it("缺意图、非法意图或任务级意图都拒绝", () => {
+    expect(fullRunIntentProblem({ ...ok, intent: "" })).toContain("--full-intent")
+    expect(fullRunIntentProblem({ ...ok, intent: "随便" })).toContain("全量 / 任务级")
+    expect(fullRunIntentProblem({ ...ok, intent: "任务级" })).toContain("task verify")
   })
 
-  it("附用户授权原句时放行", () => {
-    expect(fullRunAuthorizationProblem(true, "发版前跑一次全量")).toBeNull()
+  it("全量意图缺原因拒绝，有原因放行", () => {
+    expect(fullRunIntentProblem({ ...ok, reason: "  " })).toContain("--full-reason")
+    expect(fullRunIntentProblem(ok)).toBeNull()
+  })
+
+  it("自由文本不参与判定：只认意图、原因与频次等结构化字段", () => {
+    // 函数签名不含授权原句，调用方无法把自然语言塞进判定
+    expect(fullRunIntentProblem(ok)).toBeNull()
+    expect(fullRunIntentProblem({ ...ok, reason: "   " })).toContain("--full-reason")
+  })
+
+  it("同批次两次后第三次须 --force", () => {
+    expect(fullRunIntentProblem({ ...ok, attempts: 2 })).toContain("--force")
+    expect(fullRunIntentProblem({ ...ok, attempts: 2, forced: true })).toBeNull()
   })
 })
 

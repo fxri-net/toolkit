@@ -34,6 +34,17 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("规则页与规则模板映射到 CLI 快照测试", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "cli-golden.test.ts"), "")
+    for (const path of ["templates/rules/core.md", "docs/rules/ai.md"]) {
+      const plan = planAffected([path], dir)
+      expect(plan.tests, path).toEqual(["src/__tests__/cli-golden.test.ts"])
+    }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("任务模块测试按 task- 前缀命名也能映射", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "tasks"), { recursive: true })

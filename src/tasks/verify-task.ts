@@ -82,6 +82,11 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
     if (test) tests.add(test)
     else unmatched.push(source)
   }
+  // 规则页与规则模板的变化会在 CLI 快照里体现，任务级验收时一并跑，避免漂移拖到全量才暴露
+  if (paths.some((p) => p.startsWith("templates/rules/") || p.startsWith("docs/rules/"))) {
+    const snapshotTest = "src/__tests__/cli-golden.test.ts"
+    if (existsSync(`${cwd}/${snapshotTest}`)) tests.add(snapshotTest)
+  }
   const docs = paths.some((p) => p.startsWith("docs/") || p === "README.md")
   const skills = paths.some((p) => p.startsWith("skills/") || p.startsWith("src/skills/"))
   const templates = paths.some((p) => p.startsWith("templates/"))

@@ -56,16 +56,31 @@ export function blockingWorkingTreeChanges(entries, tasksRel, statusByPath) {
   })
 }
 
+// 全量意图闭集：任务级直接拒绝，只有「全量」才进入原因与频次校验
+export const FULL_INTENTS = ["全量", "任务级"]
+// 同一批次最多允许两次全量尝试；第三次起须显式 --force
+export const MAX_FULL_RUNS = 2
+
 /**
- * 全量放行授权：--allow-full 必须附用户授权原句，避免任务期用标志绕过未提交改动检查。
- * @param {boolean} allowFull 是否给了 --allow-full
- * @param {string} authorization 用户授权原句
+ * 全量放行判定：用闭集意图与原因判授权，自由文本只作审计，不做关键词匹配。
+ * @param {object} input 判定输入
+ * @param {boolean} input.allowFull 是否给了 --allow-full
+ * @param {string} input.intent 全量意图（全量 / 任务级）
+ * @param {string} input.reason 为什么任务级门禁不够
+ * @param {boolean} input.forced 是否给了 --force
+ * @param {number} input.attempts 本批次已尝试次数
  * @return {string|null} 问题说明；null 表示可放行或未申请放行
  */
-export function fullRunAuthorizationProblem(allowFull, authorization) {
+export function fullRunIntentProblem({ allowFull, intent, reason, forced = false, attempts = 0 }) {
   if (!allowFull) return null
-  if (String(authorization ?? "").trim()) return null
-  return "已给 --allow-full 但缺少 --authorization <用户授权原句>；任务期请用 task verify，发版等确需全量时附用户原句"
+  if (!String(intent ?? "").trim()) return "已给 --allow-full 但缺少 --full-intent <全量|任务级>；任务循环请直接用 task verify"
+  if (!FULL_INTENTS.includes(intent)) return `--full-intent 只接受 ${FULL_INTENTS.join(" / ")}（实际：${intent}）`
+  if (intent === "任务级") return "全量意图为任务级：任务循环请直接用 task verify，不要跑全量"
+  if (!String(reason ?? "").trim()) return "全量意图须附 --full-reason \"<为什么任务级门禁不够>\"，用于记录跳过任务级的原因"
+  if (attempts >= MAX_FULL_RUNS && !forced) {
+    return `本批次已跑过 ${attempts} 次全量；第三次起须加 --force 并写明继续原因，避免反复全量掩盖任务级漏项`
+  }
+  return null
 }
 
 /**

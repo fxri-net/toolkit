@@ -1,10 +1,10 @@
 import { spawn, spawnSync } from "node:child_process"
-import { mkdirSync, readFileSync, readdirSync, statSync, existsSync } from "node:fs"
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, existsSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
-import { dirname, join, relative, resolve, sep } from "node:path"
+import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
-import { fullRunAuthorizationProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "./verify-logic.mjs"
+import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild } from "./verify-logic.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
 // 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与四处 CI（GitHub check / windows / macos、GitLab test）共用同一份清单。
@@ -42,6 +42,31 @@ let fullAuthorization = ""
       continue
     }
     if (arg.startsWith("--authorization=")) fullAuthorization = arg.slice("--authorization=".length)
+  }
+}
+// 全量意图与原因：闭集意图判授权，原因用于记录「为什么任务级门禁不够」；授权原句只作审计
+let fullIntent = ""
+let fullReason = ""
+{
+  const args = process.argv.slice(2)
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]
+    for (const name of ["--full-intent", "--full-reason"]) {
+      if (arg === name) {
+        const value = args[i + 1]
+        if (value && !value.startsWith("--")) {
+          if (name === "--full-intent") fullIntent = value
+          else fullReason = value
+          i += 1
+        }
+        break
+      }
+      if (arg.startsWith(`${name}=`)) {
+        if (name === "--full-intent") fullIntent = arg.slice(name.length + 1)
+        else fullReason = arg.slice(name.length + 1)
+        break
+      }
+    }
   }
 }
 const excludeIds = new Set()
@@ -634,6 +659,65 @@ function activeTaskStatuses(tasksDir) {
   return statuses
 }
 
+// 全量尝试计数与原因记录：同一批次（按 HEAD 判定）最多两次，第三次须 --force
+const FULL_RUN_ATTEMPTS = join(root, ".toolkit", "cache", "full-run-attempts.json")
+const FULL_RUN_REASON = join(root, ".toolkit", "cache", "full-run-reason.md")
+
+function currentHead() {
+  const res = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" })
+  return res.status === 0 ? res.stdout.trim() : "no-head"
+}
+
+function readFullRunAttempts() {
+  try {
+    const parsed = JSON.parse(readFileSync(FULL_RUN_ATTEMPTS, "utf8"))
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+// 本批次尝试次数：只数同一 HEAD 的记录，提交后自然进入新批次
+function batchAttempts(head) {
+  return readFullRunAttempts().filter((item) => item?.head === head).length
+}
+
+function recordFullRunAttempt(head) {
+  const attempts = readFullRunAttempts()
+  attempts.push({ at: new Date().toISOString(), head })
+  mkdirSync(dirname(FULL_RUN_ATTEMPTS), { recursive: true })
+  writeFileSync(FULL_RUN_ATTEMPTS, `${JSON.stringify(attempts, null, 2)}\n`, "utf8")
+}
+
+// 进行中任务键：全量门禁跳过任务级时，用它反查 task verify 是否漏跑
+function inProgressTaskKeys(tasksDir) {
+  return [...activeTaskStatuses(tasksDir).entries()]
+    .filter(([, status]) => status === "进行中")
+    .map(([path]) => basename(path, ".md"))
+}
+
+// 没有验收戳表示该任务可能没跑 task verify，或验收后文件已变；只提醒，不阻断
+function missingVerifyStamps(keys) {
+  return keys.filter((key) => !existsSync(join(root, ".toolkit", "cache", "verify", `${key.replace(/[\\/:*?"<>|]/g, "_")}.json`)))
+}
+
+// 原因落盘：记录时间、批次、任务键、授权原句（审计）与任务级门禁反查结果
+function recordFullRunReason({ head, reason, authorization, taskKeys, missing }) {
+  const now = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" })
+  const lines = [
+    `- 时间：${now}`,
+    `- 批次：${head}`,
+    `- 意图：${fullIntent}`,
+    `- 原因：${reason}`,
+    `- 授权原句（审计）：${authorization || "(未提供)"}`,
+    `- 进行中任务：${taskKeys.length > 0 ? taskKeys.join("、") : "无"}`,
+    `- 任务级门禁反查：${missing.length > 0 ? `以下任务没有验收戳：${missing.join("、")}` : "进行中任务均有验收戳"}`,
+  ]
+  mkdirSync(dirname(FULL_RUN_REASON), { recursive: true })
+  if (!existsSync(FULL_RUN_REASON)) appendFileSync(FULL_RUN_REASON, "# 全量门禁放行记录\n", "utf8")
+  appendFileSync(FULL_RUN_REASON, `\n${lines.join("\n")}\n`, "utf8")
+}
+
 // 工作区未提交改动：忽略文件不出现在 git status 里
 function workingTreeEntries() {
   const res = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" })
@@ -648,11 +732,19 @@ reportToolchain()
 if (gateWaivers.size > 0) console.log(`授权豁免（只提醒、不计入失败）：${[...gateWaivers].join("、")}`)
 const startedAt = Date.now()
 
-// 本地全量闸门：任务期间只要有未提交改动（阻塞 / 搁置 / 待办的 active 任务档除外）就拒绝全量
+// 本地全量闸门：任务期间只要有未提交改动（阻塞 / 搁置 / 待办的 active 任务档除外）就拒绝全量；
+// 确需全量时用闭集意图 + 原因放行，授权原句只记录审计，不做关键词匹配
+const fullHead = currentHead()
 if (!isCI && !preflight) {
-  const authorizationProblem = fullRunAuthorizationProblem(allowFull, fullAuthorization)
-  if (authorizationProblem) {
-    console.error(`\n✖ ${authorizationProblem}`)
+  const problem = fullRunIntentProblem({
+    allowFull,
+    intent: fullIntent,
+    reason: fullReason,
+    forced: flags.has("--force"),
+    attempts: batchAttempts(fullHead),
+  })
+  if (problem) {
+    console.error(`\n✖ ${problem}`)
     process.exit(1)
   }
 }
@@ -670,11 +762,22 @@ if (!isCI && !preflight && !allowFull) {
     console.error(`\n✖ 本地全量门禁被拒绝：存在 ${gate.files.length} 个未提交改动`)
     for (const file of gate.files.slice(0, 10)) console.error(`  - ${file}`)
     if (gate.files.length > 10) console.error(`  …另有 ${gate.files.length - 10} 个`)
-    console.error('  ↳ 任务循环请用 task verify；确需全量（如发版准备）加 --allow-full --authorization "<用户原句>"')
+    console.error('  ↳ 任务循环请用 task verify；确需全量（如发版准备）加 --allow-full --full-intent 全量 --full-reason "<为什么任务级门禁不够>"')
     process.exit(1)
   }
 }
-if (allowFull) console.log(`\n⚠️ 已按用户授权放行本地全量门禁：${fullAuthorization}`)
+if (allowFull && !isCI && !preflight) {
+  const tasksDir = resolveTasksDir()
+  const taskKeys = inProgressTaskKeys(tasksDir)
+  const missing = missingVerifyStamps(taskKeys)
+  recordFullRunAttempt(fullHead)
+  recordFullRunReason({ head: fullHead, reason: fullReason, authorization: fullAuthorization, taskKeys, missing })
+  console.log(`\n⚠️ 已按全量意图放行本地全量门禁：${fullReason}`)
+  console.log(`  授权原句（仅审计）：${fullAuthorization || "(未提供)"}；记录：.toolkit/cache/full-run-reason.md`)
+  if (missing.length > 0) {
+    console.warn(`⚠️ 全量门禁将跳过任务级门禁；以下进行中任务没有验收戳，请确认已跑 task verify 且映射测试无漏项：${missing.join("、")}`)
+  }
+}
 
 // 预检口径：只复用静态与仓库自检清单，不安装依赖、不跑单测 / 构建 / 文档构建 / 收尾步骤
 if (preflight) {
