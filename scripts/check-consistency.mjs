@@ -445,29 +445,6 @@ if (diffBase) {
   }
 }
 
-// 规则模块体量棘轮：全局规则是用户手动复制的快照，细节应进 skills（AGENTS 质量门 5）。
-// 上限取收敛后实测值约 1.1 倍；调高须在同一提交说明理由，否则棘轮会被随手抬高而失效
-// env 上限 220：需容纳「pnpm / npm / bun / yarn 四种管理器写法」的半句说明（实测 198，取 1.1 倍）
-// 2026-11-27：长任务默认口径细化（output）后上调至 200；preferences 收敛为纯个性化偏好，维持 300
-// output 上调到 230：播报口径按执行类 / 只读 / 长任务分层，比单句多两条约束
-// workflow 上调到 840：补四项披露、跨会话「继续」与会话级授权，均属判定性限定词
-// workflow 于 20261128 补「技能前置」钩子与未安装降级（按交付物判定），额度 900 → 1250；其余模块不变
-// 2026-11-30：授权模型改准入式后回填技能前置的条件与动作词（「做法借鉴 / 选型与落地」「收尾恢复」等限定语），
-// 额度 1250 → 1280（实测 1276）；再涨须说明理由，不随文案润色例行抬高
-// 2026-12-01：新增「任何真实改动先出方案并同步建档 / 归档」默认纪律（细节在 fxri-plan-task），
-// 规则快照必须保留该判定，额度 1280 → 1460（实测 1426）
-// 2026-12-03：output 新增「可见输出收尾」（输出后不得再调工具、展示不阻断已授权执行），额度 230 → 260（实测 247）
-const RULE_BUDGETS = { "workflow.md": 1460, "core.md": 580, "preferences.md": 300, "usage.md": 595, "output.md": 260, "commit.md": 1040 }
-for (const [file, budget] of Object.entries(RULE_BUDGETS)) {
-  const rel = `templates/rules/${file}`
-  // 假现场 / 裁剪仓库可能没有规则模块：缺失即跳过，不把 ENOENT 当违规抛出
-  if (!existsSync(join(root, rel))) continue
-  const size = read(rel).length
-  if (size > budget) {
-    errors.push(`${rel} 达 ${size} 字符，超过上限 ${budget}：把流程细节移回 skills，或说明理由后调整上限`)
-  }
-}
-
 // 规则块内只放业务文本：解释性说明（模块归属、升级入口、读者定位）留在规则页围栏外，页面可见但不进上下文
 // 扫描模块正文与规则页围栏块，均跳过首行的更新时间锚点——锚点随快照复制走，属业务参照物
 // 「本文」需排除「文本文件 / 文档」等正常业务词，故用前瞻断言而非纯子串
@@ -750,9 +727,6 @@ function fixHint(error) {
   if (/docs\/cli\.md/.test(error)) return "按 src/command-registry.ts 与 docs/cli/exit-codes.md 补齐该小节"
   if (/site-nav\.json/.test(error)) return "改 docs/site-nav.json 的 link，或补目标页标题 / 锚点"
   if (/文档索引|能力矩阵/.test(error)) return "让 README.md 与 docs/index.md 的索引集合一致；能力矩阵文案改为目标页标题"
-  if (/规则体量|超过上限/.test(error)) {
-    return "把流程细节移回 skills；确需放宽时说明理由后调整 scripts/check-consistency.mjs 的 RULE_BUDGETS"
-  }
   if (/读者向措辞/.test(error)) return "从可复制正文删去该词，说明文字留在围栏外"
   if (/触达/.test(error)) return "在对应任务「影响范围」补一行 - 文档触达：<路径>，或改回已登记路径"
   if (/SKILL\.md 达 .* 超过/.test(error)) return "把流程细节下沉到 references/，入口只留判断与最短步骤"

@@ -158,10 +158,9 @@ toolkit task report --ack          # 只有一个待回显时清除
 toolkit task report --ack <键>     # 多个待回显时点名清除
 ```
 
-- `task commit` 简报 / 总结写待回显；中间贴第 1 行，末任务贴两行，行间空一行；下一条回复贴出、不合并、结束本轮，`--ack` 下一轮执行。
-- 末任务先跑全量门禁再贴报告；同一份报告只贴一次；块末不留空行，之后不得再调工具。
-- 存在待回显时，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 被阻断；`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。
-- 待回显按任务唯一键存于 `.toolkit/cache/report/`，文件损坏时命令报错并给出文件路径。
+- `task commit` 简报 / 总结写待回显；中间贴第 1 行，末任务贴两行，行间空一行；下一条回复贴出、不合并、结束本轮，纯文本不加代码块，`--ack` 下一轮执行。
+- 末任务先跑全量门禁再贴报告；同一份报告只贴一次；块末不留空行，报告后可继续写总结或说明，但不得再调工具。
+- 未 ack 前阻断写命令与新建计划；放行清单、待回显文件位置与损坏处置见 [任务指南](../guide/tasks#计划表与进度汇报)。
 
 ### 任务体检（check）
 

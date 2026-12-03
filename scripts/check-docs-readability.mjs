@@ -12,6 +12,7 @@ export const MAX_PARAGRAPH = 300
 // 表格数据单元格上限：长文挤在单元格里会迫使读者横向长距离扫视，超过即下沉为列表或子节
 export const MAX_TABLE_CELL = 120
 // 页面体量只按正文渲染字符计；不再限制行数
+// 超限先拆页或把细节下沉为子页，不得删除行为约束来凑额度
 export const MAX_PAGE_CHARS = 12000
 export const BASELINE_PATH = ["scripts", "docs-readability-baseline.json"]
 

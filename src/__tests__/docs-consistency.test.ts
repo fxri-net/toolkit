@@ -383,14 +383,40 @@ describe("文档一致性：进度汇报", () => {
       for (const phrase of phrases) expect(readDoc(file), `${file} 缺少「${phrase}」`).toContain(phrase)
     }
   })
+
+  // 压缩 CLI 页时曾删掉展示约束，测试只覆盖指南与技能而漏检；CLI 页须保留关键约束并指向指南单一真源
+  it("CLI 任务页保留进度汇报的展示约束与指南指针", () => {
+    const cli = readDoc("docs/cli/task.md")
+    for (const phrase of ["纯文本不加代码块", "不合并", "块末不留空行", "报告后可继续写总结", "`--ack` 下一轮执行"]) {
+      expect(cli, `docs/cli/task.md 缺少「${phrase}」`).toContain(phrase)
+    }
+    expect(cli, "docs/cli/task.md 未指向任务指南的进度汇报小节").toContain("../guide/tasks#计划表与进度汇报")
+    const guide = readDoc("docs/guide/tasks.md")
+    expect(guide, "任务指南缺少报告块末尾不留空行").toContain("报告块末尾不留空行")
+    expect(guide, "任务指南缺少待回显文件位置").toContain(".toolkit/cache/report/")
+  })
 })
 
-// 可见输出之后不得再调工具：规则层、计划表与报告参考、概念目录须同时锁住，避免只改一处
+// 输出收尾与不可逆回显属可变流程：规则层只留稳定纪律，细则落在技能，避免全局规则快照失同步
 describe("文档一致性：可见输出收尾", () => {
-  it("规则层写明可见输出收尾且展示不阻断已授权执行", () => {
+  it("规则层不承载可见输出收尾流程细节，长任务播报下沉到报告参考", () => {
     const rule = readDoc("templates/rules/output.md")
-    expect(rule, "output 规则缺少可见输出收尾").toContain("可见输出收尾")
-    expect(rule, "output 规则缺少展示不阻断已授权执行").toContain("展示不阻断已授权执行")
+    expect(rule, "output 规则仍在复述可见输出收尾").not.toContain("可见输出收尾")
+    expect(rule, "output 规则仍在复述展示不阻断已授权执行").not.toContain("展示不阻断已授权执行")
+    expect(rule, "output 规则仍在复述长任务播报细节").not.toContain("长任务中间只报关键节点")
+    expect(readDoc("skills/fxri-plan-task/references/report.md"), "report 未承接长任务播报口径").toContain("长任务中间只报关键节点")
+  })
+
+  it("不可逆动作回显口径在闸门、AGENTS、发版与收尾技能一致", () => {
+    const phrase = "已授权时直接执行，回显随本轮结果在末尾展示；未授权时回显后结束本轮等待确认"
+    for (const file of [
+      "skills/fxri-plan-task/references/gate-auth.md",
+      "AGENTS.md",
+      "skills/fxri-release-changelog/SKILL.md",
+      "skills/fxri-plan-recap/SKILL.md",
+    ]) {
+      expect(readDoc(file), `${file} 未同步不可逆动作回显口径`).toContain(phrase)
+    }
   })
 
   it("计划表与闸门参考写明展示不是新闸门、不因展示结束本轮", () => {

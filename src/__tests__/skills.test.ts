@@ -1,8 +1,10 @@
 // skills 包内分发：目标解析、安装（软链 / 副本 / 幂等 / 冲突）、现场状态、卸载与链接自愈
 // 用例统一把 home 注入独立临时目录，产物只落在临时目录，绝不触碰真实用户全局技能目录
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, normalize } from "node:path"
+import { pathToFileURL } from "node:url"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { removeArtifact } from "../skills/source/artifact"
 import { CARRIER_VERSION, ENTRY_VERSION, entryVersionText } from "../conventions/format"
@@ -18,6 +20,8 @@ import {
   installProjectSkills,
   installSkills,
   listPackageSkills,
+  planProjectSkills,
+  planSkills,
   pnpmStableEntry,
   projectSkillsStatus,
   projectStateFile,
@@ -31,6 +35,7 @@ import {
   resetSkillsRootCache,
   resolveCanonicalReaders,
   resolveSkillTargets,
+  resolveSource,
   setPackageRootForTest,
   skillsLinkDir,
   skillsPackageDir,
@@ -38,6 +43,7 @@ import {
   skillsStateFile,
   skillsStatus,
   skillTargetLabel,
+  writeSkillsInstallConfig,
 } from "../skills"
 import { tempDir } from "./helpers"
 
@@ -1423,6 +1429,69 @@ describe("项目侧技能分发（真源副本 + 薄壳）", () => {
     expect(existsSync(join(project, PROJECT_SOURCE_DIR, skill.name))).toBe(true)
     expect(report.stateRemoved).toBe(false)
     expect(existsSync(projectStateFile(project))).toBe(true)
+  })
+})
+
+// --no-source-refresh 透传：安装 / 预演 / 项目面入口都复用既有缓存，不再发起远程刷新
+describe("--no-source-refresh 透传", { timeout: 30000 }, () => {
+  // 建最小 git 仓库作为远程来源：skills.json + 单技能 + v1.0.0 标签
+  function makeRemoteRepo(): string {
+    const dir = mkdtempSync(join(home, "fxts-tk-refresh-repo-"))
+    mkdirSync(join(dir, "skills", "demo"), { recursive: true })
+    writeFileSync(
+      join(dir, "skills", "demo", "SKILL.md"),
+      "---\nname: demo\ndescription: demo\nmetadata:\n  version: \"0.1.0\"\n  tier: optional\n---\n\n# demo\n",
+      "utf8",
+    )
+    writeFileSync(
+      join(dir, "skills.json"),
+      JSON.stringify({ formatVersion: 1, name: "refresh-demo", version: "0.1.0", skills: [{ name: "demo", path: "skills/demo" }] }),
+      "utf8",
+    )
+    const git = (args: string[]): void => {
+      execFileSync("git", args, { cwd: dir, stdio: "ignore" })
+    }
+    git(["init", "-q"])
+    git(["add", "."])
+    git(["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "init"])
+    git(["tag", "v1.0.0"])
+    return dir
+  }
+
+  // 收集报告里各目标行的技能名，便于断言两个面都解析到来源技能
+  function plannedNames(report: ReturnType<typeof planSkills>): string[] {
+    return report.targets.flatMap((target) => target.items.map((item) => item.name))
+  }
+
+  it("sourceRefresh=false 在安装、预演与项目面入口均跳过刷新", () => {
+    const repo = makeRemoteRepo()
+    const url = pathToFileURL(repo).href
+    // 预热缓存后移走源仓库：此后任何刷新都会 fetch 失败并告警
+    resolveSource(`${url}#v1.0.0`, { name: "refresh-demo", temporary: false })
+    renameSync(repo, `${repo}-moved`)
+    // 登记来源时把 ref 写进地址：collectSources 只把 url 交给来源解析
+    writeSkillsInstallConfig({ sources: { "refresh-demo": { url: `${url}#v1.0.0` } } })
+    const project = mkdtempSync(join(home, "fxts-tk-refresh-proj-"))
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    try {
+      // 对照：缺省行为会尝试刷新并告警，证明下面的断言确实能检出刷新
+      installSkills({ skills: ["demo"], dryRun: true })
+      expect(warn.mock.calls.flat().join("\n")).toContain("远程来源刷新失败")
+      warn.mockClear()
+
+      // 全局面安装 / 预演
+      expect(installSkills({ skills: ["demo"], dryRun: true, sourceRefresh: false }).skills).toContain("demo")
+      expect(plannedNames(planSkills({ skills: ["demo"], sourceRefresh: false }))).toContain("demo")
+      // 项目面安装 / 预演
+      expect(installProjectSkills({ cwd: project, skills: ["demo"], dryRun: true, sourceRefresh: false }).skills).toContain("demo")
+      expect(plannedNames(planProjectSkills({ cwd: project, skills: ["demo"], sourceRefresh: false }))).toContain("demo")
+
+      expect(warn.mock.calls.flat().join("\n")).not.toContain("远程来源刷新失败")
+    } finally {
+      warn.mockRestore()
+      rmSync(`${repo}-moved`, { recursive: true, force: true })
+      rmSync(project, { recursive: true, force: true })
+    }
   })
 })
 

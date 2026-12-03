@@ -128,5 +128,5 @@ toolkit task commit <键> -m "类型：描述"
 - 任务区在仓库外时只提交仓库内文件，归档留在任务库并提示，不阻断提交。
 - 提交后按登记路径把真实索引刷到新 HEAD，工作区不残留假变更，其他已暂存内容不受影响。不跑门禁、不改工作区，可用 `git reset` 回退。
 - 提交成功后输出进度汇报：多任务中间任务一行简报，单任务或全部归档后出两行完成总结（第 1 行进度，第 2 行状态计数）；`--format json` 取 `data.reportText` 贴回正文一次。
-- 每条汇报在提交后的下一条回复贴出，逐条展示、不跨任务合并；末任务两行之间空一行，纯文本不加代码块；`--ack` 只能在贴出之后执行。
-- 回显后运行 `task report --ack`；存在待回显时，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 会被阻断，`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。
+- 每条汇报在提交后的下一条回复贴出，逐条展示、不跨任务合并；末任务两行之间空一行，纯文本不加代码块，报告块末尾不留空行；`--ack` 只能在贴出之后执行。
+- 回显后运行 `task report --ack`；存在待回显时，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 会被阻断，`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。待回显文件存于 `.toolkit/cache/report/`，文件损坏时报错并给出路径。
