@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { findActiveTask } from "./edit"
-import { checkPlanLease } from "./plan-gate"
+import { checkPlanConsistency, checkPlanLease } from "./plan-gate"
 import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
@@ -45,12 +45,14 @@ export interface TaskCommitResult {
 // 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
 export { parseRegisteredPaths } from "./registered-paths"
 
-// 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并交付
+// 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并 ack
 export interface PendingReport {
   task: string
   commit: string
   reportText: string[]
   createdAt: string
+  // 已打印时间：区分「打印过」与「已贴入回复正文并 ack」
+  printedAt?: string
 }
 
 export interface PendingReportRecord extends PendingReport {
@@ -66,7 +68,7 @@ export function reportKey(taskKey: string): string {
 
 // 提交成功后的汇报提示：只给下一步命令，不输出正文
 export function commitReportHint(task: string, commit: string): string {
-  return `汇报已生成：${task} · ${commit}；运行 toolkit task report ${task} 打印并交付`
+  return `汇报已生成：${task} · ${commit}；运行 toolkit task report ${task} 打印，贴入回复正文后 --ack`
 }
 
 function pendingReportDir(cwd: string): string {
@@ -100,6 +102,7 @@ export function readPendingReports(cwd: string): PendingReportRecord[] {
       commit: record.commit,
       reportText: record.reportText as string[],
       createdAt: typeof record.createdAt === "string" ? record.createdAt : "",
+      printedAt: typeof record.printedAt === "string" ? record.printedAt : undefined,
       file,
     })
   }
@@ -113,7 +116,20 @@ export function assertNoPendingReports(cwd: string, dir?: string): void {
   const items = readPendingReports(scope)
   if (items.length === 0) return
   const tasks = items.map((item) => item.task).join("、")
-  throw new Error(`存在待交付的汇报：${tasks}；先运行 toolkit task report <任务键> 打印并交付后继续`)
+  throw new Error(`存在待交付的汇报：${tasks}；先运行 toolkit task report <任务键> 打印并贴入回复正文，再 --ack 后继续`)
+}
+
+// 标记已打印：只写 printedAt，不删除记录；ack 与正文是否贴入由下一命令确认
+export function markPendingReportPrinted(record: PendingReportRecord): void {
+  const payload = {
+    schemaVersion: "1.0",
+    task: record.task,
+    commit: record.commit,
+    reportText: record.reportText,
+    createdAt: record.createdAt,
+    printedAt: new Date().toISOString(),
+  }
+  writeFileSync(record.file, `${JSON.stringify(payload, null, 2)}\n`, "utf8")
 }
 
 // 原子写待交付：同任务稳定落同一个键，重复写覆盖而不是堆多份
@@ -186,9 +202,11 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const taskKey = active ? basename(file, ".md") : /^## (.+)$/m.exec(content)?.[1]?.trim() || basename(file, ".md")
   // 计划租约只作提醒：收尾阶段再阻断没有意义；其余预检仍一次性聚合后统一抛出
   const warnings: string[] = []
+  let planConsistency: { ok: boolean; detail?: string } = { ok: true }
   if (active) {
     const lease = checkPlanLease({ cwd, tasksDir: input.tasksDir, content })
     if (!lease.ok) warnings.push(lease.detail ?? "计划表租约已过期")
+    planConsistency = checkPlanConsistency({ cwd, tasksDir: input.tasksDir, content })
   }
   const paths = parseRegisteredPaths(content)
   const gitRoot = findGitRoot(cwd) ?? cwd
@@ -209,6 +227,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
   // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
   const issues: string[] = []
+  if (!planConsistency.ok) issues.push(`计划表与任务档不一致：${planConsistency.detail ?? "先重算计划表并回写任务档"}`)
   // 本次提交的归档一致性：含业务面文件时须同时含任务区 archive/ 变更；O(登记路径)，不扫历史。
   // 绕过 task commit 的手工提交由 CI 的推送范围校验兜底
   const ARCHIVE_BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "concepts/"]

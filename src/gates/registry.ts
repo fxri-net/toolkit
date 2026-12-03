@@ -51,6 +51,11 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "carrier-registration", label: "载体登记", waivable: true },
   { id: "plan-hash-consistency", label: "同日计划哈希一致性", waivable: true },
   { id: "plan-lease", label: "计划表租约", waivable: true },
+  // 计划表硬门：列结构、整表预建档、最新哈希与任务档一致，授权不改变结果
+  { id: "plan-schema", label: "计划表列结构", waivable: false },
+  { id: "plan-prefiling", label: "整表预建档", waivable: false },
+  { id: "plan-latest", label: "最新计划哈希", waivable: false },
+  { id: "plan-consistency", label: "计划表与任务档一致性", waivable: false },
 ]
 
 const BY_ID = new Map(GATE_CHECKS.map((check) => [check.id, check]))

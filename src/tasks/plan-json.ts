@@ -6,7 +6,7 @@ export interface PlanPayload {
   reminder: string
 }
 
-const REMINDER = "本输出即展示；必要时在回复末尾复述，其后不再调工具"
+const REMINDER = "工具输出用户不可见，必须贴入回复正文；同一计划哈希贴过一次后不再重复打印"
 
 export function planPayload(table: string, hash: string, id: string): PlanPayload {
   return { table, hash, id, reminder: REMINDER }

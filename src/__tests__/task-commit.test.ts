@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { assertNoPendingReports, commitReportHint, commitTask, parseRegisteredPaths, readPendingReports, reportKey } from "../tasks/commit"
-import { clearPendingReport, deliverPendingReport } from "../tasks/report"
+import { ackPendingReport, presentPendingReport } from "../tasks/report"
 import { renderReport } from "../tasks/brief"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
@@ -75,6 +75,23 @@ describe("任务级提交隔离", () => {
     expect(result.reportText).toBeNull()
   })
 
+  it("计划表结构与任务档不一致时阻断提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）\n`, "utf8")
+    mkdirSync(join(dir, ".toolkit", "cache", "plan"), { recursive: true })
+    const legacy = [
+      "| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |",
+      "| --- | --- | --- | --- | --- | --- |",
+      "| 1 | R1 | 20261201-测试-任务甲 | 原句 | 已授权 | 进行中 |",
+    ].join("\n")
+    writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261202-abcdef123456.md"), `${legacy}\n`, "utf8")
+    stamp(dir, tasksDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("计划表与任务档不一致")
+  })
+
   it("单任务计划提交后返回完成总结", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
@@ -94,7 +111,7 @@ describe("任务级提交隔离", () => {
     expect(result.reportText?.[1]).toContain("计划完成：已完成（1）")
     // 提交输出只给下一步命令提示，不再要求人工粘贴正文
     expect(commitReportHint(result.task, result.commit)).toBe(
-      `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印并交付`,
+      `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印，贴入回复正文后 --ack`,
     )
   })
 
@@ -117,14 +134,17 @@ describe("任务级提交隔离", () => {
     expect(pending.map((item) => item.task)).toEqual(["20261201-测试-任务甲"])
     expect(pending[0]?.reportText).toEqual(result.reportText)
     expect(() => assertNoPendingReports(dir)).toThrow("待交付")
-    const delivered = deliverPendingReport(dir)
-    expect(delivered.map((item) => item.task)).toEqual(["20261201-测试-任务甲"])
-    expect(delivered[0]?.reportText).toEqual(result.reportText)
+    const presented = presentPendingReport(dir)
+    expect(presented?.task).toBe("20261201-测试-任务甲")
+    expect(presented?.reportText).toEqual(result.reportText)
+    // 打印后仍保留记录，ack 才清除
+    expect(readPendingReports(dir)).toHaveLength(1)
+    expect(ackPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
     expect(() => assertNoPendingReports(dir)).not.toThrow()
   })
 
-  it("--ack 兼容别名只清除不打印", () => {
+  it("未打印禁止 ack，打印后 ack 才清除", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
@@ -132,7 +152,11 @@ describe("任务级提交隔离", () => {
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
-    expect(clearPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(() => ackPendingReport(dir)).toThrow("尚未打印")
+    expect(presentPendingReport(dir)?.alreadyPrinted).toBe(false)
+    // 重复调用不重复打印，只返回已展示标记
+    expect(presentPendingReport(dir)?.alreadyPrinted).toBe(true)
+    expect(ackPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
   })
 

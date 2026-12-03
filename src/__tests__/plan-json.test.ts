@@ -9,10 +9,10 @@ describe("计划表 JSON 载荷", () => {
       table: "| 表 |",
       hash: "abcdef123456",
       id: "20261202-abcdef123456",
-      reminder: "本输出即展示；必要时在回复末尾复述，其后不再调工具",
+      reminder: "工具输出用户不可见，必须贴入回复正文；同一计划哈希贴过一次后不再重复打印",
     })
-    expect(payload.reminder).toContain("本输出即展示")
-    expect(payload.reminder).toContain("不再调工具")
+    expect(payload.reminder).toContain("工具输出用户不可见")
+    expect(payload.reminder).toContain("必须贴入回复正文")
     expect(payload.reminder).not.toContain("data.table")
   })
 })

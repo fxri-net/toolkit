@@ -505,6 +505,8 @@ const tailSteps = [
   { id: "cli-smoke", label: "CLI 冒烟 release --help", args: ["dist/cli.js", "release", "--help"], env: cliEnv },
   // 技能规范：本仓技能必须通过 lint；--base 下内容变更未递增即失败，默认档只告警篇幅
   { id: "skill-lint", label: "技能规范校验（skill lint）", args: ["dist/cli.js", "skill", "lint", "skills", "--base", skillBase], env: cliEnv },
+  // 计划表硬门：列结构、整表预建档、最新哈希与任务档一致性；只读，不修复
+  { id: "plan-schema", label: "计划表结构与预建档（只读）", args: ["dist/cli.js", "task", "check", "--plan-only"], env: { TZ: "Asia/Shanghai", ...cliEnv } },
   { label: "任务区体检与 active 暂存检查（task check --staged）", args: ["dist/cli.js", "task", "check", "--staged"], env: { TZ: "Asia/Shanghai", ...cliEnv } },
   // 隐私扫描：档位 off（未启用）时立即通过，业务仓库默认零噪音
   { id: "privacy", label: "隐私扫描（privacy.localPaths 档位）", args: ["dist/cli.js", "privacy", "scan"], env: cliEnv },

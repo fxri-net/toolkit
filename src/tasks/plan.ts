@@ -13,18 +13,23 @@ export interface PlanRow {
   requirement: string
   task: string
   instruction: string
+  action: string
   authorization: string
   status: string
 }
 
-const PLAN_COLUMNS = ["顺序", "需求 ID", "任务", "原始指令", "授权", "状态"] as const
+// 计划表列名与列序的单一真源：渲染、解析、文档断言与 golden 均以此为准
+export const PLAN_COLUMNS = ["顺序", "需求 ID", "任务", "原始指令", "执行方式", "授权", "状态"] as const
+
+// 执行方式闭集：决定授权后建档与推进方式
+export const PLAN_ACTIONS = ["执行", "仅建档", "单独授权", "只读"] as const
 
 // 渲染固定列 Markdown 表：顺序从 1 连续、行序即执行顺序
 export function renderPlanTable(rows: PlanRow[]): string {
   const header = `| ${PLAN_COLUMNS.join(" | ")} |`
   const divider = `| ${PLAN_COLUMNS.map(() => "---").join(" | ")} |`
   const body = rows.map((row) =>
-    `| ${[row.order, row.requirement, row.task, row.instruction, row.authorization, row.status].join(" | ")} |`,
+    `| ${[row.order, row.requirement, row.task, row.instruction, row.action, row.authorization, row.status].join(" | ")} |`,
   )
   return [header, divider, ...body].join("\n")
 }
@@ -32,6 +37,40 @@ export function renderPlanTable(rows: PlanRow[]): string {
 // 拆分计划表行：去掉首尾竖线后按竖线取单元格
 function tableCells(line: string): string[] {
   return line.split("|").slice(1, -1).map((cell) => cell.trim())
+}
+
+// 解析计划表为结构化行：列名与列序必须与 PLAN_COLUMNS 完全一致，执行方式须在闭集内
+export function parsePlanTable(table: string): { rows: PlanRow[]; error?: string } {
+  const lines = table.replace(/\r\n?/g, "\n").split("\n")
+  const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
+  if (headerIndex < 0) return { rows: [], error: "计划表缺少表头" }
+  const header = tableCells(lines[headerIndex] ?? "")
+  if (header.length !== PLAN_COLUMNS.length || header.some((cell, index) => cell !== PLAN_COLUMNS[index])) {
+    return { rows: [], error: `计划表列结构不符：${header.join(" | ")}；应为 ${PLAN_COLUMNS.join(" | ")}` }
+  }
+  const rows: PlanRow[] = []
+  for (let i = headerIndex + 2; i < lines.length; i += 1) {
+    const line = lines[i] ?? ""
+    if (!line.startsWith("|")) break
+    const cells = tableCells(line)
+    if (cells.length !== PLAN_COLUMNS.length) return { rows: [], error: `计划表行列数不符：${line.trim()}` }
+    const order = Number(cells[0])
+    if (!Number.isInteger(order) || order <= 0) return { rows: [], error: `计划表顺序非法：${cells[0]}` }
+    const action = cells[4] ?? ""
+    if (!PLAN_ACTIONS.includes(action as (typeof PLAN_ACTIONS)[number])) {
+      return { rows: [], error: `计划表执行方式非法：${action || "空"}；可选 ${PLAN_ACTIONS.join(" / ")}` }
+    }
+    rows.push({
+      order,
+      requirement: cells[1] ?? "",
+      task: cells[2] ?? "",
+      instruction: cells[3] ?? "",
+      action,
+      authorization: cells[5] ?? "",
+      status: cells[6] ?? "",
+    })
+  }
+  return { rows }
 }
 
 // 从计划表按顺序取任务名；表缺失或列不匹配时返回空数组
@@ -77,6 +116,53 @@ export const PLAN_TTL_MS = 24 * 60 * 60 * 1000
 // 缓存目录：.toolkit/cache/plan（该目录被忽略片段覆盖）
 function planDir(cwd: string): string {
   return join(findProjectRoot(cwd), ".toolkit", "cache", "plan")
+}
+
+// 最新计划指针：只认最近一次出表 / 重印的哈希，防止沿用被替换的旧表
+function latestFile(cwd: string): string {
+  return join(planDir(cwd), "latest")
+}
+
+// 写入最新计划指针
+export function writeLatestPlan(cwd: string, hash: string): void {
+  const normalized = normalizePlanHash(hash)
+  if (!normalized) return
+  const file = latestFile(cwd)
+  mkdirSync(join(file, ".."), { recursive: true })
+  writeFileSync(file, normalized, "utf8")
+}
+
+// 读取最新计划哈希；无指针返回空串（存量仓库不阻断）
+export function latestPlanHash(cwd: string): string {
+  try {
+    return normalizePlanHash(readFileSync(latestFile(cwd), "utf8").trim())
+  } catch {
+    return ""
+  }
+}
+
+// 已展示标记：同一计划哈希在缓存有效期内只提示一次，显式重印走 --show
+function ackFile(cwd: string, hash: string): string {
+  return join(planDir(cwd), `${normalizePlanHash(hash)}.ack`)
+}
+
+// 标记计划表已在回复正文展示
+export function ackPlan(cwd: string, hash: string): void {
+  const normalized = normalizePlanHash(hash)
+  if (!normalized) return
+  mkdirSync(planDir(cwd), { recursive: true })
+  writeFileSync(ackFile(cwd, normalized), String(Date.now()), "utf8")
+}
+
+// 是否已展示过；标记随计划缓存一同过期
+export function isPlanAcked(cwd: string, hash: string, now = Date.now()): boolean {
+  const normalized = normalizePlanHash(hash)
+  if (!normalized) return false
+  try {
+    return now - Number(readFileSync(ackFile(cwd, normalized), "utf8").trim()) <= PLAN_TTL_MS
+  } catch {
+    return false
+  }
 }
 
 // 计划标识：`YYYYMMDD-<hash>` 才算合法；任务档与 CLI 只接受这一种
@@ -126,6 +212,7 @@ export function writePlanTemp(cwd: string, hash: string, table: string, now = ne
   const file = planTempFile(cwd, hash, now)
   mkdirSync(join(file, ".."), { recursive: true })
   writeFileSync(file, `${table}\n`, "utf8")
+  writeLatestPlan(cwd, hash)
   return file
 }
 
@@ -165,6 +252,45 @@ function currentStatuses(tasksDir: string, planId: string): Map<string, string> 
   return statuses
 }
 
+// 计划位置：`> 计划位置：第 N 个（共 M 个）；…`；缺失或非法返回 null
+export function parsePlanPositionLine(content: string): { current: number; total: number } | null {
+  const matched = /^>\s*计划位置：第\s*(\d+)\s*个（共\s*(\d+)\s*个）/m.exec(content)
+  if (!matched) return null
+  const current = Number(matched[1])
+  const total = Number(matched[2])
+  if (!Number.isInteger(current) || !Number.isInteger(total) || current <= 0 || total < current) return null
+  return { current, total }
+}
+
+// 已落档任务：标题、计划哈希、是否仍在 active、计划位置；整表预建档与一致性校验共用
+export interface FiledPlanTask {
+  title: string
+  hash: string
+  active: boolean
+  position: { current: number; total: number } | null
+}
+
+// 收集 active 与归档中已落档的全部任务，按标题供计划表逐行核对
+export function collectFiledPlanTasks(tasksDir: string): FiledPlanTask[] {
+  const filed: FiledPlanTask[] = []
+  for (const file of listTaskFiles(join(tasksDir, "active"))) {
+    const content = readFileSync(file, "utf8")
+    const title = /^# (.+)$/m.exec(content)?.[1]?.trim()
+    if (!title) continue
+    filed.push({ title, hash: parsePlanHash(content), active: true, position: parsePlanPositionLine(content) })
+  }
+  for (const file of listTaskFiles(join(tasksDir, "archive"))) {
+    const content = readFileSync(file, "utf8")
+    for (const block of content.split(/\n(?=## )/)) {
+      // 真实归档块首行是 `## 日期-负责人-简述`，任务标题在 `# …`；测试夹具可直接用 `## 标题`
+      const title = (/^# (.+)$/m.exec(block)?.[1] ?? /^## (.+)$/m.exec(block)?.[1])?.trim()
+      if (!title) continue
+      filed.push({ title, hash: parsePlanHash(block), active: false, position: parsePlanPositionLine(block) })
+    }
+  }
+  return filed
+}
+
 // 重印前刷新「状态」列：计划表缓存是计划时快照，恢复时按任务档当前状态覆盖
 export function refreshPlanStatuses(table: string, tasksDir: string, planId: string): string {
   const statuses = currentStatuses(tasksDir, planId)
@@ -197,6 +323,7 @@ export function showPlanTable(cwd: string, hash: string, now = new Date(), tasks
     const cached = readFileSync(file, "utf8").trim()
     if (!cached) return null
     utimesSync(file, now, now)
+    writeLatestPlan(cwd, hash)
     return tasksDir ? refreshPlanStatuses(cached, tasksDir, hash) : cached
   } catch {
     return null
@@ -213,9 +340,9 @@ export function sweepPlanTemps(cwd: string, now = Date.now(), referenced: Readon
     return
   }
   for (const name of names) {
-    if (!name.endsWith(".md")) continue
-    // 文件名里的哈希：去掉 .md 与可选的 YYYYMMDD- 前缀
-    const hash = name.replace(/\.md$/, "").replace(/^\d{8}-/, "")
+    if (!name.endsWith(".md") && !name.endsWith(".ack")) continue
+    // 文件名里的哈希：去掉扩展名与可选的 YYYYMMDD- 前缀
+    const hash = name.replace(/\.(md|ack)$/, "").replace(/^\d{8}-/, "")
     if (referenced.has(hash)) continue
     const file = join(dir, name)
     try {
@@ -237,15 +364,18 @@ export function removePlanTemp(file: string): void {
   rmSync(file, { force: true })
 }
 
-// 解析 --row：需求ID|任务|原始指令|授权|状态；顺序按传入次序自动编号
+// 解析 --row：需求ID|任务|原始指令|执行方式|授权|状态；顺序按传入次序自动编号
 export function parsePlanRows(values: string[]): PlanRow[] {
   return values.map((value, index) => {
-    const [requirement = "", task = "", instruction = "", authorization = "", status = "待执行"] = value
+    const [requirement = "", task = "", instruction = "", action = "", authorization = "", status = "待办"] = value
       .split("|")
       .map((item) => item.trim())
     if (!requirement || !instruction || !task) {
       throw new Error(`计划行缺少必填列（需求 ID / 任务 / 原始指令）：${value}`)
     }
-    return { order: index + 1, requirement, task, instruction, authorization, status }
+    if (!PLAN_ACTIONS.includes(action as (typeof PLAN_ACTIONS)[number])) {
+      throw new Error(`计划行执行方式非法：${action || "空"}；可选 ${PLAN_ACTIONS.join(" / ")}（${value}）`)
+    }
+    return { order: index + 1, requirement, task, instruction, action, authorization, status }
   })
 }

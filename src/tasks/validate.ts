@@ -3,9 +3,10 @@
 import { readFileSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
-import { parseFrontmatter } from "./parse"
+import { parseFrontmatter, titleOf } from "./parse"
 import { parseRegisteredPaths } from "./commit"
-import { parsePlanHash } from "./plan"
+import { latestPlanHash, parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } from "./plan"
+import { checkPlanPrefiling, isExternalTasksDir } from "./plan-gate"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
 import { readDeclaredEndpoints, validateTaskFile } from "./validate-file"
@@ -86,6 +87,76 @@ function findPlanHashIssues(files: string[]): CheckIssue[] {
       check: "plan-hash-consistency",
       message: `同日同负责人的任务计划哈希不一致：${hashes.join(" / ")}（每个任务用自己的计划表；同批任务可共享）`,
     })
+  }
+  return issues
+}
+
+// 计划表结构与落档一致性：列结构、最新哈希、当前行唯一、计划位置与整表预建档
+function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string): CheckIssue[] {
+  const issues: CheckIssue[] = []
+  if (isExternalTasksDir(tasksDir, cwd)) return issues
+  const latest = latestPlanHash(cwd)
+  const prefiled = new Set<string>()
+  for (const file of files) {
+    const content = readFileSync(file, "utf8")
+    const hash = parsePlanHash(content)
+    if (!hash) continue
+    const name = basename(file)
+    if (latest && latest !== hash) {
+      issues.push({
+        level: "error",
+        file: name,
+        check: "plan-latest",
+        message: `计划表已被新表取代：任务登记 ${hash}，最新 ${latest}；先重算计划表并回写任务档`,
+      })
+    }
+    const table = readPlanTable(cwd, hash)
+    if (!table) {
+      issues.push({
+        level: "warn",
+        file: name,
+        check: "plan-lease",
+        message: `计划表缓存缺失或已过期：${hash}；运行 toolkit task plan --show ${hash} 重印并续租`,
+      })
+      continue
+    }
+    const parsed = parsePlanTable(table)
+    if (parsed.error) {
+      issues.push({ level: "error", file: name, check: "plan-schema", message: parsed.error })
+      continue
+    }
+    const title = titleOf(content)
+    if (title) {
+      const matched = parsed.rows.filter((row) => row.task === title)
+      if (matched.length !== 1) {
+        issues.push({
+          level: "error",
+          file: name,
+          check: "plan-consistency",
+          message: `计划表中未唯一定位到任务「${title}」；先重出计划表并核对标题`,
+        })
+      } else {
+        const row = matched[0]!
+        const position = parsePlanPositionLine(content)
+        if (!position) {
+          issues.push({ level: "error", file: name, check: "plan-consistency", message: "任务档缺少「> 计划位置：第 N 个（共 M 个）」；按最新计划表补齐" })
+        } else if (position.current !== row.order || position.total !== parsed.rows.length) {
+          issues.push({
+            level: "error",
+            file: name,
+            check: "plan-consistency",
+            message: `计划位置与最新表不一致：任务档第 ${position.current} 个共 ${position.total} 个，表为第 ${row.order} 个共 ${parsed.rows.length} 个`,
+          })
+        }
+      }
+    }
+    if (!prefiled.has(hash)) {
+      prefiled.add(hash)
+      const result = checkPlanPrefiling(parsed.rows, hash, tasksDir)
+      if (!result.ok) {
+        issues.push({ level: "error", file: name, check: "plan-prefiling", message: result.detail ?? "整表预建档未完成" })
+      }
+    }
   }
   return issues
 }
@@ -184,6 +255,7 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
 
   // 同日同负责人多任务须共享计划哈希：防止跳过计划表直接批量建档
   issues.push(...findPlanHashIssues(files))
+  issues.push(...findPlanStructureIssues(files, tasksDir, cwd))
 
   // depends_on 依赖闭环校验
   issues.push(...validateDependencies(files, tasksDir))

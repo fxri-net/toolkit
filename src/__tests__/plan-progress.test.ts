@@ -86,9 +86,9 @@ describe("计划进度", () => {
     const newHash = "20261202-bbbbbbbbbbbb"
     const table = renderPlanTable(
       parsePlanRows([
-        "R1|任务甲|原句一|已授权|已完成",
-        "R2|任务乙|原句二|已授权|已完成",
-        "R3|任务丙|原句三|已授权|进行中",
+        "R1|任务甲|原句一|执行|已授权|已完成",
+        "R2|任务乙|原句二|执行|已授权|已完成",
+        "R3|任务丙|原句三|执行|已授权|进行中",
       ]),
     )
     writeArchive(dir, [

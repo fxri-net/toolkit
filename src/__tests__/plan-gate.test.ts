@@ -1,9 +1,9 @@
 // 计划门禁：建档 / 转进行中 / 验收提交共用的开始校验、租约与引用收集
 import { describe, expect, it } from "vitest"
-import { utimesSync, writeFileSync } from "node:fs"
+import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
-import { assertPlanLease, assertPlanStart, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
+import { latestPlanHash, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
+import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { tempDir, writeActiveTask, writeArchiveFile } from "./helpers"
 
 // 项目根 + 任务区 + 计划缓存：门禁的三个前置条件一次备齐
@@ -11,7 +11,7 @@ function setup() {
   const root = tempDir("fxts-tk-plan-gate-")
   writeFileSync(join(root, "package.json"), "{}\n")
   const tasksDir = join(root, ".tasks")
-  const table = renderPlanTable(parsePlanRows(["R1|任务|原句|已授权|待办"]))
+  const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|已授权|待办"]))
   const hash = planHash(table)
   const file = writePlanTemp(root, hash, table)
   const id = planIdFor(root, hash)
@@ -44,7 +44,7 @@ describe("计划门禁：开始", () => {
     const root = tempDir("fxts-tk-plan-gate-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const tasksDir = join(root, ".tasks")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|待授权|待办"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|待授权|待办"]))
     const hash = planHash(table)
     writePlanTemp(root, hash, table)
     const id = planIdFor(root, hash)
@@ -83,15 +83,15 @@ describe("恢复执行", () => {
     const root = tempDir("fxts-tk-plan-status-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const tasksDir = join(root, ".tasks")
-    const table = renderPlanTable(parsePlanRows(["R1|任务一|原句一|写文件|待执行", "R2|任务二|原句二|写文件|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务一|原句一|执行|写文件|待执行", "R2|任务二|原句二|执行|写文件|待执行"]))
     const hash = planHash(table)
     writePlanTemp(root, hash, table)
     const id = planIdFor(root, hash)
     writeActiveTask(tasksDir, "20261202-唐启云-任务一.md", { status: "进行中", title: "任务一", body: `> 计划：${id}` })
     writeArchiveFile(tasksDir, "2026-12-02", [{ title: "任务二", completed: "2026-12-02 10:00:00", body: `> 计划：${id}` }])
     const resumed = resumePlan({ cwd: root, tasksDir, content: `> 计划：${id}` })
-    expect(resumed.table).toContain("| 1 | R1 | 任务一 | 原句一 | 写文件 | 进行中 |")
-    expect(resumed.table).toContain("| 2 | R2 | 任务二 | 原句二 | 写文件 | 已完成 |")
+    expect(resumed.table).toContain("| 1 | R1 | 任务一 | 原句一 | 执行 | 写文件 | 进行中 |")
+    expect(resumed.table).toContain("| 2 | R2 | 任务二 | 原句二 | 执行 | 写文件 | 已完成 |")
   })
 
   it("按登记标识重印计划表并续租，缺缓存时给出重建提示", () => {
@@ -108,5 +108,164 @@ describe("恢复执行", () => {
     expect(missing.ok).toBe(false)
     expect(missing.detail).toContain("重新出表")
     expect(resumePlan({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: "# 无计划" }).ok).toBe(false)
+  })
+})
+
+describe("计划门禁：最新哈希与整表预建档", () => {
+  // 两行已授权表：用于预建档与一致性校验
+  function twoRowPlan() {
+    const root = tempDir("fxts-tk-plan-prefile-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(
+      parsePlanRows(["R1|任务甲|原句一|执行|已授权|待办", "R2|任务乙|原句二|执行|已授权|待办"]),
+    )
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    return { root, tasksDir, table, hash, id: planIdFor(root, hash) }
+  }
+
+  it("登记旧计划哈希时被最新指针拒绝", () => {
+    const ctx = setup()
+    const next = renderPlanTable(parsePlanRows(["R1|任务二|原句|执行|已授权|待办"]))
+    const nextHash = planHash(next)
+    writePlanTemp(ctx.root, nextHash, next)
+    expect(latestPlanHash(ctx.root)).toBe(nextHash)
+    expect(() =>
+      assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: `> 计划：${ctx.id}` }),
+    ).toThrow("已被新表取代")
+  })
+
+  it("执行行缺档时拒绝转进行中，补齐后放行", () => {
+    const ctx = twoRowPlan()
+    const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
+      title: "任务甲",
+      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}`,
+    })
+    const content = readFileSync(first, "utf8")
+    expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content })).toThrow("整表预建档未完成")
+    writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
+      title: "任务乙",
+      body: `> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无\n> 计划：${ctx.id}`,
+    })
+    expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content }).external).toBe(false)
+  })
+
+  it("任务档计划位置与最新表不一致时报错", () => {
+    const ctx = twoRowPlan()
+    const file = writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
+      title: "任务乙",
+      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：无\n> 计划：${ctx.id}`,
+    })
+    const content = readFileSync(file, "utf8")
+    const result = checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain("计划位置与最新表不一致")
+  })
+
+  it("计划表列结构不符时拒绝一致性通过", () => {
+    const ctx = twoRowPlan()
+    const legacy = ["| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |", "| --- | --- | --- | --- | --- | --- |", "| 1 | R1 | 任务乙 | 原句 | 已授权 | 待办 |"].join("\n")
+    const legacyHash = planHash(legacy)
+    writePlanTemp(ctx.root, legacyHash, legacy)
+    const content = `# 任务乙\n\n> 计划位置：第 1 个（共 1 个）\n> 计划：${planIdFor(ctx.root, legacyHash)}`
+    const result = checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain("列结构不符")
+  })
+})
+
+describe("计划门禁：错误分支与边界", () => {
+  function twoRowPlan() {
+    const root = tempDir("fxts-tk-plan-branch-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(
+      parsePlanRows(["R1|任务甲|原句一|执行|已授权|待办", "R2|任务乙|原句二|执行|已授权|待办"]),
+    )
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    return { root, tasksDir, hash, id: planIdFor(root, hash) }
+  }
+
+  it("旧列结构在启动门禁即被拒绝", () => {
+    const root = tempDir("fxts-tk-plan-branch-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const legacy = ["| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |", "| --- | --- | --- | --- | --- | --- |", "| 1 | R1 | 任务甲 | 原句 | 已授权 | 待办 |"].join("\n")
+    const hash = planHash(legacy)
+    writePlanTemp(root, hash, legacy)
+    const id = planIdFor(root, hash)
+    const content = `# 任务甲\n\n> 计划位置：第 1 个（共 1 个）\n> 计划：${id}`
+    expect(() => assertPlanStart({ cwd: root, tasksDir, planId: id, content })).toThrow("列结构不符")
+  })
+
+  it("一致性校验拒绝旧表与缺位置", () => {
+    const ctx = twoRowPlan()
+    const other = renderPlanTable(parsePlanRows(["R1|任务丙|原句|执行|已授权|待办"]))
+    const otherHash = planHash(other)
+    writePlanTemp(ctx.root, otherHash, other)
+    expect(
+      checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务甲\n\n> 计划位置：第 1 个（共 2 个）\n> 计划：${ctx.id}` }).detail,
+    ).toContain("已被新表取代")
+
+    writePlanTemp(ctx.root, ctx.hash, renderPlanTable(parsePlanRows(["R1|任务甲|原句一|执行|已授权|待办", "R2|任务乙|原句二|执行|已授权|待办"])))
+    expect(checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务甲\n\n> 计划：${ctx.id}` }).detail).toContain("计划位置")
+    expect(checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务丁\n\n> 计划位置：第 1 个（共 2 个）\n> 计划：${ctx.id}` }).detail).toContain("未唯一定位")
+  })
+
+  it("缓存缺失时一致性跳过，由租约提醒", () => {
+    const root = tempDir("fxts-tk-plan-branch-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const content = "> 计划：20261202-abcdef123456"
+    expect(checkPlanConsistency({ cwd: root, tasksDir: join(root, ".tasks"), content }).ok).toBe(true)
+  })
+
+  it("预建档提示其它任务哈希或位置不一致", () => {
+    const ctx = twoRowPlan()
+    const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
+      title: "任务甲",
+      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}`,
+    })
+    writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
+      title: "任务乙",
+      body: `> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无\n> 计划：20261202-deadbeef1234`,
+    })
+    expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(first, "utf8") })).toThrow("与当前表不一致")
+  })
+
+  it("预建档拒绝缺计划位置", () => {
+    const ctx = twoRowPlan()
+    const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
+      title: "任务甲",
+      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}`,
+    })
+    writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", { title: "任务乙", body: `> 计划：${ctx.id}` })
+    expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(first, "utf8") })).toThrow("缺计划位置")
+  })
+
+  it("归档任务只核对存在，不追溯旧哈希", () => {
+    const ctx = twoRowPlan()
+    writeArchiveFile(ctx.tasksDir, "2026-12-02", [{ title: "任务甲", completed: "2026-12-02 10:00:00", body: "> 计划：20261202-deadbeef1234" }])
+    const second = writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
+      title: "任务乙",
+      body: `> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无\n> 计划：${ctx.id}`,
+    })
+    expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(second, "utf8") }).external).toBe(false)
+  })
+
+  it("计划表中找不到任务行时拒绝转进行中", () => {
+    const ctx = twoRowPlan()
+    const content = `# 任务丁\n\n> 计划位置：第 1 个（共 2 个）\n> 计划：${ctx.id}`
+    expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content })).toThrow("未找到本任务行")
+  })
+
+  it("任务区在项目外时只校验哈希非空", () => {
+    const root = tempDir("fxts-tk-plan-branch-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const outside = tempDir("fxts-tk-plan-outside-")
+    const id = `20261202-${"abcdef123456"}`
+    const started = assertPlanStart({ cwd: root, tasksDir: outside, planId: id, content: `> 计划：${id}` })
+    expect(started.external).toBe(true)
   })
 })

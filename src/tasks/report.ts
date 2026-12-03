@@ -1,6 +1,6 @@
-// 待交付汇报的交付与清除：一条命令完成展示与记录删除；--ack 兼容别名只清除
+// 待交付汇报的展示与确认：先打印并标记已打印，贴入回复正文后 --ack 才删除记录
 import { rmSync } from "node:fs"
-import { readPendingReports, type PendingReportRecord } from "./commit"
+import { markPendingReportPrinted, readPendingReports, type PendingReportRecord } from "./commit"
 
 // 选择待交付汇报：给键时按完整键或唯一片段匹配；不给键时只允许唯一一条
 function selectPendingReports(items: PendingReportRecord[], key?: string): PendingReportRecord[] {
@@ -19,26 +19,33 @@ function selectPendingReports(items: PendingReportRecord[], key?: string): Pendi
   return targets
 }
 
-export interface DeliveredReport {
+export interface PresentedReport {
   task: string
   commit: string
   reportText: string[]
+  // true 表示此前已打印过：本次只提示「已展示，待 ack」，不重复输出正文
+  alreadyPrinted: boolean
 }
 
-// 交付待交付汇报：读取并删除记录，返回文本供 task report 打印
-export function deliverPendingReport(cwd: string, key?: string): DeliveredReport[] {
+// 展示待交付汇报：首次打印并标记已打印，不删除；重复调用只返回已展示标记
+export function presentPendingReport(cwd: string, key?: string): PresentedReport | null {
+  const items = readPendingReports(cwd)
+  if (items.length === 0) return null
+  const target = selectPendingReports(items, key)[0]!
+  const alreadyPrinted = Boolean(target.printedAt)
+  if (!alreadyPrinted) markPendingReportPrinted(target)
+  return { task: target.task, commit: target.commit, reportText: target.reportText, alreadyPrinted }
+}
+
+// 确认已贴入回复正文：必须已打印过才允许 ack，ack 即删除记录
+export function ackPendingReport(cwd: string, key?: string): string[] {
   const items = readPendingReports(cwd)
   if (items.length === 0) return []
   const targets = selectPendingReports(items, key)
-  for (const item of targets) rmSync(item.file, { force: true })
-  return targets.map(({ task, commit, reportText }) => ({ task, commit, reportText }))
-}
-
-// 清除待交付：给键时按完整键或唯一片段匹配；不给键时只允许清唯一一条
-export function clearPendingReport(cwd: string, key?: string): string[] {
-  const items = readPendingReports(cwd)
-  if (items.length === 0) return []
-  const targets = selectPendingReports(items, key)
+  const unprinted = targets.filter((item) => !item.printedAt).map((item) => item.task)
+  if (unprinted.length > 0) {
+    throw new Error(`汇报尚未打印：${unprinted.join("、")}；先运行 toolkit task report <任务键> 打印并贴入回复正文，再 --ack`)
+  }
   for (const item of targets) rmSync(item.file, { force: true })
   return targets.map((item) => item.task)
 }

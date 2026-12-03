@@ -8,6 +8,7 @@ import { DESCRIPTION } from "../about"
 import { buildDocPages } from "../changelog/doc"
 import { composeRules, loadRuleset } from "../rules"
 import { isDirectoryLinkWithoutSlash } from "../docs/nav"
+import { PLAN_COLUMNS } from "../tasks/plan"
 
 // 提取文档「内置规则：」起的规则名清单（名称以反引号包裹，括号内为补充说明）
 // 清单可写成导语行 + 紧随的列表项，读到首个空行即止；单行清单同样适用
@@ -100,7 +101,7 @@ describe("文档一致性：规划态与执行态分离", () => {
   })
 
   it("计划表行号每次从 R1 起，不跨计划累加", () => {
-    expect(readDoc("skills/fxri-plan-task/SKILL.md"), "SKILL 未写计划行号规则").toContain("不跨计划累加")
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写计划行号规则").toContain("不跨计划累加")
     expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 未写计划行号规则").toContain("不跨计划累加")
   })
 
@@ -131,9 +132,16 @@ describe("文档一致性：规划态与执行态分离", () => {
     for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/plan-table.md"]) {
       const text = readDoc(file)
       expect(text, `${file} 仍在要求 data.table`).not.toContain("data.table")
-      expect(text, `${file} 未写默认文本输出`).toContain("默认文本输出")
+      expect(text, `${file} 未写文本输出即展示位`).toContain("文本输出即展示位")
     }
-    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写默认文本输出即展示位").toContain("默认文本输出即展示位")
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写工具输出不可见").toContain("工具输出用户不可见，必须贴入回复正文")
+  })
+
+  // 列名与列序以 PLAN_COLUMNS 为单一真源：技能表结构与台账不得各写一套
+  it("计划表七列列名与列序在代码、技能与台账中一致", () => {
+    const header = `| ${PLAN_COLUMNS.join(" | ")} |`
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 列序与 PLAN_COLUMNS 不一致").toContain(header)
+    expect(readDoc("skills/fxri-plan-task/references/instruction-ledger.md"), "instruction-ledger 列序与 PLAN_COLUMNS 不一致").toContain(PLAN_COLUMNS.join(" / "))
   })
 
   // 落档 / 复核 / 方案接受不是开工：计划表授权列只在开工确认后写已授权
@@ -355,8 +363,8 @@ describe("文档一致性：进度汇报", () => {
     expect(report, "report 未声明唯一展示规则").toContain("唯一展示规则")
   })
 
-  // 旧模型要求人工粘贴 data.reportText 再 ack；新模型由命令一次完成展示与交付
-  it("任务技能收敛到 report.md 单一交付规则，不再要求 data.table / reportText / --ack", () => {
+  // 旧模型要求人工粘贴 data.reportText；新模型由命令打印、贴正文后 ack
+  it("任务技能收敛到 report.md 单一交付规则，不再要求 data.table / reportText", () => {
     const files = [
       "skills/fxri-plan-task/SKILL.md",
       "skills/fxri-plan-task/references/plan-table.md",
@@ -367,7 +375,7 @@ describe("文档一致性：进度汇报", () => {
     ]
     for (const file of files) {
       const text = readDoc(file)
-      for (const stale of ["data.table", "data.reportText", "--ack", "先贴后 ack", "先贴后确认"]) {
+      for (const stale of ["data.table", "data.reportText", "先贴后 ack", "先贴后确认"]) {
         expect(text, `${file} 仍残留旧规则「${stale}」`).not.toContain(stale)
       }
     }
@@ -383,7 +391,8 @@ describe("文档一致性：进度汇报", () => {
   it("任务指南与 CLI 页统一为 task report 交付，不再要求粘贴 data.reportText", () => {
     const guide = readDoc("docs/guide/tasks.md")
     expect(guide, "任务指南缺少 task report").toContain("task report")
-    expect(guide, "任务指南缺少打印并交付").toContain("打印并交付")
+    expect(guide, "任务指南缺少打印").toContain("打印")
+    expect(guide, "任务指南缺少 ack").toContain("--ack")
     expect(guide, "任务指南仍要求 data.reportText").not.toContain("data.reportText")
     expect(guide, "任务指南仍要求 data.table").not.toContain("data.table")
     const cli = readDoc("docs/cli/task.md")
@@ -403,7 +412,7 @@ describe("文档一致性：进度汇报", () => {
 
   it("CLI 任务页保留交付命令用法与指南指针", () => {
     const cli = readDoc("docs/cli/task.md")
-    for (const phrase of ["toolkit task report <键>", "打印即删除", "兼容旧脚本"]) {
+    for (const phrase of ["toolkit task report <键>", "--ack", "不删除记录"]) {
       expect(cli, `docs/cli/task.md 缺少「${phrase}」`).toContain(phrase)
     }
     expect(cli, "docs/cli/task.md 未指向任务指南的进度汇报小节").toContain("../guide/tasks#计划表与进度汇报")
@@ -453,7 +462,7 @@ describe("文档一致性：可见输出收尾", () => {
     }
     const variant = catalog.concepts.find((item) => item.id === "progress-echo")?.variants.find((item) => item.id === "report-command")
     expect(variant, "progress-echo 缺少 report-command 变体").toBeDefined()
-    expect(variant?.summary, "report-command 未写打印并删除记录").toContain("打印并删除记录")
+    expect(variant?.summary, "report-command 未写标记已打印").toContain("标记已打印")
   })
 })
 
