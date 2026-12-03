@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import { basename, join, relative, resolve, sep } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
 import { findActiveTask } from "./edit"
 import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, collectReferencedPlanHashes, isExternalTasksDir } from "./plan-gate"
 import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
@@ -19,6 +18,7 @@ import { parseRegisteredPaths } from "./registered-paths"
 import { buildReport, renderReport, type ProgressReport } from "./brief"
 import { clearPlanCache, parsePlanHash, readPlanTable } from "./plan"
 import { collectPlanTasks } from "./plan-progress"
+import { cacheKeyFor } from "./cache-key"
 
 export interface TaskCommitInput {
   tasksDir: string
@@ -45,13 +45,13 @@ export interface TaskCommitResult {
 // 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
 export { parseRegisteredPaths } from "./registered-paths"
 
-// 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并 ack
+// 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并标记已展示
 export interface PendingReport {
   task: string
   commit: string
   reportText: string[]
   createdAt: string
-  // 已打印时间：区分「打印过」与「已贴入回复正文并 ack」
+  // 已打印时间：区分「打印过」与「已贴入回复正文并标记展示」
   printedAt?: string
 }
 
@@ -59,16 +59,9 @@ export interface PendingReportRecord extends PendingReport {
   file: string
 }
 
-// 与计划表缓存同款键：YYYYMMDD-<12 位哈希>；日期取任务键前缀，哈希取任务键
-export function reportKey(taskKey: string): string {
-  const date = /^(\d{8})-/.exec(taskKey)?.[1] ?? ""
-  const stamp = date || new Date().toISOString().slice(0, 10).replace(/-/g, "")
-  return `${stamp}-${createHash("sha256").update(taskKey).digest("hex").slice(0, 12)}`
-}
-
 // 提交成功后的汇报提示：只给下一步命令，不输出正文
 export function commitReportHint(task: string, commit: string): string {
-  return `汇报已生成：${task} · ${commit}；运行 toolkit task report ${task} 打印，贴入回复正文后 --ack`
+  return `汇报已生成：${task} · ${commit}；运行 toolkit task report ${task} 打印，贴入回复正文后 --shown`
 }
 
 function pendingReportDir(cwd: string): string {
@@ -116,10 +109,10 @@ export function assertNoPendingReports(cwd: string, dir?: string): void {
   const items = readPendingReports(scope)
   if (items.length === 0) return
   const tasks = items.map((item) => item.task).join("、")
-  throw new Error(`存在待交付的汇报：${tasks}；先运行 toolkit task report <任务键> 打印并贴入回复正文，再 --ack 后继续`)
+  throw new Error(`存在待交付的汇报：${tasks}；先运行 toolkit task report <任务键> 打印并贴入回复正文，再 --shown 后继续`)
 }
 
-// 标记已打印：只写 printedAt，不删除记录；ack 与正文是否贴入由下一命令确认
+// 标记已打印：只写 printedAt，不删除记录；展示与正文是否贴入由下一命令确认
 export function markPendingReportPrinted(record: PendingReportRecord): void {
   const payload = {
     schemaVersion: "1.0",
@@ -136,7 +129,7 @@ export function markPendingReportPrinted(record: PendingReportRecord): void {
 export function writePendingReport(cwd: string, payload: PendingReport): string {
   const dir = pendingReportDir(cwd)
   mkdirSync(dir, { recursive: true })
-  const file = join(dir, `${reportKey(payload.task)}.json`)
+  const file = join(dir, `${cacheKeyFor(payload.task)}.json`)
   const temp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`
   writeFileSync(temp, `${JSON.stringify({ schemaVersion: "1.0", ...payload }, null, 2)}\n`, "utf8")
   renameSync(temp, file)

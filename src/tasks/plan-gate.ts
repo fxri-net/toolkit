@@ -6,7 +6,7 @@ import { findProjectRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 import {
   collectFiledPlanTasks,
-  isPlanAcked,
+  isPlanShown,
   latestPlanHash,
   normalizePlanHash,
   parsePlanHash,
@@ -116,9 +116,9 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
     // 建档只登记待授权表；转进行中要求该任务行已授权，且整表执行 / 仅建档行已建档；
     // 两种入口都要求计划表已在回复正文确认展示，覆盖全新开始与中断后重启
     if (input.content !== undefined) assertPlanAuthorized(rows, input.content)
-    if (!isPlanAcked(input.cwd, provided)) {
+    if (!isPlanShown(input.cwd, provided)) {
       throw new Error(
-        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --ack ${planIdFor(input.cwd, provided)}，再重试`,
+        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)}，再重试`,
       )
     }
     if (input.content !== undefined && titleOf(input.content)) assertPlanPrefiled(rows, provided, input.tasksDir)
@@ -126,16 +126,16 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
   return { external, planId: planIdFor(input.cwd, provided) }
 }
 
-// 计划展示检查：任务登记了计划表时，必须先重印、贴入回复正文并 ack，才能继续任何写操作；
+// 计划展示检查：任务登记了计划表时，必须先重印、贴入回复正文并标记已展示，才能继续任何写操作；
 // 全新开始、中断后重启与中断后继续共用这一份判定，避免只在状态流转处设卡
 export function checkPlanDisplayed(input: { cwd: string; tasksDir: string; content: string }): { ok: boolean; detail?: string } {
   const hash = parsePlanHash(input.content)
   if (!hash) return { ok: true }
   if (isExternalTasksDir(input.tasksDir, input.cwd)) return { ok: true }
-  if (isPlanAcked(input.cwd, hash)) return { ok: true }
+  if (isPlanShown(input.cwd, hash)) return { ok: true }
   return {
     ok: false,
-    detail: `未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, hash)} 重印，贴入回复正文后运行 toolkit task plan --ack ${planIdFor(input.cwd, hash)}，再重试`,
+    detail: `未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, hash)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, hash)}，再重试`,
   }
 }
 

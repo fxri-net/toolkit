@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "n
 import { join } from "node:path"
 import {
   PLAN_TTL_MS,
-  ackPlan,
   clearPlanCache,
-  isPlanAcked,
+  isPlanShown,
   latestPlanHash,
+  markPlanShown,
   parsePlanHash,
   parsePlanPositionLine,
   parsePlanRows,
@@ -91,14 +91,13 @@ describe("计划表临时渲染", () => {
     expect(latestPlanHash(dir)).toBe(otherHash)
   })
 
-  it("清理孤儿展示标记、悬空最新指针、旧版裸 latest 与临时文件", () => {
+  it("清理孤儿展示标记、悬空最新指针与临时文件", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     const planDir = join(dir, ".toolkit", "cache", "plan")
     mkdirSync(planDir, { recursive: true })
-    writeFileSync(join(planDir, "20261202-deadbeef0000.ack"), "1\n")
+    writeFileSync(join(planDir, "20261202-deadbeef0000.shown"), "1\n")
     writeFileSync(join(planDir, ".tmp-123.md"), "x\n")
-    writeFileSync(join(planDir, "latest"), "deadbeef0000\n")
     writeFileSync(join(planDir, "latest.json"), `${JSON.stringify({ id: "20261202-beefdead0000", hash: "beefdead0000" })}\n`)
     sweepPlanTemps(dir)
     expect(readdirSync(planDir)).toEqual([])
@@ -111,11 +110,11 @@ describe("计划表临时渲染", () => {
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
-    ackPlan(dir, hash)
+    markPlanShown(dir, hash)
     expect(latestPlanHash(dir)).toBe(hash)
     clearPlanCache(dir, hash)
     expect(readPlanTable(dir, hash)).toBeNull()
-    expect(isPlanAcked(dir, hash)).toBe(false)
+    expect(isPlanShown(dir, hash)).toBe(false)
     expect(latestPlanHash(dir)).toBe("")
   })
 
@@ -165,10 +164,10 @@ describe("计划表临时渲染", () => {
     writeFileSync(join(dir, "package.json"), "{}\n")
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
     const hash = planHash(table)
-    expect(isPlanAcked(dir, hash)).toBe(false)
-    ackPlan(dir, hash)
-    expect(isPlanAcked(dir, hash)).toBe(true)
-    expect(isPlanAcked(dir, hash, Date.now() + PLAN_TTL_MS + 1000)).toBe(false)
+    expect(isPlanShown(dir, hash)).toBe(false)
+    markPlanShown(dir, hash)
+    expect(isPlanShown(dir, hash)).toBe(true)
+    expect(isPlanShown(dir, hash, Date.now() + PLAN_TTL_MS + 1000)).toBe(false)
   })
 
   it("计划位置行只接受合法的第 N 个共 M 个", () => {

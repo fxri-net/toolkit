@@ -28,12 +28,14 @@ const ADAPTER_PREFIXES = [
  * @return {{ diffFile: string, coverageDir: string }} 解析结果
  */
 function parseArgs(argv) {
-  const options = { diffFile: "", coverageDir: join(ROOT, "coverage"), noFloors: false }
+  const options = { diffFile: "", coverageDir: join(ROOT, "coverage"), noFloors: false, taskLevel: false }
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === "--diff") options.diffFile = argv[index + 1] ?? ""
     if (argv[index] === "--coverage") options.coverageDir = argv[index + 1] ?? options.coverageDir
     // 局部采集（本地只覆盖改动文件）时全局下限算不出，跳过
     if (argv[index] === "--no-floors") options.noFloors = true
+    // 任务级由 task verify 调用：提示指向任务级验收，不引导跑全量覆盖率
+    if (argv[index] === "--task-level") options.taskLevel = true
   }
   return options
 }
@@ -223,7 +225,10 @@ function main() {
   const coverageFile = join(options.coverageDir, "coverage-final.json")
   const summaryFile = join(options.coverageDir, "coverage-summary.json")
   if (!existsSync(coverageFile) || !existsSync(summaryFile)) {
-    console.error(`✖ 覆盖率门禁：缺少 ${coverageFile} 或 ${summaryFile}，请先执行带覆盖率的单测（pnpm test:coverage）`)
+    const hint = options.taskLevel
+      ? "覆盖率数据由 task verify 的映射测试生成；全量覆盖率在发版前生成"
+      : "请先执行带覆盖率的单测（pnpm test:coverage）"
+    console.error(`✖ 覆盖率门禁：缺少 ${coverageFile} 或 ${summaryFile}，${hint}`)
     process.exit(1)
   }
   const coverage = JSON.parse(readFileSync(coverageFile, "utf8"))
@@ -236,7 +241,10 @@ function main() {
     // 失败：先给判定范围与附注，再逐条列失败原因
     for (const note of result.notes) console.log(`· ${note}`)
     for (const problem of result.problems) console.error(`✖ ${problem}`)
-    console.error("修复提示：为未覆盖行补测后重跑 pnpm test:coverage；全局下限跌破说明整体覆盖率塌方，需补测存量薄弱模块")
+    const fixHint = options.taskLevel
+      ? "修复提示：为未覆盖行补测后重跑 toolkit task verify；全局下限跌破说明整体覆盖率塌方，需补测存量薄弱模块"
+      : "修复提示：为未覆盖行补测后重跑 pnpm test:coverage；全局下限跌破说明整体覆盖率塌方，需补测存量薄弱模块"
+    console.error(fixHint)
     process.exit(1)
   }
   // 通过：一行结论说清判了什么，附注说明本次没校验的范围（如局部采集不校验全局下限）

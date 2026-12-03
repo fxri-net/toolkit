@@ -73,10 +73,7 @@ function activePlanHashes(projectRoot: string): Set<string> {
       if (!entry.name.endsWith(".md")) continue
       try {
         for (const matched of readFileSync(full, "utf8").matchAll(/^> 计划：(\d{8}-[0-9a-f]{12})\s*$/gm)) {
-          const id = matched[1] as string
-          // 同时登记完整标识与裸哈希：表按日期-哈希命名，展示标记当前为裸哈希
-          hashes.add(id)
-          hashes.add(id.slice(9))
+          hashes.add(matched[1] as string)
         }
       } catch {
         // 不可读的任务档按未引用处理，不阻断清理预览
@@ -124,9 +121,7 @@ export function scanClean(root: string, categories: readonly CleanCategory[]): C
           for (const file of readdirSync(full, { withFileTypes: true })) {
             const filePath = join(full, file.name)
             const planHash =
-              entry.name === "plan"
-                ? /^(\d{8}-[0-9a-f]{12})\.md$/.exec(file.name)?.[1] ?? /^([0-9a-f]{12})\.ack$/.exec(file.name)?.[1]
-                : undefined
+              entry.name === "plan" ? /^(\d{8}-[0-9a-f]{12})\.(md|shown)$/.exec(file.name)?.[1] : undefined
             const reportHit = entry.name === "report" && [...hashes].some((item) => file.name.includes(item))
             const covered = entry.name === "plan" ? Boolean(planHash && hashes.has(planHash)) : reportHit
             if (covered) {

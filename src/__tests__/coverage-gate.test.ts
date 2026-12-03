@@ -58,6 +58,14 @@ function run(root: string) {
   return spawnSync(process.execPath, [script, "--coverage", "coverage", "--diff", "diff.txt"], { cwd: root, encoding: "utf8" })
 }
 
+// 任务级调用：提示应指向 task verify，而不是全量覆盖率命令
+function runTaskLevel(root: string) {
+  return spawnSync(process.execPath, [script, "--coverage", "coverage", "--diff", "diff.txt", "--task-level"], {
+    cwd: root,
+    encoding: "utf8",
+  })
+}
+
 afterEach(() => {
   for (const dir of fixtures.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
@@ -114,6 +122,22 @@ describe("覆盖率门禁：双轨判定", () => {
     const result = run(root)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("请先执行带覆盖率的单测（pnpm test:coverage）")
+  })
+
+  it("任务级缺报告时说明数据来源，不引导全量命令", () => {
+    const root = createFixture({ statements: [{ line: 3, hits: 1 }], coverageMissing: true })
+    const result = runTaskLevel(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("task verify")
+    expect(result.stderr).not.toContain("pnpm test:coverage")
+  })
+
+  it("任务级覆盖不足时修复提示改为重跑 task verify", () => {
+    const root = createFixture({ statements: [3, 4, 5, 6, 7, 8].map((line, index) => ({ line, hits: index < 3 ? 1 : 0 })) })
+    const result = runTaskLevel(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("toolkit task verify")
+    expect(result.stderr).not.toContain("pnpm test:coverage")
   })
 
   it("--no-floors 时局部采集跳过全局下限", () => {

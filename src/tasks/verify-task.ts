@@ -58,6 +58,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
   "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
+  "src/tasks/cache-key.ts": ["src/__tests__/verify-stamp.test.ts"],
   "src/tasks/archive.ts": ["src/__tests__/archive-task.test.ts"],
   "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
   "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
@@ -159,15 +160,22 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   if (plan.sources.length > 0) suites.add("src/__tests__/cli-golden.test.ts")
   if (plan.skills || plan.docs || plan.templates) suites.add("src/__tests__/docs-consistency.test.ts")
   if (plan.sources.some((p) => p.startsWith("src/skills/"))) suites.add("src/__tests__/skills.test.ts")
+  let testsOk = true
   if (suites.size > 0) {
     // 源码改动时顺带采集改动文件覆盖率，覆盖率不再只靠全量门禁
     const coverageArgs = plan.sources.length > 0 ? ["--coverage", ...plan.sources.map((source) => `--coverage.include=${source}`)] : []
     const result = runner(bin("vitest"), ["run", ...coverageArgs, ...suites], cwd)
+    testsOk = result.status === 0
     push("映射测试", result, [...suites].join("、"), "mapping-tests")
   }
   if (plan.sources.length > 0 && existsSync(join(cwd, "scripts", "check-coverage.mjs"))) {
-    const coverage = runner(process.execPath, ["scripts/check-coverage.mjs", "--no-floors"], cwd)
-    push("改动行覆盖率", coverage, "通过", "coverage")
+    // 任务级自足：覆盖率只来自本次映射测试；测试没通过时不补跑全量，也不引导全量命令
+    if (!testsOk) {
+      steps.push({ name: "改动行覆盖率", ok: true, detail: "跳过：映射测试未通过" })
+    } else {
+      const coverage = runner(process.execPath, ["scripts/check-coverage.mjs", "--no-floors", "--task-level"], cwd)
+      push("改动行覆盖率", coverage, "通过", "coverage")
+    }
   }
   const check = runner(process.execPath, [cli, "task", "check"], cwd)
   push("任务档体检", check, "无问题")

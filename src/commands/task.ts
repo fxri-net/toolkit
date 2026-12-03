@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
-import { ackPlan, isPlanAcked, normalizePlanHash, parsePlanHash, parsePlanRows, planHash, planIdFor, planPositionFor, readPlanTable, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
+import { isPlanShown, markPlanShown, normalizePlanHash, parsePlanHash, parsePlanRows, planHash, planIdFor, planPositionFor, readPlanTable, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { formatReportText } from "../tasks/brief"
 import { pairWaiverInputs } from "../tasks/waivers"
@@ -45,7 +45,7 @@ import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
 import { assertNoPendingReports, commitReportHint, commitTask, readPendingReports } from "../tasks/commit"
-import { ackPendingReport, presentPendingReport } from "../tasks/report"
+import { markReportShown, presentPendingReport } from "../tasks/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { verifyTask } from "../tasks/verify-task"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
@@ -1041,24 +1041,24 @@ export function registerTasksCommands(program: Command): void {
   // 计划表：固定列渲染到 .toolkit/cache/plan，保留 24 小时供校验；--show 重印并续租
   tasksCmd
     .command("plan")
-    .description("渲染计划表并输出哈希与标识；--ack 标记已展示，--show 重印已缓存计划并续租")
+    .description("渲染计划表并输出哈希与标识；--shown 标记已展示，--show 重印已缓存计划并续租")
     .option("--row <row>", "计划行（可重复）：需求ID|任务|原始指令|执行方式|授权|状态", collectRow, [])
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
-    .option("--ack <hash>", "标记计划表已贴入回复正文：同一哈希再次出表只提示「已展示」")
+    .option("--shown <hash>", "标记计划表已贴入回复正文：同一哈希再次出表只提示「已展示」")
     .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用）")
-    .action(async (options: { row?: string[]; show?: string; ack?: string; format?: string }) => {
+    .action(async (options: { row?: string[]; show?: string; shown?: string; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       if (!assertJsonFormat(options.format)) return
       try {
         const cwd = process.cwd()
         const dir = resolveTasksPath(undefined)
-        if (options.ack) {
-          const hash = normalizePlanHash(options.ack)
-          if (!hash) throw new Error(`计划标识格式非法：${options.ack}；应为 YYYYMMDD-<hash>`)
-          if (!readPlanTable(cwd, hash)) throw new Error(`计划表缓存不存在：${options.ack}；先出表并贴入回复正文再 ack`)
-          ackPlan(cwd, hash)
+        if (options.shown) {
+          const hash = normalizePlanHash(options.shown)
+          if (!hash) throw new Error(`计划标识格式非法：${options.shown}；应为 YYYYMMDD-<hash>`)
+          if (!readPlanTable(cwd, hash)) throw new Error(`计划表缓存不存在：${options.shown}；先出表并贴入回复正文再标记`)
+          markPlanShown(cwd, hash)
           if (options.format === "json") {
-            printJson(jsonEnvelope({ command: "task plan", data: { acked: true, hash, id: planIdFor(cwd, hash) } }))
+            printJson(jsonEnvelope({ command: "task plan", data: { shown: true, hash, id: planIdFor(cwd, hash) } }))
             return
           }
           console.log(line.ok(`已标记已展示：${planIdFor(cwd, hash)}`))
@@ -1067,7 +1067,7 @@ export function registerTasksCommands(program: Command): void {
         if (options.show) {
           const table = showPlan(cwd, options.show, dir)
           if (!table) throw new Error(`计划表缓存不存在：${options.show}；用 --row 重新出表`)
-          ackPlan(cwd, options.show)
+          markPlanShown(cwd, options.show)
           if (options.format === "json") {
             printJson(
               jsonEnvelope({
@@ -1078,8 +1078,6 @@ export function registerTasksCommands(program: Command): void {
             return
           }
           console.log(table)
-          console.log(`\n计划表哈希：${normalizePlanHash(options.show)}`)
-          console.log(`计划表标识：${planIdFor(cwd, options.show)}`)
           console.log(line.hint("工具输出用户不可见，必须贴入回复正文。"))
           return
         }
@@ -1092,7 +1090,7 @@ export function registerTasksCommands(program: Command): void {
         const table = renderPlanTable(rows)
         const hash = planHash(table)
         // 同一计划哈希已贴过正文时只提示，不再重复打印；机器读取不受抑制
-        if (options.format !== "json" && isPlanAcked(cwd, hash)) {
+        if (options.format !== "json" && isPlanShown(cwd, hash)) {
           console.log(line.hint(`已展示：${planIdFor(cwd, hash)}（如需重印用 toolkit task plan --show <hash>）`))
           return
         }
@@ -1108,8 +1106,6 @@ export function registerTasksCommands(program: Command): void {
           return
         }
         console.log(table)
-        console.log(`\n计划表哈希：${hash}`)
-        console.log(`计划表标识：${planIdFor(cwd, hash)}`)
         console.log(line.hint("工具输出用户不可见，必须贴入回复正文。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
@@ -1145,7 +1141,7 @@ export function registerTasksCommands(program: Command): void {
         console.log(result.table)
         console.log(
           line.hint(
-            `工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --ack ${planIdFor(process.cwd(), parsePlanHash(content))} 解除开工阻断。`,
+            `工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --shown ${planIdFor(process.cwd(), parsePlanHash(content))} 解除开工阻断。`,
           ),
         )
       } catch (e) {
@@ -1425,7 +1421,7 @@ export function registerTasksCommands(program: Command): void {
         if (options.format === "json") {
           console.log(JSON.stringify({ schemaVersion: "1.0", command: "task commit", code: 200, message: "已提交", data: result }, null, 2))
         } else if (result.report) {
-          // 汇报由 CLI 产物承载：提示下一命令打印，贴入正文后 ack，不再要求人工复制
+          // 汇报由 CLI 产物承载：提示下一命令打印，贴入正文后标记已展示，不再要求人工复制
           console.log(commitReportHint(result.task, result.commit))
         } else {
           // 存量任务缺「计划位置」：保留原有提交摘要，不做自由撰写
@@ -1441,22 +1437,22 @@ export function registerTasksCommands(program: Command): void {
       }
     })
 
-  addTasksCommonOptions(tasksCmd.command("report [task]").description("汇报：打印待交付汇报；贴入回复正文后 --ack 删除记录"))
-    .option("--ack [task]", "确认已贴入回复正文并删除待交付记录（须先打印；只有一个时可省略任务键）")
+  addTasksCommonOptions(tasksCmd.command("report [task]").description("汇报：打印待交付汇报；贴入回复正文后 --shown 删除记录"))
+    .option("--shown [task]", "确认已贴入回复正文并删除待交付记录（须先打印；只有一个时可省略任务键）")
     .option("--format <format>", "输出格式（json，输出到 stdout；返回 data.items）")
-    .action((task: string | undefined, options: TasksCommonOptions & { ack?: string | boolean; format?: string }) => {
+    .action((task: string | undefined, options: TasksCommonOptions & { shown?: string | boolean; format?: string }) => {
       const cwd = process.cwd()
-      // ack：确认已贴入回复正文后才删除；未打印过拒绝
-      if (options.ack !== undefined) {
-        const ackKey = typeof options.ack === "string" ? options.ack : task
+      // 标记已展示：确认已贴入回复正文后才删除；未打印过拒绝
+      if (options.shown !== undefined) {
+        const shownKey = typeof options.shown === "string" ? options.shown : task
         try {
-          const acked = ackPendingReport(cwd, ackKey)
+          const shown = markReportShown(cwd, shownKey)
           if (options.format === "json") {
-            printJson(jsonEnvelope({ command: "task report", data: { acked } }))
-          } else if (acked.length === 0) {
+            printJson(jsonEnvelope({ command: "task report", data: { shown } }))
+          } else if (shown.length === 0) {
             console.log("无待交付汇报")
           } else {
-            console.log(`已确认展示并清除待交付：${acked.join("、")}`)
+            console.log(`已确认展示并清除待交付：${shown.join("、")}`)
           }
         } catch (e) {
           console.error(`⚠️ ${(e as Error).message}`)
@@ -1482,13 +1478,13 @@ export function registerTasksCommands(program: Command): void {
           console.log("无待交付汇报")
           return
         }
-        // 同一记录已打印过：不再重复输出正文，只提示等待 ack
+        // 同一记录已打印过：不再重复输出正文，只提示等待确认
         if (presented.alreadyPrinted) {
-          console.log(`已展示，待 ack：${presented.task}；确认已贴入回复正文后运行 toolkit task report ${presented.task} --ack`)
+          console.log(`已展示，待确认：${presented.task}；确认已贴入回复正文后运行 toolkit task report ${presented.task} --shown`)
           return
         }
         console.log(formatReportText(presented.reportText))
-        console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task report ${presented.task} --ack`))
+        console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task report ${presented.task} --shown`))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1

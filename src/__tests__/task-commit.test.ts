@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { assertNoPendingReports, commitReportHint, commitTask, parseRegisteredPaths, readPendingReports, reportKey } from "../tasks/commit"
-import { ackPendingReport, presentPendingReport } from "../tasks/report"
-import { ackPlan } from "../tasks/plan"
+import { assertNoPendingReports, commitReportHint, commitTask, parseRegisteredPaths, readPendingReports } from "../tasks/commit"
+import { markReportShown, presentPendingReport } from "../tasks/report"
+import { markPlanShown } from "../tasks/plan"
+import { cacheKeyFor } from "../tasks/cache-key"
 import { renderReport } from "../tasks/brief"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
@@ -84,7 +85,7 @@ describe("任务级提交隔离", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
-    ackPlan(dir, "20261202-abcdef123456")
+    markPlanShown(dir, "20261202-abcdef123456")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.paths).toEqual(["a.txt"])
@@ -100,7 +101,6 @@ describe("任务级提交隔离", () => {
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261201-abcdef123456")
     const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
-    ackPlan(dir, "20261201-abcdef123456")
     const planDir = join(dir, ".toolkit", "cache", "plan")
     mkdirSync(planDir, { recursive: true })
     const planFile = join(planDir, "20261201-abcdef123456.md")
@@ -112,11 +112,12 @@ describe("任务级提交隔离", () => {
         "| 1 | R1 | 20261201-测试-任务甲 | 原句 | 执行 | 已授权 | 进行中 |",
       ].join("\n") + "\n",
     )
+    markPlanShown(dir, "20261201-abcdef123456")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     archiveTask(tasksDir, "20261201-测试-任务甲")
     commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(existsSync(planFile)).toBe(false)
-    expect(existsSync(join(planDir, "20261201-abcdef123456.ack"))).toBe(false)
+    expect(existsSync(join(planDir, "20261201-abcdef123456.shown"))).toBe(false)
   })
 
   it("计划内仍有其它任务时保留计划缓存", () => {
@@ -126,7 +127,6 @@ describe("任务级提交隔离", () => {
     writeTask(tasksDir, "20261201-测试-任务乙", ["b.txt"], "待办", "20261201-abcdef123456")
     const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 2 个）；前置：无；后继：20261201-测试-任务乙\n`, "utf8")
-    ackPlan(dir, "20261201-abcdef123456")
     const planDir = join(dir, ".toolkit", "cache", "plan")
     mkdirSync(planDir, { recursive: true })
     const planFile = join(planDir, "20261201-abcdef123456.md")
@@ -139,6 +139,7 @@ describe("任务级提交隔离", () => {
         "| 2 | R2 | 20261201-测试-任务乙 | 原句 | 执行 | 已授权 | 待办 |",
       ].join("\n") + "\n",
     )
+    markPlanShown(dir, "20261201-abcdef123456")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     archiveTask(tasksDir, "20261201-测试-任务甲")
     commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
@@ -168,7 +169,7 @@ describe("任务级提交隔离", () => {
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
     const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n> 计划：20261201-abcdef123456\n`, "utf8")
-    ackPlan(dir, "20261201-abcdef123456")
+    markPlanShown(dir, "20261201-abcdef123456")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.report?.kind).toBe("brief")
@@ -184,14 +185,13 @@ describe("任务级提交隔离", () => {
     expect(result.reportText?.[0]).toContain("任务：20261201-测试-任务甲（进行中）")
     // 提交输出只给下一步命令提示，不再要求人工粘贴正文
     expect(commitReportHint(result.task, result.commit)).toBe(
-      `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印，贴入回复正文后 --ack`,
+      `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印，贴入回复正文后 --shown`,
     )
   })
 
-  it("报告键与计划表同款：日期 + 12 位哈希", () => {
-    expect(reportKey("20261201-测试-任务甲")).toMatch(/^20261201-[0-9a-f]{12}$/)
-    expect(reportKey("20261201-测试-任务甲")).toBe(reportKey("20261201-测试-任务甲"))
-    expect(reportKey("20261201-测试-任务乙")).not.toBe(reportKey("20261201-测试-任务甲"))
+  it("报告键与计划表同款：日期 + 12 位哈希", () => {    expect(cacheKeyFor("20261201-测试-任务甲")).toMatch(/^20261201-[0-9a-f]{12}$/)
+    expect(cacheKeyFor("20261201-测试-任务甲")).toBe(cacheKeyFor("20261201-测试-任务甲"))
+    expect(cacheKeyFor("20261201-测试-任务乙")).not.toBe(cacheKeyFor("20261201-测试-任务甲"))
   })
 
   it("提交产生汇报后写待交付，交付前下一次写命令被阻断", () => {
@@ -210,14 +210,14 @@ describe("任务级提交隔离", () => {
     const presented = presentPendingReport(dir)
     expect(presented?.task).toBe("20261201-测试-任务甲")
     expect(presented?.reportText).toEqual(result.reportText)
-    // 打印后仍保留记录，ack 才清除
+    // 打印后仍保留记录，确认展示后才清除
     expect(readPendingReports(dir)).toHaveLength(1)
-    expect(ackPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir)).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
     expect(() => assertNoPendingReports(dir)).not.toThrow()
   })
 
-  it("未打印禁止 ack，打印后 ack 才清除", () => {
+  it("未打印禁止确认，打印后确认才清除", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
@@ -225,11 +225,11 @@ describe("任务级提交隔离", () => {
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
-    expect(() => ackPendingReport(dir)).toThrow("尚未打印")
+    expect(() => markReportShown(dir)).toThrow("尚未打印")
     expect(presentPendingReport(dir)?.alreadyPrinted).toBe(false)
     // 重复调用不重复打印，只返回已展示标记
     expect(presentPendingReport(dir)?.alreadyPrinted).toBe(true)
-    expect(ackPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir)).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
   })
 

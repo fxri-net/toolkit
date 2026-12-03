@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, existsSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
@@ -703,9 +704,16 @@ function inProgressTaskKeys(tasksDir) {
     .map(([path]) => basename(path, ".md"))
 }
 
+// 验收戳键：`<YYYYMMDD>-<任务键 sha256 前 12 位>`，与 task verify 的落盘规则一致
+function verifyStampFile(key) {
+  const date = /^(\d{8})-/.exec(key)?.[1] ?? new Date().toLocaleDateString("sv-SE").replace(/-/g, "")
+  const hash = createHash("sha256").update(key).digest("hex").slice(0, 12)
+  return join(root, ".toolkit", "cache", "verify", `${date}-${hash}.json`)
+}
+
 // 没有验收戳表示该任务可能没跑 task verify，或验收后文件已变；只提醒，不阻断
 function missingVerifyStamps(keys) {
-  return keys.filter((key) => !existsSync(join(root, ".toolkit", "cache", "verify", `${key.replace(/[\\/:*?"<>|]/g, "_")}.json`)))
+  return keys.filter((key) => !existsSync(verifyStampFile(key)))
 }
 
 // 原因落盘：记录时间、批次、任务键、授权原句（审计）与任务级门禁反查结果

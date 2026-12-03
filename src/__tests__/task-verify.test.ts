@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { defaultRunner, planAffected, runAffected, verifyTask } from "../tasks/verify-task"
-import { ackPlan } from "../tasks/plan"
+import { markPlanShown } from "../tasks/plan"
 import { tempDir } from "./helpers"
 
 describe("改动面验收", () => {
@@ -266,7 +266,7 @@ describe("改动面验收", () => {
       "",
     ].join("\n")
     writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
-    ackPlan(dir, "20261201-abcdef123456")
+    markPlanShown(dir, "20261201-abcdef123456")
     const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
     expect(result.warnings.join("\n")).toContain("task plan --show")
     expect(result.ok).toBe(true)
@@ -316,6 +316,24 @@ describe("改动面验收", () => {
     for (const name of ["改动文件 lint", "技能规范 lint", "规范一致性", "文档校验", "映射测试", "任务档体检"]) {
       expect(steps.find((step) => step.name === name)?.ok).toBe(false)
     }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("映射测试未通过时跳过覆盖率检查，不引导全量命令", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "scripts"), { recursive: true })
+    writeFileSync(join(dir, "scripts", "check-coverage.mjs"), "")
+    const runner = (_command: string, args: string[]) =>
+      args[0] === "run" ? { status: 1, stdout: "", stderr: "测试失败" } : { status: 0, stdout: "", stderr: "" }
+    const steps = runAffected(
+      { sources: ["src/a.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: [] },
+      dir,
+      runner,
+    )
+    const coverage = steps.find((step) => step.name === "改动行覆盖率")
+    expect(coverage?.ok).toBe(true)
+    expect(coverage?.detail).toContain("跳过")
+    expect(steps.some((step) => (step.detail ?? "").includes("pnpm test:coverage"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 

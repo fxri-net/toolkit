@@ -127,14 +127,21 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 收尾顺序缺沉淀").toContain("验收 → 归档 → 沉淀 → 提交")
   })
 
-  // 计划表由 CLI 默认文本输出承载：回复只按需复述，不再要求取 data.table 贴正文
-  it("计划表由 task plan / task resume 文本输出承载，不再要求 data.table", () => {
+  // 计划表由 CLI 文本输出承载：展示协议单一真源，其余技能只留指针
+  it("计划表由 task plan / task resume 文本输出承载，展示协议为唯一路径", () => {
     for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/plan-table.md"]) {
       const text = readDoc(file)
       expect(text, `${file} 仍在要求 data.table`).not.toContain("data.table")
-      expect(text, `${file} 未写文本输出即展示位`).toContain("文本输出即展示位")
+      expect(text, `${file} 未指向展示协议`).toContain("展示协议")
     }
-    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写工具输出不可见").toContain("工具输出用户不可见，必须贴入回复正文")
+    const canonical = readDoc("skills/fxri-plan-task/references/plan-table.md")
+    expect(canonical, "plan-table 未定义展示协议").toContain("## 展示协议（唯一）")
+    expect(canonical, "plan-table 未禁止预写").toContain("不得预写")
+    expect(canonical, "plan-table 未写表格一致判据").toContain("与工具输出一致")
+    expect(canonical, "plan-table 未写标识不展示").toContain("不展示哈希与标识")
+    for (const file of ["skills/fxri-plan-task/references/gate-auth.md", "skills/fxri-plan-task/references/instruction-ledger.md"]) {
+      expect(readDoc(file), `${file} 未指向展示协议`).toContain("展示协议")
+    }
   })
 
   // 列名与列序以 PLAN_COLUMNS 为单一真源：技能表结构与台账不得各写一套
@@ -363,7 +370,7 @@ describe("文档一致性：进度汇报", () => {
     expect(report, "report 未声明唯一展示规则").toContain("唯一展示规则")
   })
 
-  // 旧模型要求人工粘贴 data.reportText；新模型由命令打印、贴正文后 ack
+  // 旧模型要求人工粘贴 data.reportText；新模型由命令打印、贴正文后标记已展示
   it("任务技能收敛到 report.md 单一交付规则，不再要求 data.table / reportText", () => {
     const files = [
       "skills/fxri-plan-task/SKILL.md",
@@ -375,7 +382,7 @@ describe("文档一致性：进度汇报", () => {
     ]
     for (const file of files) {
       const text = readDoc(file)
-      for (const stale of ["data.table", "data.reportText", "先贴后 ack", "先贴后确认"]) {
+      for (const stale of ["data.table", "data.reportText", "先贴后确认"]) {
         expect(text, `${file} 仍残留旧规则「${stale}」`).not.toContain(stale)
       }
     }
@@ -392,7 +399,7 @@ describe("文档一致性：进度汇报", () => {
     const guide = readDoc("docs/guide/tasks.md")
     expect(guide, "任务指南缺少 task report").toContain("task report")
     expect(guide, "任务指南缺少打印").toContain("打印")
-    expect(guide, "任务指南缺少 ack").toContain("--ack")
+    expect(guide, "任务指南缺少确认展示").toContain("--shown")
     expect(guide, "任务指南仍要求 data.reportText").not.toContain("data.reportText")
     expect(guide, "任务指南仍要求 data.table").not.toContain("data.table")
     const cli = readDoc("docs/cli/task.md")
@@ -412,7 +419,7 @@ describe("文档一致性：进度汇报", () => {
 
   it("CLI 任务页保留交付命令用法与指南指针", () => {
     const cli = readDoc("docs/cli/task.md")
-    for (const phrase of ["toolkit task report <键>", "--ack", "不删除记录"]) {
+    for (const phrase of ["toolkit task report <键>", "--shown", "不删除记录"]) {
       expect(cli, `docs/cli/task.md 缺少「${phrase}」`).toContain(phrase)
     }
     expect(cli, "docs/cli/task.md 未指向任务指南的进度汇报小节").toContain("../guide/tasks#计划表与进度汇报")

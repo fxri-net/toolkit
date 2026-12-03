@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
+import { cacheKeyFor } from "../tasks/cache-key"
 import { tempDir } from "./helpers"
 
 describe("验收戳", () => {
@@ -27,13 +28,16 @@ describe("验收戳", () => {
     mkdirSync(join(dir, "docs"), { recursive: true })
     mkdirSync(join(dir, ".tasks"), { recursive: true })
     writeFileSync(join(dir, "docs/a.md"), "a\n")
-    stampVerified(dir, "任务甲", ["docs/a.md"], join(dir, ".tasks"))
-    expect(existsSync(join(dir, ".toolkit", "cache", "verify", "任务甲.json"))).toBe(true)
-    const stamp = readVerifyStamp(dir, "任务甲")
+    stampVerified(dir, "20261201-任务甲", ["docs/a.md"], join(dir, ".tasks"))
+    // 戳按日期-哈希命名，与计划 / 汇报缓存同款
+    const file = join(dir, ".toolkit", "cache", "verify", `${cacheKeyFor("20261201-任务甲")}.json`)
+    expect(file).toMatch(/20261201-[0-9a-f]{12}\.json$/)
+    expect(existsSync(file)).toBe(true)
+    const stamp = readVerifyStamp(dir, "20261201-任务甲")
     expect(stamp?.files).toEqual(["docs/a.md"])
     expect(stamp?.hash).toBe(hashFiles(["docs/a.md"], dir))
-    clearVerifyStamp(dir, "任务甲")
-    expect(readVerifyStamp(dir, "任务甲")).toBeNull()
+    clearVerifyStamp(dir, "20261201-任务甲")
+    expect(readVerifyStamp(dir, "20261201-任务甲")).toBeNull()
     rmSync(dir, { recursive: true, force: true })
   })
 })

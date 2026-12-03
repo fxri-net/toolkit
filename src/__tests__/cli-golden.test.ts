@@ -452,4 +452,17 @@ describe("写盘产物", () => {
     expect(render(run)).toMatchSnapshot()
     expect(renderTree(initDir)).toMatchSnapshot()
   })
+
+  it("task plan 文本只输出表格，标识保留在 JSON", async () => {
+    const row = "R1|基线任务示例|原句|执行|已授权|待办"
+    const text = await runCli(["task", "plan", "--row", row])
+    expect(text.code).toBe(0)
+    expect(text.stdout).toContain("| 顺序 | 需求 ID | 任务 | 原始指令 | 执行方式 | 授权 | 状态 |")
+    expect(text.stdout).not.toContain("计划表哈希：")
+    expect(text.stdout).not.toContain("计划表标识：")
+    const json = await runCli(["task", "plan", "--row", row, "--format", "json"])
+    const data = JSON.parse(json.stdout).data as { id?: string; hash?: string }
+    expect(data.id).toMatch(/^\d{8}-[0-9a-f]{12}$/)
+    expect(data.hash).toMatch(/^[0-9a-f]{12}$/)
+  })
 })

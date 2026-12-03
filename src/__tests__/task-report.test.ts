@@ -1,7 +1,7 @@
-// 待交付汇报：先打印并标记已打印，贴入回复正文后 --ack 才删除；重复打印不输出正文
+// 待交付汇报：先打印并标记已打印，贴入回复正文后 --shown 才删除；重复打印不输出正文
 import { describe, expect, it } from "vitest"
 import { readPendingReports, writePendingReport } from "../tasks/commit"
-import { ackPendingReport, presentPendingReport } from "../tasks/report"
+import { markReportShown, presentPendingReport } from "../tasks/report"
 import { tempDir } from "./helpers"
 
 // 造一条待交付记录：键与提交固定，便于断言排序与筛选
@@ -18,7 +18,7 @@ describe("待交付汇报交付", () => {
     expect(presented).toMatchObject({ task: "20261201-测试-任务甲", commit: "aaaaaaa", reportText: ["进度：1/2"], alreadyPrinted: false })
     expect(readPendingReports(dir).map((item) => item.task)).toEqual(["20261201-测试-任务甲", "20261201-测试-任务乙"])
     expect(readPendingReports(dir)[0]?.printedAt).toBeTruthy()
-    expect(ackPendingReport(dir, "20261201-测试-任务甲")).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir, "20261201-测试-任务甲")).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir).map((item) => item.task)).toEqual(["20261201-测试-任务乙"])
   })
 
@@ -61,19 +61,19 @@ describe("待交付汇报交付", () => {
     expect(readPendingReports(dir)).toHaveLength(1)
   })
 
-  it("未打印禁止 ack，打印后 ack 才清除", () => {
+  it("未打印禁止确认，打印后确认才清除", () => {
     const dir = tempDir("fxts-tk-report-")
     seed(dir, "20261201-测试-任务甲", "aaaaaaa", ["进度：1/1"], "2026-12-01T01:00:00.000Z")
-    expect(() => ackPendingReport(dir)).toThrow("尚未打印")
+    expect(() => markReportShown(dir)).toThrow("尚未打印")
     expect(readPendingReports(dir)).toHaveLength(1)
     presentPendingReport(dir)
-    expect(ackPendingReport(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir)).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
   })
 
   it("无待交付时返回空", () => {
     const dir = tempDir("fxts-tk-report-")
     expect(presentPendingReport(dir)).toBeNull()
-    expect(ackPendingReport(dir)).toEqual([])
+    expect(markReportShown(dir)).toEqual([])
   })
 })

@@ -24,8 +24,8 @@ toolkit task stats --format json  # 统计结果 JSON 输出
 toolkit task export 报表.xlsx     # 导出任务（写文件按扩展名识别 csv / xlsx / json）
 toolkit task import 需求清单.csv --dry-run # 导入预演
 toolkit task add --title "命令分组" --scope cli --plan-hash <hash> --yes # 新建任务档（TTY 无参进入交互；非 TTY 须 --yes）
-toolkit task resume 命令分组      # 恢复：打印计划表并续租（贴正文后手动 --ack）
-toolkit task report 命令分组      # 打印该条汇报（贴入回复正文后 --ack 删除记录）
+toolkit task resume 命令分组      # 恢复：打印计划表并续租（贴正文后手动标记展示）
+toolkit task report 命令分组      # 打印该条汇报（贴入回复正文后标记展示并删除）
 toolkit task update 命令分组 --status 进行中 --plan-hash <hash> --yes # 改状态 / 字段；转进行中须带计划哈希，终态须同时给 --completed
 toolkit task update 命令分组 --start-proof "全部开始，按计划执行" --yes # 补记开工凭据；无执行动作写 无需执行（仅评估/记录）
 toolkit task --dir <path>         # 指定任务目录（CLI 参数 > 配置 task.dir > 默认 .tasks）
@@ -48,12 +48,12 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 | `list` | 待完成看板（等价于裸 `task`；隐式子命令，帮助中不展示；工作区根自动逐项目聚合） |
 | `init` | 初始化任务区：目录骨架、规范载体、技能入口壳、忽略片段与 prepare 钩子（幂等；显式 `--dir` 默认写入项目层配置，`--no-save` 可关闭） |
 | `add` | 按模板建档；TTY 无参交互补齐，非 TTY 须 `--title` 与 `--yes`；非 `--dry-run` 须带 `--plan-hash`（超 24 小时需重印续租） |
-| `plan` | 渲染七列计划表并输出哈希；只认最新，`--show <hash>` 重印续租；贴入回复正文后 `--ack <hash>` 标记已展示；末任务提交后自动清理；`--format json` 供机器读取 |
+| `plan` | 渲染七列计划表，标识走 JSON；只认最新，`--show <hash>` 重印续租；贴入回复正文后 `--shown <hash>` 标记已展示；末任务提交后自动清理；`--format json` 供机器读取 |
 | `update <key>` | 改状态 / 负责人 / 范围 / 依赖；终态须 `--completed`，非终态清空；转 `进行中` / `阻塞` 校验计划哈希、档写实与开工原句，`--start-proof` 配 `--execution-intent`，搁置转出删节 |
 | `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺有效开工凭据时拒绝归档 |
 | `check` | 校验 active 任务、载体、入口壳、产物忽略、变更集写法与登记、文件卫生 |
 | `commit <key>` | 按登记文件提交：临时索引，其余改动不参与；同文件被多任务登记时中止 |
-| `report` | 打印待交付汇报（不删除）；贴入回复正文后 `--ack [键]` 删除记录；`--format json` 取 `data.items`；未 ack 前阻断写命令 |
+| `report` | 打印待交付汇报（不删除）；贴入回复正文后 `--shown [键]` 删除记录；`--format json` 取 `data.items`；未确认前阻断写命令 |
 | `verify <key>` | 改动面验收：档写实、lint、静态预检（含类型）、映射测试、任务档体检一次列全；不含全量回归 |
 | `normalize` | 检查并修复归档块；`--fix` 修复，`--check` 显式声明只读 |
 | `stats` | 周期统计（人用视图，不落盘；工作区根逐项目统计并给合计） |
@@ -71,7 +71,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 ### 计划表（plan）
 
 - 渲染固定七列计划表并缓存到计划结束（末任务提交后自动清理）；执行方式取闭集（执行 / 仅建档 / 单独授权 / 只读）。
-- 输出即展示位：贴入回复正文后运行 `task plan --ack <hash>`；同一哈希只提示已展示，重印用 `task plan --show <hash>`；`--format json` 供机器读取。
+- 输出即展示位：贴入回复正文后运行 `task plan --shown <hash>`（标识取 JSON）；同一哈希只提示已展示，重印用 `task plan --show <hash>`；`--format json` 供机器读取。
 - 展示不是授权闸门，但未 ack 时 `add` / 转进行中 / `verify` / `commit` 被拒；`task resume` 只重印续租，需手动 `ack`。
 - 建档、恢复与哈希校验的完整口径见 [任务指南](../guide/tasks#计划表与进度汇报)
 
@@ -82,7 +82,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 - 任务区在项目根外时，结束提示一次共享根建议：多个项目应各指向共享根下的独立子目录（如 `../.tasks/web`）
 - 逐项输出动作（新建 / 更新 / 保持 / 追加 / 跳过）与原因，末尾汇总「改动 / 保持或跳过」数
 - `--dry-run` 输出同一份动作清单，标明写入项目层，不写任何文件
-- 已存在的目录与文件保持不覆盖；技能入口壳按「标记版本 + 正文比对」就地更新；`--no-hooks` 跳过 `package.json` 的 prepare 钩子
+- 已存在的目录与文件保持不覆盖；技能入口壳按版本标记就地更新；`--no-hooks` 跳过 `package.json` 的 prepare 钩子
 - `AGENTS.md` 默认不改写：需要追加规范入口指针块时显式加 `--agents-pointer`（幂等，已含则不重复）；文件不存在时始终不新建
 - 工作区根执行时自动批量：递归穿过纯文件夹、遇项目即止（`.git` 或项目标志；跳过隐藏目录 / `node_modules` / 符号链接，限深 6 层、上限 200），逐仓初始化并汇总，之后刷新根路由壳
 - 批量模式逐仓读取各自的 `task.dir`，不向任何仓库写配置；显式 `--dir` 按单目标处理，发现不可读目录时先告警「清单可能不完整」，不阻断其余项目
@@ -93,8 +93,8 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 - 已完成任务必须带有效 `> 开工凭据：用户原句「…」` 或 `> 开工凭据：无需执行（仅评估/记录）`；缺失、`（待补）` 或只写在代码块里的示例都会被拒绝归档。用 `toolkit task update <键> --start-proof "全部开始，按计划执行"` 补齐
 - 归档后提交只带 archive 与代码；`.tasks/active/` 源文件默认不入库（用户明确要求才例外，校验放行 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1`）
 - `--task <唯一键>` 只归档指定任务；键不存在或尚未终结时报错退出（退出码 1），不落到全量
-- 未指定 `--task` 且同时归档多个任务时，stderr 提示建议逐个归档以匹配逐任务提交（不阻断）
-- 归档时「计划位置」为「待排期」的任务统一写「已归档」，保留前置 / 后继；已排期的保持原值
+- 未指定 `--task` 且同时归档多个任务时，stderr 建议逐个归档以匹配逐任务提交（不阻断）
+- 「计划位置」为「待排期」的写「已归档」，保留前置 / 后继；已排期保持原值
 - 归档前自动清除任务模板说明注释；正文仍含模板占位（如 `（补充需求来源与现状）`）时跳过并提示，补齐后再归档
 - 归档只追加：既有归档文件的块正文保持原样，新块按完成时间降序插入；同名块以新内容替换，不整文件重渲染
 - 排他锁防并发；缺 `completed` 的终结态任务跳过并提示
@@ -158,12 +158,12 @@ toolkit task commit <键> -m "类型：描述"
 toolkit task report <键>           # 打印该条汇报（不删除记录）
 toolkit task report                # 只有一条待交付时打印
 toolkit task report --format json  # 机器可读：data.items（只列出、不删除）
-toolkit task report <键> --ack     # 确认已贴入回复正文并删除记录
+toolkit task report <键> --shown   # 确认已贴入回复正文并删除记录
 ```
 
-- `task commit` 成功后输出「汇报已生成：…」并写入待交付记录；`task report <键>` 打印正文并标记已打印，贴入回复正文后 `--ack` 才删除记录；`--ack` 作为本轮最后一次工具调用。
-- 未 ack 前重复运行 `task report` 只返回「已展示，待 ack」，不重复打印；未打印直接 `--ack` 被拒。
-- 多条待交付时必须指定任务键，命令列出任务键与提交且不删除；未 ack 前阻断写命令与新建计划，放行清单、待交付文件位置与损坏处置见 [任务指南](../guide/tasks#计划表与进度汇报)。
+- `task commit` 成功后输出「汇报已生成：…」并写入待交付记录；`task report <键>` 打印正文并标记已打印，贴入回复正文后 `--shown` 才删除记录；`--shown` 作为本轮最后一次工具调用。
+- 未确认前重复运行 `task report` 只返回「已展示，待确认」，不重复打印；未打印直接 `--shown` 被拒。
+- 多条待交付时必须指定任务键，命令列出任务键与提交且不删除；未确认前阻断写命令与新建计划，放行清单、待交付文件位置与损坏处置见 [任务指南](../guide/tasks#计划表与进度汇报)。
 
 ### 任务体检（check）
 

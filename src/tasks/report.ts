@@ -1,4 +1,4 @@
-// 待交付汇报的展示与确认：先打印并标记已打印，贴入回复正文后 --ack 才删除记录
+// 待交付汇报的展示与确认：先打印并标记已打印，贴入回复正文后 --shown 才删除记录
 import { rmSync } from "node:fs"
 import { markPendingReportPrinted, readPendingReports, type PendingReportRecord } from "./commit"
 
@@ -23,7 +23,7 @@ export interface PresentedReport {
   task: string
   commit: string
   reportText: string[]
-  // true 表示此前已打印过：本次只提示「已展示，待 ack」，不重复输出正文
+  // true 表示此前已打印过：本次只提示「已展示，待确认」，不重复输出正文
   alreadyPrinted: boolean
 }
 
@@ -37,14 +37,14 @@ export function presentPendingReport(cwd: string, key?: string): PresentedReport
   return { task: target.task, commit: target.commit, reportText: target.reportText, alreadyPrinted }
 }
 
-// 确认已贴入回复正文：必须已打印过才允许 ack，ack 即删除记录
-export function ackPendingReport(cwd: string, key?: string): string[] {
+// 确认已贴入回复正文：必须已打印过才允许标记，标记即删除记录
+export function markReportShown(cwd: string, key?: string): string[] {
   const items = readPendingReports(cwd)
   if (items.length === 0) return []
   const targets = selectPendingReports(items, key)
   const unprinted = targets.filter((item) => !item.printedAt).map((item) => item.task)
   if (unprinted.length > 0) {
-    throw new Error(`汇报尚未打印：${unprinted.join("、")}；先运行 toolkit task report <任务键> 打印并贴入回复正文，再 --ack`)
+    throw new Error(`汇报尚未打印：${unprinted.join("、")}；先运行 toolkit task report <任务键> 打印并贴入回复正文，再 --shown`)
   }
   for (const item of targets) rmSync(item.file, { force: true })
   return targets.map((item) => item.task)

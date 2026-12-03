@@ -142,25 +142,27 @@ export function latestPlanHash(cwd: string): string {
   }
 }
 
-// 已展示标记：同一计划哈希在缓存有效期内只提示一次，显式重印走 --show
-function ackFile(cwd: string, hash: string): string {
-  return join(planDir(cwd), `${normalizePlanHash(hash)}.ack`)
+// 已展示标记：与计划表同款 `<YYYYMMDD>-<hash>.shown`，同一哈希在缓存有效期内只提示一次，显式重印走 --show
+function shownFile(cwd: string, hash: string): string {
+  const planFile = findPlanTemp(cwd, hash)
+  const id = planFile ? basename(planFile, ".md") : planIdFor(cwd, hash)
+  return join(planDir(cwd), `${id}.shown`)
 }
 
 // 标记计划表已在回复正文展示
-export function ackPlan(cwd: string, hash: string): void {
+export function markPlanShown(cwd: string, hash: string): void {
   const normalized = normalizePlanHash(hash)
   if (!normalized) return
   mkdirSync(planDir(cwd), { recursive: true })
-  writeFileSync(ackFile(cwd, normalized), String(Date.now()), "utf8")
+  writeFileSync(shownFile(cwd, normalized), String(Date.now()), "utf8")
 }
 
 // 是否已展示过；标记随计划缓存一同过期
-export function isPlanAcked(cwd: string, hash: string, now = Date.now()): boolean {
+export function isPlanShown(cwd: string, hash: string, now = Date.now()): boolean {
   const normalized = normalizePlanHash(hash)
   if (!normalized) return false
   try {
-    return now - Number(readFileSync(ackFile(cwd, normalized), "utf8").trim()) <= PLAN_TTL_MS
+    return now - Number(readFileSync(shownFile(cwd, normalized), "utf8").trim()) <= PLAN_TTL_MS
   } catch {
     return false
   }
@@ -332,7 +334,7 @@ export function showPlanTable(cwd: string, hash: string, now = new Date(), tasks
 }
 
 // 清理未被 active 任务引用的计划缓存与展示标记：不等 TTL，最新计划保留到被替换或计划结束；
-// 旧版裸 latest、悬空指针与临时文件一并清除；目录不存在时静默
+// 悬空指针与临时文件一并清除；目录不存在时静默
 export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = new Set()): void {
   const dir = planDir(cwd)
   let names: string[]
@@ -345,12 +347,11 @@ export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = ne
   for (const name of names) {
     const file = join(dir, name)
     if (name === "latest.json") continue
-    if (name === "latest" || name.startsWith(".tmp-")) {
+    if (name.startsWith(".tmp-")) {
       rmSync(file, { force: true })
       continue
     }
-    // 展示标记当前为裸 <hash>.ack；表为 <YYYYMMDD>-<hash>.md，两种命名都在清理范围内
-    const matched = /^\d{8}-([0-9a-f]{12})\.(md|ack)$/.exec(name) ?? /^([0-9a-f]{12})\.ack$/.exec(name)
+    const matched = /^\d{8}-([0-9a-f]{12})\.(md|shown)$/.exec(name)
     if (!matched || !matched[1]) continue
     if (referenced.has(matched[1]) || matched[1] === latest) continue
     rmSync(file, { force: true })
@@ -371,7 +372,7 @@ export function clearPlanCache(cwd: string, hash: string): void {
     return
   }
   for (const name of names) {
-    if (name === `${normalized}.ack` || name.endsWith(`-${normalized}.md`) || name.endsWith(`-${normalized}.ack`)) {
+    if (name.endsWith(`-${normalized}.md`) || name.endsWith(`-${normalized}.shown`)) {
       rmSync(join(dir, name), { force: true })
     }
   }
