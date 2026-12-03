@@ -33,14 +33,12 @@ import { checkIgnore, gitIgnoredSet, isIgnoredByRules, lastIgnoreRule, probeRepo
 import { resolveLocalConfigPath, resolveProjectConfigPath, rewriteLegacySections } from "../config"
 import { todayCompact } from "../date"
 import { hasGlobalSkillsInstalled, PKG_NAME } from "../skills"
+import { FRAGMENT_PREFIX, TASK_FRAGMENT, ownerOf } from "../ignore/fragments"
 
 // .gitignore 片段稳定标识：认领本工具写入的注释行，重跑 init 时据此改写旧文案、不留双注释
-const GITIGNORE_MARKER = "# @fxri/toolkit"
-// docs 忽略片段与任务区忽略片段共用前缀，但归属另一写入指令；重建任务区片段时不得认领
-const DOCS_IGNORE_MARKER = `${GITIGNORE_MARKER} docs`
-const isDocsIgnoreLine = (line: string): boolean => line.startsWith(DOCS_IGNORE_MARKER)
+const GITIGNORE_MARKER = FRAGMENT_PREFIX
 // 片段标题：概括该片段守护的忽略项（运行时文件与个人本地配置均不入库）
-const GITIGNORE_COMMENT = `${GITIGNORE_MARKER} 忽略片段（运行时文件与个人本地配置，不入库）`
+const GITIGNORE_COMMENT = TASK_FRAGMENT.comment
 // 片段出口指引：另起一行注释（不以 marker 开头，避免被误认领为第二条认领行），告知不想改团队 .gitignore 者的退路
 const GITIGNORE_EXIT_HINT = "# 不想改团队 .gitignore 者，可把这些忽略行写进 .git/info/exclude（本地排除、不进版本控制）"
 // 忽略组：写入片段的最小单元；line 为写入形式，targets 为该行守护的实际文件
@@ -211,8 +209,7 @@ function scaffoldConventions(cwd: string, root: string, display: string, dryRun:
 
 // 本工具认领的片段行：认领注释行 + 出口指引行，重跑时就地校正、不留陈迹
 function isOwnedLine(line: string): boolean {
-  if (isDocsIgnoreLine(line)) return false
-  return line.startsWith(GITIGNORE_MARKER) || line === GITIGNORE_EXIT_HINT
+  return ownerOf(line) === "task" || line === GITIGNORE_EXIT_HINT
 }
 
 // 段内首尾空行归一：段与段之间统一用一个空行相接，重复执行不再漂移
@@ -243,7 +240,7 @@ export function appendGitignore(cwd: string, dryRun = false): InitProduct[] {
   // 保留原换行风格；统一为 LF 后逐行判定，任一通用写法命中即视为该目标已覆盖
   const eol = raw.includes("\r\n") ? "\r\n" : "\n"
   const lines = raw.replace(/\r\n/g, "\n").split("\n")
-  const markerAt = lines.findIndex((line) => line.startsWith(GITIGNORE_MARKER) && !isDocsIgnoreLine(line))
+  const markerAt = lines.findIndex((line) => ownerOf(line) === "task")
   const inRepo = probeRepo(cwd).kind === "repo"
   // 片段范围：认领行之后连续属于该片段的行（认领行，或命中本工具任一目标的部分覆盖写法），遇空行 / 未知行即止
   // 部分覆盖也要算在内：旧片段把备份拆成两行时，两行都须随片段重写，否则会被当成片段外写法而漏收敛

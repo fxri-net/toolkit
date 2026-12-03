@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
-import { normalizePlanHash, parsePlanHash, parsePlanRows, planHash, planIdFor, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
+import { normalizePlanHash, parsePlanHash, parsePlanRows, planHash, planIdFor, planPositionFor, renderPlanTable, sweepPlanTemps, writePlanTemp } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { pairWaiverInputs } from "../tasks/waivers"
 import { planPayload } from "../tasks/plan-json"
@@ -996,13 +996,18 @@ export function registerTasksCommands(program: Command): void {
         }
       }
       try {
+        // 只给计划哈希时从计划表自动补全位置；显式 --plan 优先，找不到标题则保持待排期并提示
+        const planText = options.plan ?? (planId ? planPositionFor(process.cwd(), planId, title) ?? undefined : undefined)
+        if (planId && !options.plan && !planText) {
+          console.warn("⚠️ 计划表中未唯一定位到任务标题，计划位置写为待排期；请核对标题或显式传 --plan")
+        }
         const result = createTask({
           dir,
           title,
           owner,
           scope: scope ?? "cli",
           dependsOn: options.dependsOn,
-          plan: options.plan,
+          plan: planText,
           planId,
           waivers: pairWaiverInputs(options.waive, options.waiveProof),
           dryRun: options.dryRun,

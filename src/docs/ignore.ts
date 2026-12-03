@@ -3,8 +3,9 @@ import { existsSync, readFileSync } from "node:fs"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { writeFileAtomic } from "../write-atomic"
 import { findProjectRoot } from "../scope/paths"
+import { DOCS_FRAGMENT } from "../ignore/fragments"
 
-const MARKER = "# @fxri/toolkit docs 忽略片段（VitePress 运行态，不入库）"
+const MARKER = DOCS_FRAGMENT.comment
 
 export interface DocsIgnoreResult {
   file: string

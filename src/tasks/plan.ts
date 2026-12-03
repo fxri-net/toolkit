@@ -52,6 +52,20 @@ export function planTasks(planTable: string | null | undefined): string[] {
   return tasks
 }
 
+// 由计划表任务名生成计划位置行：标题唯一命中才返回，找不到或重名返回 null
+export function positionFromTasks(tasks: string[], title: string): string | null {
+  const index = tasks.indexOf(title)
+  if (index < 0 || tasks.indexOf(title, index + 1) !== -1) return null
+  const prev = index > 0 ? tasks[index - 1]! : "无"
+  const next = index + 1 < tasks.length ? tasks[index + 1]! : "无"
+  return `> 计划位置：第 ${index + 1} 个（共 ${tasks.length} 个）；前置：${prev}；后继：${next}`
+}
+
+// 从计划缓存补全计划位置：task add 只给 --plan-hash 时使用，避免汇报因缺位置而静默不生成
+export function planPositionFor(cwd: string, planId: string, title: string): string | null {
+  return positionFromTasks(planTasks(readPlanTable(cwd, planId)), title)
+}
+
 // 计划哈希：取表格内容的 sha256 前 12 位，任务档只记这个值
 export function planHash(table: string): string {
   return createHash("sha256").update(table).digest("hex").slice(0, 12)
