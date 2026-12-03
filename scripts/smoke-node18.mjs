@@ -22,7 +22,7 @@ process.on("exit", () => {
 
 // 隔离用户环境：独立临时 HOME（Windows 认 USERPROFILE、POSIX 认 HOME），
 // 避免读到用户 .toolkitrc.json 与用户级技能缓存，并行冒烟也不再争用同一份远程来源缓存
-const home = makeTemp("fxts-tk-node18-home-")
+const home = makeTemp("fxts-tk-node18-")
 const childEnv = { ...process.env, HOME: home, USERPROFILE: home }
 
 // 统一失败出口：打印实际执行的命令与退出码，便于 CI 定位

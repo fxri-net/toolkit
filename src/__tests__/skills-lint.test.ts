@@ -224,6 +224,12 @@ describe("通用技能不写本仓专有实现", () => {
     })
     expect(codes(lintSkills({ dirs: [generated] }))).not.toContain("repo-path")
   })
+
+  it("示例产物目录不误判为本仓专有实现", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", { extraBody: "示例：`demo-cli inspect --dir ./src/api/base`" })
+    expect(codes(lintSkills({ dirs: [root] }))).not.toContain("repo-path")
+  })
 })
 
 describe("目标解析", () => {

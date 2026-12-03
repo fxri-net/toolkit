@@ -1,7 +1,7 @@
 // init 命令实现：生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段
 // 重复执行幂等：业务文件已存在一律保持不覆盖；仅入口壳按标记版本分流（落后或无标记就地更新为当前版本）
 import { existsSync, mkdirSync, statSync } from "node:fs"
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { writeFileAtomic } from "../write-atomic"
 import { readTextFile } from "../read-text"
 import {
@@ -33,10 +33,12 @@ import { checkIgnore, gitIgnoredSet, isIgnoredByRules, lastIgnoreRule, probeRepo
 import { resolveLocalConfigPath, resolveProjectConfigPath, rewriteLegacySections } from "../config"
 import { todayCompact } from "../date"
 import { hasGlobalSkillsInstalled, PKG_NAME } from "../skills"
-import { normalizeRemote, readGitRemote } from "../scope/paths"
 
 // .gitignore 片段稳定标识：认领本工具写入的注释行，重跑 init 时据此改写旧文案、不留双注释
 const GITIGNORE_MARKER = "# @fxri/toolkit"
+// docs 忽略片段与任务区忽略片段共用前缀，但归属另一写入指令；重建任务区片段时不得认领
+const DOCS_IGNORE_MARKER = `${GITIGNORE_MARKER} docs`
+const isDocsIgnoreLine = (line: string): boolean => line.startsWith(DOCS_IGNORE_MARKER)
 // 片段标题：概括该片段守护的忽略项（运行时文件与个人本地配置均不入库）
 const GITIGNORE_COMMENT = `${GITIGNORE_MARKER} 忽略片段（运行时文件与个人本地配置，不入库）`
 // 片段出口指引：另起一行注释（不以 marker 开头，避免被误认领为第二条认领行），告知不想改团队 .gitignore 者的退路
@@ -57,102 +59,6 @@ export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[] }> =
   { line: ".toolkitrc.local.json", targets: [".toolkitrc.local.json"] },
   { line: ".toolkitrc.*.bak", targets: [".toolkitrc.json.bak", ".toolkitrc.local.json.bak"] },
 ]
-
-// 任务区项目登记文件：记录哪些项目把 task.dir 指向本任务区，供同目录冲突诊断
-export const PROJECT_REGISTRY_FILE = ".toolkit-projects.json"
-const PROJECT_REGISTRY_VERSION = "1.0"
-
-// 登记条目：id 为稳定标识（origin 远端归一值优先），path 为任务目录到项目根的相对路径；均不含本机绝对路径
-export interface ProjectRegistryEntry {
-  id: string
-  name: string
-  path: string
-}
-
-// 登记读取结果：invalid 表示文件存在但无法解析，由体检给出提示
-export interface ProjectRegistryRead {
-  entries: ProjectRegistryEntry[]
-  invalid: boolean
-}
-
-// 单条登记形态校验
-function isRegistryEntry(item: unknown): item is ProjectRegistryEntry {
-  if (typeof item !== "object" || item === null) return false
-  const entry = item as ProjectRegistryEntry
-  return typeof entry.id === "string" && typeof entry.name === "string" && typeof entry.path === "string"
-}
-
-// 读取登记：文件缺失按空登记处理；文件损坏返回 invalid，由调用方决定提示
-export function readProjectRegistry(tasksDir: string): ProjectRegistryRead {
-  const file = join(tasksDir, PROJECT_REGISTRY_FILE)
-  if (!existsSync(file)) return { entries: [], invalid: false }
-  try {
-    const data = JSON.parse(readTextFile(file)) as { projects?: unknown }
-    if (!Array.isArray(data.projects)) return { entries: [], invalid: true }
-    return { entries: data.projects.filter(isRegistryEntry), invalid: false }
-  } catch {
-    return { entries: [], invalid: true }
-  }
-}
-
-// 有效条目：登记了相对路径且项目根仍存在；项目迁走或删除后视为失效，可自动清理
-function isLiveRegistryEntry(tasksDir: string, entry: ProjectRegistryEntry): boolean {
-  return existsSync(join(tasksDir, entry.path))
-}
-
-// 体检问题：登记文件损坏，或同一任务目录被多个仍有效的项目登记
-export function projectRegistryIssues(tasksDir: string): Array<{ file: string; message: string }> {
-  const { entries, invalid } = readProjectRegistry(tasksDir)
-  const issues: Array<{ file: string; message: string }> = []
-  if (invalid) {
-    issues.push({
-      file: PROJECT_REGISTRY_FILE,
-      message: "任务区项目登记文件无法解析：重跑 task init 会重建；也可删除该文件后重跑 task init",
-    })
-  }
-  const live = entries.filter((entry) => isLiveRegistryEntry(tasksDir, entry))
-  if (live.length > 1) {
-    const names = live.map((entry) => `${entry.name}（${entry.path}）`).join("、")
-    issues.push({
-      file: PROJECT_REGISTRY_FILE,
-      message: `任务目录被 ${live.length} 个项目共用登记（${names}）：多项目写同一 active/archive/conventions 会互相串数据，建议各指向共享根下的独立子目录`,
-    })
-  }
-  return issues
-}
-
-// 项目登记条目：远端归一值优先，兜底任务目录到项目根的相对路径；两者都不含本机前缀
-function projectRegistryEntry(tasksDir: string, projectRoot: string): ProjectRegistryEntry {
-  const name = basename(resolve(projectRoot))
-  const path = relative(resolve(tasksDir), resolve(projectRoot)).split(sep).join("/") || "."
-  const remote = readGitRemote(projectRoot)
-  return { id: remote ? normalizeRemote(remote) || path : path, name, path }
-}
-
-// 登记当前项目到任务区：同 id 更新、不同 id 追加；写入前清理失效条目，dry-run 只报告动作
-function registerProject(tasksDir: string, display: string, projectRoot: string, dryRun: boolean): InitProduct {
-  const target = `${posix(display)}/${PROJECT_REGISTRY_FILE}`
-  const { entries, invalid } = readProjectRegistry(tasksDir)
-  const entry = projectRegistryEntry(tasksDir, projectRoot)
-  const live = entries.filter((item) => isLiveRegistryEntry(tasksDir, item))
-  const previous = live.find((item) => item.id === entry.id)
-  // 内容一致且没有失效条目时保持不动，避免每日重跑产生无意义 diff
-  const unchanged = previous !== undefined && previous.name === entry.name && previous.path === entry.path && live.length === entries.length
-  if (!dryRun && !unchanged) {
-    const projects = previous ? live.map((item) => (item.id === entry.id ? entry : item)) : [...live, entry]
-    writeFileAtomic(join(tasksDir, PROJECT_REGISTRY_FILE), `${JSON.stringify({ schemaVersion: PROJECT_REGISTRY_VERSION, projects }, null, 2)}\n`)
-  }
-  if (previous === undefined) {
-    return {
-      target,
-      action: entries.length === 0 ? "created" : "appended",
-      detail: `已登记项目 ${entry.name}${invalid ? "（原登记文件无法解析，已重建）" : ""}`,
-    }
-  }
-  return unchanged
-    ? { target, action: "kept", detail: `项目 ${entry.name} 已登记，保持不变` }
-    : { target, action: "updated", detail: `已更新项目 ${entry.name} 登记` }
-}
 
 // prepare 钩子脚本：只收敛项目面已存在的产物（不新增技能），幂等；挂在本地依赖 @fxri/toolkit 时才有意义
 export const PREPARE_SCRIPT = "toolkit skill install --scope project --refresh"
@@ -256,7 +162,6 @@ export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: Init
       detail: rootExisted ? "任务区已存在，保持不变" : "已创建",
     },
     ...scaffoldConventions(cwd, root, dir, dryRun),
-    registerProject(root, dir, cwd, dryRun),
     ...appendGitignore(cwd, dryRun),
     ...appendPrettierignore(cwd, root, dryRun),
     ...scaffoldEntryLayer(cwd, dryRun, options.agentsPointer === true),
@@ -306,6 +211,7 @@ function scaffoldConventions(cwd: string, root: string, display: string, dryRun:
 
 // 本工具认领的片段行：认领注释行 + 出口指引行，重跑时就地校正、不留陈迹
 function isOwnedLine(line: string): boolean {
+  if (isDocsIgnoreLine(line)) return false
   return line.startsWith(GITIGNORE_MARKER) || line === GITIGNORE_EXIT_HINT
 }
 
@@ -337,7 +243,7 @@ export function appendGitignore(cwd: string, dryRun = false): InitProduct[] {
   // 保留原换行风格；统一为 LF 后逐行判定，任一通用写法命中即视为该目标已覆盖
   const eol = raw.includes("\r\n") ? "\r\n" : "\n"
   const lines = raw.replace(/\r\n/g, "\n").split("\n")
-  const markerAt = lines.findIndex((line) => line.startsWith(GITIGNORE_MARKER))
+  const markerAt = lines.findIndex((line) => line.startsWith(GITIGNORE_MARKER) && !isDocsIgnoreLine(line))
   const inRepo = probeRepo(cwd).kind === "repo"
   // 片段范围：认领行之后连续属于该片段的行（认领行，或命中本工具任一目标的部分覆盖写法），遇空行 / 未知行即止
   // 部分覆盖也要算在内：旧片段把备份拆成两行时，两行都须随片段重写，否则会被当成片段外写法而漏收敛

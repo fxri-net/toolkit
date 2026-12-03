@@ -57,9 +57,9 @@ export interface EntryShellAlert {
   message: string
 }
 
-// 壳 description 触发面：写触发场景而非内容摘要，内容摘要会随载体演进而失真
+// 壳 description 触发面：按四段式写加载条件，不写内容摘要，内容摘要会随载体演进而失真
 const ENTRY_SHELL_DESCRIPTION =
-  "本项目协作规范入口。当需要查阅或遵循本项目沉淀的协作规范、判断某条规范如何落地、或新增与修订规范时使用。"
+  "项目协作规范：本项目沉淀的协作规范条文与维护方式。只要本次要查阅或遵循本项目规范、判断某条规范如何落地，或新增与修订规范，就加载；用户没点名规范也算。进入后先读入口指向的规范索引，按索引路由取用，不涉及本项目规范就直接退出。唯一不覆盖：规范之外的具体业务实现。"
 
 // 壳正文：不写死任务区路径（任务区可外置），由 AI 按项目配置解析
 export function buildEntryShell(): string {
@@ -71,7 +71,13 @@ export function buildEntryShell(): string {
     "",
     ENTRY_MARKER,
     "<!-- 由 toolkit task init 生成，可安全删除；需要时重跑 toolkit task init 即可补齐 -->",
-    "本技能只是入口，不承载条文：读本项目任务区（默认 `.tasks`，已配置 `task.dir` 时按配置声明）下的 `conventions/index.md`，按其「用法说明」节执行；条文以各文件的单一事实源为准。",
+    "本技能只是入口，不承载条文。按以下顺序取用：",
+    "",
+    "1. 读本项目任务区下的 `conventions/index.md`；任务区默认 `.tasks`，项目配置声明了 `task.dir` 时按声明路径。",
+    "2. 按 `index.md` 的「用法说明」节与索引行路由，只读命中的分册或单一事实源；无命中即止，不兜底全读。",
+    "3. 条文以各文件的单一事实源为准，本入口不复述。",
+    "",
+    "不涉及本项目协作规范时直接退出，不必读完。",
     "",
   ].join("\n")
 }

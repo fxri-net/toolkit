@@ -15,7 +15,6 @@ import { startStateIssue } from "./start-state"
 export { validateTaskFile }
 import { validateConventions, validateHistoryIdColumn, validateTableForm } from "./validate-conventions"
 import { strayTaskFiles, validateDependencies } from "./validate-deps"
-import { projectRegistryIssues } from "./init"
 
 
 // 问题级别：error 硬性错误 / warn 软告警
@@ -181,11 +180,6 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
   // 在途任务登记同一路径：前移到体检阶段，避免提交时才被迫收窄登记
   for (const item of findInFlightOverlaps(tasksDir)) {
     issues.push({ level: "warn", file: item.path, message: item.message })
-  }
-
-  // 同目录共用登记：登记文件损坏或多个项目把 task.dir 指向本任务区时提示，只诊断不阻断写命令
-  for (const item of projectRegistryIssues(tasksDir)) {
-    issues.push({ level: "warn", file: item.file, message: item.message })
   }
 
   // 同日同负责人多任务须共享计划哈希：防止跳过计划表直接批量建档

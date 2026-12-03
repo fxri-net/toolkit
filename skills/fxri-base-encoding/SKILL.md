@@ -1,9 +1,9 @@
 ---
 name: fxri-base-encoding
-description: 文本字节形态：写脚本、配置、数据交换文本，或让文本经过 shell、子进程、API、远端元数据之前，按读取方的解码与字节形态决定怎么写。只要出现乱码、首行报错、BOM、CRLF、非 ASCII 变形，或文本要跨进程跨机器，就默认加载；用户没点名编码也算。进入后按分诊定位到对应节，不涉字节形态就直接退出。唯一不覆盖：编码转换算法与格式语法（Base64 / URL / CSV / 时区换算）。
+description: 文本字节形态：写脚本、配置、数据交换文本，或让文本经过 shell、子进程、API、远端元数据之前，按读取方的解码与字节形态决定怎么写。只要出现乱码、首行报错、BOM、CRLF、非 ASCII 变形，或文本要跨进程跨机器，就默认加载；用户没点名编码也算。进入后按分诊定位到对应节，不涉字节形态就直接退出。唯一不覆盖：编码转换算法与格式规范细节（如 Base64、URL、CSV、时区换算的规则本身）；文本写出与传递的字节形态仍归本技能。
 license: MIT
 metadata:
-  version: "1.3.2"
+  version: "1.3.3"
   tier: optional
   previousNames: ["fxri-text-encoding", "fxri-code-encoding"]
   type: profile
@@ -15,27 +15,27 @@ metadata:
 
 # 文本编码与字节形态
 
-> 本技能版本 1.3.2（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.3.3（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 读取地图
 
 | 你在做什么 | 必读 | 可跳过 |
 | --- | --- | --- |
-| 写脚本 / 配置 / 数据文件 | 本文件 + `references/tables.md`（基线、写盘行为、判字节命令） | troubleshooting、boundaries |
-| 命令行 / 管线里出现乱码、重定向落盘 | 本文件乱码三问 + `references/troubleshooting.md`「运行期乱码」 | tables、boundaries |
-| 非 ASCII 跨进程 / 跨机器传递 | 本文件乱码三问 + `references/boundaries.md` | tables |
+| 写脚本、配置或数据文件 | 本文件 + `references/tables.md`（基线、写盘行为、判字节命令） | troubleshooting、boundaries |
+| 命令行或管线里出现乱码、重定向落盘 | 本文件乱码三问 + `references/troubleshooting.md`「运行期乱码」 | tables、boundaries |
+| 非 ASCII 跨进程或跨机器传递 | 本文件乱码三问 + `references/boundaries.md` | tables |
 | 已出故障、要按表现反查 | 本文件「先分诊」+ `references/troubleshooting.md` | 其余 |
 
-## 触发判据（按读取方默认解码与字节形态判断，不按语言 / 扩展名白名单）
+## 触发判据（按读取方默认解码与字节形态判断，不按语言或扩展名白名单）
 
 满足任一即加载：
 
 1. **读取方编码**：即将写入或传输非 ASCII 文本，且读取方默认解码不是 UTF-8。按通道分别判：
     - **参数通道**（命令行参数传值）：看 console 代码页与 `$OutputEncoding`；
-    - **文件通道**（读写文件）：看是否带 BOM 与读取方默认解码——`powershell.exe` / `cmd` / Excel / MSVC / 未指定 `-encoding` 的 javac 按系统代码页，bash / CI 按 locale。
-2. **字节形态敏感**：可执行脚本与 shebang 文件（BOM / CRLF 会直接执行失败）、要求 BOM 的格式（`.ps1` 等）、禁止 BOM 且本次写入可能引入或移除 BOM 的格式（`.bat`、JSON、PHP 源文件等）。
-3. **生成或跨边界通道**：写入由 `>` / `>>`、`Set-Content` / `Out-File` / `Export-Csv`、模板渲染 / 占位符替换、程序生成或导出、`iconv` 转码完成；或非 ASCII 文本传给命令行参数、环境变量、HTTP / RPC 请求体（项目描述、release、issue / PR 正文）、版本控制 / 平台元数据（提交信息、tag 注释、项目描述等经命令行参数传递）。
-4. **执行通道与症状**：PS 管道喂原生命令、重定向落盘、`Get-Content` 读无 BOM 文件、`chcp` / `iconv`、locale 默认编码、运行脚本；或出现乱码，或非 ASCII 内容与原文不一致（字符缺失、被替换、截断、长度异常、变形或 mojibake）。 ⚠️ 症状须是**字符形态异常**；命令跑不通、语法 / 解析报错属宿主语法差异，按下方「先分诊」处理，不因「命令行不顺」加载本技能。
+    - **文件通道**（读写文件）：看是否带 BOM 与读取方默认解码——`powershell.exe`、`cmd`、Excel、MSVC、未指定 `-encoding` 的 javac 按系统代码页，bash 或 CI 按 locale。
+2. **字节形态敏感**：可执行脚本与 shebang 文件（BOM 或 CRLF 会直接执行失败）、要求 BOM 的格式（`.ps1` 等）、禁止 BOM 且本次写入可能引入或移除 BOM 的格式（`.bat`、JSON、PHP 源文件等）。
+3. **生成或跨边界通道**：写入由 `>`、`>>`、`Set-Content`、`Out-File`、`Export-Csv`、模板渲染、占位符替换、程序生成或导出、`iconv` 转码完成；或非 ASCII 文本传给命令行参数、环境变量、HTTP 或 RPC 请求体（项目描述、release、issue、PR 正文）、版本控制或平台元数据（提交信息、tag 注释、项目描述等经命令行参数传递）。
+4. **执行通道与症状**：PS 管道喂原生命令、重定向落盘、`Get-Content` 读无 BOM 文件、`chcp`、`iconv`、locale 默认编码、运行脚本；或出现乱码，或非 ASCII 内容与原文不一致（字符缺失、被替换、截断、长度异常、变形或 mojibake）。 ⚠️ 症状须是**字符形态异常**；命令跑不通、语法 / 解析报错属宿主语法差异，按下方「先分诊」处理，不因「命令行不顺」加载本技能。
 
 > 提交信息 / tag 注释：**内容风格**由提交信息规则承载，本技能只管其**编码通道**。
 
@@ -83,6 +83,6 @@ AI 写入工具默认不写 BOM，是本类故障最常见来源。写完立刻�
 
 ## 修复纪律
 
-1. **消灭组合条件并固化**：能不带 BOM 的格式就别带；必须带的统一基线，写进 `.gitattributes`（`eol` / `working-tree-encoding`）、`.editorconfig`（`charset`）与项目文档
+1. **消灭组合条件并固化**：能不带 BOM 的格式就别带；必须带的统一基线，写进 `.gitattributes`（`eol`、`working-tree-encoding`）、`.editorconfig`（`charset`）与项目文档
 2. **机器校验**：生成后或 CI 断言首三字节与行尾，不靠人眼
 3. **只转一次、不只补产物**：转码前确认原始编码（有损不可逆，回源重取）；BOM 反复丢失一定有一处在重写文件，先定位那次写入再补

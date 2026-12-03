@@ -1,10 +1,9 @@
 ﻿// init 命令单测：骨架生成、重复执行幂等、.gitignore 追加与跳过、技能入口层、全局技能安装态
 import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest"
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"
-import { basename, join } from "node:path"
+import { join } from "node:path"
 import { execSync } from "node:child_process"
-import { initWorkspace, assertWorkspaceInitDir, readProjectRegistry, projectRegistryIssues } from "../tasks/init"
-import { validateTasks } from "../tasks/validate"
+import { initWorkspace, assertWorkspaceInitDir } from "../tasks/init"
 import { resolveTasksPath } from "../tasks/paths"
 import { isIgnoredByRules } from "../git-ignore"
 import { todayCompact } from "../date"
@@ -583,6 +582,28 @@ describe("initWorkspace .gitignore 处理", () => {
     expect(gitignore()).toBe(content)
   })
 
+  it("重建任务区片段时保留 docs 忽略片段及其注释", () => {
+    const { cwd, gitignore } = track(runInDir("fxts-tk-init-docs-ignore-"))
+    const original = [
+      "node_modules",
+      "",
+      "# @fxri/toolkit 忽略片段（运行时文件与个人本地配置，不入库）",
+      "# 不想改团队 .gitignore 者，可把这些忽略行写进 .git/info/exclude（本地排除、不进版本控制）",
+      ".archive.lock",
+      "",
+      "# @fxri/toolkit docs 忽略片段（VitePress 运行态，不入库）",
+      "docs/.vitepress/cache",
+      "docs/.vitepress/dist",
+      "docs/.vitepress/.temp",
+      "",
+    ].join("\n")
+    writeFileSync(join(cwd, ".gitignore"), original, "utf8")
+    initWorkspace(".tasks", cwd)
+    const content = gitignore()
+    expect(content).toContain("# @fxri/toolkit docs 忽略片段（VitePress 运行态，不入库）")
+    expect(content).toContain("docs/.vitepress/cache")
+  })
+
   it("片段内被用户否定的忽略行，重跑时移除", () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-negated-"))
     writeFileSync(
@@ -960,79 +981,6 @@ describe("initWorkspace 发布型包误打包提醒", () => {
 // 清理全部临时目录
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
-})
-
-describe("任务区项目登记", () => {
-  it("init 登记当前项目，重复执行保持一条", () => {
-    const { cwd } = track(runInDir("fxts-tk-registry-"))
-    initWorkspace(".tasks", cwd)
-    initWorkspace(".tasks", cwd)
-    const { entries } = readProjectRegistry(join(cwd, ".tasks"))
-    expect(entries).toHaveLength(1)
-    expect(entries[0]).toMatchObject({ name: basename(cwd), path: ".." })
-    expect(projectRegistryIssues(join(cwd, ".tasks"))).toEqual([])
-  })
-
-  it("两个项目指向同一任务目录时给出冲突诊断", () => {
-    const { cwd } = track(runInDir("fxts-tk-registry-shared-"))
-    const web = join(cwd, "web")
-    const api = join(cwd, "api")
-    mkdirSync(web, { recursive: true })
-    mkdirSync(api, { recursive: true })
-    initWorkspace("../shared-tasks", web)
-    initWorkspace("../shared-tasks", api)
-    const shared = join(cwd, "shared-tasks")
-    expect(readProjectRegistry(shared).entries).toHaveLength(2)
-    const issues = projectRegistryIssues(shared)
-    expect(issues.some((issue) => issue.message.includes("共用登记"))).toBe(true)
-    expect(issues.some((issue) => issue.message.includes("web"))).toBe(true)
-    expect(issues.some((issue) => issue.message.includes("api"))).toBe(true)
-    expect(validateTasks(shared, cwd).issues.some((issue) => issue.level === "warn" && issue.message.includes("共用登记"))).toBe(true)
-  })
-
-  it("同名目录按相对路径区分，不被误判为同一项目", () => {
-    const { cwd } = track(runInDir("fxts-tk-registry-samename-"))
-    const p1 = join(cwd, "p1", "web")
-    const p2 = join(cwd, "p2", "web")
-    mkdirSync(p1, { recursive: true })
-    mkdirSync(p2, { recursive: true })
-    initWorkspace("../../shared-tasks", p1)
-    initWorkspace("../../shared-tasks", p2)
-    const shared = join(cwd, "shared-tasks")
-    const { entries } = readProjectRegistry(shared)
-    expect(entries).toHaveLength(2)
-    expect(new Set(entries.map((entry) => entry.id)).size).toBe(2)
-    expect(projectRegistryIssues(shared).some((issue) => issue.message.includes("共用登记"))).toBe(true)
-  })
-
-  it("项目迁走后重跑 init 自动清理失效条目", () => {
-    const { cwd } = track(runInDir("fxts-tk-registry-stale-"))
-    const web = join(cwd, "web")
-    const api = join(cwd, "api")
-    mkdirSync(web, { recursive: true })
-    mkdirSync(api, { recursive: true })
-    initWorkspace("../shared-tasks", web)
-    rmSync(web, { recursive: true, force: true })
-    initWorkspace("../shared-tasks", api)
-    const shared = join(cwd, "shared-tasks")
-    expect(readProjectRegistry(shared).entries.map((entry) => entry.name)).toEqual(["api"])
-    expect(projectRegistryIssues(shared).some((issue) => issue.message.includes("共用登记"))).toBe(false)
-  })
-
-  it("登记文件损坏时体检给出软告警", () => {
-    const { cwd } = track(runInDir("fxts-tk-registry-broken-"))
-    const shared = join(cwd, "shared-tasks")
-    mkdirSync(shared, { recursive: true })
-    writeFileSync(join(shared, ".toolkit-projects.json"), "{not json", "utf8")
-    expect(projectRegistryIssues(shared).some((issue) => issue.message.includes("无法解析"))).toBe(true)
-    expect(validateTasks(shared, cwd).issues.some((issue) => issue.level === "warn" && issue.message.includes("无法解析"))).toBe(true)
-  })
-
-  it("--dry-run 不写登记文件", () => {
-    const { cwd } = track(runInDir("fxts-tk-registry-dry-"))
-    initWorkspace(".tasks", cwd, { dryRun: true })
-    expect(existsSync(join(cwd, ".tasks", ".toolkit-projects.json"))).toBe(false)
-  })
 })
 
 describe("任务目录基准", () => {

@@ -131,7 +131,7 @@ toolkit task check --project ../api  # 指定基准仓库，收窄到单仓
 
 前端 `.toolkitrc.json` 写 `"task": { "dir": "../.tasks/web" }`，后端写 `../.tasks/api`；随后在各仓执行一次 `toolkit task init --dir ../.tasks/web`。`init` 会把该目录写入项目层配置，后续命令不必再传 `--dir`；`--no-save` 只初始化、不写配置。
 
-⚠️ 不要让多个项目写同一个 `active/archive/conventions` 目录：任务列表、归档与规范会混在一起，归档还会带走其它项目的任务。各项目 `task init` 会在任务区写入 `.toolkit-projects.json` 登记项目，只记项目名、远端标识或任务目录到项目根的相对路径，不写本机绝对路径。项目迁走后重跑 `task init` 会自动清理失效条目；同一任务目录被多个项目登记时，`task check` 给出共用登记警告，只诊断、不阻断写命令。
+⚠️ 不要让多个项目写同一个 `active/archive/conventions` 目录：任务列表、归档与规范会混在一起，归档还会带走其它项目的任务。各项目 `task.dir` 指向共享根下的独立子目录即可。
 
 工作区批量命令逐仓读取各自的 `task.dir`，显式 `--dir` 按单目标处理；`task init --dir` 与 `config set task.dir` 会在写入时提示一次共享根建议，业务命令与常规校验不重复提示。共享根建议自身作为 git 仓库管理，子仓提交与 `--staged` 不覆盖任务区。
 

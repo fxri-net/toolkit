@@ -18,9 +18,9 @@ export interface EntryVersion {
   major: number
   minor: number
 }
-export const ENTRY_VERSION: EntryVersion = { major: 2, minor: 1 }
+export const ENTRY_VERSION: EntryVersion = { major: 2, minor: 2 }
 
-// 版本文本：两段式固定主.次（v2.1），便于旧壳与新壳统一比较与展示
+// 版本文本：两段式固定主.次（v2.2），便于旧壳与新壳统一比较与展示
 export function entryVersionText(version: EntryVersion): string {
   return `v${version.major}.${version.minor}`
 }

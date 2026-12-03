@@ -446,6 +446,12 @@ function checkRepoSpecific(files: SkillFile[], issues: SkillLintIssue[], overrid
     const text = normalizeText(contentOf(file.abs, overrides))
     for (const pattern of REPO_SPECIFIC_PATTERNS) {
       for (const matched of text.matchAll(pattern.re)) {
+        // src/ 路径：只有落在当前仓库的源码路径或看起来是源码文件时才判为本仓专有实现
+        // 示例产物目录（如 ./src/api/base）换一个项目同样成立，不当成本仓实现
+        if (pattern.code === "repo-path" && matched[0].startsWith("src/")) {
+          const looksLikeSourceFile = /\.[a-z0-9]{1,5}$/i.test(matched[0])
+          if (!looksLikeSourceFile && !existsSync(join(process.cwd(), matched[0]))) continue
+        }
         const line = text.slice(0, matched.index).split("\n").length
         pushIssue(issues, file.abs, "error", pattern.code, `通用技能不写本仓专有实现：${matched[0]}（改为角色表述或占位符）`, line)
       }
