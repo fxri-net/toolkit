@@ -110,7 +110,7 @@ export function planHash(table: string): string {
   return createHash("sha256").update(table).digest("hex").slice(0, 12)
 }
 
-// 计划缓存有效期：同一执行会话按 1 天算；超期且无人引用时由下次 plan / add 清理
+// 计划读取租约：同一执行会话按 1 天算，超期需重印续租；缓存本身在计划结束后即清理
 export const PLAN_TTL_MS = 24 * 60 * 60 * 1000
 
 // 缓存目录：.toolkit/cache/plan（该目录被忽略片段覆盖）
@@ -118,9 +118,9 @@ function planDir(cwd: string): string {
   return join(findProjectRoot(cwd), ".toolkit", "cache", "plan")
 }
 
-// 最新计划指针：只认最近一次出表 / 重印的哈希，防止沿用被替换的旧表
+// 最新计划指针：单例文件 latest.json，内容 { id, hash }，防止沿用被替换的旧表
 function latestFile(cwd: string): string {
-  return join(planDir(cwd), "latest")
+  return join(planDir(cwd), "latest.json")
 }
 
 // 写入最新计划指针
@@ -129,13 +129,14 @@ export function writeLatestPlan(cwd: string, hash: string): void {
   if (!normalized) return
   const file = latestFile(cwd)
   mkdirSync(join(file, ".."), { recursive: true })
-  writeFileSync(file, normalized, "utf8")
+  writeFileSync(file, `${JSON.stringify({ id: planIdFor(cwd, normalized), hash: normalized })}\n`, "utf8")
 }
 
-// 读取最新计划哈希；无指针返回空串（存量仓库不阻断）
+// 读取最新计划哈希；文件缺失或损坏返回空串（存量仓库不阻断）
 export function latestPlanHash(cwd: string): string {
   try {
-    return normalizePlanHash(readFileSync(latestFile(cwd), "utf8").trim())
+    const data = JSON.parse(readFileSync(latestFile(cwd), "utf8")) as { hash?: unknown }
+    return typeof data.hash === "string" ? normalizePlanHash(data.hash) : ""
   } catch {
     return ""
   }
@@ -330,8 +331,38 @@ export function showPlanTable(cwd: string, hash: string, now = new Date(), tasks
   }
 }
 
-// 清理过期且未被 active 任务引用的缓存；目录不存在或无匹配文件时静默
-export function sweepPlanTemps(cwd: string, now = Date.now(), referenced: ReadonlySet<string> = new Set()): void {
+// 清理未被 active 任务引用的计划缓存与展示标记：不等 TTL，最新计划保留到被替换或计划结束；
+// 旧版裸 latest、悬空指针与临时文件一并清除；目录不存在时静默
+export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = new Set()): void {
+  const dir = planDir(cwd)
+  let names: string[]
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return
+  }
+  const latest = latestPlanHash(cwd)
+  for (const name of names) {
+    const file = join(dir, name)
+    if (name === "latest.json") continue
+    if (name === "latest" || name.startsWith(".tmp-")) {
+      rmSync(file, { force: true })
+      continue
+    }
+    // 展示标记当前为裸 <hash>.ack；表为 <YYYYMMDD>-<hash>.md，两种命名都在清理范围内
+    const matched = /^\d{8}-([0-9a-f]{12})\.(md|ack)$/.exec(name) ?? /^([0-9a-f]{12})\.ack$/.exec(name)
+    if (!matched || !matched[1]) continue
+    if (referenced.has(matched[1]) || matched[1] === latest) continue
+    rmSync(file, { force: true })
+  }
+  // 最新指针指向的表已不存在时视为悬空，一并清除
+  if (latest && !findPlanTemp(cwd, latest)) rmSync(latestFile(cwd), { force: true })
+}
+
+// 计划结束清理：删除该计划的表与展示标记；最新指针指向它时一并清除
+export function clearPlanCache(cwd: string, hash: string): void {
+  const normalized = normalizePlanHash(hash)
+  if (!normalized) return
   const dir = planDir(cwd)
   let names: string[]
   try {
@@ -340,17 +371,11 @@ export function sweepPlanTemps(cwd: string, now = Date.now(), referenced: Readon
     return
   }
   for (const name of names) {
-    if (!name.endsWith(".md") && !name.endsWith(".ack")) continue
-    // 文件名里的哈希：去掉扩展名与可选的 YYYYMMDD- 前缀
-    const hash = name.replace(/\.(md|ack)$/, "").replace(/^\d{8}-/, "")
-    if (referenced.has(hash)) continue
-    const file = join(dir, name)
-    try {
-      if (now - statSync(file).mtimeMs > PLAN_TTL_MS) rmSync(file, { force: true })
-    } catch {
-      // 并发清理或文件已删除，忽略
+    if (name === `${normalized}.ack` || name.endsWith(`-${normalized}.md`) || name.endsWith(`-${normalized}.ack`)) {
+      rmSync(join(dir, name), { force: true })
     }
   }
+  if (latestPlanHash(cwd) === normalized) rmSync(latestFile(cwd), { force: true })
 }
 
 // 从任务档正文提取计划哈希：只认 `YYYYMMDD-<hash>`

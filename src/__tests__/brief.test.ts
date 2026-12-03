@@ -1,6 +1,7 @@
 // 进度汇报：单任务 / 末任务出结束汇报，中间任务出一行简报
 import { describe, expect, it } from "vitest"
-import { buildReport, formatReportText, parsePlanPosition, planTasks, renderReport } from "../tasks/brief"
+import { buildReport, formatReportText, parsePlanPosition, renderReport } from "../tasks/brief"
+import { planTasks } from "../tasks/plan"
 
 const planTable = [
   "| 顺序 | 需求 ID | 任务 | 原始指令 | 执行方式 | 授权 | 状态 |",
@@ -27,62 +28,117 @@ describe("进度汇报", () => {
     expect(planTasks(null)).toEqual([])
   })
 
-  it("中间任务输出一行简报", () => {
-    const report = buildReport({ file: "x.md", content: block(2, 3, "任务丙"), commit: "abc1234", planTable })
+  it("中间任务输出一行简报，状态取实际值", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(2, 3, "任务丙"),
+      commit: "abc1234",
+      planTasks: [
+        { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 3, status: "进行中", archived: false },
+        { title: "任务丙", current: 3, total: 3, status: "待办", archived: false },
+      ],
+    })
     expect(report?.kind).toBe("brief")
     const lines = renderReport(report!)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain("进度：2/3")
+    expect(lines[0]).toContain("任务：任务乙（进行中）")
     expect(lines[0]).toContain("下一步：任务丙")
   })
 
-  it("末任务输出结束汇报与状态计数", () => {
-    const report = buildReport({ file: "x.md", content: block(3, 3, "无"), commit: "def5678", planTable })
+  it("末任务输出结束汇报，只含动态字段", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(3, 3, "无"),
+      commit: "def5678",
+      planTasks: [
+        { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 3, status: "已完成", archived: true },
+        { title: "任务丙", current: 3, total: 3, status: "已完成", archived: true },
+      ],
+    })
     expect(report?.kind).toBe("final")
     const lines = renderReport(report!)
+    expect(lines).toHaveLength(2)
     expect(lines[0]).toContain("进度：3/3")
     expect(lines[0]).toContain("任务：任务丙（已完成）")
-    expect(lines[1]).toContain("计划结束：已完成（3）")
-    expect(lines.join("\n")).toContain("验证：")
-    expect(lines.join("\n")).toContain("收尾：")
+    expect(lines[0]).not.toContain("下一步")
+    expect(lines[1]).toBe("计划结束：已完成（3）")
+    expect(lines.join("\n")).not.toMatch(/验证|收尾/)
   })
 
-  it("单任务直接出结束汇报", () => {
-    const report = buildReport({ file: "x.md", content: block(1, 1, "无"), commit: "abc1234" })
+  it("单任务中途提交只出一行简报", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(1, 1, "无"),
+      commit: "abc1234",
+      planTasks: [{ title: "任务乙", current: 1, total: 1, status: "进行中", archived: false }],
+    })
+    expect(report?.kind).toBe("brief")
+    expect(renderReport(report!)[0]).toContain("任务：任务乙（进行中）")
+    expect(renderReport(report!).join("\n")).not.toContain("计划结束")
+  })
+
+  it("单任务归档且完成后才出结束汇报", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(1, 1, "无"),
+      commit: "abc1234",
+      planTasks: [{ title: "任务乙", current: 1, total: 1, status: "已完成", archived: true }],
+    })
     expect(report?.kind).toBe("final")
-    expect(renderReport(report!).join("\n")).toContain("任务：任务乙（已完成）")
+    expect(renderReport(report!)[0]).toContain("任务：任务乙（已完成）")
+  })
+
+  it("无任务块时只出简报，不推断结束", () => {
+    const report = buildReport({ file: "x.md", content: block(1, 1, "无"), commit: "abc1234" })
+    expect(report?.kind).toBe("brief")
+    expect(renderReport(report!).join("\n")).not.toContain("计划结束")
   })
 
   it("任务块未全部归档时仍出一行简报，下一步取剩余任务", () => {
-    const planTasks = [
-      { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
-      { title: "任务乙", current: 2, total: 3, status: "进行中", archived: false },
-      { title: "任务丙", current: 3, total: 3, status: "待办", archived: false },
-    ]
-    const report = buildReport({ file: "x.md", content: block(2, 3, "任务丙"), commit: "abc1234", planTasks })
+    const report = buildReport({
+      file: "x.md",
+      content: block(2, 3, "任务丙"),
+      commit: "abc1234",
+      planTasks: [
+        { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 3, status: "进行中", archived: false },
+        { title: "任务丙", current: 3, total: 3, status: "待办", archived: false },
+      ],
+    })
     expect(report?.kind).toBe("brief")
     expect(renderReport(report!)[0]).toContain("下一步：任务丙")
   })
 
   it("乱序且含已放弃任务时，全部归档仍出结束汇报并标注放弃", () => {
-    const planTasks = [
-      { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
-      { title: "任务乙", current: 2, total: 3, status: "已放弃", archived: true },
-      { title: "任务丙", current: 3, total: 3, status: "已完成", archived: true },
-    ]
-    const report = buildReport({ file: "x.md", content: block(2, 3, "无"), commit: "def5678", planTasks })
+    const report = buildReport({
+      file: "x.md",
+      content: block(2, 3, "无"),
+      commit: "def5678",
+      planTasks: [
+        { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 3, status: "已放弃", archived: true },
+        { title: "任务丙", current: 3, total: 3, status: "已完成", archived: true },
+      ],
+    })
     expect(report?.kind).toBe("final")
     const lines = renderReport(report!)
     expect(lines[0]).toContain("进度：2/3")
-    expect(lines[1]).toContain("计划结束：已完成（2） · 已放弃（1）")
+    expect(lines[1]).toBe("计划结束：已完成（2） · 已放弃（1）")
   })
 
   it("计划缓存缺失但任务块可扫描时，仍出结束汇报", () => {
-    const planTasks = [
-      { title: "任务甲", current: 1, total: 2, status: "已完成", archived: true },
-      { title: "任务乙", current: 2, total: 2, status: "已完成", archived: true },
-    ]
-    const report = buildReport({ file: "x.md", content: block(2, 2, "无"), commit: "def5678", planTasks })
+    const report = buildReport({
+      file: "x.md",
+      content: block(2, 2, "无"),
+      commit: "def5678",
+      planTasks: [
+        { title: "任务甲", current: 1, total: 2, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 2, status: "已完成", archived: true },
+      ],
+    })
     expect(report?.kind).toBe("final")
     expect(renderReport(report!)[0]).toContain("进度：2/2")
   })

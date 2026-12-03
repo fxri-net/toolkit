@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { findActiveTask } from "./edit"
-import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
+import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, collectReferencedPlanHashes, isExternalTasksDir } from "./plan-gate"
 import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
@@ -17,7 +17,7 @@ import { validateGateWaivers, waivedGateIds } from "./waivers"
 import { startStateIssue } from "./start-state"
 import { parseRegisteredPaths } from "./registered-paths"
 import { buildReport, renderReport, type ProgressReport } from "./brief"
-import { parsePlanHash, readPlanTable } from "./plan"
+import { clearPlanCache, parsePlanHash, readPlanTable } from "./plan"
 import { collectPlanTasks } from "./plan-progress"
 
 export interface TaskCommitInput {
@@ -349,7 +349,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
           planTable,
         })
       : null
-    const report = buildReport({ file, content, commit, planTable, planTasks })
+    const report = buildReport({ file, content, commit, planTasks })
     const reportText = report ? renderReport(report) : null
     if (report && reportText) {
       try {
@@ -359,6 +359,10 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
           cause: error,
         })
       }
+    }
+    // 计划结束即清理：本任务提交后没有其它 active 任务引用该计划时删除缓存，不等 TTL
+    if (hash && !isExternalTasksDir(input.tasksDir, cwd) && !collectReferencedPlanHashes(input.tasksDir).has(hash)) {
+      clearPlanCache(cwd, hash)
     }
     return { task: taskKey, paths: scoped, excluded, commit, warnings, external, report, reportText }
   } finally {

@@ -1001,8 +1001,8 @@ export function registerTasksCommands(program: Command): void {
           const started = assertPlanStart({ cwd: process.cwd(), tasksDir: dir, planId: options.planHash })
           planId = started.planId
           if (started.external) console.warn("⚠️ 跨目录建档未找到计划缓存：仅校验哈希非空；建议先在目标任务项目内运行 task plan")
-          // 顺带清理过期且无人引用的计划缓存
-          sweepPlanTemps(process.cwd(), Date.now(), collectReferencedPlanHashes(dir))
+          // 顺带清理无人引用的计划缓存
+          sweepPlanTemps(process.cwd(), collectReferencedPlanHashes(dir))
         } catch (e) {
           console.error(`⚠️ ${(e as Error).message}`)
           process.exitCode = 1
@@ -1096,7 +1096,7 @@ export function registerTasksCommands(program: Command): void {
           console.log(line.hint(`已展示：${planIdFor(cwd, hash)}（如需重印用 toolkit task plan --show <hash>）`))
           return
         }
-        sweepPlanTemps(cwd, Date.now(), collectReferencedPlanHashes(dir))
+        sweepPlanTemps(cwd, collectReferencedPlanHashes(dir))
         writePlanTemp(cwd, hash, table)
         if (options.format === "json") {
           printJson(

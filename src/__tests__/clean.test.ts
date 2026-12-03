@@ -14,6 +14,7 @@ function seed(dir: string): void {
   mkdirSync(join(dir, ".toolkit", "backup", "tmp-old"), { recursive: true })
   mkdirSync(join(dir, ".tasks", "active"), { recursive: true })
   writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.md"), "plan\n")
+  writeFileSync(join(dir, ".toolkit", "cache", "plan", "abcdef123456.ack"), "1\n")
   writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261202-000000000000.md"), "old\n")
   writeFileSync(join(dir, ".toolkit", "cache", "report", "20261203-abcdef123456.json"), "{}\n")
   writeFileSync(join(dir, ".toolkit", "cache", "verify", "任务甲.json"), "{}\n")
@@ -43,10 +44,12 @@ describe("统一清理", () => {
     expect(result.protectedItems.map((item) => item.path)).toEqual(
       expect.arrayContaining([
         join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.md"),
+        join(dir, ".toolkit", "cache", "plan", "abcdef123456.ack"),
         join(dir, ".toolkit", "cache", "report", "20261203-abcdef123456.json"),
       ]),
     )
     expect(existsSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.md"))).toBe(true)
+    expect(existsSync(join(dir, ".toolkit", "cache", "plan", "abcdef123456.ack"))).toBe(true)
     expect(existsSync(join(dir, ".toolkit", "cache", "plan", "20261202-000000000000.md"))).toBe(false)
     expect(existsSync(join(dir, ".toolkit", "cache", "verify", "任务甲.json"))).toBe(false)
     expect(existsSync(join(dir, ".toolkit", "cache", "tsconfig.tsbuildinfo"))).toBe(false)

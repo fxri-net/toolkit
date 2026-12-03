@@ -1,11 +1,13 @@
 // 计划表：固定列渲染、哈希、缓存保留、恢复重印与过期校验
 import { describe, expect, it } from "vitest"
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   PLAN_TTL_MS,
   ackPlan,
+  clearPlanCache,
   isPlanAcked,
+  latestPlanHash,
   parsePlanHash,
   parsePlanPositionLine,
   parsePlanRows,
@@ -69,18 +71,52 @@ describe("计划表临时渲染", () => {
     expect(readPlanTable(dir, "不存在")).toBeNull()
   })
 
-  it("过期清理删旧留新，仍被引用的缓存跳过", () => {
+  it("无人引用的旧表立即清理，被引用与最新计划保留", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
+    // 刚写入的表是最新计划，尚未建档时也必须保留
     sweepPlanTemps(dir)
     expect(existsSync(file)).toBe(true)
-    sweepPlanTemps(dir, Date.now() + PLAN_TTL_MS + 1000, new Set([hash]))
+    sweepPlanTemps(dir, new Set([hash]))
     expect(existsSync(file)).toBe(true)
-    sweepPlanTemps(dir, Date.now() + PLAN_TTL_MS + 1000)
+    // 新表取代它后，旧表无人引用即删，不等 TTL
+    const another = renderPlanTable(parsePlanRows(["R1|任务乙|原句|执行|写文件|待办"]))
+    const otherHash = planHash(another)
+    writePlanTemp(dir, otherHash, another)
+    sweepPlanTemps(dir, new Set([otherHash]))
     expect(existsSync(file)).toBe(false)
+    expect(latestPlanHash(dir)).toBe(otherHash)
+  })
+
+  it("清理孤儿展示标记、悬空最新指针、旧版裸 latest 与临时文件", () => {
+    const dir = tempDir("fxts-tk-plan-")
+    writeFileSync(join(dir, "package.json"), "{}\n")
+    const planDir = join(dir, ".toolkit", "cache", "plan")
+    mkdirSync(planDir, { recursive: true })
+    writeFileSync(join(planDir, "20261202-deadbeef0000.ack"), "1\n")
+    writeFileSync(join(planDir, ".tmp-123.md"), "x\n")
+    writeFileSync(join(planDir, "latest"), "deadbeef0000\n")
+    writeFileSync(join(planDir, "latest.json"), `${JSON.stringify({ id: "20261202-beefdead0000", hash: "beefdead0000" })}\n`)
+    sweepPlanTemps(dir)
+    expect(readdirSync(planDir)).toEqual([])
+    expect(latestPlanHash(dir)).toBe("")
+  })
+
+  it("计划结束清理表、展示标记与最新指针", () => {
+    const dir = tempDir("fxts-tk-plan-")
+    writeFileSync(join(dir, "package.json"), "{}\n")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
+    const hash = planHash(table)
+    writePlanTemp(dir, hash, table)
+    ackPlan(dir, hash)
+    expect(latestPlanHash(dir)).toBe(hash)
+    clearPlanCache(dir, hash)
+    expect(readPlanTable(dir, hash)).toBeNull()
+    expect(isPlanAcked(dir, hash)).toBe(false)
+    expect(latestPlanHash(dir)).toBe("")
   })
 
   it("重印读取忽略有效期并续租", () => {
