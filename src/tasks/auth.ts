@@ -1,5 +1,5 @@
-// 开工凭据判定：默认拒绝；先判句子类型，再要求命中执行 / 动作 / 交付词族
-// 词族可在 task.startProofMarkers 追加；未命中时按 task.startProofFallback（ask / deny）处置
+// 开工凭据判定：默认拒绝；先判句子类型，再要求命中闸门肯定答复
+// 词族固定为闭集；未命中时按 task.startProofFallback（ask / deny）处置
 import { getConfigSection } from "../config"
 
 export const START_PROOF_PREFIX = "> 开工凭据："
@@ -25,27 +25,24 @@ export interface StartProofState {
 
 // 执行 / 动作 / 交付词族（中英）：命中任一即视为执行信号
 // 近义词与类似组词直接并入族内，不再要求用户按固定词表说话
+// 只收「回应当前闸门」的肯定答复；修复 / 优化 / 调整这类需求动词不在此列
 const ACTION_MARKERS = [
   // 开工 / 执行
-  "开始", "开工", "执行", "动手", "干吧", "开干", "开整", "上手", "干起来", "走起", "启动", "落地", "实施", "落实", "运行",
-  // 按方案执行
-  "按计划", "照计划", "照这个", "按这个", "按方案", "按你推荐", "就按",
+  "开始", "开工", "执行", "动手", "干吧", "开干", "开整", "上手", "干起来", "走起", "启动",
+  // 按方案执行（整句形式，避免「按这个方案修复」被误判）
+  "按方案执行", "按计划执行", "照计划执行", "照这个做", "按这个做", "按这个方案执行", "按你推荐方案来", "就按这个做", "就按这个方案",
   // 继续 / 恢复
   "继续", "接着", "往下", "恢复", "来吧",
-  // 动作 / 改动
-  "修复", "修改", "调整", "优化", "更新", "替换", "补上", "补全", "补齐", "加上", "新增", "删掉", "删除", "移除",
-  "新建", "重做", "做掉", "处理", "解决", "撤掉", "撤回", "回归", "实现", "增加", "建立", "立一条", "固化", "修正",
-  "改成", "改掉", "搞定", "弄完", "修掉", "对齐", "统一", "拆分", "迁移", "回填", "改名", "重命名",
-  // 交付 / 收尾
-  "提交", "合并", "发版", "发布", "推送", "收尾", "完成", "归档",
+  // 简短应答（交付 / 发版指令不是开工答复，另走各自闸门）
+  "做吧", "做掉", "搞定", "弄完",
   // 委托 / 裁量
   "你看着办", "随你", "都行", "按你的建议",
 ]
 
-const ACTION_MARKERS_EN = [
-  "start", "go", "proceed", "continue", "resume", "execute", "run", "do", "implement", "apply", "fix", "change",
-  "update", "add", "remove", "create", "write", "ship", "release", "push", "merge", "finish", "solve", "handle",
-]
+const ACTION_MARKERS_EN = ["start", "go", "proceed", "continue", "resume", "execute", "run"]
+
+// 需求 / 质量句线索：即使配「执行意图：执行」也不构成开工答复
+const REQUIREMENT_RE = /保证|需要|应该|必须|希望|建议|注意|记得|不要|别|优化|修复|支持|新增|调整|改成|确保|排查|检查|评估|复核|分析|看看|确认/
 
 // 否定 / 暂停：只认指向授权本身的短语，避免把「停止生成 X」「取消某功能」这类对象指令误判为否定
 const NEGATIVE_MARKERS = [
@@ -64,18 +61,9 @@ const HYPOTHETICAL_RE = /如果|假如|要是|万一|到时候|\bif\b/i
 const PURE_RESPONSE_RE = /^(好|好的|行|可以|嗯|哦|OK|ok|sure|LGTM|没问题|同意|认可|全部接受|接受方案)[。.!！?？\s]*$/
 const EVALUATION_RE = /方案(可以|不错|挺好|没问题)|定稿|接受方案|全部接受|同意方案|认可方案|looks good|sounds good|approved|LGTM|works for me/i
 
-// 项目可追加的执行词族（字符串列表或逗号分隔字符串）
-function extraMarkers(): string[] {
-  const raw = getConfigSection("task")?.startProofMarkers
-  if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === "string" && item.trim() !== "")
-  if (typeof raw === "string") return raw.split(",").map((item) => item.trim()).filter(Boolean)
-  return []
-}
-
-// 是否命中执行 / 动作 / 交付词族
+// 是否命中闸门肯定答复词族
 function hasAction(inner: string): boolean {
-  const markers = [...ACTION_MARKERS, ...extraMarkers()]
-  if (markers.some((marker) => inner.includes(marker))) return true
+  if (ACTION_MARKERS.some((marker) => inner.includes(marker))) return true
   return ACTION_MARKERS_EN.some((marker) => new RegExp(`\\b${marker}\\b`, "i").test(inner))
 }
 
@@ -166,10 +154,17 @@ function proofInner(value: string): string {
   return text.startsWith("用户原句「") && text.endsWith("」") ? text.slice("用户原句「".length, -1).trim() : text
 }
 
-// 执行类原句：非空、非占位、不是「无需执行」
-function isAcceptableExecutionProof(value: string): boolean {
-  const inner = proofInner(value)
-  return inner !== "" && inner !== "（待补）" && !inner.startsWith("无需执行")
+// 执行意图为「执行」时的原句校验：必须是闸门肯定答复，需求句不因意图字段放行
+function isAffirmativeIntentProof(inner: string): boolean {
+  if (!inner || inner === "（待补）" || inner.startsWith("无需执行")) return false
+  if (hasAction(inner)) {
+    // 允许「开始吧，记得先备份」这类肯定 + 备注；纯需求句没有开工词，走下面的语言兜底
+    return /执行|开始|开工/.test(inner) || !REQUIREMENT_RE.test(inner)
+  }
+  // 外语原句交 AI 判定：含日文假名或完全不含 CJK 时放行；纯中文需求句直接拒绝
+  const cjk = /[\u4e00-\u9fff]/.test(inner)
+  const kana = /[\u3040-\u30ff]/.test(inner)
+  return (!cjk || kana) && inner.length <= 30
 }
 
 // 无需执行凭据：沿用旧形态
@@ -184,7 +179,7 @@ export function readStartProof(content: string): StartProofState {
   const intent = readExecutionIntent(content)
   if (intent.line !== null) {
     const valid =
-      intent.value === "执行" ? isAcceptableExecutionProof(first.value) : intent.value === "无需执行" ? isNoExecutionProof(first.value) : false
+      intent.value === "执行" ? isAffirmativeIntentProof(proofInner(first.value)) : intent.value === "无需执行" ? isNoExecutionProof(first.value) : false
     return { line: first.line, value: first.value, valid }
   }
   return { line: first.line, value: first.value, valid: isValidStartProofValue(first.value) }
@@ -200,7 +195,7 @@ export function hasExecutionStartProof(content: string): boolean {
   const first = readStartProof(content)
   if (first.line === null) return false
   const intent = readExecutionIntent(content)
-  if (intent.line !== null) return intent.value === "执行" && isAcceptableExecutionProof(first.value)
+  if (intent.line !== null) return intent.value === "执行" && isAffirmativeIntentProof(proofInner(first.value))
   return isExecutionStartProofValue(first.value)
 }
 
@@ -222,6 +217,11 @@ export function renderStartProof(value: string, intent?: string): string {
     const inner = proofInner(text)
     if (!inner || inner === "（待补）") throw new Error("开工凭据不能为空")
     if (inner.startsWith("无需执行")) throw new Error("执行意图为「执行」时，原句不能是「无需执行」")
+    if (!isAffirmativeIntentProof(inner)) {
+      throw new Error(
+        `开工凭据须是回应当前闸门的肯定答复（如「执行」「开始」「按方案执行」）；需求句、质量要求、评价不构成授权：用户原句「${inner}」`,
+      )
+    }
     return `${START_PROOF_PREFIX}用户原句「${inner}」`
   }
   if (text.startsWith("无需执行")) return `${START_PROOF_PREFIX}${text}`
@@ -231,7 +231,7 @@ export function renderStartProof(value: string, intent?: string): string {
   if (result.kind === "execution") return `${START_PROOF_PREFIX}${rendered}`
   if (result.kind === "needsConfirmation") {
     throw new Error(
-      `未命中开工词族，需确认：${rendered}；请向用户确认后回复「执行」，或用 task.startProofMarkers 补充词族`,
+      `未命中开工词族，需确认：${rendered}；请向用户确认后回复「执行」`,
     )
   }
   throw new Error(

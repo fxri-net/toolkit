@@ -105,6 +105,16 @@ describe("开工凭据：执行意图跨语言", () => {
     expect(renderStartProof("仅评估", "无需执行")).toBe("> 开工凭据：无需执行（仅评估/记录）")
   })
 
+  it("需求句配执行意图也不放行", () => {
+    for (const sentence of ["保证稳定展示", "变更集全部算patch", "排查并修复误删", "修复 X"]) {
+      const body = `> 开工凭据：用户原句「${sentence}」\n> 执行意图：执行`
+      expect(hasValidStartProof(body), sentence).toBe(false)
+      expect(() => renderStartProof(sentence, "执行"), sentence).toThrow("需求句")
+    }
+    expect(hasValidStartProof("> 开工凭据：用户原句「执行」\n> 执行意图：执行")).toBe(true)
+    expect(hasValidStartProof("> 开工凭据：用户原句「empezar」\n> 执行意图：执行")).toBe(true)
+  })
+
   it("无执行意图时回退旧词族", () => {
     expect(readStartProof("> 开工凭据：用户原句「执行」").valid).toBe(true)
     expect(readStartProof("> 开工凭据：用户原句「方案可以，定稿」").valid).toBe(false)
@@ -126,16 +136,21 @@ describe("开工凭据：句子类型与开工词族", () => {
   const ok = (s: string) => isValidStartProofValue(`用户原句「${s}」`)
   const kind = (s: string) => classifyStartProof(`用户原句「${s}」`)
 
-  it("交付 / 收尾 / 动作 / 英文动作词族放行", () => {
-    expect(ok("收尾，发版，推送")).toBe(true)
-    expect(ok("修复 C-57 的语义长度提示")).toBe(true)
-    expect(ok("先处理 CLI 边界修正任务")).toBe(true)
+  it("只放行闸门肯定答复，需求 / 交付指令不再因动作词放行", () => {
     expect(ok("【1、3】做掉")).toBe(true)
     expect(ok("按你推荐方案来")).toBe(true)
     expect(ok("go ahead")).toBe(true)
-    expect(ok("ship it")).toBe(true)
-    expect(ok("fix X")).toBe(true)
     expect(ok("搞定，开整")).toBe(true)
+    expect(ok("修复 C-57 的语义长度提示")).toBe(false)
+    expect(ok("先处理 CLI 边界修正任务")).toBe(false)
+    expect(ok("fix X")).toBe(false)
+    expect(ok("保证稳定展示")).toBe(false)
+    expect(ok("变更集全部算patch")).toBe(false)
+    expect(ok("排查并修复误删")).toBe(false)
+    expect(ok("收尾，发版，推送")).toBe(false)
+    expect(ok("收尾，发版，推送，执行")).toBe(true)
+    expect(ok("ship it")).toBe(false)
+    expect(ok("把未提交的内容全部撤掉，回归任务态重新做")).toBe(false)
   })
 
   it("疑问 / 请求方案 / 陈述愿望 / 只读规划 / 评价 / 否定都拒绝", () => {
@@ -151,22 +166,30 @@ describe("开工凭据：句子类型与开工词族", () => {
     expect(ok("你能理解我的意思吗")).toBe(false)
   })
 
-  it("评价 + 执行动作以执行动作为准", () => {
-    expect(ok("方案可以，全部接受，修复 X")).toBe(true)
-    expect(ok("方案可以，检查并修复")).toBe(true)
+  it("评价后仍须有明确开工答复，需求动词不算", () => {
+    expect(ok("方案可以，全部接受，修复 X")).toBe(false)
+    expect(ok("方案可以，检查并修复")).toBe(false)
+    expect(ok("方案可以，执行")).toBe(true)
   })
 
   it("未命中词族返回需确认，不静默拒绝", () => {
     expect(kind("混合方案（推荐），默认推荐不强制").kind).toBe("needsConfirmation")
   })
 
-  it("真实语料回归：常见执行原句放行", () => {
-    const realProofs = [
+  it("真实语料回归：只把闸门肯定答复当开工凭据", () => {
+    const accepted = [
       "好的，执行吧",
       "按你推荐方案来",
+      "【1、3】做掉",
+      "全部开始",
+      "执行",
+      "搞定，开整",
+    ]
+    for (const proof of accepted) expect(ok(proof), proof).toBe(true)
+
+    const rejected = [
       "把未提交的内容全部撤掉，回归任务态重新做",
       "针对环境抖动问题，在 verify 中增加重试机制",
-      "【1、3】做掉",
       "1.先立一条 C-<n> 规范",
       "全部更新（推荐）",
       "按最优解为搜索索引建立体积预算",
@@ -179,10 +202,11 @@ describe("开工凭据：句子类型与开工词族", () => {
       "先修复配置写入器的换行问题",
       "加豁免，然后顺手更新",
       "先固化流程修正任务",
-      "全部开始",
-      "执行",
+      "保证稳定展示",
+      "变更集全部算patch",
+      "排查并修复误删",
     ]
-    for (const proof of realProofs) expect(ok(proof), proof).toBe(true)
+    for (const proof of rejected) expect(ok(proof), proof).toBe(false)
   })
 
   it("渲染时按类别拒绝并提示", () => {

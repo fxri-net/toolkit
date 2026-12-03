@@ -51,7 +51,7 @@ title: 任务文件与方案落盘
 - 有效形态两种：执行类（`用户原句「…」` + `执行意图：执行`）与无执行动作（`无需执行（仅评估/记录）` + `执行意图：无需执行`）。
 - 无执行意图的存量档回退旧规则：先判句子类型（疑问 / 请求方案 / 愿望 / 假设 / 评价 / 否定不算），再要求命中执行词族；未命中走反问。
 - `无需执行` 只用于仅评估 / 记录，不能用于 `进行中` / `阻塞`；凭据与意图行各只采纳第一条，多余行报错。
-- 词族可在 `task.startProofMarkers` 追加；`task.startProofFallback` 控制未命中时反问或拒绝。
+- 词族固定为闭集；外语肯定答复走 `执行意图`；`task.startProofFallback` 控制未命中时反问或拒绝。
 - `task update` 转 `进行中` 须带与任务档 `> 计划` 一致的 `--plan-hash`（缓存 24 小时）；任务已进行中时，任何开工指令都算恢复，先 `task resume <键>` 重印并按任务档刷新状态列。
 - 本地全量：工作区有未提交改动（阻塞 / 搁置 / 待办任务档除外）时 `pnpm verify` 会被拒绝；任务循环用 `task verify`，发版准备加 `--allow-full --full-intent 全量 --full-reason-kind 发布前 --full-reason "<原因>"`；任务级缺口须加 `--full-reason-task <键>`。同批次最多两次、第三次须 `--force`。`--start-proof` 可配 `--execution-intent` 写入；`task check` 对无效凭据或意图记 error。
 

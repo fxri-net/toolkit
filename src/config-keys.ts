@@ -58,13 +58,6 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     defaultLayer: "project",
     writableLayers: ALL_LAYERS,
   },
-  {
-    key: "task.startProofMarkers",
-    type: "stringList",
-    summary: "追加开工词族（逗号分隔；默认内置中英执行 / 动作 / 交付词族）",
-    defaultLayer: "project",
-    writableLayers: ALL_LAYERS,
-  },
   // 脱敏
   { key: "redact.disable", type: "stringList", summary: "按名禁用内置脱敏规则（逗号分隔）", defaultLayer: "global", writableLayers: ALL_LAYERS },
   { key: "redact.enabled", type: "boolean", summary: "启用内置脱敏", defaultLayer: "global", writableLayers: ALL_LAYERS },
@@ -239,7 +232,6 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
 const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = {
   "task.dir": ".tasks",
   "task.startProofFallback": "ask",
-  "task.startProofMarkers": [],
   "redact.disable": [],
   "redact.enabled": true,
   "privacy.localPaths": "off",
