@@ -6,6 +6,7 @@ import { CONFIG_LEGACY_SECTIONS, CONFIG_LOCAL_FILE, getHomeDir, isGlobalConfigPa
 import { configFileForLayer } from "../config-edit"
 import { commandMigrationRows } from "../command-registry"
 import { conventionsStatus } from "../conventions/status"
+import { CARRIER_VERSION } from "../conventions/format"
 import { readTextFile } from "../read-text"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { findChildRepos } from "../scope/project-root"
@@ -261,7 +262,7 @@ function detectConventions(cwd: string): UpgradeItem[] {
     ]
   }
   const report = conventionsStatus(tasksDir, cwd)
-  if (!report.initialized || report.carrierVersion === 3 || report.form === "v3") return []
+  if (!report.initialized || report.carrierVersion === CARRIER_VERSION || report.form === "v3") return []
   return [
     {
       id: "convention:carrier",

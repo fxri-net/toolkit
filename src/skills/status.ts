@@ -2,6 +2,7 @@
 // missing 只表示「已选择但缺失」；未选择且无产物不展示；未选择但有产物单列 installed-unselected，不计入 problems
 import { existsSync, lstatSync, readdirSync, readlinkSync } from "node:fs"
 import { dirname, isAbsolute, join } from "node:path"
+import { compareContractVersion } from "../contract-version"
 import {
   buildSkillGateShell,
   buildSkillShell,
@@ -451,7 +452,7 @@ function shellItemState(file: string, skill: { name: string; dir: string }, sour
   }
   const version = readSkillShellVersion(actual)
   if (version === null) return isSkillGateShell(actual) ? "drift" : "conflict"
-  if (version > currentSkillShellVersion()) return "ready"
+  if (compareContractVersion(version, currentSkillShellVersion()) > 0) return "ready"
   return actual === buildSkillShell(skill.name, sourceDir, readSkillDescription(skill.dir)) ? "ready" : "drift"
 }
 

@@ -299,9 +299,9 @@ describe("技能作者侧核对清单项门禁", () => {
     for (const skill of listPackageSkills()) {
       for (const doc of collectSkillDocs(skill.dir)) {
         const content = readFileSync(join(skill.dir, doc), "utf8")
-        for (const matched of content.matchAll(/<!--\s*toolkit-conventions:\s*v(\d+)\s*-->/g)) {
+        for (const matched of content.matchAll(/<!--\s*toolkit-conventions:\s*v(\d+(?:\.\d+)?)\s*-->/g)) {
           carrierHits += 1
-          expect(Number(matched[1]), `${skill.name}/${doc} 的载体标记版本与 CARRIER_VERSION 不一致`).toBe(CARRIER_VERSION)
+          expect(matched[1], `${skill.name}/${doc} 的载体标记版本与 CARRIER_VERSION 不一致`).toBe(CARRIER_VERSION)
         }
         for (const matched of content.matchAll(/<!--\s*toolkit-conventions-entry:\s*v(\d+(?:\.\d+)?)\s*-->/g)) {
           entryHits += 1
@@ -1282,6 +1282,16 @@ describe("项目侧技能分发（真源副本 + 薄壳）", () => {
     while (projects.length) rmSync(projects.pop()!, { recursive: true, force: true })
   })
 
+  it("源仓库拒绝项目面安装、预演与卸载", () => {
+    // 源仓库禁止项目面安装：项目面副本会制造第二真源，真源始终是仓库 skills/
+    const repo = tempDir("fxts-tk-src-repo-")
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "@fxri/toolkit" }), "utf8")
+    mkdirSync(join(repo, ".agents", "skills"), { recursive: true })
+    expect(() => installProjectSkills({ cwd: repo })).toThrow(/源仓库/)
+    expect(() => planProjectSkills({ cwd: repo })).toThrow(/源仓库/)
+    expect(() => removeProjectSkills({ cwd: repo })).toThrow(/源仓库/)
+  })
+
   it("把包内技能写入仓库唯一真源，并在其余已存在候选目录落薄壳", () => {
     mkdirSync(join(project, ".windsurf", "skills"), { recursive: true })
     const skills = listPackageSkills()
@@ -1349,7 +1359,7 @@ describe("项目侧技能分发（真源副本 + 薄壳）", () => {
     expect(install().shells[0]!.skipped).toContain(skill.name)
 
     // 标记超前（壳由更新版 toolkit 生成）→ 不降级覆盖
-    const ahead = expected.replace(`v${version} -->`, `v${version + 1} -->`)
+    const ahead = expected.replace(`v${version} -->`, "v9.9 -->")
     writeFileSync(file, ahead, "utf8")
     expect(install().shells[0]!.skipped).toContain(skill.name)
     expect(readFileSync(file, "utf8")).toBe(ahead)

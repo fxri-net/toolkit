@@ -26,7 +26,7 @@ export function isContractVersion(value: unknown, expected: ContractVersion): bo
 export type ContractVersionState = "current" | "legacy" | "newer" | "unknown"
 
 // 两位版本比较：MAJOR 优先，其次 MINOR
-function compareContractVersion(left: string, right: string): number {
+export function compareContractVersion(left: string, right: string): number {
   const [leftMajor, leftMinor] = left.split(".").map(Number)
   const [rightMajor, rightMinor] = right.split(".").map(Number)
   return leftMajor !== rightMajor ? (leftMajor ?? 0) - (rightMajor ?? 0) : (leftMinor ?? 0) - (rightMinor ?? 0)

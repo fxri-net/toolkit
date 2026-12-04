@@ -74,11 +74,12 @@
 
 ## 本仓库能力自举
 
-本仓库即 @fxri/toolkit 源仓库，开发时直接使用仓库内最新能力，不依赖全局或项目内安装的（可能过期的）副本：
+技能以仓库 `skills/` 为唯一真源；本仓开发时统一把技能装到全局技能目录，不维护项目面技能壳。
 
-- skills：需要查阅/遵循技能指引时，直接读仓库内 `skills/` 下的 SKILL.md 与 references（源文件即最新版）；全局安装的 skills 仅在发版后同步，仓库内与全局不一致时以仓库内为准；
-- 【可选】开工前可运行 `node scripts/check-skill-live.mjs` 作本机环境体检；本仓开发直接读仓库 `skills/`，全局副本过期不影响仓库开发，若 Skill 工具返回的正文版本低于 `node dist/cli.js skill status` 显示的版本，直接 Read 仓库 `skills/<name>/SKILL.md`，以仓库源为准；
-- CLI：执行 `toolkit` 命令时使用 `node dist/cli.js` 直调本仓库产物；修改 `src/` 后先 `pnpm build` 再执行，保证验证的是最新代码。
+- 技能：新增、删除、改名或 description 变更后，用 `pnpm dev skill install`（等价 `node dist/cli.js skill install`）按缺省作用域安装到全局技能目录；本仓不维护 `.agents/skills` / `.workbuddy/skills` 项目面技能壳。
+- 规则：`.trae/rules/git-commit-message.md` 由 `node dist/cli.js rule sync` 生成（含 `generated_by` / `generated_sha256`，勿手改）；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳。手改或未同步由 `src/__tests__/rules-sync.test.ts` 拦截。
+- CLI：技能正文里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`；改 `src/` 后先 `pnpm build`，保证验证的是最新代码。
+- 全局安装只服务其他项目；`scripts/check-skill-live.mjs` 只作可选环境体检，不进门禁。
 
 ## 维护者发布前核对
 

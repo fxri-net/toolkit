@@ -10,6 +10,7 @@ import { assertUniqueSkillNames, buildSkillGateShell, buildSkillShell, classifyE
 import { projectStateFile, readProjectState, readSkillsState, skillsStateFile } from "./state"
 import { PROJECT_SOURCE_DIR, SKILL_ENTRY, type GateRules, type TargetKind } from "./types"
 import { collectSources, filterSkillItems, type ExternalSourceOption } from "./install/common"
+import { assertNotToolkitSourceRepo } from "./install/project"
 
 // 计划动作：保持 / 建壳 / 换全文 / 清理
 export type DeliveryAction = "keep" | "shell" | "full" | "clean"
@@ -255,11 +256,12 @@ function projectAction(target: DeliveryMode, current: CurrentForm, source: boole
 // 项目面计划：真源副本 + 已存在候选目录，与全局面共用计划结构与渲染
 export function planProjectSkills(options: ProjectPlanOptions = {}): SkillsPlanReport {
   const cwd = options.cwd ?? process.cwd()
+  const targets = resolveProjectTargets(cwd)
+  const root = targets.root
+  assertNotToolkitSourceRepo(root, "安装预演")
   const sources = collectSources({ dryRun: true, sourceRefresh: options.sourceRefresh })
   const allItems = sources.flatMap(sourceSkillItems)
   assertUniqueSkillNames(allItems)
-  const targets = resolveProjectTargets(cwd)
-  const root = targets.root
   const previous = readProjectState(root)
   const recorded = new Map<string, string>()
   for (const source of Object.values(previous?.sources ?? {})) {

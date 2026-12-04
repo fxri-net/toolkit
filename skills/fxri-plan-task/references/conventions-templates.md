@@ -9,7 +9,7 @@
 `index.md` 首行形态标记之后、端清单之前，头注**恰为两行**，各一句 blockquote：
 
 ```markdown
-<!-- toolkit-conventions: v3 -->
+<!-- toolkit-conventions: v3.0 -->
 # 项目协作规范索引
 
 > 本文件为规范载体唯一入口与唯一权威；规范全貌见下方索引，条文见各分册。

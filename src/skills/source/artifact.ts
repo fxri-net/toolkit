@@ -1,6 +1,7 @@
 // 技能真源与现场（artifact）：自 source.ts 按职责拆分，逻辑逐字未改
 import { cpSync, existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync } from "node:fs"
 import { dirname, isAbsolute, join, resolve } from "node:path"
+import { normalizeContractVersion, type ContractVersion } from "../../contract-version"
 import { writeFileAtomic } from "../../write-atomic"
 import { trashAwareRemove } from "../../trash/store"
 import { SKILL_ENTRY, type ArtifactMode } from "../types"
@@ -79,14 +80,15 @@ export function writeArtifact(linkTarget: string, copySource: string, dest: stri
 }
 
 // 薄壳标记与版本：供版本分流（落后重写 / 同版跳过 / 超前不降级）与安全识别
+// 版本统一两段式（C-61）：历史 v1 标记按 1.0 归一读取
 const SKILL_SHELL_MARKER = "toolkit-skill-shell"
-const SKILL_SHELL_VERSION = 1
-const SKILL_SHELL_MARKER_RE = new RegExp(`<!--\\s*${SKILL_SHELL_MARKER}:\\s*v(\\d+)\\s*-->`)
+const SKILL_SHELL_VERSION: ContractVersion = "1.0"
+const SKILL_SHELL_MARKER_RE = new RegExp(`<!--\\s*${SKILL_SHELL_MARKER}:\\s*v(\\d+(?:\\.\\d+)?)\\s*-->`)
 
 // 读取薄壳标记版本：无标记返回 null
-export function readSkillShellVersion(content: string): number | null {
+export function readSkillShellVersion(content: string): string | null {
   const matched = content.match(SKILL_SHELL_MARKER_RE)
-  return matched ? Number(matched[1]) : null
+  return matched ? normalizeContractVersion(matched[1] ?? "") : null
 }
 
 // 薄壳内容：frontmatter 的 name 与父目录同名（Agent Skills 标准要求），description 派生自真源以保持触发面一致
@@ -106,7 +108,7 @@ export function buildSkillShell(name: string, sourceRel: string, description: st
 }
 
 // 薄壳内容版本：供安装时判断标记是否超前（不降级覆盖）
-export function currentSkillShellVersion(): number {
+export function currentSkillShellVersion(): string {
   return SKILL_SHELL_VERSION
 }
 

@@ -25,7 +25,7 @@
 
 容器可用 `toolkit workspace init` 生成根路由壳：只写 `AGENTS.md` 区块与当前 agent 薄指针，不含项目规范正文；过期用 `toolkit workspace init --check` 检测，内容漂移退出 `1`；AI 在容器会话进入执行态前应自动检测并按需重跑 `workspace init --yes`。根目录带误建 `.git` 时，先删除仓库（不可逆，需确认），或用 `toolkit workspace init --adopt` 创建容器标记。
 
-`index.md` 首行为形态标记（`<!-- toolkit-conventions: v3 -->`），索引表首列是稳定 ID（`C-<n>`）；无标记的 v1、标记为 `v2` 的旧形态仍合法、`check` 不告警，可用 `toolkit convention upgrade` 升级。载体结构见 `conventions-spec.md`，端名规则与分层读写判定见 `conventions-maintenance.md`；存量迁移、文风与模板见同目录 `conventions-migration.md` / `conventions-templates.md`。
+`index.md` 首行为形态标记（`<!-- toolkit-conventions: v3.0 -->`），索引表首列是稳定 ID（`C-<n>`）；无标记的 v1、标记为 `v2` 的旧形态仍合法、`check` 不告警，可用 `toolkit convention upgrade` 升级。载体结构见 `conventions-spec.md`，端名规则与分层读写判定见 `conventions-maintenance.md`；存量迁移、文风与模板见同目录 `conventions-migration.md` / `conventions-templates.md`。
 
 `conventions/` 不是任务文件：tasks 各子命令不读其内容，check 不会因内容告警（仅在载体形态异常与入口层现场异常时软告警，口径见 `conventions-spec.md`）；它只作为 AI 协作时的规范源，由 fxri-plan-task 归档时与 fxri-plan-recap 收尾时维护（写入前需用户确认；`fxri-plan-recap` 未安装时读技能源目录下同名技能）。
 
@@ -59,6 +59,7 @@ scope: app            # 影响范围；只标本仓内的端 / 面（跨仓库�
 ```
 
 - **影响范围登记**：用 `- 文档触达：docs/example.md` 登记触达文件，路径平铺、不加反引号、多个以顿号分隔；自检据此核对，路径不存在即报错。规范面写「载体已同步」时须登记任务区 `conventions/` 下的文件，缺登记即报错。仓库提供改动比对脚本时须在归档前执行，归档删除 active 后就无法比对（命令以项目自检脚本为准）。
+- **触达面未确定时**：审计阶段尚未确定触达面时不写「文档触达」行，审计完成后逐条登记真实路径，不得写「待确认」「待审计」等占位语。
 - **不可逆动作披露**：涉及删除 / 清理 / 覆盖 / 迁移时，影响范围节须写明影响对象、不可恢复部分、回滚方式与需用户确认项；缺任一项不得请求开工授权
 - `已完成` / `已放弃` 为终结态：进入时必须补 `completed`（真实收工时间）。⚠️ `completed` 按**四级时间源**取证，禁止凭记忆估算、取对话时间或做时区换算：
   1. **当场打点**（首选）：任务完成时立即执行命令取真实时间（Windows `Get-Date -Format "yyyy-MM-dd HH:mm:ss"`，macOS/Linux `date "+%Y-%m-%d %H:%M:%S"`）
@@ -130,6 +131,8 @@ scope: app            # 影响范围；只标本仓内的端 / 面（跨仓库�
 单文件、单命令与线上小改使用轻量档；字段、外部改动落点与归档口径见 `light-task.md`。
 
 ### 2.7 开工记录
+
+原话只保留 frontmatter 上方一行（`> 用户原话：`）。任务正文不再整段抄录用户消息，也不单列目标章节；目标、约束与边界写进 `## 背景`。
 
 | 形态 | 适用 | 内容要求 |
 | --- | --- | --- |

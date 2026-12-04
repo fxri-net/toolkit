@@ -412,6 +412,7 @@ const parallelSteps = [
   { id: "docs-typecheck", label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip || (touched(["docs/"], ["README.md"]) ? undefined : "未触及 docs / README") },
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
   { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
+  { id: "version-markers", label: "版本标记统一两段式", args: ["scripts/check-version-markers.mjs"] },
   // 退出码数值唯一来源：阻止 src 下重新出现 2 / 3 / 130 字面量
   { id: "exit-codes", label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"], skip: touched(["src/"]) ? undefined : "未触及 src" },
   // 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务触达路径存在

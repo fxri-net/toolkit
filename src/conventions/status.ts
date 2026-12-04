@@ -54,7 +54,7 @@ export interface ConventionsStatusReport {
   tasksDir: string
   dir: string
   form: ConventionsForm
-  carrierVersion: number | null
+  carrierVersion: string | null
   entries: number
   shells: EntryShellState[]
   items: ConventionsStatusItem[]

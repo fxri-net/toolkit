@@ -139,15 +139,15 @@ describe("载体形态识别", () => {
   it("标记为当前版本且结构齐备判 v3，无标记 / 标 v2 且结构齐备判 v2 存量", () => {
     expect(detectForm(true, true, true, CARRIER_VERSION)).toBe("v3")
     expect(detectForm(true, true, true, null)).toBe("v2")
-    expect(detectForm(true, true, true, 2)).toBe("v2")
+    expect(detectForm(true, true, true, "2.0")).toBe("v2")
   })
 
   it("标记与结构不一致（缺 history.md / 首列非 ID / 未知版本）一律判 abnormal", () => {
     expect(detectForm(true, false, true, CARRIER_VERSION)).toBe("abnormal")
     expect(detectForm(true, true, false, CARRIER_VERSION)).toBe("abnormal")
-    expect(detectForm(true, false, true, 2)).toBe("abnormal")
+    expect(detectForm(true, false, true, "2.0")).toBe("abnormal")
     expect(detectForm(true, true, false, null)).toBe("abnormal")
-    expect(detectForm(true, true, true, CARRIER_VERSION + 1)).toBe("abnormal")
+    expect(detectForm(true, true, true, "9.9")).toBe("abnormal")
   })
 })
 

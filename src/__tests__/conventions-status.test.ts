@@ -193,7 +193,7 @@ describe("载体形态体检", () => {
     writeFileSync(join(root, "conventions.md"), "# 旧规范\n", "utf8")
 
     const report = conventionsStatus(root, cwd)
-    expect(report.form).toBe(`v${CARRIER_VERSION}`)
+    expect(report.form).toBe("v3")
     expect(report.items.filter((i) => i.scope === "形态" && i.message.includes("与目录形态并存"))).toHaveLength(1)
   })
 })
@@ -205,7 +205,7 @@ describe("索引体检", () => {
     makeCarrier(root, "| X-1 | 四级时间源 | 建档时：当场打点优先 | common | [common.md](./common.md) |")
 
     const report = conventionsStatus(root, cwd)
-    expect(report.form).toBe(`v${CARRIER_VERSION}`)
+    expect(report.form).toBe("v3")
     expect(report.items.filter((i) => i.scope === "索引" && i.message.includes("不合稳定 ID 形态"))).toHaveLength(1)
   })
 
@@ -215,7 +215,7 @@ describe("索引体检", () => {
     makeCarrier(root, `| \`${idOf(1)}\` | 四级时间源 | 建档时：当场打点优先 | common | [common.md](./common.md) |`)
 
     const report = conventionsStatus(root, cwd)
-    expect(report.form).toBe(`v${CARRIER_VERSION}`)
+    expect(report.form).toBe("v3")
     expect(report.items.filter((i) => i.message.includes("不合稳定 ID 形态"))).toEqual([])
   })
 
@@ -442,13 +442,13 @@ describe("入口层体检", () => {
 
     const report = conventionsStatus(root, cwd)
     expect(report.initialized).toBe(true)
-    expect(report.form).toBe(`v${CARRIER_VERSION}`)
+    expect(report.form).toBe("v3")
     expect(report.carrierVersion).toBe(CARRIER_VERSION)
     expect(report.entries).toBe(1)
     expect(report.shells).toEqual([])
     expect(report.warnings).toBe(0)
     expect(report.items.filter((i) => i.scope === "入口层" && i.level === "info" && i.message.includes("未找到入口壳"))).toHaveLength(1)
-    expect(report.summary).toContain(`载体 v${CARRIER_VERSION}`)
+    expect(report.summary).toContain(`载体 ${report.form}`)
     expect(report.summary).toContain("无待处理项")
   })
 
@@ -583,7 +583,7 @@ ${tableLines}
     )
 
     const report = conventionsStatus(root, cwd)
-    expect(report.form).toBe(`v${CARRIER_VERSION}`)
+    expect(report.form).toBe("v3")
     const hits = report.items.filter((i) => i.message.includes("偏离 v3 规范") && i.message.includes(INDEX_FILE))
     expect(hits).toHaveLength(1)
     expect(hits[0]!.level).toBe("warn")
@@ -668,7 +668,7 @@ ${tableLines}
     makeCarrier(root, cleanRows)
 
     const report = conventionsStatus(root, cwd)
-    expect(report.form).toBe(`v${CARRIER_VERSION}`)
+    expect(report.form).toBe("v3")
     expect(report.items.filter((i) => i.message.includes("偏离 v3 规范") || i.message.includes("行列数不一致"))).toEqual([])
   })
 })

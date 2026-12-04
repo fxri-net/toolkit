@@ -3,6 +3,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { readTextFile } from "../read-text"
+import { normalizeContractVersion, type ContractVersion } from "../contract-version"
 
 // 载体目录名与三个约定文件名；任务目录本身可外置，内部结构不变
 export const CONVENTIONS_DIR = "conventions"
@@ -11,8 +12,9 @@ export const HISTORY_FILE = "history.md"
 export const RETIRED_FILE = "retired.md"
 export const LEGACY_FILE = "conventions.md"
 
-// 载体结构版本与入口壳结构版本各自独立编号：载体仅破坏性结构变更时 +1
-export const CARRIER_VERSION = 3
+// 载体结构版本与入口壳结构版本各自独立编号：载体仅破坏性结构变更时抬主版本
+// 版本统一两段式（C-61）：历史整数标记按 N.0 归一读取
+export const CARRIER_VERSION: ContractVersion = "3.0"
 // 入口壳标记版本为两段式：正文文案变更抬次版本、结构或协议变更抬主版本
 export interface EntryVersion {
   major: number
@@ -34,7 +36,7 @@ export function compareEntryVersion(left: EntryVersion, right: EntryVersion): nu
 export const CARRIER_MARKER = `<!-- toolkit-conventions: v${CARRIER_VERSION} -->`
 export const ENTRY_MARKER = `<!-- toolkit-conventions-entry: ${entryVersionText(ENTRY_VERSION)} -->`
 
-export const CARRIER_MARKER_RE = /<!--\s*toolkit-conventions:\s*v(\d+)\s*-->/
+export const CARRIER_MARKER_RE = /<!--\s*toolkit-conventions:\s*v(\d+(?:\.\d+)?)\s*-->/
 const ENTRY_MARKER_RE = /<!--\s*toolkit-conventions-entry:\s*v(\d+(?:\.\d+)?)\s*-->/
 
 // 索引表列头：`ID` 表 v2/v3 稳定标识，`#` 表 v1 序号；`当前语义` 为表格定位锚（v1/v2/v3 共有）
@@ -104,7 +106,7 @@ export interface CarrierPresence {
   hasHistory: boolean
   hasRetired: boolean
   hasLegacy: boolean
-  markerVersion: number | null
+  markerVersion: string | null
 }
 
 // 载体完整状态：存在性 + 表解析结果
@@ -160,14 +162,15 @@ export function canonicalId(cell: string): string {
 }
 
 // 读首行标记版本：标记约定置首行，正文示例里的同形注释不参与判定
-function firstLineMarkerVersion(content: string, re: RegExp): number | null {
+// 返回值统一两段式字符串（历史 v3 归一为 3.0）
+function firstLineMarkerVersion(content: string, re: RegExp): string | null {
   const first = content.split(/\r?\n/, 1)[0] ?? ""
   const m = re.exec(first)
-  return m ? Number(m[1]) : null
+  return m ? normalizeContractVersion(m[1] ?? "") : null
 }
 
 // 读载体标记版本（只看 index.md 首行）
-export function readCarrierVersion(content: string): number | null {
+export function readCarrierVersion(content: string): string | null {
   return firstLineMarkerVersion(content, CARRIER_MARKER_RE)
 }
 
@@ -196,10 +199,10 @@ export function readCarrierPresence(tasksDir: string): CarrierPresence {
 }
 
 // 形态判定（结构与标记不一致时一律判为异常，交由人工确认，不做静默归一）
-export function detectForm(hasIndex: boolean, hasHistory: boolean, idColumn: boolean, markerVersion: number | null): ConventionsForm {
+export function detectForm(hasIndex: boolean, hasHistory: boolean, idColumn: boolean, markerVersion: string | null): ConventionsForm {
   if (!hasIndex) return "none"
   if (markerVersion === CARRIER_VERSION) return hasHistory && idColumn ? "v3" : "abnormal"
-  if (markerVersion === 2) return hasHistory && idColumn ? "v2" : "abnormal"
+  if (markerVersion === "2.0") return hasHistory && idColumn ? "v2" : "abnormal"
   if (markerVersion !== null) return "abnormal"
   if (hasHistory) return idColumn ? "v2" : "abnormal"
   return idColumn ? "abnormal" : "v1"

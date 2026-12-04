@@ -79,7 +79,7 @@
 
 ## 12. 自查清单
 
-- [ ] `index.md` 首行为形态标记（v3 为 `<!-- toolkit-conventions: v3 -->`）
+- [ ] `index.md` 首行为形态标记（v3 为 `<!-- toolkit-conventions: v3.0 -->`）
 - [ ] `conventions/` 存在时必有 `index.md`（缺则为形态异常）
 - [ ]索引表首列为 `ID`，取值为 `C-<n>`：去补零、无重复、退休条目不复用其 ID
 - [ ] v3 形态必有 `history.md`，表头为 `ID | 修订内容 | 修订来源任务`，首列均为行内代码包裹的裸 ID `` `C-<n>` ``，且不改旧行（表头首格非 `ID` 时 `toolkit task check` / `toolkit convention status` 检出并软告警）

@@ -8,6 +8,7 @@ import { readSkillsState } from "../skills/state"
 import { PROJECT_SOURCE_DIR, SKILL_ENTRY } from "../skills/types"
 import { resolveScope, type ScopeReport } from "./load"
 import { findProjectRoot } from "./paths"
+import { isToolkitSourceRepo } from "../conventions/entry"
 
 // 技能名约束：单段名字，禁止路径分隔符与点段，避免借技能名穿越到包外
 const SKILL_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -55,8 +56,11 @@ export function packageSkillDir(name: string): string {
 }
 
 // 项目真源副本：仓库内 .agents/skills/<name> 存在时优先读取，保证项目面入口壳与正文同源
+// 源仓库例外：仓库内 .agents/skills 可能不是包内技能副本，正文以仓库 skills/ 为唯一真源
 function projectSkillDir(name: string, startDir: string): string | null {
-  const dir = join(findProjectRoot(startDir), PROJECT_SOURCE_DIR, name)
+  const root = findProjectRoot(startDir)
+  if (isToolkitSourceRepo(root)) return null
+  const dir = join(root, PROJECT_SOURCE_DIR, name)
   return existsSync(join(dir, SKILL_ENTRY)) ? dir : null
 }
 

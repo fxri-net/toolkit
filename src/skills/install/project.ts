@@ -13,6 +13,17 @@ import { derivePolicyDelivery, loadPolicyDeliveryContext } from "../policy-deliv
 import { skillSummary } from "../summary"
 import { BUILTIN_SOURCE, SKILL_ENTRY, type GateRules, type ProjectDirResult, type ProjectInstallReport, type ProjectRemoveReport, type ProjectRemoveResult, type SkillStateEntry, type SkillStateSource, type SkillStateTarget, type SkillsMode } from "../types"
 import { applyGateShell, applyShell, applySourceCopy, collectSources, isConsistentShell, isConsistentSourceCopy, filterSkillItems, pruneEntries, recordAction, type ExternalSourceOption } from "./common"
+import { isToolkitSourceRepo } from "../../conventions/entry"
+
+
+// 源仓库护栏：本仓开发时统一把技能装到全局技能目录，项目面副本会制造第二真源
+// 报错而非告警：静默降级为项目面副本同样不可接受
+export function assertNotToolkitSourceRepo(root: string, action: string): void {
+  if (!isToolkitSourceRepo(root)) return
+  throw new Error(
+    `本仓库即 @fxri/toolkit 源仓库，不执行项目面技能${action}：请用 node dist/cli.js skill install 安装到全局技能目录（真源仍是 skills/）`,
+  )
+}
 
 
 export interface ProjectInstallOptions {
@@ -56,13 +67,14 @@ export function installProjectSkills(options: ProjectInstallOptions = {}): Proje
   if (isHomeDirectory(cwd)) {
     throw new Error("用户主目录不作为项目根，不能执行项目面安装：请进入项目仓库，或改用 --scope global")
   }
+  const targets = resolveProjectTargets(cwd)
+  const root = targets.root
+  assertNotToolkitSourceRepo(root, "安装")
   const sources = collectSources({ externalSources: options.externalSources, dryRun: options.dryRun, sourceRefresh: options.sourceRefresh })
   const allItems = sources.flatMap(sourceSkillItems)
   assertUniqueSkillNames(allItems)
   let items = filterSkillItems(allItems, options.skills)
   const byName = new Map(allItems.map((item) => [item.name, { dir: item.dir, linkTarget: item.linkTarget }]))
-  const targets = resolveProjectTargets(cwd)
-  const root = targets.root
   const previous = readProjectState(root)
   // refresh：只收敛归属账已存在的技能，不新增产物
   if (options.refresh) {
@@ -400,6 +412,7 @@ export function removeProjectSkills(options: { cwd?: string; dryRun?: boolean; s
   }
   const targets = resolveProjectTargets(cwd)
   const root = targets.root
+  assertNotToolkitSourceRepo(root, "卸载")
   const file = projectStateFile(root)
   const stateFile = toRepoRel(root, file)
   if (!options.dryRun) clearProjectSelection(root, options.skills)
