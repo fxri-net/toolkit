@@ -238,3 +238,45 @@ describe("进度汇报", () => {
     expect(formatReportText(["甲"])).toBe("甲")
   })
 })
+
+describe("汇报格式强制模板", () => {
+  const BRIEF = /^进度：\d+\/\d+ · 提交：[0-9a-f]+ · 任务：.+（[^）]+） · 下一步：.+$/
+  const FINAL_FIRST = /^进度：\d+\/\d+ · 提交：[0-9a-f]+ · 任务：.+（[^）]+）$/
+  const FINAL_SECOND = /^计划结束：已完成（\d+）(?: · 已放弃（\d+）)?$/
+
+  it("简报为单行且字段顺序固定", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(2, 3, "任务丙"),
+      commit: "abc1234",
+      planTasks: [
+        { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 3, status: "进行中", archived: false },
+        { title: "任务丙", current: 3, total: 3, status: "待办", archived: false },
+      ],
+    })
+    const lines = renderReport(report!)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(BRIEF)
+    expect(formatReportText(lines)).toBe(lines[0])
+  })
+
+  it("汇总固定两行、中间空一行、末行以计划结束开头", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(2, 3, "无"),
+      commit: "def5678",
+      planTasks: [
+        { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 3, status: "已完成", archived: true },
+        { title: "任务丙", current: 3, total: 3, status: "已放弃", archived: true },
+      ],
+    })
+    const lines = renderReport(report!)
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatch(FINAL_FIRST)
+    expect(lines[0]).not.toContain("下一步")
+    expect(lines[1]).toMatch(FINAL_SECOND)
+    expect(formatReportText(lines)).toBe(`${lines[0]}\n\n${lines[1]}`)
+  })
+})

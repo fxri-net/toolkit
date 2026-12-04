@@ -32,6 +32,12 @@ describe("计划表临时渲染", () => {
     expect(table).toContain("| 2 | R2 | 任务乙 | 原句二 | 执行 | 只读 | 待执行 |")
   })
 
+  it("表体不含计划标识或哈希", () => {
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
+    expect(table).not.toContain("计划标识")
+    expect(table).not.toMatch(/\d{8}-[0-9a-f]{12}/)
+  })
+
   it("哈希稳定且只取 12 位", () => {
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
     expect(planHash(table)).toMatch(/^[0-9a-f]{12}$/)
