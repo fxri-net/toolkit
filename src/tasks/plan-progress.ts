@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
+import { DONE_STATUSES } from "./types"
 import { normalizePlanHash, parsePlanHash, planTasks } from "./plan"
 
 export interface PlanTask {
@@ -41,9 +42,9 @@ function archivedStatus(block: string): string {
   return /^>\s*负责人：[^\n]*?状态：([^\s　]+)/m.exec(block)?.[1] ?? ""
 }
 
-// 是否终结：已完成或已放弃
+// 是否终结：状态属于终结态（已完成 / 已放弃）
 export function isResolved(task: PlanTask): boolean {
-  return task.status === "已完成" || task.status === "已放弃"
+  return (DONE_STATUSES as readonly string[]).includes(task.status)
 }
 
 // 汇总同一计划的任务：同位置同标题只保留一条，归档优先于 active

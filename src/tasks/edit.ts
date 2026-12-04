@@ -22,7 +22,7 @@ function assertCompletedSeconds(value: string): string {
   return normalizeCompleted(trimmed)
 }
 import { skillsPackageDir } from "../skills/source/package"
-import { ALL_STATUSES, DONE_STATUSES, type TaskStatus } from "./types"
+import { ALL_STATUSES, DONE_STATUSES, IN_FLIGHT_STATUSES, type TaskStatus } from "./types"
 
 // 本机默认负责人：优先 git user.name，失败回落系统用户名
 export function defaultOwner(): string {
@@ -333,7 +333,7 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
   if (input.status !== undefined) {
     if (!ALL_STATUSES.includes(input.status as TaskStatus)) throw new Error(`非法状态：${input.status}`)
     // 硬门禁：转进行中 / 阻塞前必须已写实，防止建空档直接开工
-    if (input.status === "进行中" || input.status === "阻塞") {
+    if ((IN_FLIGHT_STATUSES as readonly string[]).includes(input.status)) {
       const { complete, missing } = inspectTaskCompleteness(previewBody)
       if (!complete) throw new Error(`任务档未写实，补齐后再转「${input.status}」：${missing.join("、")}`)
     }

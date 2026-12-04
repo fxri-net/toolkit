@@ -8,6 +8,7 @@ import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, collectRefere
 import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
+import { DIRTY_OWNER_STATUSES } from "./types"
 import { artifactDir, artifactMeta, entityNameFromKey, tempPath } from "../runtime-artifacts"
 import { findGitRoot, findProjectRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
@@ -149,10 +150,8 @@ function isDeleted(cwd: string, path: string): boolean {
     .some((line) => line.length > 2 && (line[0] === "D" || line[1] === "D"))
 }
 
-// 在途任务：已开工（进行中 / 阻塞）才可能已有未提交改动；待办 / 搁置尚未动文件，不算冲突
-const IN_FLIGHT_STATUSES = new Set(["进行中", "阻塞"])
-
-// 同一路径被两个及以上在途任务登记时冲突：临时索引按文件取内容，无法切分同一文件内的两方改动；
+// 拥有未提交改动的任务：进行中 / 阻塞 / 已完成尚未提交；待办 / 搁置尚未动文件，不算冲突
+// 同一路径被两个及以上这类任务登记时冲突：临时索引按文件取内容，无法切分同一文件内的两方改动；
 // 返回全部冲突，由调用方与其它预检问题一起抛出
 function findOverlap(tasksDir: string, selfFile: string, paths: string[]): string[] {
   const activeDir = join(tasksDir, "active")
@@ -161,7 +160,7 @@ function findOverlap(tasksDir: string, selfFile: string, paths: string[]): strin
   for (const file of listTaskFiles(activeDir)) {
     if (file === selfFile) continue
     const content = readFileSync(file, "utf8")
-    if (!IN_FLIGHT_STATUSES.has(parseFrontmatter(content).status ?? "")) continue
+    if (!(DIRTY_OWNER_STATUSES as readonly string[]).includes((parseFrontmatter(content).status ?? "").trim())) continue
     for (const path of parseRegisteredPaths(content)) {
       owner.set(path, [...(owner.get(path) ?? []), basename(file)])
     }

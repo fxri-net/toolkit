@@ -10,11 +10,8 @@ import { parseDepends } from "./depends"
 import { parseMetaSegments } from "./meta"
 import { displayRel } from "./paths"
 import { toYmd, todayDash } from "../date"
-import { UNLABELED } from "./types"
+import { STATUS_ORDER, UNLABELED } from "./types"
 import type { TaskRow, TaskView, TaskFilter, TaskSummary } from "./types"
-
-// 终端展示与导出的状态分组顺序
-export const STATUS_ORDER = ["待办", "进行中", "阻塞", "搁置", "已完成", "已放弃", UNLABELED]
 
 // 读取待完成任务（active）为统一行
 export function listActiveTasks(tasksDir = ".tasks"): TaskRow[] {

@@ -2,14 +2,54 @@
 export type TaskStatus = "待办" | "进行中" | "已完成" | "阻塞" | "已放弃" | "搁置"
 
 // 全部合法状态（check 校验与 CLI --status 过滤共用）；新值一律追加在末尾——
-// 本表顺序会进入 --status 非法值告警与 help 文案，重排会波及既有快照，展示顺序由 query.ts 的 STATUS_ORDER 负责
+// 本表顺序会进入 --status 非法值告警与 help 文案，重排会波及既有快照，展示顺序由 STATUS_ORDER 负责
 export const ALL_STATUSES: TaskStatus[] = ["待办", "进行中", "已完成", "阻塞", "已放弃", "搁置"]
 
+// 每个状态的语义分类维度：新增状态必须在此补齐一行，否则 Record<TaskStatus,…> 编译失败
+interface StatusTraits {
+  // 终结态：可归档
+  terminal: boolean
+  // 已开工且仍在推进：计划结构只约束这些状态
+  inFlight: boolean
+  // 拥有未提交交付物改动：共用文件认领与提交冲突判定用（含已完成未提交）
+  ownsDirty: boolean
+  // 未开工：不应有交付物改动
+  unstarted: boolean
+  // 活跃统计：计入平均滞留等活跃集合
+  open: boolean
+}
+
+// 状态分类单一真源：所有分类都由本表派生，业务模块禁止再内联状态字面量集合
+const STATUS_TRAITS = {
+  待办: { terminal: false, inFlight: false, ownsDirty: false, unstarted: true, open: true },
+  进行中: { terminal: false, inFlight: true, ownsDirty: true, unstarted: false, open: true },
+  已完成: { terminal: true, inFlight: false, ownsDirty: true, unstarted: false, open: false },
+  阻塞: { terminal: false, inFlight: true, ownsDirty: true, unstarted: false, open: true },
+  已放弃: { terminal: true, inFlight: false, ownsDirty: false, unstarted: false, open: false },
+  搁置: { terminal: false, inFlight: false, ownsDirty: false, unstarted: true, open: false },
+} as const satisfies Record<TaskStatus, StatusTraits>
+
+// 按分类维度派生具名集合，保持 ALL_STATUSES 的声明顺序
+function byTrait(pick: (traits: StatusTraits) => boolean): TaskStatus[] {
+  return ALL_STATUSES.filter((status) => pick(STATUS_TRAITS[status]))
+}
+
 // 已终结状态（可归档）
-export const DONE_STATUSES: TaskStatus[] = ["已完成", "已放弃"]
+export const DONE_STATUSES = byTrait((traits) => traits.terminal)
+// 执行态：计划结构只约束这些状态
+export const IN_FLIGHT_STATUSES = byTrait((traits) => traits.inFlight)
+// 未开工：不应有交付物改动
+export const UNSTARTED_STATUSES = byTrait((traits) => traits.unstarted)
+// 拥有未提交交付物改动：共用文件认领方可认领这些状态的任务
+export const DIRTY_OWNER_STATUSES = byTrait((traits) => traits.ownsDirty)
+// 活跃统计：排除终结态与搁置
+export const OPEN_STATUSES = byTrait((traits) => traits.open)
 
 // 展示占位：owner / status / scope 未填时统一显示该值，避免各展示处各写一份字面量
 export const UNLABELED = "未标注"
+
+// 终端分组与看板汇总的展示顺序：含 UNLABELED 占位，须覆盖 ALL_STATUSES 全部取值
+export const STATUS_ORDER: string[] = ["待办", "进行中", "阻塞", "搁置", "已完成", "已放弃", UNLABELED]
 
 // 任务 frontmatter 元数据
 export interface TaskFrontmatter {

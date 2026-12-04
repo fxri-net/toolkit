@@ -57,6 +57,8 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/skills/source/remote.ts": ["src/__tests__/skills-remote.test.ts"],
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
+  "src/tasks/types.ts": ["src/__tests__/status-classification.test.ts"],
+  "src/tasks/list.ts": ["src/__tests__/list-export.test.ts"],
   "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
   "src/tasks/cache-key.ts": ["src/__tests__/verify-stamp.test.ts"],
   "src/changelog/doc.ts": ["src/__tests__/changelog-doc.test.ts"],

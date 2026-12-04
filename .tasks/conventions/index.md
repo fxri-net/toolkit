@@ -68,6 +68,7 @@
 | C-73 | 分发技能实现中立 | 写随包分发的技能时：正文与 references 只写角色、判据与占位符；本仓开发命令、产物入口、脚本与源码路径不得出现；生成物由脚本维护并豁免正文检查 | common | `src/skills/lint.ts`（机检）、[SKILL.md](../../skills/fxri-writing-skill/SKILL.md)「实现中立」 |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
 | C-75 | 技能自举检查 | 本仓自举：本仓开发直接读仓库 `skills/`，全局安装落点检查只作可选环境体检，不进全量门禁 | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
+| C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/tasks/types.ts`、`src/__tests__/status-classification.test.ts` |
 
 ## 三、用法说明
 

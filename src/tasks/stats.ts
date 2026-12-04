@@ -3,7 +3,7 @@
 // 已归档任务的创建日期从块标题恢复（YYYYMMDD-负责人-简述），缺失者跳过并计数；
 // 活跃任务只统计滞留时长（统计日 − 创建日，不含已完结状态与搁置；搁置单列计数）。
 import { toYmd, todayDash } from "../date"
-import { DONE_STATUSES } from "./types"
+import { OPEN_STATUSES } from "./types"
 import type { TaskRow, TaskFilter, TaskView, TaskSummary } from "./types"
 import { buildSummary, queryTasks, splitScope } from "./query"
 import { renderSummaryLines } from "./list"
@@ -94,7 +94,7 @@ export function computeStatsFromRows(rows: TaskRow[], view: TaskView = "all"): T
   const done = rows.filter((r) => r.status === "已完成")
   const held = rows.filter((r) => r.view === "待完成" && r.status === "搁置")
   // 搁置是有意不投入，计入滞留会把"平均滞留"长期拉高，故从活跃集合中排除并单列计数
-  const open = rows.filter((r) => r.view === "待完成" && !(DONE_STATUSES as readonly string[]).includes(r.status) && r.status !== "搁置")
+  const open = rows.filter((r) => r.view === "待完成" && (OPEN_STATUSES as readonly string[]).includes(r.status))
 
   // 周期样本收集（已完成；缺创建日期/完成时间/日期异常的行跳过并计数）
   let skipped = 0

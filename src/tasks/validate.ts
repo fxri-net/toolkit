@@ -5,6 +5,7 @@ import { join, basename, dirname } from "node:path"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
 import { parseFrontmatter, stripFrontmatter, titleOf } from "./parse"
 import { parseBatch } from "./query"
+import { DIRTY_OWNER_STATUSES, IN_FLIGHT_STATUSES } from "./types"
 import { parseRegisteredPaths } from "./commit"
 import { latestPlanHash, parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } from "./plan"
 import { checkPlanPrefiling, isExternalTasksDir } from "./plan-gate"
@@ -40,14 +41,14 @@ export interface CheckResult {
 }
 
 
-// 在途任务登记同一路径：已开工（进行中 / 阻塞）才可能已有未提交改动、提交时无法按文件切分；
+// 拥有未提交改动的任务登记同一路径：进行中 / 阻塞 / 已完成尚未提交，提交时无法按文件切分；
 // 待办 / 搁置尚未动文件，共写同一文档属正常规划，不计入
 function findInFlightOverlaps(tasksDir: string): Array<{ path: string; message: string }> {
   const owners = new Map<string, string[]>()
   for (const file of listTaskFiles(join(tasksDir, "active"))) {
     const content = readFileSync(file, "utf8")
-    const status = parseFrontmatter(content).status ?? ""
-    if (status !== "进行中" && status !== "阻塞") continue
+    const status = (parseFrontmatter(content).status ?? "").trim()
+    if (!(DIRTY_OWNER_STATUSES as readonly string[]).includes(status)) continue
     for (const path of parseRegisteredPaths(content)) {
       owners.set(path, [...(owners.get(path) ?? []), basename(file, ".md")])
     }
@@ -108,7 +109,7 @@ function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string)
     if (!hash) continue
     // 计划结构只约束执行态：搁置 / 待办任务尚未开工，旧计划缓存不阻断任务区体检
     const status = (parseFrontmatter(content).status ?? "").trim()
-    if (status !== "进行中" && status !== "阻塞") continue
+    if (!(IN_FLIGHT_STATUSES as readonly string[]).includes(status)) continue
     const name = basename(file)
     if (latest && latest !== hash) {
       issues.push({

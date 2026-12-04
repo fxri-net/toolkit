@@ -7,7 +7,7 @@ import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "./
 import { getConfigSection } from "../config"
 import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS, todayDash } from "../date"
 import { CONVENTIONS_DIR, ENDPOINT_ANCHOR_HEADER, INDEX_FILE, findTable } from "../conventions/format"
-import { ALL_STATUSES, DONE_STATUSES, FRONTMATTER_KEYS } from "./types"
+import { ALL_STATUSES, DONE_STATUSES, FRONTMATTER_KEYS, IN_FLIGHT_STATUSES } from "./types"
 import type { TaskFrontmatter, TaskStatus } from "./types"
 import type { CheckIssue } from "./validate"
 import { startProofHint, hasValidStartProof, hasExecutionStartProof, userMessageLines, intentLines, intentNoteLines, readStartProof, INTENTS } from "./auth"
@@ -499,7 +499,7 @@ function authorizationIssues(name: string, content: string, status: string): Che
     })
   }
   const state = readStartProof(content)
-  if (status === "进行中" || status === "阻塞") {
+  if ((IN_FLIGHT_STATUSES as readonly string[]).includes(status)) {
     if (state.valid && state.intent !== "执行") {
       issues.push({ level: "error", file: name, line: state.intentLine ?? undefined, message: `status ${status} 不能用意图判定：${state.intent}（须为「执行」）` })
     } else if (!hasExecutionStartProof(content)) {

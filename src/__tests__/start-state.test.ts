@@ -87,6 +87,13 @@ describe("开工状态闸门", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("已完成未提交的任务也作为认领方，搁置任务不被误判", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeTask(tasksDir, "20261201-测试-任务乙", "已完成", ["a.txt"])
+    expect(startStateIssue({ cwd: dir, tasksDir, key: "20261201-测试-任务甲", status: "搁置", paths: ["a.txt"] })).toBeNull()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("任务区在仓库外时跳过", () => {
     const { dir } = makeRepo()
     const outside = tempDir("fxts-tk-start-out-")

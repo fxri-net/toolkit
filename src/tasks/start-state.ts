@@ -1,5 +1,5 @@
 // 开工状态闸门：登记文件已有未提交改动、任务却仍是待办 / 搁置时提示先转进行中；
-// 已归档、任务区在仓库外、无 git 时不误报；改动已被其它在途任务认领时归对方，不计入本任务。
+// 已归档、任务区在仓库外、无 git 时不误报；改动已被其它拥有未提交改动的任务认领时归对方，不计入本任务。
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
@@ -9,11 +9,7 @@ import { parseStatusPaths } from "./unregistered"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { parseRegisteredPaths } from "./registered-paths"
-
-// 未开工态：这两种状态都不应有交付物改动
-const UNSTARTED_STATUSES = new Set(["待办", "搁置"])
-// 在途态：共享登记文件的改动归属这些任务
-const IN_FLIGHT_STATUSES = new Set(["进行中", "阻塞"])
+import { DIRTY_OWNER_STATUSES, UNSTARTED_STATUSES } from "./types"
 
 export interface StartStateInput {
   cwd: string
@@ -23,13 +19,14 @@ export interface StartStateInput {
   paths: string[]
 }
 
-// 收集其它在途任务认领的路径：同一文件被在途任务登记时，说明改动可能属于对方
-function claimedByInFlight(tasksDir: string, selfKey: string): Set<string> {
+// 收集其它拥有未提交改动任务认领的路径：同一文件被这些任务登记时，说明改动可能属于对方
+function claimedByDirtyOwner(tasksDir: string, selfKey: string): Set<string> {
   const claimed = new Set<string>()
   for (const file of listTaskFiles(join(tasksDir, "active"))) {
     if (basename(file, ".md") === selfKey) continue
     const content = readFileSync(file, "utf8")
-    if (!IN_FLIGHT_STATUSES.has((parseFrontmatter(content).status ?? "").trim())) continue
+    const status = (parseFrontmatter(content).status ?? "").trim()
+    if (!(DIRTY_OWNER_STATUSES as readonly string[]).includes(status)) continue
     for (const path of parseRegisteredPaths(content)) claimed.add(path)
   }
   return claimed
@@ -37,7 +34,7 @@ function claimedByInFlight(tasksDir: string, selfKey: string): Set<string> {
 
 // 命中返回可读错误，未命中返回 null；只做判定，不改任何文件
 export function startStateIssue(input: StartStateInput): string | null {
-  if (!UNSTARTED_STATUSES.has(input.status.trim())) return null
+  if (!(UNSTARTED_STATUSES as readonly string[]).includes(input.status.trim())) return null
   if (input.paths.length === 0) return null
   const gitRoot = findGitRoot(input.cwd)
   // 无 git 无法判定工作区改动；任务区在仓库外时任务档与登记文件可能不属同一仓库
@@ -48,7 +45,7 @@ export function startStateIssue(input: StartStateInput): string | null {
   })
   if (result.status !== 0) return null
   const changed = new Set(parseStatusPaths(result.stdout ?? ""))
-  const claimed = claimedByInFlight(input.tasksDir, input.key)
+  const claimed = claimedByDirtyOwner(input.tasksDir, input.key)
   const hit = input.paths.filter((path) => changed.has(path) && !claimed.has(path))
   if (hit.length === 0) return null
   return `任务仍为「${input.status}」但登记文件已有未提交改动（${hit.join("、")}）：先运行 toolkit task update ${input.key} --status 进行中`
