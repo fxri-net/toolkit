@@ -40,7 +40,8 @@
       "signals": ["同一个数字或清单在多处维护", "文档与代码说法不一致", "同一名称在命令、schema、文档多处出现，改名后仍有旧名残留"],
       "variants": [
         { "id": "fact-registry", "name": "事实注册表", "summary": "把事实登记成表，标明 owner、层级、生成或校验手段。" },
-        { "id": "generated-mirror", "name": "生成物镜像", "summary": "由单源生成文档或数据块，并用检查模式防漂移。" }
+        { "id": "generated-mirror", "name": "生成物镜像", "summary": "由单源生成文档或数据块，并用检查模式防漂移。" },
+        { "id": "exhaustive-classification", "name": "穷尽分类", "summary": "枚举的多种分类由单一真源集中声明并派生，须穷尽且互斥；成员未分类即失败，禁止各模块内联子集。" }
       ],
       "related": ["three-way-consistency", "quality-gate"],
       "adoption": {
