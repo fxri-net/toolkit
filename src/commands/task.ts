@@ -379,9 +379,9 @@ export function registerTasksCommands(program: Command): void {
     if (!dryRun && !(await precheckPendingArchive(ctx))) return
     try {
       const result = archiveTasks(ctx.dir, ctx.redact, { dryRun, warn: ctx.warn, task: options.task })
-      // 授权行未补记开工凭据：已完成的档被拒绝归档，按失败退出，避免固化落档时点状态
+      // 授权行未补记用户原话与意图判定：已完成的档被拒绝归档，按失败退出，避免固化落档时点状态
       if (!dryRun && result.blocked && result.blocked.length > 0) {
-        console.error(`⚠️ ${result.blocked.length} 个任务因授权行未补记开工凭据未归档：${result.blocked.join("、")}`)
+        console.error(`⚠️ ${result.blocked.length} 个任务因授权行未补记用户原话 / 意图判定未归档：${result.blocked.join("、")}`)
         process.exitCode = 1
       }
       // 软告警：归档了任务但无待发布变更集（仅真实归档时提示，预演不提示）
@@ -1153,7 +1153,7 @@ export function registerTasksCommands(program: Command): void {
   // 更新任务：只改 frontmatter 字段，正文原样保留
   tasksCmd
     .command("update <key>")
-    .description("更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash 与执行类开工原句")
+    .description("更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash 与意图判定「执行」的用户原话")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--status <status>", `状态：${ALL_STATUSES.join(" / ")}`)
     .option("--owner <name>", "负责人")
@@ -1161,13 +1161,14 @@ export function registerTasksCommands(program: Command): void {
     .option("--depends-on <keys...>", "依赖的任务唯一键（可多个；传空清除）")
     .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm:ss（终态必填；只有时分会被拒绝）")
     .option("--plan-hash <hash>", "计划表标识（YYYYMMDD-<hash>；转进行中必填，须与任务档「> 计划」一致且缓存未过期）")
-    .option("--start-proof <sentence>", "开工凭据原句；只引用用户对当前闸门的肯定答复（执行 / 开始 / 按方案执行等）；需求句、质量要求、评价、疑问、否定会被拒绝；无执行动作写 无需执行（仅评估/记录）")
-    .option("--execution-intent <intent>", "执行意图：执行 / 无需执行；仅用于归类外语或措辞，不能把需求句包装成授权；缺省按旧词族推断")
+    .option("--user-message <text>", "用户原话：逐字记录用户消息，不改写；转进行中 / 阻塞 / 已完成时必填")
+    .option("--intent <intent>", "意图判定：执行 / 讨论 / 无需执行；由 AI 判定，与 --user-message 成对必填")
+    .option("--intent-note <text>", "判定说明：混合需求时写清执行项与讨论项的分拆（可选）")
     .option("--waive <id>", "门禁豁免检查项（可重复，与 --waive-proof 一一对应）", collectValue, [])
     .option("--waive-proof <sentence>", "对应豁免的用户授权原句（可重复）", collectValue, [])
     .option("--dry-run", "只预览将改动的字段，不写盘")
     .option("--yes", "非交互确认写入")
-    .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; planHash?: string; startProof?: string; executionIntent?: string; waive?: string[]; waiveProof?: string[]; dryRun?: boolean; yes?: boolean }) => {
+    .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; planHash?: string; userMessage?: string; intent?: string; intentNote?: string; waive?: string[]; waiveProof?: string[]; dryRun?: boolean; yes?: boolean }) => {
       if (!(await ensureProjectSelected())) return
       const dir = resolveTasksPath(options.dir)
       // 非交互环境才要求 --yes：TTY 下直接按显式参数写入
@@ -1186,8 +1187,9 @@ export function registerTasksCommands(program: Command): void {
           dependsOn: options.dependsOn,
           completed: options.completed,
           planId: options.planHash,
-          startProof: options.startProof,
-          executionIntent: options.executionIntent,
+          userMessage: options.userMessage,
+          intent: options.intent,
+          intentNote: options.intentNote,
           waivers: options.waive?.length || options.waiveProof?.length ? pairWaiverInputs(options.waive, options.waiveProof) : undefined,
           dryRun: options.dryRun,
         })

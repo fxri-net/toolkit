@@ -66,6 +66,8 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/cli-main.ts": ["src/__tests__/command-registry.test.ts"],
   "src/tasks/import.ts": ["src/__tests__/template-residue.test.ts"],
   "src/tasks/archive-block.ts": ["src/__tests__/normalize.test.ts"],
+  "src/config-keys.ts": ["src/__tests__/config.test.ts", "src/__tests__/options-matrix.test.ts"],
+  "src/upgrade/detect.ts": ["src/__tests__/upgrade.test.ts"],
   "src/concepts/tools.ts": ["src/__tests__/concept-tools.test.ts"],
 }
 

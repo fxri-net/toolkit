@@ -78,6 +78,30 @@
       "examples": ["核心模块改动行覆盖 ≥80%，编排层不参与改动行判定", "核心域按改动行、编排层由契约测试、交互层由终端测试，豁免层只登记"]
     },
     {
+      "id": "root-cause-fix",
+      "name": "根因修复",
+      "aliases": ["根因分析", "结构性修复"],
+      "category": "engineering",
+      "summary": "先消除结构性原因，再谈修复；不以加禁令、补特例或压制症状代替。",
+      "problem": "同一类问题反复出现，修一处补一处，规则与特例越加越多，根因仍在。",
+      "value": ["同类问题不再复发", "修复点集中且可验证", "避免规则与特例膨胀"],
+      "adoptionLevel": "generic",
+      "triggers": ["反复出现同一类问题", "补丁式修复", "只加禁令不查原因", "从根源上修复"],
+      "signals": ["同一问题多次以补丁方式处理", "修复只增加特例或限制", "需要多份重复规则才能约束一件事"],
+      "variants": [
+        { "id": "structural-fix", "name": "结构性替换", "summary": "用单一真源、客观判据或流程约束替换散落的禁令与特例。" },
+        { "id": "evidence-first", "name": "证据先行", "summary": "先定位可复现的结构性原因，再决定最小修复；无证据不扩面。" }
+      ],
+      "related": ["single-source", "quality-gate"],
+      "adoption": {
+        "prerequisites": ["能复现问题并定位结构性原因"],
+        "steps": [{ "title": "定位根因", "detail": "先找可复现的结构性原因（重复事实、缺失判据、流程无单源），再讨论修复；补丁项须给出结构性替代或说明不可行理由。" }],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["同一规则在多个技能里复述，改为登记概念真源并由各技能引用"]
+    },
+    {
       "id": "build-trigger",
       "name": "构建触发面",
       "aliases": ["构建跳过"],
@@ -1033,6 +1057,34 @@
       "examples": ["低代码应用改审批流：工作项记录应用、流程名、变更点与回滚步骤"]
     },
     {
+      "id": "intent-judgment",
+      "name": "意图判定",
+      "aliases": ["意图式判定", "语义判定优先", "判断归 AI"],
+      "category": "collaboration",
+      "summary": "自然语言意图由 AI 语义判定，工具只校验闭集、结构与状态；用户原话逐字留痕，不用关键词白名单。",
+      "problem": "用关键词与句式猜意图，词表越加越多，换语言或换措辞就失效，还会逼 AI 把原话改写成能过闸门的短句。",
+      "value": ["任意语言与措辞可用", "不再扩充词表打补丁", "判定与原话留痕可审计"],
+      "adoptionLevel": "generic",
+      "triggers": ["意图判定", "关键词白名单", "多语言授权", "综合需求执行还是讨论", "AI 判定意图"],
+      "signals": ["为过闸门改写用户原话", "词表随问题增多", "外语用户被挡", "同一句换措辞就失效"],
+      "variants": [
+        { "id": "ai-judgment", "name": "AI 判语义", "summary": "AI 按语义判定意图，工具只认闭集与结构，不维护关键词白名单。" },
+        { "id": "verbatim-source", "name": "原话留痕", "summary": "用户原话与 AI 判定分字段保存，原话逐字不改写。" },
+        { "id": "mixed-intent-split", "name": "混合需求拆分", "summary": "综合需求拆执行 / 讨论项；讨论框架优先，混合不明确时出拆分并一次确认。" }
+      ],
+      "related": ["plan-first-authorization", "root-cause-fix", "trigger-routing", "single-source"],
+      "adoption": {
+        "prerequisites": ["能区分用户原话与 AI 判定", "意图字段可用闭集表达"],
+        "steps": [
+          { "title": "拆字段", "detail": "把用户原话与 AI 判定分开记录；原话逐字保存，判定用闭集；工具只校验结构、状态与闭集取值，不维护关键词白名单。" },
+          { "title": "处理混合需求", "detail": "综合需求先拆执行 / 讨论项；讨论框架优先，混合不明确时出拆分并一次确认。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["用户说『【1、2、3】都要处理』，AI 判定执行；记录原话与意图，不把原话改写成『执行』"]
+    },
+    {
       "id": "addressee-first",
       "name": "按读者写",
       "aliases": ["收件人优先", "单一收件人", "委托优先", "文档收件人"],
@@ -1581,7 +1633,7 @@
     }
   ],
   "bundles": [
-    { "id": "ai-collaboration", "name": "AI 协作基线", "summary": "方案先行、任务生命周期与规范载体。", "concepts": ["plan-first-authorization", "task-lifecycle", "conventions-carrier"] },
+    { "id": "ai-collaboration", "name": "AI 协作基线", "summary": "方案先行、任务生命周期与规范载体。", "concepts": ["plan-first-authorization", "task-lifecycle", "conventions-carrier", "intent-judgment"] },
     { "id": "delivery-gate", "name": "交付门禁", "summary": "统一门禁、多面一致、覆盖率、文档质量与派生内容同步。", "concepts": ["quality-gate", "three-way-consistency", "coverage-tiers", "docs-quality", "derived-sync"] },
     { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查、按读者写与多面一致。", "concepts": ["docs-quality", "addressee-first", "three-way-consistency"] },
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },

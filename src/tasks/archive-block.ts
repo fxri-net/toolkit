@@ -194,8 +194,8 @@ function metadataGroupRange(lines: string[]): [number, number] | null {
   return [start, end]
 }
 
-// 元数据字段的固定顺序：来源任务（有则首行）→ 计划位置 → 计划 → 需求来源 → 开工凭据 → 执行意图 → 门禁豁免
-const METADATA_ORDER = ["来源任务", "计划位置", "计划", "需求来源", "开工凭据", "执行意图", "门禁豁免"] as const
+// 元数据字段的固定顺序：来源任务（有则首行）→ 计划位置 → 计划 → 需求来源 → 用户原话 → 意图判定 → 判定说明 → 门禁豁免
+const METADATA_ORDER = ["来源任务", "计划位置", "计划", "需求来源", "用户原话", "意图判定", "判定说明", "门禁豁免"] as const
 
 // 元数据行排序键：未知字段排在已知字段之后，保持原相对顺序
 function metadataRank(line: string): number {

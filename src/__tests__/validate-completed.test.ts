@@ -66,7 +66,7 @@ describe("completed 未来时间检测", () => {
 })
 
 describe("授权一致性校验", () => {
-  // 建已完成任务：正文可带授权行与开工凭据行
+  // 建已完成任务：正文可带授权行与用户原话 / 意图判定行
   function withAuth(body: string): string {
     const dir = tempDir("fxts-tk-auth-")
     mkdirSync(join(dir, "active", "209901"), { recursive: true })
@@ -77,38 +77,38 @@ describe("授权一致性校验", () => {
     )
     return dir
   }
-  const authIssues = (dir: string) => validateTasks(dir).issues.filter((i) => i.message.includes("开工凭据"))
+  const authIssues = (dir: string) => validateTasks(dir).issues.filter((i) => i.message.includes("用户原话") || i.message.includes("意图判定"))
 
-  it("已完成但缺少有效开工凭据时判 error", () => {
+  it("已完成但缺少用户原话与意图判定时判 error", () => {
     const dir = withAuth("> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
     expect(authIssues(dir).some((i) => i.level === "error")).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("补记用户原句后通过", () => {
-    const dir = withAuth("> 需求来源：用户原句「方案可以」\n> 开工凭据：用户原句「执行」")
+  it("补记用户原话后通过", () => {
+    const dir = withAuth("> 需求来源：用户原句「方案可以」\n> 用户原话：执行\n> 意图判定：执行")
     expect(authIssues(dir)).toEqual([])
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("无需执行（仅评估/记录）视为有效", () => {
-    const dir = withAuth("> 需求来源：用户原句「方案可以」\n> 开工凭据：无需执行（仅评估/记录）")
+    const dir = withAuth("> 需求来源：用户原句「方案可以」\n> 用户原话：无需执行（仅评估/记录）\n> 意图判定：无需执行")
     expect(authIssues(dir)).toEqual([])
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("待补占位与代码块里的开工凭据都不算有效", () => {
-    const pending = withAuth("> 需求来源：用户原句「方案可以」\n> 开工凭据：（待补）")
+  it("待补占位与代码块里的用户原话都不算有效", () => {
+    const pending = withAuth("> 需求来源：用户原句「方案可以」\n> 用户原话：（待补）\n> 意图判定：（待补）")
     expect(authIssues(pending).some((i) => i.level === "error")).toBe(true)
     rmSync(pending, { recursive: true, force: true })
 
-    const fenced = withAuth("> 需求来源：用户原句「方案可以」\n\n```\n> 开工凭据：用户原句「执行」\n```")
+    const fenced = withAuth("> 需求来源：用户原句「方案可以」\n\n```\n> 用户原话：执行\n> 意图判定：执行\n```")
     expect(authIssues(fenced).some((i) => i.level === "error")).toBe(true)
     rmSync(fenced, { recursive: true, force: true })
   })
 })
 
-describe("进行中开工凭据校验", () => {
+describe("进行中用户原话与意图判定校验", () => {
   // 进行中任务：只需 status 与正文，不要求 completed
   function withInProgress(body: string): string {
     const dir = tempDir("fxts-tk-auth-progress-")
@@ -120,29 +120,35 @@ describe("进行中开工凭据校验", () => {
     )
     return dir
   }
-  const authIssues = (dir: string) => validateTasks(dir).issues.filter((i) => i.message.includes("开工凭据"))
+  const authIssues = (dir: string) => validateTasks(dir).issues.filter((i) => i.message.includes("用户原话") || i.message.includes("意图判定"))
 
-  it("方案评价类凭据判 error", () => {
-    const dir = withInProgress("> 开工凭据：用户原句「方案可以，定稿」")
+  it("语义由 AI 判定：意图为执行即通过", () => {
+    const dir = withInProgress("> 用户原话：方案可以，定稿\n> 意图判定：执行")
+    expect(authIssues(dir)).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("意图为讨论时不能转进行中", () => {
+    const dir = withInProgress("> 用户原话：先讨论一下\n> 意图判定：讨论")
     expect(authIssues(dir).some((i) => i.level === "error")).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("明确执行凭据通过", () => {
-    const dir = withInProgress("> 开工凭据：用户原句「执行，按计划推进」")
+    const dir = withInProgress("> 用户原话：执行，按计划推进\n> 意图判定：执行")
     expect(authIssues(dir)).toEqual([])
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("无需执行不能用于进行中", () => {
-    const dir = withInProgress("> 开工凭据：无需执行（仅评估/记录）")
+    const dir = withInProgress("> 用户原话：无需执行（仅评估/记录）\n> 意图判定：无需执行")
     expect(authIssues(dir).some((i) => i.level === "error")).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("多条凭据行判 error", () => {
-    const dir = withInProgress("> 开工凭据：用户原句「执行」\n> 开工凭据：用户原句「继续」")
-    expect(authIssues(dir).some((i) => i.message.includes("多条开工凭据"))).toBe(true)
+    const dir = withInProgress("> 用户原话：执行\n> 意图判定：执行\n> 用户原话：继续\n> 意图判定：执行")
+    expect(authIssues(dir).some((i) => i.message.includes("多条用户原话"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 })

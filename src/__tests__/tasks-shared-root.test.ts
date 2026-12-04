@@ -63,7 +63,7 @@ describe("共享任务根按项目隔离", () => {
       status: "已完成",
       completed: "2026-12-01 18:00:00",
       title: "前端任务",
-      body: "> 开工凭据：用户原句「执行」",
+      body: "> 用户原话：执行\n> 意图判定：执行",
     })
     writeActiveTask(apiTasks, `${apiKey}.md`, { created: "20261201", title: "后端任务" })
 

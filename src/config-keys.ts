@@ -50,14 +50,6 @@ const GLOBAL_OR_LOCAL: readonly ConfigKeyLayer[] = ["global", "local"]
 const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
   // 任务区
   { key: "task.dir", type: "string", summary: "任务区目录（相对路径基于项目根解析）", defaultLayer: "project", writableLayers: ALL_LAYERS },
-  {
-    key: "task.startProofFallback",
-    type: "enum",
-    values: ["ask", "deny"],
-    summary: "未命中开工词族时的处置（ask 提示确认 / deny 直接拒绝）",
-    defaultLayer: "project",
-    writableLayers: ALL_LAYERS,
-  },
   // 脱敏
   { key: "redact.disable", type: "stringList", summary: "按名禁用内置脱敏规则（逗号分隔）", defaultLayer: "global", writableLayers: ALL_LAYERS },
   { key: "redact.enabled", type: "boolean", summary: "启用内置脱敏", defaultLayer: "global", writableLayers: ALL_LAYERS },
@@ -231,7 +223,6 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
 // 默认值：与各域读取实现的缺省口径一致，只用于展示；未登记的键按「无默认值」处理
 const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = {
   "task.dir": ".tasks",
-  "task.startProofFallback": "ask",
   "redact.disable": [],
   "redact.enabled": true,
   "privacy.localPaths": "off",

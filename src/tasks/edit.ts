@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { userInfo } from "node:os"
 import { basename, join } from "node:path"
 import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
-import { startProofHint, hasValidStartProof, hasExecutionStartProof, setStartProofInBody, setExecutionIntentInBody, readStartProof, classifyStartProof } from "./auth"
+import { startProofHint, hasValidStartProof, hasExecutionStartProof, setStartProofInBody } from "./auth"
 import { assertPlanStart } from "./plan-gate"
 import { isSingleSegmentName } from "../safe-remove"
 import { normalizeCompleted } from "./archive-block"
@@ -72,7 +72,8 @@ function readTemplate(): string {
     "",
     "> 计划位置：待排期；前置：无；后继：无",
     "> 需求来源：（待补）",
-    "> 开工凭据：（待补）",
+    "> 用户原话：（待补）",
+    "> 意图判定：（待补）",
     "",
     "## 背景",
     "",
@@ -215,10 +216,12 @@ export interface UpdateTaskInput {
   scope?: string
   dependsOn?: string[]
   completed?: string
-  // 开工凭据原句：写入或替换正文的「> 开工凭据：」行；无执行动作写「无需执行（仅评估/记录）」
-  startProof?: string
-  // 执行意图：执行 / 无需执行；与开工凭据并列，缺省按旧词族推断
-  executionIntent?: string
+  // 用户原话：逐字记录用户消息；转进行中 / 阻塞 / 已完成时必填
+  userMessage?: string
+  // 意图判定：执行 / 讨论 / 无需执行；由 AI 判定，必填
+  intent?: string
+  // 判定说明：混合需求时写清执行项与讨论项的分拆；可选
+  intentNote?: string
   // 计划标识：`YYYYMMDD-<hash>`；转「进行中」时须与任务档一致且缓存未过期
   planId?: string
   // 门禁豁免：整体替换正文「> 门禁豁免：」行；传空数组即清空
@@ -288,14 +291,6 @@ export function stripHeldSection(body: string): string {
   return [...head, ...lines.slice(end)].join("\n")
 }
 
-// 从原句推断执行意图：无需执行 → 无需执行；命中执行词族 → 执行；其余留给渲染器按类别拒绝
-function inferExecutionIntent(value: string): string | undefined {
-  const text = value.trim()
-  if (text.startsWith("无需执行")) return "无需执行"
-  const inner = text.startsWith("用户原句「") && text.endsWith("」") ? text.slice("用户原句「".length, -1).trim() : text
-  return classifyStartProof(`用户原句「${inner}」`).kind === "execution" ? "执行" : undefined
-}
-
 // 改任务字段：只改 frontmatter 指定键，保留正文与未知字段
 export function updateTask(input: UpdateTaskInput): { file: string; content: string; changes: string[] } {
   const file = findActiveTask(input.dir, input.key)
@@ -325,13 +320,13 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
     }
   }
 
-  // 先应用本次凭据再做写实校验：避免 `--start-proof` 同批更新时仍被「（待补）」误拦
+  // 先应用本次凭据再做写实校验：避免同批更新时仍被模板占位误拦
   let previewBody = raw.slice(match[0].length)
-  if (input.startProof !== undefined) {
-    const intent = input.executionIntent ?? inferExecutionIntent(input.startProof)
-    previewBody = setStartProofInBody(previewBody, input.startProof, intent)
-  } else if (input.executionIntent !== undefined) {
-    previewBody = setExecutionIntentInBody(previewBody, input.executionIntent)
+  if (input.userMessage !== undefined || input.intent !== undefined || input.intentNote !== undefined) {
+    if (input.userMessage === undefined || input.intent === undefined) {
+      throw new Error("写入开工凭据须同时提供 --user-message 与 --intent")
+    }
+    previewBody = setStartProofInBody(previewBody, input.userMessage, input.intent, input.intentNote)
   }
 
   // 校验状态并处理 completed 与终态约束
@@ -361,30 +356,23 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
 
   // 从「搁置」转出时自动删节，避免过期摘要随任务进入归档；转「已放弃」保留该节作终结理由
   let body = raw.slice(match[0].length)
-  // 开工凭据：写入或替换正文行；已完成档必须有效，否则拒绝转态
-  if (input.startProof !== undefined) {
+  // 用户原话与意图判定：同批写入或替换；已完成档结构必须完整
+  if (input.userMessage !== undefined || input.intent !== undefined || input.intentNote !== undefined) {
+    if (input.userMessage === undefined || input.intent === undefined) {
+      throw new Error("写入开工凭据须同时提供 --user-message 与 --intent")
+    }
     const before = body
-    const intent = input.executionIntent ?? inferExecutionIntent(input.startProof)
-    body = setStartProofInBody(body, input.startProof, intent)
+    body = setStartProofInBody(body, input.userMessage, input.intent, input.intentNote)
     if (body !== before) changes.push("start-proof")
-  } else if (input.executionIntent !== undefined) {
-    const before = body
-    body = setExecutionIntentInBody(body, input.executionIntent)
-    if (body !== before) changes.push("execution-intent")
   }
   if (input.status !== undefined && previousStatus === "搁置" && input.status !== "已放弃") {
     body = stripHeldSection(body)
   }
   if (input.status === "进行中" && !hasExecutionStartProof(body)) {
-    // 未命中开工词族但语句像指令：提示先向用户确认，不静默拒绝也不自行开工
-    const proof = readStartProof(body)
-    if (proof.line !== null && classifyStartProof(proof.value).kind === "needsConfirmation") {
-      throw new Error(`未命中开工词族，需向用户确认后再转「进行中」：${startProofHint(input.key)}`)
-    }
-    throw new Error(`状态改为「进行中」需要明确的执行类开工凭据：${startProofHint(input.key)}`)
+    throw new Error(`状态改为「进行中」需要意图判定为「执行」且有有效用户原话：${startProofHint(input.key)}`)
   }
   if (input.status === "已完成" && !hasValidStartProof(body)) {
-    throw new Error(`状态改为「已完成」需要有效开工凭据：${startProofHint(input.key)}`)
+    throw new Error(`状态改为「已完成」需要完整的用户原话与意图判定：${startProofHint(input.key)}`)
   }
 
   // 门禁豁免：整体替换正文行，传空数组即清空

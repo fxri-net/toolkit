@@ -498,26 +498,26 @@ describe("import --target archive 的放弃理由告警", () => {
   })
 })
 
-describe("import 已完成任务的开工凭据告警", () => {
-  it("缺开工凭据时汇总告警", async () => {
+describe("import 已完成任务的用户原话告警", () => {
+  it("缺用户原话与意图判定时汇总告警", async () => {
     const dir = tempDir("fxts-tk-import-auth-")
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
     writeFileSync(csv, "任务名,负责人,状态,完成时间\n完成甲,甲,已完成,2026-09-03 10:00:00\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive" })
-    expect(res.warnings.some((w) => w.includes("缺有效开工凭据"))).toBe(true)
+    expect(res.warnings.some((w) => w.includes("缺有效用户原话 / 意图判定"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("备注带开工凭据时不告警", async () => {
+  it("备注带用户原话与意图判定时不告警", async () => {
     const dir = tempDir("fxts-tk-import-auth2-")
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "archive"), { recursive: true })
     const csv = join(dir, "in.csv")
-    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n完成甲,甲,已完成,2026-09-03 10:00:00,> 开工凭据：用户原句「执行」\n", "utf8")
+    writeFileSync(csv, "任务名,负责人,状态,完成时间,备注\n完成甲,甲,已完成,2026-09-03 10:00:00,\"> 用户原话：执行\n> 意图判定：执行\"\n", "utf8")
     const res = await importTasks(csv, dir, { target: "archive" })
-    expect(res.warnings.some((w) => w.includes("缺有效开工凭据"))).toBe(false)
+    expect(res.warnings.some((w) => w.includes("缺有效用户原话 / 意图判定"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 })

@@ -18,7 +18,7 @@ const COMMENT = [
 
 describe("模板残留", () => {
   it("只删除固定说明注释，正文引用不受影响", () => {
-    const clean = stripTemplateComments(`> 开工凭据：执行\n\n${COMMENT}\n\n## 背景\n\n说明`)
+    const clean = stripTemplateComments(`> 用户原话：执行\n\n${COMMENT}\n\n## 背景\n\n说明`)
     expect(clean).not.toContain("status 为搁置时")
     expect(clean).toContain("## 背景")
     const mention = "模板注释 `<!-- status 为搁置时 ... -->` 不应进入产物"
@@ -28,7 +28,7 @@ describe("模板残留", () => {
   it("占位按整行判定，正文讨论占位不算", () => {
     expect(findTemplatePlaceholders("## 背景\n\n（补充需求来源与现状）")).toHaveLength(1)
     expect(findTemplatePlaceholders("模板占位（补充需求来源与现状）在正文里被讨论")).toEqual([])
-    expect(findTemplatePlaceholders("> 开工凭据：（待补）")).toHaveLength(1)
+    expect(findTemplatePlaceholders("> 用户原话：（待补）\n> 意图判定：（待补）")).toHaveLength(2)
   })
 
   it("建档产物不含模板说明注释", () => {
@@ -52,13 +52,13 @@ describe("模板残留", () => {
           "utf8",
         )
       }
-      write("20261203-测试-带注释", `> 开工凭据：用户原句「执行」\n\n${COMMENT}\n\n## 背景\n\n说明`)
+      write("20261203-测试-带注释", `> 用户原话：执行\n> 意图判定：执行\n\n${COMMENT}\n\n## 背景\n\n说明`)
       const ok = archiveTasks(dir, false)
       expect(ok.archived).toBe(1)
       const archived = readFileSync(join(dir, "archive", "202612", "20261203.md"), "utf8")
       expect(archived).not.toContain("status 为搁置时")
 
-      write("20261203-测试-带占位", "> 开工凭据：用户原句「执行」\n\n## 背景\n\n（补充需求来源与现状）")
+      write("20261203-测试-带占位", "> 用户原话：执行\n> 意图判定：执行\n\n## 背景\n\n（补充需求来源与现状）")
       const blocked = archiveTasks(dir, false)
       expect(blocked.blocked).toContain("20261203-测试-带占位")
       expect(existsSync(join(dir, "active", "202612", "20261203-测试-带占位.md"))).toBe(true)
@@ -83,7 +83,7 @@ describe("模板残留", () => {
           "",
           "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-03 10:00:00",
           "",
-          "> 开工凭据：用户原句「执行」",
+          "> 用户原话：执行\n> 意图判定：执行",
           "",
           COMMENT,
           "",

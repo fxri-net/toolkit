@@ -103,35 +103,35 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("执行意图非法或多条时报 error", () => {
+  it("意图判定非法或多条时报 error", () => {
     const dir = makeTasksDir("fxts-tk-intent-")
     writeActiveTask(dir, "20260903-唐启云-甲.md", {
-      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：用户原句「x」\n> 执行意图：执行吧",
+      body: "> 计划：20260903-abcdef123456\n\n> 用户原话：x\n> 意图判定：执行吧",
     })
-    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("执行意图非法"))).toBe(true)
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("意图判定非法"))).toBe(true)
     writeActiveTask(dir, "20260903-唐启云-乙.md", {
-      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：用户原句「x」\n> 执行意图：执行\n> 执行意图：无需执行",
+      body: "> 计划：20260903-abcdef123456\n\n> 用户原话：x\n> 意图判定：执行\n> 意图判定：无需执行",
     })
-    expect(validateTasks(dir).issues.some((i) => i.message.includes("多条执行意图"))).toBe(true)
+    expect(validateTasks(dir).issues.some((i) => i.message.includes("多条意图判定"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("进行中不能用无需执行意图，已完成可以", () => {
+  it("进行中不能用意图判定：无需执行，已完成可以", () => {
     const dir = makeTasksDir("fxts-tk-intent-")
     writeActiveTask(dir, "20260903-唐启云-甲.md", {
       status: "进行中",
-      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：无需执行（仅评估/记录）\n> 执行意图：无需执行",
+      body: "> 计划：20260903-abcdef123456\n\n> 用户原话：无需执行（仅评估/记录）\n> 意图判定：无需执行",
     })
-    expect(validateTasks(dir).issues.some((i) => i.message.includes("不能用「执行意图：无需执行」"))).toBe(true)
+    expect(validateTasks(dir).issues.some((i) => i.message.includes("不能用意图判定：无需执行"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
 
     const doneDir = makeTasksDir("fxts-tk-intent-")
     writeActiveTask(doneDir, "20260903-唐启云-乙.md", {
       status: "已完成",
       completed: "2026-09-03 10:00:00",
-      body: "> 计划：20260903-abcdef123456\n\n> 开工凭据：无需执行（仅评估/记录）\n> 执行意图：无需执行",
+      body: "> 计划：20260903-abcdef123456\n\n> 用户原话：无需执行（仅评估/记录）\n> 意图判定：无需执行",
     })
-    expect(validateTasks(doneDir).issues.some((i) => i.message.includes("不能用「执行意图：无需执行」"))).toBe(false)
+    expect(validateTasks(doneDir).issues.some((i) => i.message.includes("不能用意图判定：无需执行"))).toBe(false)
     rmSync(doneDir, { recursive: true, force: true })
   })
 })

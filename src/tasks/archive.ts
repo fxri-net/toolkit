@@ -89,14 +89,14 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       continue
     }
 
-    // 归档前最后一道授权校验：已完成档没有有效开工凭据时不得固化进归档
+    // 归档前最后一道授权校验：已完成档没有完整用户原话与意图判定时不得固化进归档
     const taskName = basename(file, ".md")
     if (fm.status === "已完成" && !hasValidStartProof(content)) {
       if (options.task === taskName) {
-        throw new Error(`任务已完成但缺少有效开工凭据：${taskName}。${startProofHint(taskName)}`)
+        throw new Error(`任务已完成但缺少完整的用户原话与意图判定：${taskName}。${startProofHint(taskName)}`)
       }
       blocked.push(taskName)
-      console.log(line.hint(`跳过 ${taskName}：已完成但缺少有效开工凭据；${startProofHint(taskName)}`))
+      console.log(line.hint(`跳过 ${taskName}：已完成但缺少完整的用户原话与意图判定；${startProofHint(taskName)}`))
       continue
     }
     const body = stripTemplateComments(stripFrontmatter(content).trim())

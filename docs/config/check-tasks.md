@@ -24,7 +24,6 @@ title: 校验与任务区（check / task）
 | --- | --- | --- | --- |
 | `dir` | string | `".tasks"` | 任务目录，支持绝对路径或 `../` 相对路径，可放项目外；不支持 `~`；被 CLI `--dir` 覆盖，`init` / `tasks` / `conventions` 同口径 |
 | `importColumns` | object | 无 | 键 = 实际表头列名（匹配不区分大小写），值 = 标准字段名；优先级高于内置别名表 |
-| `startProofFallback` | enum | `"ask"` | 未命中开工词族时的处置：`ask` 提示反问 / `deny` 直接拒绝 |
 
 `task.dir` 细则：
 

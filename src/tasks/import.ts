@@ -511,7 +511,7 @@ export async function importTasks(source: string, tasksDir = ".tasks", options: 
     }
     if (noStartProof.length > 0) {
       warnings.push(
-        `已完成但缺有效开工凭据的 ${noStartProof.length} 条记录：${noStartProof.join("、")}（用 toolkit task update <唯一键> --start-proof "全部开始，按计划执行" 补齐；无执行动作写 无需执行（仅评估/记录））`,
+        `已完成但缺有效用户原话 / 意图判定的 ${noStartProof.length} 条记录：${noStartProof.join("、")}（用 toolkit task update <唯一键> --user-message "<逐字原话>" --intent 执行 补齐）`,
       )
     }
   } finally {

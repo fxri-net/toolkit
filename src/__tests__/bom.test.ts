@@ -7,7 +7,7 @@ import { parseArchiveBlocks } from "../tasks/archive-block"
 import { parseFrontmatter } from "../tasks/parse"
 import { tempDir } from "./helpers"
 
-const TASK = `---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260905\nupdated: 20260905\ncompleted: '2026-09-05 01:00:00'\ndepends_on: []\nscope: x\n---\n\n# t\n\n> 开工凭据：用户原句「执行」\n`
+const TASK = `---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260905\nupdated: 20260905\ncompleted: '2026-09-05 01:00:00'\ndepends_on: []\nscope: x\n---\n\n# t\n\n> 用户原话：执行\n> 意图判定：执行\n`
 
 describe("UTF-8 BOM 兼容", () => {
   it("带 BOM 的任务文件不误报缺少 frontmatter，字段解析正常", () => {

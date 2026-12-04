@@ -17,7 +17,7 @@ export interface GateWaiverProblem {
   message: string
 }
 
-// 豁免行：全角 / 半角冒号与括号都接受，原句必须用「」包裹，便于与开工凭据同口径取证
+// 豁免行：全角 / 半角冒号与括号都接受，原句必须用「」包裹，便于与用户原话同口径取证
 const WAIVER_RE = /^\s*>\s*门禁豁免\s*[：:]\s*(\S+?)\s*[（(]\s*用户原句\s*「([^」]*)」\s*[）)]\s*$/
 
 // 解析任务档正文中的全部豁免行；不在此处判合法性，交给 validateGateWaivers 统一列出

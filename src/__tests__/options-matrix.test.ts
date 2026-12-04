@@ -1222,7 +1222,7 @@ describe("task 写确认的 TTY 判定", () => {
           "",
         ].join("\n"),
       )
-      const r = await runCli(["task", "update", file.replace(/\.md$/, ""), "--dir", dir, "--status", "进行中", "--plan-hash", "20261202-abcdef123456", "--start-proof", "执行"])
+      const r = await runCli(["task", "update", file.replace(/\.md$/, ""), "--dir", dir, "--status", "进行中", "--plan-hash", "20261202-abcdef123456", "--user-message", "执行", "--intent", "执行"])
       expect(r.code).toBe(0)
       expect(r.err.join("\n")).not.toContain("--yes")
     } finally {

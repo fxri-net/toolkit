@@ -205,7 +205,7 @@ export function tasksDirFor(cwd: string): string {
   return typeof configured === "string" && configured ? resolve(cwd, configured) : join(cwd, ".tasks")
 }
 
-// 任务档旧字段名（> 授权：/ > 执行授权：）：项目层可自动改名；未命中不产项，避免每次升级都多扫一遍正文
+// 任务档旧字段名（> 授权：/ > 执行授权：/ > 开工凭据：/ > 执行意图：）：项目层可自动改名；未命中不产项，避免每次升级都多扫一遍正文
 function detectTaskFieldLegacy(cwd: string): UpgradeItem[] {
   const scan = scanLegacyTaskFields(tasksDirFor(cwd))
   if (scan.files.length === 0) return []
@@ -214,10 +214,10 @@ function detectTaskFieldLegacy(cwd: string): UpgradeItem[] {
       id: "project:task-field-legacy",
       surface: "project-file",
       layers: ["project"],
-      action: "把任务档旧字段名改为 需求来源 / 开工凭据",
+      action: "把任务档旧字段名改为 需求来源 / 用户原话 / 意图判定",
       risk: "low",
       files: scan.files,
-      reason: `检测到 ${scan.lines} 行旧字段（> 授权：/ > 执行授权：）`,
+      reason: `检测到 ${scan.lines} 行旧字段（> 授权：/ > 执行授权：/ > 开工凭据：/ > 执行意图：）`,
       status: "planned",
     },
   ]

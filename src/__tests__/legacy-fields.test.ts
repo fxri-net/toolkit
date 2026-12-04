@@ -37,7 +37,7 @@ describe("旧字段名迁移", () => {
     expect(result.lines).toBe(2)
     const text = readFileSync(join(tasks, "active/20261130-甲-任务.md"), "utf8")
     expect(text).toContain("> 需求来源：用户原句「做」")
-    expect(text).toContain("> 开工凭据：用户原句「开始」")
+    expect(text).toContain("> 用户原话：开始\r\n> 意图判定：执行")
     expect(text.includes("\r\n")).toBe(true)
   })
 
@@ -50,7 +50,7 @@ describe("旧字段名迁移", () => {
   })
 
   it("无旧字段的文件不改动", () => {
-    const content = "# 任务\n\n> 需求来源：用户原句「做」\n> 开工凭据：用户原句「开始」\n"
+    const content = "# 任务\n\n> 需求来源：用户原句「做」\n> 用户原话：开始\n> 意图判定：执行\n"
     const tasks = makeTasks({ "active/20261130-甲-任务.md": content })
     expect(migrateLegacyTaskFields(tasks).lines).toBe(0)
     expect(readFileSync(join(tasks, "active/20261130-甲-任务.md"), "utf8")).toBe(content)

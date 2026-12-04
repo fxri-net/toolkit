@@ -1,4 +1,4 @@
-// 旧字段名迁移：把改名前的 `> 授权：` / `> 执行授权：` 改为 `> 需求来源：` / `> 开工凭据：`。
+// 旧字段名迁移：把改名前的字段改为当前字段名，供 normalize 与 upgrade 一次性迁移。
 // 先探测后改写：探测只做目录遍历与字符串包含判断，未命中的文件不解析、不写盘；
 // 归一化（task normalize --fix）与升级（toolkit upgrade）共用本模块，保证改写口径只有一份。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -6,8 +6,10 @@ import { join } from "node:path"
 
 // 旧字段行 → 新字段行（按行首锚定，避免误伤正文里提到的旧词）
 const LEGACY_FIELD_RULES: Array<{ from: string; to: string }> = [
-  { from: "> 执行授权：", to: "> 开工凭据：" },
+  { from: "> 执行授权：", to: "> 用户原话：" },
   { from: "> 授权：", to: "> 需求来源：" },
+  { from: "> 开工凭据：", to: "> 用户原话：" },
+  { from: "> 执行意图：", to: "> 意图判定：" },
 ]
 
 // 迁移范围：任务档可能落在 active 与 archive 两处
@@ -41,22 +43,41 @@ function countLegacyLines(text: string): number {
   return count
 }
 
-// 按规则改写文本，保留原有行尾形态
+// 按规则改写文本，保留原有行尾形态；凭据行迁移时补上意图判定
 function rewriteLegacy(text: string): { text: string; lines: number } {
   const eol = text.includes("\r\n") ? "\r\n" : "\n"
+  const source = text.split(/\r?\n/)
+  // 文件里已有意图行时不再插入，避免一份档出现两条
+  const hasIntent = source.some((line) => /^\s*>\s*(执行意图|意图判定)\s*[：:]/.test(line))
   let lines = 0
-  const out = text.split(/\r?\n/).map((line) => {
+  const out: string[] = []
+  for (const line of source) {
     const indent = line.slice(0, line.length - line.trimStart().length)
     const body = line.trimStart()
-    for (const rule of LEGACY_FIELD_RULES) {
-      if (body.startsWith(rule.from)) {
-        lines += 1
-        return `${indent}${rule.to}${body.slice(rule.from.length)}`
+    const proof = /^>\s*(执行授权|开工凭据)\s*[：:]\s*(.*)$/.exec(body)
+    if (proof) {
+      const raw = (proof[2] ?? "").trim().replace(/^用户原句「([\s\S]*)」$/, "$1")
+      lines += 1
+      out.push(`${indent}> 用户原话：${raw}`)
+      if (!hasIntent) {
+        const intent = raw.startsWith("无需执行") ? "无需执行" : raw === "（待补）" ? "（待补）" : "执行"
+        out.push(`${indent}> 意图判定：${intent}`)
       }
+      continue
     }
-    return line
-  })
-  return { text: `${out.join(eol)}`, lines }
+    if (body.startsWith("> 执行意图：")) {
+      lines += 1
+      out.push(`${indent}> 意图判定：${body.slice("> 执行意图：".length)}`)
+      continue
+    }
+    if (body.startsWith("> 授权：")) {
+      lines += 1
+      out.push(`${indent}> 需求来源：${body.slice("> 授权：".length)}`)
+      continue
+    }
+    out.push(line)
+  }
+  return { text: out.join(eol), lines }
 }
 
 // 探测任务目录内的旧字段：只读，不写盘

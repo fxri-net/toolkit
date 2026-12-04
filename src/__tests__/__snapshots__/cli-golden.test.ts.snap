@@ -46,7 +46,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 54、命令组 18
+能力简报：规则模块 6、技能 10、概念 55、命令组 18
 
 规则模块（6）：
   core｜角色定位与代码规范
@@ -68,10 +68,11 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs <version>
   fxri-writing-skill <version>
 
-概念（54）：
+概念（55）：
   test-tiers｜测试分层
   single-source｜单一真源
   coverage-tiers｜覆盖率分层
+  root-cause-fix｜根因修复
   build-trigger｜构建触发面
   ordering-by-surface｜清单排序
   first-paint-stability｜首屏不闪烁
@@ -256,7 +257,6 @@ exports[`各域行为与错误路径 > config list 1`] = `
 "退出码：0
 --- stdout ---
   task.dir：.tasks（项目层）
-  task.startProofFallback：未配置（默认 ask）
   redact.disable：未配置（默认 []）
   redact.enabled：未配置（默认 true）
   privacy.localPaths：未配置（默认 off）
@@ -305,7 +305,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   usage.upload.enabled：未配置（默认 false）
   usage.upload.endpoint：未配置
   usage.upload.protocol：未配置（默认 webhook）
-共 50 个可写键；写入用 toolkit config set <key> <value>
+共 49 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -327,12 +327,6 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "summary": "任务区目录（相对路径基于项目根解析）",
         "value": ".tasks",
         "source": "project"
-      },
-      {
-        "key": "task.startProofFallback",
-        "type": "enum",
-        "summary": "未命中开工词族时的处置（ask 提示确认 / deny 直接拒绝）",
-        "source": null
       },
       {
         "key": "redact.disable",
@@ -638,7 +632,6 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
 "退出码：0
 --- stdout ---
   task.dir：.tasks
-  task.startProofFallback：未写
   redact.disable：未写
   redact.enabled：未写
   privacy.localPaths：未写
@@ -664,7 +657,7 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   docs.dist.sitemap：未写
   docs.titles.exclude：未写
   docs.titles.extraFiles：未写
-共 27 个项目层可写键；写入用 toolkit config set <key> <value>
+共 26 个项目层可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -1054,7 +1047,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-03 15:13
+> 规则更新时间 2026-12-04 08:08
 
 你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
 
@@ -1102,7 +1095,7 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 
 - 方案先行：出方案前先读项目既有规范（规则文件 / conventions 载体 / 约定文档），方案写明命中项与结论；动手前给方案（目标 / 步骤 / 影响 / 验证与回滚），说明是否开始、如何建档归档。
 - **先复述再行动**：动手前复述需求理解，放在计划表前。
-- **方案确认不等于开工授权**：开工凭据按对当前闸门的肯定答复填写。
+- **方案确认不等于开工授权**：逐字记录用户原话，由 AI 判定意图；综合需求按主导语气与显式指令判定执行或讨论，混合时先出拆分并确认。
 - 建议与加固须有触发证据；无证据的扩面只提示。
 - 写操作默认不执行，只认对当前闸门的肯定答复；对象、方案与确认三者缺一即停在闸门。
 - 只读型请求按意图判定（示例非穷举），只输出结论，不改仓库与远端。
@@ -1173,7 +1166,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 规则模块：
     core     2026-12-02 17:31  角色定位与代码规范（recommended / full）
     output   2026-12-03 15:13  输出要求（recommended / full）
-    workflow 2026-12-03 15:13  工作流与方案落盘（minimal / recommended / full）
+    workflow 2026-12-04 08:08  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
     usage    2026-11-27 04:21  技能使用情况（full）
@@ -1276,7 +1269,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "工作流与方案落盘",
         "summary": "方案先行、只读判定、默认拒绝与闸门确认、技能描述主路由与辅助自检兜底、未安装降级、作用域查询",
         "file": "workflow.md",
-        "anchor": "2026-12-03 15:13",
+        "anchor": "2026-12-04 08:08",
         "presets": [
           "minimal",
           "recommended",
@@ -1812,8 +1805,8 @@ exports[`各域行为与错误路径 > tasks check 1`] = `
 --- stdout ---
 任务校验：
 ✖ 错误 2 项
-  20261110-唐启云-基线示例进行中任务.md: status 进行中 但缺少明确执行类开工凭据：运行 toolkit task update 20261110-唐启云-基线示例进行中任务 --start-proof "全部开始，按计划执行" 补齐；无执行动作写 --start-proof "无需执行（仅评估/记录）"
-  20261111-唐启云-基线示例已完成任务.md: status 已完成但缺少有效开工凭据：运行 toolkit task update 20261111-唐启云-基线示例已完成任务 --start-proof "全部开始，按计划执行" 补齐；无执行动作写 --start-proof "无需执行（仅评估/记录）"
+  20261110-唐启云-基线示例进行中任务.md: status 进行中 但缺少有效的「用户原话 + 意图判定：执行」：运行 toolkit task update 20261110-唐启云-基线示例进行中任务 --user-message "<逐字用户原话>" --intent <执行|讨论|无需执行> 补齐
+  20261111-唐启云-基线示例已完成任务.md: status 已完成但缺少完整的用户原话与意图判定：运行 toolkit task update 20261111-唐启云-基线示例已完成任务 --user-message "<逐字用户原话>" --intent <执行|讨论|无需执行> 补齐
 ⚠️ 警告 3 项
   20261111-唐启云-基线示例已完成任务.md: 文件名日期 20261111 与 created 20261109 不一致（重命名为 20261109-唐启云-基线示例已完成任务.md）
   20261110-唐启云-基线示例进行中任务.md: 任务缺少「> 计划：<YYYYMMDD>-<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记
@@ -2831,7 +2824,7 @@ Commands:
   resume [options] <key>       恢复执行：重印任务登记的计划表并续租
   stats [options]              任务统计：周期 / 滞留 / 吞吐
   update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash
-                               与执行类开工原句
+                               与意图判定「执行」的用户原话
   verify [options] <key>       改动面验收：任务登记文件的 lint、映射测试、技能 / 文档校验、未登记业务改动与任务档体检
 
 --- stderr ---

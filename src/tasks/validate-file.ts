@@ -10,7 +10,7 @@ import { CONVENTIONS_DIR, ENDPOINT_ANCHOR_HEADER, INDEX_FILE, findTable } from "
 import { ALL_STATUSES, DONE_STATUSES, FRONTMATTER_KEYS } from "./types"
 import type { TaskFrontmatter, TaskStatus } from "./types"
 import type { CheckIssue } from "./validate"
-import { startProofHint, hasValidStartProof, hasExecutionStartProof, startProofLines, readStartProof, classifyStartProof, executionIntentLines, EXECUTION_INTENTS } from "./auth"
+import { startProofHint, hasValidStartProof, hasExecutionStartProof, userMessageLines, intentLines, intentNoteLines, readStartProof, INTENTS } from "./auth"
 import { normalizeMetadataBlockquote } from "./archive-block"
 import { validateGateWaivers } from "./waivers"
 
@@ -473,48 +473,48 @@ function blockSectionIssues(name: string, lines: string[], fmEnd: number, status
 // 放弃理由行：与计划位置同范式的引用行元数据，值为空视为未写
 const ABANDON_REASON_RE = /^\s*>\s*放弃原因\s*[：:]\s*(.*)$/
 
-// 开工凭据一致性（硬错误）：进行中 / 阻塞必须是执行类原句，已完成需有效凭据
+// 开工凭据一致性（硬错误）：进行中 / 阻塞必须是意图判定「执行」，已完成需完整记录
 function authorizationIssues(name: string, content: string, status: string): CheckIssue[] {
   const issues: CheckIssue[] = []
-  const proofs = startProofLines(content)
-  if (proofs.length > 1) {
-    issues.push({ level: "error", file: name, line: proofs[1]?.line, message: "存在多条开工凭据，只采纳第一条；请删除多余行" })
+  const messages = userMessageLines(content)
+  if (messages.length > 1) {
+    issues.push({ level: "error", file: name, line: messages[1]?.line, message: "存在多条用户原话，只采纳第一条；请删除多余行" })
   }
-  // 执行意图：闭集、只采纳第一条；进行中 / 阻塞不能用「无需执行」
-  const intents = executionIntentLines(content)
+  // 意图判定：闭集、只采纳第一条；进行中 / 阻塞不能用「讨论」或「无需执行」
+  const intents = intentLines(content)
   if (intents.length > 1) {
-    issues.push({ level: "error", file: name, line: intents[1]?.line, message: "存在多条执行意图，只采纳第一条；请删除多余行" })
+    issues.push({ level: "error", file: name, line: intents[1]?.line, message: "存在多条意图判定，只采纳第一条；请删除多余行" })
+  }
+  const notes = intentNoteLines(content)
+  if (notes.length > 1) {
+    issues.push({ level: "error", file: name, line: notes[1]?.line, message: "存在多条判定说明，只采纳第一条；请删除多余行" })
   }
   const intent = intents[0]
-  if (intent && !(EXECUTION_INTENTS as readonly string[]).includes(intent.value)) {
+  if (intent && !(INTENTS as readonly string[]).includes(intent.value)) {
     issues.push({
       level: "error",
       file: name,
       line: intent.line,
-      message: `执行意图非法：${intent.value}（仅支持 ${EXECUTION_INTENTS.join(" / ")}）`,
+      message: `意图判定非法：${intent.value}（仅支持 ${INTENTS.join(" / ")}）`,
     })
   }
-  if ((status === "进行中" || status === "阻塞") && intent?.value === "无需执行") {
-    issues.push({ level: "error", file: name, line: intent.line, message: `status ${status} 不能用「执行意图：无需执行」` })
-  }
+  const state = readStartProof(content)
   if (status === "进行中" || status === "阻塞") {
-    if (!hasExecutionStartProof(content)) {
+    if (state.valid && state.intent !== "执行") {
+      issues.push({ level: "error", file: name, line: state.intentLine ?? undefined, message: `status ${status} 不能用意图判定：${state.intent}（须为「执行」）` })
+    } else if (!hasExecutionStartProof(content)) {
       const stem = name.replace(/\.md$/, "")
-      const proof = readStartProof(content)
-      const needsConfirmation = proof.line !== null && classifyStartProof(proof.value).kind === "needsConfirmation"
       issues.push({
         level: "error",
         file: name,
-        message: needsConfirmation
-          ? `status ${status} 未命中开工词族，需向用户确认：${startProofHint(stem)}`
-          : `status ${status} 但缺少明确执行类开工凭据：${startProofHint(stem)}`,
+        message: `status ${status} 但缺少有效的「用户原话 + 意图判定：执行」：${startProofHint(stem)}`,
       })
     }
     return issues
   }
   if (status === "已完成" && !hasValidStartProof(content)) {
     const stem = name.replace(/\.md$/, "")
-    issues.push({ level: "error", file: name, message: `status 已完成但缺少有效开工凭据：${startProofHint(stem)}` })
+    issues.push({ level: "error", file: name, message: `status 已完成但缺少完整的用户原话与意图判定：${startProofHint(stem)}` })
   }
   return issues
 }

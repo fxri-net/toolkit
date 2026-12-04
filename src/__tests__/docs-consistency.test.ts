@@ -57,11 +57,20 @@ describe("文档一致性：任务粒度与发版范围条款", () => {
 })
 
 describe("文档一致性：规划态与执行态分离", () => {
-  it("规则层与建档技能都区分「方案确认」与「开工凭据」", () => {
+  it("规则层与建档技能都区分「方案确认」与「用户原话 / 意图判定」", () => {
     for (const file of ["docs/rules/ai.md", "skills/fxri-plan-task/SKILL.md"]) {
       const text = readDoc(file)
       expect(text, `${file} 缺少方案确认的表述`).toContain("方案确认")
-      expect(text, `${file} 缺少开工凭据的表述`).toContain("开工凭据")
+      expect(text, `${file} 缺少用户原话的表述`).toContain("用户原话")
+      expect(text, `${file} 缺少意图判定的表述`).toContain("意图判定")
+    }
+  })
+
+  it("综合需求判定优先级写入闸门与任务规格", () => {
+    for (const file of ["skills/fxri-plan-task/references/gate-auth.md", "skills/fxri-plan-task/references/task-spec.md"]) {
+      const text = readDoc(file)
+      expect(text, `${file} 缺少讨论框架优先`).toContain("讨论框架优先")
+      expect(text, `${file} 缺少混合需求默认讨论或拆分确认`).toMatch(/混合[\s\S]{0,40}(默认讨论|拆分)/)
     }
   })
 

@@ -133,11 +133,11 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
   const archiveDir = join(tasksDir, "archive")
   const files = listTaskFiles(archiveDir)
   const issues: NormalizeIssue[] = []
-  // 旧字段名（> 授权：/ > 执行授权：）属可自动改名项：只报可修，不在此处写盘
+  // 旧字段名（> 授权：/ > 执行授权：/ > 开工凭据：/ > 执行意图：）属可自动改名项：只报可修，不在此处写盘
   for (const file of scanLegacyTaskFields(tasksDir).files) {
     issues.push({
       file: displayRel(tasksDir, file),
-      message: "旧字段名（> 授权：/ > 执行授权：）需改为 需求来源 / 开工凭据",
+      message: "旧字段名（> 授权：/ > 执行授权：/ > 开工凭据：/ > 执行意图：）需改为 需求来源 / 用户原话 / 意图判定",
       fixable: true,
     })
   }
