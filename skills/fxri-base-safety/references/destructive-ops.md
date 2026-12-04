@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | 项目 | 仓库根及其子目录 | 以 git 根或 `.tasks` 根判定，不以当前目录猜 |
 | 全局 | 用户主目录下的本工具目录与已登记技能目录 | `~/.agents/skills`、各 agent 全局技能目录、`~/.toolkit` |
-| 备份 | 项目与全局 `.toolkit/backup` | 只清带 `manifest.json` 的已知目录 |
+| 迁移备份 | `.toolkit/backup/migration`（含旧版 `backup/<时间>/`） | 只清带 `manifest.json` 的已知目录 |
+| 历史过程档案 | `.toolkit/backup/history`（含旧版 `history-redo-*`） | 由 `clean history` 回收，不随迁移备份清理 |
 | 临时 | 系统临时目录下自建目录 | 一次性产物，可安全删除 |
 
 受保护目标本身不得作为删除对象：磁盘根、用户主目录、`AppData` / `LocalAppData` / `ProgramData`、`Program Files`、`Windows`。其子目录仍按所属允许根判断——「在允许根内」不等于「可以整目录清空」。

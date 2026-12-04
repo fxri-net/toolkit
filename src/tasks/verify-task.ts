@@ -69,11 +69,15 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/config-keys.ts": ["src/__tests__/config.test.ts", "src/__tests__/options-matrix.test.ts"],
   "src/upgrade/detect.ts": ["src/__tests__/upgrade.test.ts"],
   "src/concepts/tools.ts": ["src/__tests__/concept-tools.test.ts"],
+  "src/runtime-artifacts.ts": ["src/__tests__/artifact-naming.test.ts"],
+  "src/upgrade/backup.ts": ["src/__tests__/upgrade.test.ts"],
+  "src/setup/selection.ts": ["src/__tests__/setup-wizard.test.ts"],
 }
 
 // 脚本别名：scripts/ 下的校验脚本改动时一并带出对应测试，避免只能手工补跑
 const SCRIPT_TEST_ALIASES: Record<string, string> = {
   "scripts/check-coverage.mjs": "src/__tests__/coverage-gate.test.ts",
+  "scripts/verify.mjs": "src/__tests__/verify-logic.test.ts",
 }
 
 // 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）

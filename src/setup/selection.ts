@@ -1,13 +1,13 @@
 // 勾选记忆：记录上次确认的四项勾选，下次进入接入向导时作为初始勾选
 import { existsSync, mkdirSync } from "node:fs"
 import { dirname } from "node:path"
-import { cachePath } from "../cache"
+import { getHomeDir } from "../config"
+import { singletonPath } from "../runtime-artifacts"
 import { isContractVersion, type ContractVersion } from "../contract-version"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import type { StepId } from "./steps"
 
-const SELECTION_FILE = "setup-selection.json"
 const SETUP_SELECTION_VERSION: ContractVersion = "1.0"
 
 // 四项勾选：缺项表示未记录，由代码默认值兜底
@@ -16,7 +16,7 @@ export type SetupSelection = Partial<Record<StepId, boolean>>
 const STEP_IDS: readonly StepId[] = ["skills", "rules", "scope", "usage"]
 
 export function setupSelectionPath(): string {
-  return cachePath(SELECTION_FILE)
+  return singletonPath(getHomeDir(), "setup-selection")
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

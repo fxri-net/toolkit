@@ -8,6 +8,7 @@ import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, collectRefere
 import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
+import { artifactDir, artifactMeta, entityNameFromKey, tempPath } from "../runtime-artifacts"
 import { findGitRoot, findProjectRoot } from "../scope/paths"
 import { isInside } from "../skills/source/paths"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "./verify-stamp"
@@ -65,7 +66,7 @@ export function commitReportHint(task: string, commit: string): string {
 }
 
 function pendingReportDir(cwd: string): string {
-  return join(findProjectRoot(cwd), ".toolkit", "cache", "report")
+  return artifactDir(findProjectRoot(cwd), "report")
 }
 
 // 读取全部待交付；损坏文件直接报错并给出恢复路径，不静默忽略
@@ -115,7 +116,7 @@ export function assertNoPendingReports(cwd: string, dir?: string): void {
 // 标记已打印：只写 printedAt，不删除记录；展示与正文是否贴入由下一命令确认
 export function markPendingReportPrinted(record: PendingReportRecord): void {
   const payload = {
-    schemaVersion: "1.0",
+    ...artifactMeta("report", "task report"),
     task: record.task,
     commit: record.commit,
     reportText: record.reportText,
@@ -129,9 +130,9 @@ export function markPendingReportPrinted(record: PendingReportRecord): void {
 export function writePendingReport(cwd: string, payload: PendingReport): string {
   const dir = pendingReportDir(cwd)
   mkdirSync(dir, { recursive: true })
-  const file = join(dir, `${cacheKeyFor(payload.task)}.json`)
-  const temp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`
-  writeFileSync(temp, `${JSON.stringify({ schemaVersion: "1.0", ...payload }, null, 2)}\n`, "utf8")
+  const file = join(dir, entityNameFromKey(cacheKeyFor(payload.task), "json"))
+  const temp = tempPath(dir, "report")
+  writeFileSync(temp, `${JSON.stringify({ ...artifactMeta("report", "task commit"), ...payload }, null, 2)}\n`, "utf8")
   renameSync(temp, file)
   return file
 }

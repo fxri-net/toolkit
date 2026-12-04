@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
+import { artifactDir, artifactMeta, entityNameFromKey } from "../runtime-artifacts"
 import { findProjectRoot } from "../scope/paths"
 import { cacheKeyFor } from "./cache-key"
 
@@ -15,7 +16,7 @@ export interface VerifyStamp {
 
 // 戳文件路径：`<YYYYMMDD>-<任务键哈希>.json`，与计划 / 汇报缓存同款命名
 function stampFile(cwd: string, key: string): string {
-  return join(findProjectRoot(cwd), ".toolkit", "cache", "verify", `${cacheKeyFor(key)}.json`)
+  return join(artifactDir(findProjectRoot(cwd), "verify"), entityNameFromKey(cacheKeyFor(key), "json"))
 }
 
 // 交付文件集合：排除任务区内的文件（归档、任务档不属于交付物，归档后才提交）
@@ -43,7 +44,8 @@ export function hashFiles(files: string[], cwd: string): string {
 // 验收通过后写戳：哈希在全部检查通过后计算，保证记录的是最终内容
 export function stampVerified(cwd: string, key: string, paths: string[], tasksDir: string): VerifyStamp {
   const files = deliverableFiles(paths, tasksDir, cwd)
-  const stamp: VerifyStamp = { key, hash: hashFiles(files, cwd), verifiedAt: new Date().toISOString(), files }
+  const meta = artifactMeta("verify", "task verify")
+  const stamp: VerifyStamp & typeof meta = { ...meta, key, hash: hashFiles(files, cwd), verifiedAt: meta.createdAt, files }
   const file = stampFile(cwd, key)
   mkdirSync(join(file, ".."), { recursive: true })
   writeFileSync(file, `${JSON.stringify(stamp, null, 2)}\n`, "utf8")

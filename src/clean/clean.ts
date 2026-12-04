@@ -2,6 +2,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { getHomeDir } from "../config"
+import { backupRoot, cacheRoot, isLegacyHistoryEntry } from "../runtime-artifacts"
 import { findProjectRoot } from "../scope/paths"
 import { safeRemoveArtifact } from "../safe-remove"
 
@@ -112,10 +113,10 @@ export function scanClean(root: string, categories: readonly CleanCategory[]): C
   const hashes = activePlanHashes(root)
 
   if (categories.includes("cache")) {
-    const cacheRoot = join(root, ".toolkit", "cache")
-    if (existsSync(cacheRoot)) {
-      for (const entry of readdirSync(cacheRoot, { withFileTypes: true })) {
-        const full = join(cacheRoot, entry.name)
+    const cacheDir = cacheRoot(root)
+    if (existsSync(cacheDir)) {
+      for (const entry of readdirSync(cacheDir, { withFileTypes: true })) {
+        const full = join(cacheDir, entry.name)
         // 计划与汇报缓存按文件扫描，才能只保护被 active 任务引用的那几份
         if (entry.isDirectory() && (entry.name === "plan" || entry.name === "report")) {
           for (const file of readdirSync(full, { withFileTypes: true })) {
@@ -138,21 +139,39 @@ export function scanClean(root: string, categories: readonly CleanCategory[]): C
   }
 
   if (categories.includes("backup") || categories.includes("history")) {
-    const backupRoot = join(root, ".toolkit", "backup")
-    if (existsSync(backupRoot)) {
-      for (const entry of readdirSync(backupRoot, { withFileTypes: true })) {
-        const full = join(backupRoot, entry.name)
-        if (entry.name.startsWith("history-redo")) {
+    const backupDir = backupRoot(root)
+    if (existsSync(backupDir)) {
+      // 历史过程档：新布局 backup/history/*.md；旧版 backup/history-redo-*.md 兼容回收
+      const historyDir = join(backupDir, "history")
+      if (categories.includes("history") && existsSync(historyDir)) {
+        for (const entry of readdirSync(historyDir, { withFileTypes: true })) {
+          const full = join(historyDir, entry.name)
+          items.push({ category: "history", path: full, bytes: sizeOf(full), mtimeMs: mtimeOf(full) })
+        }
+      }
+      for (const entry of readdirSync(backupDir, { withFileTypes: true })) {
+        const full = join(backupDir, entry.name)
+        if (isLegacyHistoryEntry(entry.name)) {
           if (categories.includes("history")) items.push({ category: "history", path: full, bytes: sizeOf(full), mtimeMs: mtimeOf(full) })
           continue
         }
         if (!categories.includes("backup")) continue
-        // 迁移备份：含 manifest.json 的目录交给 upgrade --prune-backups
+        // 迁移备份：含 manifest.json 的目录交给 upgrade --prune-backups；migration 子目录内逐项识别
+        if (entry.isDirectory() && (entry.name === "migration" || entry.name === "history")) {
+          if (entry.name !== "migration") continue
+          for (const sub of readdirSync(full, { withFileTypes: true })) {
+            const subPath = join(full, sub.name)
+            if (!sub.isDirectory()) continue
+            if (existsSync(join(subPath, "manifest.json"))) migrationBackups.push(subPath)
+          }
+          continue
+        }
         if (entry.isDirectory() && existsSync(join(full, "manifest.json"))) {
           migrationBackups.push(full)
           continue
         }
-        items.push({ category: "backup", path: full, bytes: sizeOf(full), mtimeMs: mtimeOf(full) })
+        // 旧版散落目录：保持可清理，不与迁移备份混淆
+        if (entry.name !== "migration") items.push({ category: "backup", path: full, bytes: sizeOf(full), mtimeMs: mtimeOf(full) })
       }
     }
   }

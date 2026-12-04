@@ -668,8 +668,8 @@ function activeTaskStatuses(tasksDir) {
 }
 
 // 全量尝试计数与原因记录：同一批次（按 HEAD 判定）最多两次，第三次须 --force
-const FULL_RUN_ATTEMPTS = join(root, ".toolkit", "cache", "full-run-attempts.json")
-const FULL_RUN_REASON = join(root, ".toolkit", "cache", "full-run-reason.md")
+const FULL_RUN_ATTEMPTS = join(root, ".toolkit", "cache", "verify", "full-run-attempts.json")
+const FULL_RUN_REASON = join(root, ".toolkit", "cache", "verify", "full-run-reason.md")
 
 function currentHead() {
   const res = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" })
@@ -793,7 +793,7 @@ if (allowFull && !isCI && !preflight) {
   recordFullRunReason({ head: fullHead, reason: fullReason, authorization: fullAuthorization, taskKeys, missing })
   console.log(`\n⚠️ 已按全量意图放行本地全量门禁：${fullReason}`)
   console.log(`  原因分类：${fullReasonKind}；修复任务：${fullReasonTask || "无（发布前流程）"}`)
-  console.log(`  授权原句（仅审计）：${fullAuthorization || "(未提供)"}；记录：.toolkit/cache/full-run-reason.md`)
+  console.log(`  授权原句（仅审计）：${fullAuthorization || "(未提供)"}；记录：.toolkit/cache/verify/full-run-reason.md`)
   if (missing.length > 0) {
     console.warn(`⚠️ 全量门禁将跳过任务级门禁；以下进行中任务没有验收戳，请确认已跑 task verify 且映射测试无漏项：${missing.join("、")}`)
   }

@@ -7,6 +7,7 @@ import { spawn } from "node:child_process"
 import { fetchLatestVersion, versionGt } from "./version"
 import { getConfigSection, getHomeDir, inspectConfigLayers } from "./config"
 import { resolveCacheEntry } from "./cache"
+import { singletonPath } from "./runtime-artifacts"
 import { readTextFile } from "./read-text"
 import { writeFileAtomic } from "./write-atomic"
 import { line, notifyFrequencyText, termText } from "./term-style"
@@ -54,7 +55,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 // 缓存文件路径：~/.toolkit/cache/update-check.json；旧版 {tmpdir}/.toolkit-update-check.json 惰性迁移
 function cacheFile(): string {
-  return resolveCacheEntry("update-check.json", join(tmpdir(), ".toolkit-update-check.json"), "file")
+  return resolveCacheEntry(singletonPath(getHomeDir(), "update-check"), join(tmpdir(), ".toolkit-update-check.json"), "file")
 }
 
 // 旧缓存结构：兼容读取 { ts, ok, latest } 并静默迁移

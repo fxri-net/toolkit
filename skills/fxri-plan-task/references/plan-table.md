@@ -48,7 +48,7 @@
 - 计划标识不在回复里展示，需要时取 `--format json` 的 `data.id`；`task add --plan-hash` 与转进行中的校验规则不变。
 - 出表与建档分两步：先按展示协议出表并确认，再执行 `task add --plan-hash`；同一张表不复述第二次。
 - 表只作展示与排序：不写入任务正文；正文只留计划位置、`> 计划：<YYYYMMDD>-<hash>` 与前后继。
-- 出表后缓存写 `.toolkit/cache/plan/<YYYYMMDD>-<hash>.md`，计划最后一条任务提交后自动清理（24 小时仅约束读取租约，超期用 `--show` 重印续租）；最新指针写 `.toolkit/cache/plan/latest.json`（内容 `{id, hash}`），只认最新表。仍被 active 任务引用的缓存不清理。
+- 出表后缓存写 `.toolkit/cache/plan/<YYYYMMDD>-<hash>.md`，计划最后一条任务提交后自动清理（24 小时仅约束读取租约，超期用 `--show` 重印续租）；最新指针写 `.toolkit/cache/plan/latest.json`（内容含 `id` / `hash` 与统一元数据头），只认最新表。仍被 active 任务引用的缓存不清理。
 - `task add` 与 `task update --status 进行中` 校验哈希对应真实计划；伪造、过期、非最新或不一致一律拒绝。
 - **授权即整表预建档**：授权到达后按表一次建完 `执行` 与 `仅建档` 行；`单独授权` 行只登记，`只读` 行不建档。`task update --status 进行中` 校验整表预建档，缺档、标题不唯一、计划位置不符或 active 档哈希与当前表不一致即拒绝。
 - **中断恢复先重算**：重算计划表并重新授权，再回写全部 active 任务的 `> 计划` 与位置；只认最新哈希，旧哈希不得沿用。

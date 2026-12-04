@@ -6,6 +6,7 @@ import { getHomeDir } from "../config"
 import { rootForPath } from "../safe-remove"
 import { trashAwareRemove } from "../trash/store"
 import { readTextFile } from "../read-text"
+import { artifactDir, entityDirPath, hash12, legacyBackupRoot } from "../runtime-artifacts"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { PROJECT_STATE_DIR, PROJECT_STATE_FILE, SKILLS_STATE_FILE } from "../skills/types"
 import { writeFileAtomic } from "../write-atomic"
@@ -19,9 +20,14 @@ function sha256(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex")
 }
 
-// 备份目录根：项目面落 .toolkit/backup，全局面落 ~/.toolkit/backup
+// 备份目录根：迁移备份统一落 .toolkit/backup/migration（全局同理）
 function backupRoot(cwd: string, scope: "project" | "global"): string {
-  return scope === "global" ? join(getHomeDir(), ".toolkit", "backup") : join(cwd, ".toolkit", "backup")
+  return artifactDir(scope === "global" ? getHomeDir() : cwd, "migration")
+}
+
+// 旧版备份根：读取与清理兼容，不再写入
+function legacyRoot(cwd: string, scope: "project" | "global"): string {
+  return legacyBackupRoot(scope === "global" ? getHomeDir() : cwd)
 }
 
 // 迁移允许根：当前目录 + 项目根 + 用户主目录；从子目录执行时祖先配置与 .bak 仍可恢复/收编
@@ -29,11 +35,10 @@ export function upgradeRoots(cwd: string): string[] {
   return [...new Set([resolve(cwd), findProjectRoot(cwd), getHomeDir()])]
 }
 
-// 时间戳目录名：本地时间，秒级足够区分一次迁移
-function stamp(): string {
-  const now = new Date()
-  const pad = (value: number): string => String(value).padStart(2, "0")
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+// 备份目录名：`<YYYYMMDD>-<HHmmss>-<12hex>`，同一秒内多次迁移也可区分
+function backupDirName(root: string): string {
+  const token = hash12(`${Date.now()}-${process.pid}-${Math.random()}`)
+  return entityDirPath(root, "migration", token)
 }
 
 // 一次迁移的备份会话：capture 记录改前内容，finalize 记录改后哈希
@@ -48,7 +53,7 @@ export class BackupSession {
     private readonly cwd: string,
     scope: "project" | "global" = "project",
   ) {
-    this.dir = join(backupRoot(cwd, scope), stamp())
+    this.dir = backupDirName(scope === "global" ? getHomeDir() : cwd)
   }
 
   // 备份即将改写的文件：已不存在则跳过（调用方按新建文件处理）
@@ -111,7 +116,12 @@ export class BackupSession {
 
 // 查找最近一次备份：优先项目目录，其次全局目录
 export function latestBackup(cwd: string): string | null {
-  const roots = [backupRoot(cwd, "project"), backupRoot(cwd, "global")]
+  const roots = [
+    backupRoot(cwd, "project"),
+    backupRoot(cwd, "global"),
+    legacyRoot(cwd, "project"),
+    legacyRoot(cwd, "global"),
+  ]
   for (const root of roots) {
     if (!existsSync(root)) continue
     const dirs = readdirSync(root, { withFileTypes: true })
@@ -172,8 +182,12 @@ export function pruneBackups(options: { cwd: string; layers: readonly UpgradeLay
   const dryRun = Boolean(options.dryRun)
   const result: BackupCleanResult = { removed: [], skipped: [], kept: [], dataBackups: [], dryRun }
   const roots: string[] = []
-  if (options.layers.includes("global")) roots.push(backupRoot(options.cwd, "global"))
-  if (options.layers.includes("project") || options.layers.includes("local")) roots.push(backupRoot(options.cwd, "project"))
+  if (options.layers.includes("global")) {
+    roots.push(backupRoot(options.cwd, "global"), legacyRoot(options.cwd, "global"))
+  }
+  if (options.layers.includes("project") || options.layers.includes("local")) {
+    roots.push(backupRoot(options.cwd, "project"), legacyRoot(options.cwd, "project"))
+  }
   for (const root of [...new Set(roots)]) {
     let keptCount = 0
     for (const dir of backupDirs(root)) {

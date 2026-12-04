@@ -1,13 +1,13 @@
 // 规则组合选择缓存：存于用户级缓存目录，记录模块顺序；损坏时告警并回落推荐预设
 import { existsSync, mkdirSync, rmSync } from "node:fs"
 import { dirname } from "node:path"
-import { cachePath } from "../cache"
+import { getHomeDir } from "../config"
+import { singletonPath } from "../runtime-artifacts"
 import { isContractVersion, type ContractVersion } from "../contract-version"
 import { normalizeRuleModuleId } from "./core"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 
-const SELECTION_FILE = "rules-selection.json"
 const RULES_SELECTION_VERSION: ContractVersion = "1.0"
 
 export interface RulesSelection {
@@ -18,7 +18,7 @@ export interface RulesSelection {
 }
 
 export function rulesSelectionPath(): string {
-  return cachePath(SELECTION_FILE)
+  return singletonPath(getHomeDir(), "rules-selection")
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

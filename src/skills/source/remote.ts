@@ -6,6 +6,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { getHomeDir } from "../../config"
 import { resolveCacheEntry } from "../../cache"
+import { contentKeyDir } from "../../runtime-artifacts"
 import { childExitCode, EXIT } from "../../exit-codes"
 import { isSingleSegmentName } from "../../safe-remove"
 import { BUILTIN_SOURCE, type SkillItem } from "../types"
@@ -90,7 +91,7 @@ export function refreshRemoteSource(spec: string): void {
 // 旧版 ~/.agents/.toolkit-sources 在首次访问时惰性迁移
 function remoteCacheDir(spec: RemoteSpec): string {
   const key = createHash("sha256").update(`${spec.url}@${spec.ref ?? ""}`).digest("hex").slice(0, 16)
-  return resolveCacheEntry(join("skill-sources", key), join(getHomeDir(), ".agents", ".toolkit-sources", key), "dir")
+  return resolveCacheEntry(contentKeyDir(getHomeDir(), "skill-source", key), join(getHomeDir(), ".agents", ".toolkit-sources", key), "dir")
 }
 
 // 仓库名：地址最后一段去 .git 后缀，作为 manifest 未声明 name 时的来源名

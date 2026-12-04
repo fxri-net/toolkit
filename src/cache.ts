@@ -2,10 +2,11 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { getHomeDir } from "./config"
+import { cacheRoot } from "./runtime-artifacts"
 
 // 缓存根目录：~/.toolkit/cache（测试经 getHomeDir 注入隔离）
 export function userCacheDir(): string {
-  return join(getHomeDir(), ".toolkit", "cache")
+  return cacheRoot(getHomeDir())
 }
 
 // 缓存内路径：按段拼接，避免调用方各自拼字符串
@@ -15,8 +16,8 @@ export function cachePath(...segments: string[]): string {
 
 // 惰性迁移：新路径优先；旧路径存在时尝试搬移，失败则继续使用旧路径，保证缓存不丢
 // rename 优先（同卷原子）；跨卷或权限不允许时回退复制后删除；两者都失败时保留旧路径
-export function resolveCacheEntry(nextRel: string, legacyAbs: string, kind: "file" | "dir" = "file"): string {
-  const next = cachePath(nextRel)
+export function resolveCacheEntry(nextAbs: string, legacyAbs: string, kind: "file" | "dir" = "file"): string {
+  const next = nextAbs
   if (existsSync(next)) return next
   if (!existsSync(legacyAbs)) return next
   try {

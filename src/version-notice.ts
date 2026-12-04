@@ -5,6 +5,7 @@ import { existsSync, mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { getConfigSection, getHomeDir } from "./config"
 import { resolveCacheEntry } from "./cache"
+import { singletonPath } from "./runtime-artifacts"
 import { readTextFile } from "./read-text"
 import { writeFileAtomic } from "./write-atomic"
 import { ENV_NO_UPDATE_CHECK } from "./env"
@@ -23,7 +24,7 @@ function disabled(): boolean {
 
 // 缓存落点：与其它本机缓存同级，便于统一清理
 function defaultCacheFile(): string {
-  return resolveCacheEntry("version-notice.json", join(getHomeDir(), ".toolkit-version-notice.json"), "file")
+  return resolveCacheEntry(singletonPath(getHomeDir(), "version-notice"), join(getHomeDir(), ".toolkit-version-notice.json"), "file")
 }
 
 function readCache(file: string): VersionNoticeCache | null {

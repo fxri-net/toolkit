@@ -4,6 +4,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { compactDate } from "../date"
+import { artifactDir, artifactMeta, entityNameFromKey, entityPath, singletonPath } from "../runtime-artifacts"
 import { findProjectRoot } from "../scope/paths"
 import { parseFrontmatter } from "./parse"
 import { listTaskFiles } from "./scan"
@@ -115,12 +116,12 @@ export const PLAN_TTL_MS = 24 * 60 * 60 * 1000
 
 // 缓存目录：.toolkit/cache/plan（该目录被忽略片段覆盖）
 function planDir(cwd: string): string {
-  return join(findProjectRoot(cwd), ".toolkit", "cache", "plan")
+  return artifactDir(findProjectRoot(cwd), "plan")
 }
 
 // 最新计划指针：单例文件 latest.json，内容 { id, hash }，防止沿用被替换的旧表
 function latestFile(cwd: string): string {
-  return join(planDir(cwd), "latest.json")
+  return singletonPath(findProjectRoot(cwd), "plan-latest")
 }
 
 // 写入最新计划指针
@@ -129,7 +130,8 @@ export function writeLatestPlan(cwd: string, hash: string): void {
   if (!normalized) return
   const file = latestFile(cwd)
   mkdirSync(join(file, ".."), { recursive: true })
-  writeFileSync(file, `${JSON.stringify({ id: planIdFor(cwd, normalized), hash: normalized })}\n`, "utf8")
+  const payload = { ...artifactMeta("plan-latest", "task plan"), id: planIdFor(cwd, normalized), hash: normalized }
+  writeFileSync(file, `${JSON.stringify(payload)}\n`, "utf8")
 }
 
 // 读取最新计划哈希；文件缺失或损坏返回空串（存量仓库不阻断）
@@ -146,7 +148,7 @@ export function latestPlanHash(cwd: string): string {
 function shownFile(cwd: string, hash: string): string {
   const planFile = findPlanTemp(cwd, hash)
   const id = planFile ? basename(planFile, ".md") : planIdFor(cwd, hash)
-  return join(planDir(cwd), `${id}.shown`)
+  return join(planDir(cwd), entityNameFromKey(id, "shown"))
 }
 
 // 标记计划表已在回复正文展示
@@ -192,7 +194,8 @@ export function planIdFor(cwd: string, hash: string, now = new Date()): string {
 
 // 缓存文件路径：`YYYYMMDD-<hash>.md`，日期归属可辨
 export function planTempFile(cwd: string, hash: string, now = new Date()): string {
-  return join(planDir(cwd), `${compactDate(now)}-${normalizePlanHash(hash)}.md`)
+  const normalized = normalizePlanHash(hash)
+  return entityPath(findProjectRoot(cwd), "plan", normalized, now)
 }
 
 // 按哈希定位缓存：只认 `YYYYMMDD-<hash>.md`

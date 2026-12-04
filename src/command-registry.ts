@@ -3,7 +3,8 @@
 // 迁移对照表（v2 升级页）、旧路径 argv 重写、命令域清单与测试均从此取数
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { cachePath } from "./cache"
+import { getHomeDir } from "./config"
+import { singletonPath } from "./runtime-artifacts"
 
 export interface CommandEntry {
   // 命令路径（空格分隔，如 "config set"）
@@ -390,7 +391,7 @@ export function rewriteDeprecatedArgv(argv: string[]): DeprecatedRewriteResult {
 
 // 弃用命中记录文件：落在用户缓存目录，可安全删除
 function deprecationFile(): string {
-  return cachePath("deprecations.json")
+  return singletonPath(getHomeDir(), "deprecations")
 }
 
 // 记录命中：读取已有数组追加，最多保留 200 条，写失败不影响命令本身

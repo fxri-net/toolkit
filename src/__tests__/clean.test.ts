@@ -75,6 +75,25 @@ describe("统一清理", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("新布局：迁移备份在 migration，历史档案在 history，各自归类", () => {
+    const dir = tempDir("fxts-tk-clean-")
+    const migration = join(dir, ".toolkit", "backup", "migration", "20260101-000000-abcdef123456")
+    const history = join(dir, ".toolkit", "backup", "history", "20261203-000000-abcdef123456.md")
+    mkdirSync(migration, { recursive: true })
+    mkdirSync(join(dir, ".toolkit", "backup", "history"), { recursive: true })
+    writeFileSync(join(migration, "manifest.json"), "{}\n")
+    writeFileSync(history, "过程档案\n")
+
+    const backup = cleanToolkit(dir, { categories: ["backup"], target: "project", selection: { kind: "all" }, dryRun: true })
+    expect(backup.migrationBackups).toEqual([migration])
+    expect(backup.items.some((item) => item.path === history)).toBe(false)
+
+    const historyResult = cleanToolkit(dir, { categories: ["history"], target: "project", selection: { kind: "all" }, dryRun: false })
+    expect(historyResult.removed).toEqual([history])
+    expect(existsSync(join(migration, "manifest.json"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("类别解析：all 展开三类，未知值拒绝", () => {
     expect(parseCategories("all")).toEqual(["cache", "backup", "history"])
     expect(parseCategories("cache,history")).toEqual(["cache", "history"])

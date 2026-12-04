@@ -10,13 +10,36 @@ title: Git 纳管范围
 | `.agents/skills/` 等技能目录（真源 + 别名薄壳） | ✅ 必须 | 队友 clone 即用、无需逐台重装 |
 | `.toolkit/state.json` | ✅ 必须 | 项目态技能归属账，供刷新与清理定位 |
 | `.toolkit/trash/` | ❌ 忽略 | 项目内回收站：运行时产物，恢复与清理由 `toolkit trash` 管理 |
-| `.toolkit/backup/` | ❌ 忽略 | 迁移备份与历史整理过程档：可回滚点与执行期记录，均不入库、不随 git 分发 |
+| `.toolkit/backup/` | ❌ 忽略 | `migration/` 迁移备份与 `history/` 执行期过程档：可回滚点与记录，均不入库、不随 git 分发 |
 | `.toolkit/skills.lock` | ❌ 忽略 | 技能操作并发锁：机器与进程相关，残留即孤儿文件 |
 | `.toolkit/*.bak` | ❌ 忽略 | 状态文件写盘前的旧副本，真源已在库 |
 | `.toolkitrc.json` | ✅ 建议 | 团队统一脱敏、告警、语言配置 |
 | `.toolkitrc.local.json` | ❌ 忽略 | 个人本地配置，默认不入库、不随 git 分发 |
 | `.archive.lock` | ❌ 忽略 | 运行时排他锁，无共享价值 |
 | 导出产物（`tasks.csv` 等） | 按需 | 一般为临时分析产物，默认忽略 |
+
+## 运行时产物命名契约
+
+`.toolkit/cache/` 与 `.toolkit/backup/` 下的文件由工具生成，一律遵守同一套命名契约；新增产物必须先在 `src/runtime-artifacts.ts` 登记 kind，并同步本文清单与测试，调用方不得自行拼接路径（单测会扫描并拦截）。
+
+- 实体缓存 / 记录：`<YYYYMMDD>-<12hex>.<ext>`；过程档案与备份目录精确到秒：`<YYYYMMDD>-<HHmmss>-<12hex>.<ext>` 或同名目录。
+- 单例指针 / 状态：`<kind>.json`，如 `cache/plan/latest.json`。
+- 内容键缓存：`cache/skill-sources/<12–16hex>/`，对象身份即哈希，不加日期。
+- 临时文件：`.tmp-<kind>-<12hex>`，由 sweep / `toolkit clean cache` 回收。
+- 文件名一律 ASCII，分隔符统一 `-`，禁止中文与空格；扩展名按内容：`.json` 机器读、`.md` 人读、`.log` 原始输出。
+- 记录类 JSON 必带 `schemaVersion / kind / createdAt / source`；状态型单例沿用自己的 schema。
+- 仅对已发版布局保留有限只读兼容：旧 `backup/<时间>/manifest.json` 可读取与清理，旧 `history-redo-*` 可由 `clean history` 回收；新写入一律新布局，不做双写或回退。
+
+目录按生命周期分层：
+
+| 位置 | 内容 | 清理入口 |
+| --- | --- | --- |
+| `.toolkit/cache/<kind>/` | 可随时删除的派生数据 | 自动 sweep / `toolkit clean cache` |
+| `.toolkit/backup/migration/<时间戳>/` | 迁移备份（含 `manifest.json`） | `toolkit upgrade --prune-backups` |
+| `.toolkit/backup/history/<日期>-<时间>-<哈希>.md` | 历史整理等执行期过程档案 | `toolkit clean history` |
+| `.toolkit/trash/` | 删除回收站 | `toolkit trash` |
+
+已登记 kind：`plan`、`plan-latest`、`plan-shown`、`report`、`verify`、`history`、`migration`、`full-run-reason`、`full-run-attempts`、`skill-source`、`update-check`、`version-notice`、`deprecations`、`rules-selection`、`setup-selection`。
 
 `toolkit task init` 会生成 `.tasks/` 骨架、项目级技能入口壳与 `.gitignore` 片段；项目本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子 （`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
 

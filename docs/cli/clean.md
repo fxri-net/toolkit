@@ -33,9 +33,9 @@ toolkit clean --scope backup --all --dry-run
 
 | 类别 | 范围 | 边界 |
 | --- | --- | --- |
-| `cache` | `.toolkit/cache/` 下的计划、汇报、验收戳与构建缓存 | 被 active 任务引用的计划与汇报缓存不删 |
-| `backup` | `.toolkit/backup/` 下不含 `manifest.json` 的残留目录与文件 | 迁移备份不在此清理，改用 `toolkit upgrade --prune-backups` |
-| `history` | `.toolkit/backup/history-redo*` 过程目录与同名记录文件 | 历史整理备份分支与 reflog 不在此范围 |
+| `cache` | `.toolkit/cache/` 下的计划、汇报、验收戳、全量门禁记录与构建缓存 | 被 active 任务引用的计划与汇报缓存不删 |
+| `backup` | `.toolkit/backup/` 下不含 `manifest.json` 的残留与旧版散落目录 | 迁移备份在 `backup/migration/`，改用 `toolkit upgrade --prune-backups` |
+| `history` | `.toolkit/backup/history/` 过程档案与旧版 `history-redo*` 记录 | 历史整理备份分支与 reflog 不在此范围 |
 
 ## 行为
 
