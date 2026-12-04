@@ -1,6 +1,23 @@
 // 构建触发面：测试文件不触发构建，源码、构建配置与 tsconfig 仍触发
 import { describe, expect, it } from "vitest"
-import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+import { blockingWorkingTreeChanges, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+
+describe("verify 工作区路径解析", () => {
+  it("中文名未跟踪任务档解析为原路径并按状态豁免", () => {
+    const entries = parsePorcelainZ("?? .tasks/active/202612/20261204-唐启云-任务.md\0")
+    expect(entries).toEqual([{ path: ".tasks/active/202612/20261204-唐启云-任务.md" }])
+    const path = entries[0]?.path ?? ""
+    expect(blockingWorkingTreeChanges(entries, ".tasks", new Map([[path, "搁置"]]))).toHaveLength(0)
+  })
+
+  it("重命名条目同时取新旧路径", () => {
+    expect(parsePorcelainZ("R  new.md\0old.md\0").map((entry) => entry.path)).toEqual(["new.md", "old.md"])
+  })
+
+  it("带空格路径不被拆断", () => {
+    expect(parsePorcelainZ("?? dir/a b.md\0")).toEqual([{ path: "dir/a b.md" }])
+  })
+})
 
 describe("verify 构建触发面", () => {
   it("测试文件不触发构建", () => {

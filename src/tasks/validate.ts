@@ -3,7 +3,8 @@
 import { readFileSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
-import { parseFrontmatter, titleOf } from "./parse"
+import { parseFrontmatter, stripFrontmatter, titleOf } from "./parse"
+import { parseBatch } from "./query"
 import { parseRegisteredPaths } from "./commit"
 import { latestPlanHash, parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } from "./plan"
 import { checkPlanPrefiling, isExternalTasksDir } from "./plan-gate"
@@ -56,7 +57,7 @@ function findInFlightOverlaps(tasksDir: string): Array<{ path: string; message: 
     .map(([path, names]) => ({ path, message: `同一路径被多个在途任务登记，提交时无法按文件切分：${path}（${names.join("、")}）` }))
 }
 
-// 计划哈希：正文 `> 计划：<YYYYMMDD>-<hash>`；同日同负责人多任务须共享同一哈希，缺失或不一致报 error
+// 计划哈希：正文 `> 计划：<YYYYMMDD>-<hash>`；同日同负责人同批次的任务须共享同一哈希，搁置任务不参与
 function findPlanHashIssues(files: string[]): CheckIssue[] {
   const groups = new Map<string, Array<{ file: string; hash: string | null }>>()
   const issues: CheckIssue[] = []
@@ -65,6 +66,7 @@ function findPlanHashIssues(files: string[]): CheckIssue[] {
     const fm = parseFrontmatter(content)
     const created = (fm.created ?? "").trim()
     const owner = (fm.owner ?? "").trim()
+    const status = (fm.status ?? "").trim()
     if (!created || !owner) continue
     const hash = parsePlanHash(content) || null
     if (!hash) {
@@ -75,7 +77,10 @@ function findPlanHashIssues(files: string[]): CheckIssue[] {
         message: "任务缺少「> 计划：<YYYYMMDD>-<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记",
       })
     }
-    const key = `${created}\u0000${owner}`
+    // 搁置任务不参与同日共享计划校验：它保留自己的计划，不并入当前批次
+    if (status === "搁置") continue
+    const batch = parseBatch(stripFrontmatter(content)) || "未分批"
+    const key = `${created}\u0000${owner}\u0000${batch}`
     groups.set(key, [...(groups.get(key) ?? []), { file: basename(file), hash }])
   }
   for (const members of groups.values()) {
@@ -85,7 +90,7 @@ function findPlanHashIssues(files: string[]): CheckIssue[] {
       level: "error",
       file: members[0]?.file ?? "",
       check: "plan-hash-consistency",
-      message: `同日同负责人的任务计划哈希不一致：${hashes.join(" / ")}（每个任务用自己的计划表；同批任务可共享）`,
+      message: `同日同负责人同批次的任务计划哈希不一致：${hashes.join(" / ")}（仅搁置任务不参与；不同批次可各自出表）`,
     })
   }
   return issues

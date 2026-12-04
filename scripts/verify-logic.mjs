@@ -108,6 +108,28 @@ export function fullRunIntentProblem({ allowFull, intent, reason, kind, reasonTa
 }
 
 /**
+ * 解析 `git status --porcelain -z` 输出：NUL 分隔、路径不转义；重命名 / 复制条目随后紧跟原路径。
+ * @param {string} output git 原始输出
+ * @return {Array<{path: string}>} 路径条目
+ */
+export function parsePorcelainZ(output) {
+  const parts = String(output).split("\0")
+  const entries = []
+  for (let i = 0; i < parts.length; i++) {
+    const raw = parts[i]
+    if (!raw) continue
+    const code = raw.slice(0, 2)
+    const path = raw.slice(3)
+    if (path) entries.push({ path })
+    if (code[0] === "R" || code[0] === "C") {
+      const original = parts[++i]
+      if (original) entries.push({ path: original })
+    }
+  }
+  return entries
+}
+
+/**
  * 本地全量闸门判定：CI、预检口径与 --allow-full 不拦；git 不可用（entries 为 null）不拦。
  * @param {object} input 判定输入
  * @return {{block: boolean, files: string[]}} 是否拒绝与阻止文件清单

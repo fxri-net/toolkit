@@ -5,7 +5,7 @@ import { createRequire } from "node:module"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
-import { fullRunIntentProblem, isTransientFailure, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
 // 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与四处 CI（GitHub check / windows / macos、GitLab test）共用同一份清单。
@@ -737,12 +737,9 @@ function recordFullRunReason({ head, reason, authorization, taskKeys, missing })
 
 // 工作区未提交改动：忽略文件不出现在 git status 里
 function workingTreeEntries() {
-  const res = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" })
+  const res = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd: root, encoding: "utf8" })
   if (res.status !== 0) return null
-  return res.stdout
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => ({ path: line.slice(3).trim().replace(/^"|"$/g, "") }))
+  return parsePorcelainZ(res.stdout)
 }
 
 reportToolchain()

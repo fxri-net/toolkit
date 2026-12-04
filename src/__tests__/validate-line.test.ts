@@ -35,6 +35,20 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("同日不同批次可各自出表，搁置任务不参与共享校验", () => {
+    const dir = makeTasksDir("fxts-tk-plan-")
+    writeActiveTask(dir, "20260903-唐启云-甲.md", {
+      body: "## 背景\n\n> 批次：第 1 批（共 2 批）\n> 计划：20260903-abc123def456",
+    })
+    writeActiveTask(dir, "20260903-唐启云-乙.md", {
+      body: "## 背景\n\n> 批次：第 2 批（共 2 批）\n> 计划：20260903-def456abc123",
+    })
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希不一致"))).toBe(false)
+    writeActiveTask(dir, "20260903-唐启云-丙.md", { status: "搁置", body: "## 背景\n\n> 计划：20260903-9876543210ab" })
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希不一致"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("单任务或存量任务缺计划哈希只告警", () => {
     const dir = makeTasksDir("fxts-tk-plan-")
     writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景" })
