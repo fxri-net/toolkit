@@ -71,8 +71,8 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 ### 计划表（plan）
 
 - 渲染固定七列计划表并缓存到计划结束（末任务提交后自动清理）；执行方式取闭集（执行 / 仅建档 / 单独授权 / 只读）。
-- 输出即展示位：贴入回复正文后运行 `task plan --shown <hash>`（标识取 JSON）；同一哈希只提示已展示，重印用 `task plan --show <hash>`；`--format json` 供机器读取。
-- 展示不是授权闸门，但未 ack 时 `add` / 转进行中 / `verify` / `commit` 被拒；`task resume` 只重印续租，需手动 `ack`。
+- 输出即展示：贴入回复正文后运行 `task plan --shown <hash>`；同一哈希只展示一次，仅未展示或中断恢复时用 `task plan --show <hash>` 重印；`--format json` 供机器读取。
+- 展示不是授权闸门，但未 `--shown` 时 `add` / 转进行中 / `verify` / `commit` 被拒；`task resume` 只在中断恢复时重印续租，需手动 `--shown`。
 - 建档、恢复与哈希校验的完整口径见 [任务指南](../guide/tasks#计划表与进度汇报)
 
 ### 初始化任务区（init）

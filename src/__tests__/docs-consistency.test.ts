@@ -48,6 +48,39 @@ function readDoc(file: string): string {
     .replace(/\r\n/g, "\n")
 }
 
+describe("文档一致性：计划任务主入口的关键判据不可压缩", () => {
+  it("保留开工判定、微操作、决策点与展示唯一性判据", () => {
+    const text = readDoc("skills/fxri-plan-task/SKILL.md")
+    for (const phrase of [
+      "质量要求与评价",
+      "建议式疑问",
+      "AI 判定作推荐项",
+      "把 X 改成 Y",
+      "不把开放问题原样抛回",
+      "讨论不累积授权",
+      "未贴不得确认",
+      "已展示不得重贴",
+    ]) {
+      expect(text, `主入口缺少关键判据：${phrase}`).toContain(phrase)
+    }
+  })
+
+  it("任务指南与 CLI 页保留计划表恢复场景与重印命令", () => {
+    const guide = readDoc("docs/guide/tasks.md")
+    for (const phrase of ["同一计划只展示一次", "覆盖全新开始、中断后重启与中断后继续"]) {
+      expect(guide, `任务指南缺少：${phrase}`).toContain(phrase)
+    }
+    expect(readDoc("docs/cli/task.md"), "CLI 页缺少完整重印命令").toContain("task plan --show <hash>")
+  })
+
+  it("写作技能自身的触发面覆盖技能正文编辑与压缩", () => {
+    const text = readDoc("skills/fxri-writing-skill/SKILL.md")
+    for (const phrase of ["压缩或下沉技能正文", "编辑 SKILL.md", "压缩技能正文", "下沉 references", "准入即加载", "超限只能整节下沉 references"]) {
+      expect(text, `写作技能缺少触发或执行约束：${phrase}`).toContain(phrase)
+    }
+  })
+})
+
 describe("文档一致性：任务粒度与发版范围条款", () => {
   it("SPEC / task-spec / ai-rules / plan-to-task 四处均包含「不约束发版范围」", () => {
     for (const file of ["SPEC.md", "skills/fxri-plan-task/references/task-spec.md", "docs/rules/ai.md", "skills/fxri-plan-task/SKILL.md"]) {
