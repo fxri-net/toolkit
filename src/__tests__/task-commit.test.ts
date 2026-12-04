@@ -53,6 +53,28 @@ function stamp(dir: string, tasksDir: string, key: string, files: string[]): voi
   stampVerified(dir, key, files, tasksDir)
 }
 
+// 完成态归档块：带负责人 / 状态 / 计划位置与计划哈希，供结束汇报扫描
+function archiveDone(tasksDir: string, name: string, current: number, total: number, plan: string, files: string[]): void {
+  const active = join(tasksDir, "active", "202612", `${name}.md`)
+  rmSync(active)
+  mkdirSync(join(tasksDir, "archive", "202612"), { recursive: true })
+  const body = [
+    `## ${name}`,
+    "",
+    "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00:00",
+    `> 计划位置：第 ${current} 个（共 ${total} 个）；前置：无；后继：无`,
+    `> 计划：${plan}`,
+    "",
+    `# ${name}`,
+    "",
+    `- 文件：${files.join("、")}`,
+    "",
+  ].join("\n")
+  const file = join(tasksDir, "archive", "202612", "20261201.md")
+  const previous = existsSync(file) ? readFileSync(file, "utf8") : ""
+  writeFileSync(file, `${previous}\n${body}\n`, "utf8")
+}
+
 // 归档：把 active 任务移到 archive 块，模拟真实收尾顺序（归档后提交）
 function archiveTask(tasksDir: string, name: string): void {
   const active = join(tasksDir, "active", "202612", `${name}.md`)
@@ -144,6 +166,39 @@ describe("任务级提交隔离", () => {
     archiveTask(tasksDir, "20261201-测试-任务甲")
     commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(existsSync(planFile)).toBe(true)
+  })
+
+  it("计划末尾有只读行时，末位执行任务提交即出结束汇报", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeFileSync(join(dir, "b.txt"), "b\n")
+    execFileSync("git", ["add", "a.txt", "b.txt"], { cwd: dir })
+    execFileSync("git", ["commit", "-q", "-m", "基础文件"], { cwd: dir })
+    // 提交后再改一次，保证 b.txt 在本次提交里有真实差异
+    writeFileSync(join(dir, "b.txt"), "b2\n")
+    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
+    writeTask(tasksDir, "20261201-测试-任务乙", ["b.txt"])
+    const plan = "20261201-abcdef123456"
+    archiveDone(tasksDir, "20261201-测试-任务甲", 1, 3, plan, ["a.txt"])
+    archiveDone(tasksDir, "20261201-测试-任务乙", 2, 3, plan, ["b.txt"])
+    const planDir = join(dir, ".toolkit", "cache", "plan")
+    mkdirSync(planDir, { recursive: true })
+    writeFileSync(
+      join(planDir, `${plan}.md`),
+      [
+        "| 顺序 | 需求 ID | 任务 | 原始指令 | 执行方式 | 授权 | 状态 |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| 1 | R1 | 20261201-测试-任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
+        "| 2 | R2 | 20261201-测试-任务乙 | 乙 | 执行 | 已授权 | 已完成 |",
+        "| 3 | R3 | 20261201-测试-任务丙 | 丙 | 只读 | 已授权 | 待办 |",
+      ].join("\n") + "\n",
+    )
+    markPlanShown(dir, plan)
+    stamp(dir, tasksDir, "测试-任务乙", ["b.txt"])
+    const result = commitTask({ tasksDir, key: "测试-任务乙", message: "修改：提交乙", cwd: dir })
+    expect(result.report?.kind).toBe("final")
+    expect(result.reportText?.[0]).toContain("进度：2/2")
+    expect(result.reportText?.[1]).toBe("计划结束：已完成（2）")
   })
 
   it("计划表结构与任务档不一致时阻断提交", () => {

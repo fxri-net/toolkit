@@ -1,6 +1,7 @@
-// 进度汇报：多任务中间任务输出一行简报，计划内任务全部归档后输出结束汇报
+// 进度汇报：中间执行行输出一行简报，末位执行行结束输出结束汇报，非执行行不参与
 import { basename } from "node:path"
 import { titleOf } from "./parse"
+import { parsePlanTable } from "./plan"
 import { isResolved, type PlanTask } from "./plan-progress"
 
 // 一行简报：当前进度、完成任务、提交与下一步
@@ -15,7 +16,7 @@ export interface BriefReport {
   next: string
 }
 
-// 结束汇报：计划内全部任务与最终提交
+// 结束汇报：全部执行行任务与最终提交
 export interface FinalReport {
   kind: "final"
   total: number
@@ -32,8 +33,10 @@ export interface ReportInput {
   // 归档块正文（含计划位置）
   content: string
   commit: string
-  // 按计划哈希扫描到的任务列表；结束判定与状态都以此为准
+  // 按计划哈希扫描到的任务块；与计划表执行方式共同决定结束判定与状态
   planTasks?: PlanTask[] | null
+  // 计划表原文：按执行方式取出「执行」行，末位执行行结束即出结束汇报
+  planTable?: string | null
 }
 
 export interface PlanPosition {
@@ -52,12 +55,40 @@ export function parsePlanPosition(content: string): PlanPosition | null {
   return { current, total, next: (matched[3] ?? "").trim() }
 }
 
-// 只有任务块齐全、全部归档且全部终结时才出结束汇报；其余出一行简报；无计划位置返回 null
+// 计划表缺失或当前任务不在执行行时，按任务块齐全、全部归档且全部终结兜底；否则出简报；无计划位置返回 null
 export function buildReport(input: ReportInput): ProgressReport | null {
   const position = parsePlanPosition(input.content)
   if (!position) return null
   const title = titleOf(input.content) || basename(input.file, ".md")
   const found = input.planTasks ?? []
+  // 计划表存在且当前任务落在「执行」行时，只按执行行判定：
+  // 只读 / 仅建档 / 单独授权行不归档，不能拖住结束汇报
+  const execRows = (input.planTable ? parsePlanTable(input.planTable).rows : []).filter((row) => row.action === "执行")
+  const execIndex = execRows.findIndex((row) => row.order === position.current && row.task === title)
+  if (execIndex >= 0) {
+    const execTasks = execRows.map((row) => found.find((task) => task.current === row.order && task.title === row.task))
+    const allExecResolved = execTasks.every((task) => task !== undefined && task.archived && isResolved(task))
+    const lastExec = execRows[execRows.length - 1]!
+    // 末位执行行结束即出结束汇报，不等待非执行行
+    if (position.current === lastExec.order && allExecResolved) {
+      const tasks = execTasks.map((task) => (task?.status === "已放弃" ? `${task.title}（已放弃）` : (task?.title ?? "")))
+      const abandoned = execTasks.filter((task) => task?.status === "已放弃").length
+      const resolved = execTasks.filter((task) => task?.status === "已完成").length
+      return { kind: "final", total: execRows.length, resolved, abandoned, commit: input.commit, tasks }
+    }
+    const nextRow = execRows.find((row) => row.order > position.current)
+    const current = found.find((task) => task.title === title)
+    return {
+      kind: "brief",
+      current: execIndex + 1,
+      total: execRows.length,
+      task: title,
+      status: current?.status,
+      commit: input.commit,
+      next: nextRow?.task ?? "",
+    }
+  }
+  // 无计划表或当前任务不在执行行内：沿用计划位置与全量任务块的兜底判定
   const total = Math.max(position.total, ...found.map((task) => task.total), 1)
   const fullSet = found.length >= total
   const allArchived = found.length > 0 && found.every((task) => task.archived)

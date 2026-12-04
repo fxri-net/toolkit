@@ -417,7 +417,7 @@ describe("文档一致性：进度汇报", () => {
     expect(cli, "CLI 页仍要求取 data.table 贴正文").not.toContain("取 `data.table`")
   })
 
-  it("末任务先跑全量门禁再提交、再交付，交付命令作为本轮最后一次工具调用", () => {
+  it("末位执行行先跑全量门禁再提交、再交付，交付命令作为本轮最后一次工具调用", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未写先跑门禁").toContain("在 `task commit` 之前跑")
     expect(report, "report 未写最后一次工具调用").toContain("本轮最后一次工具调用")
