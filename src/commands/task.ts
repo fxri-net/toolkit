@@ -1195,7 +1195,7 @@ export function registerTasksCommands(program: Command): void {
         })
         if (options.dryRun) console.log(line.hint(`[预演] 将更新：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))
         else console.log(line.ok(`已更新任务：${result.file}${result.changes.length > 0 ? `（${result.changes.join("、")}）` : "（无变化）"}`))
-        if (!options.dryRun && options.status === "进行中") console.log(line.hint("开工提醒：确认计划表已在回复正文展示一次；不要重复贴表；展示不是新闸门，已授权请在同一流程转进行中，不得停在展示。"))
+        if (!options.dryRun && options.status === "进行中") console.log(line.hint("开工提醒：授权后须重新打印并贴出计划表一次（评审期展示不算）；展示不是新闸门，已授权请在同一流程转进行中。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
