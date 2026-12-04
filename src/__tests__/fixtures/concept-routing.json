@@ -56,7 +56,9 @@
     { "text": "概念和技能有什么区别", "expect": "concept-distribution" },
     { "text": "历史检查可信吗", "expect": "history-integrity-check" },
     { "text": "为什么只检查部分文件", "expect": "history-integrity-check" },
-    { "text": "整体重命名要改哪些地方", "expect": "holistic-rename" }
+    { "text": "整体重命名要改哪些地方", "expect": "holistic-rename" },
+    { "text": "从根源上修复，不要补丁式处理", "expect": "root-cause-fix" },
+    { "text": "判不准意图时直接开工还是先问", "expect": "intent-judgment" }
   ],
   "paraphrases": [
     { "text": "帮我把提交历史整理一下", "expect": "history-compaction" },

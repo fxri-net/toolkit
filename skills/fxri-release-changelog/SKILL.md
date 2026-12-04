@@ -1,9 +1,9 @@
 ---
 name: fxri-release-changelog
-description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次要写或改变更集、抬版本、写 CHANGELOG、打标签、发布、推送，或用户表达发版与记录变更的意图，就默认加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常提交（commit message 撰写与 git 提交，由提交规则承接）。
+description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次交付物落在这些产物与动作上——变更集文件（`.changeset/*.md`）、更新日志、版本号、标签、发布与推送——就默认加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常提交（commit message 撰写与 git 提交，由提交规则承接）。
 license: MIT
 metadata:
-  version: "1.4.36"
+  version: "1.4.37"
   tier: optional
   type: practice
   scope: general
@@ -14,13 +14,14 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.36（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.4.37（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
 - 记录变更（创建变更集）、消费变更集发版、格式化 CHANGELOG（语义触发，不要求字面一致；触发词见 frontmatter `description`）
-- 触发前置条件：**用户明确表达发版或记录变更意图**。⚠️ **git 提交 ≠ 发版**：用户说「提交个版本 / 先提交一版 / 提交一下 / commit 这版」通常指把当前改动 git 提交（涉及任务时先走 fxri-plan-task / fxri-plan-recap 收尾再提交），**不触发本技能**；纯日常对话出现「版本」字样也不触发
-- 拿不准用户意图时向用户确认，不猜
+- 产物判据：本次交付物落在变更说明与发布产物上——变更集文件（`.changeset/*.md`）、更新日志、版本号、标签、发布与推送。满足即加载，不以是否说出「发版」「记录变更」为判据。
+- ⚠️ **git 提交 ≠ 发版**：用户说「提交个版本 / 先提交一版 / 提交一下 / commit 这版」通常指把当前改动 git 提交（涉及任务时先走 fxri-plan-task / fxri-plan-recap 收尾再提交），**不触发本技能**；纯日常对话出现「版本」字样也不触发
+- 拿不准用户意图时向用户确认，不猜；评估 / 整理 / 清理变更集先按 `references/changeset-curation.md` 只读盘点
 
 **何时不使用**：日常 commit message 撰写、git 提交操作、与发版无关的文档修改。日常提交完成后的进度汇报交付见 `fxri-plan-task` 技能参考 `report.md`：`task report` 作为本轮最后一次工具调用（兄弟技能未装时读技能源目录同名文件）。
 
