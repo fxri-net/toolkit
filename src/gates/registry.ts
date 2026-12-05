@@ -43,6 +43,7 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "conventions-history", label: "演进记录追加位次", waivable: true },
   { id: "skill-lint", label: "技能规范校验", waivable: true },
   { id: "version-markers", label: "版本标记统一两段式", waivable: true },
+  { id: "version-deltas", label: "版本增量（跳级 / 重复递增）", waivable: true },
   { id: "commit-archive", label: "提交归档一致性", waivable: true },
   { id: "archive-normalize", label: "归档块归一", waivable: true },
   { id: "archive-placement", label: "归档落位检查", waivable: true },

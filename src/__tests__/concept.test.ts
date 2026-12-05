@@ -95,6 +95,23 @@ describe("概念目录", () => {
     }
   })
 
+  it("变体命名：无括号状态词、名称与 id 全局唯一、变体名不等于概念名", () => {
+    const names = new Set<string>()
+    const ids = new Set<string>()
+    for (const concept of catalog.concepts) {
+      for (const variant of concept.variants as Array<{ id: string; name: string }>) {
+        const label = `${concept.id}/${variant.id}`
+        expect(/[（）()]/.test(variant.name), `${label} 名称不得用括号承载状态：${variant.name}`).toBe(false)
+        expect(/默认|推荐/.test(variant.name), `${label} 名称不得写默认 / 推荐：${variant.name}`).toBe(false)
+        expect(names.has(variant.name), `变体名称重复：${variant.name}`).toBe(false)
+        expect(ids.has(variant.id), `变体 id 重复：${variant.id}`).toBe(false)
+        expect(variant.name === concept.name, `${label} 变体名不得等于概念名`).toBe(false)
+        names.add(variant.name)
+        ids.add(variant.id)
+      }
+    }
+  })
+
   it("概念 id 唯一，related 与概念包引用可解析", () => {
     const ids = new Set(catalog.concepts.map((concept) => concept.id))
     expect(ids.size).toBe(catalog.concepts.length)

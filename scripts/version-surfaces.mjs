@@ -200,24 +200,25 @@ export function buildVersionSurfaces(root) {
 }
 
 /**
- * 扫描 src 下的版本常量声明：用于注册完整性与整数写法检查。
+ * 扫描 src 与 scripts 下的版本常量声明：用于注册完整性与整数写法检查。
  * 只收录字符串、整数与 { major, minor } 对象，正则常量（如 STRICT_SKILL_VERSION）不参与。
+ * scripts 下的生成物与测试 fixture 目录不扫描。
  * @param {string} root 仓库根
  * @return {Array<{symbol: string, file: string, line: number, valueText: string}>} 声明列表
  */
 export function collectVersionDeclarations(root) {
-  const srcDir = join(root, "src")
-  if (!existsSync(srcDir)) return []
+  const roots = [join(root, "src"), join(root, "scripts")]
   const files = []
+  const skipped = new Set(["__tests__", "__fixtures__", "fixtures", "node_modules", "dist"])
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === "__tests__") continue
+      if (skipped.has(entry.name) || entry.name.startsWith("tmp-")) continue
       const full = join(dir, entry.name)
       if (entry.isDirectory()) walk(full)
-      else if (/\.(ts|tsx)$/.test(entry.name)) files.push(full)
+      else if (/\.(ts|tsx|mjs)$/.test(entry.name)) files.push(full)
     }
   }
-  walk(srcDir)
+  for (const dir of roots) if (existsSync(dir)) walk(dir)
   const pattern = /(?:const|let|var)\s+([A-Z][A-Z0-9_]*_VERSION)\s*(?::[^=\n]+)?=\s*([^\n]+)/g
   const declarations = []
   for (const file of files) {

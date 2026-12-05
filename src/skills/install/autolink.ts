@@ -8,7 +8,12 @@ import { readSkillsState, writeSkillsState } from "../state"
 import { STATE_FORMAT, STATE_SCHEMA_VERSION, type SkillStateSource, type SkillStateTarget } from "../types"
 
 
-export function autoLinkSkills(): number {
+// 非替换模式下遇到非本包条目时的回调：只上报名字，提示文案与计数由调用方负责
+export interface AutoLinkOptions {
+  onForeignEntry?: (name: string) => void
+}
+
+export function autoLinkSkills(options: AutoLinkOptions = {}): number {
   const section = getConfigSection("skills")
   if (section?.autoLink === false) return 0
   if (isCiEnv()) return 0
@@ -26,7 +31,8 @@ export function autoLinkSkills(): number {
 
   // 期望链接目标：稳定锚点（升级时锚点由 pnpm 重写，链接不随版本段失效）
   const linkDir = skillsLinkDir()
-  const replaceForeign = section?.autoLinkReplaceForeign !== false
+  // 默认不替换：只有显式把开关设为 true 才清理实体条目重建为链接
+  const replaceForeign = section?.autoLinkReplaceForeign === true
   const linkType = process.platform === "win32" ? "junction" : "dir"
 
   let repaired = 0
@@ -52,7 +58,10 @@ export function autoLinkSkills(): number {
         const kind = dirent ? classifyExisting(dest, linkTarget, dirent) : "absent"
         if (kind === "link-ok") return true
         // 非替换模式：现场是实体目录/普通文件时一律不动，记录照留（用户可显式 install --force 处置）
-        if (!replaceForeign && (kind === "dir" || kind === "file")) return true
+        if (!replaceForeign && (kind === "dir" || kind === "file")) {
+          options.onForeignEntry?.(entry.name)
+          return true
+        }
         // 悬空或指向其他版本：删链重建；实体目录/文件按开关先清理
         try {
           if (kind !== "absent") removeArtifact(dest, target.dir)

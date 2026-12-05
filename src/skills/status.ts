@@ -32,6 +32,8 @@ import {
   type ExistingKind,
 } from "./source"
 import { projectStateFile, readProjectState, readSkillsState, skillsStateFile } from "./state"
+import { readDiscoveredScannedAt } from "./source/discover"
+import { getHomeDir } from "../config"
 import { hasProjectSkillAdoption } from "./install/project"
 import { resolveSavedProjectSelection, resolveSavedSelection, type SelectionSkill } from "./selection"
 import { readProjectSkillsConfig, readSkillsDeliveryConfig, readSkillsInstallConfig } from "./config"
@@ -40,6 +42,7 @@ import { derivePolicyDelivery, loadPolicyDeliveryContext } from "./policy-delive
 import { resolveGateSetting } from "./gate"
 import { readTextFile } from "../read-text"
 import {
+  AGENT_SKILL_DIRS,
   SKILL_ENTRY,
   type PackageSkill,
   type PendingConvergence,
@@ -337,8 +340,10 @@ export function skillsStatus(): SkillsStatusReport {
     hasSaved ? baseSelected : new Set([...baseSelected, ...(recorded?.entries.map((entry) => entry.name) ?? [])])
 
   const out: TargetStatus[] = []
-  const pendingAgents: Array<{ dir: string; label: string }> = []
+  const pendingAgents: Array<{ dir: string; label: string; dirEnv?: string }> = []
   const unselectedAgents: Array<{ name: string; dir: string; label: string }> = []
+  // 注册表里的家目录变量：不可用目标按变量名给出定位提示，不再统一叫「未安装」
+  const dirEnvByName = new Map(AGENT_SKILL_DIRS.map((agent) => [agent.name, agent.dirEnv]))
   // 已纳入报告的目录，用于循环后补报「状态文件登记但不在解析结果里」的目标
   const resolved = new Set<string>()
   for (const target of targets) {
@@ -346,7 +351,7 @@ export function skillsStatus(): SkillsStatusReport {
     // 发现层目标未写入过时只在报告末尾单列，避免把第三方技能目录混进写入目标清单
     if (target.discovered && !recorded) continue
     if (!target.available && target.kind === "agent") {
-      pendingAgents.push({ dir: target.dir, label: target.label })
+      pendingAgents.push({ dir: target.dir, label: target.label, dirEnv: dirEnvByName.get(target.name) })
       continue
     }
     const targetSelected = target.name ? targetSelectedByName(target.name) : true
@@ -441,6 +446,8 @@ export function skillsStatus(): SkillsStatusReport {
     discovered: targets
       .filter((target) => target.discovered && !stateByDir.has(pathKey(target.dir)))
       .map((target) => ({ name: target.name, dir: target.dir, label: target.label })),
+    // 发现层扫描时点：只读缓存，不触发扫描；无缓存（本次现扫）为 null
+    scannedAt: readDiscoveredScannedAt(getHomeDir()),
     unselectedAgents,
     legacyTargets,
   }

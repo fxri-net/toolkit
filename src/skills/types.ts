@@ -63,6 +63,8 @@ export interface AgentEntry {
   name: string
   label: string
   dir: string
+  // 项目级技能目录：仅显式声明者参与项目面落点候选；与全局 dir 相同也须显式写
+  projectDir?: string
   dirEnv?: string
   detect?: string[]
   detectEnv?: Record<string, string>
@@ -227,11 +229,13 @@ export interface SkillsStatusReport {
   targets: TargetStatus[]
   // 自定义全局目标的回收风险提示：仅提示，不改变安装 / 卸载行为
   targetWarnings: Array<{ dir: string; label: string; message: string }>
-  pendingAgents: Array<{ dir: string; label: string }>
+  pendingAgents: Array<{ dir: string; label: string; dirEnv?: string }>
   // 本机已安装的 canonical 共读 agent：它们与主目标同路径，写入目标里看不到，需单列呈现
   canonicalReaders: CanonicalReader[]
   // 运行时发现但尚未写入的候选目录：默认不参与安装，需 --agent / --all-agents 显式纳入
   discovered: Array<{ name: string; dir: string; label: string }>
+  // 发现层最近一次扫描时点（ISO）；无缓存时为 null，表示本次现扫
+  scannedAt: string | null
   // 已检测到、但不在长期选择集内的注册表 agent：提示可显式纳入，避免「装了却收不到技能」无从判断
   unselectedAgents: Array<{ name: string; dir: string; label: string }>
   // 历史落点残留：状态文件有登记、目录仍在、且已不是当前分发目标，提示可清理（不自动删除）

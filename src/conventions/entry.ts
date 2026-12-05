@@ -2,6 +2,7 @@
 // 落点取项目级技能目录（随 git 提交、团队共享），与 src/skills.ts 的全局软链分发是两套互不干扰的面
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import agentsRegistry from "../../schemas/agents.json"
 import { readTextFile } from "../read-text"
 import { compareEntryVersion, ENTRY_MARKER, ENTRY_VERSION, entryVersionText, readEntryVersion, type EntryVersion } from "./format"
 
@@ -9,34 +10,14 @@ import { compareEntryVersion, ENTRY_MARKER, ENTRY_VERSION, entryVersionText, rea
 export const ENTRY_SHELL_NAME = "toolkit-conventions"
 // 技能标识文件：目录内含该文件才计为一个技能
 export const SKILL_ENTRY = "SKILL.md"
-// 项目级技能目录候选：全部已存在者各写一份（多 agent 混用团队都能读到）；全部缺失时回落到中立共识目录
-// 收录口径：改编自 vercel-labs/skills 的 agent 表（MIT，Copyright (c) 2026 Vercel, Inc.，
-// https://github.com/vercel-labs/skills）中的项目级技能目录，且落点是仓库内专用配置目录；agent/skills 为 eve 的项目级目录
-// 拒绝收录：裸 skills（OpenClaw，落在仓库根，会污染根目录）、data/skills（AstrBot，落在数据目录）
-// .cursor/skills 与 .trae-cn/skills 是这两家 agent 的全局目录，项目级分别读 .agents/skills、.trae/skills，收录会写到错误位置
-export const PROJECT_SKILL_DIRS = [
-  ".agents/skills",
-  ".trae/skills",
-  ".claude/skills",
-  "agent/skills",
-  ".augment/skills",
-  ".codebuddy/skills",
-  ".continue/skills",
-  ".crush/skills",
-  ".devin/skills",
-  ".goose/skills",
-  ".grok/skills",
-  ".hermes/skills",
-  ".iflow/skills",
-  ".junie/skills",
-  ".kiro/skills",
-  ".openhands/skills",
-  ".qwen/skills",
-  ".roo/skills",
-  ".windsurf/skills",
-]
 // 回落落点：无任一候选目录时的默认目录（多家 agent 共读的中立共识目录）
 export const FALLBACK_SKILL_DIR = ".agents/skills"
+// 项目级技能目录候选：从 agent 注册表的 projectDir 派生（注册表是唯一事实源），首项固定为中立共识目录
+// 收录口径与拒绝项（裸 skills、data/skills、全局目录误收）以 schemas/agents.json 的 projectDir 为准；顺序随注册表 name 升序
+const registryProjectDirs = (agentsRegistry as Array<{ projectDir?: string }>)
+  .map((agent) => agent.projectDir)
+  .filter((dir): dir is string => Boolean(dir))
+export const PROJECT_SKILL_DIRS: string[] = [...new Set([FALLBACK_SKILL_DIR, ...registryProjectDirs])]
 
 // AGENTS.md 指针块标记：仅当 AGENTS.md 已存在时幂等追加，不新建文件
 export const AGENTS_POINTER_START = "<!-- toolkit-conventions-pointer:start -->"
@@ -59,9 +40,10 @@ export interface EntryShellAlert {
 
 // 壳 description 触发面：按四段式写加载条件，不写内容摘要，内容摘要会随载体演进而失真
 const ENTRY_SHELL_DESCRIPTION =
-  "项目协作规范：本项目沉淀的协作规范条文与维护方式。只要本次要查阅或遵循本项目规范、判断某条规范如何落地，或新增与修订规范，就加载；用户没点名规范也算。进入后先读入口指向的规范索引，按索引路由取用，不涉及本项目规范就直接退出。唯一不覆盖：规范之外的具体业务实现。"
+  "项目协作规范：本项目沉淀的协作规范条文与维护方式。只要本次要出方案、做评估、下结论或动手改动，或查阅、遵循、修订本项目规范，就加载；用户没点名规范也算。进入后先读入口指向的规范索引，按索引路由取用，不涉及本项目规范就直接退出。唯一不覆盖：规范之外的具体业务实现。"
 
 // 壳正文：不写死任务区路径（任务区可外置），由 AI 按项目配置解析
+// 形态对齐 plan 系列技能：何时使用 → 取用顺序 → 默认约束 → 退出说明，条文一律不进壳
 export function buildEntryShell(): string {
   return [
     "---",
@@ -71,11 +53,19 @@ export function buildEntryShell(): string {
     "",
     ENTRY_MARKER,
     "<!-- 由 toolkit task init 生成，可安全删除；需要时重跑 toolkit task init 即可补齐 -->",
-    "本技能只是入口，不承载条文。按以下顺序取用：",
+    "本技能只是入口，不承载条文。",
+    "",
+    "**何时使用**：出方案 / 评估 / 下结论 / 动手改动之前；查阅、遵循、修订本项目规范时。",
+    "",
+    "按以下顺序取用：",
     "",
     "1. 读本项目任务区下的 `conventions/index.md`；任务区默认 `.tasks`，项目配置声明了 `task.dir` 时按声明路径。",
     "2. 按 `index.md` 的「用法说明」节与索引行路由，只读命中的分册或单一事实源；无命中即止，不兜底全读。",
     "3. 条文以各文件的单一事实源为准，本入口不复述。",
+    "",
+    "**默认约束**：未读索引不得给出方案 / 评估结论 / 开始改动；只读索引一次，无命中即止；不涉及本项目规范即退出。",
+    "",
+    "分工：plan 系列技能管流程（建档 / 闸门 / 归档），本壳管条文，两者不互相替代。",
     "",
     "不涉及本项目协作规范时直接退出，不必读完。",
     "",

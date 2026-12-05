@@ -39,7 +39,8 @@
   {
     "name": "augment",
     "label": "Augment",
-    "dir": ".augment/skills"
+    "dir": ".augment/skills",
+    "projectDir": ".augment/skills"
   },
   {
     "name": "autohand-code",
@@ -56,16 +57,18 @@
     "name": "claude-code",
     "label": "Claude Code",
     "dir": ".claude/skills",
+    "projectDir": ".claude/skills",
     "dirEnv": "CLAUDE_CONFIG_DIR"
   },
   {
     "name": "cline",
     "label": "Cline",
     "dir": ".agents/skills",
-    "viaCanonical": true,
+    "projectDir": ".agents/skills",
     "detect": [
       ".cline"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "codearts-agent",
@@ -75,7 +78,8 @@
   {
     "name": "codebuddy",
     "label": "CodeBuddy",
-    "dir": ".codebuddy/skills"
+    "dir": ".codebuddy/skills",
+    "projectDir": ".codebuddy/skills"
   },
   {
     "name": "codemaker",
@@ -91,14 +95,14 @@
     "name": "codex",
     "label": "Codex",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".codex",
       "/etc/codex"
     ],
     "detectEnv": {
       "CODEX_HOME": ""
-    }
+    },
+    "viaCanonical": true
   },
   {
     "name": "command-code",
@@ -108,7 +112,8 @@
   {
     "name": "continue",
     "label": "Continue",
-    "dir": ".continue/skills"
+    "dir": ".continue/skills",
+    "projectDir": ".continue/skills"
   },
   {
     "name": "cortex",
@@ -118,7 +123,8 @@
   {
     "name": "crush",
     "label": "Crush",
-    "dir": ".config/crush/skills"
+    "dir": ".config/crush/skills",
+    "projectDir": ".crush/skills"
   },
   {
     "name": "cursor",
@@ -137,30 +143,38 @@
     "name": "deepseek-harness",
     "label": "DeepSeek Harness",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".dsh"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "devin",
     "label": "Devin for Terminal",
     "dir": ".config/devin/skills",
+    "projectDir": ".devin/skills",
     "dirEnv": "XDG_CONFIG_HOME"
   },
   {
     "name": "dexto",
     "label": "Dexto",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".dexto"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "droid",
     "label": "Droid",
     "dir": ".factory/skills"
+  },
+  {
+    "name": "eve",
+    "label": "Eve",
+    "dir": ".agents/skills",
+    "projectDir": "agent/skills",
+    "viaCanonical": true
   },
   {
     "name": "firebender",
@@ -185,30 +199,35 @@
   {
     "name": "github-copilot",
     "label": "GitHub Copilot",
-    "dir": ".copilot/skills"
+    "dir": ".copilot/skills",
+    "dirEnv": "COPILOT_HOME"
   },
   {
     "name": "goose",
     "label": "Goose",
     "dir": ".config/goose/skills",
+    "projectDir": ".goose/skills",
     "dirEnv": "XDG_CONFIG_HOME"
   },
   {
     "name": "grok",
     "label": "Grok Build",
     "dir": ".grok/skills",
+    "projectDir": ".grok/skills",
     "dirEnv": "GROK_HOME"
   },
   {
     "name": "hermes-agent",
     "label": "Hermes Agent",
     "dir": ".hermes/skills",
+    "projectDir": ".hermes/skills",
     "dirEnv": "HERMES_HOME"
   },
   {
     "name": "iflow-cli",
     "label": "iFlow CLI",
-    "dir": ".iflow/skills"
+    "dir": ".iflow/skills",
+    "projectDir": ".iflow/skills"
   },
   {
     "name": "inference-sh",
@@ -223,7 +242,8 @@
   {
     "name": "junie",
     "label": "Junie",
-    "dir": ".junie/skills"
+    "dir": ".junie/skills",
+    "projectDir": ".junie/skills"
   },
   {
     "name": "kilo",
@@ -246,16 +266,17 @@
     "name": "kimi-code-cli",
     "label": "Kimi Code CLI",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".kimi-code",
       ".kimi"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "kiro-cli",
     "label": "Kiro CLI",
-    "dir": ".kiro/skills"
+    "dir": ".kiro/skills",
+    "projectDir": ".kiro/skills"
   },
   {
     "name": "kode",
@@ -271,10 +292,10 @@
     "name": "loaf",
     "label": "Loaf",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".loaf"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "mcpjam",
@@ -335,16 +356,17 @@
   {
     "name": "openhands",
     "label": "OpenHands",
-    "dir": ".openhands/skills"
+    "dir": ".openhands/skills",
+    "projectDir": ".openhands/skills"
   },
   {
     "name": "pi",
     "label": "Pi",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".pi/agent"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "pochi",
@@ -364,10 +386,10 @@
     "name": "promptscript",
     "label": "PromptScript",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".promptscript"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "qoder",
@@ -382,7 +404,8 @@
   {
     "name": "qwen-code",
     "label": "Qwen Code",
-    "dir": ".qwen/skills"
+    "dir": ".qwen/skills",
+    "projectDir": ".qwen/skills"
   },
   {
     "name": "reasonix",
@@ -398,7 +421,8 @@
   {
     "name": "roo",
     "label": "Roo Code",
-    "dir": ".roo/skills"
+    "dir": ".roo/skills",
+    "projectDir": ".roo/skills"
   },
   {
     "name": "rovodev",
@@ -409,13 +433,13 @@
     "name": "sarvam-code",
     "label": "Sarvam Code",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".sarvam"
     ],
     "detectEnv": {
       "SARVAM_HOME": ""
-    }
+    },
+    "viaCanonical": true
   },
   {
     "name": "tabnine-cli",
@@ -438,7 +462,8 @@
   {
     "name": "trae",
     "label": "Trae",
-    "dir": ".trae/skills"
+    "dir": ".trae/skills",
+    "projectDir": ".trae/skills"
   },
   {
     "name": "trae-cn",
@@ -455,20 +480,22 @@
     "name": "warp",
     "label": "Warp",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".warp"
-    ]
+    ],
+    "viaCanonical": true
   },
   {
     "name": "windsurf",
     "label": "Windsurf",
-    "dir": ".codeium/windsurf/skills"
+    "dir": ".codeium/windsurf/skills",
+    "projectDir": ".windsurf/skills"
   },
   {
     "name": "workbuddy",
     "label": "WorkBuddy",
-    "dir": ".workbuddy/skills"
+    "dir": ".workbuddy/skills",
+    "projectDir": ".workbuddy/skills"
   },
   {
     "name": "zcode",
@@ -483,7 +510,6 @@
     "name": "zed",
     "label": "Zed",
     "dir": ".agents/skills",
-    "viaCanonical": true,
     "detect": [
       ".config/zed"
     ],
@@ -491,7 +517,8 @@
       "XDG_CONFIG_HOME": "zed",
       "APPDATA": "Zed",
       "FLATPAK_XDG_CONFIG_HOME": "zed"
-    }
+    },
+    "viaCanonical": true
   },
   {
     "name": "zencoder",

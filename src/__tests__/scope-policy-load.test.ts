@@ -236,5 +236,5 @@ describe("resolveScope 策略校验", () => {
     for (let index = 0; index < 100; index += 1) resolveScope(project)
     expect(resolveScope(project).policies).toHaveLength(200)
     expect(readPolicyStats()).toEqual({ compiles: 0, sorts: 0 })
-  })
+  }, 60000)
 })

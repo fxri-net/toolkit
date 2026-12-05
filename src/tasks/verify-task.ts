@@ -46,18 +46,22 @@ export interface RunAffectedOptions {
 const TEST_ALIASES: Record<string, string[]> = {
   "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
   "src/conventions/shape.ts": ["src/__tests__/conventions-status.test.ts"],
+  "src/conventions/status.ts": ["src/__tests__/conventions-status.test.ts"],
+  "src/conventions/entry.ts": ["src/__tests__/task-init.test.ts"],
   "src/docs/theme.ts": ["src/__tests__/docs-theme.test.ts"],
   "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
   "src/gates/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/commands/skill.ts": ["src/__tests__/options-matrix.test.ts"],
   "src/skills/install/common.ts": ["src/__tests__/skills.test.ts"],
+  "src/skills/install/autolink.ts": ["src/__tests__/skills.test.ts"],
+  "src/ignore/fragments.ts": ["src/__tests__/task-init.test.ts"],
   "src/skills/install/global.ts": ["src/__tests__/skills.test.ts"],
   "src/skills/install/project.ts": ["src/__tests__/skills.test.ts"],
   "src/skills/lint.ts": ["src/__tests__/skills-lint.test.ts"],
+  "src/skills/source/discover.ts": ["src/__tests__/skills-discover-cache.test.ts", "src/__tests__/skills-targets.test.ts"],
   "src/skills/bump.ts": ["src/__tests__/skills-bump.test.ts"],
   "src/skills/source/remote.ts": ["src/__tests__/skills-remote.test.ts"],
   "src/skills/source/targets.ts": ["src/__tests__/skills-targets.test.ts", "src/__tests__/skills.test.ts"],
-  "src/skills/source/discover.ts": ["src/__tests__/skills-targets.test.ts"],
   "src/skills/types.ts": ["src/__tests__/skills.test.ts", "src/__tests__/skills-targets.test.ts"],
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
@@ -89,6 +93,7 @@ const SCRIPT_TEST_ALIASES: Record<string, string> = {
   "scripts/version-surfaces.mjs": "src/__tests__/version-deltas.test.ts",
   "scripts/check-version-deltas.mjs": "src/__tests__/version-deltas.test.ts",
   "scripts/check-version-markers.mjs": "src/__tests__/version-markers.test.ts",
+  "scripts/generate-skill-dirs.mjs": "src/__tests__/generators-self-test.test.ts",
 }
 
 // 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）

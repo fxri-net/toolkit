@@ -42,7 +42,7 @@ vi.mock("../command-registry", async (importOriginal) => {
 })
 
 import { collectStatus } from "../status"
-import { runStatus } from "../commands/status"
+import { collectSurfaceAudit, runStatus } from "../commands/status"
 import { JSON_ENVELOPE_VERSION } from "../json-output"
 
 // 健康现场的各域返回值：只含聚合层读取的字段
@@ -90,13 +90,13 @@ afterEach(() => {
 })
 
 describe("collectStatus 三现场", () => {
-  it("健康现场：五个区块齐备、无问题、结论为整体健康", () => {
+  it("健康现场：六个区块齐备、无问题、结论为整体健康", () => {
     const dir = makeDir(true)
     const report = collectStatus("1.2.3", dir)
     expect(report.initialized).toBe(true)
     expect(report.ok).toBe(true)
     expect(report.summary).toBe("整体健康")
-    expect(report.sections.map((section) => section.id)).toEqual(["tasks", "skills", "config", "docs", "version"])
+    expect(report.sections.map((section) => section.id)).toEqual(["tasks", "skills", "config", "docs", "carrier", "version"])
     expect(report.issues).toEqual([])
     expect(report.errorCount).toBe(0)
     expect(report.warnCount).toBe(0)
@@ -194,6 +194,52 @@ describe("collectStatus 三现场", () => {
   })
 })
 
+describe("规格面取证", () => {
+  it("按规格面清单逐面给结论，未适用的面标不适用", () => {
+    const dir = makeDir(true)
+    const rows = collectSurfaceAudit(collectStatus("1.2.3", dir), dir)
+    expect(rows.map((row) => row.id)).toEqual([
+      "tasks",
+      "entry",
+      "ignore",
+      "config",
+      "scripts",
+      "skills",
+      "docs",
+      "changelog",
+      "rule-sync",
+      "prepare",
+      "runtime",
+      "changeset",
+    ])
+    // 健康现场：缺陷面均无缺口；未落地文档主题 / 镜像 / 规则快照 / 变更集标不适用
+    expect(rows.every((row) => row.state === "ok" || row.state === "skip")).toBe(true)
+    expect(rows.find((row) => row.id === "changelog")?.state).toBe("skip")
+    expect(rows.find((row) => row.id === "changeset")?.state).toBe("skip")
+  })
+
+  it("迁移项按可自动 / 需人工映射到对应规格面", () => {
+    const dir = makeDir(true)
+    stubs.detectUpgradeItems.mockReturnValue([
+      { id: "config:project", surface: "config", layers: ["project"], action: "旧段名", risk: "low", files: [], reason: "", status: "planned" },
+      {
+        id: "project:package",
+        surface: "project-file",
+        layers: ["project"],
+        action: "改写 1 处：prepare 钩子旧写法「toolkit init」",
+        risk: "medium",
+        files: [],
+        reason: "",
+        status: "manual",
+      },
+    ])
+    const rows = collectSurfaceAudit(collectStatus("1.2.3", dir), dir)
+    expect(rows.find((row) => row.id === "config")?.state).toBe("auto")
+    expect(rows.find((row) => row.id === "prepare")?.state).toBe("manual")
+    expect(rows.find((row) => row.id === "scripts")?.state).toBe("ok")
+  })
+})
+
 describe("runStatus 输出与退出码", () => {
   it("--check 仅在 error 级问题存在时退出 1", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
@@ -217,6 +263,30 @@ describe("runStatus 输出与退出码", () => {
     expect(log).toHaveBeenCalled()
   })
 
+  it("--check 输出末尾追加规格面取证，且不改退出码", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    process.chdir(makeDir(true))
+    runStatus({ check: true }, "1.2.3")
+    const output = log.mock.calls.map((call) => call.join(" ")).join("\n")
+    expect(output).toContain("规格面取证（--check 只读，不计入退出码）：")
+    expect(output).toContain("任务区与载体：已达标")
+    expect(process.exitCode).toBe(0)
+  })
+
+  it("--check --format json 带 surfaceAudit，非 --check 时不带", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    process.chdir(makeDir(true))
+
+    runStatus({ check: true, format: "json" }, "1.2.3")
+    const checked = JSON.parse(log.mock.calls.map((call) => call.join(" ")).join("\n")) as { data: { surfaceAudit?: unknown[] } }
+    expect(checked.data.surfaceAudit).toHaveLength(12)
+
+    log.mockClear()
+    runStatus({ format: "json" }, "1.2.3")
+    const plain = JSON.parse(log.mock.calls.map((call) => call.join(" ")).join("\n")) as { data: { surfaceAudit?: unknown[] } }
+    expect(plain.data.surfaceAudit).toBeUndefined()
+  })
+
   it("--format json 输出统一信封：schemaVersion / command / code / message / data / extend / debug / issues", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     const dir = makeDir(true)
@@ -234,7 +304,7 @@ describe("runStatus 输出与退出码", () => {
     const data = payload.data as { version: string; initialized: boolean; sections: unknown[] }
     expect(data.version).toBe("1.2.3")
     expect(data.initialized).toBe(true)
-    expect(data.sections).toHaveLength(5)
+    expect(data.sections).toHaveLength(6)
   })
 
   it("--format json：迁移项进入 sections，顶层键与 issues 不变", () => {

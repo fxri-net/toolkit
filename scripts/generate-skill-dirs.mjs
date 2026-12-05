@@ -1,4 +1,4 @@
-// 项目面技能候选目录表生成器：从 src/conventions/entry.ts 的 PROJECT_SKILL_DIRS 生成标记块
+// 项目面技能候选目录表生成器：从 schemas/agents.json 的 projectDir 生成标记块（与 src/conventions/entry.ts 的派生同源）
 // 用法：node scripts/generate-skill-dirs.mjs [--check] [--self-test]
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url"
 import { applyBlock } from "./lib/markers.mjs"
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-const sourceFile = join(root, "src", "conventions", "entry.ts")
+const registryFile = join(root, "schemas", "agents.json")
 const START = "<!-- toolkit:skill-dirs:start -->"
 const END = "<!-- toolkit:skill-dirs:end -->"
+// 中立共识目录：无任一候选目录时的回落落点，恒为首项
+const FALLBACK_SKILL_DIR = ".agents/skills"
 // 三处展示同一份清单：包内技能说明、文档站配置参考与技能内的离线副本
 const TARGET_FILES = ["skills/README.md", "docs/config/skill.md", "skills/fxri-plan-task/references/skill-dirs.generated.md"]
 // 首列补注：真源目录与特殊命名目录，其余按目录名直出
@@ -18,19 +20,16 @@ const NOTES = new Map([
 ])
 
 /**
- * 从源码文本解析候选目录清单。
- * @param {string} text src/conventions/entry.ts 内容
+ * 从注册表派生候选目录：首项固定为中立共识目录，其余按注册表顺序（name 升序）取 projectDir 并去重。
+ * @param {Array<{ projectDir?: string }>} registry schemas/agents.json 内容
  * @return {string[]} 候选目录（仓库根相对）
  */
-export function parseSkillDirs(text) {
-  const block = /export const PROJECT_SKILL_DIRS = \[([\s\S]*?)\n\]/.exec(text)
-  if (!block) throw new Error("src/conventions/entry.ts 未找到 PROJECT_SKILL_DIRS")
-  const dirs = [...block[1].matchAll(/"([^"]+)"/g)].map((match) => match[1])
-  const declared = [...block[1].matchAll(/^\s*"[^"]+",?\s*$/gm)].length
-  if (dirs.length === 0) throw new Error("PROJECT_SKILL_DIRS 为空，候选目录表无从生成")
-  if (dirs.length !== declared) {
-    throw new Error(`解析到 ${dirs.length} 个候选目录，但源码出现 ${declared} 行目录声明，结构可能已变化`)
+export function readSkillDirs(registry) {
+  const dirs = [FALLBACK_SKILL_DIR]
+  for (const agent of registry) {
+    if (agent.projectDir && !dirs.includes(agent.projectDir)) dirs.push(agent.projectDir)
   }
+  if (dirs.length < 2) throw new Error("注册表未声明任何 projectDir，候选目录表无从生成")
   return dirs
 }
 
@@ -47,11 +46,20 @@ export function renderTableBody(dirs) {
   ].join("\n")
 }
 
-// 假现场：解析、计数与单列渲染都在内存中断言，不写盘
+// 假现场：派生、去重与单列渲染都在内存中断言，不写盘
 function selfTest() {
-  const sample = parseSkillDirs('export const PROJECT_SKILL_DIRS = [\n  ".agents/skills",\n  ".trae/skills",\n  "agent/skills",\n]')
+  const sample = readSkillDirs([
+    { projectDir: ".trae/skills" },
+    { projectDir: ".agents/skills" },
+    { projectDir: ".trae/skills" },
+    {},
+    { projectDir: "agent/skills" },
+  ])
   const body = renderTableBody(sample)
   const ok =
+    sample.length === 3 &&
+    sample[0] === FALLBACK_SKILL_DIR &&
+    sample.includes("agent/skills") &&
     body.includes("（3 个，") &&
     body.includes("- `.agents/skills/`（真源）") &&
     body.includes("- `agent/skills/`（Eve）") &&
@@ -60,7 +68,7 @@ function selfTest() {
     console.error("⚠️ 候选目录生成器自检失败：单列渲染不符合预期")
     process.exit(1)
   }
-  console.log("候选目录生成器自检通过：解析、计数与单列渲染正常")
+  console.log("候选目录生成器自检通过：派生、去重与单列渲染正常")
 }
 
 if (process.argv.includes("--self-test")) {
@@ -71,7 +79,7 @@ if (process.argv.includes("--self-test")) {
 const check = process.argv.includes("--check")
 let dirs
 try {
-  dirs = parseSkillDirs(readFileSync(sourceFile, "utf8"))
+  dirs = readSkillDirs(JSON.parse(readFileSync(registryFile, "utf8")))
 } catch (error) {
   console.error(`⚠️ ${error instanceof Error ? error.message : String(error)}`)
   process.exit(1)

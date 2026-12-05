@@ -230,7 +230,7 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
   "updateCheck.enabled": true,
   "updateCheck.trustedRegistries": ["registry.npmjs.org"],
   "skills.autoLink": true,
-  "skills.autoLinkReplaceForeign": true,
+  "skills.autoLinkReplaceForeign": false,
   "skillInstall.mode": "skills",
 "skillInstall.targets": undefined,
   "skillDelivery.default": "full",

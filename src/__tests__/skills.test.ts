@@ -1105,9 +1105,21 @@ describe("autoLinkSkills 实体产物开关", () => {
     expect(isLinkTo(join(primaryDir(), wrongName), join(skillsSourceDir(), wrongName))).toBe(true)
   })
 
-  it("未配置开关时实体目录仍被清理重建（默认行为回归）", () => {
+  it("未配置开关时实体目录默认不动，并上报非本包条目", () => {
     const installed = installSkills()
     const dest = replaceWithDir(installed.skills[0]!, "user dir")
+    const foreign: string[] = []
+    expect(autoLinkSkills({ onForeignEntry: (name) => foreign.push(name) })).toBe(0)
+    expect(lstatSync(dest).isSymbolicLink()).toBe(false)
+    expect(readFileSync(join(dest, "SKILL.md"), "utf8")).toBe("user dir")
+    expect(foreign).toEqual([installed.skills[0]])
+  })
+
+  it("显式开启替换时实体目录被清理重建（旧行为可恢复）", () => {
+    const installed = installSkills()
+    const dest = replaceWithDir(installed.skills[0]!, "user dir")
+    writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ skills: { autoLinkReplaceForeign: true } }), "utf8")
+    resetToolkitConfigCache()
     expect(autoLinkSkills()).toBe(1)
     expect(isLinkTo(dest, join(skillsSourceDir(), installed.skills[0]!))).toBe(true)
   })

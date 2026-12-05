@@ -6,11 +6,12 @@ import { execSync } from "node:child_process"
 import { initWorkspace, assertWorkspaceInitDir } from "../tasks/init"
 import { resolveTasksPath } from "../tasks/paths"
 import { isIgnoredByRules } from "../git-ignore"
+import { THIRD_PARTY_RUNTIME_NOTE } from "../ignore/fragments"
 import { todayCompact } from "../date"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { skillsStateFile } from "../skills"
 import { CARRIER_MARKER, ENTRY_MARKER, ENTRY_VERSION, HISTORY_TABLE_HEADER, HISTORY_TITLE, INDEX_TABLE_LINES, entryVersionText } from "../conventions/format"
-import { AGENTS_POINTER_END, AGENTS_POINTER_START, ENTRY_SHELL_NAME, FALLBACK_SKILL_DIR, SKILL_ENTRY } from "../conventions/entry"
+import { AGENTS_POINTER_END, AGENTS_POINTER_START, ENTRY_SHELL_NAME, FALLBACK_SKILL_DIR, PROJECT_SKILL_DIRS, SKILL_ENTRY } from "../conventions/entry"
 import { tempDir } from "./helpers"
 
 // 临时目录中执行 init 并清理
@@ -30,6 +31,18 @@ function track<T extends { cwd: string }>(result: T): T {
 }
 
 describe("initWorkspace 骨架生成", () => {
+  it("项目级候选目录由注册表 projectDir 派生，覆盖原 19 条并含 workbuddy", () => {
+    const legacy = [
+      ".agents/skills", ".trae/skills", ".claude/skills", "agent/skills", ".augment/skills",
+      ".codebuddy/skills", ".continue/skills", ".crush/skills", ".devin/skills", ".goose/skills",
+      ".grok/skills", ".hermes/skills", ".iflow/skills", ".junie/skills", ".kiro/skills",
+      ".openhands/skills", ".qwen/skills", ".roo/skills", ".windsurf/skills",
+    ]
+    for (const dir of legacy) expect(PROJECT_SKILL_DIRS).toContain(dir)
+    expect(PROJECT_SKILL_DIRS).toContain(".workbuddy/skills")
+    expect(new Set(PROJECT_SKILL_DIRS).size).toBe(PROJECT_SKILL_DIRS.length)
+  })
+
   it("工作区批量初始化拒绝显式 --dir", () => {
     expect(() => assertWorkspaceInitDir("tasks")).toThrow("不接受 --dir")
     expect(() => assertWorkspaceInitDir(undefined)).not.toThrow()
@@ -529,7 +542,7 @@ describe("initWorkspace .gitignore 处理", () => {
 
   it("非 git 目录下既有通配已覆盖全部忽略项时整文件保持不动", () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-nongit-glob-"))
-    const original = "node_modules\n*.lock\n*.local.json\n.toolkitrc.*.bak\n.toolkit/\n"
+    const original = "node_modules\n*.lock\n*.local.json\n.toolkitrc.*.bak\n.toolkit/\n.workbuddy/\n"
     writeFileSync(join(cwd, ".gitignore"), original, "utf8")
     const report = initWorkspace(".tasks", cwd)
     // 通配写法按 gitignore 语义判定为已覆盖，不再追加任何行
@@ -552,6 +565,8 @@ describe("initWorkspace .gitignore 处理", () => {
       ".toolkit/*.bak",
       ".toolkitrc.local.json",
       ".toolkitrc.*.bak",
+      "# 第三方工具的本机运行态目录（缓存、记忆等，仅本机有效，不入库）",
+      ".workbuddy/memory/",
     ])
     // 备份组通配只命中配置备份，团队配置本体与其变体不受牵连
     expect(isIgnoredByRules([".toolkitrc.*.bak"], ".toolkitrc.json")).toBe(false)
@@ -562,6 +577,67 @@ describe("initWorkspace .gitignore 处理", () => {
     expect(isIgnoredByRules([".toolkit/*.bak"], ".toolkit/state.json.bak")).toBe(true)
     expect(isIgnoredByRules([".toolkit/*.bak"], "data.bak")).toBe(false)
     expect(isIgnoredByRules([".toolkit/*.bak"], ".toolkit/state.json")).toBe(false)
+  })
+
+  it("宽泛通配不冒充目录覆盖：仅 *.tsbuildinfo 时仍写入 .toolkit/cache/", () => {
+    const { cwd, gitignore } = track(runInDir("fxts-tk-init-tsbuildinfo-"))
+    writeFileSync(join(cwd, ".gitignore"), "*.tsbuildinfo\n", "utf8")
+    const report = initWorkspace(".tasks", cwd)
+    // 目录组按目录自身判定，样本文件被宽泛通配命中不再算已覆盖
+    expect(gitignore().split(/\r?\n/)).toContain(".toolkit/cache/")
+    expect(report.products.find((p) => p.target === ".gitignore")?.detail).toContain(".toolkit/cache/")
+  })
+
+  it("宽泛通配不冒充目录覆盖：仅 manifest.json 时仍写入两个备份目录行", () => {
+    const { cwd, gitignore } = track(runInDir("fxts-tk-init-manifest-"))
+    writeFileSync(join(cwd, ".gitignore"), "manifest.json\n", "utf8")
+    initWorkspace(".tasks", cwd)
+    const lines = gitignore().split(/\r?\n/)
+    expect(lines).toContain(".toolkit/trash/")
+    expect(lines).toContain(".toolkit/backup/")
+  })
+
+  it("紧贴片段末尾的用户宽泛规则保持原位、不被并入片段", () => {
+    const { cwd, gitignore } = track(runInDir("fxts-tk-init-adjacent-"))
+    writeFileSync(
+      join(cwd, ".gitignore"),
+      "# @fxri/toolkit 忽略片段（运行时文件与个人本地配置，不入库）\n# 不想改团队 .gitignore 者，可把这些忽略行写进 .git/info/exclude（本地排除、不进版本控制）\n.archive.lock\n*.tsbuildinfo\n",
+      "utf8",
+    )
+    initWorkspace(".tasks", cwd)
+    const lines = gitignore().split(/\r?\n/)
+    // 用户规则留在片段之外（片段之后），cache 行写入片段内
+    expect(lines.indexOf(".toolkit/cache/")).toBeGreaterThan(-1)
+    expect(lines.indexOf("*.tsbuildinfo")).toBeGreaterThan(lines.indexOf(".toolkit/cache/"))
+    expect(lines.filter((line) => line === "*.tsbuildinfo")).toHaveLength(1)
+  })
+
+  it("第三方运行态说明行只写一次，手工删除后重跑补回且组行不重复", () => {
+    const { cwd, gitignore } = track(runInDir("fxts-tk-init-workbuddy-"))
+    initWorkspace(".tasks", cwd)
+    const once = gitignore()
+    const note = THIRD_PARTY_RUNTIME_NOTE
+    expect(once.split(/\r?\n/).filter((line) => line === note)).toHaveLength(1)
+    expect(once.split(/\r?\n/)).toContain(".workbuddy/memory/")
+    // 手工删掉说明行后重跑：注释补回，组行仍只有一条
+    writeFileSync(join(cwd, ".gitignore"), once.replace(`${note}\n`, ""), "utf8")
+    initWorkspace(".tasks", cwd)
+    const twice = gitignore()
+    expect(twice).toContain(note)
+    expect(countExact(twice, ".workbuddy/memory/")).toBe(1)
+    // 幂等重跑字节不变
+    initWorkspace(".tasks", cwd)
+    expect(gitignore()).toBe(twice)
+  })
+
+  it("显式否定第三方运行态目录时既不写组行也不写说明行", () => {
+    const { cwd, gitignore } = track(runInDir("fxts-tk-init-workbuddy-negate-"))
+    writeFileSync(join(cwd, ".gitignore"), "!.workbuddy/memory/\n", "utf8")
+    initWorkspace(".tasks", cwd)
+    const content = gitignore()
+    // 否定行本身保留（用户明确表态），片段内不再写该组行与其说明行
+    expect(content.split(/\r?\n/)).not.toContain(".workbuddy/memory/")
+    expect(content).not.toContain(THIRD_PARTY_RUNTIME_NOTE)
   })
 
   it("重建时片段保持原位，片段后的否定规则仍生效", () => {
@@ -627,11 +703,11 @@ describe("initWorkspace .gitignore 处理", () => {
   it("git 仓库中通配写法已真实覆盖时整文件保持不动", { timeout: 15000 }, () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-repo-covered-"))
     execSync("git init -q", { cwd, stdio: "ignore" })
-    // *.lock 命中 .archive.lock，`.toolkitrc.*` 命中本地配置与两份备份，`.toolkit/` 命中运行时目录，均由 git 真实判定
-    writeFileSync(join(cwd, ".gitignore"), "node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n", "utf8")
+    // *.lock 命中 .archive.lock，`.toolkitrc.*` 命中本地配置与两份备份，`.toolkit/` 命中运行时目录，`.workbuddy/memory/` 命中第三方运行态目录，均由 git 真实判定
+    writeFileSync(join(cwd, ".gitignore"), "node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n.workbuddy/memory/\n", "utf8")
     const report = initWorkspace(".tasks", cwd)
     const content = gitignore()
-    expect(content).toBe("node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n")
+    expect(content).toBe("node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n.workbuddy/memory/\n")
     expect(content).not.toContain(".archive.lock")
     expect(content).not.toContain("# @fxri/toolkit")
     expect(report.products.find((p) => p.target === ".gitignore")?.action).toBe("kept")

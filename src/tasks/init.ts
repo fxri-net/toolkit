@@ -33,7 +33,7 @@ import { checkIgnore, gitIgnoredSet, isIgnoredByRules, lastIgnoreRule, probeRepo
 import { resolveLocalConfigPath, resolveProjectConfigPath, rewriteLegacySections } from "../config"
 import { todayCompact } from "../date"
 import { hasGlobalSkillsInstalled, PKG_NAME } from "../skills"
-import { FRAGMENT_PREFIX, TASK_FRAGMENT, ownerOf } from "../ignore/fragments"
+import { FRAGMENT_PREFIX, TASK_FRAGMENT, THIRD_PARTY_RUNTIME_NOTE, ownerOf } from "../ignore/fragments"
 
 // .gitignore 片段稳定标识：认领本工具写入的注释行，重跑 init 时据此改写旧文案、不留双注释
 const GITIGNORE_MARKER = FRAGMENT_PREFIX
@@ -47,7 +47,8 @@ const GITIGNORE_EXIT_HINT = "# 不想改团队 .gitignore 者，可把这些忽�
 // 故这两条保持全名；两份配置备份合并为 .toolkitrc.*.bak（命中集合只有配置备份，不含团队配置本体）。
 // .bak 通配只用在 .toolkit/ 目录内：该目录除 state.json 外均为本工具运行态，全局 *.bak 会牵连业务侧有意入库的备份与夹具。
 // 回收站、迁移备份、技能操作锁与状态备份只忽略 .toolkit/ 运行时产物，不整目录忽略——其下的 state.json 是技能归属账，必须入库。
-export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[] }> = [
+// 第三方工具的本机运行态目录统一追加在末尾并带一行普通说明；「相邻同名注释只写一次」依赖相邻性，勿把本工具组插到第三方组之间。
+export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[]; note?: string }> = [
   { line: ".archive.lock", targets: [".archive.lock"] },
   { line: ".toolkit/trash/", targets: [".toolkit/trash/manifest.json"] },
   { line: ".toolkit/backup/", targets: [".toolkit/backup/manifest.json"] },
@@ -56,6 +57,8 @@ export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[] }> =
   { line: ".toolkit/*.bak", targets: [".toolkit/state.json.bak"] },
   { line: ".toolkitrc.local.json", targets: [".toolkitrc.local.json"] },
   { line: ".toolkitrc.*.bak", targets: [".toolkitrc.json.bak", ".toolkitrc.local.json.bak"] },
+  // targets 只作「目录是否存在」的探测样本，覆盖判定按目录探针（ignoreGroupProbes），不受 *.probe 之类宽泛规则误判
+  { line: ".workbuddy/memory/", targets: [".workbuddy/memory/.probe"], note: THIRD_PARTY_RUNTIME_NOTE },
 ]
 
 // prepare 钩子脚本：只收敛项目面已存在的产物（不新增技能），幂等；挂在本地依赖 @fxri/toolkit 时才有意义
@@ -207,9 +210,21 @@ function scaffoldConventions(cwd: string, root: string, display: string, dryRun:
   ]
 }
 
-// 本工具认领的片段行：认领注释行 + 出口指引行，重跑时就地校正、不留陈迹
+// 本工具认领的片段行：认领注释行、出口指引行与第三方运行态说明行，重跑时就地校正、不留陈迹
 function isOwnedLine(line: string): boolean {
-  return ownerOf(line) === "task" || line === GITIGNORE_EXIT_HINT
+  return ownerOf(line) === "task" || line === GITIGNORE_EXIT_HINT || line === THIRD_PARTY_RUNTIME_NOTE
+}
+
+// 按组渲染片段体：组行前输出该组的说明行，相邻同一条说明只写一次
+function renderGroupLines(groups: ReadonlyArray<{ line: string; note?: string }>): string[] {
+  const out: string[] = []
+  let lastNote: string | undefined
+  for (const group of groups) {
+    if (group.note !== undefined && group.note !== lastNote) out.push(group.note)
+    out.push(group.line)
+    lastNote = group.note
+  }
+  return out
 }
 
 // 段内首尾空行归一：段与段之间统一用一个空行相接，重复执行不再漂移
@@ -221,20 +236,34 @@ function trimBlankLines(list: string[]): string[] {
   return list.slice(start, stop)
 }
 
-// 判片段内某行是否属于某个忽略组：能覆盖该组全部目标才算，避免只覆盖一半的旧写法被沿用
+// 忽略组的判定探针：目录组（规则行以 / 结尾）取样本文件所在目录并保留尾斜杠，
+// 否则 `*.tsbuildinfo` / `manifest.json` 这类宽泛规则会把样本文件判为已忽略、导致目录行漏写；
+// 文件组仍用样本文件本身（文件被 `*.lock` / `*.bak` 覆盖时语义正确，按效果算达标）
+export function ignoreGroupProbes(group: (typeof IGNORE_GROUPS)[number]): string[] {
+  if (!group.line.endsWith("/")) return group.targets
+  return group.targets.map((target) => `${target.slice(0, target.lastIndexOf("/"))}/`)
+}
+
+// 判片段内某行是否属于某个忽略组：能覆盖该组全部探针才算，避免只覆盖一半的旧写法被沿用
 function lineCoversGroup(line: string, group: (typeof IGNORE_GROUPS)[number]): boolean {
-  return group.targets.every((target) => isIgnoredByRules([line], target))
+  return ignoreGroupProbes(group).every((probe) => isIgnoredByRules([line], probe))
 }
 
 // 向 .gitignore 追加忽略片段：逐组判定覆盖情况、只补缺失组，重复执行不改动，用户手写的通用写法原样保留
 export function appendGitignore(cwd: string, dryRun = false): InitProduct[] {
   const file = join(cwd, ".gitignore")
-  const cover = `覆盖 ${IGNORE_GROUPS.map((group) => group.line).join(" / ")}`
+  // 报告文案只列实际写入的组，其余标注「已由现有规则覆盖」，不再静态罗列全部组
+  const describeGroups = (written: string[]): string => {
+    const rest = IGNORE_GROUPS.length - written.length
+    const head = written.length > 0 ? `写入 ${written.join(" / ")}` : "无新增"
+    return rest > 0 ? `${head}；其余 ${rest} 组已由现有规则覆盖` : head
+  }
   const head = [GITIGNORE_COMMENT, GITIGNORE_EXIT_HINT]
   if (!existsSync(file)) {
-    // 无 .gitignore：直接创建并写入完整片段
-    if (!dryRun) writeFileAtomic(file, `${head.join("\n")}\n${IGNORE_GROUPS.map((group) => group.line).join("\n")}\n`)
-    return [{ target: ".gitignore", action: "created", detail: `已创建并写入 ${GITIGNORE_MARKER} 忽略片段（${cover}）` }]
+    // 无 .gitignore：直接创建并写入完整片段（含各组说明行）
+    const body = renderGroupLines(IGNORE_GROUPS)
+    if (!dryRun) writeFileAtomic(file, `${head.join("\n")}\n${body.join("\n")}\n`)
+    return [{ target: ".gitignore", action: "created", detail: `已创建并写入 ${GITIGNORE_MARKER} 忽略片段（${describeGroups(IGNORE_GROUPS.map((group) => group.line))}）` }]
   }
   const raw = readTextFile(file)
   // 保留原换行风格；统一为 LF 后逐行判定，任一通用写法命中即视为该目标已覆盖
@@ -245,7 +274,7 @@ export function appendGitignore(cwd: string, dryRun = false): InitProduct[] {
   // 片段范围：认领行之后连续属于该片段的行（认领行，或命中本工具任一目标的部分覆盖写法），遇空行 / 未知行即止
   // 部分覆盖也要算在内：旧片段把备份拆成两行时，两行都须随片段重写，否则会被当成片段外写法而漏收敛
   const touchesGroup = (line: string) =>
-    IGNORE_GROUPS.some((group) => group.targets.some((target) => isIgnoredByRules([line], target)))
+    IGNORE_GROUPS.some((group) => ignoreGroupProbes(group).some((probe) => isIgnoredByRules([line], probe)))
   let end = markerAt
   if (markerAt >= 0) {
     while (end + 1 < lines.length) {
@@ -257,15 +286,16 @@ export function appendGitignore(cwd: string, dryRun = false): InitProduct[] {
   // 片段之外的行：片段内的旧行本轮会被重写，不能算作覆盖来源，否则「片段里两行各覆盖一半」会被误判为已覆盖而丢失规则
   const outside = lines.filter((line, index) => !(index >= markerAt && index <= end) && !isOwnedLine(line))
   // 覆盖判定：先按 gitignore 语义匹配片段之外的写法；无认领片段时再问 git（含 .git/info/exclude 与上层 .gitignore）
-  const isCovered = (target: string) =>
-    isIgnoredByRules(outside, target) || (markerAt < 0 && inRepo && checkIgnore(join(cwd, target)).state === "ignored")
-  const coveredGroup = (group: (typeof IGNORE_GROUPS)[number]) => group.targets.every(isCovered)
+  // 目录组用目录探针判自身是否被忽略，git 侧由 join 去掉尾斜杠后按目录路径探测
+  const isCoveredProbe = (probe: string) =>
+    isIgnoredByRules(outside, probe) || (markerAt < 0 && inRepo && checkIgnore(join(cwd, probe)).state === "ignored")
+  const coveredGroup = (group: (typeof IGNORE_GROUPS)[number]) => ignoreGroupProbes(group).every(isCoveredProbe)
   // 用户显式否定（片段之外最后命中的规则以 ! 开头）视为「不要忽略」：既不补写也不在片段内保留
-  const isNegated = (target: string) => {
-    const hit = lastIgnoreRule(outside, target)
+  const isNegatedProbe = (probe: string) => {
+    const hit = lastIgnoreRule(outside, probe)
     return hit !== null && hit.trimStart().startsWith("!")
   }
-  const negatedGroup = (group: (typeof IGNORE_GROUPS)[number]) => group.targets.every(isNegated)
+  const negatedGroup = (group: (typeof IGNORE_GROUPS)[number]) => ignoreGroupProbes(group).every(isNegatedProbe)
   // 片段内已有的写法保留原文（如 /.toolkitrc.local.json），但须覆盖整组，覆盖不全则改写成组的标准形式
   const keptBy = new Map<string, string>()
   for (const line of markerAt < 0 ? [] : lines.slice(markerAt + 1, end + 1)) {
@@ -276,36 +306,40 @@ export function appendGitignore(cwd: string, dryRun = false): InitProduct[] {
   const needWrite = IGNORE_GROUPS.filter((group) => !negatedGroup(group) && !coveredGroup(group) && !keptBy.has(group.line))
   // 片段内残留着已被用户否定的行时同样要重建，把它清掉
   const needDrop = IGNORE_GROUPS.filter((group) => negatedGroup(group) && keptBy.has(group.line))
-  if (needWrite.length === 0 && needDrop.length === 0) {
+  // 组行仍在片段内、但说明行被手工删除时同样要重建，否则注释永远补不回
+  const fragmentLines = markerAt < 0 ? [] : lines.slice(markerAt + 1, end + 1)
+  const needNote = IGNORE_GROUPS.filter(
+    (group) => group.note !== undefined && !negatedGroup(group) && keptBy.has(group.line) && !fragmentLines.includes(group.note),
+  )
+  if (needWrite.length === 0 && needDrop.length === 0 && needNote.length === 0) {
     // 各组均已有覆盖来源：无本工具认领片段则整文件保持不动（尊重用户手写）；片段头陈旧或缺出口指引时就地校正
     if (markerAt === -1 || (lines[markerAt] === GITIGNORE_COMMENT && lines[markerAt + 1] === GITIGNORE_EXIT_HINT)) {
-      return [{ target: ".gitignore", action: "kept", detail: `已含 ${GITIGNORE_MARKER} 忽略片段（${cover}）` }]
+      return [{ target: ".gitignore", action: "kept", detail: `已含 ${GITIGNORE_MARKER} 忽略片段（${describeGroups([])}）` }]
     }
     const tail = lines.slice(markerAt + 1).filter((line) => !isOwnedLine(line))
     if (!dryRun) writeFileAtomic(file, [...lines.slice(0, markerAt), ...head, ...tail].join(eol))
-    return [{ target: ".gitignore", action: "updated", detail: `已就地把 ${GITIGNORE_MARKER} 片段头更新为当前文案（${cover}）` }]
+    return [{ target: ".gitignore", action: "updated", detail: `已就地把 ${GITIGNORE_MARKER} 片段头更新为当前文案（${describeGroups([])}）` }]
   }
   // 摘除整段片段后按原位置重建：前段留在片段之前、后段留在片段之后，避免把片段后的用户规则
   // （尤其 ! 否定）翻到片段之前被我方忽略行重新覆盖
   const outsideAt = (line: string, index: number) => !(index >= markerAt && index <= end) && !isOwnedLine(line)
   const before = trimBlankLines(lines.filter((line, index) => (markerAt < 0 || index < markerAt) && outsideAt(line, index)))
   const after = trimBlankLines(lines.filter((line, index) => markerAt >= 0 && index > end && outsideAt(line, index)))
-  const block = [
-    ...head,
-    ...IGNORE_GROUPS.flatMap((group) => {
-      if (negatedGroup(group)) return []
-      const kept = keptBy.get(group.line)
-      if (kept !== undefined) return [kept]
-      return coveredGroup(group) ? [] : [group.line]
-    }),
-  ]
+  const writtenGroups = IGNORE_GROUPS.flatMap((group) => {
+    if (negatedGroup(group)) return []
+    const kept = keptBy.get(group.line)
+    if (kept !== undefined) return [{ line: kept, note: group.note }]
+    return coveredGroup(group) ? [] : [{ line: group.line, note: group.note }]
+  })
+  const block = [...head, ...renderGroupLines(writtenGroups)]
   const sections = [...(before.length > 0 ? [before.join(eol)] : []), block.join(eol), ...(after.length > 0 ? [after.join(eol)] : [])]
   const next = `${sections.join(`${eol}${eol}`)}${eol}`
   if (!dryRun) writeFileAtomic(file, next)
+  const written = writtenGroups.map((group) => group.line)
   if (markerAt >= 0) {
-    return [{ target: ".gitignore", action: "updated", detail: `已就地重建 ${GITIGNORE_MARKER} 忽略片段（${cover}）` }]
+    return [{ target: ".gitignore", action: "updated", detail: `已就地重建 ${GITIGNORE_MARKER} 忽略片段（${describeGroups(written)}）` }]
   }
-  return [{ target: ".gitignore", action: "appended", detail: `已追加 ${GITIGNORE_MARKER} 忽略片段（${cover}）` }]
+  return [{ target: ".gitignore", action: "appended", detail: `已追加 ${GITIGNORE_MARKER} 忽略片段（${describeGroups(written)}）` }]
 }
 
 // 依赖字段任一声明指定包即算「装在本项目」（prepare 钩子与 prettier 迹象检测共用同一判据）

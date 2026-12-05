@@ -69,4 +69,18 @@ describe("版本标记自检", () => {
     expect(result.status).toBe(1)
     expect(result.output).toContain("检查面已失效")
   })
+
+  it("scripts 下的版本常量纳入扫描：未登记报错", () => {
+    const dir = fakeRepo({ "src/a.ts": 'export const THEME_VERSION = "1.0"\n', "scripts/x.mjs": 'const X_VERSION = "1.0"\n' })
+    const result = run(dir)
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("X_VERSION 未登记")
+  })
+
+  it("scripts 下已登记的版本常量通过", () => {
+    const dir = fakeRepo({
+      "src/a.ts": 'export const THEME_VERSION = "1.0"\n',
+    })
+    expect(run(dir).status).toBe(0)
+  })
 })

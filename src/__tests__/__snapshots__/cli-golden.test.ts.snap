@@ -265,7 +265,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   updateCheck.enabled：未配置（默认 true）
   updateCheck.trustedRegistries：未配置（默认 registry.npmjs.org）
   skills.autoLink：未配置（默认 true）
-  skills.autoLinkReplaceForeign：未配置（默认 true）
+  skills.autoLinkReplaceForeign：未配置（默认 false）
   skillInstall.mode：未配置（默认 skills）
   skillInstall.targets：未配置
   skillDelivery.default：未配置（默认 full）
@@ -1048,7 +1048,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-04 08:08
+> 规则更新时间 2026-12-06 04:08
 
 你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
 
@@ -1100,7 +1100,7 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 - 建议与加固须有触发证据；无证据的扩面只提示。
 - 写操作默认不执行，只认对当前闸门的肯定答复；对象、方案与确认三者缺一即停在闸门。
 - 只读型请求按意图判定（示例非穷举），只输出结论，不改仓库与远端。
-- 不可逆动作（任何不可恢复或作用于远端 / 全局的动作，如发布、推送、打远端标签、删除、迁移、改写历史、全局安装）须用户指令明确、对象唯一（闸门写明或仓库唯一确定）；对象不唯一或跨任务 / 会话时另起闸门，不继承。
+- 不可逆动作（任何不可恢复或作用于远端 / 全局的动作，如发布、推送、打远端标签、删除、迁移、改写历史、全局安装、覆盖主目录或全局配置文件）须用户指令明确、对象唯一（闸门写明或仓库唯一确定）；对象不唯一或跨任务 / 会话时另起闸门，不继承。
 - 项目聚合验收命令必须通过；工具不可用或命令不存在时按项目文档执行。
 
 ## 可裁剪偏好
@@ -1167,7 +1167,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 规则模块：
     core     2026-12-02 17:31  角色定位与代码规范（recommended / full）
     output   2026-12-03 15:13  输出要求（recommended / full）
-    workflow 2026-12-04 08:08  工作流与方案落盘（minimal / recommended / full）
+    workflow 2026-12-06 04:08  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
     usage    2026-11-27 04:21  技能使用情况（full）
@@ -1270,7 +1270,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "工作流与方案落盘",
         "summary": "方案先行、只读判定、默认拒绝与闸门确认、技能描述主路由与辅助自检兜底、未安装降级、作用域查询",
         "file": "workflow.md",
-        "anchor": "2026-12-04 08:08",
+        "anchor": "2026-12-06 04:08",
         "presets": [
           "minimal",
           "recommended",
@@ -1696,7 +1696,7 @@ canonical（多家 agent 共读）：<SANDBOX>/home/.agents/skills（目录未�
   fxri-plan-review：缺失
   fxri-plan-task：缺失
 
-未安装的 agent 66 个未纳入分发（需要时用 toolkit skill install --dir <路径> 指定）
+未检测到技能目录的 agent 66 个未纳入分发（未安装或目录不存在；已设 Amp 的 XDG_CONFIG_HOME、Autohand Code CLI 的 AUTOHAND_HOME、Claude Code 的 CLAUDE_CONFIG_DIR、Devin for Terminal 的 XDG_CONFIG_HOME、GitHub Copilot 的 COPILOT_HOME、Goose 的 XDG_CONFIG_HOME、Grok Build 的 GROK_HOME、Hermes Agent 的 HERMES_HOME、Mistral Vibe 的 VIBE_HOME、OpenCode 的 XDG_CONFIG_HOME 时按变量值定位；需要时用 toolkit skill install --dir <路径> 指定）
 
 ✖ 共 4 处需处理：缺失 / 悬空 / 指向其他版本 / 副本漂移 / 入口壳过期用 toolkit skill install 补齐，同名冲突用 toolkit skill install --force 覆盖
 待收敛 4 项：运行 toolkit skill install 收敛（可先 toolkit skill install --dry-run 预览）

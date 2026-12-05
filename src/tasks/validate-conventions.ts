@@ -10,7 +10,7 @@ import { resolveCarrierRoot } from "../conventions/status"
 import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
 import { canonicalPath, gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, normalizePathForCompare, probeRepo, trackedSet } from "../git-ignore"
 import { findChildRepos, resolveProject } from "../scope/project-root"
-import { IGNORE_GROUPS } from "./init"
+import { IGNORE_GROUPS, ignoreGroupProbes } from "./init"
 import { displayRel, resolveTasksPath } from "./paths"
 import type { CheckIssue } from "./validate"
 
@@ -59,19 +59,38 @@ function runtimeIgnoreIssues(cwd: string): CheckIssue[] {
     .filter((item) => item.existing.length > 0)
     // 用户显式否定（最后命中的规则以 ! 开头）视为明确选择、不告警：git 在父目录被忽略时不认否定，
     // 若按 git 结果判定会反复提示一条用户已经表过态的规则，故此处按规则语义让位
-    .filter((item) => !item.existing.every((target) => (lastIgnoreRule(rules, target) ?? "").trimStart().startsWith("!")))
+    .filter((item) => !ignoreGroupProbes(item.group).every((probe) => (lastIgnoreRule(rules, probe) ?? "").trimStart().startsWith("!")))
   if (groups.length === 0) return []
-  const targets = groups.flatMap((item) => item.existing)
-  const tracked = trackedSet(root, targets)
-  const ignored = gitIgnoredSet(root, targets.filter((target) => !tracked.has(target)))
-  const covered = (target: string) => tracked.has(target) || ignored.has(target)
+  // 探针：目录组用目录路径判自身与目录内是否已入库，文件组用样本文件本体
+  const items = groups.flatMap((item) =>
+    item.existing.map((target) => {
+      const probe = ignoreGroupProbes(item.group)[item.group.targets.indexOf(target)] ?? target
+      return { line: item.group.line, dirGroup: item.group.line.endsWith("/"), probe, gitProbe: probe.replace(/\/+$/, "") }
+    }),
+  )
+  const tracked = trackedSet(root, [...new Set(items.map((item) => item.gitProbe))])
+  const trackedHit = (item: (typeof items)[number]) =>
+    item.dirGroup
+      ? [...tracked].some((file) => file === item.gitProbe || file.startsWith(`${item.gitProbe}/`))
+      : tracked.has(item.gitProbe)
+  const ignored = gitIgnoredSet(root, [...new Set(items.filter((item) => !trackedHit(item)).map((item) => item.gitProbe))])
+  const covered = (item: (typeof items)[number]) => trackedHit(item) || ignored.has(item.gitProbe)
   const parts: string[] = []
-  const missing = groups.filter((item) => item.existing.some((target) => !covered(target))).map((item) => item.group.line)
+  const missing = groups.filter((item) =>
+    items.some((candidate) => candidate.line === item.group.line && !covered(candidate)),
+  ).map((item) => item.group.line)
   if (missing.length > 0) parts.push(`未被 gitignore 覆盖：${missing.join(" / ")}（重跑 toolkit task init 可自动补写）`)
-  if (tracked.size > 0) parts.push(`已入库但仍留在 git 索引：${[...tracked].join("、")}（执行 git rm --cached 后才会真正不入库）`)
+  const trackedLines = [...new Set(items.filter(trackedHit).map((item) => item.line))]
+  if (trackedLines.length > 0) parts.push(`已入库但仍留在 git 索引：${trackedLines.join("、")}（执行 git rm --cached 后才会真正不入库）`)
   if (parts.length === 0) return []
   // 锚点优先指向实际被跟踪的文件：修复动作是 git rm --cached 该文件，指到 .gitignore 会让提示落错位置
-  return [{ level: "warn", file: tracked.size > 0 ? [...tracked][0]! : ".gitignore", message: `运行时产物忽略不完整——${parts.join("；")}` }]
+  const firstTracked = items.find(trackedHit)
+  const anchorFile = firstTracked === undefined
+    ? undefined
+    : firstTracked.dirGroup
+      ? [...tracked].find((file) => file === firstTracked.gitProbe || file.startsWith(`${firstTracked.gitProbe}/`))
+      : firstTracked.gitProbe
+  return [{ level: "warn", file: anchorFile ?? ".gitignore", message: `运行时产物忽略不完整——${parts.join("；")}` }]
 }
 
 // 运行时产物是否已存在：目录组看其目录，文件组看文件本体（targets 取目录内文件的组，按目录存在即算）

@@ -13,7 +13,7 @@ import { readSkillsDeliveryConfig, readSkillsInstallConfig, writeSkillsDeliveryD
 import { gateRulesToDeliveryRules, resolveDelivery, type DeliveryDecision, type DeliveryMode } from "../delivery"
 import { derivePolicyDelivery, loadPolicyDeliveryContext } from "../policy-delivery"
 import { skillSummary } from "../summary"
-import { SKILL_ENTRY, STATE_FORMAT, STATE_SCHEMA_VERSION, type InstallReport, type RemoveResult, type SkillStateEntry, type SkillStateSource, type SkillStateTarget, type SkillItem, type SkillsRemoveReport, type TargetInstallResult } from "../types"
+import { SKILL_ENTRY, STATE_FORMAT, STATE_SCHEMA_VERSION, CANONICAL_TARGET_NAME, AGENT_SKILL_DIRS, type InstallReport, type RemoveResult, type SkillStateEntry, type SkillStateSource, type SkillStateTarget, type SkillItem, type SkillsRemoveReport, type TargetInstallResult } from "../types"
 import { collectSources, filterSkillItems, canRemoveOrphanArtifact, pruneEntries, sourceSkillMap, type InstallOptions, type RemoveSkillsOptions } from "./common"
 
 
@@ -352,7 +352,11 @@ export function installSkills(options: InstallOptions = {}): InstallReport {
         const names = requestedTargets
           ? requestedTargets.filter((name) => known.has(name))
           : targets.filter((target) => target.name).map((target) => target.name)
-        saveGlobalTargets([...new Set(names)])
+        // 写回保护：长期选择里非注册表名（即发现层目录）本次没解析到时保留，避免缓存过期一次交互清空
+        const registryNames = new Set([CANONICAL_TARGET_NAME, ...AGENT_SKILL_DIRS.map((agent) => agent.name)])
+        const previous = readSkillsInstallConfig().targets ?? []
+        const preserved = previous.filter((name) => !known.has(name) && !registryNames.has(name))
+        saveGlobalTargets([...new Set([...names, ...preserved])])
       }
     }
 

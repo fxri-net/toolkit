@@ -8,16 +8,16 @@
 
 | 技能 | 版本 | 用途 | 层级 |
 | --- | --- | --- | --- |
-| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.56 | 概念目录与能力采纳：按动作域触发（整理历史、文档排序、多版本运行时验证等），读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
+| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.57 | 概念目录与能力采纳：按动作域触发（整理历史、文档排序、多版本运行时验证等），读取概念清单，按场景给候选与成本 / 风险，用户选择后逐步引入 | optional |
 | [fxri-base-encoding](./fxri-base-encoding/SKILL.md) | 1.3.3 | 文本编码：写脚本 / 配置 / 数据交换文本与跨进程 / 跨机器传递前按「生产者 × 消费者」定字节形态（临时任务同样适用），含非 ASCII 丢失 / 变形、乱码反查与首行报错 | optional |
 | [fxri-base-safety](./fxri-base-safety/SKILL.md) | 0.2.6 | 破坏性操作安全：方案阶段披露影响与不可恢复部分，执行前限定范围并预览，用户可见删除优先进回收站，误删后按止损与恢复顺序处理 | core |
 | [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.8.13 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝）；汇报按打印 → 贴正文 → 仅展示一次 → `--shown` | core |
 | [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.2.15 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档；新增落档完整性复核（最近几轮全覆盖、共识清单、规范复核） | core |
-| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.103 | 方案落盘：七列计划表（执行方式 / 整表预建档 / 展示确认去重 / 最新哈希）→ 逐仓建档 → 校验 → 归档 → 规范沉淀；落档覆盖最近几轮细节并做规范复核；汇报先打印、贴正文后标记展示 | core |
+| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.104 | 方案落盘：七列计划表（执行方式 / 整表预建档 / 展示确认去重 / 最新哈希）→ 逐仓建档 → 校验 → 归档 → 规范沉淀；落档覆盖最近几轮细节并做规范复核；汇报先打印、贴正文后标记展示 | core |
 | [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.39 | changesets 发版与多语言 CHANGELOG 维护；润色在各自文件内完成，禁止 consolidated-* 聚合文件 | optional |
 | [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.2.3 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
 | [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.15 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案与表格可读性、标题形态）、分类骨架、标题与索引、导航与 404、更新日志搜索索引、命令示例对齐 | optional |
-| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.17 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |
+| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.18 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |
 
 表中按名称升序排列，能力族与归属见 [namespaces.json](./namespaces.json)；技能名统一为 `fxri-<族>-<主题>`。
 
@@ -44,9 +44,10 @@ toolkit skill uninstall       # 卸载本包装的产物（只清自己装的，
 ```
 
 - 真源唯一：技能取自已装 CLI 包内的 `skills/`；软链锚在 pnpm 稳定入口，升级 CLI 后自动指向新版（副本形式需重跑 `toolkit skill install`）
-- 目标四层：主目标 `~/.agents/skills/` → 注册表内**已安装**的各 agent 全局技能目录 → 运行时发现的技能目录（需 `--agent` 显式纳入）→ `--dir <path>` 兜底
+- 目标四层：主目标 `~/.agents/skills/` → 注册表内**已安装**的各 agent 全局技能目录 → 运行时发现的技能目录（需 `--agent` 显式纳入，扫描结果缓存 24 小时）→ `--dir <path>` 兜底
   - 主目标由多家 agent 共读，写一次即全部覆盖；`toolkit skill status` 把它们单列为「经 canonical 共读的 agent」
   - 共读 agent：Cline、Codex、Dexto、Kimi Code CLI、Loaf、Pi、Sarvam Code、Warp、Zed、DeepSeek Harness
+  - 安装交互的「自动发现」组默认不勾选；勾选即纳入长期选择，后续安装持续刷新
   - `--dir` 可多次指定，供表外 agent 使用；只在当次安装时写入，技能增删后需带相同 `--dir` 重跑 `toolkit skill install`
   - 升级前的 Codex / Pi 历史落点（`~/.codex/skills`、`~/.pi/agent/skills`）若仍有本包登记，`toolkit skill status` 会单列「历史落点残留」提示清理（只提示、不自动删除）
   - 指向技能源缓存或本包技能目录、却未在任何来源 / 状态登记的链接，`toolkit skill status` 会单列「疑似残留」提示清理（同样只提示，确认后按名字用 `toolkit skill uninstall --skills`）
@@ -63,17 +64,16 @@ toolkit skill uninstall       # 卸载本包装的产物（只清自己装的，
   - `--copy` 仅全局面生效，项目面恒为副本
 
 <!-- toolkit:skill-dirs:start -->
-**项目面候选目录**（19 个，仅在目录已存在时落壳）：
+**项目面候选目录**（20 个，仅在目录已存在时落壳）：
 
 - `.agents/skills/`（真源）
-- `.trae/skills/`
-- `.claude/skills/`
-- `agent/skills/`（Eve）
 - `.augment/skills/`
+- `.claude/skills/`
 - `.codebuddy/skills/`
 - `.continue/skills/`
 - `.crush/skills/`
 - `.devin/skills/`
+- `agent/skills/`（Eve）
 - `.goose/skills/`
 - `.grok/skills/`
 - `.hermes/skills/`
@@ -83,7 +83,9 @@ toolkit skill uninstall       # 卸载本包装的产物（只清自己装的，
 - `.openhands/skills/`
 - `.qwen/skills/`
 - `.roo/skills/`
+- `.trae/skills/`
 - `.windsurf/skills/`
+- `.workbuddy/skills/`
 <!-- toolkit:skill-dirs:end -->
 
 - 发布型包误打包检查：`toolkit task init` 在未标 `private` 且无 `files` 白名单的项目里会提示技能产物（`.agents/skills/`）与内置任务区（`.tasks/`）可能被打进 npm 包——只提示、不代改

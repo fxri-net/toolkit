@@ -518,6 +518,33 @@ describe("入口层体检", () => {
     expect(report.warnings).toBe(0)
     expect(report.summary).toContain("入口壳 1 个")
   })
+
+  it("候选目录已存在但缺壳时报入口壳缺口，并指向 task init", () => {
+    const root = makeDir("fxts-tk-status-shellgap-")
+    const cwd = makeDir("fxts-tk-status-shellgap-cwd-")
+    makeCarrier(root, cleanRows)
+    // 一处有完整壳，另一处候选目录存在但缺壳
+    mkdirSync(join(cwd, ".trae", "skills", ENTRY_SHELL_NAME), { recursive: true })
+    writeFileSync(join(cwd, ".trae", "skills", ENTRY_SHELL_NAME, SKILL_ENTRY), buildEntryShell(), "utf8")
+    mkdirSync(join(cwd, ".claude", "skills"), { recursive: true })
+
+    const report = conventionsStatus(root, cwd)
+    const gap = report.items.filter((i) => i.message.includes("入口壳缺口"))
+    expect(gap).toHaveLength(1)
+    expect(gap[0]!.message).toContain(".claude/skills")
+    expect(gap[0]!.message).toContain("toolkit task init")
+  })
+
+  it("候选目录不存在时不报入口壳缺口", () => {
+    const root = makeDir("fxts-tk-status-shellnodir-")
+    const cwd = makeDir("fxts-tk-status-shellnodir-cwd-")
+    makeCarrier(root, cleanRows)
+    mkdirSync(join(cwd, ".trae", "skills", ENTRY_SHELL_NAME), { recursive: true })
+    writeFileSync(join(cwd, ".trae", "skills", ENTRY_SHELL_NAME, SKILL_ENTRY), buildEntryShell(), "utf8")
+
+    const report = conventionsStatus(root, cwd)
+    expect(report.items.filter((i) => i.message.includes("入口壳缺口"))).toEqual([])
+  })
 })
 
 describe("表格形态体检", () => {

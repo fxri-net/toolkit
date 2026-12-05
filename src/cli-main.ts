@@ -229,10 +229,15 @@ export async function runCli(version: string): Promise<void> {
   // 帮助路径不加载配置、不写盘：避免 -h / --help / help 子命令前打印旧段告警
   const helpRequested = cliArgs.includes("-h") || cliArgs.includes("--help") || cliArgs[0] === "help"
   if (!helpRequested) {
-    const repaired = autoLinkSkills()
+    // 非替换模式下被跳过的非本包条目数：只计数不处理，命令结束后统一提示
+    let foreignSkipped = 0
+    const repaired = autoLinkSkills({ onForeignEntry: () => (foreignSkipped += 1) })
     // 提示走 stderr：stdout 为机器可读输出（--format json）的专用通道，不得混入诊断信息
     if (repaired > 0) {
       console.error(`${line.ok(`已自动修复 ${repaired} 个技能链接`)}（${style.hint("如不需要可配置 .toolkitrc.json 的 skills.autoLink: false 关闭")}）`)
+    }
+    if (foreignSkipped > 0) {
+      console.error(style.hint(`检测到 ${foreignSkipped} 个非本包技能条目，未替换（如确需替换可执行 skill install --force）`))
     }
     // 升级后一次性提醒：只比对本机记录的包版本，不联网；同一版本只提示一次
     const notice = versionNotice({ version, tty: process.stderr.isTTY === true })

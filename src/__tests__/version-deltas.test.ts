@@ -143,4 +143,39 @@ describe("版本增量检查", () => {
     expect(result.output).toContain("技能表")
     expect(result.output).toContain("fxri-alpha 版本 1.0.0 ≠ 1.0.1")
   })
+
+  it("工作区改规则正文但未更新锚点时报错", () => {
+    const dir = fakeRepo({
+      "package.json": '{"version":"2.0.0"}\n',
+      "templates/rules/core.md": "> 规则更新时间 2026-01-01 00:00\n\n内容甲\n",
+    })
+    writeFileSync(join(dir, "templates/rules/core.md"), "> 规则更新时间 2026-01-01 00:00\n\n内容乙\n", "utf8")
+    const result = run(dir, "--base", "HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("内容有改动但锚点未更新")
+  })
+
+  it("工作区只刷新锚点而正文未变时报错", () => {
+    const dir = fakeRepo({
+      "package.json": '{"version":"2.0.0"}\n',
+      "templates/rules/core.md": "> 规则更新时间 2026-01-01 00:00\n\n内容甲\n",
+    })
+    writeFileSync(join(dir, "templates/rules/core.md"), "> 规则更新时间 2026-01-02 00:00\n\n内容甲\n", "utf8")
+    const result = run(dir, "--base", "HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("内容未变却刷新锚点")
+  })
+
+  it("--last-tag 以最近标签为基线：单步递增通过、跳级报错", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', "skills/fxri-alpha/SKILL.md": skill("1.0.0") })
+    git(dir, "tag", "v2.0.0")
+    writeFileSync(join(dir, "skills/fxri-alpha/SKILL.md"), skill("1.0.1", "补充甲。\n"), "utf8")
+    commit(dir, "单步递增")
+    expect(run(dir, "--last-tag").status).toBe(0)
+    writeFileSync(join(dir, "skills/fxri-alpha/SKILL.md"), skill("1.0.5", "补充乙。\n"), "utf8")
+    commit(dir, "跳级递增")
+    const result = run(dir, "--last-tag")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("跨级")
+  }, 120000)
 })

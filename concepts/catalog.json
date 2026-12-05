@@ -16,7 +16,7 @@
         { "id": "contract", "name": "契约测试", "summary": "断言命令输出、结构化返回与退出码。" },
         { "id": "snapshot", "name": "快照", "summary": "锁定长文本与帮助输出。" },
         { "id": "tty", "name": "真终端", "summary": "用伪终端驱动交互路径，断言按键与落盘。" },
-        { "id": "runtime-smoke", "name": "运行时冒烟", "summary": "发布制品在目标运行时跑核心路径冒烟，不依赖开发测试框架。" }
+        { "id": "test-runtime-smoke", "name": "运行时冒烟", "summary": "发布制品在目标运行时跑核心路径冒烟，不依赖开发测试框架。" }
       ],
       "related": ["coverage-tiers", "quality-gate"],
       "adoption": {
@@ -346,13 +346,13 @@
       "triggers": ["三方一致", "多面一致", "全面排查一致性", "能力与文档对不上", "改名", "旧名残留", "文档没跟上"],
       "signals": ["命令帮助与文档不一致", "技能版本与正文声明不一致", "目录引用了已不存在的入口"],
       "variants": [
-        { "id": "unpushed-delta", "name": "未推送改动（默认对象）", "summary": "默认只走查当前分支未推送改动（含工作区改动）触达的面；旧名与引用搜索仍覆盖全仓。" },
+        { "id": "unpushed-delta", "name": "未推送改动", "summary": "默认只走查当前分支未推送改动（含工作区改动）触达的面；旧名与引用搜索仍覆盖全仓。" },
         { "id": "version-double-write", "name": "版本双写", "summary": "同一版本在两处各写一次，由检查比对是否一致。" },
         { "id": "touch-surface", "name": "触达面清单", "summary": "列出受影响的面，逐面核对并标注已同步或无触达。" },
-        { "id": "surface-list", "name": "面清单", "summary": "每个项目声明自己需要同步的面，最少两方即可成立。" },
+        { "id": "surface-baseline", "name": "规格面基线", "summary": "每个项目声明自己需要同步的规格面清单，最少两方即可成立；全量修正以该清单为验收基准，工具命令退出码只代表已登记迁移项，不等于全量达标。" },
         { "id": "anchor", "name": "更新锚点", "summary": "规则页与快照首行记录更新时间，便于自查是否落后。" },
         { "id": "full-surface-rename", "name": "全链路改名", "summary": "改名时一次列全名称出现的面——命令、契约 / schema、技能触发词、测试、文档与变更说明——并 grep 旧名确认零残留。" }
-      ],
+    ],
       "related": ["single-source", "quality-gate", "docs-quality", "distribution-reachability"],
       "adoption": {
         "prerequisites": ["能列出能力对应的面（最少两方）", "能确定当前分支未推送改动范围；门禁里的自动化检查仍全量执行"],
@@ -412,7 +412,7 @@
       "triggers": ["任务级和全量的分工", "全量门禁升级条件", "门禁缺口跟进", "发布前才跑全量"],
       "signals": ["平时也要跑完整门禁", "全量跑不过就跳过静态步骤", "门禁缺口没有关联修复任务"],
       "variants": [
-        { "id": "task-first", "name": "任务级先行", "summary": "每次改动跑任务级检查，覆盖本次触达面，一次列全不短路。" },
+        { "id": "gate-task-first", "name": "任务级先行", "summary": "每次改动跑任务级检查，覆盖本次触达面，一次列全不短路。" },
         { "id": "full-on-release", "name": "发布前全量", "summary": "全量只在发布等不可逆流程前跑一次，日常循环与推送交给流水线。" },
         { "id": "reasoned-escalation", "name": "定点升级", "summary": "确有跨面缺口时升级全量，写清原因分类并关联修复任务。" },
         { "id": "repair-linkage", "name": "缺口关联修复", "summary": "任务级暂缺的检查登记为缺口并关联修复任务，不留悬空。" },
@@ -537,9 +537,9 @@
       "variants": [
         { "id": "positive-proof", "name": "举证责任", "summary": "执行前须出示满足条件集合的证据，出示不了即不动。" },
         { "id": "invariant-guard", "name": "不变量守卫", "summary": "机检写成集合包含、顺序子序列、结构形态这类不变量，不写词表。" },
-        { "id": "default-closed", "name": "豁免默认收口", "summary": "白名单与豁免默认空集，新对象默认纳入检查，加豁免须显式留理由。" },
+        { "id": "default-closed", "name": "豁免收口", "summary": "白名单与豁免默认空集，新对象默认纳入检查，加豁免须显式留理由。" },
         { "id": "list-as-guardrail", "name": "词表降级为护栏", "summary": "必须保留的清单只作回归护栏，并声明不承担覆盖面。" },
-        { "id": "completeness-gate", "name": "写实门禁", "summary": "任务记录未写实不得转进行中；证据不足就停在闸门前。" }
+        { "id": "admission-completeness", "name": "写实准入", "summary": "任务记录未写实不得转进行中；证据不足就停在闸门前。" }
       ],
       "related": ["quality-gate", "three-way-consistency", "addressee-first", "task-lifecycle"],
       "adoption": {
@@ -973,7 +973,7 @@
         { "id": "state-machine", "name": "状态机", "summary": "待办 / 进行中 / 阻塞 / 搁置 / 已完成 / 已放弃。" },
         { "id": "time-source", "name": "时间取证", "summary": "完成时间按当场打点、记录、提交时间、系统时间依次取证。" },
         { "id": "plan-table", "name": "计划表", "summary": "每个任务先由命令打印计划表，单任务也出一行；讨论表不替代，授权后、建档前重出；展示命令放本轮末尾。" },
-        { "id": "completeness-gate", "name": "写实门禁", "summary": "任务记录的背景 / 方案 / 影响 / 验证未写实或仍是占位时，不得转进行中或开工。" },
+        { "id": "task-completeness-gate", "name": "写实门禁", "summary": "任务记录的背景 / 方案 / 影响 / 验证未写实或仍是占位时，不得转进行中或开工。" },
         { "id": "plan-hash", "name": "计划表与哈希", "summary": "计划表须由命令打印；建档与转进行中校验缓存哈希，伪造、过期或与登记不一致即拒绝；恢复执行先重印续租。" },
         { "id": "progress-echo", "name": "进度回显", "summary": "每个执行单元的产物由命令打印并标记已打印，贴入回复正文后确认才删除记录，未确认前阻断下一步。" }
       ],
@@ -1004,12 +1004,12 @@
       "triggers": ["整理历史", "压缩提交历史", "整理提交记录", "把迭代过程合并", "合并反复来回改动", "提交历史太乱", "从某条提交开始整理历史"],
       "signals": ["逐行删除导致中间提交无法解析", "同一功能存在多条修补提交", "同一需求多次来回改动后才定稿", "同一计划标识下有多条迭代提交", "同一计划被其它任务打断、出现多个连续段", "提交数远多于交付数、读者需自行还原终态", "提交信息以「修复上个提交」为主", "后续提交删除或回退前提交新增的行", "先删后加、先加后删的往返改动", "结构性替代前一批补丁", "派生生成物迟到同步", "非相邻分组重排时归档文件冲突", "提交顺序与归档完成时间不一致"],
       "variants": [
-        { "id": "light-pass", "name": "轻量配对（含相邻需求簇）", "summary": "按「前增后删」识别过程链，以提交级合并收敛，不逐行删除文件内容；再合并同一需求的改动、修正、替代与派生同步，允许跨任务、不要求提交图相邻，不跨需求。只合并相邻簇时即相邻需求簇；提交信息、任务归属与文件重叠只用于定位候选。" },
+        { "id": "light-pass", "name": "轻量配对", "summary": "按「前增后删」识别过程链，以提交级合并收敛，不逐行删除文件内容；再合并同一需求的改动、修正、替代与派生同步，允许跨任务、不要求提交图相邻，不跨需求。只合并相邻簇时即相邻需求簇；提交信息、任务归属与文件重叠只用于定位候选。" },
         { "id": "archive-aware-rewrite", "name": "归档感知重写", "summary": "非相邻分组重排遇到归档块文本冲突时，按归档语义重写：重放代码排除归档路径，按组终态完成时间升序重排提交、归档块保持降序并随组终态合并，再校验非归档树一致。" },
         { "id": "plan-block", "name": "按计划合并", "summary": "按计划标识分组，只合并相邻连续段，一个连续段压成一条提交与一个计划级归档块；独立交付不硬并，跨段不重排。归档块按终态产物与全部被并入块内容综合重写。" },
-        { "id": "theme-block-medium", "name": "中粒度主题块（推荐默认）", "summary": "按功能子域合并相邻连续段，同一子域的提交合并为一条提交与一个归档块，严格保持 1 提交对 1 归档；分组只按功能边界，不按目录或日期凑数。" },
+        { "id": "theme-block-medium", "name": "中粒度主题块", "summary": "按功能子域合并相邻连续段，同一子域的提交合并为一条提交与一个归档块，严格保持 1 提交对 1 归档；分组只按功能边界，不按目录或日期凑数。" },
         { "id": "theme-block", "name": "跨任务主题块", "summary": "按用户指定的功能块跨多个任务合并；须显式选择并接受时间线重排，归档按终态落点规则合并。" },
-        { "id": "archive-presentation", "name": "归档呈现（默认摘要化）", "summary": "把被吸收记录的结论追加进终态记录；可改用计数与时间，或选择不合并归档。" }
+        { "id": "archive-presentation", "name": "归档呈现", "summary": "把被吸收记录的结论追加进终态记录；可改用计数与时间，或选择不合并归档。" }
       ],
       "related": ["quality-gate", "release-pipeline", "history-integrity-check"],
       "adoption": {
@@ -1073,7 +1073,7 @@
         { "id": "ai-judgment", "name": "AI 判语义", "summary": "AI 按语义判定意图，工具只认闭集与结构，不维护关键词白名单。" },
         { "id": "verbatim-source", "name": "原话留痕", "summary": "用户原话与 AI 判定分字段保存，原话逐字不改写。" },
         { "id": "mixed-intent-split", "name": "混合需求拆分", "summary": "综合需求拆执行 / 讨论项；讨论框架优先，混合不明确时出拆分并一次确认。" },
-        { "id": "read-only-first", "name": "评估默认只读", "summary": "评估、整理、清理类请求先出清单与建议，不直接删除或改写；条件式措辞不构成执行授权。" },
+        { "id": "read-only-first", "name": "评估只读", "summary": "评估、整理、清理类请求先出清单与建议，不直接删除或改写；条件式措辞不构成执行授权。" },
         { "id": "uncertain-popup", "name": "判不准先弹窗", "summary": "意图含糊或混合需求无明确框架时，用选择卡询问是否开工，AI 判定作推荐项，未确认不开工。" }
       ],
       "related": ["plan-first-authorization", "root-cause-fix", "trigger-routing", "single-source"],
@@ -1082,7 +1082,7 @@
         "steps": [
           { "title": "拆字段", "detail": "把用户原话与 AI 判定分开记录；原话逐字保存，判定用闭集；工具只校验结构、状态与闭集取值，不维护关键词白名单。" },
           { "title": "处理混合需求", "detail": "综合需求先拆执行 / 讨论项；讨论框架优先，混合不明确时出拆分并一次确认。" },
-          { "title": "评估默认只读", "detail": "评估、整理、清理类请求先出分类清单与建议，删除、合并、改写须二次确认；条件式措辞（该删的删）不构成执行授权。" },
+          { "title": "评估只读", "detail": "评估、整理、清理类请求先出分类清单与建议，删除、合并、改写须二次确认；条件式措辞（该删的删）不构成执行授权。" },
           { "title": "判不准先弹窗", "detail": "无法引用回应当前闸门的原话、混合需求缺少明确框架或只有条件式措辞时，用选择卡询问是否开工；把 AI 判定放第一项并标注推荐，另一项为先只讨论、不动文件，未确认不得开工。" }
         ],
         "files": []
@@ -1135,7 +1135,7 @@
       "triggers": ["生造词太多", "看不懂术语", "换个说法", "术语表", "文档太绕"],
       "signals": ["概念名需要额外解释", "同一对象多个叫法", "名称只在源码仓可读"],
       "variants": [
-        { "id": "common-word", "name": "常用词优先", "summary": "能用日常词或动作句，就不用压缩词、隐喻或自造四字词。" },
+        { "id": "common-word", "name": "日常用词", "summary": "能用日常词或动作句，就不用压缩词、隐喻或自造四字词。" },
         { "id": "define-first", "name": "首次定义", "summary": "确需自造术语时，首次出现给一句定义，并登记术语表。" },
         { "id": "alias", "name": "旧名别名", "summary": "改名保留旧名作别名与检索词，不留下只在本仓可读的入口。" },
         { "id": "glossary", "name": "术语表", "summary": "术语集中登记，正文只引用不重复定义。" }
@@ -1168,7 +1168,7 @@
       "variants": [
         { "id": "shipped-only", "name": "只引分发物", "summary": "正文只引用随包或随技能安装的文件。" },
         { "id": "fallback", "name": "跨技能降级", "summary": "引用兄弟技能时给未安装时的读取路径。" },
-        { "id": "guard", "name": "引用守卫", "summary": "用门禁扫描分发物里的越界路径与不可达引用。" },
+        { "id": "reference-guard", "name": "引用守卫", "summary": "用门禁扫描分发物里的越界路径与不可达引用。" },
         { "id": "production-only", "name": "仅生产依赖", "summary": "验证分发物时只装生产依赖；运行时下限判定统一见「多版本运行时测试」，不在此重复。" }
       ],
       "related": ["skill-distribution", "single-source", "trigger-routing", "version-matrix-testing", "concept-distribution"],
@@ -1352,7 +1352,7 @@
       "triggers": ["按实用性排序", "文档找不到重点", "先给最短路径", "重新整理文档结构"],
       "signals": ["首页堆满能力清单却没有起步路径", "常用操作藏在长页中段"],
       "variants": [
-        { "id": "task-first", "name": "任务优先", "summary": "按读者要做的事分组，不按能力上线时间追加。" },
+        { "id": "order-task-first", "name": "任务优先", "summary": "按读者要做的事分组，不按能力上线时间追加。" },
         { "id": "above-the-fold", "name": "首屏最短路径", "summary": "第一屏给出可复制的最短可执行步骤。" },
         { "id": "progressive-disclosure", "name": "逐层展开", "summary": "细节折叠或下沉到参考页，正文只留主干。" }
       ],
@@ -1455,8 +1455,8 @@
       "triggers": ["多版本测试", "多版本运行时测试", "版本矩阵", "验证最低版本", "多环境回归", "运行时下限", "发布制品验证", "生产依赖验证", "批量验证 Node 大版本", "非 LTS 版本"],
       "signals": ["只在当前开发版本跑过", "低版本因单测框架或构建工具起不来被误判", "只在源码树验证，未安装生产依赖", "用户报告低版本不可用"],
       "variants": [
-        { "id": "packaged-runtime", "name": "发布制品运行时（默认对象）", "summary": "打包一次，在干净目录只装生产依赖，运行打包后的 CLI 与核心路径冒烟；不复用开发树，不使用 devDependencies。" },
-        { "id": "runtime-smoke", "name": "运行时冒烟", "summary": "按命令域与核心流程跑冒烟与契约检查，不依赖单测框架、构建工具等开发依赖；非 LTS 版本只保证打包 CLI 可运行，不纳入回归基线。" },
+        { "id": "packaged-runtime", "name": "发布制品运行时", "summary": "打包一次，在干净目录只装生产依赖，运行打包后的 CLI 与核心路径冒烟；不复用开发树，不使用 devDependencies。" },
+        { "id": "version-runtime-smoke", "name": "分发冒烟", "summary": "按命令域与核心流程跑冒烟与契约检查，不依赖单测框架、构建工具等开发依赖；非 LTS 版本只保证打包 CLI 可运行，不纳入回归基线。" },
         { "id": "floor-and-top", "name": "常驻基线", "summary": "常驻 CI 只保最低运行时版本与最高 LTS；最低版本同样用发布制品验证。" },
         { "id": "boundary-patch", "name": "边界补丁号", "summary": "对下限前后的补丁号逐一实测，确定真实运行时门槛。" },
         { "id": "dev-gate-separate", "name": "开发门禁分离", "summary": "开发门禁只在项目基线版本（如 .node-version）执行；结果与运行时矩阵分开记录，互不替代。" },
@@ -1601,7 +1601,7 @@
       "variants": [
         { "id": "envelope", "name": "JSON 信封", "summary": "固定 command / code / message / data 等键。" },
         { "id": "exit-code", "name": "退出码真源", "summary": "只允许 0 / 1 等约定码，集中定义。" },
-        { "id": "channels", "name": "通道分离", "summary": "stdout 只放数据，stderr 放诊断。" }
+        { "id": "output-channels", "name": "输出分流", "summary": "stdout 只放数据，stderr 放诊断。" }
       ],
       "related": ["config-layers", "three-way-consistency"],
       "adoption": {

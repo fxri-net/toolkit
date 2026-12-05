@@ -534,7 +534,10 @@ function printStatusReport(report: SkillsStatusReport): void {
   }
   if (report.pendingAgents.length > 0) {
     console.log("")
-    console.log(line.hint(`未安装的 agent ${report.pendingAgents.length} 个未纳入分发（需要时用 toolkit skill install --dir <路径> 指定）`))
+    // 区分「未安装」与「目录不存在」：有家目录变量的 agent 给出变量名，避免把目录缺失读成没装
+    const envAgents = report.pendingAgents.filter((agent) => agent.dirEnv)
+    const envHint = envAgents.length > 0 ? `；已设 ${envAgents.map((agent) => `${agent.label} 的 ${agent.dirEnv}`).join("、")} 时按变量值定位` : ""
+    console.log(line.hint(`未检测到技能目录的 agent ${report.pendingAgents.length} 个未纳入分发（未安装或目录不存在${envHint}；需要时用 toolkit skill install --dir <路径> 指定）`))
   }
   // 已检测到但不在长期选择集内：给出最短纳入命令，避免升级后「装了却收不到技能」无从判断
   if (report.unselectedAgents.length > 0) {
@@ -551,7 +554,7 @@ function printStatusReport(report: SkillsStatusReport): void {
     console.log("")
     console.log(
       line.hint(
-        `自动发现 ${report.discovered.length} 个未收录的技能目录：${report.discovered.map((item) => `${item.name}（${item.dir}）`).join("、")}`,
+        `自动发现 ${report.discovered.length} 个未收录的技能目录（${scanAgeText(report.scannedAt)}）：${report.discovered.map((item) => `${item.name}（${item.dir}）`).join("、")}`,
       ),
     )
     console.log("   默认不写入；需要纳入时执行 toolkit skill install --agent <名称>，或 --all-agents 一次纳入全部")
@@ -921,6 +924,15 @@ function printVersionStatus(info: {
     const rows = info.sources.map((source) => `${source.name} ${source.version || "版本未知"}（${source.notify}${source.temporary ? "，临时" : ""}）`)
     console.log(`第三方来源：${rows.join("、")}`)
   }
+}
+
+// 发现层扫描时点文案：无缓存表示本次现扫；否则按距今时长取小时或分钟
+function scanAgeText(scannedAt: string | null): string {
+  if (!scannedAt) return "本次扫描"
+  const age = Date.now() - Date.parse(scannedAt)
+  if (!Number.isFinite(age) || age < 60_000) return "本次扫描"
+  const hours = Math.floor(age / 3_600_000)
+  return hours > 0 ? `扫描于 ${hours} 小时前` : `扫描于 ${Math.floor(age / 60_000)} 分钟前`
 }
 
 // 打印状态报告（按作用域分派到对应面）；矩阵联动按项目面评估，全局面说明未评估

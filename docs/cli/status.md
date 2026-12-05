@@ -8,7 +8,7 @@ title: 整体状态（status）
 
 ```bash
 toolkit status                # 人类摘要：逐区块一行结论 + 待处理项（只汇总现状，退出码恒 0）
-toolkit status --check        # 存在 error 级问题时退出 1，可直接作为自查门禁
+toolkit status --check        # 存在 error 级问题时退出 1，并在末尾附只读的规格面取证
 toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stderr）
 ```
 
@@ -20,6 +20,7 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 | 技能现场 | `skill status` 同一实现 | 已选择技能数、安装目标数、待收敛项、版本双写位不一致 |
 | 配置层 | `config status` 同一实现 | 命中层数与待处理项；**不打印任何配置值** |
 | 文档站 | `docs check` 统一跑主题、导航、产物与标题 | 未检测到文档站时跳过；产物未构建只标注「跳过」、不算问题 |
+| 规范载体 | `conventions status` 同一实现 | 只取入口层现场：入口壳缺口、标记版本不一致、正文漂移、壳被忽略；载体形态与索引细则归 `toolkit convention status` |
 | 升级 | `upgrade --check` 同一检测实现 | 仅当检测到旧形态（含本机数据旧版本写法）时出现；只提示、不自动修复，不产生 `issues` |
 | 版本与弃用 | 包版本 + 命令注册表 | 已登记迁移目标的命令；`data.runtimeHits` 当前恒为空数组，旧命令命中记录由后续版本接线 |
 
@@ -48,6 +49,22 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区
 只查项目层与本地层（全局层与当前工程无关）。升级项不进入 `issues`，`--check` 退出码不受影响。旧作用域与分发配置（`activation`、`skillDelivery.rules`）由技能现场区块提示，同样指向 `toolkit upgrade --check`，全局层命中也会显示。
 
 > 机器 id 由 `migrate` 改为 `upgrade`；按 `sections[].id` 过滤 JSON 的脚本需同步。
+
+## 规格面取证（--check）
+
+带 `--check` 且项目已初始化时，在输出末尾追加一节只读取证，按项目资产的规格面逐项给结论：
+
+```text
+规格面取证（--check 只读，不计入退出码）：
+  ✔ 任务区与载体：已达标
+  ⚠️ 忽略片段：可自动补（运行时产物忽略不完整——未被 gitignore 覆盖：.toolkit/cache/（重跑 toolkit task init 可自动补写））
+  · 变更集：不适用（未使用变更集）
+```
+
+- 面清单：任务区与载体、入口壳、忽略片段、配置文件段名与字段、工程脚本命令名、项目面技能、文档站主题与导航、CHANGELOG 镜像、规则快照锚点、prepare 钩子、运行时产物目录、变更集。
+- 每面结论为「已达标 / 可自动补 / 需人工 / 不适用」：可自动补写明对应命令，需人工写明判断依据。
+- 取证只汇总现场，**不计入退出码**；`--check` 的退出码仍只由 error 级问题决定。
+- `--format json` 带 `--check` 时 `data` 增加 `surfaceAudit[]`；不带 `--check` 时不输出该字段。
 
 ## 规则快照提示
 
@@ -89,6 +106,7 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区
 | --- | --- | --- |
 | `command` / `code` / `message` / `extend.exitCode` / `issues[]` | 命令名、报告结论码、结论文案、进程退出码、聚合问题（`level` / `scope` / `message`） | 稳定契约 |
 | `data.version` / `data.initialized` / `data.sections[]` / `data.deprecated[]` / `data.runtimeHits[]` | 版本、初始化标记、逐区块摘要、静态迁移项、运行时命中记录 | 可能随版本扩展 |
+| `data.surfaceAudit[]` | 规格面取证行（`id` / `label` / `state` / `note`），仅 `--check` 时出现 | 可能随版本扩展 |
 
 ⚠️ `issues[].level` 为 `error` / `warn` / `info`，`scope` 为 `任务区` / `技能现场` / `配置层` / `文档站`；`code` 只在无 error 级问题时为 `200`（否则 `422`），而 `extend.exitCode` 仅在带 `--check` 且存在 error 时为 `1`。
 

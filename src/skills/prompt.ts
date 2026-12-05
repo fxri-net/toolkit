@@ -175,6 +175,15 @@ export function buildGlobalTargetChoices(all: SkillTarget[], saved: string[] | u
       disabled: target.available ? false : "本机未检测到该 agent，不凭空创建目录",
     })
   }
+  // 自动发现：注册表未收录但本机存在的技能目录，列进多选，默认不勾；只加数据，不改交互基座
+  for (const target of all.filter((item) => item.kind === "custom" && item.discovered)) {
+    choices.push({
+      value: target.name,
+      group: "自动发现",
+      label: `${target.name}（${target.dir}）`,
+      checked: savedSet ? savedSet.has(target.name) : false,
+    })
+  }
   const custom = new Set(extraDirs)
   for (const target of all.filter((item) => item.kind === "custom" && custom.has(item.dir))) {
     choices.push({

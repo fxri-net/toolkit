@@ -11,6 +11,7 @@ import { resolveDocsCheckConfig } from "./docs/config"
 import { checkDocsDist } from "./docs/dist"
 import { checkDocsNav } from "./docs/nav"
 import { skillsStatus } from "./skills/status"
+import { conventionsStatus, resolveCarrierRoot } from "./conventions/status"
 import { legacyShapeHints } from "./skills/matrix"
 import { scanPrivacy } from "./privacy/scan"
 import { resolveProject, type ProjectInfo } from "./scope/project-root"
@@ -28,7 +29,7 @@ export interface StatusIssue {
 
 // 区块摘要：counts 只统计本区块问题，ok 表示该区块无 error 级问题
 export interface StatusSection {
-  id: "tasks" | "skills" | "config" | "docs" | "version" | "upgrade"
+  id: "tasks" | "skills" | "config" | "docs" | "carrier" | "version" | "upgrade"
   label: string
   ok: boolean
   summary: string
@@ -227,6 +228,27 @@ function versionDomain(version: string, deprecated: CommandMigrationRow[], hits:
   }
 }
 
+// 规范载体：只取入口层现场与告警（壳在不在、版本对不对）；正文形态归 conventions status 的完整体检
+function carrierDomain(cwd: string, tasksAbs: string): DomainResult {
+  let report
+  try {
+    report = conventionsStatus(resolveCarrierRoot(tasksAbs, cwd), cwd)
+  } catch (e) {
+    return { summary: `规范载体体检失败（跳过）：${(e as Error).message}`, issues: [] }
+  }
+  if (!report.initialized) return { summary: "规范载体未初始化", issues: [] }
+  const entry = report.items.filter((item) => item.scope === "入口层")
+  // 只把待处理项并入问题清单：info 级现场（如未找到入口壳）仍在区块摘要呈现，不制造噪音
+  const issues: StatusIssue[] = entry
+    .filter((item) => item.level !== "info")
+    .map((item) => ({ level: item.level, scope: "规范载体", message: item.message }))
+  const warn = entry.filter((item) => item.level === "warn").length
+  return {
+    summary: `入口层 ${entry.length} 项现场${warn > 0 ? `（${warn} 项待清理）` : ""}`,
+    issues,
+  }
+}
+
 // 一句话结论：error 优先，其次软告警
 function summarize(errorCount: number, warnCount: number): string {
   if (errorCount > 0) return `存在 ${errorCount} 项需处理`
@@ -254,6 +276,7 @@ export function collectStatus(version: string, cwd: string = process.cwd()): Sta
     guard("skills", "技能现场", () => skillsDomain()),
     guard("config", "配置层", () => configDomain(cwd)),
     guard("docs", "文档站", () => docsDomain(cwd)),
+    guard("carrier", "规范载体", () => carrierDomain(cwd, absTasks)),
   ]
   // 升级提示为可选区块：检测不到旧形态时整节省略，不制造日常噪音
   const upgrade = upgradeDomain(cwd)

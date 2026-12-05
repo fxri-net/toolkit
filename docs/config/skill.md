@@ -13,7 +13,7 @@ title: 技能分发偏好（skills）
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
 | `autoLink` | boolean | `true` | 链接自愈开关：每次执行 `toolkit` 时，对状态文件记载的软链做补链与修链（悬空或指向其他版本的链接重建） |
-| `autoLinkReplaceForeign` | boolean | `true` | 自愈遇到同名实体目录 / 普通文件时是否先清理再重建为软链：`true` 清理重建，`false` 一律不动（状态记录保留，需处置用 `skill install --force`） |
+| `autoLinkReplaceForeign` | boolean | `false` | 自愈遇到同名实体目录 / 普通文件时是否先清理再重建为软链：`false` 一律不动（状态记录保留，需处置用 `skill install --force`），`true` 清理重建 |
 
 `autoLink` 读取状态文件 `~/.agents/.toolkit-skills.json` 记载的软链：内容一致的异地软链不视为错误、不重指；两者都不影响显式 `install`。
 
@@ -21,14 +21,14 @@ title: 技能分发偏好（skills）
 
 - **仅作用于全局面软链**：`autoLink` / `autoLinkReplaceForeign` 只做全局技能目录的软链自愈；项目面（仓库内唯一真源副本 + 各候选目录薄壳）不受这两个开关影响，其刷新由 `toolkit task init` 写入的 `package.json` `prepare` 钩子（`toolkit skill install --scope project --refresh`）承担，产物归属账另存 `<仓库根>/.toolkit/state.json`（非配置文件、随 git 分发）
 - **只补链与修链**：不含首次安装（未安装过、无状态文件时不动作），不含副本刷新（副本形式的技能不自动升级，需重跑 `toolkit skill install`）
-- **只对状态文件记载的链接生效**：现场被替换成实体目录 / 普通文件时，默认清理后重建为软链；`autoLinkReplaceForeign: false` 改为一律不动——该开关**只豁免实体产物**，悬空与指向其他版本（内容与真源不一致）的链接仍照常修复
+- **只对状态文件记载的链接生效**：现场被替换成实体目录 / 普通文件时默认一律不动，并在命令结束时于 stderr 提示「检测到 N 个非本包技能条目，未替换」；显式把 `autoLinkReplaceForeign` 设为 `true` 才清理后重建为软链。该开关**只豁免实体产物**，悬空与指向其他版本（内容与真源不一致）的链接仍照常修复
 - **`CI` 环境自动跳过**：`CI` 为非空且不等于 `0` / `false` / `off` / `no` 时不执行，避免污染流水线；与升级提示共用同一判定
 - **任何失败静默**：修链失败不影响命令本身，条目留在状态文件里下次再试
 - 修复发生时向 **stderr** 输出一行 `已自动修复 N 个技能链接`（stdout 留给机器可读输出）；不需要自愈可把 `autoLink` 设为 `false` 关闭
 
 ```json
 {
-  "skills": { "autoLink": true, "autoLinkReplaceForeign": false }
+  "skills": { "autoLink": true, "autoLinkReplaceForeign": true }
 }
 ```
 
@@ -184,6 +184,8 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 
 发现层默认只报告、不写入：`skill status` 单列「自动发现 N 个未收录的技能目录」，需要覆盖时用 `--agent <名称>` 或 `--all-agents` 显式纳入，避免把第三方技能目录当成安装目标。
 
+扫描结果缓存在 `~/.toolkit/cache/skills-discovered.json`，有效期 24 小时：TTL 内复用、不重复扫盘；`home` 变化或文件损坏时自动重扫，写缓存失败静默降级为现扫。`skill status` 会标注「扫描于 X 前」或「本次扫描」，`--format json` 的 `scannedAt` 同源。缓存属派生数据，`toolkit clean --scope cache --target global` 可清理。安装交互的目标选择里，「自动发现」组默认不勾选；显式 `--agent <未知名>` 会强制重扫一次再判。
+
 `skill status` 同时单列「已检测到但未纳入的 agent」，并直接给出含实际名字的 `install --agent` 命令，升级后「装了却收不到技能」可直接定位。
 
 共读主目标的 agent：Cline、Codex、Dexto、Kimi Code CLI、Loaf、Pi、PromptScript、Sarvam Code、Warp、Zed、DeepSeek Harness。它们读取的就是主目标本身，写入一次即全部覆盖；`status` 单列「经 canonical 共读的 agent」。 DeepSeek Harness 的项目级技能目录与项目面真源同路径（`<仓库根>/.agents/skills/`），无需向 `~/.dsh/skills/` 额外写入。
@@ -191,17 +193,16 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 ⚠️ **`--dir` 自定义目录**：只在当次安装时写入并登记，技能增删后不同步；变化后需带相同 `--dir` 重跑 `toolkit skill install`。已存在的技能目录会被第 3 层自动识别，通常不需要再用 `--dir`。
 
 <!-- toolkit:skill-dirs:start -->
-**项目面候选目录**（19 个，仅在目录已存在时落壳）：
+**项目面候选目录**（20 个，仅在目录已存在时落壳）：
 
 - `.agents/skills/`（真源）
-- `.trae/skills/`
-- `.claude/skills/`
-- `agent/skills/`（Eve）
 - `.augment/skills/`
+- `.claude/skills/`
 - `.codebuddy/skills/`
 - `.continue/skills/`
 - `.crush/skills/`
 - `.devin/skills/`
+- `agent/skills/`（Eve）
 - `.goose/skills/`
 - `.grok/skills/`
 - `.hermes/skills/`
@@ -211,7 +212,9 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 - `.openhands/skills/`
 - `.qwen/skills/`
 - `.roo/skills/`
+- `.trae/skills/`
 - `.windsurf/skills/`
+- `.workbuddy/skills/`
 <!-- toolkit:skill-dirs:end -->
 
 `.cursor/skills/`、`.trae-cn/skills/` 是这两家 agent 的**全局**目录，不在项目级候选内。

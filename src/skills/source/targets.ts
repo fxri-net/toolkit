@@ -40,7 +40,8 @@ function resolveAgentDetectPaths(agent: AgentEntry): string[] {
 }
 
 // 解析目标三层：主目标 canonical → 注册表内「已安装」的 agent 全局技能目录 → 运行时发现目录 → --dir 兜底；同路径去重
-export function resolveSkillTargets(extraDirs: string[] = []): SkillTarget[] {
+// forceDiscover：跳过发现缓存强制重扫，用于「刚装的 agent 不被旧缓存判为未知」
+export function resolveSkillTargets(extraDirs: string[] = [], forceDiscover = false): SkillTarget[] {
   const out: SkillTarget[] = []
   const seen = new Set<string>()
   const push = (name: string, dir: string, label: string, kind: TargetKind, available: boolean, discovered = false) => {
@@ -59,7 +60,7 @@ export function resolveSkillTargets(extraDirs: string[] = []): SkillTarget[] {
     push(agent.name, dir, agent.label, "agent", available)
   }
   // 发现层：注册表未收录的 agent 目录（新 agent、私有客户端）按路径补齐，降级为 custom 目标
-  for (const found of discoverSkillDirs(home, seen, new Set(out.map((target) => target.name).filter(Boolean)))) {
+  for (const found of discoverSkillDirs(home, seen, new Set(out.map((target) => target.name).filter(Boolean)), forceDiscover)) {
     push(found.name, found.dir, found.label, "custom", true, true)
   }
   for (const dir of extraDirs) push("", dir, "自定义 --dir", "custom", true)
@@ -77,15 +78,26 @@ export interface ResolvedTargets {
 // 显式指定时只写选中项；本机未检测到的 agent 不凭空造目录，单列为 unavailable 由调用方告警
 // 发现层目标默认不写入（可能来自第三方技能目录），需 --agent / --all-agents 显式纳入
 export function resolveTargetsByName(names: string[] | undefined, extraDirs: string[] = []): ResolvedTargets {
-  const all = resolveSkillTargets(extraDirs)
-  const custom = all.filter((target) => target.kind === "custom" && !target.discovered)
   if (!names || names.length === 0) {
+    const all = resolveSkillTargets(extraDirs)
     return {
       targets: all.filter((target) => !target.discovered && (target.available || target.kind === "custom")),
       invalid: [],
       unavailable: [],
     }
   }
+  let result = pickTargetsByName(names, resolveSkillTargets(extraDirs))
+  // 未知名兜底：缓存可能比现场旧（刚装的 agent 目录），强制重扫一次再判
+  if (result.invalid.length > 0) {
+    const rescanned = pickTargetsByName(names, resolveSkillTargets(extraDirs, true))
+    if (rescanned.invalid.length < result.invalid.length) result = rescanned
+  }
+  return result
+}
+
+// 在给定目标集合内按名字挑选：命中已知名 / canonical 别名；未命中进 invalid，未安装进 unavailable
+function pickTargetsByName(names: string[], all: SkillTarget[]): ResolvedTargets {
+  const custom = all.filter((target) => target.kind === "custom" && !target.discovered)
   const byName = new Map(all.filter((target) => target.name).map((target) => [target.name, target]))
   const targets: SkillTarget[] = []
   const invalid: string[] = []

@@ -3,17 +3,16 @@
 > 由本包生成器从技能目录真源生成，勿手改；离线场景以本文件为准。
 
 <!-- toolkit:skill-dirs:start -->
-**项目面候选目录**（19 个，仅在目录已存在时落壳）：
+**项目面候选目录**（20 个，仅在目录已存在时落壳）：
 
 - `.agents/skills/`（真源）
-- `.trae/skills/`
-- `.claude/skills/`
-- `agent/skills/`（Eve）
 - `.augment/skills/`
+- `.claude/skills/`
 - `.codebuddy/skills/`
 - `.continue/skills/`
 - `.crush/skills/`
 - `.devin/skills/`
+- `agent/skills/`（Eve）
 - `.goose/skills/`
 - `.grok/skills/`
 - `.hermes/skills/`
@@ -23,5 +22,7 @@
 - `.openhands/skills/`
 - `.qwen/skills/`
 - `.roo/skills/`
+- `.trae/skills/`
 - `.windsurf/skills/`
+- `.workbuddy/skills/`
 <!-- toolkit:skill-dirs:end -->

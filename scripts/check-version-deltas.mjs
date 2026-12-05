@@ -385,6 +385,25 @@ function checkAnchorCommits(base, head) {
   }
 }
 
+// 时间锚点工作区联动：工作区正文变则锚点须变，正文未变则锚点不得刷新
+function checkAnchorWorkingTree(base) {
+  const modulesDir = join(root, RULES_ANCHOR.modules)
+  if (!existsSync(modulesDir)) return
+  for (const entry of readdirSync(modulesDir)) {
+    if (!entry.endsWith(".md")) continue
+    const file = `${RULES_ANCHOR.modules}/${entry}`
+    const before = readAt(base, file)
+    const after = readAt(null, file)
+    if (before === null || after === null) continue
+    const beforeAnchor = before.split("\n")[0]
+    const afterAnchor = after.split("\n")[0]
+    const beforeBody = before.split("\n").slice(1).join("\n")
+    const afterBody = after.split("\n").slice(1).join("\n")
+    if (beforeBody !== afterBody && beforeAnchor === afterAnchor) fail(RULES_ANCHOR.label, "工作区", `${file} 内容有改动但锚点未更新`)
+    if (beforeBody === afterBody && beforeAnchor !== afterAnchor) fail(RULES_ANCHOR.label, "工作区", `${file} 内容未变却刷新锚点`)
+  }
+}
+
 // 运行
 if (!isGitRepo()) {
   console.error("版本增量检查需要 git 仓库")
@@ -426,6 +445,7 @@ if (mode === "range") {
   const result = checkCommits(surfaces, base, "HEAD")
   changedCount = result.changedCount
   checkAnchorCommits(base, "HEAD")
+  checkAnchorWorkingTree(base)
   const workingCount = checkWorkingTree(surfaces, "HEAD")
   for (const [id, count] of workingCount) changedCount.set(id, (changedCount.get(id) ?? 0) + count)
   checkBatchTotals(surfaces, base, changedCount, null)

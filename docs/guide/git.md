@@ -11,11 +11,13 @@ title: Git 纳管范围
 | `.toolkit/state.json` | ✅ 必须 | 项目态技能归属账，供刷新与清理定位 |
 | `.toolkit/trash/` | ❌ 忽略 | 项目内回收站：运行时产物，恢复与清理由 `toolkit trash` 管理 |
 | `.toolkit/backup/` | ❌ 忽略 | `migration/` 迁移备份与 `history/` 执行期过程档：可回滚点与记录，均不入库、不随 git 分发 |
+| `.toolkit/cache/` | ❌ 忽略 | 可随时删除的派生缓存，由 sweep / `toolkit clean cache` 回收 |
 | `.toolkit/skills.lock` | ❌ 忽略 | 技能操作并发锁：机器与进程相关，残留即孤儿文件 |
 | `.toolkit/*.bak` | ❌ 忽略 | 状态文件写盘前的旧副本，真源已在库 |
 | `.toolkitrc.json` | ✅ 建议 | 团队统一脱敏、告警、语言配置 |
 | `.toolkitrc.local.json` | ❌ 忽略 | 个人本地配置，默认不入库、不随 git 分发 |
 | `.archive.lock` | ❌ 忽略 | 运行时排他锁，无共享价值 |
+| `.workbuddy/memory/` | ❌ 忽略 | 第三方工具的本机运行态目录（缓存、记忆等）：仅本机有效、不入库；目录存在才体检，可用 `!` 否定，已入库需 `git rm --cached` |
 | 导出产物（`tasks.csv` 等） | 按需 | 一般为临时分析产物，默认忽略 |
 
 ## 运行时产物命名契约
@@ -42,6 +44,8 @@ title: Git 纳管范围
 已登记 kind：`plan`、`plan-latest`、`plan-shown`、`report`、`verify`、`history`、`migration`、`full-run-reason`、`full-run-attempts`、`skill-source`、`update-check`、`version-notice`、`deprecations`、`rules-selection`、`setup-selection`。
 
 `toolkit task init` 会生成 `.tasks/` 骨架、项目级技能入口壳与 `.gitignore` 片段；项目本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子 （`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
+
+目录型忽略组（`.toolkit/trash/`、`.toolkit/backup/`、`.toolkit/cache/`）按目录自身判定是否已覆盖：项目里已有 `*.tsbuildinfo`、`manifest.json` 这类宽泛通配时，不会被当成目录已忽略而跳过写入。`task check` 对已入库的运行时产物同样提示 `git rm --cached`。
 
 ⚠️ 发布型包注意：技能产物（`.agents/skills/`、各候选目录薄壳、`.toolkit/state.json`）与内置任务区都不在 `.gitignore` 忽略列表，`npm` 无 `.npmignore` 时可能被打进包——请加入 `files` 白名单或 `.npmignore`（`init` 会提示、不代改）。
 
