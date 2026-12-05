@@ -1,10 +1,10 @@
 // 计划表临时渲染：固定列渲染、内容哈希与带日期的缓存文件；
 // 缓存落项目已忽略的 .toolkit/cache/plan，任务档只登记哈希。
-import { createHash } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { compactDate } from "../date"
-import { artifactDir, artifactMeta, entityNameFromKey, entityPath, singletonPath } from "../runtime-artifacts"
+import { artifactDir, entityNameFromKey, entityPath } from "../runtime-artifacts"
 import { findProjectRoot } from "../scope/paths"
 import { parseFrontmatter } from "./parse"
 import { listTaskFiles } from "./scan"
@@ -106,9 +106,17 @@ export function planPositionFor(cwd: string, planId: string, title: string): str
   return positionFromTasks(planTasks(readPlanTable(cwd, planId)), title)
 }
 
-// 计划哈希：取表格内容的 sha256 前 12 位，任务档只记这个值
+// 计划哈希：取表格内容的 sha256 前 12 位，作为当前修订标识（不是计划身份）
 export function planHash(table: string): string {
   return createHash("sha256").update(table).digest("hex").slice(0, 12)
+}
+
+// 新计划标识：随机 12 位哈希，一经生成不随表格内容变化；冲突时重新生成
+export function newPlanHash(cwd: string): string {
+  for (;;) {
+    const hash = randomBytes(6).toString("hex")
+    if (!findPlanTemp(cwd, hash)) return hash
+  }
 }
 
 // 计划读取租约：同一执行会话按 1 天算，超期需重印续租；缓存本身在计划结束后即清理
@@ -117,31 +125,6 @@ export const PLAN_TTL_MS = 24 * 60 * 60 * 1000
 // 缓存目录：.toolkit/cache/plan（该目录被忽略片段覆盖）
 function planDir(cwd: string): string {
   return artifactDir(findProjectRoot(cwd), "plan")
-}
-
-// 最新计划指针：单例文件 latest.json，内容 { id, hash }，防止沿用被替换的旧表
-function latestFile(cwd: string): string {
-  return singletonPath(findProjectRoot(cwd), "plan-latest")
-}
-
-// 写入最新计划指针
-export function writeLatestPlan(cwd: string, hash: string): void {
-  const normalized = normalizePlanHash(hash)
-  if (!normalized) return
-  const file = latestFile(cwd)
-  mkdirSync(join(file, ".."), { recursive: true })
-  const payload = { ...artifactMeta("plan-latest", "task plan"), id: planIdFor(cwd, normalized), hash: normalized }
-  writeFileSync(file, `${JSON.stringify(payload)}\n`, "utf8")
-}
-
-// 读取最新计划哈希；文件缺失或损坏返回空串（存量仓库不阻断）
-export function latestPlanHash(cwd: string): string {
-  try {
-    const data = JSON.parse(readFileSync(latestFile(cwd), "utf8")) as { hash?: unknown }
-    return typeof data.hash === "string" ? normalizePlanHash(data.hash) : ""
-  } catch {
-    return ""
-  }
 }
 
 // 已展示标记：与计划表同款 `<YYYYMMDD>-<hash>.shown`，同一哈希在缓存有效期内只提示一次，显式重印走 --show
@@ -157,6 +140,13 @@ export function markPlanShown(cwd: string, hash: string): void {
   if (!normalized) return
   mkdirSync(planDir(cwd), { recursive: true })
   writeFileSync(shownFile(cwd, normalized), String(Date.now()), "utf8")
+}
+
+// 清除已展示标记：计划修订后强制重新贴表确认
+export function clearPlanShown(cwd: string, hash: string): void {
+  const normalized = normalizePlanHash(hash)
+  if (!normalized) return
+  rmSync(shownFile(cwd, normalized), { force: true })
 }
 
 // 是否已展示过；标记随计划缓存一同过期
@@ -218,7 +208,6 @@ export function writePlanTemp(cwd: string, hash: string, table: string, now = ne
   const file = planTempFile(cwd, hash, now)
   mkdirSync(join(file, ".."), { recursive: true })
   writeFileSync(file, `${table}\n`, "utf8")
-  writeLatestPlan(cwd, hash)
   return file
 }
 
@@ -329,15 +318,14 @@ export function showPlanTable(cwd: string, hash: string, now = new Date(), tasks
     const cached = readFileSync(file, "utf8").trim()
     if (!cached) return null
     utimesSync(file, now, now)
-    writeLatestPlan(cwd, hash)
     return tasksDir ? refreshPlanStatuses(cached, tasksDir, hash) : cached
   } catch {
     return null
   }
 }
 
-// 清理未被 active 任务引用的计划缓存与展示标记：不等 TTL，最新计划保留到被替换或计划结束；
-// 悬空指针与临时文件一并清除；目录不存在时静默
+// 清理计划缓存与展示标记：被 active 任务引用的一律保留；未引用的计划表保留一个租约期，
+// 给「刚出表、尚未建档」留窗口，超期再删；孤儿展示标记与临时文件一并清除
 export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = new Set()): void {
   const dir = planDir(cwd)
   let names: string[]
@@ -346,24 +334,36 @@ export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = ne
   } catch {
     return
   }
-  const latest = latestPlanHash(cwd)
+  const now = Date.now()
+  const planFiles = new Set<string>()
+  for (const name of names) {
+    const matched = /^\d{8}-([0-9a-f]{12})\.md$/.exec(name)
+    if (matched?.[1]) planFiles.add(matched[1])
+  }
   for (const name of names) {
     const file = join(dir, name)
-    if (name === "latest.json") continue
     if (name.startsWith(".tmp-")) {
       rmSync(file, { force: true })
       continue
     }
     const matched = /^\d{8}-([0-9a-f]{12})\.(md|shown)$/.exec(name)
     if (!matched || !matched[1]) continue
-    if (referenced.has(matched[1]) || matched[1] === latest) continue
+    const hash = matched[1]
+    if (referenced.has(hash)) continue
+    if (matched[2] === "shown") {
+      if (!planFiles.has(hash)) rmSync(file, { force: true })
+      continue
+    }
+    try {
+      if (now - statSync(file).mtimeMs <= PLAN_TTL_MS) continue
+    } catch {
+      continue
+    }
     rmSync(file, { force: true })
   }
-  // 最新指针指向的表已不存在时视为悬空，一并清除
-  if (latest && !findPlanTemp(cwd, latest)) rmSync(latestFile(cwd), { force: true })
 }
 
-// 计划结束清理：删除该计划的表与展示标记；最新指针指向它时一并清除
+// 计划结束清理：删除该计划的表与展示标记
 export function clearPlanCache(cwd: string, hash: string): void {
   const normalized = normalizePlanHash(hash)
   if (!normalized) return
@@ -379,7 +379,6 @@ export function clearPlanCache(cwd: string, hash: string): void {
       rmSync(join(dir, name), { force: true })
     }
   }
-  if (latestPlanHash(cwd) === normalized) rmSync(latestFile(cwd), { force: true })
 }
 
 // 从任务档正文提取计划哈希：只认 `YYYYMMDD-<hash>`
@@ -391,6 +390,24 @@ export function parsePlanHash(content: string): string {
 // 删除临时文件：计划表只在会话中展示，不在仓库留存
 export function removePlanTemp(file: string): void {
   rmSync(file, { force: true })
+}
+
+// 合并计划行：目标行在前、来源行依次追加并重新编号；标题冲突单独返回，由调用方拒绝
+export function mergePlanRows(target: PlanRow[], sources: PlanRow[][]): { rows: PlanRow[]; conflicts: string[] } {
+  const rows = [...target]
+  const seen = new Set(rows.map((row) => row.task))
+  const conflicts: string[] = []
+  for (const source of sources) {
+    for (const row of source) {
+      if (seen.has(row.task)) {
+        conflicts.push(row.task)
+        continue
+      }
+      seen.add(row.task)
+      rows.push(row)
+    }
+  }
+  return { rows: rows.map((row, index) => ({ ...row, order: index + 1 })), conflicts }
 }
 
 // 解析 --row：需求ID|任务|原始指令|执行方式|授权|状态；顺序按传入次序自动编号

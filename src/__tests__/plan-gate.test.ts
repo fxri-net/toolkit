@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { latestPlanHash, markPlanShown, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
+import { markPlanShown, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
 import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { validateTasks } from "../tasks/validate"
 import { tempDir, writeActiveTask, writeArchiveFile } from "./helpers"
@@ -142,15 +142,13 @@ describe("计划门禁：最新哈希与整表预建档", () => {
     return { root, tasksDir, table, hash, id: planIdFor(root, hash) }
   }
 
-  it("登记旧计划哈希时被最新指针拒绝", () => {
+  it("多个计划可同时存在，旧计划不被新计划取代", () => {
     const ctx = setup()
     const next = renderPlanTable(parsePlanRows(["R1|任务二|原句|执行|已授权|待办"]))
     const nextHash = planHash(next)
     writePlanTemp(ctx.root, nextHash, next)
-    expect(latestPlanHash(ctx.root)).toBe(nextHash)
-    expect(() =>
-      assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: `> 计划：${ctx.id}` }),
-    ).toThrow("已被新表取代")
+    markPlanShown(ctx.root, nextHash)
+    expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: `> 计划：${ctx.id}` }).external).toBe(false)
   })
 
   it("执行行缺档时拒绝转进行中，补齐后放行", () => {
@@ -168,7 +166,7 @@ describe("计划门禁：最新哈希与整表预建档", () => {
     expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content }).external).toBe(false)
   })
 
-  it("任务档计划位置与最新表不一致时报错", () => {
+  it("计划位置展示缓存不一致不再阻断一致性", () => {
     const ctx = twoRowPlan()
     const file = writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
       title: "任务乙",
@@ -176,8 +174,7 @@ describe("计划门禁：最新哈希与整表预建档", () => {
     })
     const content = readFileSync(file, "utf8")
     const result = checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content })
-    expect(result.ok).toBe(false)
-    expect(result.detail).toContain("计划位置与最新表不一致")
+    expect(result.ok).toBe(true)
   })
 
   it("计划表列结构不符时拒绝一致性通过", () => {
@@ -218,18 +215,14 @@ describe("计划门禁：错误分支与边界", () => {
     expect(() => assertPlanStart({ cwd: root, tasksDir, planId: id, content })).toThrow("列结构不符")
   })
 
-  it("一致性校验拒绝旧表与缺位置", () => {
+  it("一致性校验拒绝旧表与未唯一定位", () => {
     const ctx = twoRowPlan()
-    const other = renderPlanTable(parsePlanRows(["R1|任务丙|原句|执行|已授权|待办"]))
-    const otherHash = planHash(other)
-    writePlanTemp(ctx.root, otherHash, other)
-    expect(
-      checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务甲\n\n> 计划位置：第 1 个（共 2 个）\n> 计划：${ctx.id}` }).detail,
-    ).toContain("已被新表取代")
-
-    writePlanTemp(ctx.root, ctx.hash, renderPlanTable(parsePlanRows(["R1|任务甲|原句一|执行|已授权|待办", "R2|任务乙|原句二|执行|已授权|待办"])))
-    expect(checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务甲\n\n> 计划：${ctx.id}` }).detail).toContain("计划位置")
-    expect(checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务丁\n\n> 计划位置：第 1 个（共 2 个）\n> 计划：${ctx.id}` }).detail).toContain("未唯一定位")
+    const legacy = ["| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |", "| --- | --- | --- | --- | --- | --- |", "| 1 | R1 | 任务甲 | 原句 | 已授权 | 待办 |"].join("\n")
+    const legacyHash = planHash(legacy)
+    writePlanTemp(ctx.root, legacyHash, legacy)
+    const legacyId = planIdFor(ctx.root, legacyHash)
+    expect(checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务甲\n\n> 计划：${legacyId}` }).detail).toContain("列结构不符")
+    expect(checkPlanConsistency({ cwd: ctx.root, tasksDir: ctx.tasksDir, content: `# 任务丁\n\n> 计划：${ctx.id}` }).detail).toContain("未唯一定位")
   })
 
   it("缓存缺失时一致性跳过，由租约提醒", () => {
@@ -252,14 +245,14 @@ describe("计划门禁：错误分支与边界", () => {
     expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(first, "utf8") })).toThrow("与当前表不一致")
   })
 
-  it("预建档拒绝缺计划位置", () => {
+  it("预建档不再要求计划位置，归属按计划与标题判定", () => {
     const ctx = twoRowPlan()
     const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
       title: "任务甲",
       body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}`,
     })
     writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", { title: "任务乙", body: `> 计划：${ctx.id}` })
-    expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(first, "utf8") })).toThrow("缺计划位置")
+    expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(first, "utf8") }).external).toBe(false)
   })
 
   it("归档任务只核对存在，不追溯旧哈希", () => {

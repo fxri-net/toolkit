@@ -50,12 +50,10 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "mapping-tests", label: "映射测试", waivable: true },
   { id: "unregistered-changes", label: "未登记业务改动", waivable: true },
   { id: "carrier-registration", label: "载体登记", waivable: true },
-  { id: "plan-hash-consistency", label: "同日计划哈希一致性", waivable: true },
   { id: "plan-lease", label: "计划表租约", waivable: true },
-  // 计划表硬门：列结构、整表预建档、最新哈希与任务档一致，授权不改变结果
+  // 计划表硬门：列结构、整表预建档与任务档一致；归属按「计划 + 标题」判定，不再有全局最新指针
   { id: "plan-schema", label: "计划表列结构", waivable: false },
   { id: "plan-prefiling", label: "整表预建档", waivable: false },
-  { id: "plan-latest", label: "最新计划哈希", waivable: false },
   { id: "plan-consistency", label: "计划表与任务档一致性", waivable: false },
 ]
 

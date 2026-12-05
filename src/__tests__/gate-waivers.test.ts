@@ -246,8 +246,8 @@ describe("提交豁免分支", () => {
 })
 
 describe("计划表硬门登记", () => {
-  it("计划表四项为不可豁免硬门，租约保持可豁免", () => {
-    for (const id of ["plan-schema", "plan-prefiling", "plan-latest", "plan-consistency"]) {
+  it("计划表三项为不可豁免硬门，租约保持可豁免", () => {
+    for (const id of ["plan-schema", "plan-prefiling", "plan-consistency"]) {
       const check = GATE_CHECKS.find((item) => item.id === id)
       expect(check, `${id} 未登记`).toBeDefined()
       expect(check?.waivable, `${id} 不应可豁免`).toBe(false)

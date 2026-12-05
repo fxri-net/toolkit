@@ -198,7 +198,8 @@ describe("任务级提交隔离", () => {
     const result = commitTask({ tasksDir, key: "测试-任务乙", message: "修改：提交乙", cwd: dir })
     expect(result.report?.kind).toBe("final")
     expect(result.reportText?.[0]).toContain("进度：2/2")
-    expect(result.reportText?.[1]).toBe("计划结束：已完成（2）")
+    expect(result.reportText?.[0]).toContain("当前：20261201-测试-任务乙（已完成）")
+    expect(result.reportText?.[1]).toBe("计划结束：任务（2） · 已完成（2）")
   })
 
   it("计划表结构与任务档不一致时阻断提交", () => {
@@ -229,15 +230,15 @@ describe("任务级提交隔离", () => {
     const result = commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.report?.kind).toBe("brief")
     if (result.report?.kind === "brief") {
-      expect(result.report.current).toBe(1)
+      expect(result.report.ended).toBe(0)
       expect(result.report.total).toBe(1)
       expect(result.report.status).toBe("进行中")
     }
     // reportText 供 --format json 与兼容读取；交付由 task report 一次完成
     expect(result.reportText).toEqual(renderReport(result.report!))
     expect(result.reportText).toHaveLength(1)
-    expect(result.reportText?.[0]).toContain("进度：1/1")
-    expect(result.reportText?.[0]).toContain("任务：20261201-测试-任务甲（进行中）")
+    expect(result.reportText?.[0]).toContain("进度：0/1")
+    expect(result.reportText?.[0]).toContain("当前：20261201-测试-任务甲（进行中）")
     // 提交输出只给下一步命令提示，不再要求人工粘贴正文
     expect(commitReportHint(result.task, result.commit)).toBe(
       `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印，贴入回复正文后 --shown`,

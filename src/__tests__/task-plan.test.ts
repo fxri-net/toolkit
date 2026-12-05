@@ -6,8 +6,9 @@ import {
   PLAN_TTL_MS,
   clearPlanCache,
   isPlanShown,
-  latestPlanHash,
   markPlanShown,
+  mergePlanRows,
+  newPlanHash,
   parsePlanHash,
   parsePlanPositionLine,
   parsePlanRows,
@@ -77,51 +78,57 @@ describe("计划表临时渲染", () => {
     expect(readPlanTable(dir, "不存在")).toBeNull()
   })
 
-  it("无人引用的旧表立即清理，被引用与最新计划保留", () => {
+  it("新计划标识随机生成且不与既有缓存冲突", () => {
+    const dir = tempDir("fxts-tk-plan-")
+    writeFileSync(join(dir, "package.json"), "{}\n")
+    const first = newPlanHash(dir)
+    expect(first).toMatch(/^[0-9a-f]{12}$/)
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
+    writePlanTemp(dir, first, table)
+    const second = newPlanHash(dir)
+    expect(second).toMatch(/^[0-9a-f]{12}$/)
+    expect(second).not.toBe(first)
+  })
+
+  it("未引用的计划表保留一个租约期，超期才清理；被引用的一直保留", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
-    // 刚写入的表是最新计划，尚未建档时也必须保留
+    // 刚写入的表尚未建档，必须保留
     sweepPlanTemps(dir)
     expect(existsSync(file)).toBe(true)
     sweepPlanTemps(dir, new Set([hash]))
     expect(existsSync(file)).toBe(true)
-    // 新表取代它后，旧表无人引用即删，不等 TTL
-    const another = renderPlanTable(parsePlanRows(["R1|任务乙|原句|执行|写文件|待办"]))
-    const otherHash = planHash(another)
-    writePlanTemp(dir, otherHash, another)
-    sweepPlanTemps(dir, new Set([otherHash]))
+    // 无人引用且超过租约期才删除
+    const stale = new Date(Date.now() - PLAN_TTL_MS - 1000)
+    utimesSync(file, stale, stale)
+    sweepPlanTemps(dir)
     expect(existsSync(file)).toBe(false)
-    expect(latestPlanHash(dir)).toBe(otherHash)
   })
 
-  it("清理孤儿展示标记、悬空最新指针与临时文件", () => {
+  it("清理孤儿展示标记与临时文件", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     const planDir = join(dir, ".toolkit", "cache", "plan")
     mkdirSync(planDir, { recursive: true })
     writeFileSync(join(planDir, "20261202-deadbeef0000.shown"), "1\n")
     writeFileSync(join(planDir, ".tmp-123.md"), "x\n")
-    writeFileSync(join(planDir, "latest.json"), `${JSON.stringify({ id: "20261202-beefdead0000", hash: "beefdead0000" })}\n`)
     sweepPlanTemps(dir)
     expect(readdirSync(planDir)).toEqual([])
-    expect(latestPlanHash(dir)).toBe("")
   })
 
-  it("计划结束清理表、展示标记与最新指针", () => {
+  it("计划结束清理表与展示标记", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     markPlanShown(dir, hash)
-    expect(latestPlanHash(dir)).toBe(hash)
     clearPlanCache(dir, hash)
     expect(readPlanTable(dir, hash)).toBeNull()
     expect(isPlanShown(dir, hash)).toBe(false)
-    expect(latestPlanHash(dir)).toBe("")
   })
 
   it("重印读取忽略有效期并续租", () => {
@@ -156,8 +163,15 @@ describe("计划表临时渲染", () => {
     expect(readPlanTable(dir, id)).toBe(table.trim())
   })
 
-  it("解析计划表时校验七列结构，旧六列被拒", () => {
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
+  it("合并计划行时追加来源行并重新编号，标题冲突单独列出", () => {
+    const target = parsePlanRows(["R1|任务甲|甲|执行|已授权|待办", "R2|任务乙|乙|执行|已授权|待办"])
+    const source = parsePlanRows(["R1|任务甲|重复|执行|已授权|待办", "R2|任务丙|丙|执行|已授权|待办"])
+    const merged = mergePlanRows(target, [source])
+    expect(merged.conflicts).toEqual(["任务甲"])
+    expect(merged.rows.map((row) => `${row.order}:${row.task}`)).toEqual(["1:任务甲", "2:任务乙", "3:任务丙"])
+  })
+
+  it("解析计划表时校验七列结构，旧六列被拒", () => {    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|写文件|待执行"]))
     const parsed = parsePlanTable(table)
     expect(parsed.error).toBeUndefined()
     expect(parsed.rows[0]).toMatchObject({ order: 1, requirement: "R1", action: "执行", authorization: "写文件" })

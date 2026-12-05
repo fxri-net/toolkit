@@ -3,11 +3,10 @@
 import { readFileSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
 import { listLinkedMonthDirs, listTaskFiles } from "./scan"
-import { parseFrontmatter, stripFrontmatter, titleOf } from "./parse"
-import { parseBatch } from "./query"
+import { parseFrontmatter, titleOf } from "./parse"
 import { DIRTY_OWNER_STATUSES, IN_FLIGHT_STATUSES } from "./types"
 import { parseRegisteredPaths } from "./commit"
-import { latestPlanHash, parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } from "./plan"
+import { parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } from "./plan"
 import { checkPlanPrefiling, isExternalTasksDir } from "./plan-gate"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
@@ -58,50 +57,25 @@ function findInFlightOverlaps(tasksDir: string): Array<{ path: string; message: 
     .map(([path, names]) => ({ path, message: `同一路径被多个在途任务登记，提交时无法按文件切分：${path}（${names.join("、")}）` }))
 }
 
-// 计划哈希：正文 `> 计划：<YYYYMMDD>-<hash>`；同日同负责人同批次的任务须共享同一哈希，搁置任务不参与
+// 计划哈希登记：任务必须先出计划表；同日 / 同负责人不再要求共享哈希，归属由任务自身的计划标识表达
 function findPlanHashIssues(files: string[]): CheckIssue[] {
-  const groups = new Map<string, Array<{ file: string; hash: string | null }>>()
   const issues: CheckIssue[] = []
   for (const file of files) {
     const content = readFileSync(file, "utf8")
-    const fm = parseFrontmatter(content)
-    const created = (fm.created ?? "").trim()
-    const owner = (fm.owner ?? "").trim()
-    const status = (fm.status ?? "").trim()
-    if (!created || !owner) continue
-    const hash = parsePlanHash(content) || null
-    if (!hash) {
-      // 每个任务都应先出计划表；存量缺失只告警，新建任务由 task add 阻断
-      issues.push({
-        level: "warn",
-        file: basename(file),
-        message: "任务缺少「> 计划：<YYYYMMDD>-<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记",
-      })
-    }
-    // 搁置任务不参与同日共享计划校验：它保留自己的计划，不并入当前批次
-    if (status === "搁置") continue
-    const batch = parseBatch(stripFrontmatter(content)) || "未分批"
-    const key = `${created}\u0000${owner}\u0000${batch}`
-    groups.set(key, [...(groups.get(key) ?? []), { file: basename(file), hash }])
-  }
-  for (const members of groups.values()) {
-    const hashes = [...new Set(members.map((member) => member.hash).filter((hash): hash is string => Boolean(hash)))]
-    if (hashes.length <= 1) continue
+    if (parsePlanHash(content)) continue
     issues.push({
-      level: "error",
-      file: members[0]?.file ?? "",
-      check: "plan-hash-consistency",
-      message: `同日同负责人同批次的任务计划哈希不一致：${hashes.join(" / ")}（仅搁置任务不参与；不同批次可各自出表）`,
+      level: "warn",
+      file: basename(file),
+      message: "任务缺少「> 计划：<YYYYMMDD>-<hash>」：新任务请先运行 toolkit task plan 并用 --plan-hash 登记",
     })
   }
   return issues
 }
 
-// 计划表结构与落档一致性：列结构、最新哈希、当前行唯一、计划位置与整表预建档
+// 计划表结构与落档一致性：列结构、当前行唯一、整表预建档；顺序与位置由表派生，位置行只作展示缓存
 function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string): CheckIssue[] {
   const issues: CheckIssue[] = []
   if (isExternalTasksDir(tasksDir, cwd)) return issues
-  const latest = latestPlanHash(cwd)
   const prefiled = new Set<string>()
   for (const file of files) {
     const content = readFileSync(file, "utf8")
@@ -111,14 +85,6 @@ function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string)
     const status = (parseFrontmatter(content).status ?? "").trim()
     if (!(IN_FLIGHT_STATUSES as readonly string[]).includes(status)) continue
     const name = basename(file)
-    if (latest && latest !== hash) {
-      issues.push({
-        level: "error",
-        file: name,
-        check: "plan-latest",
-        message: `计划表已被新表取代：任务登记 ${hash}，最新 ${latest}；先重算计划表并回写任务档`,
-      })
-    }
     const table = readPlanTable(cwd, hash)
     if (!table) {
       issues.push({
@@ -147,14 +113,12 @@ function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string)
       } else {
         const row = matched[0]!
         const position = parsePlanPositionLine(content)
-        if (!position) {
-          issues.push({ level: "error", file: name, check: "plan-consistency", message: "任务档缺少「> 计划位置：第 N 个（共 M 个）」；按最新计划表补齐" })
-        } else if (position.current !== row.order || position.total !== parsed.rows.length) {
+        if (position && (position.current !== row.order || position.total !== parsed.rows.length)) {
           issues.push({
-            level: "error",
+            level: "warn",
             file: name,
-            check: "plan-consistency",
-            message: `计划位置与最新表不一致：任务档第 ${position.current} 个共 ${position.total} 个，表为第 ${row.order} 个共 ${parsed.rows.length} 个`,
+            check: "plan-position-cache",
+            message: `计划位置展示缓存与当前表不一致：任务档第 ${position.current} 个共 ${position.total} 个，表为第 ${row.order} 个共 ${parsed.rows.length} 个；不影响归属，可用 task plan --show 重印刷新`,
           })
         }
       }
@@ -262,7 +226,7 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
     issues.push({ level: "warn", file: item.path, message: item.message })
   }
 
-  // 同日同负责人多任务须共享计划哈希：防止跳过计划表直接批量建档
+  // 计划登记由 findPlanHashIssues 逐任务告警；归属按「计划 + 标题」判定，同日多计划合法
   issues.push(...findPlanHashIssues(files))
   issues.push(...findPlanStructureIssues(files, tasksDir, cwd))
 

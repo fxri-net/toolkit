@@ -25,17 +25,17 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("同日同负责人多任务计划哈希不一致时报错", () => {
+  it("同日多任务可各自使用不同计划标识，不再要求共享哈希", () => {
     const dir = makeTasksDir("fxts-tk-plan-")
     writeActiveTask(dir, "20260903-唐启云-甲.md", { body: "## 背景\n\n> 计划：20260903-abc123def456" })
     writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：20260903-abc123def456" })
     expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
     writeActiveTask(dir, "20260903-唐启云-乙.md", { body: "## 背景\n\n> 计划：20260903-def456abc123" })
-    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希不一致"))).toBe(true)
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("同日不同批次可各自出表，搁置任务不参与共享校验", () => {
+  it("批次与搁置状态不再参与计划归属判定", () => {
     const dir = makeTasksDir("fxts-tk-plan-")
     writeActiveTask(dir, "20260903-唐启云-甲.md", {
       body: "## 背景\n\n> 批次：第 1 批（共 2 批）\n> 计划：20260903-abc123def456",
@@ -43,9 +43,9 @@ describe("CheckIssue.line 行号定位", () => {
     writeActiveTask(dir, "20260903-唐启云-乙.md", {
       body: "## 背景\n\n> 批次：第 2 批（共 2 批）\n> 计划：20260903-def456abc123",
     })
-    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希不一致"))).toBe(false)
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
     writeActiveTask(dir, "20260903-唐启云-丙.md", { status: "搁置", body: "## 背景\n\n> 计划：20260903-9876543210ab" })
-    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希不一致"))).toBe(false)
+    expect(validateTasks(dir).issues.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 

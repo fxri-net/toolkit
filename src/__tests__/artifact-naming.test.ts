@@ -15,7 +15,6 @@ import {
   hash12,
   isEntityName,
   isLegacyHistoryEntry,
-  singletonPath,
   tempPath,
 } from "../runtime-artifacts"
 
@@ -68,7 +67,6 @@ describe("运行时产物命名契约", () => {
 
   it("单例、内容键与临时文件落在登记目录", () => {
     const root = join(repoRoot, "临时根")
-    expect(singletonPath(root, "plan-latest")).toBe(join(root, ".toolkit", "cache", "plan", "latest.json"))
     expect(artifactDir(root, "verify")).toBe(join(root, ".toolkit", "cache", "verify"))
     expect(contentKeyDir(root, "skill-source", "deadbeefdead")).toBe(
       join(root, ".toolkit", "cache", "skill-sources", "deadbeefdead"),

@@ -252,7 +252,7 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   // 计划租约只作提醒：任务已做到收尾时再阻断没有意义
   const lease = checkPlanLease({ cwd, tasksDir: input.tasksDir, content })
   const warnings = lease.ok ? [] : [lease.detail ?? "计划表租约已过期"]
-  // 计划一致性是硬门：列结构、最新哈希、任务行与位置必须与最新计划表对齐
+  // 计划一致性是硬门：列结构、任务行与标题归属必须与计划表对齐
   const consistency = checkPlanConsistency({ cwd, tasksDir: input.tasksDir, content })
   // 计划展示是硬门：全新开始、中断重启与中断继续都要求计划表已确认展示
   const display = checkPlanDisplayed({ cwd, tasksDir: input.tasksDir, content })
@@ -281,7 +281,7 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
       name: "计划表一致性",
       id: "plan-consistency",
       ok: consistency.ok,
-      detail: consistency.ok ? "通过" : consistency.detail ?? "任务档与最新计划表不一致",
+      detail: consistency.ok ? "通过" : consistency.detail ?? "任务档与计划表不一致",
     },
     {
       name: "计划表展示",

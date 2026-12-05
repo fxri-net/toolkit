@@ -7,17 +7,16 @@ import { isInside } from "../skills/source/paths"
 import {
   collectFiledPlanTasks,
   isPlanShown,
-  latestPlanHash,
   normalizePlanHash,
   parsePlanHash,
   parsePlanId,
-  parsePlanPositionLine,
   parsePlanTable,
   planIdFor,
   readPlanTable,
   showPlanTable,
   type PlanRow,
 } from "./plan"
+import { collectPlanTasks, isResolved } from "./plan-progress"
 import { titleOf } from "./parse"
 
 // 计划表列结构：列名、列序与执行方式闭集一次校验，失败即要求重出
@@ -39,8 +38,8 @@ function assertPlanAuthorized(rows: PlanRow[], content: string): void {
   }
 }
 
-// 整表预建档：执行 / 仅建档行必须已有任务档，active 档的哈希与位置须与当前表一致；
-// 归档档只核对存在（历史哈希与计划位置不追溯，归档块不可变）
+// 整表预建档：执行 / 仅建档行必须已有任务档，active 档的哈希须与当前表一致；
+// 归档档只核对存在（历史哈希与计划位置不追溯，归档块不可变）；顺序与位置由计划表派生，不作硬校验
 export function checkPlanPrefiling(rows: PlanRow[], tableHash: string, tasksDir: string): { ok: boolean; detail?: string } {
   const filed = collectFiledPlanTasks(tasksDir)
   const missing: string[] = []
@@ -56,10 +55,6 @@ export function checkPlanPrefiling(rows: PlanRow[], tableHash: string, tasksDir:
     if (!active) continue
     if (!active.hash) mismatched.push(`${row.task}（任务档缺计划哈希）`)
     else if (active.hash !== tableHash) mismatched.push(`${row.task}（任务档 ${active.hash}，当前表 ${tableHash}）`)
-    else if (!active.position) mismatched.push(`${row.task}（任务档缺计划位置）`)
-    else if (active.position.current !== row.order || active.position.total !== rows.length) {
-      mismatched.push(`${row.task}（任务档第 ${active.position.current} 个共 ${active.position.total} 个，表为第 ${row.order} 个共 ${rows.length} 个）`)
-    }
   }
   if (missing.length === 0 && mismatched.length === 0) return { ok: true }
   const parts: string[] = []
@@ -104,10 +99,6 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
     }
   }
   if (!external) {
-    const latest = latestPlanHash(input.cwd)
-    if (latest && provided && latest !== provided) {
-      throw new Error(`计划表已被新表取代：登记 ${provided}，最新 ${latest}；先重算计划表、重新授权并回写任务档`)
-    }
     const table = readPlanTable(input.cwd, provided)
     if (!table) {
       throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan 重新出表（默认文本输出即展示位）`)
@@ -121,9 +112,46 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
         `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)}，再重试`,
       )
     }
-    if (input.content !== undefined && titleOf(input.content)) assertPlanPrefiled(rows, provided, input.tasksDir)
+    if (input.content !== undefined && titleOf(input.content)) {
+      assertPlanPrefiled(rows, provided, input.tasksDir)
+      assertPlanSerialOrder({ cwd: input.cwd, tasksDir: input.tasksDir, content: input.content })
+    }
   }
   return { external, planId: planIdFor(input.cwd, provided) }
+}
+
+// 计划内串行门控：同一计划内更早的执行行未终结时，后项不得开工；并行请另建计划
+export function checkPlanSerialOrder(input: { cwd: string; tasksDir: string; content: string }): { ok: boolean; detail?: string } {
+  const hash = parsePlanHash(input.content)
+  if (!hash) return { ok: true }
+  if (isExternalTasksDir(input.tasksDir, input.cwd)) return { ok: true }
+  const table = readPlanTable(input.cwd, hash)
+  if (!table) return { ok: true }
+  const parsed = parsePlanTable(table)
+  if (parsed.error) return { ok: false, detail: `${parsed.error}；先运行 toolkit task plan 重新出表` }
+  const title = titleOf(input.content)
+  if (!title) return { ok: true }
+  const current = parsed.rows.find((row) => row.task === title)
+  if (!current) return { ok: true }
+  const tasks = collectPlanTasks(input.tasksDir, hash)
+  for (const row of parsed.rows) {
+    if (row.action !== "执行" || row.order >= current.order) continue
+    const task = tasks.find((item) => item.title === row.task)
+    if (!task) continue
+    if (!isResolved(task)) {
+      return {
+        ok: false,
+        detail: `计划内第 ${row.order} 项「${row.task}」未终结（${task.status || "状态未知"}）：先完成或放弃，或另建计划并行`,
+      }
+    }
+  }
+  return { ok: true }
+}
+
+// 串行断言：转进行中时调用
+export function assertPlanSerialOrder(input: { cwd: string; tasksDir: string; content: string }): void {
+  const result = checkPlanSerialOrder(input)
+  if (!result.ok) throw new Error(result.detail ?? "计划内前序任务未完成")
 }
 
 // 计划展示检查：任务登记了计划表时，必须先重印、贴入回复正文并标记已展示，才能继续任何写操作；
@@ -160,34 +188,20 @@ export function assertPlanLease(input: { cwd: string; tasksDir: string; content:
   if (!result.ok) throw new Error(result.detail ?? "计划表租约已过期")
 }
 
-// 一致性：列结构、最新哈希、当前任务行唯一、计划位置；任务档与最新计划表对齐才放行
+// 一致性：列结构、当前任务行唯一；归属按「计划 + 标题」判定，顺序与位置从表派生，不作硬校验
 export function checkPlanConsistency(input: { cwd: string; tasksDir: string; content: string }): { ok: boolean; detail?: string } {
   const hash = parsePlanHash(input.content)
   if (!hash) return { ok: true }
   if (isExternalTasksDir(input.tasksDir, input.cwd)) return { ok: true }
-  const latest = latestPlanHash(input.cwd)
-  if (latest && latest !== hash) {
-    return { ok: false, detail: `计划表已被新表取代：任务登记 ${hash}，最新 ${latest}；先重算计划表并回写任务档` }
-  }
   const table = readPlanTable(input.cwd, hash)
   // 缓存缺失 / 过期由租约检查提醒，不升级为一致性硬门；一致性只校验已取到的表
   if (!table) return { ok: true }
   const parsed = parsePlanTable(table)
   if (parsed.error) return { ok: false, detail: `${parsed.error}；先运行 toolkit task plan 重新出表` }
-  const rows = parsed.rows
   const title = titleOf(input.content)
   if (!title) return { ok: true }
-  const matched = rows.filter((row) => row.task === title)
+  const matched = parsed.rows.filter((row) => row.task === title)
   if (matched.length !== 1) return { ok: false, detail: `计划表中未唯一定位到任务「${title}」；先重出计划表并核对标题` }
-  const row = matched[0]!
-  const position = parsePlanPositionLine(input.content)
-  if (!position) return { ok: false, detail: "任务档缺少「> 计划位置：第 N 个（共 M 个）」；按最新计划表补齐" }
-  if (position.current !== row.order || position.total !== rows.length) {
-    return {
-      ok: false,
-      detail: `计划位置与最新表不一致：任务档第 ${position.current} 个共 ${position.total} 个，表为第 ${row.order} 个共 ${rows.length} 个`,
-    }
-  }
   return { ok: true }
 }
 

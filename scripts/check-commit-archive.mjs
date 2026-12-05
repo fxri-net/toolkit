@@ -112,5 +112,5 @@ console.error(`提交归档一致性：${pending.length} 个提交触及业务�
 for (const item of pending) {
   console.error(`  ${item.commit} ${item.subject}：${item.sample}`)
 }
-console.error("  ↳ 修复提示：为这些提交补归档块（事实补录），或确认该提交只涉变更集 / 文档等非业务面")
+console.error("  ↳ 修复提示：为这些提交补归档块（事实补录），或确认该提交只涉变更集 / 文档等非业务面；提交信息带 `Task: <任务键>` 尾注可直接定位对应任务")
 process.exit(1)

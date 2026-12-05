@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { DONE_STATUSES } from "./types"
-import { normalizePlanHash, parsePlanHash, planTasks } from "./plan"
+import { normalizePlanHash, parsePlanHash } from "./plan"
 
 export interface PlanTask {
   title: string
@@ -13,13 +13,6 @@ export interface PlanTask {
   status: string
   // true 表示已归档；active 任务为 false
   archived: boolean
-}
-
-// 同日同负责人的计划范围：中途重出计划表会换哈希，用计划表任务名补齐旧哈希块
-export interface PlanScope {
-  created: string
-  owner: string
-  planTable?: string | null
 }
 
 // 计划位置：第 N 个（共 M 个）；缺失或数值非法返回 null
@@ -47,8 +40,8 @@ export function isResolved(task: PlanTask): boolean {
   return (DONE_STATUSES as readonly string[]).includes(task.status)
 }
 
-// 汇总同一计划的任务：同位置同标题只保留一条，归档优先于 active
-export function collectPlanTasks(tasksDir: string, planHash: string, scope?: PlanScope): PlanTask[] {
+// 汇总同一计划的任务：只按 planId 归属，不再按同日 / 负责人做启发式补齐
+export function collectPlanTasks(tasksDir: string, planHash: string): PlanTask[] {
   const wanted = normalizePlanHash(planHash)
   if (!wanted) return []
   const found = new Map<string, PlanTask>()
@@ -60,48 +53,19 @@ export function collectPlanTasks(tasksDir: string, planHash: string, scope?: Pla
   for (const file of listTaskFiles(join(tasksDir, "active"))) {
     const content = readFileSync(file, "utf8")
     if (normalizePlanHash(parsePlanHash(content)) !== wanted) continue
-    const position = parsePosition(content)
+    const position = parsePosition(content) ?? { current: 0, total: 0 }
     const title = titleOfBlock(content)
-    if (!position || !title) continue
+    if (!title) continue
     add({ title, ...position, status: parseFrontmatter(content).status ?? "", archived: false })
   }
   for (const file of listTaskFiles(join(tasksDir, "archive"))) {
     const content = readFileSync(file, "utf8")
     for (const block of content.split(/\n(?=## \d{8}-)/)) {
       if (normalizePlanHash(parsePlanHash(block)) !== wanted) continue
-      const position = parsePosition(block)
+      const position = parsePosition(block) ?? { current: 0, total: 0 }
       const title = titleOfBlock(block)
-      if (!position || !title) continue
+      if (!title) continue
       add({ title, ...position, status: archivedStatus(block), archived: true })
-    }
-  }
-  // 中途重出计划表会更换哈希：按同日同负责人 + 计划位置 + 任务名补齐旧哈希归档块
-  const expected = scope ? planTasks(scope.planTable) : []
-  if (scope && expected.length > 0) {
-    const addExpected = (task: PlanTask): void => {
-      if (expected[task.current - 1] !== task.title) return
-      add(task)
-    }
-    for (const file of listTaskFiles(join(tasksDir, "active"))) {
-      const content = readFileSync(file, "utf8")
-      const fm = parseFrontmatter(content)
-      if ((fm.created ?? "").trim() !== scope.created || (fm.owner ?? "").trim() !== scope.owner) continue
-      const position = parsePosition(content)
-      const title = titleOfBlock(content)
-      if (!position || !title) continue
-      addExpected({ title, ...position, status: fm.status ?? "", archived: false })
-    }
-    for (const file of listTaskFiles(join(tasksDir, "archive"))) {
-      const content = readFileSync(file, "utf8")
-      for (const block of content.split(/\n(?=## \d{8}-)/)) {
-        const date = /^## (\d{8})-/.exec(block)?.[1] ?? ""
-        const owner = /^>\s*负责人：([^\s　]+)/m.exec(block)?.[1] ?? ""
-        if (date !== scope.created || owner !== scope.owner) continue
-        const position = parsePosition(block)
-        const title = titleOfBlock(block)
-        if (!position || !title) continue
-        addExpected({ title, ...position, status: archivedStatus(block), archived: true })
-      }
     }
   }
   return [...found.values()].sort((a, b) => a.current - b.current || a.title.localeCompare(b.title))

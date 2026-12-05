@@ -282,9 +282,9 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   }
   if (issues.length > 0) throw new Error(issues.join("\n"))
 
-  // 提交尾注：把本次任务登记的授权豁免写入提交信息，流水线按提交范围读取后命中项只提醒
-  const trailer = waivers.map((waiver) => `Gate-Waiver: ${waiver.id}`).join("\n")
-  const message = trailer ? `${input.message.trimEnd()}\n\n${trailer}` : input.message
+  // 提交尾注：任务键用于追溯与归档一致性识别；授权豁免写入后流水线按提交范围读取命中项只提醒
+  const trailers = [`Task: ${taskKey}`, ...waivers.map((waiver) => `Gate-Waiver: ${waiver.id}`)]
+  const message = `${input.message.trimEnd()}\n\n${trailers.join("\n")}`
 
   const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
   if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
@@ -334,14 +334,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     const commit = (head.stdout ?? "").trim()
     const hash = parsePlanHash(content)
     const planTable = hash ? readPlanTable(cwd, hash) : null
-    const fm = parseFrontmatter(content)
-    const planTasks = hash
-      ? collectPlanTasks(input.tasksDir, hash, {
-          created: (fm.created ?? "").trim(),
-          owner: (fm.owner ?? "").trim(),
-          planTable,
-        })
-      : null
+    const planTasks = hash ? collectPlanTasks(input.tasksDir, hash) : null
     const report = buildReport({ file, content, commit, planTasks, planTable })
     const reportText = report ? renderReport(report) : null
     if (report && reportText) {

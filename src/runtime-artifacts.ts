@@ -33,7 +33,6 @@ export interface ArtifactKindSpec {
 // kind 闭集：新增产物必须先登记，并同步文档与测试
 const KIND_SPECS = {
   plan: { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "entity", ext: "md" },
-  "plan-latest": { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "singleton", singleton: "latest.json" },
   "plan-shown": { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "entity", ext: "shown" },
   report: { lifecycle: "cache", scope: "project", dir: "cache/report", shape: "entity", ext: "json" },
   verify: { lifecycle: "cache", scope: "project", dir: "cache/verify", shape: "entity", ext: "json" },
