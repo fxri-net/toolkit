@@ -19,6 +19,7 @@ import {
   availableTargetNames,
   buildGlobalTargetChoices,
   buildProjectTargetChoices,
+  canonicalAgentNames,
   collectSkillItems,
   detectSkillScope,
   expiredSelectionWarnings,
@@ -257,11 +258,12 @@ async function resolveSkillSelection(
   return { names: expand(picked), mode, saveSelection: true }
 }
 
-// 解析 --agent 取值：已知目标名与未知项分开；全部非法由调用方报错退出
+// 解析 --agent 取值：已知目标名与未知项分开；读主目标的 agent 名按 canonical 归一，同样算已知
 function parseExplicitAgents(value: string | undefined): { names?: string[]; invalid: string[] } {
   if (value === undefined) return { invalid: [] }
   const raw = splitMulti(value) ?? []
   const known = new Set(resolveSkillTargets().filter((target) => target.name).map((target) => target.name))
+  for (const name of canonicalAgentNames()) known.add(name)
   return { names: raw.filter((name) => known.has(name)), invalid: raw.filter((name) => !known.has(name)) }
 }
 
@@ -533,6 +535,26 @@ function printStatusReport(report: SkillsStatusReport): void {
   if (report.pendingAgents.length > 0) {
     console.log("")
     console.log(line.hint(`未安装的 agent ${report.pendingAgents.length} 个未纳入分发（需要时用 toolkit skill install --dir <路径> 指定）`))
+  }
+  // 已检测到但不在长期选择集内：给出最短纳入命令，避免升级后「装了却收不到技能」无从判断
+  if (report.unselectedAgents.length > 0) {
+    console.log("")
+    console.log(
+      line.hint(
+        `已检测到但未纳入的 agent ${report.unselectedAgents.length} 个：${report.unselectedAgents.map((item) => `${item.label}（${item.name}）`).join("、")}`,
+      ),
+    )
+    console.log(`   需要覆盖时执行 toolkit skill install --agent ${report.unselectedAgents.map((item) => item.name).join(",")}`)
+  }
+  // 自动发现的技能目录：注册表未收录但本机确实存在，默认不写入，单列给出显式纳入入口
+  if (report.discovered.length > 0) {
+    console.log("")
+    console.log(
+      line.hint(
+        `自动发现 ${report.discovered.length} 个未收录的技能目录：${report.discovered.map((item) => `${item.name}（${item.dir}）`).join("、")}`,
+      ),
+    )
+    console.log("   默认不写入；需要纳入时执行 toolkit skill install --agent <名称>，或 --all-agents 一次纳入全部")
   }
   // 共读 agent 与主目标同路径，写入目标列表里看不到；单列说明，避免用户误判为不支持
   if (report.canonicalReaders.length > 0) {

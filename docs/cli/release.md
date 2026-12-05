@@ -14,6 +14,8 @@ toolkit release bump --history       # 兼容旧写法：现已默认归一，�
 toolkit release changelog            # 仅格式化已有 CHANGELOG
 toolkit release changelog --history  # 连带追溯改写历史版本块
 toolkit release audit                # 列出同对象净变更候选（只提示不改写）
+toolkit release synthesize --draft   # 按对象聚类输出主题与噪声草案（只读）
+toolkit release check                # 校验最新版本块亮点数与过程性内容（只读）
 toolkit release mirror               # 生成/更新文档站更新日志镜像
 toolkit release mirror --check       # 逐页比对（主页 + 归档页），不写文件
 toolkit release mirror --dry-run     # 只列出将写入与清理的文件
@@ -23,7 +25,7 @@ toolkit release changeset list       # 待发布变更集只读简表
 toolkit release changeset status     # 待发布变更集状态（透传给 changesets）
 ```
 
-`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。
+`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写；`check` 只读校验最新版本块，失败设非零退出码。
 
 `changeset add` / `changeset status` 的参数原样透传给 changesets；`changeset list` 为只读简表，与 `status` 概览同源。`status` / `changeset list` 的 `--format json` 走统一信封（`data` 内含 `total` / `changesets`）；`changeset add` / `status` 属透传数据流，保持 changesets 自身的输出格式，不套信封。
 

@@ -1,6 +1,6 @@
 // 目标选择：全局 agent 与项目薄壳目录的长期选择、取消保留、--prune 清理与状态单列
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { existsSync, mkdirSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import {
@@ -123,6 +123,60 @@ describe("全局目标选择", () => {
     expect(custom?.group).toBe("自定义（一次性）")
     expect(custom?.label).toBe(extra)
     expect(String(custom?.disabled)).toContain("一次性 --dir")
+  })
+})
+
+describe("运行时目录发现", () => {
+  // 造一个「注册表未收录」的技能目录：目录下有一个含 SKILL.md 的技能
+  function makeThirdPartySkillsDir(rel: string): string {
+    const dir = join(home, rel)
+    mkdirSync(join(dir, "some-skill"), { recursive: true })
+    writeFileSync(join(dir, "some-skill", "SKILL.md"), "# 第三方技能\n")
+    return dir
+  }
+
+  it("表外目录被自动发现，默认不参与安装", () => {
+    const dir = makeThirdPartySkillsDir(".thirdparty/skills")
+    const found = resolveSkillTargets().find((target) => target.dir === dir)
+    expect(found?.discovered).toBe(true)
+    expect(found?.name).toBe("thirdparty")
+    // 默认写入集只含主目标与注册表内已检测 agent，发现目录需显式纳入
+    expect(resolveTargetsByName(undefined, []).targets.some((target) => target.dir === dir)).toBe(false)
+  })
+
+  it("显式点名可纳入发现目录，并作为长期选择使用", () => {
+    const dir = makeThirdPartySkillsDir(".thirdparty/skills")
+    const resolved = resolveTargetsByName(["thirdparty"], [])
+    expect(resolved.targets.map((target) => target.dir)).toEqual([dir])
+    expect(resolved.invalid).toEqual([])
+  })
+
+  it("注册表已收录的同路径目录不重复出现，仍按 agent 身份呈现", () => {
+    makeThirdPartySkillsDir(".workbuddy/skills")
+    const matched = resolveSkillTargets().filter((target) => target.name === "workbuddy")
+    expect(matched).toHaveLength(1)
+    expect(matched[0]!.kind).toBe("agent")
+    expect(matched[0]!.discovered).toBeUndefined()
+  })
+
+  it("读 canonical 的 agent 归一到主目标，不按别名分裂成两个写入目标", () => {
+    const resolved = resolveTargetsByName(["deepseek-harness", "canonical"], [])
+    expect(resolved.invalid).toEqual([])
+    expect(resolved.targets).toHaveLength(1)
+    expect(resolved.targets[0]!.kind).toBe("primary")
+    expect(resolved.targets[0]!.name).toBe("canonical")
+  })
+
+  it("发现目标重名时按稳定顺序加后缀，不覆盖注册表名字", () => {
+    makeThirdPartySkillsDir(".workbuddy/skills")
+    // 两个未收录目录派生出同一个名字，后者加后缀，二者都保留
+    makeThirdPartySkillsDir("shared/skills")
+    makeThirdPartySkillsDir(".shared/skills")
+    const discovered = resolveSkillTargets().filter((target) => target.discovered)
+    const names = discovered.map((target) => target.name)
+    expect(names).not.toContain("workbuddy")
+    expect(names).toContain("shared")
+    expect(names).toContain("shared-2")
   })
 })
 

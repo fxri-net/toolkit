@@ -10,6 +10,7 @@ export const ORDER_POLICY = [
   { id: "reference-registry", surface: "参考实现注册表", dimension: "参考序", check: "auto", basis: "按概念 id 升序" },
   { id: "config-keys", surface: "配置键表", dimension: "参考序", check: "auto", basis: "按域分组，组内键升序；默认值表与定义表同序" },
   { id: "env-vars", surface: "环境变量表", dimension: "参考序", check: "auto", basis: "按变量名升序" },
+  { id: "agent-registry", surface: "schemas/agents.json 的 agent 注册表", dimension: "参考序", check: "manual", basis: "按 agent name 升序；注册表是唯一事实源，文档与代码不另排" },
   { id: "doc-indexes", surface: "文档索引", dimension: "主题序", check: "manual", basis: "取侧栏遍历顺序的子序列（C-69）；链接形态多样，不机检" },
   { id: "site-nav", surface: "文档站导航与首页卡片", dimension: "主题序", check: "manual", basis: "按读者任务分组，组序在页面声明" },
   { id: "glossary", surface: "词汇表", dimension: "主题序", check: "manual", basis: "纯中文术语无跨平台稳定键，组内追加" },

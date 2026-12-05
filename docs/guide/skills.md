@@ -16,7 +16,7 @@ title: AI 技能包与项目级激活
 | `fxri-plan-recap` | 1.8.13 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝）；汇报按打印 → 贴正文 → 仅展示一次 → `--shown` | core |
 | `fxri-plan-review` | 1.2.15 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档；新增落档完整性复核（最近几轮全覆盖、共识清单、规范复核） | core |
 | `fxri-plan-task` | 1.14.103 | 方案落盘：七列计划表（执行方式 / 整表预建档 / 展示确认去重 / 最新哈希）→ 逐仓建档 → 校验 → 归档 → 规范沉淀；落档覆盖最近几轮细节并做规范复核；汇报先打印、贴正文后标记展示 | core |
-| `fxri-release-changelog` | 1.4.38 | changesets 发版与多语言 CHANGELOG 维护；润色在各自文件内完成，禁止 consolidated-* 聚合文件 | optional |
+| `fxri-release-changelog` | 1.4.39 | changesets 发版与多语言 CHANGELOG 维护；润色在各自文件内完成，禁止 consolidated-* 聚合文件 | optional |
 | `fxri-test-tty` | 0.2.3 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
 | `fxri-writing-docs` | 0.3.15 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案与表格可读性、标题形态）、分类骨架、标题与索引、导航与 404、更新日志搜索索引、命令示例对齐 | optional |
 | `fxri-writing-skill` | 1.1.17 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |
@@ -33,7 +33,7 @@ title: AI 技能包与项目级激活
 
 矩阵策略限制的技能会自动只发入口壳；也可用 `skillDelivery` 规则或 `skill install --gate` 显式指定，`--embed` 回退全文。
 
-**全局面分发目标三层**：主目标 `~/.agents/skills/`（多家 agent 共读，清单与判定口径见 [配置参考 · 作用域与安装面](../config/skill#作用域与安装面)） → 内置表内「已安装」的各 agent 全局目录 → `--dir` 兜底；未安装的 agent 只报告、不凭空造目录。升级前的 Codex / Pi 落点若仍有登记，`status` 会单列「历史落点残留」提示清理（只提示、不自动删除）。
+**全局面分发目标四层**：主目标 `~/.agents/skills/`（多家 agent 共读，清单与判定口径见 [配置参考 · 作用域与安装面](../config/skill#作用域与安装面)） → 注册表内「已安装」的各 agent 全局目录（数据见 `schemas/agents.json`） → 运行时发现的技能目录（注册表未收录也能识别，默认只报告、需 `--agent` 显式纳入） → `--dir` 兜底；未安装的 agent 只报告、不凭空造目录。升级前的 Codex / Pi 落点若仍有登记，`status` 会单列「历史落点残留」提示清理（只提示、不自动删除）。
 
 默认**软链**（Windows 用 junction）。⚠️ 软链落点是**写入穿透**形态：改落点文件即改真源，要改技能内容请改真源。
 

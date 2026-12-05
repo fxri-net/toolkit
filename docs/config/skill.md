@@ -37,7 +37,7 @@ title: 技能分发偏好（skills）
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
 | `selection` | object | 无 | 来源 → 技能名数组，内置源键为 `toolkit`；`skill install` 成功后写回，重装 / `status` 按此回显；未保存时按 `mode` 默认 |
-| `targets` | string[] | 无 | 长期目标选择：`canonical` 与各 agent 的 `name`；安装 / 交互后写回，未保存时首次写全部可用目标 |
+| `targets` | string[] | 无 | 长期目标选择：`canonical`、注册表 agent 的 `name`、自动发现目录派生出的名称；安装 / 交互后写回，未保存时首次写全部可用目标 |
 | `sources` | object | 无 | 永久外部来源登记：本地写 `root`，远程写 `url` 与可选 `ref`；由 `skill install --source --save` 写入 |
 | `mode` | string | `skills` | 安装模式：`skills`（core 必装）/ `package`（全部可选、允许零选）；非法值告警后按 `skills` |
 | `gate` | boolean | object | `false` | 旧键（建议迁移到 `skillDelivery`，2.1.0 起移除兼容）：布尔或 `{ include, exclude }` 裁剪范围；只影响全局面 |
@@ -173,15 +173,22 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 
 ### 分发落点
 
-**全局面三层目标**（按顺序去重）：
+**全局面四层目标**（按顺序去重）：
 
 1. 主目标 `~/.agents/skills/`：上游 canonical 目录，多家 agent 共读
-2. 内置表中「已安装」的各 agent 全局技能目录（判据：agent 配置目录存在或探测路径命中）
-3. `--dir <path>` 指定的兜底目录
+2. 注册表中「已安装」的各 agent 全局技能目录（判据：agent 配置目录存在或探测路径命中）
+3. 运行时发现的技能目录：注册表未收录，但本机存在 `*/skills`、`.config/*/skills`、`.<点目录>/*/skills` 形态且含 `SKILL.md` 的目录
+4. `--dir <path>` 显式指定的一次性目录
 
-共读主目标的 agent：Cline、Codex、Dexto、Kimi Code CLI、Loaf、Pi、Sarvam Code、Warp、Zed、DeepSeek Harness。它们读取的就是主目标本身，写入一次即全部覆盖；`status` 单列「经 canonical 共读的 agent」。 DeepSeek Harness 的项目级技能目录与项目面真源同路径（`<仓库根>/.agents/skills/`），无需向 `~/.dsh/skills/` 额外写入。
+注册表数据见 `schemas/agents.json`（随包分发，按 `name` 升序）。它只负责「已知 agent 的显示名与落点」，不再是准入条件——新 agent 未补录也会被第 3 层覆盖，因此 `skill status` 在不同版本的覆盖范围不会因漏收录而缩小。
 
-⚠️ **`--dir` 自定义目录**：只在当次安装时写入并登记，技能增删后不同步；变化后需带相同 `--dir` 重跑 `toolkit skill install`。
+发现层默认只报告、不写入：`skill status` 单列「自动发现 N 个未收录的技能目录」，需要覆盖时用 `--agent <名称>` 或 `--all-agents` 显式纳入，避免把第三方技能目录当成安装目标。
+
+`skill status` 同时单列「已检测到但未纳入的 agent」，并直接给出含实际名字的 `install --agent` 命令，升级后「装了却收不到技能」可直接定位。
+
+共读主目标的 agent：Cline、Codex、Dexto、Kimi Code CLI、Loaf、Pi、PromptScript、Sarvam Code、Warp、Zed、DeepSeek Harness。它们读取的就是主目标本身，写入一次即全部覆盖；`status` 单列「经 canonical 共读的 agent」。 DeepSeek Harness 的项目级技能目录与项目面真源同路径（`<仓库根>/.agents/skills/`），无需向 `~/.dsh/skills/` 额外写入。
+
+⚠️ **`--dir` 自定义目录**：只在当次安装时写入并登记，技能增删后不同步；变化后需带相同 `--dir` 重跑 `toolkit skill install`。已存在的技能目录会被第 3 层自动识别，通常不需要再用 `--dir`。
 
 <!-- toolkit:skill-dirs:start -->
 **项目面候选目录**（19 个，仅在目录已存在时落壳）：
@@ -214,7 +221,7 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 `install` / `status` / `uninstall` 三子命令均支持 `--scope <project|global|all>`，缺省按**现场自动判定**：
 
 - **项目面（project）**：仅在**仓库内**生效。真源固定为仓库根下 `.agents/skills/`（完整副本一份，随 git 入库），其余**已存在**的候选目录各放每个技能一个薄壳；候选目录清单与落点细节见 [分发落点](#分发落点)。
-- **全局面（global）**：写到各 agent 的**全局**技能目录，三层目标与共读 agent 见 [分发落点](#分发落点)
+- **全局面（global）**：写到各 agent 的**全局**技能目录，四层目标与共读 agent 见 [分发落点](#分发落点)
 - **all**：两面都执行（报告各自成段）
 
 薄壳的 `description` 由真源派生，以保持触发面一致，正文只指向真源路径并带本包标记；未命中的候选目录只报告、不凭空建目录。不写到仓库之外：`--dir` 落在仓库外会告警剔除，不静默丢弃。不支持 `--copy`：真源恒为副本、薄壳非副本，传入时告警忽略。

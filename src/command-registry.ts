@@ -157,9 +157,11 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "release changeset pre", stage: "current", tier: "advanced" },
   { path: "release changeset status", stage: "current" },
   { path: "release changeset tag", stage: "current", tier: "advanced" },
+  { path: "release check", stage: "current" },
   { path: "release mirror", stage: "current" },
   { path: "release publish", stage: "current", tier: "advanced" },
   { path: "release status", stage: "current" },
+  { path: "release synthesize", stage: "current", tier: "advanced" },
 
   { path: "upgrade", stage: "current" },
 

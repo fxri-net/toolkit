@@ -338,19 +338,27 @@ export function skillsStatus(): SkillsStatusReport {
 
   const out: TargetStatus[] = []
   const pendingAgents: Array<{ dir: string; label: string }> = []
+  const unselectedAgents: Array<{ name: string; dir: string; label: string }> = []
   // 已纳入报告的目录，用于循环后补报「状态文件登记但不在解析结果里」的目标
   const resolved = new Set<string>()
   for (const target of targets) {
     const recorded = stateByDir.get(pathKey(target.dir))
+    // 发现层目标未写入过时只在报告末尾单列，避免把第三方技能目录混进写入目标清单
+    if (target.discovered && !recorded) continue
     if (!target.available && target.kind === "agent") {
       pendingAgents.push({ dir: target.dir, label: target.label })
+      continue
+    }
+    const targetSelected = target.name ? targetSelectedByName(target.name) : true
+    // 本机已检测到、但不在长期选择集内：单列提示，避免「装了却收不到技能」无从判断
+    if (target.kind === "agent" && !recorded && !targetSelected) {
+      unselectedAgents.push({ name: target.name, dir: target.dir, label: target.label })
       continue
     }
     // 主目标即使未创建也要报告（提示执行 install）；agent / custom 目标仅在目录已有内容或有本包记录时展开
     if (target.kind !== "primary" && !recorded && (!target.dirExists || isEmptyDir(target.dir))) continue
     resolved.add(pathKey(target.dir))
     const selected = selectedFor(recorded)
-    const targetSelected = target.name ? targetSelectedByName(target.name) : true
     const items = statusItems(target.dir, statusNames(selected, recorded, presentSkillNames(target.dir, knownNames)), selected, refs, decisionOf, recorded, targetSelected)
     if (!targetSelected && items.length === 0) continue
     out.push({
@@ -430,6 +438,10 @@ export function skillsStatus(): SkillsStatusReport {
     targetWarnings,
     pendingAgents,
     canonicalReaders: resolveCanonicalReaders(),
+    discovered: targets
+      .filter((target) => target.discovered && !stateByDir.has(pathKey(target.dir)))
+      .map((target) => ({ name: target.name, dir: target.dir, label: target.label })),
+    unselectedAgents,
     legacyTargets,
   }
 }

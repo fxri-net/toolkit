@@ -1,0 +1,506 @@
+[
+  {
+    "name": "adal",
+    "label": "AdaL",
+    "dir": ".adal/skills"
+  },
+  {
+    "name": "aider-desk",
+    "label": "AiderDesk",
+    "dir": ".aider-desk/skills"
+  },
+  {
+    "name": "amp",
+    "label": "Amp",
+    "dir": ".config/agents/skills",
+    "dirEnv": "XDG_CONFIG_HOME",
+    "detect": [
+      ".config/amp"
+    ]
+  },
+  {
+    "name": "antigravity",
+    "label": "Antigravity",
+    "dir": ".gemini/antigravity/skills"
+  },
+  {
+    "name": "antigravity-cli",
+    "label": "Antigravity CLI",
+    "dir": ".gemini/antigravity-cli/skills"
+  },
+  {
+    "name": "astrbot",
+    "label": "AstrBot",
+    "dir": ".astrbot/data/skills",
+    "detect": [
+      ".astrbot"
+    ]
+  },
+  {
+    "name": "augment",
+    "label": "Augment",
+    "dir": ".augment/skills"
+  },
+  {
+    "name": "autohand-code",
+    "label": "Autohand Code CLI",
+    "dir": ".autohand/skills",
+    "dirEnv": "AUTOHAND_HOME"
+  },
+  {
+    "name": "bob",
+    "label": "IBM Bob",
+    "dir": ".bob/skills"
+  },
+  {
+    "name": "claude-code",
+    "label": "Claude Code",
+    "dir": ".claude/skills",
+    "dirEnv": "CLAUDE_CONFIG_DIR"
+  },
+  {
+    "name": "cline",
+    "label": "Cline",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".cline"
+    ]
+  },
+  {
+    "name": "codearts-agent",
+    "label": "CodeArts Agent",
+    "dir": ".codeartsdoer/skills"
+  },
+  {
+    "name": "codebuddy",
+    "label": "CodeBuddy",
+    "dir": ".codebuddy/skills"
+  },
+  {
+    "name": "codemaker",
+    "label": "Codemaker",
+    "dir": ".codemaker/skills"
+  },
+  {
+    "name": "codestudio",
+    "label": "Code Studio",
+    "dir": ".codestudio/skills"
+  },
+  {
+    "name": "codex",
+    "label": "Codex",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".codex",
+      "/etc/codex"
+    ],
+    "detectEnv": {
+      "CODEX_HOME": ""
+    }
+  },
+  {
+    "name": "command-code",
+    "label": "Command Code",
+    "dir": ".commandcode/skills"
+  },
+  {
+    "name": "continue",
+    "label": "Continue",
+    "dir": ".continue/skills"
+  },
+  {
+    "name": "cortex",
+    "label": "Cortex Code",
+    "dir": ".snowflake/cortex/skills"
+  },
+  {
+    "name": "crush",
+    "label": "Crush",
+    "dir": ".config/crush/skills"
+  },
+  {
+    "name": "cursor",
+    "label": "Cursor",
+    "dir": ".cursor/skills"
+  },
+  {
+    "name": "deepagents",
+    "label": "Deep Agents",
+    "dir": ".deepagents/agent/skills",
+    "detect": [
+      ".deepagents"
+    ]
+  },
+  {
+    "name": "deepseek-harness",
+    "label": "DeepSeek Harness",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".dsh"
+    ]
+  },
+  {
+    "name": "devin",
+    "label": "Devin for Terminal",
+    "dir": ".config/devin/skills",
+    "dirEnv": "XDG_CONFIG_HOME"
+  },
+  {
+    "name": "dexto",
+    "label": "Dexto",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".dexto"
+    ]
+  },
+  {
+    "name": "droid",
+    "label": "Droid",
+    "dir": ".factory/skills"
+  },
+  {
+    "name": "firebender",
+    "label": "Firebender",
+    "dir": ".firebender/skills"
+  },
+  {
+    "name": "forgecode",
+    "label": "ForgeCode",
+    "dir": ".forge/skills"
+  },
+  {
+    "name": "fx",
+    "label": "fx",
+    "dir": ".fx/skills"
+  },
+  {
+    "name": "gemini-cli",
+    "label": "Gemini CLI",
+    "dir": ".gemini/skills"
+  },
+  {
+    "name": "github-copilot",
+    "label": "GitHub Copilot",
+    "dir": ".copilot/skills"
+  },
+  {
+    "name": "goose",
+    "label": "Goose",
+    "dir": ".config/goose/skills",
+    "dirEnv": "XDG_CONFIG_HOME"
+  },
+  {
+    "name": "grok",
+    "label": "Grok Build",
+    "dir": ".grok/skills",
+    "dirEnv": "GROK_HOME"
+  },
+  {
+    "name": "hermes-agent",
+    "label": "Hermes Agent",
+    "dir": ".hermes/skills",
+    "dirEnv": "HERMES_HOME"
+  },
+  {
+    "name": "iflow-cli",
+    "label": "iFlow CLI",
+    "dir": ".iflow/skills"
+  },
+  {
+    "name": "inference-sh",
+    "label": "inference.sh",
+    "dir": ".inferencesh/skills"
+  },
+  {
+    "name": "jazz",
+    "label": "Jazz",
+    "dir": ".jazz/skills"
+  },
+  {
+    "name": "junie",
+    "label": "Junie",
+    "dir": ".junie/skills"
+  },
+  {
+    "name": "kilo",
+    "label": "Kilo Code",
+    "dir": ".kilo/skills",
+    "detect": [
+      ".kilo",
+      ".kilocode"
+    ]
+  },
+  {
+    "name": "kimchi",
+    "label": "Kimchi",
+    "dir": ".config/kimchi/harness/skills",
+    "detect": [
+      ".config/kimchi"
+    ]
+  },
+  {
+    "name": "kimi-code-cli",
+    "label": "Kimi Code CLI",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".kimi-code",
+      ".kimi"
+    ]
+  },
+  {
+    "name": "kiro-cli",
+    "label": "Kiro CLI",
+    "dir": ".kiro/skills"
+  },
+  {
+    "name": "kode",
+    "label": "Kode",
+    "dir": ".kode/skills"
+  },
+  {
+    "name": "lingma",
+    "label": "Lingma",
+    "dir": ".lingma/skills"
+  },
+  {
+    "name": "loaf",
+    "label": "Loaf",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".loaf"
+    ]
+  },
+  {
+    "name": "mcpjam",
+    "label": "MCPJam",
+    "dir": ".mcpjam/skills"
+  },
+  {
+    "name": "minimax-code",
+    "label": "MiniMax Code",
+    "dir": ".minimax/skills",
+    "detect": [
+      ".minimax",
+      "/Applications/MiniMax Code.app"
+    ]
+  },
+  {
+    "name": "mistral-vibe",
+    "label": "Mistral Vibe",
+    "dir": ".vibe/skills",
+    "dirEnv": "VIBE_HOME"
+  },
+  {
+    "name": "moxby",
+    "label": "Moxby",
+    "dir": ".moxby/skills"
+  },
+  {
+    "name": "mux",
+    "label": "Mux",
+    "dir": ".mux/skills"
+  },
+  {
+    "name": "neovate",
+    "label": "Neovate",
+    "dir": ".neovate/skills"
+  },
+  {
+    "name": "ona",
+    "label": "Ona",
+    "dir": ".ona/skills"
+  },
+  {
+    "name": "openclaw",
+    "label": "OpenClaw",
+    "dir": ".openclaw/skills",
+    "detect": [
+      ".openclaw",
+      ".clawdbot",
+      ".moltbot"
+    ]
+  },
+  {
+    "name": "opencode",
+    "label": "OpenCode",
+    "dir": ".config/opencode/skills",
+    "dirEnv": "XDG_CONFIG_HOME"
+  },
+  {
+    "name": "openhands",
+    "label": "OpenHands",
+    "dir": ".openhands/skills"
+  },
+  {
+    "name": "pi",
+    "label": "Pi",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".pi/agent"
+    ]
+  },
+  {
+    "name": "pochi",
+    "label": "Pochi",
+    "dir": ".pochi/skills"
+  },
+  {
+    "name": "posit-assistant",
+    "label": "Posit Assistant",
+    "dir": ".posit/assistant/skills",
+    "detect": [
+      ".posit/assistant",
+      ".positai"
+    ]
+  },
+  {
+    "name": "promptscript",
+    "label": "PromptScript",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".promptscript"
+    ]
+  },
+  {
+    "name": "qoder",
+    "label": "Qoder",
+    "dir": ".qoder/skills"
+  },
+  {
+    "name": "qoder-cn",
+    "label": "Qoder CN",
+    "dir": ".qoder-cn/skills"
+  },
+  {
+    "name": "qwen-code",
+    "label": "Qwen Code",
+    "dir": ".qwen/skills"
+  },
+  {
+    "name": "reasonix",
+    "label": "Reasonix",
+    "dir": ".reasonix/skills"
+  },
+  {
+    "name": "replit",
+    "label": "Replit",
+    "dir": ".config/agents/skills",
+    "dirEnv": "XDG_CONFIG_HOME"
+  },
+  {
+    "name": "roo",
+    "label": "Roo Code",
+    "dir": ".roo/skills"
+  },
+  {
+    "name": "rovodev",
+    "label": "Rovo Dev",
+    "dir": ".rovodev/skills"
+  },
+  {
+    "name": "sarvam-code",
+    "label": "Sarvam Code",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".sarvam"
+    ],
+    "detectEnv": {
+      "SARVAM_HOME": ""
+    }
+  },
+  {
+    "name": "tabnine-cli",
+    "label": "Tabnine CLI",
+    "dir": ".tabnine/agent/skills",
+    "detect": [
+      ".tabnine"
+    ]
+  },
+  {
+    "name": "terramind",
+    "label": "Terramind",
+    "dir": ".terramind/skills"
+  },
+  {
+    "name": "tinycloud",
+    "label": "Tinycloud",
+    "dir": ".tinycloud/skills"
+  },
+  {
+    "name": "trae",
+    "label": "Trae",
+    "dir": ".trae/skills"
+  },
+  {
+    "name": "trae-cn",
+    "label": "Trae CN",
+    "dir": ".trae-cn/skills"
+  },
+  {
+    "name": "universal",
+    "label": "Universal",
+    "dir": ".config/agents/skills",
+    "dirEnv": "XDG_CONFIG_HOME"
+  },
+  {
+    "name": "warp",
+    "label": "Warp",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".warp"
+    ]
+  },
+  {
+    "name": "windsurf",
+    "label": "Windsurf",
+    "dir": ".codeium/windsurf/skills"
+  },
+  {
+    "name": "workbuddy",
+    "label": "WorkBuddy",
+    "dir": ".workbuddy/skills"
+  },
+  {
+    "name": "zcode",
+    "label": "ZCode",
+    "dir": ".zcode/skills",
+    "detect": [
+      ".zcode",
+      "/Applications/ZCode.app"
+    ]
+  },
+  {
+    "name": "zed",
+    "label": "Zed",
+    "dir": ".agents/skills",
+    "viaCanonical": true,
+    "detect": [
+      ".config/zed"
+    ],
+    "detectEnv": {
+      "XDG_CONFIG_HOME": "zed",
+      "APPDATA": "Zed",
+      "FLATPAK_XDG_CONFIG_HOME": "zed"
+    }
+  },
+  {
+    "name": "zencoder",
+    "label": "Zencoder",
+    "dir": ".zencoder/skills"
+  },
+  {
+    "name": "zenflow",
+    "label": "Zenflow",
+    "dir": ".zencoder/skills"
+  }
+]

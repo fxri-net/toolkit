@@ -77,6 +77,8 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 - **落点形态沿用既有登记**：本包以副本形式登记过的技能，裸 `install` 与 `--force` 都保持副本（`--force` 只解除冲突判定，不把副本翻回软链）
   - 未登记的同名实体目录被 `--force` 接管时，才按默认形态重建为软链
 - 未安装的 agent 只报告、不凭空造目录
+- **自动发现目录需显式纳入**：注册表未收录、但本机存在且含 `SKILL.md` 的技能目录会被识别为候选目标，默认不写入；用 `--agent <名称>` 或 `--all-agents` 纳入，名称由目录派生（如 `~/.workbuddy/skills` → `workbuddy`）
+- 读主目标（canonical）的 agent 归一到主目标身份写入：`--agent codex` 与 `--agent canonical` 指向同一目录时只写一次、只登记一次
 - `--prune` 只清理未选择（技能或目标）、本包登记且内容与真源一致的旧产物
   - 来源已无此名的条目（技能改名 / 移除）：登记为链接的按现场形态直接摘除（含悬空），副本因无从校验保留并报冲突
 - **曾用名迁移**：来源声明 `previousNames` 时，旧名产物按归属清理（链接或同内容副本）并回显「已改名迁移：旧名 → 新名」
@@ -122,20 +124,23 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 - 来源中已无此名的悬空条目（改名后未声明曾用名）：`install` 无法补齐，汇总时给出含实际名字的 `uninstall` 命令
 - **健康目标折叠为一行**（`<目标>：<目录>　N 项正常`），仅含问题项或未选择产物的目标逐条展开
 - 末尾汇总需处理条目并按型给出指引：缺失 / 悬空 / 指向其他版本 / 副本漂移 / 入口壳过期用 `install` 补齐，同名冲突用 `install --force` 覆盖，未选择但已安装的产物需要清理时用 `install --prune`
-- **目标纳入口径**：主目标恒报告；内置表内的 agent 与自定义目标仅在已有本包记录或目录非空时展开（卸载后的空壳目录不占版面）
+- **目标纳入口径**：主目标恒报告；注册表内的 agent 与自定义目标仅在已有本包记录或目录非空时展开（卸载后的空壳目录不占版面）
   - 状态文件登记但本次未解析到的目标（如 `--dir` 安装后不再传参、agent 目录已被移除）也补报，不静默丢弃
 - **历史落点**：Codex / Pi 的升级前落点（`~/.codex/skills`、`~/.pi/agent/skills`）在状态文件有登记且目录仍在时，标注为「历史落点」并在报告末尾单列「历史落点残留」
   - 只提示不自动删除，指引用 `uninstall --skills` 清理
-- **自定义目标提示**：全局面报告对非内置 agent 目录（`--dir` 或自定义配置）附一条回收风险提示，建议改用专用技能目录；仅提示，不改变卸载与回收行为
+- **自定义目标提示**：全局面报告对非注册表 agent 目录（`--dir` 或发现目录）附一条回收风险提示，建议改用专用技能目录；仅提示，不改变卸载与回收行为
 - **疑似残留**：未在任何来源或状态登记、但指向技能源缓存（`~/.toolkit/cache/skill-sources/`）或本包技能目录的链接，单列「疑似残留（仅提示）」
   - 只报告不删除；给出含实际名字的 `uninstall` 命令
 - **矩阵联动**：仅项目面评估，全局面不评估并说明；矩阵限制的技能已按策略推导自动进入入口壳
 - **推导解释**：`status --explain <技能>` 逐级打印各层命中与被压规则，文本与 JSON 同源
 - **待收敛**：汇总可由 `install` 修复的偏差（含来源不可解析条目）；JSON 带 `pending` 数组；未启用项目面时为空
 - **canonical 共读**：本机已安装且经 canonical 共读的 agent（按探测路径判定）另单列一行说明其读取主目标、无需单独写入
+- **已检测未纳入**：本机检测到、但不在长期选择集内的注册表 agent 单列一行，并给出含实际名字的 `install --agent` 命令
+- **自动发现目录**：注册表未收录但本机存在的技能目录单列一行（含派生名称与路径），说明默认不写入及纳入方式
 - 项目面按 [作用域与安装面](../config/skill#作用域与安装面) 节体检
 - `--format json` 输出机器可读报告到 stdout（含 `scope`、`versionStatus`、`linkage`、`selection` 与 `targetSelection`）
-  - 两面报告含 `skillVersions`；全局面另含 `canonicalReaders`、`legacyTargets` 与 `targetWarnings`
+  - 两面报告含 `skillVersions`；全局面另含 `canonicalReaders`、`legacyTargets`、`targetWarnings` 与 `discovered`、`unselectedAgents`
+    - `discovered` / `unselectedAgents` 为「目录 / 名称 / 显示名」数组，供脚本判断是否还有未覆盖的 agent 目录
   - `gate` / `gateRules` 为旧键兼容字段，新消费方用 `delivery` 与 `pending`
   - 真源不可读时版本用状态登记值兜底，同名技能列入 `skillVersionsFromState`，人读视图标注「（登记值）」，不冒充当期真源版本
   - 折叠不丢信息（替代人读版），无末尾汇总行

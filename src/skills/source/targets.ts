@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import { getHomeDir } from "../../config"
 import { PROJECT_SKILL_DIRS, resolveProjectSkillDirs } from "../../conventions/entry"
 import { AGENT_SKILL_DIRS, CANONICAL_DIR, CANONICAL_LABEL, CANONICAL_TARGET_NAME, LEGACY_SKILL_DIRS, PROJECT_SOURCE_DIR, type AgentEntry, type ProjectTargets, type SkillScope, type SkillTarget, type TargetKind } from "../types"
+import { discoverSkillDirs, discoveredTargetLabel } from "./discover"
 import { pnpmStableEntry, resolvePackageRoot } from "./package"
 import { pathKey, realPath, isInside } from "./paths"
 import { findProjectRoot, isHomeDirectory } from "../../scope/paths"
@@ -38,23 +39,28 @@ function resolveAgentDetectPaths(agent: AgentEntry): string[] {
   return paths
 }
 
-// 解析目标三层：主目标 canonical → 快照表中「已安装」的 agent 全局技能目录 → --dir 兜底；同路径去重
+// 解析目标三层：主目标 canonical → 注册表内「已安装」的 agent 全局技能目录 → 运行时发现目录 → --dir 兜底；同路径去重
 export function resolveSkillTargets(extraDirs: string[] = []): SkillTarget[] {
   const out: SkillTarget[] = []
   const seen = new Set<string>()
-  const push = (name: string, dir: string, label: string, kind: TargetKind, available: boolean) => {
+  const push = (name: string, dir: string, label: string, kind: TargetKind, available: boolean, discovered = false) => {
     const abs = resolve(dir)
     const key = pathKey(abs)
     if (seen.has(key)) return
     seen.add(key)
-    out.push({ name, dir: abs, label, kind, available, dirExists: existsSync(abs) })
+    out.push({ name, dir: abs, label, kind, available, dirExists: existsSync(abs), discovered: discovered || undefined })
   }
-  push(CANONICAL_TARGET_NAME, join(getHomeDir(), CANONICAL_DIR), CANONICAL_LABEL, "primary", true)
+  const home = getHomeDir()
+  push(CANONICAL_TARGET_NAME, join(home, CANONICAL_DIR), CANONICAL_LABEL, "primary", true)
   for (const agent of AGENT_SKILL_DIRS) {
     // 判据：技能目录的父目录（即 agent 配置目录）存在，或任一探测路径存在
     const dir = resolveAgentDir(agent)
     const available = existsSync(dirname(dir)) || resolveAgentDetectPaths(agent).some((p) => existsSync(p))
     push(agent.name, dir, agent.label, "agent", available)
+  }
+  // 发现层：注册表未收录的 agent 目录（新 agent、私有客户端）按路径补齐，降级为 custom 目标
+  for (const found of discoverSkillDirs(home, seen, new Set(out.map((target) => target.name).filter(Boolean)))) {
+    push(found.name, found.dir, found.label, "custom", true, true)
   }
   for (const dir of extraDirs) push("", dir, "自定义 --dir", "custom", true)
   return out
@@ -69,18 +75,23 @@ export interface ResolvedTargets {
 
 // 按名字解析本次写入目标：names 省略或为空数组时沿用全部可用目标（主目标 + 已检测 agent + --dir）
 // 显式指定时只写选中项；本机未检测到的 agent 不凭空造目录，单列为 unavailable 由调用方告警
+// 发现层目标默认不写入（可能来自第三方技能目录），需 --agent / --all-agents 显式纳入
 export function resolveTargetsByName(names: string[] | undefined, extraDirs: string[] = []): ResolvedTargets {
   const all = resolveSkillTargets(extraDirs)
-  const custom = all.filter((target) => target.kind === "custom")
+  const custom = all.filter((target) => target.kind === "custom" && !target.discovered)
   if (!names || names.length === 0) {
-    return { targets: all.filter((target) => target.available || target.kind === "custom"), invalid: [], unavailable: [] }
+    return {
+      targets: all.filter((target) => !target.discovered && (target.available || target.kind === "custom")),
+      invalid: [],
+      unavailable: [],
+    }
   }
   const byName = new Map(all.filter((target) => target.name).map((target) => [target.name, target]))
   const targets: SkillTarget[] = []
   const invalid: string[] = []
   const unavailable: string[] = []
   for (const name of names) {
-    const target = byName.get(name)
+    const target = byName.get(name) ?? canonicalAliasByName(name, all)
     if (!target) {
       invalid.push(name)
       continue
@@ -93,18 +104,39 @@ export function resolveTargetsByName(names: string[] | undefined, extraDirs: str
   }
   // --dir 始终一次性写入，不参与长期选择
   targets.push(...custom)
-  // 同路径去重（显式名字与 --dir 可能指向同一目录）
+  // 同路径去重（显式名字与 --dir 可能指向同一目录）；canonical 优先，保持主目标身份不因别名分裂
   const seen = new Set<string>()
   return {
-    targets: targets.filter((target) => {
-      const key = pathKey(target.dir)
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    }),
+    targets: targets
+      .map((target) => canonicalAlias(target, all))
+      .filter((target) => {
+        const key = pathKey(target.dir)
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      }),
     invalid,
     unavailable,
   }
+}
+
+// canonical 归一：读主目标的 agent（codex / cursor 等同路径条目）一律回落到主目标身份
+// 否则同一目录会按别名分别登记状态，长期选择也会写进不同名字
+function canonicalAlias(target: SkillTarget, all: SkillTarget[]): SkillTarget {
+  const canonical = all.find((item) => item.kind === "primary")
+  if (!canonical || target.kind === "primary") return target
+  return pathKey(target.dir) === pathKey(canonical.dir) ? canonical : target
+}
+
+// 注册表里读主目标的 agent 名：这些条目与主目标同路径，已被去重移出目标列表，需按名字单独还原
+export function canonicalAgentNames(): string[] {
+  return AGENT_SKILL_DIRS.filter((agent) => agent.viaCanonical).map((agent) => agent.name)
+}
+
+// 按名字解析 canonical 别名：--agent codex 与 --agent canonical 等价，指向同一目录只写一次
+function canonicalAliasByName(name: string, all: SkillTarget[]): SkillTarget | undefined {
+  if (!canonicalAgentNames().includes(name)) return undefined
+  return all.find((target) => target.kind === "primary")
 }
 
 // 全部可选目标名：主目标 canonical + 已检测 agent（用于 --all-agents 与目标选择默认值）
@@ -180,12 +212,13 @@ export function resolveProjectTargets(cwd = process.cwd()): ProjectTargets {
   return { root, sourceDir: PROJECT_SOURCE_DIR, shellDirs, missingDirs }
 }
 
-// 反查目标显示名：canonical 优先（多家 agent 共读，须先于 agent 循环判定），其次内置快照表；表外目标（自定义 --dir）返回 null
+// 反查目标显示名：canonical 优先（多家 agent 共读，须先于 agent 循环判定），其次注册表，最后按发现形态标注
+// 表外目标（自定义 --dir）返回 null
 export function skillTargetLabel(dir: string): string | null {
   const key = pathKey(resolve(dir))
   if (key === pathKey(join(getHomeDir(), CANONICAL_DIR))) return CANONICAL_LABEL
   const agent = AGENT_SKILL_DIRS.find((a) => pathKey(resolveAgentDir(a)) === key)
-  return agent?.label ?? null
+  return agent?.label ?? discoveredTargetLabel(dir)
 }
 
 // 反查历史落点显示名：非历史落点返回 null

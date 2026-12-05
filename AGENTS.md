@@ -10,7 +10,7 @@
 2. **文档**：`docs/` 下全部 `.md` 与根 `README.md` 逐篇过触达面（不在此枚举，避免新增页面后清单漂移；`docs/changelog.md` 为 `pnpm sync:changelog-doc` 的生成物，只核对镜像结果与源一致）。凡触达处措辞必须与实际行为严格一致，包括「不自动修复」「需人工确认」等限制细节；确认无触达的内容须在对话中明确说明，不得静默跳过。 ⚠️ **时点约束**：触达面核对在**变更方案确认时**即按此清单逐篇走查、将结论列入任务文件「影响范围」节（每篇标注已同步 / 无触达及理由），不延迟到归档时才复核。
    - 涉及术语或措辞变更时，先 grep 全仓库定位旧措辞触达点再列清单；仓库外平台侧（仓库简介、social preview、npm 页）不在 grep 范围，须另列清单人工同步。
 3. **skills**：`skills/` 下 SKILL.md 与 references 同步新能力/新流程；两处版本声明由 `scripts/check-consistency.mjs` 校验，内容变更按「版本口径」递增。全部版本面登记在 `scripts/version-surfaces.mjs`，跳级与同批次重复递增由 `scripts/check-version-deltas.mjs` 阻断。
-4. **变更集**：凡影响对外行为的变更，任务归档前必须在 `.changeset/` 建变更集；bump 级别与用户可感知描述按 `skills/fxri-release-changelog/references/changelog-format.md` 书写（条目逐条以 `- 类型：描述` 开头），`node dist/cli.js task check` 会检出裸行与缺前缀；归档时不得留下「无变更集」提示。
+4. **变更集**：交付用户可感知结果才在 `.changeset/` 建变更集，纯过程性改动（测试、CI、自检、变更集登记）不建。bump 与描述按 `skills/fxri-release-changelog/references/changelog-format.md` 书写（`- 类型：描述`），发布前按同目录 `release-synthesis.md` 综合评估。`task check` 检出裸行与缺前缀，不把缺变更集当错误。
 5. **全局规则薄引用**：可变流程细节只进 skills（SKILL.md / references），`docs/rules/ai.md` 的「规则全文」保持薄壳—— 只承载稳定纪律、模块自有细节（无技能承载时）与用户可裁剪偏好（住 `preferences` 模块）；凡复述可变流程细节即视为违背本规则，须收敛回 skill。规则条目须跨项目通用：仅对部分项目成立的步骤用「【可选】」标注适用条件，必然事件（流水线自动执行、工具默认行为）不复述。
    - 个性化偏好不得以「非稳定纪律」为由删除，删除须显式确认；`preferences` 只收真正个性化、可整体删除的偏好，仅当明确覆盖某模块默认值时才成对书写。通用能力与经验默认沉淀到 skills / concepts / templates，本仓只留特有参数与实例 （判定三问见概念「分发优先」，`node dist/cli.js concept show 分发优先`）。
    - 原因：全局规则是用户手动复制的快照，细节复述会让能力升级后用户侧规则失同步；收敛进 skills 后技能随包同源分发，升级只需 `pnpm add -g @fxri/toolkit`（软链自动跟随，副本形式再跑一次 `toolkit skill install`）。
@@ -67,7 +67,7 @@
 
 流程细节（净变更合并、bump、历史块归一、镜像、提交、打标签、发布、推送）以 `skills/fxri-release-changelog/` 为准。本仓特有约束：
 
-- 步骤 1 的候选审计用 `node dist/cli.js release audit`，净变更人工合并——只提示、不自动改写，不挂进 `pnpm verify`。
+- 步骤 2 的候选审计用 `node dist/cli.js release audit` 与 `node dist/cli.js release synthesize --draft`，发布前按综合规范人工评估，均只提示、不自动改写，不挂进 `pnpm verify`；格式化后用 `node dist/cli.js release check` 校验版本块体量，失败须回综合步骤。
 - 版本、CHANGELOG 与 `docs/changelog.md` 镜像同批提交；发版提交独立于任务收尾提交。
 - ⚠️ `package.json` 的 `release` script 仅含 `build && publish`，禁止直接跑 `pnpm release` 发版。
 - ⚠️ 门禁 `pnpm verify --full` 必须挡在 publish 之前（publish 不可逆，push 失败可重推）。

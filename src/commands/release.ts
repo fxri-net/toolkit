@@ -7,6 +7,7 @@ import { DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../changelog/
 import { countUntypedEntries, formatChangelogs, localDate } from "../changelog/format"
 import type { CollectOptions } from "../changelog/collect"
 import { auditChangesets, formatAuditReport, formatChangesetSummaries, readChangesetSummaries } from "../changelog/audit"
+import { checkReleaseChangelog, formatReleaseCheck, formatSynthesisDraft, synthesizeDraft } from "../changelog/synthesize"
 import { checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion } from "../changelog/doc"
 import { childExitCode, EXIT } from "../exit-codes"
 import { resolveRedactEnabled } from "../privacy/redact"
@@ -184,6 +185,18 @@ export function registerChangelogCommands(program: Command): void {
     console.log(formatAuditReport(auditChangesets(".changeset")))
   }
 
+  // 综合：从变更集生成主题草案，只提示不改写（--draft 为默认且唯一形态）
+  function runChangelogSynthesize(): void {
+    console.log(formatSynthesisDraft(synthesizeDraft(".changeset")))
+  }
+
+  // 门禁：检查最新版本块的亮点数与过程性内容，失败设退出码
+  function runChangelogCheck(): void {
+    const result = checkReleaseChangelog("CHANGELOG.md")
+    console.log(formatReleaseCheck(result))
+    if (!result.ok) process.exitCode = 1
+  }
+
   // 概览：只读待发布变更集（默认命令），文本与 JSON 同源；command 由调用点给出，区分 status 与 changeset list
   function runChangelogStatus(options: { format?: string }, command: string): void {
     if (!assertJsonFormat(options.format)) return
@@ -260,6 +273,23 @@ export function registerChangelogCommands(program: Command): void {
     .action(async () => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       runChangelogAudit()
+    })
+
+  changelogCmd
+    .command("synthesize")
+    .description("按对象聚类待发布变更集，输出主题与噪声草案（只读，不改写）")
+    .option("--draft", "兼容写法：本命令默认即草案模式")
+    .action(async () => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      runChangelogSynthesize()
+    })
+
+  changelogCmd
+    .command("check")
+    .description("检查 CHANGELOG 最新版本块的亮点数与过程性内容（只读）")
+    .action(async () => {
+      if (!(await ensureProjectSelected({ readOnly: true }))) return
+      runChangelogCheck()
     })
 
   // 变更集组：add / status 透传给 changesets，list 为只读简表

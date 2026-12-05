@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { auditChangesets, formatAuditReport, readChangesetSummaries } from "../changelog/audit"
+import { synthesizeDraft, formatSynthesisDraft } from "../changelog/synthesize"
 import { findUntypedChangesetEntries } from "../changelog/format"
 import { assertNoConsolidatedChangesets, findConsolidatedChangesets } from "../changelog/changeset-files"
 import { tempDir } from "./helpers"
@@ -108,5 +109,36 @@ describe("auditChangesets", () => {
     const before = readFileSync(join(dir, "a.md"), "utf8")
     auditChangesets(dir)
     expect(readFileSync(join(dir, "a.md"), "utf8")).toBe(before)
+  })
+})
+
+describe("synthesizeDraft", () => {
+  it("同对象条目聚类为主题，过程性条目单列噪声", () => {
+    const dir = changesetDir({
+      "a.md": "---\n\"@fxri/toolkit\": minor\n---\n\n- 新增：`toolkit usage` 命令域\n- 修复：`toolkit usage` 统计错误\n",
+      "b.md": "---\n\"@fxri/toolkit\": patch\n---\n\n- 修改：补齐单测覆盖率配置\n",
+    })
+    const draft = synthesizeDraft(dir)
+    expect(draft.themes.some((theme) => theme.scope === "toolkit usage" && theme.entries.length === 2)).toBe(true)
+    expect(draft.noise.some((item) => item.reason === "单测")).toBe(true)
+    const text = formatSynthesisDraft(draft)
+    expect(text).toContain("只提示，不自动改写")
+    expect(text).toContain("噪声候选")
+  })
+
+  it("草案只读，不修改变更集文件", () => {
+    const dir = changesetDir({
+      "a.md": "---\n\"@fxri/toolkit\": minor\n---\n\n- 新增：`toolkit usage` 命令域\n- 修复：`toolkit usage` 统计错误\n",
+    })
+    const before = readFileSync(join(dir, "a.md"), "utf8")
+    synthesizeDraft(dir)
+    expect(readFileSync(join(dir, "a.md"), "utf8")).toBe(before)
+  })
+
+  it("聚合文件被拒绝", () => {
+    const dir = changesetDir({
+      "consolidated-x.md": "---\n\"@fxri/toolkit\": patch\n---\n\n- 修复：聚合条目\n",
+    })
+    expect(() => synthesizeDraft(dir)).toThrow("聚合变更集")
   })
 })

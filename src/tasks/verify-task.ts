@@ -56,6 +56,9 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/skills/lint.ts": ["src/__tests__/skills-lint.test.ts"],
   "src/skills/bump.ts": ["src/__tests__/skills-bump.test.ts"],
   "src/skills/source/remote.ts": ["src/__tests__/skills-remote.test.ts"],
+  "src/skills/source/targets.ts": ["src/__tests__/skills-targets.test.ts", "src/__tests__/skills.test.ts"],
+  "src/skills/source/discover.ts": ["src/__tests__/skills-targets.test.ts"],
+  "src/skills/types.ts": ["src/__tests__/skills.test.ts", "src/__tests__/skills-targets.test.ts"],
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
   "src/tasks/types.ts": ["src/__tests__/status-classification.test.ts"],
@@ -63,6 +66,8 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
   "src/tasks/cache-key.ts": ["src/__tests__/verify-stamp.test.ts"],
   "src/changelog/doc.ts": ["src/__tests__/changelog-doc.test.ts"],
+  "src/changelog/synthesize.ts": ["src/__tests__/changelog-audit.test.ts", "src/__tests__/changelog.test.ts"],
+  "src/commands/release.ts": ["src/__tests__/changelog.test.ts"],
   "src/tasks/archive.ts": ["src/__tests__/archive-task.test.ts"],
   "src/tasks/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
   "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
@@ -102,9 +107,12 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
   const tests = new Set<string>()
   const unmatched: string[] = []
   for (const source of sources) {
-    const test = testCandidates(source).find((candidate) => existsSync(`${cwd}/${candidate}`))
-    if (test) tests.add(test)
-    else unmatched.push(source)
+    const matched = testCandidates(source).filter((candidate) => existsSync(`${cwd}/${candidate}`))
+    if (matched.length === 0) {
+      unmatched.push(source)
+      continue
+    }
+    for (const test of matched) tests.add(test)
   }
   // scripts/ 校验脚本不属于 src 源码，单独按别名带出测试
   for (const [script, test] of Object.entries(SCRIPT_TEST_ALIASES)) {

@@ -24,7 +24,7 @@ toolkit release changelog --history  # 连带追溯改写历史版本块
 
 发版流程、分组语义与跨语言边界见 [发版与更新日志 · 发版流程](../cli/release#发版流程)。
 
-整理历史时先跑 `toolkit release audit`，列出同一对象的净变更候选；按净变更合并、丢弃过期说明后再压缩提交，并同步镜像页与快照。未发布的日志不提前改写。
+发布前按最终产物综合评估：先跑 `toolkit release synthesize --draft` 输出主题与噪声草案，同一能力多次改动只写终态、过程性内容不进主日志、亮点 3–7 条；写好发布说明后再 `release bump`，并用 `release check` 校验版本块体量。整理历史时另跑 `toolkit release audit` 列出同对象候选，按净变更合并后再压缩提交，并同步镜像页与快照。未发布的日志不提前改写。
 
 ## 文档站部署
 

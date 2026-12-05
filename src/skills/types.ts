@@ -1,6 +1,8 @@
 // 技能分发的公共类型与常量：模块间共享的契约集中在此，避免各处重复声明导致口径漂移
 import { FALLBACK_SKILL_DIR } from "../conventions/entry"
 import type { ContractVersion } from "../contract-version"
+// agent 注册表数据：随包分发，构建时内联，运行期无独立文件依赖
+import agentsRegistry from "../../schemas/agents.json"
 
 // 本包名：从模块位置向上定位包根，npm / pnpm / yarn / bun 装的都通用，不依赖 pnpm root -g 之类猜路径
 export const PKG_NAME = "@fxri/toolkit"
@@ -51,8 +53,9 @@ export interface GateRules {
   exclude: string[]
 }
 
-// 内置 agent 全局技能目录快照：改编自 vercel-labs/skills 的 src/agents.ts
-// （MIT，Copyright (c) 2026 Vercel, Inc.，https://github.com/vercel-labs/skills）；另补本地核实的 DeepSeek Harness
+// agent 全局技能目录注册表：数据本身在 schemas/agents.json（唯一事实源，按 name 升序）
+// 改编自 vercel-labs/skills 的 src/agents/definitions.ts
+// （MIT，Copyright (c) 2026 Vercel, Inc.，https://github.com/vercel-labs/skills）；另补本地核实的 DeepSeek Harness 与 WorkBuddy
 // dir 相对用户 home；dirEnv 指定改写 dir 首段的环境变量（如 CLAUDE_CONFIG_DIR）；detect 为额外存在性判据（相对 home 或绝对路径）
 // detectEnv 为仅用于探测的环境变量：键为变量名、值为相对变量值的路径后缀（空串表示变量值本身）
 // viaCanonical 标记该 agent 全局读取的就是 canonical 目录：共享主目标、无需单独写入，status 需单列呈现
@@ -66,94 +69,9 @@ export interface AgentEntry {
   viaCanonical?: boolean
 }
 
-export const AGENT_SKILL_DIRS: AgentEntry[] = [
-  { name: "aider-desk", label: "AiderDesk", dir: ".aider-desk/skills" },
-  { name: "amp", label: "Amp", dir: ".config/agents/skills", dirEnv: "XDG_CONFIG_HOME", detect: [".config/amp"] },
-  { name: "antigravity", label: "Antigravity", dir: ".gemini/antigravity/skills" },
-  { name: "antigravity-cli", label: "Antigravity CLI", dir: ".gemini/antigravity-cli/skills" },
-  { name: "astrbot", label: "AstrBot", dir: ".astrbot/data/skills", detect: [".astrbot"] },
-  { name: "autohand-code", label: "Autohand Code CLI", dir: ".autohand/skills", dirEnv: "AUTOHAND_HOME" },
-  { name: "augment", label: "Augment", dir: ".augment/skills" },
-  { name: "bob", label: "IBM Bob", dir: ".bob/skills" },
-  { name: "claude-code", label: "Claude Code", dir: ".claude/skills", dirEnv: "CLAUDE_CONFIG_DIR" },
-  { name: "openclaw", label: "OpenClaw", dir: ".openclaw/skills", detect: [".openclaw", ".clawdbot", ".moltbot"] },
-  { name: "cline", label: "Cline", dir: CANONICAL_DIR, viaCanonical: true, detect: [".cline"] },
-  { name: "codearts-agent", label: "CodeArts Agent", dir: ".codeartsdoer/skills" },
-  { name: "codebuddy", label: "CodeBuddy", dir: ".codebuddy/skills" },
-  { name: "codemaker", label: "Codemaker", dir: ".codemaker/skills" },
-  { name: "codestudio", label: "Code Studio", dir: ".codestudio/skills" },
-  { name: "codex", label: "Codex", dir: CANONICAL_DIR, viaCanonical: true, detect: [".codex", "/etc/codex"], detectEnv: { CODEX_HOME: "" } },
-  { name: "command-code", label: "Command Code", dir: ".commandcode/skills" },
-  { name: "continue", label: "Continue", dir: ".continue/skills" },
-  { name: "cortex", label: "Cortex Code", dir: ".snowflake/cortex/skills" },
-  { name: "crush", label: "Crush", dir: ".config/crush/skills" },
-  { name: "cursor", label: "Cursor", dir: ".cursor/skills" },
-  { name: "deepagents", label: "Deep Agents", dir: ".deepagents/agent/skills", detect: [".deepagents"] },
-  { name: "deepseek-harness", label: "DeepSeek Harness", dir: CANONICAL_DIR, viaCanonical: true, detect: [".dsh"] },
-  { name: "devin", label: "Devin for Terminal", dir: ".config/devin/skills", dirEnv: "XDG_CONFIG_HOME" },
-  { name: "dexto", label: "Dexto", dir: CANONICAL_DIR, viaCanonical: true, detect: [".dexto"] },
-  { name: "droid", label: "Droid", dir: ".factory/skills" },
-  { name: "firebender", label: "Firebender", dir: ".firebender/skills" },
-  { name: "forgecode", label: "ForgeCode", dir: ".forge/skills" },
-  // fx 例外：上游虽读 canonical，但其自身仍保留 .fx/skills 根，落点照本地实现，勿按漂移处理
-  { name: "fx", label: "fx", dir: ".fx/skills" },
-  { name: "gemini-cli", label: "Gemini CLI", dir: ".gemini/skills" },
-  { name: "github-copilot", label: "GitHub Copilot", dir: ".copilot/skills" },
-  { name: "goose", label: "Goose", dir: ".config/goose/skills", dirEnv: "XDG_CONFIG_HOME" },
-  { name: "grok", label: "Grok Build", dir: ".grok/skills", dirEnv: "GROK_HOME" },
-  { name: "hermes-agent", label: "Hermes Agent", dir: ".hermes/skills", dirEnv: "HERMES_HOME" },
-  { name: "inference-sh", label: "inference.sh", dir: ".inferencesh/skills" },
-  { name: "jazz", label: "Jazz", dir: ".jazz/skills" },
-  { name: "junie", label: "Junie", dir: ".junie/skills" },
-  { name: "iflow-cli", label: "iFlow CLI", dir: ".iflow/skills" },
-  { name: "kilo", label: "Kilo Code", dir: ".kilo/skills", detect: [".kilo", ".kilocode"] },
-  { name: "kimchi", label: "Kimchi", dir: ".config/kimchi/harness/skills", detect: [".config/kimchi"] },
-  { name: "kimi-code-cli", label: "Kimi Code CLI", dir: CANONICAL_DIR, viaCanonical: true, detect: [".kimi-code", ".kimi"] },
-  { name: "kiro-cli", label: "Kiro CLI", dir: ".kiro/skills" },
-  { name: "kode", label: "Kode", dir: ".kode/skills" },
-  { name: "lingma", label: "Lingma", dir: ".lingma/skills" },
-  { name: "loaf", label: "Loaf", dir: CANONICAL_DIR, viaCanonical: true, detect: [".loaf"] },
-  { name: "mcpjam", label: "MCPJam", dir: ".mcpjam/skills" },
-  { name: "minimax-code", label: "MiniMax Code", dir: ".minimax/skills", detect: [".minimax", "/Applications/MiniMax Code.app"] },
-  { name: "mistral-vibe", label: "Mistral Vibe", dir: ".vibe/skills", dirEnv: "VIBE_HOME" },
-  { name: "moxby", label: "Moxby", dir: ".moxby/skills" },
-  { name: "mux", label: "Mux", dir: ".mux/skills" },
-  { name: "opencode", label: "OpenCode", dir: ".config/opencode/skills", dirEnv: "XDG_CONFIG_HOME" },
-  { name: "openhands", label: "OpenHands", dir: ".openhands/skills" },
-  { name: "ona", label: "Ona", dir: ".ona/skills" },
-  { name: "pi", label: "Pi", dir: CANONICAL_DIR, viaCanonical: true, detect: [".pi/agent"] },
-  { name: "posit-assistant", label: "Posit Assistant", dir: ".posit/assistant/skills", detect: [".posit/assistant", ".positai"] },
-  { name: "qoder", label: "Qoder", dir: ".qoder/skills" },
-  { name: "qoder-cn", label: "Qoder CN", dir: ".qoder-cn/skills" },
-  { name: "qwen-code", label: "Qwen Code", dir: ".qwen/skills" },
-  { name: "replit", label: "Replit", dir: ".config/agents/skills", dirEnv: "XDG_CONFIG_HOME" },
-  { name: "reasonix", label: "Reasonix", dir: ".reasonix/skills" },
-  { name: "rovodev", label: "Rovo Dev", dir: ".rovodev/skills" },
-  { name: "roo", label: "Roo Code", dir: ".roo/skills" },
-  { name: "sarvam-code", label: "Sarvam Code", dir: CANONICAL_DIR, viaCanonical: true, detect: [".sarvam"], detectEnv: { SARVAM_HOME: "" } },
-  { name: "tabnine-cli", label: "Tabnine CLI", dir: ".tabnine/agent/skills", detect: [".tabnine"] },
-  { name: "terramind", label: "Terramind", dir: ".terramind/skills" },
-  { name: "tinycloud", label: "Tinycloud", dir: ".tinycloud/skills" },
-  { name: "trae", label: "Trae", dir: ".trae/skills" },
-  { name: "trae-cn", label: "Trae CN", dir: ".trae-cn/skills" },
-  { name: "warp", label: "Warp", dir: CANONICAL_DIR, viaCanonical: true, detect: [".warp"] },
-  { name: "windsurf", label: "Windsurf", dir: ".codeium/windsurf/skills" },
-  {
-    name: "zed",
-    label: "Zed",
-    dir: CANONICAL_DIR,
-    viaCanonical: true,
-    detect: [".config/zed"],
-    detectEnv: { XDG_CONFIG_HOME: "zed", APPDATA: "Zed", FLATPAK_XDG_CONFIG_HOME: "zed" },
-  },
-  { name: "zcode", label: "ZCode", dir: ".zcode/skills", detect: [".zcode", "/Applications/ZCode.app"] },
-  { name: "zencoder", label: "Zencoder", dir: ".zencoder/skills" },
-  { name: "zenflow", label: "Zenflow", dir: ".zencoder/skills" },
-  { name: "neovate", label: "Neovate", dir: ".neovate/skills" },
-  { name: "pochi", label: "Pochi", dir: ".pochi/skills" },
-  { name: "adal", label: "AdaL", dir: ".adal/skills" },
-  { name: "universal", label: "Universal", dir: ".config/agents/skills", dirEnv: "XDG_CONFIG_HOME" },
-]
+// 注册表内容：只描述「已知 agent 的显示名与落点」，不再作为准入条件——表外目录由运行时发现覆盖
+// 收录口径为宽进：上游定义 + 官方展示页去重合并，新 agent 未及时补录也不会漏装（见 skills/source/discover.ts）
+export const AGENT_SKILL_DIRS: AgentEntry[] = agentsRegistry as AgentEntry[]
 
 // 技能安装模式：skills 保持 core 必装；package 纯包管理器，允许零选择
 export type SkillsMode = "skills" | "package"
@@ -202,7 +120,7 @@ export interface SkillVersionMismatch {
 
 // 解析后的目标目录
 export interface SkillTarget {
-  // 目标稳定名：主目标 canonical，agent 目录取快照表 name，--dir 自定义目录为空串（不参与长期选择）
+  // 目标稳定名：主目标 canonical，agent 目录取注册表 name，--dir 自定义目录为空串（不参与长期选择）
   name: string
   dir: string
   label: string
@@ -210,6 +128,8 @@ export interface SkillTarget {
   // 是否可作为写入目标：主目标与 --dir 恒真；agent 目录要求其配置目录已存在，避免凭空造目录
   available: boolean
   dirExists: boolean
+  // 运行时发现的目标：未在注册表内，默认不参与安装，需 --agent / --all-agents 显式纳入
+  discovered?: boolean
 }
 
 // 待收敛项：现场与目标形态不一致、可由 install 自动修复的条目
@@ -310,6 +230,10 @@ export interface SkillsStatusReport {
   pendingAgents: Array<{ dir: string; label: string }>
   // 本机已安装的 canonical 共读 agent：它们与主目标同路径，写入目标里看不到，需单列呈现
   canonicalReaders: CanonicalReader[]
+  // 运行时发现但尚未写入的候选目录：默认不参与安装，需 --agent / --all-agents 显式纳入
+  discovered: Array<{ name: string; dir: string; label: string }>
+  // 已检测到、但不在长期选择集内的注册表 agent：提示可显式纳入，避免「装了却收不到技能」无从判断
+  unselectedAgents: Array<{ name: string; dir: string; label: string }>
   // 历史落点残留：状态文件有登记、目录仍在、且已不是当前分发目标，提示可清理（不自动删除）
   legacyTargets: Array<{ dir: string; label: string }>
 }

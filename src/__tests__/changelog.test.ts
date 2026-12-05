@@ -5,6 +5,7 @@ import { writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { formatChangelog, formatChangelogs, localDate, countUntypedEntries, findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
 import { collectChangelogs } from "../changelog/collect"
+import { checkReleaseChangelog, formatReleaseCheck, HIGHLIGHT_MAX, BLOCK_LINE_MAX } from "../changelog/synthesize"
 import { languages, DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../changelog/languages"
 import { tempDir, tempPath } from "./helpers"
 
@@ -951,5 +952,78 @@ describe("resolveLang", () => {
     const custom: ChangelogLanguage = { ...zh, released: "自定义" }
     const merged = { ...languages, zh: custom }
     expect(resolveLang(merged, "zh", DEFAULT_LANG).lang).toBe(custom)
+  })
+})
+
+describe("checkReleaseChangelog", () => {
+  it("合规版本块通过检查", () => {
+    withChangelog(
+      "# 日志\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n- 提供汇总命令\n- 提供审计命令\n- 提供检查命令\n",
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.ok).toBe(true)
+        expect(formatReleaseCheck(result)).toContain("检查通过")
+      },
+    )
+  })
+
+  it("超限与过程动词一次列全，不短路", () => {
+    const items = Array.from({ length: HIGHLIGHT_MAX + 1 }, (_, i) => `- 补齐第 ${i + 1} 项`).join("\n")
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n${items}\n`, (file) => {
+      const result = checkReleaseChangelog(file)
+      expect(result.ok).toBe(false)
+      expect(result.problems.map((item) => item.kind)).toContain("亮点超限")
+      expect(result.problems.map((item) => item.kind)).toContain("过程动词开头")
+    })
+  })
+
+  it("重大变更缺少迁移路径时报出", () => {
+    withChangelog(
+      "## 1.0.0\n\n> 2026-12-05 发布\n\n### 🚨 重大变更\n\n- 命令参数改名\n\n### ✨ 新增功能\n\n- 提供汇总命令\n- 提供审计命令\n- 提供检查命令\n",
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("破坏性缺迁移")
+      },
+    )
+  })
+
+  it("升级必读条目不计入亮点上限", () => {
+    const breaking = Array.from({ length: 5 }, (_, i) => `- 旧写法 ${i + 1} 迁移为「新写法」`).join("\n")
+    const highlights = Array.from({ length: HIGHLIGHT_MAX }, (_, i) => `- 现在可以处理第 ${i + 1} 类场景`).join("\n")
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n本次发布：示例版本。\n\n### 🚨 升级必读\n\n${breaking}\n\n### ✨ 本次亮点\n\n${highlights}\n`,
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.problems.map((item) => item.kind)).not.toContain("亮点超限")
+        expect(result.ok).toBe(true)
+      },
+    )
+  })
+
+  it("升级必读缺少迁移路径时报出", () => {
+    withChangelog(
+      "## 1.0.0\n\n> 2026-12-05 发布\n\n### 🚨 升级必读\n\n- 命令参数改名\n\n### ✨ 本次亮点\n\n- 现在可以批量执行\n- 现在可以查看状态\n- 现在可以导出报告\n",
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("破坏性缺迁移")
+      },
+    )
+  })
+
+  it("主区行数超限报出", () => {
+    const continuation = Array.from({ length: BLOCK_LINE_MAX }, () => "  细节说明").join("\n")
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n- 新增能力\n${continuation}\n`, (file) => {
+      const kinds = checkReleaseChangelog(file).problems.map((item) => item.kind)
+      expect(kinds).toContain("主区超限")
+      expect(kinds).not.toContain("亮点超限")
+    })
+  })
+
+  it("只检查最新版本块，不误报历史版本", () => {
+    const oldItems = Array.from({ length: 20 }, (_, i) => `- 历史条目 ${i + 1}`).join("\n")
+    withChangelog(
+      `## 2.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n- 提供汇总命令\n- 提供审计命令\n- 提供检查命令\n\n## 1.0.0\n\n> 2026-01-01 发布\n\n### ✨ 新增功能\n\n${oldItems}\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).ok).toBe(true)
+      },
+    )
   })
 })
