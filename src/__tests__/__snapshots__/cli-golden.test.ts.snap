@@ -2690,6 +2690,9 @@ Options:
   --dir <path>              技能目录（可重复；缺省为本包 skills/） (default: [])
   --sync-tables [files...]  递增后同步技能表版本列（缺省 skills/README.md 与
                             docs/guide/skills.md；外部目录须显式传文件）
+  --no-sync-tables          关闭技能表同步
+  --base <ref>              幂等基线（缺省 HEAD；内容未变或已相对基线递增过时不再递增）
+  --force                   跳过幂等判断，强制递增
   --set <version>           直接设定版本（与递增类型互斥）
   --from <source>           两处版本不一致时的取值源头：frontmatter / body（缺省报错）
   --dry-run                 只打印变更，不写盘
@@ -2701,7 +2704,8 @@ Options:
 
 外部仓用法：toolkit skill bump --dir skills --all patch
 两处版本不一致时默认报错；用 --from frontmatter|body 显式选择源头后再递增
---sync-tables 缺省同步 skills/README.md 与 docs/guide/skills.md；外部目录须显式传文件
+缺省按 --base HEAD 幂等：内容未变或已相对基线递增过时不再 +1；--force 可强制递增
+缺省同步 skills/README.md 与 docs/guide/skills.md；外部目录须显式传 --sync-tables <file...>，--no-sync-tables 可关闭
 
 --- stderr ---
 "

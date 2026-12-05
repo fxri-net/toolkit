@@ -9,7 +9,7 @@
 1. **能力自身**：代码实际行为、单元测试、CLI help 文案三者一致。
 2. **文档**：`docs/` 下全部 `.md` 与根 `README.md` 逐篇过触达面（不在此枚举，避免新增页面后清单漂移；`docs/changelog.md` 为 `pnpm sync:changelog-doc` 的生成物，只核对镜像结果与源一致）。凡触达处措辞必须与实际行为严格一致，包括「不自动修复」「需人工确认」等限制细节；确认无触达的内容须在对话中明确说明，不得静默跳过。 ⚠️ **时点约束**：触达面核对在**变更方案确认时**即按此清单逐篇走查、将结论列入任务文件「影响范围」节（每篇标注已同步 / 无触达及理由），不延迟到归档时才复核。
    - 涉及术语或措辞变更时，先 grep 全仓库定位旧措辞触达点再列清单；仓库外平台侧（仓库简介、social preview、npm 页）不在 grep 范围，须另列清单人工同步。
-3. **skills**：`skills/` 下 SKILL.md 与 references 同步新能力/新流程；两处版本声明的一致性由 `scripts/check-consistency.mjs` 校验，内容变更时按 `skills/fxri-release-changelog/references/changelog-format.md` 的「版本口径」递增。
+3. **skills**：`skills/` 下 SKILL.md 与 references 同步新能力/新流程；两处版本声明由 `scripts/check-consistency.mjs` 校验，内容变更按「版本口径」递增。全部版本面登记在 `scripts/version-surfaces.mjs`，跳级与同批次重复递增由 `scripts/check-version-deltas.mjs` 阻断。
 4. **变更集**：凡影响对外行为的变更，任务归档前必须在 `.changeset/` 建变更集；bump 级别与用户可感知描述按 `skills/fxri-release-changelog/references/changelog-format.md` 书写（条目逐条以 `- 类型：描述` 开头），`node dist/cli.js task check` 会检出裸行与缺前缀；归档时不得留下「无变更集」提示。
 5. **全局规则薄引用**：可变流程细节只进 skills（SKILL.md / references），`docs/rules/ai.md` 的「规则全文」保持薄壳—— 只承载稳定纪律、模块自有细节（无技能承载时）与用户可裁剪偏好（住 `preferences` 模块）；凡复述可变流程细节即视为违背本规则，须收敛回 skill。规则条目须跨项目通用：仅对部分项目成立的步骤用「【可选】」标注适用条件，必然事件（流水线自动执行、工具默认行为）不复述。
    - 个性化偏好不得以「非稳定纪律」为由删除，删除须显式确认；`preferences` 只收真正个性化、可整体删除的偏好，仅当明确覆盖某模块默认值时才成对书写。通用能力与经验默认沉淀到 skills / concepts / templates，本仓只留特有参数与实例 （判定三问见概念「分发优先」，`node dist/cli.js concept show 分发优先`）。
@@ -37,6 +37,7 @@
 - **门禁默认阻断，授权偏离只提醒**：任务档写 `> 门禁豁免：<id>（用户原句「…」）`（`task add/update --waive/--waive-proof`）后，该可豁免项在 `task verify` / `task check` / `task commit` 只提醒并留痕；`task commit` 写入 `Gate-Waiver` 尾注，流水线按提交范围放行。类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项清单以 `src/gates/registry.ts` 为单一真源。
 - **格式化不扩大 diff**：数据文件保持既有紧凑格式（短数组与纯标量对象写一行）；格式化只改必要处，不整文件重排。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
+- **版本增量**：`scripts/check-version-deltas.mjs` 已挂 `pnpm verify`；本地按 `--base HEAD`、CI 按 `VERIFY_DIFF_BASE`、全量按最近发布标签校验，历史整理后按其区间模式复核。只报不改。
 - **检查一次列全、修复一次改完**：同一轮检查须把所有问题一并列出（检查命令不得只报首个问题），修复时全量检索同类点一次改完再重跑，不逐条试错；预检类命令（如 `task commit`）把可并行判定的问题聚合后一次抛出。
 - **验收与提交须串联失败即止**：`node dist/cli.js task verify` 与 `node dist/cli.js task commit` 之间用 `&&` 串联或分步执行，禁止用 `;`；步骤失败命中环境抖动特征（文件占用 / 权限 / 超时）时自动重试一次并打印提示，重试仍失败才判未过。
 - **覆盖率门禁按职责分层**：阈值、分层清单与本地口径以 `scripts/check-coverage.mjs` 为唯一真源；通过时给一行结论，失败才展开未覆盖明细。

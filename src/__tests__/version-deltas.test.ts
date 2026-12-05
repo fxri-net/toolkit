@@ -1,0 +1,146 @@
+// 版本增量检查：跳级、内容与版本不联动、同批次重复递增、镜像不一致
+import { execFileSync } from "node:child_process"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
+import { tempDir } from "./helpers"
+
+const script = join(process.cwd(), "scripts", "check-version-deltas.mjs")
+const dirs: string[] = []
+
+// 造一个假仓库并写入文件
+function fakeRepo(files: Record<string, string>): string {
+  const dir = tempDir("fxts-tk-version-deltas-")
+  dirs.push(dir)
+  for (const [rel, content] of Object.entries(files)) {
+    const path = join(dir, rel)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, content, "utf8")
+  }
+  git(dir, "init")
+  commit(dir, "初始")
+  return dir
+}
+
+// 执行 git 命令，避免依赖本机 user.name / user.email
+function git(dir: string, ...args: string[]): string {
+  return execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    stdio: "pipe",
+  })
+}
+
+// 提交当前全部改动
+function commit(dir: string, message: string): void {
+  git(dir, "add", ".")
+  git(dir, "commit", "-m", message)
+}
+
+// 运行检查脚本
+function run(dir: string, ...args: string[]): { status: number; output: string } {
+  try {
+    const output = execFileSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8", stdio: "pipe" })
+    return { status: 0, output }
+  } catch (error) {
+    const e = error as { status?: number; stdout?: string; stderr?: string }
+    return { status: e.status ?? 1, output: `${e.stdout ?? ""}${e.stderr ?? ""}` }
+  }
+}
+
+// 最小技能：两处版本声明一致
+function skill(version: string, extra = ""): string {
+  return [
+    "---",
+    "name: fxri-alpha",
+    "description: 测试技能：域定义；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。",
+    "license: MIT",
+    "metadata:",
+    `  version: "${version}"`,
+    "  tier: core",
+    "  author: fxri",
+    "  source: https://github.com/fxri-net/toolkit",
+    "---",
+    "",
+    "# fxri-alpha",
+    "",
+    `> 本技能版本 ${version}（测试）`,
+    "",
+    extra,
+  ].join("\n")
+}
+
+// 主题三件套：源码常量、模板、站点与文档登记
+function theme(version: string): Record<string, string> {
+  return {
+    "src/docs/theme.ts": `export const THEME_VERSION = "${version}"\n`,
+    "templates/docs-theme/custom.css": `/* fxri-docs-theme: ${version} */\n:root {}\n`,
+    "docs/.vitepress/theme/custom.css": `/* fxri-docs-theme: ${version} */\n:root {}\n`,
+    "docs/cli/docs-theme.md": `主题版本 \`/* fxri-docs-theme: ${version} */\`\n`,
+  }
+}
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+describe("版本增量检查", () => {
+  it("技能版本跨级递增报错", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', "skills/fxri-alpha/SKILL.md": skill("1.0.0") })
+    writeFileSync(join(dir, "skills/fxri-alpha/SKILL.md"), skill("1.0.3", "补充说明。\n"), "utf8")
+    commit(dir, "跨级")
+    const result = run(dir, "--range", "HEAD~1..HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("跨级递增：1.0.0 → 1.0.3")
+  })
+
+  it("内容有改动但版本未递增报错", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', "skills/fxri-alpha/SKILL.md": skill("1.0.0") })
+    writeFileSync(join(dir, "skills/fxri-alpha/SKILL.md"), skill("1.0.0", "补充说明。\n"), "utf8")
+    commit(dir, "只改内容")
+    const result = run(dir, "--range", "HEAD~1..HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("内容有改动但版本未递增：1.0.0")
+  })
+
+  it("内容未变却递增报错", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', "skills/fxri-alpha/SKILL.md": skill("1.0.0") })
+    writeFileSync(join(dir, "skills/fxri-alpha/SKILL.md"), skill("1.0.1"), "utf8")
+    commit(dir, "只改版本")
+    const result = run(dir, "--range", "HEAD~1..HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("内容未变却递增：1.0.0 → 1.0.1")
+  })
+
+  it("两段式批次面同批次重复递增报错", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', ...theme("2.7") })
+    for (const [file, content] of Object.entries(theme("2.8"))) writeFileSync(join(dir, file), content, "utf8")
+    commit(dir, "主题 2.8")
+    for (const [file, content] of Object.entries(theme("2.9"))) writeFileSync(join(dir, file), content, "utf8")
+    commit(dir, "主题 2.9")
+    const result = run(dir, "--range", "HEAD~2..HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("同一未发布批次内递增 2 次")
+  })
+
+  it("包版本跨级递增报错", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n' })
+    writeFileSync(join(dir, "package.json"), '{"version":"2.0.3"}\n', "utf8")
+    commit(dir, "包版本跨级")
+    const result = run(dir, "--range", "HEAD~1..HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("跨级递增：2.0.0 → 2.0.3")
+  })
+
+  it("技能表版本与 frontmatter 不一致报错", () => {
+    const dir = fakeRepo({
+      "package.json": '{"version":"2.0.0"}\n',
+      "skills/fxri-alpha/SKILL.md": skill("1.0.1"),
+      "skills/README.md": ["| 技能 | 版本 | 用途 |", "| --- | --- | --- |", "| `fxri-alpha` | 1.0.0 | 示例 |", ""].join("\n"),
+    })
+    const result = run(dir, "--base", "HEAD")
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("技能表")
+    expect(result.output).toContain("fxri-alpha 版本 1.0.0 ≠ 1.0.1")
+  })
+})

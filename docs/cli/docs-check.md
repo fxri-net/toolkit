@@ -152,7 +152,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 - 全量 `docs check` 的 `data` 按 `theme` / `nav` / `dist` / `titles` 分块。
 - `problems` 每项含 `id` / `level` / `file` / `message` 四个字段；同一批问题映射到顶层 `issues[]`（`scope` 取规则 `id`），原始项保留在 `data` 内便于对照。
 - `code` 反映本次校验结论：存在 error 级问题时为 `422`，否则为 `200`；`dist check` 因产物缺失而跳过时仍为 `200`。
-- `ruleVersion` 独立于包版本，规则或结构变化时才递增，便于下游门禁比对。
+- `ruleVersion` 独立于包版本，规则或结构变化时才递增，便于下游门禁比对；每次变更单步递增，同一提交最多一次，跳级由版本增量检查拦截。
 
 ### 规则版本
 

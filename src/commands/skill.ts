@@ -1638,6 +1638,9 @@ export function registerSkillsCommands(program: Command): void {
     .option("--all", "批量递增技能目录下的全部技能")
     .option("--dir <path>", "技能目录（可重复；缺省为本包 skills/）", collectDir, [])
     .option("--sync-tables [files...]", "递增后同步技能表版本列（缺省 skills/README.md 与 docs/guide/skills.md；外部目录须显式传文件）")
+    .option("--no-sync-tables", "关闭技能表同步")
+    .option("--base <ref>", "幂等基线（缺省 HEAD；内容未变或已相对基线递增过时不再递增）")
+    .option("--force", "跳过幂等判断，强制递增")
     .option("--set <version>", "直接设定版本（与递增类型互斥）")
     .option("--from <source>", "两处版本不一致时的取值源头：frontmatter / body（缺省报错）")
     .option("--dry-run", "只打印变更，不写盘")
@@ -1650,12 +1653,18 @@ export function registerSkillsCommands(program: Command): void {
         "",
         "外部仓用法：toolkit skill bump --dir skills --all patch",
         "两处版本不一致时默认报错；用 --from frontmatter|body 显式选择源头后再递增",
-        "--sync-tables 缺省同步 skills/README.md 与 docs/guide/skills.md；外部目录须显式传文件",
+        "缺省按 --base HEAD 幂等：内容未变或已相对基线递增过时不再 +1；--force 可强制递增",
+        "缺省同步 skills/README.md 与 docs/guide/skills.md；外部目录须显式传 --sync-tables <file...>，--no-sync-tables 可关闭",
       ].join("\n"),
     )
-    .action(async (name: string | undefined, type: string | undefined, options: { all?: boolean; dir?: string[]; syncTables?: boolean | string[]; set?: string; from?: string; dryRun?: boolean; yes?: boolean; json?: boolean; format?: string }) => {
+    .action(async (name: string | undefined, type: string | undefined, options: { all?: boolean; dir?: string[]; syncTables?: boolean | string[]; base?: string; force?: boolean; set?: string; from?: string; dryRun?: boolean; yes?: boolean; json?: boolean; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
+        // --all 后的首个位置参数按递增类型解析，避免被当成技能名
+        if (options.all && name && !type && ["patch", "minor", "major"].includes(name)) {
+          type = name
+          name = undefined
+        }
         if (options.all && name) {
           console.error("⚠️ --all 与显式技能名不能同时使用，未写入任何文件")
           process.exitCode = 1
@@ -1701,21 +1710,33 @@ export function registerSkillsCommands(program: Command): void {
           set: options.set,
           from: options.from as "frontmatter" | "body" | undefined,
           dryRun: options.dryRun,
+          base: options.base ?? "HEAD",
+          force: options.force,
         })
-        // 技能表同步：缺省两文件仅在本包技能目录下启用；外部目录须显式传文件，不静默跳过
+        // 技能表同步：本包缺省开启；外部目录须显式传文件，--no-sync-tables 可关闭
         let tableFiles: string[] = []
         let tableSkipReason = ""
-        if (options.syncTables !== undefined) {
-          const explicit = Array.isArray(options.syncTables) ? options.syncTables : []
-          const external = options.dir !== undefined && options.dir.length > 0
-          if (explicit.length > 0) tableFiles = explicit.map((file) => resolve(process.cwd(), file))
-          else if (external) tableSkipReason = "外部技能目录需显式传 --sync-tables <file...>"
-          else tableFiles = [join(process.cwd(), "skills/README.md"), join(process.cwd(), "docs/guide/skills.md")]
+        const explicitTables = Array.isArray(options.syncTables) ? options.syncTables : []
+        const external = options.dir !== undefined && options.dir.length > 0
+        if (options.syncTables === false) {
+          // 显式关闭不再告警；外部目录未传表文件才提示
+          tableSkipReason = ""
+        } else if (explicitTables.length > 0) {
+          tableFiles = explicitTables.map((file) => resolve(process.cwd(), file))
+        } else if (external) {
+          tableSkipReason = "外部技能目录需显式传 --sync-tables <file...>"
+        } else {
+          tableFiles = [join(process.cwd(), "skills/README.md"), join(process.cwd(), "docs/guide/skills.md")]
         }
-        const tables = tableFiles.length > 0 ? syncSkillTables(tableFiles, results.map((item) => ({ name: item.name, version: item.to })), { dryRun: options.dryRun }) : []
+        // 跳过的技能没有版本变化，不参与技能表同步
+        const applied = results.filter((item) => !item.skipped)
+        const tables = tableFiles.length > 0 && applied.length > 0 ? syncSkillTables(tableFiles, applied.map((item) => ({ name: item.name, version: item.to })), { dryRun: options.dryRun }) : []
         if (options.json || options.format === "json") printJson(jsonEnvelope({ command: "skill bump", data: { dryRun: Boolean(options.dryRun), skills: results, tables, tableSkipReason } }))
         else {
-          for (const item of results) console.log(`${options.dryRun ? "[预演] " : ""}${item.name}：${item.from} → ${item.to}（${item.file}）`)
+          for (const item of results) {
+            if (item.skipped) console.log(line.hint(`跳过 ${item.name}：${item.skipped}（${item.file}）`))
+            else console.log(`${options.dryRun ? "[预演] " : ""}${item.name}：${item.from} → ${item.to}（${item.file}）`)
+          }
           for (const table of tables) {
             if (table.skipped) console.log(line.hint(`跳过技能表同步：${table.file}（${table.skipped}）`))
             if (table.updated.length > 0) console.log(`${options.dryRun ? "[预演] " : ""}同步技能表：${table.file}（${table.updated.join("、")}）`)

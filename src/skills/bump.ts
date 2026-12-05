@@ -1,7 +1,8 @@
 // 技能版本递增：只改 SKILL.md 的 frontmatter metadata.version 与正文首部「本技能版本」两处
 // 支持多根目录；写回前用目标内容跑一遍 lint（内存校验，不落盘），任一失败即整体中止
+import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync } from "node:fs"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import { lintSkills } from "./lint"
@@ -24,6 +25,10 @@ export interface BumpOptions {
   // 两处版本不一致时的取值源头；缺省直接报错，不静默猜测
   from?: "frontmatter" | "body"
   dryRun?: boolean
+  // 幂等基线：已相对该基线递增过或内容未变时不再递增；缺省不启用
+  base?: string
+  // 强制递增：跳过内容与基线判断
+  force?: boolean
 }
 
 export interface BumpResult {
@@ -31,6 +36,8 @@ export interface BumpResult {
   from: string
   to: string
   file: string
+  // 未写入原因：已相对基线递增过 / 内容未变 / 已是目标版本
+  skipped?: string
 }
 
 const SKILL_ENTRY = "SKILL.md"
@@ -164,6 +171,31 @@ export function syncSkillTables(files: string[], skills: Array<{ name: string; v
   return results
 }
 
+// git 命令输出：失败返回 null，由调用方按「无法判断」处理
+function gitOutput(args: string[], cwd: string): string | null {
+  const result = spawnSync("git", args, { cwd, encoding: "utf8" })
+  if (result.status !== 0) return null
+  return (result.stdout ?? "").replace(/\r\n/g, "\n")
+}
+
+// 技能目录所在 git 根：外部目录或非 git 仓库返回 null
+function gitRootFor(dir: string): string | null {
+  const root = gitOutput(["rev-parse", "--show-toplevel"], dir)?.trim()
+  return root ? root : null
+}
+
+// 仓库内相对路径统一正斜杠，供 git 路径参数使用
+function posixRelative(root: string, file: string): string {
+  return relative(root, file).split("\\").join("/")
+}
+
+// 技能目录相对基线的改动路径：包含未跟踪文件
+function changedSkillPaths(root: string, base: string, dir: string): string[] {
+  const diff = gitOutput(["diff", "--name-only", base, "--", dir], root) ?? ""
+  const untracked = gitOutput(["ls-files", "--others", "--exclude-standard", "--", dir], root) ?? ""
+  return `${diff}\n${untracked}`.split("\n").filter(Boolean)
+}
+
 // 递增技能版本：逐项校验、可选预演；任一失败即抛错，不写半截
 export function bumpSkillVersions(options: BumpOptions): BumpResult[] {
   // 技能根按真实路径归一：与 lint 的 target.dir 同口径，避免链接别名（macOS /var、Windows 短名）导致覆盖键失配
@@ -199,6 +231,30 @@ export function bumpSkillVersions(options: BumpOptions): BumpResult[] {
       continue
     }
     const source = options.from === "body" ? body : frontmatter
+    // 幂等：显式 --set 只跳过同值；递增模式下已相对基线递增过或内容未变时不再 +1
+    if (options.set) {
+      if (options.set.trim() === source) {
+        results.push({ name, from: source, to: source, file: entry.file, skipped: "已是目标版本" })
+        continue
+      }
+    } else if (options.base && !options.force) {
+      const repo = gitRootFor(entry.root)
+      if (repo) {
+        const tracked = gitOutput(["show", `${options.base}:${posixRelative(repo, entry.file)}`], repo)
+        if (tracked !== null) {
+          const baseVersion = readFrontmatterVersionFromContent(tracked)
+          if (baseVersion && frontmatter !== baseVersion) {
+            results.push({ name, from: source, to: source, file: entry.file, skipped: "已相对基线递增过" })
+            continue
+          }
+          const changed = changedSkillPaths(repo, options.base, posixRelative(repo, join(entry.root, name)))
+          if (changed.length === 0) {
+            results.push({ name, from: source, to: source, file: entry.file, skipped: "内容未变" })
+            continue
+          }
+        }
+      }
+    }
     const to = options.set ? options.set.trim() : bumpVersion(source, options.type ?? "patch")
     if (!to) {
       problems.push(`技能 ${name} 的当前版本不合法：${source}`)

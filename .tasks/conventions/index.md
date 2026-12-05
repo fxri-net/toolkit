@@ -55,7 +55,7 @@
 | C-58 | 使用者文案口径 | 写使用者页面时：主语是工具、单页只对一个收件人说话、面向调度者以委托语为组织单位、命令只进一次性接入或参考页、日常动作写结果、本仓纪律不写成义务 | docs | [docs.md](./docs.md) |
 | C-59 | 规则文本收件人 | 写规则模块或规则页可复制块时：收件人是 AI，凡指向用户的授权、确认与选择一律写「用户」，`你` 只用于给 AI 定角色 | common | [common.md](./common.md) |
 | C-60 | 能力变更多面一致 | 能力变更归档前：按面清单逐面核对并标注已同步 / 无触达；最少两方即成立，本仓面含能力自身、文档、skills、concepts、变更集、规则锚点、conventions | common | [AGENTS.md](../../AGENTS.md) 质量门 |
-| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 `MAJOR.MINOR` 两位并用 `schemaVersion`；载体标记与壳标记同样两段式（如 `v3.0`），历史整数仅 legacy 读取、新增由 `check-version-markers` 机检拦截；各契约独立递增，同批次同影响只升一次；读取兼容旧写法 | common | [common.md](./common.md) |
+| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 `MAJOR.MINOR` 两位并用 `schemaVersion`；载体标记与壳标记同样两段式（如 `v3.0`），历史整数仅 legacy 读取、新增由 `check-version-markers` 机检拦截；各契约独立递增，同批次同影响只升一次且不得跳级；全部版本面登记在 `scripts/version-surfaces.mjs`，由 `check-version-deltas` 逐提交校验；读取兼容旧写法 | common | [common.md](./common.md) |
 | C-62 | 单一主入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
 | C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) |
 | C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有可核验的交付物改动即可，类型不作限定（仓库文件只是其中一类）；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) |

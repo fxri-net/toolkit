@@ -45,15 +45,22 @@ afterEach(() => {
 
 describe("版本标记自检", () => {
   it("两段式常量通过", () => {
-    const dir = fakeRepo({ "src/a.ts": 'export const A_VERSION: ContractVersion = "1.0"\n' })
+    const dir = fakeRepo({ "src/a.ts": 'export const THEME_VERSION: ContractVersion = "1.0"\n' })
     expect(run(dir).status).toBe(0)
   })
 
   it("整数常量报错并点名", () => {
-    const dir = fakeRepo({ "src/a.ts": "export const A_VERSION = 3\n" })
+    const dir = fakeRepo({ "src/a.ts": "export const THEME_VERSION = 3\n" })
     const result = run(dir)
     expect(result.status).toBe(1)
-    expect(result.output).toContain("A_VERSION = 3")
+    expect(result.output).toContain("THEME_VERSION = 3")
+  })
+
+  it("未登记在版本面注册表的常量报错", () => {
+    const dir = fakeRepo({ "src/a.ts": 'export const A_VERSION = "1.0"\n' })
+    const result = run(dir)
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("A_VERSION 未登记")
   })
 
   it("扫描不到任何版本常量时判失效", () => {

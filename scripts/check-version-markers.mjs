@@ -1,55 +1,66 @@
-// 版本标记规范自检：src 下的版本常量必须两段式（C-61），整数字面量即报错。
-// 只扫源码常量赋值，不扫测试 fixture、CHANGELOG 与第三方格式；一次列全后再退出。
+// 版本标记规范自检：版本常量必须两段式（C-61），且必须登记在 scripts/version-surfaces.mjs
+// 只扫源码常量与明确的版本标记注释，不扫测试 fixture、CHANGELOG 与第三方格式；一次列全后再退出。
 // 用法：node scripts/check-version-markers.mjs
-import { readdirSync, readFileSync } from "node:fs"
-import { join, relative } from "node:path"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { MARKER_CHECKS, collectVersionDeclarations, STATIC_VERSION_SURFACES } from "./version-surfaces.mjs"
 
 const root = process.cwd()
-const srcDir = join(root, "src")
+const issues = []
 
-// 版本常量：名字以 _VERSION 结尾，赋值为整数字面量
-const INTEGER_VERSION = /(?:const|let|var)\s+([A-Z][A-Z0-9_]*_VERSION)\s*(?::[^=\n]+)?=\s*(\d+)\b/g
-// 版本常量存在性：任一份声明都算，用于防止扫描面失效后静默通过
-const VERSION_ASSIGN = /[A-Z][A-Z0-9_]*_VERSION\s*(?::[^=\n]+)?=/g
+// 版本声明：字符串、整数与 { major, minor } 对象；正则常量不参与
+const declarations = collectVersionDeclarations(root)
+const registered = new Set(STATIC_VERSION_SURFACES.map((surface) => surface.symbol).filter(Boolean))
 
-/**
- * 递归列出源码文件，跳过测试目录。
- * @param {string} dir 起始目录
- * @return {string[]} 文件路径
- */
-function sourceFiles(dir) {
-  const out = []
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "__tests__") continue
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) out.push(...sourceFiles(path))
-    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(path)
+for (const item of declarations) {
+  const where = item.file
+  if (/^\d+$/.test(item.valueText)) {
+    issues.push(`${where}: ${item.symbol} = ${item.valueText}（应为两位字符串，如 "1.0"）`)
   }
-  return out
+  if (!registered.has(item.symbol)) {
+    issues.push(`${where}: ${item.symbol} 未登记在 scripts/version-surfaces.mjs（新增版本面须登记后才受监管）`)
+  }
 }
 
-const files = sourceFiles(srcDir)
-const issues = []
-let declarations = 0
-for (const file of files) {
-  const text = readFileSync(file, "utf8")
-  declarations += [...text.matchAll(VERSION_ASSIGN)].length
-  for (const matched of text.matchAll(INTEGER_VERSION)) {
-    const where = relative(root, file).split("\\").join("/")
-    issues.push(`${where}: ${matched[1]} = ${matched[2]}（应为两位字符串，如 "1.0"）`)
+// 版本标记注释：历史整数标记（v3 / v1）只允许 legacy 读取，新增一律两段式
+function scanMarkers(dir, marker) {
+  if (!existsSync(join(root, dir))) return
+  const walk = (rel) => {
+    for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
+      const next = `${rel}/${entry.name}`
+      if (entry.isDirectory()) walk(next)
+      else if (entry.name.endsWith(".md") || entry.name.endsWith(".css")) {
+        const text = readFileSync(join(root, next), "utf8")
+        for (const matched of text.matchAll(new RegExp(`<!-- ${marker}: v(\\d+)(?!\\.) -->`, "g"))) {
+          issues.push(`${next}: 标记 ${marker}: v${matched[1]} 应为两段式（如 v${matched[1]}.0）`)
+        }
+      }
+    }
+  }
+  walk(dir)
+}
+for (const check of MARKER_CHECKS) {
+  for (const dir of check.dirs) scanMarkers(dir, check.marker)
+}
+for (const file of ["templates/docs-theme/custom.css", "docs/.vitepress/theme/custom.css"]) {
+  const full = join(root, file)
+  if (!existsSync(full)) continue
+  const text = readFileSync(full, "utf8")
+  for (const matched of text.matchAll(/fxri-docs-theme: (\d+)(?!\.)/g)) {
+    issues.push(`${file}: 主题标记 ${matched[1]} 应为两段式（如 ${matched[1]}.0）`)
   }
 }
 
 if (issues.length > 0) {
-  console.error(`版本标记未统一为两段式（${issues.length} 项）：`)
+  console.error(`版本标记未统一（${issues.length} 项）：`)
   for (const issue of issues) console.error(`- ${issue}`)
   process.exit(1)
 }
 
-if (declarations === 0) {
+if (declarations.length === 0) {
   // 存在性守卫：扫描面变化或正则失效时不能静默通过
   console.error("版本标记自检未扫描到任何版本常量声明，检查面已失效")
   process.exit(1)
 }
 
-console.log(`版本标记：${declarations} 个版本常量声明均为两段式`)
+console.log(`版本标记：${declarations.length} 个版本常量声明均为两段式并已登记`)

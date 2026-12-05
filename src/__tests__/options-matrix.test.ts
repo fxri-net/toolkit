@@ -850,6 +850,24 @@ describe("目标树补全与横切参数", () => {
     expect(parsed.data?.tables?.every((table) => Array.isArray(table.updated))).toBe(true)
   })
 
+  it("skill bump --all 后的首个位置参数按递增类型解析", async () => {
+    const r = await runCli([
+      "skill",
+      "bump",
+      "--all",
+      "patch",
+      "--dir",
+      join(originalCwd, "skills"),
+      "--dry-run",
+      "--no-sync-tables",
+      "--format",
+      "json",
+    ])
+    expect(r.code, r.err.join("\n")).toBe(0)
+    const parsed = JSON.parse(r.log.join("\n")) as { data?: { skills?: unknown[] } }
+    expect(parsed.data?.skills?.length).toBeGreaterThan(0)
+  })
+
   it("全局 --cwd：以指定目录为查找起点", async () => {
     const r = await runCli(["--cwd", cfgDir, "config", "status"])
     expect(r.code).toBe(0)

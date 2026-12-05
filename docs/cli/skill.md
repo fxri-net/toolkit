@@ -198,7 +198,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 
 ### 版本递增（bump）
 
-递增版本声明；`--dir` 多根、`--from` 处理不一致。详见 [技能版本递增](./skill-bump)。
+递增版本声明；`--dir` 多根、`--from` 处理不一致；缺省按 `--base HEAD` 幂等并同步两张技能表。详见 [技能版本递增](./skill-bump)。
 
 ### 包根状态（status --path）
 

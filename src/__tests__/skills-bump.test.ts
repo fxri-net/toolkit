@@ -1,4 +1,5 @@
 // 技能版本递增：两处版本声明同源改写、多根目录、两处不一致的显式取舍、写回前 lint 校验
+import { execFileSync } from "node:child_process"
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -27,6 +28,14 @@ function writeSkill(dir: string, name: string, options: SkillFixture = {}): stri
   if (body !== null) lines.push(`> 本技能版本 ${body}（测试）`, "")
   writeFileSync(join(skillDir, "SKILL.md"), lines.join("\n"), "utf8")
   return skillDir
+}
+
+// 把临时目录初始化为 git 仓库并提交当前内容，供基线幂等用例使用
+function commitAll(dir: string, message: string): void {
+  const run = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: dir, stdio: "pipe" })
+  run("init")
+  run("add", ".")
+  run("commit", "-m", message)
 }
 
 // 读取某技能的两处版本
@@ -155,6 +164,65 @@ describe("bumpSkillVersions", () => {
     }
     expect(message).toContain("fxri-missing-a")
     expect(message).toContain("fxri-missing-b")
+  })
+
+  it("内容未变时不递增", () => {
+    writeSkill(root, "fxri-alpha", { version: "1.0.0" })
+    commitAll(root, "init")
+    const [result] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "HEAD" })
+    expect(result?.skipped).toBe("内容未变")
+    expect(versions("fxri-alpha")).toEqual({ frontmatter: "1.0.0", body: "1.0.0" })
+  })
+
+  it("内容变化后只递增一次，已相对基线递增过时跳过", () => {
+    writeSkill(root, "fxri-alpha", { version: "1.0.0" })
+    commitAll(root, "init")
+    const file = join(root, "fxri-alpha", "SKILL.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n补充说明。\n`, "utf8")
+    const [first] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "HEAD" })
+    expect(first).toMatchObject({ from: "1.0.0", to: "1.0.1" })
+    const [second] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "HEAD" })
+    expect(second?.skipped).toBe("已相对基线递增过")
+    expect(versions("fxri-alpha")).toEqual({ frontmatter: "1.0.1", body: "1.0.1" })
+  })
+
+  it("非 git 目录使用基线时照常递增", () => {
+    writeSkill(root, "fxri-alpha", { version: "1.0.0" })
+    const [result] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "HEAD" })
+    expect(result).toMatchObject({ from: "1.0.0", to: "1.0.1" })
+  })
+
+  it("基线 ref 不存在时照常递增", () => {
+    writeSkill(root, "fxri-alpha", { version: "1.0.0" })
+    commitAll(root, "init")
+    const [result] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "no-such-ref" })
+    expect(result).toMatchObject({ from: "1.0.0", to: "1.0.1" })
+  })
+
+  it("未跟踪的资产文件也算内容变化", () => {
+    writeSkill(root, "fxri-alpha", { version: "1.0.0" })
+    commitAll(root, "init")
+    mkdirSync(join(root, "fxri-alpha", "assets"), { recursive: true })
+    writeFileSync(join(root, "fxri-alpha", "assets", "extra.txt"), "补充资产。\n", "utf8")
+    const [result] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "HEAD" })
+    expect(result).toMatchObject({ from: "1.0.0", to: "1.0.1" })
+  })
+
+  it("--set 与当前版本相同时跳过", () => {
+    writeSkill(root, "fxri-alpha", { version: "1.0.0" })
+    const [result] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], set: "1.0.0" })
+    expect(result?.skipped).toBe("已是目标版本")
+    expect(versions("fxri-alpha")).toEqual({ frontmatter: "1.0.0", body: "1.0.0" })
+  })
+
+  it("--force 跳过幂等判断", () => {
+    writeSkill(root, "fxri-alpha", { version: "1.0.0" })
+    commitAll(root, "init")
+    const file = join(root, "fxri-alpha", "SKILL.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}\n补充说明。\n`, "utf8")
+    bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "HEAD" })
+    const [forced] = bumpSkillVersions({ skillsDirs: [root], names: ["fxri-alpha"], base: "HEAD", force: true })
+    expect(forced).toMatchObject({ from: "1.0.1", to: "1.0.2" })
   })
 
   it("isValidVersion 只接受三段式", () => {

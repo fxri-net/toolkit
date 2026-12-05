@@ -54,6 +54,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/skills/install/global.ts": ["src/__tests__/skills.test.ts"],
   "src/skills/install/project.ts": ["src/__tests__/skills.test.ts"],
   "src/skills/lint.ts": ["src/__tests__/skills-lint.test.ts"],
+  "src/skills/bump.ts": ["src/__tests__/skills-bump.test.ts"],
   "src/skills/source/remote.ts": ["src/__tests__/skills-remote.test.ts"],
   "src/tasks/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/validate.ts": ["src/__tests__/validate-line.test.ts"],
@@ -80,6 +81,9 @@ const TEST_ALIASES: Record<string, string[]> = {
 const SCRIPT_TEST_ALIASES: Record<string, string> = {
   "scripts/check-coverage.mjs": "src/__tests__/coverage-gate.test.ts",
   "scripts/verify.mjs": "src/__tests__/verify-logic.test.ts",
+  "scripts/version-surfaces.mjs": "src/__tests__/version-deltas.test.ts",
+  "scripts/check-version-deltas.mjs": "src/__tests__/version-deltas.test.ts",
+  "scripts/check-version-markers.mjs": "src/__tests__/version-markers.test.ts",
 }
 
 // 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
