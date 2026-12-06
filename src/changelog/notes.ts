@@ -80,7 +80,27 @@ export function checkNotesFile(file: string): NotesCheckResult | null {
   return validateNotes(readTextFile(file))
 }
 
-// 用载体内容替换最新版本块正文，保留版本号与日期行
+// 读取首个版本标题之前的前言（标题与说明），供发版链路在 changesets 写入前后保留
+export function readChangelogPreamble(file: string): string {
+  const lines = readTextFile(file).replace(/\r\n/g, "\n").split("\n")
+  const start = lines.findIndex((line) => /^## \d+\.\d+\.\d+/.test(line))
+  if (start <= 0) return ""
+  const prefix = lines.slice(0, start)
+  while (prefix.length > 0 && prefix[prefix.length - 1] === "") prefix.pop()
+  return prefix.join("\n")
+}
+
+// 恢复前言：写入方可能丢掉标题，按原文补回；已有不同前言时以原文为准
+export function restoreChangelogPreamble(file: string, preamble: string): void {
+  if (!preamble) return
+  const text = readTextFile(file).replace(/\r\n/g, "\n")
+  const lines = text.split("\n")
+  const start = lines.findIndex((line) => /^## \d+\.\d+\.\d+/.test(line))
+  const body = (start > 0 ? lines.slice(start) : lines).join("\n")
+  writeFileAtomic(file, `${preamble}\n\n${body}`)
+}
+
+// 用载体内容替换最新版本块正文，保留前言、版本号与日期行
 export function applyNotesToLatestBlock(file: string, content: string): void {
   const text = readTextFile(file).replace(/\r\n/g, "\n")
   const lines = text.split("\n")
@@ -91,10 +111,12 @@ export function applyNotesToLatestBlock(file: string, content: string): void {
   const dateIndex = rest.findIndex((line) => line.startsWith("> "))
   const dateLine = dateIndex >= 0 && (end < 0 || dateIndex < end) ? rest[dateIndex] : null
   const body = content.replace(/\r\n/g, "\n").replace(/^\n+|\n+$/g, "").split("\n")
+  const prefix = lines.slice(0, start)
+  while (prefix.length > 0 && prefix[prefix.length - 1] === "") prefix.pop()
   const head = [lines[start]!]
   if (dateLine) head.push("", dateLine)
   const tail = end >= 0 ? rest.slice(end) : []
-  const next = [...head, "", ...body, ...(tail.length > 0 ? [""] : []), ...tail]
+  const next = [...prefix, ...(prefix.length > 0 ? [""] : []), ...head, "", ...body, ...(tail.length > 0 ? [""] : []), ...tail]
   writeFileAtomic(file, next.join("\n"))
 }
 

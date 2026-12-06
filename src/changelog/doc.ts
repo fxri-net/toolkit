@@ -198,7 +198,7 @@ export function checkDoc(options: DocOptions): DocCheckResult {
   return { ok: false, page: first.file, line: first.line, expected: first.expected, actual: first.actual, problems }
 }
 
-// 发版链路自动同步：根文件或目标目录不存在时只告警、不阻断发版
+// 发版链路自动同步：根文件或目标目录不存在时只告警；内容同步失败抛出，由调用方非零退出
 export function syncDocAfterVersion(lang: string = DEFAULT_LANG): void {
   const options = resolveDocOptions({ lang })
   if (!existsSync(options.source)) return
@@ -208,12 +208,8 @@ export function syncDocAfterVersion(lang: string = DEFAULT_LANG): void {
     )
     return
   }
-  try {
-    const result = syncDoc(options)
-    if (result.changed) console.log(line.ok(`CHANGELOG 镜像已更新：${style.accent(options.target)}`))
-  } catch (e) {
-    console.warn(`⚠️ CHANGELOG 镜像同步失败：${(e as Error).message}`)
-  }
+  const result = syncDoc(options)
+  if (result.changed) console.log(line.ok(`CHANGELOG 镜像已更新：${style.accent(options.target)}`))
 }
 
 // 解析镜像参数：CLI 显式值 > changelogDoc 配置段 > 默认值；非法配置按默认处理并告警

@@ -8,7 +8,7 @@ import { countUntypedEntries, formatChangelogs, localDate } from "../changelog/f
 import type { CollectOptions } from "../changelog/collect"
 import { auditChangesets, formatAuditReport, formatChangesetSummaries, readChangesetSummaries } from "../changelog/audit"
 import { checkReleaseChangelog, checkVersionIntent, formatReleaseCheck, formatSynthesisDraft, synthesizeDraft } from "../changelog/synthesize"
-import { applyNotesToLatestBlock, buildAutoNotes, checkNotesFile, latestBlockOf, resolveNotesFile } from "../changelog/notes"
+import { applyNotesToLatestBlock, buildAutoNotes, checkNotesFile, latestBlockOf, readChangelogPreamble, resolveNotesFile, restoreChangelogPreamble } from "../changelog/notes"
 import { readTextFile } from "../read-text"
 import { checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion } from "../changelog/doc"
 import { childExitCode, EXIT } from "../exit-codes"
@@ -132,7 +132,10 @@ export function registerChangelogCommands(program: Command): void {
       return
     }
     const notesContent = notesCheck ? readTextFile(notesFile) : null
+    // changesets 写入可能丢弃标题前言，先记下原文，写入后补回
+    const preamble = readChangelogPreamble("CHANGELOG.md")
     runChangeset(["version"])
+    restoreChangelogPreamble("CHANGELOG.md", preamble)
     // 用发布说明覆盖 changesets 自动写出的英文源组块；无载体时生成最小风格 B 块
     applyNotesToLatestBlock("CHANGELOG.md", notesContent ?? buildAutoNotes(latestBlockOf("CHANGELOG.md")))
     if (notesCheck === null) {
@@ -144,8 +147,15 @@ export function registerChangelogCommands(program: Command): void {
     // 历史块归一必须前置于镜像：changesets 写入会把「父条目 + 缩进子项」重排成松散列表，
     // 不归一会把这个中间态写进归档页，下次归一后又回退，形成每次发版都出现的空行抖动
     formatChangelogs(".", localDate(), ctx.lang, ctx.redact, true, collect)
-    // 发版后自动同步文档站镜像：失败只告警，不阻断发版（镜像不是发版必需产物）
-    if (options.syncDoc !== false) syncDocAfterVersion(ctx.docLang)
+    // 发版后自动同步文档站镜像：根文件 / 目标目录缺失时只告警，内容同步失败非零退出
+    if (options.syncDoc !== false) {
+      try {
+        syncDocAfterVersion(ctx.docLang)
+      } catch (e) {
+        console.error(`⚠️ CHANGELOG 镜像同步失败：${(e as Error).message}`)
+        process.exitCode = 1
+      }
+    }
   }
 
   // 格式化：按语言与类型归类重排，不消费变更集

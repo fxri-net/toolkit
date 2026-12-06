@@ -6,7 +6,8 @@ import { join, dirname } from "node:path"
 import { formatChangelog, formatChangelogs, localDate, countUntypedEntries, findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
 import { collectChangelogs } from "../changelog/collect"
 import { checkReleaseChangelog, formatReleaseCheck, HIGHLIGHT_MAX, BLOCK_LINE_MAX } from "../changelog/synthesize"
-import { applyNotesToLatestBlock, buildAutoNotes, validateNotes } from "../changelog/notes"
+import { applyNotesToLatestBlock, buildAutoNotes, readChangelogPreamble, restoreChangelogPreamble, validateNotes } from "../changelog/notes"
+import { syncDocAfterVersion } from "../changelog/doc"
 import { languages, DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../changelog/languages"
 import { tempDir, tempPath } from "./helpers"
 
@@ -1119,6 +1120,12 @@ describe("checkReleaseChangelog", () => {
       },
     )
     withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 任务流程适用面统一为 scope.md 单源\n  - 规范载体与薄壳标记统一\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("过程性内容")
+      },
+    )
+    withChangelog(
       `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发布门禁：新增三段式校验\n- 能力乙：说明\n- 能力丙：说明\n`,
       (file) => {
         expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).not.toContain("过程性内容")
@@ -1232,6 +1239,46 @@ describe("release notes", () => {
       expect(text).toContain("本次发布：示例。")
       expect(text).toContain("## 0.9.0")
     })
+  })
+
+  it("applyNotesToLatestBlock 保留 H1 前言", () => {
+    withChangelog("# 方弦工具集\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n### Patch Changes\n\n- 旧\n", (file) => {
+      applyNotesToLatestBlock(file, valid)
+      expect(readFileSync(file, "utf8").startsWith("# 方弦工具集\n\n## 1.0.0")).toBe(true)
+    })
+  })
+
+  it("前言在写入方丢标题后可由 read / restore 补回", () => {
+    withChangelog("# 方弦工具集\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n- 旧\n", (file) => {
+      const preamble = readChangelogPreamble(file)
+      expect(preamble).toBe("# 方弦工具集")
+      writeFileSync(file, "## 2.0.0\n\n> 2026-12-06 发布\n\n- 新\n", "utf8")
+      restoreChangelogPreamble(file, preamble)
+      expect(readFileSync(file, "utf8").startsWith("# 方弦工具集\n\n## 2.0.0")).toBe(true)
+    })
+  })
+
+  it("readChangelogPreamble 无版本标题时返回空串；restore 空前言不写入", () => {
+    withChangelog("# 只有标题\n", (file) => {
+      expect(readChangelogPreamble(file)).toBe("")
+      restoreChangelogPreamble(file, "")
+      expect(readFileSync(file, "utf8")).toBe("# 只有标题\n")
+    })
+  })
+
+  it("syncDocAfterVersion 成功时同步镜像", () => {
+    const dir = tempDir("fxts-tk-doc-")
+    writeFileSync(join(dir, "CHANGELOG.md"), "# 日志\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n- 旧\n", "utf8")
+    mkdirSync(join(dir, "docs"), { recursive: true })
+    writeFileSync(join(dir, "docs", "changelog.md"), "", "utf8")
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(dir)
+    try {
+      syncDocAfterVersion()
+      expect(readFileSync(join(dir, "docs", "changelog.md"), "utf8")).toContain("## 1.0.0")
+    } finally {
+      cwd.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it("过程性内容在写入前即被拦截", () => {
