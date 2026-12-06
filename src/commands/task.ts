@@ -876,7 +876,7 @@ export function registerTasksCommands(program: Command): void {
     .description("初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段与 prepare 刷新钩子）")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--no-save", "不把显式 --dir 写入项目层配置（默认写入，便于后续命令沿用）")
-    .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @xfri/toolkit）")
+    .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @fxri/toolkit）")
     .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
     .option("--dry-run", "只输出动作清单，不写盘")
     .action(async (options: { dir?: string; save?: boolean; hooks?: boolean; agentsPointer?: boolean; dryRun?: boolean }) => {

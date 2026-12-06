@@ -65,7 +65,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 裸 `toolkit skill` 打印本域帮助（列出全部子命令）。
 
 - **用户主目录边界**：`~` 不作为项目根，缺省按现场判定为全局面；显式 `--scope project` 报错，`--scope all` 跳过项目面并向 stderr 告警（home 下的 `.agents/skills` 与全局面 canonical 目录同址）
-- **源仓库边界**：在 `@xfri/toolkit` 源仓库内，项目面安装与卸载直接报错退出；源仓库开发时用 `skill install` 无参安装到全局技能目录，不维护项目面技能副本与薄壳，真源仍是 `skills/`；`toolkit-conventions` 规范入口壳由 `task init` 生成，不属技能副本或薄壳。见 [配置参考 · 作用域与安装面](../config/skill#作用域与安装面)
+- **源仓库边界**：在 `@fxri/toolkit` 源仓库内，项目面安装与卸载直接报错退出；源仓库开发时用 `skill install` 无参安装到全局技能目录，不维护项目面技能副本与薄壳，真源仍是 `skills/`；`toolkit-conventions` 规范入口壳由 `task init` 生成，不属技能副本或薄壳。见 [配置参考 · 作用域与安装面](../config/skill#作用域与安装面)
 
 ## 子命令
 

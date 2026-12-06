@@ -714,8 +714,40 @@ for (const file of conceptCountFiles) {
   }
 }
 
+// 包名拼写：错误作用域或前缀会静默出现在文档与帮助文案里；历史归档按不可变口径排除
+const PACKAGE_NAME_TYPO = /@xfri\/|@fxrj\/|@fxir\/|@frix\/|xfri-/g
+const packageScanExt = /\.(md|ts|mts|cts|js|mjs|cjs|json|snap|yml|yaml|css)$/
+function packageScanFiles(rel, out) {
+  for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
+    const next = `${rel}/${entry.name}`
+    if (entry.isDirectory()) {
+      if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") continue
+      packageScanFiles(next, out)
+    } else if (packageScanExt.test(entry.name)) {
+      out.push(next)
+    }
+  }
+}
+const packageScanScope = [
+  ...["src", "skills", "templates", "scripts", "docs", "concepts", "schemas"].filter((dir) => existsSync(join(root, dir))),
+  ...["AGENTS.md", "README.md"].filter((file) => existsSync(join(root, file))),
+]
+const packageFiles = []
+for (const rel of packageScanScope) {
+  if (statSync(join(root, rel)).isDirectory()) packageScanFiles(rel, packageFiles)
+  else packageFiles.push(rel)
+}
+for (const file of packageFiles) {
+  // 检查器自身要写错误写法作为模式，跳过避免自报
+  if (file === "scripts/check-consistency.mjs") continue
+  for (const matched of read(file).matchAll(PACKAGE_NAME_TYPO)) {
+    errors.push(`${file} 包名拼写错误「${matched[0]}」：应为 @fxri/ 或 fxri-（历史归档不改）`)
+  }
+}
+
 // 修复提示：按报错类别指向真源文件或同步命令，避免只报事实
 function fixHint(error) {
+  if (/包名拼写错误/.test(error)) return "改为 @fxri/ 或 fxri-；历史归档按不可变口径保持原样"
   if (/硬编码概念数量/.test(error)) return "删去文案里的数量，概念清单改由 toolkit concept list 查询"
   if (/开工闸门关键短语|反问后.*视为确认/.test(error)) {
     return "按默认拒绝 + 闸门确认模型改写 skills/fxri-plan-task/references/gate-auth.md"
