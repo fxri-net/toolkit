@@ -24,9 +24,11 @@ toolkit release changelog --history  # 连带追溯改写历史版本块
 
 发版流程、分组语义与跨语言边界见 [发版与更新日志 · 发版流程](../cli/release#发版流程)。
 
-发布前按最终产物综合评估：先跑 `toolkit release synthesize --draft` 输出主题与噪声草案，同一能力多次改动只写终态、过程性内容不进主日志、亮点主题数上限 7、下限仅提示。写好发布说明后再 `release bump`，并用 `release check` 校验三段式结构、版本意图与版本块体量；版本默认 patch，minor / major 须在 `.toolkit/cache/release/version-intent.json` 写明升级理由、迁移与弃用计划。
+发布前按最终产物综合评估与润色：先跑 `toolkit release synthesize --draft` 输出主题与噪声草案（只作原料），再按升级用户视角重写发布说明。发布说明贴入回复确认后再 `release bump`，并用 `release check` 校验三段式结构、版本意图与版本块体量；发版后跑 `release mirror --check` 确认镜像与根日志一致。
 
-发布说明默认放 `.toolkit/cache/release/release-notes.md`；缺失时 `release bump` 默认失败，显式 `--allow-auto` 才生成最小风格 B 块并告警。
+同一能力多次改动只写终态、过程性内容不进主日志、亮点主题数上限 7、下限仅提示。版本默认 patch；minor / major 须在 `.toolkit/cache/release/version-intent.json` 写明升级理由、迁移与弃用计划。
+
+发布说明默认放 `.toolkit/cache/release/release-notes.md`；缺失时 `release bump` 默认失败，显式 `--allow-auto` 才生成最小风格 B 块并告警，使用前须向用户确认产物未经综合。
 
 整理历史时另跑 `toolkit release audit` 列出同对象候选，按净变更合并后再压缩提交，并同步镜像页与快照。未发布的日志不提前改写。
 
