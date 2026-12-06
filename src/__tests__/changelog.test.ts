@@ -1284,15 +1284,29 @@ describe("release notes", () => {
 
   it("syncDocAfterVersion 成功时同步镜像", () => {
     const dir = tempDir("fxts-tk-doc-")
-    writeFileSync(join(dir, "CHANGELOG.md"), "# 日志\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n- 旧\n", "utf8")
+    const source = join(dir, "CHANGELOG.md")
+    const target = join(dir, "docs", "changelog.md")
+    writeFileSync(source, "# 日志\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n- 旧\n", "utf8")
     mkdirSync(join(dir, "docs"), { recursive: true })
-    writeFileSync(join(dir, "docs", "changelog.md"), "", "utf8")
-    const cwd = vi.spyOn(process, "cwd").mockReturnValue(dir)
+    writeFileSync(target, "", "utf8")
     try {
-      syncDocAfterVersion()
-      expect(readFileSync(join(dir, "docs", "changelog.md"), "utf8")).toContain("## 1.0.0")
+      syncDocAfterVersion(DEFAULT_LANG, { source, target, title: "更新日志", outline: "[2, 2]", frontmatter: true, note: "> 测试", split: "none" })
+      expect(readFileSync(target, "utf8")).toContain("## 1.0.0")
     } finally {
-      cwd.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("syncDocAfterVersion 源文件缺 H1 时抛错", () => {
+    const dir = tempDir("fxts-tk-doc-")
+    const source = join(dir, "CHANGELOG.md")
+    const target = join(dir, "docs", "changelog.md")
+    writeFileSync(source, "## 1.0.0\n\n> 2026-12-05 发布\n\n- 旧\n", "utf8")
+    mkdirSync(join(dir, "docs"), { recursive: true })
+    writeFileSync(target, "", "utf8")
+    try {
+      expect(() => syncDocAfterVersion(DEFAULT_LANG, { source, target, title: "更新日志", outline: "[2, 2]", frontmatter: true, note: "> 测试", split: "none" })).toThrow("H1")
+    } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })

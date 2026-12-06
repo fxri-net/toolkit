@@ -199,8 +199,7 @@ export function checkDoc(options: DocOptions): DocCheckResult {
 }
 
 // 发版链路自动同步：根文件或目标目录不存在时只告警；内容同步失败抛出，由调用方非零退出
-export function syncDocAfterVersion(lang: string = DEFAULT_LANG): void {
-  const options = resolveDocOptions({ lang })
+export function syncDocAfterVersion(lang: string = DEFAULT_LANG, options: DocOptions = resolveDocOptions({ lang })): void {
   if (!existsSync(options.source)) return
   if (!existsSync(dirname(options.target))) {
     console.warn(
