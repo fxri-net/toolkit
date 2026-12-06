@@ -113,17 +113,19 @@ describe("auditChangesets", () => {
 })
 
 describe("synthesizeDraft", () => {
-  it("同对象条目聚类为主题，过程性条目单列噪声", () => {
+  it("按能力主题聚类，过程性条目单列噪声", () => {
     const dir = changesetDir({
       "a.md": "---\n\"@fxri/toolkit\": minor\n---\n\n- 新增：`toolkit usage` 命令域\n- 修复：`toolkit usage` 统计错误\n",
       "b.md": "---\n\"@fxri/toolkit\": patch\n---\n\n- 修改：补齐单测覆盖率配置\n",
     })
     const draft = synthesizeDraft(dir)
-    expect(draft.themes.some((theme) => theme.scope === "toolkit usage" && theme.entries.length === 2)).toBe(true)
+    expect(draft.themes.some((theme) => theme.scope === "新增能力" && theme.entries.length === 1)).toBe(true)
+    expect(draft.themes.some((theme) => theme.scope === "问题修复" && theme.entries.length === 1)).toBe(true)
     expect(draft.noise.some((item) => item.reason === "单测")).toBe(true)
     const text = formatSynthesisDraft(draft)
     expect(text).toContain("只提示，不自动改写")
     expect(text).toContain("噪声候选")
+    expect(text).toContain("  - ")
   })
 
   it("草案只读，不修改变更集文件", () => {

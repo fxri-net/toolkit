@@ -30,12 +30,17 @@ export interface ArtifactKindSpec {
   singleton?: string
 }
 
+// 发布说明载体默认路径：配置键默认值复用，避免在 config-keys 直拼缓存路径
+export const RELEASE_NOTES_DEFAULT = ".toolkit/cache/release/release-notes.md"
+
 // kind 闭集：新增产物必须先登记，并同步文档与测试
 const KIND_SPECS = {
   plan: { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "entity", ext: "md" },
   "plan-shown": { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "entity", ext: "shown" },
   report: { lifecycle: "cache", scope: "project", dir: "cache/report", shape: "entity", ext: "json" },
   verify: { lifecycle: "cache", scope: "project", dir: "cache/verify", shape: "entity", ext: "json" },
+  "version-intent": { lifecycle: "cache", scope: "project", dir: "cache/release", shape: "singleton", singleton: "version-intent.json" },
+  "release-notes": { lifecycle: "cache", scope: "project", dir: "cache/release", shape: "singleton", singleton: "release-notes.md" },
   history: { lifecycle: "history", scope: "project", dir: "backup/history", shape: "entity", ext: "md", withTime: true },
   migration: { lifecycle: "backup", scope: "project", dir: "backup/migration", shape: "entity", withTime: true },
   "full-run-reason": { lifecycle: "cache", scope: "project", dir: "cache/verify", shape: "singleton", singleton: "full-run-reason.md" },

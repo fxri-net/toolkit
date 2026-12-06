@@ -2,10 +2,11 @@
 import { describe, it, expect, vi } from "vitest"
 import { spawnSync } from "node:child_process"
 import { writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
-import { join } from "node:path"
+import { join, dirname } from "node:path"
 import { formatChangelog, formatChangelogs, localDate, countUntypedEntries, findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
 import { collectChangelogs } from "../changelog/collect"
 import { checkReleaseChangelog, formatReleaseCheck, HIGHLIGHT_MAX, BLOCK_LINE_MAX } from "../changelog/synthesize"
+import { applyNotesToLatestBlock, buildAutoNotes, validateNotes } from "../changelog/notes"
 import { languages, DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../changelog/languages"
 import { tempDir, tempPath } from "./helpers"
 
@@ -32,9 +33,10 @@ const plainEn: ChangelogLanguage = {
 }
 
 describe("formatChangelog", () => {
-  it("标题语义分组、去 hash 前缀、去重、合并依赖并补发布日期（G1）", () => {
+  it("默认模式：去 hash 前缀、保留重复并告警、依赖文案归一并补发布日期", () => {
     const dir = tempDir("fxts-tk-cl-")
     const file = join(dir, "CHANGELOG.md")
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const content = [
       "# pkg",
       "",
@@ -52,13 +54,17 @@ describe("formatChangelog", () => {
     const changed = formatChangelog(file, "2026-09-03", zh)
     expect(changed).toBe(true)
     const out = readFileSync(file, "utf8")
-    // 无类型前缀的 patch 条目落中性兜底组，依赖条目单列一组
-    expect(out).toContain("### 📦 其他变更")
-    expect(out).toContain("### 🔗 依赖变更")
-    expect(out.match(/- 修复一件事/g)).toHaveLength(1)
-    expect(out.match(/- 更新依赖/g)).toHaveLength(1)
+    // 默认不写回语义分组
+    expect(out).not.toContain("### 📦 其他变更")
+    expect(out).not.toContain("### 🔗 依赖变更")
+    expect(out).toContain("### Patch Changes")
+    // 相邻重复保留，不静默合并
+    expect(out.match(/- 修复一件事/g)).toHaveLength(2)
+    expect(out.match(/- 更新依赖/g)).toHaveLength(2)
     expect(out).toContain("> 2026-09-03 发布")
     expect(out).not.toContain("800a1cf:")
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -66,7 +72,7 @@ describe("formatChangelog", () => {
     withChangelog(
       "# pkg\n\n## 1.1.0\n\n### Minor Changes\n\n- 优化：减少渲染节点\n- 新增：支持导出\n- 修复：修正精度\n",
       (file) => {
-        formatChangelog(file, "2026-09-03", zh)
+        formatChangelog(file, "2026-09-03", zh, true, true)
         const out = readFileSync(file, "utf8")
         const added = out.indexOf("### ✨ 新增功能")
         const improved = out.indexOf("### ⚡ 优化改进")
@@ -88,7 +94,7 @@ describe("formatChangelog", () => {
     withChangelog(
       "# pkg\n\n## 1.2.0\n\n### Minor Changes\n\n- 无前缀 minor 条目\n\n### Patch Changes\n\n- 无前缀 patch 条目\n",
       (file) => {
-        formatChangelog(file, "2026-09-03", zh)
+        formatChangelog(file, "2026-09-03", zh, true, true)
         const out = readFileSync(file, "utf8")
         const added = out.indexOf("### ✨ 新增功能")
         const other = out.indexOf("### 📦 其他变更")
@@ -105,7 +111,7 @@ describe("formatChangelog", () => {
     withChangelog(
       "# pkg\n\n## 1.1.0\n\n### Minor Changes\n\n- 修复：来自 Minor\n\n### Patch Changes\n\n- 修复：来自 Patch\n",
       (file) => {
-        formatChangelog(file, "2026-09-03", zh)
+        formatChangelog(file, "2026-09-03", zh, true, true)
         const out = readFileSync(file, "utf8")
         expect(out.match(/### 🐛 问题修复/g)).toHaveLength(1)
         expect(out.indexOf("- 来自 Minor")).toBeLessThan(out.indexOf("- 来自 Patch"))
@@ -115,7 +121,7 @@ describe("formatChangelog", () => {
 
   it("缩进续行随父条目整体迁移", () => {
     withChangelog("# pkg\n\n## 1.1.0\n\n### Patch Changes\n\n- 修复：甲\n  - 子项甲\n- 修复：乙\n", (file) => {
-      formatChangelog(file, "2026-09-03", zh)
+      formatChangelog(file, "2026-09-03", zh, true, true)
       const out = readFileSync(file, "utf8")
       expect(out).toContain("- 甲\n  - 子项甲")
       expect(out).toContain("- 乙")
@@ -128,7 +134,7 @@ describe("formatChangelog", () => {
     withChangelog(
       "# pkg\n\n## 1.1.0\n\n### Patch Changes\n\n- 修复：甲\n- Updated dependencies\n  - pkg-a@1.0.1\n",
       (file) => {
-        formatChangelog(file, "2026-09-03", zh)
+        formatChangelog(file, "2026-09-03", zh, true, true)
         const out = readFileSync(file, "utf8")
         const deps = out.indexOf("### 🔗 依赖变更")
         expect(deps).toBeGreaterThan(-1)
@@ -137,7 +143,7 @@ describe("formatChangelog", () => {
     )
   })
 
-  it("新旧块混存：新块归类重排、历史块逐字不动", () => {
+  it("默认模式：不写回语义分组，历史块保持原样", () => {
     withChangelog(
       [
         "# pkg",
@@ -160,7 +166,7 @@ describe("formatChangelog", () => {
       (file) => {
         formatChangelog(file, "2026-09-03", zh)
         const out = readFileSync(file, "utf8")
-        expect(out).toContain("### 🐛 问题修复")
+        expect(out).toContain("### Patch Changes")
         expect(out).toContain("- 新问题")
         // 历史块标题与条目保持原样
         expect(out).toContain("### 🐛 补丁修复")
@@ -169,14 +175,13 @@ describe("formatChangelog", () => {
     )
   })
 
-  it("默认模式：源组块内未识别分组原位保留，不被静默丢弃", () => {
+  it("默认模式：不写回语义分组，源组原位保留", () => {
     withChangelog(
       "# pkg\n\n## 1.2.3\n\n### Minor Changes\n\n- 新增导出能力\n\n### 🐛 修复\n\n- 修复金额计算\n",
       (file) => {
         formatChangelog(file, "2026-09-03", zh)
         const out = readFileSync(file, "utf8")
-        // 源组归入当前语言语义组
-        expect(out).toContain("### ✨ 新增功能")
+        expect(out).toContain("### Minor Changes")
         expect(out).toContain("- 新增导出能力")
         // 未识别分组标题与其条目均不得丢失
         expect(out).toContain("### 🐛 修复")
@@ -367,7 +372,7 @@ describe("formatChangelog", () => {
     withChangelog(
       "# pkg\n\n## 1.1.0\n\n- 新增：甲\n- 修复：乙\n- 说明：未识别前缀\n",
       (file) => {
-        formatChangelog(file, "2026-09-03", zh)
+        formatChangelog(file, "2026-09-03", zh, true, true)
         const out = readFileSync(file, "utf8")
         const added = out.indexOf("### ✨ 新增功能")
         const fixed = out.indexOf("### 🐛 问题修复")
@@ -385,15 +390,15 @@ describe("formatChangelog", () => {
 
   it("无分组最新版本块：规范化后二次运行零改动（幂等）", () => {
     withChangelog("# pkg\n\n## 1.1.0\n\n- 新增：甲\n- 无前缀乙\n", (file) => {
-      expect(formatChangelog(file, "2026-09-03", zh)).toBe(true)
+      expect(formatChangelog(file, "2026-09-03", zh, true, true)).toBe(true)
       const once = readFileSync(file, "utf8")
       expect(once).toContain("### ✨ 新增功能")
-      expect(formatChangelog(file, "2026-09-04", zh)).toBe(false)
+      expect(formatChangelog(file, "2026-09-04", zh, true, true)).toBe(false)
       expect(readFileSync(file, "utf8")).toBe(once)
     })
   })
 
-  it("无分组历史块默认不动，--history 才按前缀归组", () => {
+  it("默认模式只剥离前缀不归组，--history 才按前缀归组", () => {
     const content = [
       "# pkg",
       "",
@@ -413,9 +418,14 @@ describe("formatChangelog", () => {
       "",
     ].join("\n")
     withChangelog(content, (file) => {
-      // 最新块已分组、历史块无分组：默认模式两者都不改
-      expect(formatChangelog(file, "2026-09-03", zh)).toBe(false)
-      expect(readFileSync(file, "utf8")).toBe(content)
+      // 默认：只剥离前缀，不新增语义分组
+      expect(formatChangelog(file, "2026-09-03", zh)).toBe(true)
+      const once = readFileSync(file, "utf8")
+      expect(once).toContain("- 历史条目")
+      expect(once).not.toContain("- 修复：历史条目")
+      expect(once).not.toContain("### 🐛 问题修复")
+    })
+    withChangelog(content, (file) => {
       // --history 追溯：历史块按前缀归组
       expect(formatChangelog(file, "2026-09-03", zh, true, true)).toBe(true)
       const out = readFileSync(file, "utf8")
@@ -473,7 +483,7 @@ describe("formatChangelog", () => {
 
   it("en 输出：无分组块按中文前缀归入对应英文语义组", () => {
     withChangelog("# pkg\n\n## 1.1.0\n\n- 新增：甲\n- 无前缀乙\n", (file) => {
-      formatChangelog(file, "2026-09-03", en)
+      formatChangelog(file, "2026-09-03", en, true, true)
       const out = readFileSync(file, "utf8")
       expect(out).toContain("### ✨ Added")
       expect(out).toContain("- 甲")
@@ -503,7 +513,7 @@ describe("formatChangelog", () => {
     withChangelog(
       "# pkg\n\n## 1.1.0\n\n### Patch Changes\n\n- 新增：中文前缀条目\n- 无前缀条目\n",
       (file) => {
-        formatChangelog(file, "2026-09-03", en)
+        formatChangelog(file, "2026-09-03", en, true, true)
         const out = readFileSync(file, "utf8")
         expect(out).toContain("### ✨ Added")
         expect(out).toContain("- 中文前缀条目")
@@ -515,7 +525,7 @@ describe("formatChangelog", () => {
 
   it("异语言前缀互认：英文前缀条目在 zh 输出下仍正确归组", () => {
     withChangelog("# pkg\n\n## 1.1.0\n\n### Patch Changes\n\n- Fixed: english prefix entry\n", (file) => {
-      formatChangelog(file, "2026-09-03", zh)
+      formatChangelog(file, "2026-09-03", zh, true, true)
       const out = readFileSync(file, "utf8")
       expect(out).toContain("### 🐛 问题修复")
       expect(out).toContain("- english prefix entry")
@@ -535,14 +545,14 @@ describe("formatChangelog", () => {
     const content = "# pkg\n\n## 1.1.0\n\n### Patch Changes\n\n- New: feature A\n"
     // 未声明 prefixes：只认全局前缀表，「New:」不被识别 → Patch 块无前缀兜底落 other，且前缀不剥离
     withChangelog(content, (file) => {
-      formatChangelog(file, "2026-09-03", makeEn())
+      formatChangelog(file, "2026-09-03", makeEn(), true, true)
       const out = readFileSync(file, "utf8")
       expect(out).toContain("### 📦 Other")
       expect(out).toContain("- New: feature A")
     })
     // 声明 prefixes：本语言自有前缀参与识别 → 归入 added 并剥离前缀
     withChangelog(content, (file) => {
-      formatChangelog(file, "2026-09-03", makeEn(["New:"]))
+      formatChangelog(file, "2026-09-03", makeEn(["New:"]), true, true)
       const out = readFileSync(file, "utf8")
       expect(out).toContain("### ✨ Added")
       expect(out).not.toContain("### 📦 Other")
@@ -557,7 +567,7 @@ describe("formatChangelog", () => {
       released: "发布",
     }
     withChangelog("# pkg\n\n## 1.0.0\n\n### Patch Changes\n\n- 无前缀条目\n", (file) => {
-      formatChangelog(file, "2026-09-03", legacy)
+      formatChangelog(file, "2026-09-03", legacy, true, true)
       const out = readFileSync(file, "utf8")
       expect(out).toContain("### 🐛 补丁修复")
       expect(out).toContain("- 无前缀条目")
@@ -956,9 +966,25 @@ describe("resolveLang", () => {
 })
 
 describe("checkReleaseChangelog", () => {
+  const overview = "本次发布：示例版本。\n\n"
+  const threeHighlights = "- 能力甲：说明\n- 能力乙：说明\n- 能力丙：说明\n"
+
+  // 写入待发布变更集：用于版本意图门用例
+  function writeChangesets(dir: string, files: Record<string, string>): void {
+    mkdirSync(join(dir, ".changeset"), { recursive: true })
+    for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, ".changeset", name), content, "utf8")
+  }
+
+  // 写入版本意图：路径必须与 runtime-artifacts 的 version-intent 单例一致
+  function writeIntent(dir: string, data: object): void {
+    const file = join(dir, ".toolkit", "cache", "release", "version-intent.json")
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, JSON.stringify(data), "utf8")
+  }
+
   it("合规版本块通过检查", () => {
     withChangelog(
-      "# 日志\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n- 提供汇总命令\n- 提供审计命令\n- 提供检查命令\n",
+      `# 日志\n\n## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 新增功能\n\n- 提供汇总命令\n- 提供审计命令\n- 提供检查命令\n`,
       (file) => {
         const result = checkReleaseChangelog(file)
         expect(result.ok).toBe(true)
@@ -969,7 +995,7 @@ describe("checkReleaseChangelog", () => {
 
   it("超限与过程动词一次列全，不短路", () => {
     const items = Array.from({ length: HIGHLIGHT_MAX + 1 }, (_, i) => `- 补齐第 ${i + 1} 项`).join("\n")
-    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n${items}\n`, (file) => {
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 新增功能\n\n${items}\n`, (file) => {
       const result = checkReleaseChangelog(file)
       expect(result.ok).toBe(false)
       expect(result.problems.map((item) => item.kind)).toContain("亮点超限")
@@ -977,9 +1003,9 @@ describe("checkReleaseChangelog", () => {
     })
   })
 
-  it("重大变更缺少迁移路径时报出", () => {
+  it("破坏性标题改名后仍逐条要求迁移", () => {
     withChangelog(
-      "## 1.0.0\n\n> 2026-12-05 发布\n\n### 🚨 重大变更\n\n- 命令参数改名\n\n### ✨ 新增功能\n\n- 提供汇总命令\n- 提供审计命令\n- 提供检查命令\n",
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🚨 破坏性变更\n\n- 命令参数改名\n\n### ✨ 本次亮点\n\n${threeHighlights}`,
       (file) => {
         expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("破坏性缺迁移")
       },
@@ -990,7 +1016,7 @@ describe("checkReleaseChangelog", () => {
     const breaking = Array.from({ length: 5 }, (_, i) => `- 旧写法 ${i + 1} 迁移为「新写法」`).join("\n")
     const highlights = Array.from({ length: HIGHLIGHT_MAX }, (_, i) => `- 现在可以处理第 ${i + 1} 类场景`).join("\n")
     withChangelog(
-      `## 1.0.0\n\n> 2026-12-05 发布\n\n本次发布：示例版本。\n\n### 🚨 升级必读\n\n${breaking}\n\n### ✨ 本次亮点\n\n${highlights}\n`,
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🚨 升级必读\n\n${breaking}\n\n### ✨ 本次亮点\n\n${highlights}\n`,
       (file) => {
         const result = checkReleaseChangelog(file)
         expect(result.problems.map((item) => item.kind)).not.toContain("亮点超限")
@@ -1001,16 +1027,103 @@ describe("checkReleaseChangelog", () => {
 
   it("升级必读缺少迁移路径时报出", () => {
     withChangelog(
-      "## 1.0.0\n\n> 2026-12-05 发布\n\n### 🚨 升级必读\n\n- 命令参数改名\n\n### ✨ 本次亮点\n\n- 现在可以批量执行\n- 现在可以查看状态\n- 现在可以导出报告\n",
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🚨 升级必读\n\n- 命令参数改名\n\n### ✨ 本次亮点\n\n${threeHighlights}`,
       (file) => {
         expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("破坏性缺迁移")
       },
     )
   })
 
+  it("破坏性段内单条缺迁移即报", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🚨 升级必读\n\n- 旧命令迁移为「新命令」\n- 参数改名\n\n### ✨ 本次亮点\n\n${threeHighlights}`,
+      (file) => {
+        const problems = checkReleaseChangelog(file).problems.filter((item) => item.kind === "破坏性缺迁移")
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.detail).toContain("参数改名")
+      },
+    )
+  })
+
+  it("概述行或亮点区出现「迁移」不满足破坏性段的迁移要求", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n本次发布：本次有迁移说明。\n\n### 🚨 升级必读\n\n- 命令参数改名\n\n### ✨ 本次亮点\n\n- 能力甲：支持迁移\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("破坏性缺迁移")
+      },
+    )
+  })
+
+  it("语义分组风格的块不被计为亮点，也不要求迁移", () => {
+    withChangelog(
+      "## 1.0.0\n\n> 2026-12-05 发布\n\n### 🚨 重大变更\n\n- 删除旧命令\n\n### ✨ 新增功能\n\n- 新增能力\n\n### 🐛 问题修复\n\n- 修复问题\n",
+      (file) => {
+        const kinds = checkReleaseChangelog(file).problems.map((item) => item.kind)
+        expect(kinds).not.toContain("亮点超限")
+        expect(kinds).not.toContain("破坏性缺迁移")
+      },
+    )
+  })
+
+  it("只有一个 ### 段（仅本次亮点）不要求迁移", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n${threeHighlights}`,
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.problems.map((item) => item.kind)).not.toContain("破坏性缺迁移")
+        expect(result.ok).toBe(true)
+      },
+    )
+  })
+
+  it("缩进子项不计入亮点数", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 子项一\n  - 子项二\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.problems.map((item) => item.kind)).not.toContain("亮点超限")
+        expect(result.ok).toBe(true)
+      },
+    )
+  })
+
+  it("2 个主题只提示不失败，8 个主题失败", () => {
+    const two = "- 能力甲：说明\n- 能力乙：说明\n"
+    const eight = Array.from({ length: HIGHLIGHT_MAX + 1 }, (_, i) => `- 能力${i + 1}：说明`).join("\n")
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n${two}`, (file) => {
+      const result = checkReleaseChangelog(file)
+      expect(result.ok).toBe(true)
+      expect(result.hints.map((item) => item.kind)).toContain("亮点不足")
+    })
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n${eight}\n`, (file) => {
+      expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("亮点超限")
+    })
+  })
+
+  it("主题行过程动词报告，子项不报告", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 补齐某能力\n  - 补齐子项\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        const problems = checkReleaseChangelog(file).problems.filter((item) => item.kind === "过程动词开头")
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.detail).toContain("补齐某能力")
+      },
+    )
+  })
+
+  it("概述行缺失或超过 80 字时报出", () => {
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 本次亮点\n\n${threeHighlights}`, (file) => {
+      expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("概述行不合规")
+    })
+    const long = `本次发布：${"很".repeat(81)}。\n\n`
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n${long}### ✨ 本次亮点\n\n${threeHighlights}`, (file) => {
+      expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("概述行不合规")
+    })
+  })
+
   it("主区行数超限报出", () => {
     const continuation = Array.from({ length: BLOCK_LINE_MAX }, () => "  细节说明").join("\n")
-    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n- 新增能力\n${continuation}\n`, (file) => {
+    withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 新增功能\n\n- 新增能力\n${continuation}\n`, (file) => {
       const kinds = checkReleaseChangelog(file).problems.map((item) => item.kind)
       expect(kinds).toContain("主区超限")
       expect(kinds).not.toContain("亮点超限")
@@ -1020,10 +1133,98 @@ describe("checkReleaseChangelog", () => {
   it("只检查最新版本块，不误报历史版本", () => {
     const oldItems = Array.from({ length: 20 }, (_, i) => `- 历史条目 ${i + 1}`).join("\n")
     withChangelog(
-      `## 2.0.0\n\n> 2026-12-05 发布\n\n### ✨ 新增功能\n\n- 提供汇总命令\n- 提供审计命令\n- 提供检查命令\n\n## 1.0.0\n\n> 2026-01-01 发布\n\n### ✨ 新增功能\n\n${oldItems}\n`,
+      `## 2.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n${threeHighlights}\n## 1.0.0\n\n> 2026-01-01 发布\n\n### ✨ 新增功能\n\n${oldItems}\n`,
       (file) => {
         expect(checkReleaseChangelog(file).ok).toBe(true)
       },
     )
+  })
+
+  describe("版本意图", () => {
+    const block = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n${threeHighlights}`
+
+    it("全部 changeset 为 patch 且无版本意图文件时通过", () => {
+      withChangelog(block, (file, dir) => {
+        writeChangesets(dir, { "a.md": '---\n"@fxri/toolkit": patch\n---\n\n- 新增：甲\n' })
+        expect(checkReleaseChangelog(file).ok).toBe(true)
+      })
+    })
+
+    it("minor / major changeset 缺版本意图文件时失败", () => {
+      withChangelog(block, (file, dir) => {
+        writeChangesets(dir, { "a.md": '---\n"@fxri/toolkit": minor\n---\n\n- 新增：甲\n' })
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("版本意图不合规")
+      })
+    })
+
+    it("版本意图缺 reason / migration / deprecation 时失败", () => {
+      withChangelog(block, (file, dir) => {
+        writeChangesets(dir, { "a.md": '---\n"@fxri/toolkit": minor\n---\n\n- 新增：甲\n' })
+        writeIntent(dir, { bump: "minor", reason: "", migration: "", deprecation: "" })
+        const details = checkReleaseChangelog(file).problems.map((item) => item.detail).join("\n")
+        expect(details).toContain("缺 reason")
+        expect(details).toContain("缺 migration")
+        expect(details).toContain("缺 deprecation")
+      })
+    })
+
+    it("版本意图与 changeset bump 一致时通过", () => {
+      withChangelog(block, (file, dir) => {
+        writeChangesets(dir, { "a.md": '---\n"@fxri/toolkit": minor\n---\n\n- 新增：甲\n' })
+        writeIntent(dir, { bump: "minor", reason: "新增对外能力", migration: "无需迁移", deprecation: "无" })
+        expect(checkReleaseChangelog(file).ok).toBe(true)
+      })
+    })
+
+    it("patch 破坏性条目逐条有迁移时通过，缺一条失败", () => {
+      const breaking = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🚨 升级必读\n\n- 旧命令迁移为「新命令」\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+      withChangelog(breaking, (file, dir) => {
+        writeChangesets(dir, { "a.md": '---\n"@fxri/toolkit": patch\n---\n\n- 重大：旧命令改名\n' })
+        expect(checkReleaseChangelog(file).ok).toBe(true)
+      })
+      const missing = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🚨 升级必读\n\n- 旧命令改名\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+      withChangelog(missing, (file, dir) => {
+        writeChangesets(dir, { "a.md": '---\n"@fxri/toolkit": patch\n---\n\n- 重大：旧命令改名\n' })
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("破坏性缺迁移")
+      })
+    })
+  })
+})
+
+describe("release notes", () => {
+  const valid = "本次发布：示例。\n\n### 🚨 升级必读\n\n- 旧命令迁移为「新命令」\n\n### ✨ 本次亮点\n\n- 能力甲：说明\n- 能力乙：说明\n- 能力丙：说明\n"
+
+  it("合规载体通过", () => {
+    expect(validateNotes(valid).problems).toHaveLength(0)
+  })
+
+  it("缺概述、超 80 字、破坏性缺迁移、主题超限与主题行格式都报出", () => {
+    const kinds = (content: string) => validateNotes(content).problems.map((item) => item.kind)
+    expect(kinds("### ✨ 本次亮点\n\n- 能力甲：说明\n")).toContain("载体结构不合规")
+    expect(kinds(`本次发布：${"很".repeat(81)}。\n\n### ✨ 本次亮点\n\n- 能力甲：说明\n`)).toContain("载体结构不合规")
+    expect(kinds("本次发布：示例。\n\n### 🚨 升级必读\n\n- 命令改名\n")).toContain("载体结构不合规")
+    const eight = Array.from({ length: HIGHLIGHT_MAX + 1 }, (_, i) => `- 能力${i + 1}：说明`).join("\n")
+    expect(kinds(`本次发布：示例。\n\n### ✨ 本次亮点\n\n${eight}\n`)).toContain("载体结构不合规")
+    expect(kinds("本次发布：示例。\n\n### ✨ 本次亮点\n\n- 无冒号主题\n")).toContain("载体结构不合规")
+  })
+
+  it("applyNotesToLatestBlock 保留版本号、日期与历史块", () => {
+    withChangelog("## 1.0.0\n\n> 2026-12-05 发布\n\n### Patch Changes\n\n- 旧\n\n## 0.9.0\n\n> 2026-01-01 发布\n\n- 旧版\n", (file) => {
+      applyNotesToLatestBlock(file, valid)
+      const text = readFileSync(file, "utf8")
+      expect(text).toContain("## 1.0.0")
+      expect(text).toContain("> 2026-12-05 发布")
+      expect(text).toContain("本次发布：示例。")
+      expect(text).toContain("## 0.9.0")
+    })
+  })
+
+  it("buildAutoNotes 生成概述与至多 7 个主题", () => {
+    const out = buildAutoNotes(["## 1.0.0", "", "> 2026-12-05 发布", "", "- 新增：能力甲", "- 修复：能力乙"])
+    expect(out).toContain("本次发布：本次发布包含 2 项变更")
+    expect(out).toContain("### ✨ 本次亮点")
+    expect(out).toContain("- 能力甲")
+    const many = Array.from({ length: HIGHLIGHT_MAX + 2 }, (_, i) => `- 新增：能力${i + 1}`)
+    expect(buildAutoNotes(many)).toContain("其余 2 项见变更集")
   })
 })

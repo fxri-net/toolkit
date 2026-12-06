@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次交付物落在这些产物与动作上——变更集文件（`.changeset/*.md`）、更新日志、版本号、标签、发布与推送——就默认加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常提交（commit message 撰写与 git 提交，由提交规则承接）。
 license: MIT
 metadata:
-  version: "1.4.39"
+  version: "1.4.40"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.39（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.4.40（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -29,10 +29,11 @@ metadata:
 
 | 你在做什么 | 必读 | 可跳过 |
 | --- | --- | --- |
-| 判定 bump、技能内容版本递增口径 | `references/changelog-format.md` 的「版本口径」小节 | 其余小节 |
+| 写版本块、改呈现格式、发布前综合、体量门禁 | `references/release-synthesis.md`（呈现层唯一事实源） | — |
+| 写变更集条目、判 bump、语义分组 | `references/changelog-format.md`（记账层唯一事实源） | §4 多语言扩展 |
+| 判定技能内容版本递增口径 | `references/changelog-format.md` 的「版本口径」小节 | 其余小节 |
 | 写变更集条目、发布前合并净变更 | 本文件「changesets 流程」 | §4 多语言扩展 |
-| 发布前综合、版本块模板、体量门禁 | `references/release-synthesis.md`（综合层唯一事实源） | — |
-| 格式化 CHANGELOG、条目归类 | `references/changelog-format.md` §1–§2 | §3 指针 |
+| 格式化 CHANGELOG、条目归类中间产物 | `references/changelog-format.md` §1–§2 | §3 指针 |
 | 无 changesets 项目手工维护 | `references/changelog-format.md` §1–§4 | — |
 
 文中引用 `fxri-plan-task` / `fxri-plan-recap` 时，若未单独安装，读 `toolkit skill status` 打印的「技能源」目录下同名文件。
@@ -72,15 +73,15 @@ metadata:
 
 1. 记录变更：`npx changeset`（或项目包管理器等价脚本）
    - **写法**：变更描述逐条以 `- 类型：描述` 书写——`类型：` 前缀作归类信号（前缀表见 `references/changelog-format.md`：重大 / 新增 / 修改 / 优化 / 修复 / 文档 / 清理，中英对照与语义槽位同表），`- ` 列表标记让每条独立成项（缺标记的裸行会被 changesets 并入相邻条目作续行，整段塌成一条、只有首行归组剥前缀）
-   - **级别**：按用户影响阶梯选 bump（整体重做→major、破坏既有用法且无自动迁移 / 重装路径需手动改→minor、其余含新增小能力与同能力替代实现→patch，拿不准按 patch，升级须举证既有用法失效，含 SemVer 偏离与迁移护栏的完整口径见 `references/changelog-format.md` 的「版本口径」）；前缀只看变更性质，与 bump 正交，patch 也可挂 `重大：` / `新增：`
+   - **级别**：默认 patch。minor / major 只能经 `.toolkit/cache/release/version-intent.json` 显式声明（含升级理由、迁移与弃用计划），不因出现破坏性自动升级。拿不准按 patch，升级须举证既有用法失效（含 SemVer 偏离与迁移护栏的完整口径见 `references/changelog-format.md` 的「版本口径」）。前缀只看变更性质，与 bump 正交，patch 也可挂 `重大：` / `新增：`
    - **归属**：变更集必须可归属到任务；允许同一发布主题的多个任务共用一个变更集（在条目或批次映射中列出任务唯一键），同一任务也可有多条变更集。默认一任务一变更集，同主题优先合并（任务粒度见 `fxri-plan-task`）
    - **早期自查**：写完可跑 `toolkit task check`，它扫 `.changeset/` 下待发布变更集，逐文件报出缺前缀条目与未加 `- ` 的裸行及条数（免得到发版、变更集源被消费删除后才由 changelog 侧兜底告警）
-2. 发布前综合：按 `references/release-synthesis.md` 评估「上一 tag → 当前 HEAD」终态产物，变更集只作线索；只保留用户可见终态，亮点 3–7 条、过程性不进主日志、破坏性附迁移。先跑 `release audit` 与 `release synthesize --draft`（只提示），再写 `RELEASE_NOTES.md`（模板见综合规范）。评估类请求先出清单，删除 / 合并须二次确认。
+2. 发布前综合：按 `references/release-synthesis.md` 评估「上一 tag → 当前 HEAD」终态产物，变更集只作线索；只保留用户可见终态，主题数上限 7、下限仅提示、过程性不进主日志、破坏性附迁移。先跑 `release audit` 与 `release synthesize --draft`（只提示），再写发布说明（默认 `.toolkit/cache/release/release-notes.md`，模板见综合规范）。评估类请求先出清单，删除 / 合并须二次确认。
    - ⚠️ **润色在各自文件内完成**：改写 / 删除条目只作用于原文件，禁止合并成 `consolidated-*` 聚合文件；`release audit`、变更集概览与 `task check` 遇到聚合文件直接报错
    - 判定基准、归并类型、边界与折叠清单留痕按 `references/changelog-format.md` §3 执行；无法确认是否同源时保留原条目，不猜
    - 删除或改写被覆盖的变更集文件后，按净变更重新核对 bump：新能力被整体回退时，相应的 minor 不再成立
-3. 消费发版：`toolkit release bump`（工具不可用时 `npx changeset version`）——从 `RELEASE_NOTES.md` 写版本号与 CHANGELOG 版本块；工具不可用时按综合规范模板人工写块
-4. 格式化与门禁：按 `references/changelog-format.md` 的语义分组归类条目、转换标题、润色为项目语言风格（示例：`### Patch Changes` 下 `- 修复：xxx` → `### 🐛 问题修复` 下 `- xxx`，前缀由分组标题承接）。分组只看类型前缀、与 bump 正交，默认只处理最新块。格式化后跑 `release check` 校验亮点数、过程动词、破坏性迁移与行数上限；失败须回第 2 步重新综合。
+3. 消费发版：`toolkit release bump`（工具不可用时 `npx changeset version`）——从发布说明写版本块，版本号与日期由 changeset 结果注入；工具不可用时按综合规范模板人工写块
+4. 格式化与门禁：按 `references/changelog-format.md` 剥离类型前缀并格式化；语义分组只在 `--history` 追溯或草案中间产物中使用（示例：`### Patch Changes` 下 `- 修复：xxx` 在 `--history` 下归入 `### 🐛 问题修复`）。分组只看类型前缀、与 bump 正交，默认只处理最新块。格式化后跑 `release check` 校验三段式结构、版本意图、过程动词、破坏性迁移与行数上限；失败须回第 2 步重新综合。
 5. 归一：`toolkit release bump` 已在写镜像前自动归一历史块——changesets 写入会把「父条目 + 缩进子项」重排成松散列表（条目之间插空行），不归一会把这个中间态写进归档页，下次归一又整体回退，形成每次发版都出现的空行抖动。人工润色若改动了条目间距，再补跑一次 `toolkit release changelog --history`；项目另有更新日志镜像页（如 `docs/changelog.md`）且手动跑过 `--history` 时，再跑一次 `toolkit release mirror`，否则镜像一致性校验会失败
 6. 清理：删除已消费的 `.changeset/*.md`
 7. 门禁：发布前跑一次项目的**全量**验收命令（如项目的全量 `verify` 脚本）——**关卡设在发布前而非推送前**：发布不可逆、推送可重推；任一步失败即中止发版，不进入提交、打标签、发布
@@ -116,9 +117,9 @@ metadata:
 - `toolkit release changeset add`：创建变更集（等价 changeset）
 - `toolkit release bump`：发版并按项目语言格式化分组标题
 - `toolkit release audit`：扫描待发布变更集，列出同对象「新增 + 修改 / 修复 / 优化」候选（只提示，不自动改写）
-- `toolkit release synthesize --draft`：按对象聚类变更集，输出主题草案、噪声候选与超限提示（只读，不改写）
-- `toolkit release check`：检查 CHANGELOG 最新版本块亮点数与过程性内容，失败设非零退出码（只读）
-- `toolkit release changelog`：仅格式化既有 CHANGELOG
+- `toolkit release synthesize --draft`：按能力主题聚类变更集，输出主题草案、噪声候选与超限提示（只读，不改写）
+- `toolkit release check`：检查最新版本块的三段式结构、版本意图与过程性内容，失败设非零退出码（只读）
+- `toolkit release changelog`：默认只剥离类型前缀并格式化；`--history` 追溯归组既有版本块
 - `toolkit release changelog --history`：连带追溯改写历史版本块（用户主动要求修正历史块时才加，默认不动）
 - `toolkit release bump --lang <语言>`：切换输出语言（内置 zh / en，其余可配置扩展）
 - `toolkit task check`：扫 `.changeset/` 下待发布变更集并逐文件报出缺前缀条目与未加 `- ` 标记的裸行（流程第 1 步的早期自查入口，归档前的 `task check` 即含此项）

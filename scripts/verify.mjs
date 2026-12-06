@@ -502,6 +502,8 @@ const tailSteps = [
   { id: "docs-check", label: "文档站全量校验（主题 / 导航 / 产物 / 标题与索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
   // 镜像校验依赖 dist/cli.js，须置于构建之后；仅本仓自举产物，不依赖全局工具
   { id: "changelog-mirror", label: "CHANGELOG 镜像一致（release mirror --check）", args: ["dist/cli.js", "release", "mirror", "--check"], env: cliEnv },
+  // 发布门禁：三段式结构 + 版本意图 + 体量；与本地发版前手工检查同一入口
+  { id: "release-check", label: "发布门禁（release check）", args: ["dist/cli.js", "release", "check"], env: cliEnv },
   // 产物断言依赖上一步 dist 与文档构建，跳过文档构建时一并跳过；产物规则已并入 docs check
   { id: "docs-check", label: "文档站产物（404 排除站点地图与搜索索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
   { id: "cli-smoke", label: "CLI 冒烟 --help", args: ["dist/cli.js", "--help"], env: cliEnv },

@@ -57,6 +57,7 @@ export const IGNORE_GROUPS: ReadonlyArray<{ line: string; targets: string[]; not
   { line: ".toolkit/*.bak", targets: [".toolkit/state.json.bak"] },
   { line: ".toolkitrc.local.json", targets: [".toolkitrc.local.json"] },
   { line: ".toolkitrc.*.bak", targets: [".toolkitrc.json.bak", ".toolkitrc.local.json.bak"] },
+  { line: ".tmp-*", targets: [".tmp-probe"] },
   // targets 只作「目录是否存在」的探测样本，覆盖判定按目录探针（ignoreGroupProbes），不受 *.probe 之类宽泛规则误判
   { line: ".workbuddy/memory/", targets: [".workbuddy/memory/.probe"], note: THIRD_PARTY_RUNTIME_NOTE },
 ]

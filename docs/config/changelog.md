@@ -11,6 +11,7 @@ title: 语言与镜像（changelog / changelogDoc）
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
 | `languages` | object | 无 | 追加或覆盖语言；内置 `zh`/`en`，配置同名 key 覆盖内置，新 key 追加（同名 key 为**整体覆盖**，非字段级深合并：配了某语言，其未写的段也不会落到内置） |
+| `notesFile` | string | `.toolkit/cache/release/release-notes.md` | 发布说明载体路径；默认项目缓存，`toolkit clean cache` 会删除 |
 
 每个语言为四段结构：
 

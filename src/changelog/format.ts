@@ -67,28 +67,31 @@ export function formatChangelog(
   const baseline = raw.replace(/\r\n/g, "\n")
   // 先归一再归类：归类须前置于多语言替换，替换后英文源组标题即不可辨、历史块会被误重排
   const normalized = normalize(baseline)
-  const regrouped = regroupSemantic(normalized, lang, history)
+  // 默认只剥离前缀并格式化；--history 才追溯归类历史块（语义分组已降为草案中间产物）
+  const regrouped = history
+    ? regroupSemantic(normalized, lang, history)
+    : stripFlatPrefixes(normalized, extraPrefixes(lang.groups ?? []))
   // 归类前后条目数自检：归类只应搬移条目、不应减少，减少即疑似丢内容；
-  // 该判据只覆盖归类工序（脱敏只改文本、相邻去重属预期合并，均不参与比对）
+  // 该判据只覆盖归类工序（脱敏只改文本，不参与比对）
   const before = countItems(normalized)
   const after = countItems(regrouped)
   if (after < before) {
     console.error(`⚠️ ${file}：归类后条目数由 ${before} 降为 ${after}，疑似丢失内容，请人工核对`)
   }
   let content = regrouped
-  // 标题替换（多语言兜底）
-  for (const [from, to] of Object.entries(lang.replacements)) {
-    content = content.replaceAll(from, to)
+  if (history) {
+    // 标题替换（多语言兜底）：只在追溯历史块时应用，默认不把英文源标题改写成语义分组
+    for (const [from, to] of Object.entries(lang.replacements)) {
+      content = content.replaceAll(from, to)
+    }
+  } else {
+    // 默认模式只归一依赖条目文案，不改写分组标题
+    content = content.replaceAll("- Updated dependencies", lang.deps)
   }
-  // 合并连续重复的「依赖更新」
-  while (content.includes(`${lang.deps}\n${lang.deps}`)) {
-    content = content.replace(`${lang.deps}\n${lang.deps}`, lang.deps)
-  }
-  // 合并任意位置连续完全相同的条目（/m 使 ^、$ 按行生效）
-  while (true) {
-    const merged = content.replace(/^- (.+)\n- \1$/gm, "- $1")
-    if (merged === content) break
-    content = merged
+  // 相邻重复条目保留原文并告警，不静默合并
+  const duplicates = findAdjacentDuplicateEntries(content)
+  if (duplicates.length > 0) {
+    console.warn(`⚠️ ${file}：发现 ${duplicates.length} 处相邻重复条目，已保留原文，请人工合并`)
   }
   // 版本标题下补发布日期：标题与日期行之间始终保留一个空行；
   // 已有日期行保留（缺空行时补齐），缺失时才补今日日期
@@ -360,6 +363,16 @@ function normalize(raw: string): string {
     }
   }
   return flat.join("\n")
+}
+
+// 相邻完全相同的顶层条目：保留原文并告警，不静默合并
+function findAdjacentDuplicateEntries(content: string): string[] {
+  const lines = content.split("\n").filter((line) => line.startsWith("- "))
+  const duplicates: string[] = []
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i] === lines[i - 1]) duplicates.push(lines[i]!)
+  }
+  return duplicates
 }
 
 // 把内容切成「文件头 + 版本块序列」

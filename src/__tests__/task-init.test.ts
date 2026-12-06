@@ -542,7 +542,7 @@ describe("initWorkspace .gitignore 处理", () => {
 
   it("非 git 目录下既有通配已覆盖全部忽略项时整文件保持不动", () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-nongit-glob-"))
-    const original = "node_modules\n*.lock\n*.local.json\n.toolkitrc.*.bak\n.toolkit/\n.workbuddy/\n"
+    const original = "node_modules\n*.lock\n*.local.json\n.toolkitrc.*.bak\n.toolkit/\n.workbuddy/\n.tmp-*\n"
     writeFileSync(join(cwd, ".gitignore"), original, "utf8")
     const report = initWorkspace(".tasks", cwd)
     // 通配写法按 gitignore 语义判定为已覆盖，不再追加任何行
@@ -565,6 +565,7 @@ describe("initWorkspace .gitignore 处理", () => {
       ".toolkit/*.bak",
       ".toolkitrc.local.json",
       ".toolkitrc.*.bak",
+      ".tmp-*",
       "# 第三方工具的本机运行态目录（缓存、记忆等，仅本机有效，不入库）",
       ".workbuddy/memory/",
     ])
@@ -704,10 +705,10 @@ describe("initWorkspace .gitignore 处理", () => {
     const { cwd, gitignore } = track(runInDir("fxts-tk-init-repo-covered-"))
     execSync("git init -q", { cwd, stdio: "ignore" })
     // *.lock 命中 .archive.lock，`.toolkitrc.*` 命中本地配置与两份备份，`.toolkit/` 命中运行时目录，`.workbuddy/memory/` 命中第三方运行态目录，均由 git 真实判定
-    writeFileSync(join(cwd, ".gitignore"), "node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n.workbuddy/memory/\n", "utf8")
+    writeFileSync(join(cwd, ".gitignore"), "node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n.workbuddy/memory/\n.tmp-*\n", "utf8")
     const report = initWorkspace(".tasks", cwd)
     const content = gitignore()
-    expect(content).toBe("node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n.workbuddy/memory/\n")
+    expect(content).toBe("node_modules\n*.lock\n.toolkitrc.*\n.toolkit/\n.workbuddy/memory/\n.tmp-*\n")
     expect(content).not.toContain(".archive.lock")
     expect(content).not.toContain("# @fxri/toolkit")
     expect(report.products.find((p) => p.target === ".gitignore")?.action).toBe("kept")

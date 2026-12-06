@@ -9,13 +9,14 @@ title: 发版与更新日志（release）
 ```bash
 toolkit release status               # 默认：待发布变更集概览（只读，不消费）
 toolkit release bump                 # 消费变更集 + 格式化（含历史块归一）+ 同步镜像（默认中文）
+toolkit release bump --allow-auto    # 无发布说明时生成最小风格 B 块并告警
 toolkit release bump --lang en       # 指定语言
 toolkit release bump --history       # 兼容旧写法：现已默认归一，无需再传
-toolkit release changelog            # 仅格式化已有 CHANGELOG
+toolkit release changelog            # 默认只剥离类型前缀并格式化；--history 追溯归组
 toolkit release changelog --history  # 连带追溯改写历史版本块
 toolkit release audit                # 列出同对象净变更候选（只提示不改写）
-toolkit release synthesize --draft   # 按对象聚类输出主题与噪声草案（只读）
-toolkit release check                # 校验最新版本块亮点数与过程性内容（只读）
+toolkit release synthesize --draft   # 按能力主题聚类输出主题与噪声草案（只读）
+toolkit release check                # 校验最新版本块的三段式结构、版本意图与过程性内容（只读）
 toolkit release mirror               # 生成/更新文档站更新日志镜像
 toolkit release mirror --check       # 逐页比对（主页 + 归档页），不写文件
 toolkit release mirror --dry-run     # 只列出将写入与清理的文件
@@ -25,7 +26,7 @@ toolkit release changeset list       # 待发布变更集只读简表
 toolkit release changeset status     # 待发布变更集状态（透传给 changesets）
 ```
 
-`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写；`check` 只读校验最新版本块，失败设非零退出码。
+`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写；`check` 只读校验最新版本块的三段式结构、版本意图与体量，失败设非零退出码，「亮点不足」只提示、不影响退出码。
 
 `changeset add` / `changeset status` 的参数原样透传给 changesets；`changeset list` 为只读简表，与 `status` 概览同源。`status` / `changeset list` 的 `--format json` 走统一信封（`data` 内含 `total` / `changesets`）；`changeset add` / `status` 属透传数据流，保持 changesets 自身的输出格式，不套信封。
 
@@ -37,6 +38,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 | `--redact` / `--no-redact` | bump / changelog / mirror | 开启/关闭隐私脱敏（默认开启；作用于 CHANGELOG 终端展示与落盘） |
 | `--warn` / `--no-warn` | bump / changelog / mirror | 开启/关闭软告警（默认开启；作用于发版前未归档任务提醒与无类型前缀条目计数告警） |
 | `--history` | bump / changelog | `changelog`：追溯改写全部历史版本块（默认只处理 changesets 新写入块与无分组的最新版本块）；`bump`：只在归一被关闭的旧流程里有用，现已默认归一，传参仅为兼容 |
+| `--allow-auto` | bump | 无发布说明时生成最小风格 B 块并告警；默认缺载体即失败 |
 | `--exclude <dirs>` | bump / changelog | 额外跳过的目录，逗号分隔；默认已跳过依赖安装目录、构建产物与 gitignore 覆盖的目录 |
 | `--include <dirs>` | bump / changelog | 强制处理的目录，逗号分隔；优先于默认跳过名单 |
 | `--no-sync-doc` | bump | 发版后不自动同步镜像页 |
@@ -59,18 +61,20 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
   - 归档页带生成标记，同步只删除带标记且本次不再生成的页；无标记的多余页保留并提示人工处理
   - `--dry-run` 只打印将写入与清理的文件清单，不写盘；`--check` 逐页比对并以 1 退出表示待同步
   - `bump` 成功后自动执行一次（`--no-sync-doc` 关闭），失败只告警不阻断发版
-- `bump`：先透传 changesets 消费变更集，再对 CHANGELOG 做语义分组归类——**条目前缀是唯一归类信号**。
+- `bump`：先校验版本意图。默认 patch；minor / major 须在 `.toolkit/cache/release/version-intent.json` 写明 `reason` / `migration` / `deprecation`，缺项即失败、不消费变更集。再校验发布说明载体：默认 `.toolkit/cache/release/release-notes.md`，缺失即失败；显式 `--allow-auto` 才生成最小风格 B 块。再透传 changesets 消费变更集，再对历史块做归一与格式化。语义分组只作草案中间产物。
   - 改写范围只覆盖本仓自身的包：跳过依赖安装目录（`vendor`、`node_modules`、`.venv` 等，含 composer `config.vendor-dir` 自定义目录）与构建产物目录、gitignore 覆盖的目录。判据不看文件是否被 git 跟踪，把 `vendor` 提交进版本库的项目同样不会改写第三方日志
-  - 归类信号：`类型：` 前缀归入「新增功能 / 问题修复 / …」等分组；含英文源组的块内条目按前缀纠正到正确分组
+  - 归类信号：`类型：` 前缀归入「新增功能 / 问题修复 / …」等分组；含英文源组的块内条目按前缀纠正到正确分组。以下归类只作用于历史块，新版本块来自发布说明载体
   - 分组生成：无 `###` 分组的版本块按前缀生成规范分组（默认只处理最新一块，`--history` 处理全部版本块）；无前缀条目按所属源组标题兜底、无源组时归入其他变更
   - 清理变更集条目重复前缀的问题：以 `- ` 开头的条目会被 changesets 再加一层前缀，变成 `- - 条目` 并缩进成续行，格式化时还原为顶层条目
   - 补发布日期。分组标题集合随版本演进，块内无法归入任何语义分组的其它分组连同标题原样附于块末、不丢弃
   - 历史块默认保留当时口径、不追溯改写
   - 加 `--history` 追溯：历史块内条目按其类型前缀归位、无前缀条目按既有组标题归位、无分组的块按前缀生成分组
   - 组标题统一为当前语言口径，无法识别的分组连同标题原样保留、不臆造归属
-  - 自检与告警：归类前后做条目数自检。归类只应搬移条目、不应减少，减少即 stderr 告警提示人工核对；相邻重复条目合并发生在自检之后，不触发
+  - 自检与告警：归类前后做条目数自检。归类只应搬移条目、不应减少，减少即 stderr 告警提示人工核对；相邻重复条目保留并告警，不静默合并
   - 存在未归档 active 任务时软告警，变更集条目缺 `类型：` 前缀时计数软告警
-- `changelog`：仅对既有 CHANGELOG 做同样的语义分组归类与格式化（默认只处理 changesets 新写入块与无分组的最新版本块，加 `--history` 处理全部版本块）；遍历范围与 `bump` 相同，变更集条目缺类型前缀时同样计数软告警
+- `changelog`：默认只剥离类型前缀并格式化；加 `--history` 才追溯改写历史版本块并做语义分组归组；遍历范围与 `bump` 相同，变更集条目缺类型前缀时同样计数软告警
+- `check`：只读 `CHANGELOG.md` 最新版本块与发布说明载体。检查项一次列全不短路——概述行、亮点超限、破坏性缺迁移、过程动词开头、主区超限、版本意图不合规、载体结构不合规、说明与日志主题数不一致；「亮点不足」列为提示项、不影响退出码。失败时 stdout 给结论与全部问题、退出码非零
+- `check` 的载体校验在载体存在时执行；缺失时跳过并提示，不阻断
 - 类型前缀只作归类信号：归类后条目已识别的 `类型：` 前缀被剥离（`- 修复：xxx` → `- xxx`），类型由分组标题承接，避免重复
   - 未识别的前缀（如正文里的 `说明：`）与依赖源条目 `- Updated dependencies`（续行承载包版本）原样保留
   - 语言未声明 `groups` 时不改分组、只剥离可识别前缀

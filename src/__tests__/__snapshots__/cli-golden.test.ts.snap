@@ -159,12 +159,12 @@ exports[`各域行为与错误路径 > changelog audit 1`] = `
 `;
 
 exports[`各域行为与错误路径 > changelog bump 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-无 CHANGELOG 需要更新
-✔ CHANGELOG 镜像已更新：docs/changelog.md
+
 --- stderr ---
-⚠️ 存在未归档的 active 任务，建议先归档再发版"
+⚠️ 存在未归档的 active 任务，建议先归档再发版
+⚠️ 未找到发布说明 <SANDBOX>/workspace/.toolkit/cache/release/release-notes.md；请先写发布说明，或显式传 --allow-auto"
 `;
 
 exports[`各域行为与错误路径 > changelog changelog 1`] = `
@@ -273,6 +273,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   projectSkill.targets：未配置
   workspace.agent：未配置
   activation.mode：未配置（默认 all）
+  changelog.notesFile：未配置（默认 .toolkit/cache/release/release-notes.md）
   docs.nav.dir：未配置（默认 docs）
   docs.nav.firstItem：未配置（默认 快速开始）
   docs.nav.helpChildren：未配置（默认 常见问题、更新日志）
@@ -306,7 +307,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   usage.upload.enabled：未配置（默认 false）
   usage.upload.endpoint：未配置
   usage.upload.protocol：未配置（默认 webhook）
-共 49 个可写键；写入用 toolkit config set <key> <value>
+共 50 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -417,6 +418,12 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "key": "activation.mode",
         "type": "enum",
         "summary": "旧激活段默认模式（新项目建议改用 policies）",
+        "source": null
+      },
+      {
+        "key": "changelog.notesFile",
+        "type": "string",
+        "summary": "发布说明载体路径（默认项目缓存）",
         "source": null
       },
       {
@@ -644,6 +651,7 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   projectSkill.mode：未写
   projectSkill.targets：未写
   activation.mode：未写
+  changelog.notesFile：未写
   docs.nav.dir：未写
   docs.nav.firstItem：未写
   docs.nav.helpChildren：未写
@@ -658,7 +666,7 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   docs.dist.sitemap：未写
   docs.titles.exclude：未写
   docs.titles.extraFiles：未写
-共 26 个项目层可写键；写入用 toolkit config set <key> <value>
+共 27 个项目层可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -2398,6 +2406,7 @@ Options:
   --warn            开启软告警
   --no-warn         关闭软告警
   --history         兼容旧写法：bump 现已默认归一历史块，无需再传
+  --allow-auto      无发布说明时生成最小风格 B 块并告警
   --no-sync-doc     不自动同步文档站镜像
   --exclude <dirs>  额外跳过的目录，逗号分隔（默认已跳过依赖、产物与 gitignore 目录）
   --include <dirs>  强制处理的目录，逗号分隔（覆盖默认跳过名单）
@@ -2420,13 +2429,13 @@ Options:
 Commands:
   audit [options]                审计待发布变更集，列出需要合并的候选（只提示不改写）
   bump [options]                 消费变更集并生成新版本块，归一一遍历史块后同步文档镜像
-  changelog [options]            按语言与类型归类重排 CHANGELOG 条目
+  changelog [options]            默认只剥离类型前缀并格式化；--history 追溯历史块；语义分组为草案中间产物
   changeset [options] [command]  变更集：add / list / status（底层 changesets）
-  check [options]                检查 CHANGELOG 最新版本块的亮点数与过程性内容（只读）
+  check [options]                检查最新版本块的三段式结构、版本意图与过程性内容（只读）
   mirror [options]               生成或校验文档站 CHANGELOG 镜像页
   publish [options] [args...]    发布已升版产物（透传给 changesets publish）
   status [options]               待发布变更集概览（只读，不消费）
-  synthesize [options]           按对象聚类待发布变更集，输出主题与噪声草案（只读，不改写）
+  synthesize [options]           按能力主题聚类待发布变更集，输出主题与噪声草案（只读，不改写）
 
 --- stderr ---
 "

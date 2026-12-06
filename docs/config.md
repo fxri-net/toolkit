@@ -117,7 +117,7 @@
 
 旧 `activation` 段空名单时由 `toolkit upgrade` 直接删除；含名单、标记或存在 `skillDelivery.rules` 时只列人工项——两者优先级高于 `policies`，自动迁移会改变行为。2.1.0 移除兼容。
 
-写入入口统一为 `toolkit config set`（`list` 查看可写键，`get --explain` 展示来源层与覆盖链）；可写范围仅简单叶子键，字符串数组键如 `docs.nav.helpChildren`、`docs.nav.pageSizeExclude` 可用逗号分隔写入，`redact.rules`、`changelog.languages` 等对象 / 嵌套字段仍手改文件。
+写入入口统一为 `toolkit config set`（`list` 查看可写键，`get --explain` 展示来源层与覆盖链）；可写范围仅简单叶子键，字符串数组键如 `docs.nav.helpChildren`、`docs.nav.pageSizeExclude` 可用逗号分隔写入，嵌套简单叶子键如 `changelog.notesFile` 可直接写；`redact.rules`、`changelog.languages` 等对象 / 复杂嵌套字段仍手改文件。
 
 段名清单（`CONFIG_KNOWN_SECTIONS`）与本段总览由单测锁定一致；`config status` 遇到未知段时会附带列出可用段名。
 

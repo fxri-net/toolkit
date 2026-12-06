@@ -14,6 +14,7 @@ title: Git 纳管范围
 | `.toolkit/cache/` | ❌ 忽略 | 可随时删除的派生缓存，由 sweep / `toolkit clean cache` 回收 |
 | `.toolkit/skills.lock` | ❌ 忽略 | 技能操作并发锁：机器与进程相关，残留即孤儿文件 |
 | `.toolkit/*.bak` | ❌ 忽略 | 状态文件写盘前的旧副本，真源已在库 |
+| `.tmp-*` | ❌ 忽略 | 原子写临时文件，进程中断时可能残留；不参与提交 |
 | `.toolkitrc.json` | ✅ 建议 | 团队统一脱敏、告警、语言配置 |
 | `.toolkitrc.local.json` | ❌ 忽略 | 个人本地配置，默认不入库、不随 git 分发 |
 | `.archive.lock` | ❌ 忽略 | 运行时排他锁，无共享价值 |
@@ -41,7 +42,7 @@ title: Git 纳管范围
 | `.toolkit/backup/history/<日期>-<时间>-<哈希>.md` | 历史整理等执行期过程档案 | `toolkit clean history` |
 | `.toolkit/trash/` | 删除回收站 | `toolkit trash` |
 
-已登记 kind：`plan`、`plan-latest`、`plan-shown`、`report`、`verify`、`history`、`migration`、`full-run-reason`、`full-run-attempts`、`skill-source`、`update-check`、`version-notice`、`deprecations`、`rules-selection`、`setup-selection`。
+已登记 kind：`plan`、`plan-latest`、`plan-shown`、`report`、`verify`、`version-intent`、`release-notes`、`history`、`migration`、`full-run-reason`、`full-run-attempts`、`skill-source`、`update-check`、`version-notice`、`deprecations`、`rules-selection`、`setup-selection`。
 
 `toolkit task init` 会生成 `.tasks/` 骨架、项目级技能入口壳与 `.gitignore` 片段；项目本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子 （`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
 

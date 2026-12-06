@@ -18,13 +18,17 @@ title: 发布、隐私与升级
 
 ```bash
 toolkit release changeset add        # 创建变更集（等价 changeset）
-toolkit release bump                 # 发版 + 语义分组 + 自动同步镜像页
+toolkit release bump                 # 发版 + 版本块 + 自动同步镜像页
 toolkit release changelog --history  # 连带追溯改写历史版本块
 ```
 
 发版流程、分组语义与跨语言边界见 [发版与更新日志 · 发版流程](../cli/release#发版流程)。
 
-发布前按最终产物综合评估：先跑 `toolkit release synthesize --draft` 输出主题与噪声草案，同一能力多次改动只写终态、过程性内容不进主日志、亮点 3–7 条；写好发布说明后再 `release bump`，并用 `release check` 校验版本块体量。整理历史时另跑 `toolkit release audit` 列出同对象候选，按净变更合并后再压缩提交，并同步镜像页与快照。未发布的日志不提前改写。
+发布前按最终产物综合评估：先跑 `toolkit release synthesize --draft` 输出主题与噪声草案，同一能力多次改动只写终态、过程性内容不进主日志、亮点主题数上限 7、下限仅提示。写好发布说明后再 `release bump`，并用 `release check` 校验三段式结构、版本意图与版本块体量；版本默认 patch，minor / major 须在 `.toolkit/cache/release/version-intent.json` 写明升级理由、迁移与弃用计划。
+
+发布说明默认放 `.toolkit/cache/release/release-notes.md`；缺失时 `release bump` 默认失败，显式 `--allow-auto` 才生成最小风格 B 块并告警。
+
+整理历史时另跑 `toolkit release audit` 列出同对象候选，按净变更合并后再压缩提交，并同步镜像页与快照。未发布的日志不提前改写。
 
 ## 文档站部署
 

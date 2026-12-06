@@ -10,6 +10,7 @@ import { DELIVERY_MODES } from "./skills/delivery"
 import { LOCAL_PATH_LEVELS } from "./privacy/paths"
 // 枚举取值单源：工作区 agent 由工作区域模块持有
 import { WORKSPACE_AGENT_VALUES } from "./workspace/agents"
+import { RELEASE_NOTES_DEFAULT } from "./runtime-artifacts"
 
 // 写入层标识：与 scope/config-file.ts 的三层命名一致
 export type ConfigKeyLayer = "global" | "project" | "local"
@@ -113,6 +114,14 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     values: ["all", "allowlist", "denylist"],
     summary: "旧激活段默认模式（新项目建议改用 policies）",
     defaultLayer: "global",
+    writableLayers: ALL_LAYERS,
+  },
+  // 更新日志
+  {
+    key: "changelog.notesFile",
+    type: "string",
+    summary: "发布说明载体路径（默认项目缓存）",
+    defaultLayer: "project",
     writableLayers: ALL_LAYERS,
   },
   // 文档站导航
@@ -238,6 +247,7 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
 "projectSkill.targets": undefined,
 "workspace.agent": undefined,
   "activation.mode": "all",
+  "changelog.notesFile": RELEASE_NOTES_DEFAULT,
   "docs.nav.dir": DEFAULT_DOCS_NAV.dir,
   "docs.nav.firstItem": DEFAULT_DOCS_NAV.firstItem,
   "docs.nav.helpChildren": [...DEFAULT_DOCS_NAV.helpChildren],

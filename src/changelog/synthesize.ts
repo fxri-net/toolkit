@@ -1,9 +1,13 @@
 // 发布前综合层：从待发布变更集生成主题草案（只提示不改写），并对 CHANGELOG 版本块做体量门禁
 import { existsSync, readdirSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
 import { SKILL_PREFIX } from "../skills/prefix"
+import { singletonPath } from "../runtime-artifacts"
 import { assertNoConsolidatedChangesets } from "./changeset-files"
+import { readChangesetSummaries } from "./audit"
+import { languages } from "./languages"
+import { SLOT_THEMES, typeTheme } from "./themes"
 
 // 亮点条数上限：超过则提示合并；下限用于提示内容不足，不作为失败
 export const HIGHLIGHT_MAX = 7
@@ -31,6 +35,15 @@ const PROCESS_MARKERS = [
 
 // 过程动词开头：亮点区禁止以此类词开头，须改写成用户视角
 const PROCESS_VERB = /^- (补齐|收敛|调整|完善|补充|重构|修改|优化|修复)([：:]|\s|[\u4e00-\u9fa5A-Za-z])/u
+
+// 迁移动作词：破坏性条目逐条命中其一即视为写了迁移路径
+export const MIGRATION_WORDS = ["迁移", "改为", "改用", "替换为", "重命名", "去掉", "不再接受", "并入", "合并为", "删除", "移除", "重排", "简化为"]
+// 单段落回退：标题命中破坏性关键词才判为升级必读
+const BREAKING_TITLE = /(升级|重大|破坏性)/
+// 语义分组标题集合：多段且全部命中时视为风格 A，只做体量检查，不按风格 B 判段落角色
+const SEMANTIC_TITLES = new Set(
+  Object.values(languages).flatMap((lang) => (lang.groups ?? []).map((group) => group.title)),
+)
 
 export interface DraftEntry {
   file: string
@@ -102,48 +115,37 @@ export function synthesizeDraft(dir = ".changeset"): SynthesisDraft {
   }
 
   const noise: DraftNoise[] = []
-  const byScope = new Map<string, DraftEntry[]>()
+  const byTheme = new Map<string, DraftEntry[]>()
   for (const entry of entries) {
     if (!(NET_TYPES as readonly string[]).includes(entry.type)) continue
     const scopes = extractScope(entry.text)
     if (scopes.length === 0) {
       const reason = processReason(entry.text)
-      if (reason) noise.push({ file: entry.file, text: entry.text, reason })
-      continue
+      if (reason) {
+        noise.push({ file: entry.file, text: entry.text, reason })
+        continue
+      }
     }
-    for (const scope of scopes) {
-      const list = byScope.get(scope) ?? []
-      list.push(entry)
-      byScope.set(scope, list)
-    }
+    // 聚类优先级：类型前缀映射的能力主题 > 显式对象标识 > 兜底
+    const theme = typeTheme(entry.type) ?? scopes[0] ?? SLOT_THEMES.other
+    const list = byTheme.get(theme) ?? []
+    list.push(entry)
+    byTheme.set(theme, list)
   }
 
-  // 同一条目可能命中多个对象，去重后按条目数降序、对象名升序，使草案稳定
-  const themes: DraftTheme[] = [...byScope.entries()]
+  // 同一主题的多条条目聚为一个主题行；去重后按条目数降序、主题名升序，使草案稳定
+  const themes: DraftTheme[] = [...byTheme.entries()]
     .map(([scope, list]) => ({
       scope,
       entries: [...new Map(list.map((entry) => [`${entry.file}\u0000${entry.text}`, entry])).values()],
     }))
-    .filter((theme) => theme.entries.length >= 2)
     .sort((a, b) => b.entries.length - a.entries.length || a.scope.localeCompare(b.scope, "en"))
-
-  // 未进入主题且非过程性的条目按类型归为兜底组，避免草案静默丢内容
-  const grouped = new Set(themes.flatMap((theme) => theme.entries.map((entry) => `${entry.file}\u0000${entry.text}`)))
-  for (const entry of entries) {
-    if (!(NET_TYPES as readonly string[]).includes(entry.type)) continue
-    const key = `${entry.file}\u0000${entry.text}`
-    if (grouped.has(key)) continue
-    if (processReason(entry.text)) continue
-    const fallback = themes.find((theme) => theme.scope === "其他") ?? { scope: "其他", entries: [] }
-    fallback.entries.push(entry)
-    if (!themes.includes(fallback)) themes.push(fallback)
-  }
 
   return {
     themes,
     noise,
     totalEntries: entries.length,
-    overLimit: themes.reduce((sum, theme) => sum + theme.entries.length, 0) > HIGHLIGHT_MAX,
+    overLimit: themes.length > HIGHLIGHT_MAX,
   }
 }
 
@@ -156,30 +158,84 @@ export function formatSynthesisDraft(draft: SynthesisDraft): string {
   if (draft.themes.length === 0) lines.push("  （无）")
   for (const theme of draft.themes) {
     lines.push(`- ${theme.scope}（${theme.entries.length} 条）`)
-    for (const entry of theme.entries) lines.push(`  ${entry.file}｜${entry.type}：${entry.text}`)
+    for (const entry of theme.entries) lines.push(`  - ${entry.text}（${entry.file}｜${entry.type}）`)
   }
   lines.push("")
   lines.push(`噪声候选（过程性，不进主日志）：${draft.noise.length} 条`)
   for (const item of draft.noise) lines.push(`  ${item.file}｜${item.reason}：${item.text}`)
   if (draft.overLimit) {
     lines.push("")
-    lines.push(`⚠️ 亮点候选超过 ${HIGHLIGHT_MAX} 条，须合并为能力主题后再发版`)
+    lines.push(`⚠️ 主题候选超过 ${HIGHLIGHT_MAX} 个，须合并为能力主题后再发版`)
   }
   return lines.join("\n")
 }
 
 export interface ReleaseCheckProblem {
-  kind: "亮点超限" | "亮点不足" | "破坏性缺迁移" | "过程动词开头" | "主区超限"
+  kind: "亮点超限" | "亮点不足" | "破坏性缺迁移" | "过程动词开头" | "主区超限" | "概述行不合规" | "版本意图不合规" | "载体结构不合规" | "说明与日志不一致"
+  detail: string
+}
+
+export interface ReleaseCheckHint {
+  kind: "亮点不足"
   detail: string
 }
 
 export interface ReleaseCheckResult {
   ok: boolean
   problems: ReleaseCheckProblem[]
+  hints: ReleaseCheckHint[]
+  highlightCount: number
+}
+
+// 版本意图：minor / major 的显式声明，默认 patch
+export interface VersionIntent {
+  bump: "minor" | "major"
+  reason: string
+  migration: string
+  deprecation: string
+}
+
+export interface Section {
+  title: string
+  lines: string[]
+}
+
+// 把版本块切成 `###` 段落；标题前的概述行 / 日期行不进入段落
+export function sectionsOf(block: string[]): Section[] {
+  const sections: Section[] = []
+  let current: Section | null = null
+  for (const line of block) {
+    if (line.startsWith("### ")) {
+      if (current) sections.push(current)
+      current = { title: line, lines: [] }
+      continue
+    }
+    if (current) current.lines.push(line)
+  }
+  if (current) sections.push(current)
+  return sections
+}
+
+// 段落角色：多段时最后一段是本次亮点、其前是升级必读；单段按标题回退；风格 A 不判角色
+function sectionRoles(block: string[]): { breaking: string[][]; highlights: string[] } {
+  const sections = sectionsOf(block)
+  if (sections.length === 0) return { breaking: [], highlights: [] }
+  if (sections.length >= 2 && sections.every((section) => SEMANTIC_TITLES.has(section.title))) {
+    return { breaking: [], highlights: [] }
+  }
+  if (sections.length >= 2) {
+    return {
+      breaking: sections.slice(0, -1).map((section) => section.lines),
+      highlights: sections[sections.length - 1]?.lines ?? [],
+    }
+  }
+  const only = sections[0]!
+  if (BREAKING_TITLE.test(only.title)) return { breaking: [only.lines], highlights: [] }
+  return { breaking: [], highlights: only.lines }
 }
 
 // 定位最新版本块：从首个版本标题起，到下一个版本标题或文件末尾
-function latestBlock(text: string): string[] {
+export function latestBlock(text: string): string[] {
   const lines = text.replace(/\r\n/g, "\n").split("\n")
   const start = lines.findIndex((line) => /^## \d+\.\d+\.\d+/.test(line))
   if (start < 0) return []
@@ -188,53 +244,107 @@ function latestBlock(text: string): string[] {
   return end < 0 ? rest : rest.slice(0, end)
 }
 
-// 取亮点条目：「升级必读」分组承载迁移信息，不计入亮点体量与过程动词口径
-function highlightItems(block: string[]): string[] {
-  const items: string[] = []
-  let inBreaking = false
-  for (const line of block) {
-    if (line.startsWith("### ")) {
-      inBreaking = line.includes("升级") || line.includes("重大")
-      continue
-    }
-    if (line.startsWith("- ") && !inBreaking) items.push(line)
+// 概述行：本次发布：…，句末句号，不超过 80 字
+function checkOverview(block: string[], problems: ReleaseCheckProblem[]): void {
+  const overview = block.find((line) => line.startsWith("本次发布："))
+  if (!overview) {
+    problems.push({ kind: "概述行不合规", detail: "缺少「本次发布：…」概述行" })
+    return
   }
-  return items
+  if (!overview.endsWith("。")) problems.push({ kind: "概述行不合规", detail: "概述行须以句号结尾" })
+  const text = overview.replace(/^本次发布：/, "")
+  if (text.length > 80) problems.push({ kind: "概述行不合规", detail: `概述行 ${text.length} 字，上限 80` })
 }
 
-// 对最新版本块做体量门禁：亮点数、破坏性迁移、过程动词、主区行数
-export function checkReleaseChangelog(file: string): ReleaseCheckResult {
-  const problems: ReleaseCheckProblem[] = []
-  if (!existsSync(file)) return { ok: true, problems }
-  const block = latestBlock(readTextFile(file))
-  const items = highlightItems(block)
-  const highlights = items.filter((line) => !line.startsWith("- Updated dependencies") && !line.startsWith("- 更新依赖"))
-
-  if (highlights.length > HIGHLIGHT_MAX) {
-    problems.push({ kind: "亮点超限", detail: `最新版本块 ${highlights.length} 条，上限 ${HIGHLIGHT_MAX}` })
+// 读取并校验版本意图文件；缺字段、类型不符或与 changeset bump 不一致都报出
+function readVersionIntent(file: string, problems: ReleaseCheckProblem[]): VersionIntent | null {
+  let raw: unknown
+  try {
+    raw = JSON.parse(readTextFile(file))
+  } catch {
+    problems.push({ kind: "版本意图不合规", detail: `${file} 不是合法 JSON` })
+    return null
   }
-  if (highlights.length > 0 && highlights.length < HIGHLIGHT_MIN) {
-    problems.push({ kind: "亮点不足", detail: `最新版本块 ${highlights.length} 条，建议至少 ${HIGHLIGHT_MIN} 条` })
+  const data = raw as Partial<VersionIntent> | null
+  if (!data || (data.bump !== "minor" && data.bump !== "major")) {
+    problems.push({ kind: "版本意图不合规", detail: `${file} 的 bump 须为 minor 或 major` })
+    return null
   }
-  for (const item of highlights) {
-    if (PROCESS_VERB.test(item)) {
-      problems.push({ kind: "过程动词开头", detail: item })
+  const bump = data.bump
+  for (const field of ["reason", "migration", "deprecation"] as const) {
+    if (!String(data[field] ?? "").trim()) {
+      problems.push({ kind: "版本意图不合规", detail: `${file} 缺 ${field}` })
     }
   }
-  const breaking = block.some((line) => line.startsWith("### ") && (line.includes("重大") || line.includes("升级必读")))
-  if (breaking && !block.some((line) => line.includes("迁移"))) {
-    problems.push({ kind: "破坏性缺迁移", detail: "含升级必读或重大变更分组但未写迁移路径" })
+  return { bump, reason: String(data.reason ?? ""), migration: String(data.migration ?? ""), deprecation: String(data.deprecation ?? "") }
+}
+
+// 版本意图门：默认 patch；minor / major 须显式意图；patch 发版不得残留意图文件
+export function checkVersionIntent(projectRoot = process.cwd(), changesetDir = ".changeset"): ReleaseCheckProblem[] {
+  const problems: ReleaseCheckProblem[] = []
+  const intentFile = singletonPath(projectRoot, "version-intent")
+  const intent = existsSync(intentFile) ? readVersionIntent(intentFile, problems) : null
+  const bumps = readChangesetSummaries(changesetDir).flatMap((summary) => Object.values(summary.bumps))
+  const hasMinorMajor = bumps.some((bump) => bump === "minor" || bump === "major")
+  if (!intent) {
+    if (hasMinorMajor) problems.push({ kind: "版本意图不合规", detail: `存在 minor / major changeset，但缺少 ${intentFile}` })
+    return problems
   }
+  if (!bumps.includes(intent.bump)) {
+    problems.push({ kind: "版本意图不合规", detail: `版本意图为 ${intent.bump}，但 changeset 中没有对应 bump` })
+  }
+  return problems
+}
+
+// 对最新版本块做门禁：概述、三段式结构、亮点主题数、破坏性迁移、过程动词、主区行数、版本意图
+export function checkReleaseChangelog(file: string): ReleaseCheckResult {
+  const problems: ReleaseCheckProblem[] = []
+  const hints: ReleaseCheckHint[] = []
+  if (!existsSync(file)) return { ok: true, problems, hints, highlightCount: 0 }
+  const block = latestBlock(readTextFile(file))
+  const sections = sectionsOf(block)
+  const styleA = sections.length >= 2 && sections.every((section) => SEMANTIC_TITLES.has(section.title))
+  if (!styleA) checkOverview(block, problems)
+  const roles = sectionRoles(block)
+
+  const highlights = roles.highlights
+    .filter((line) => line.startsWith("- "))
+    .filter((line) => !line.startsWith("- Updated dependencies") && !line.startsWith("- 更新依赖"))
+  if (highlights.length > HIGHLIGHT_MAX) {
+    problems.push({ kind: "亮点超限", detail: `最新版本块 ${highlights.length} 个主题，上限 ${HIGHLIGHT_MAX}` })
+  }
+  if (highlights.length > 0 && highlights.length < HIGHLIGHT_MIN) {
+    hints.push({ kind: "亮点不足", detail: `最新版本块 ${highlights.length} 个主题，建议至少 ${HIGHLIGHT_MIN} 个` })
+  }
+  for (const item of highlights) {
+    if (PROCESS_VERB.test(item)) problems.push({ kind: "过程动词开头", detail: item })
+  }
+
+  for (const lines of roles.breaking) {
+    for (const item of lines.filter((line) => line.startsWith("- "))) {
+      if (!MIGRATION_WORDS.some((word) => item.includes(word))) {
+        problems.push({ kind: "破坏性缺迁移", detail: item })
+      }
+    }
+  }
+
   if (block.length > BLOCK_LINE_MAX) {
     problems.push({ kind: "主区超限", detail: `最新版本块 ${block.length} 行，上限 ${BLOCK_LINE_MAX}` })
   }
-  return { ok: problems.length === 0, problems }
+
+  problems.push(...checkVersionIntent(dirname(file), join(dirname(file), ".changeset")))
+  return { ok: problems.length === 0, problems, hints, highlightCount: highlights.length }
 }
 
-// 渲染门禁结果：通过给一行结论，失败列出全部问题
+// 渲染门禁结果：通过给结论，失败列问题，提示单列不影响退出码
 export function formatReleaseCheck(result: ReleaseCheckResult): string {
-  if (result.ok) return "CHANGELOG 版本块检查通过"
-  const lines = [`CHANGELOG 版本块检查未通过：${result.problems.length} 项`]
+  const lines = result.ok
+    ? ["CHANGELOG 版本块检查通过"]
+    : [`CHANGELOG 版本块检查未通过：${result.problems.length} 项`]
   for (const problem of result.problems) lines.push(`  ${problem.kind}：${problem.detail}`)
+  if (result.hints.length > 0) {
+    lines.push(`提示：${result.hints.length} 项（不影响通过）`)
+    for (const hint of result.hints) lines.push(`  ${hint.kind}：${hint.detail}`)
+  }
   return lines.join("\n")
 }

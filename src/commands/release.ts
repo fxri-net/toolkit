@@ -7,7 +7,9 @@ import { DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../changelog/
 import { countUntypedEntries, formatChangelogs, localDate } from "../changelog/format"
 import type { CollectOptions } from "../changelog/collect"
 import { auditChangesets, formatAuditReport, formatChangesetSummaries, readChangesetSummaries } from "../changelog/audit"
-import { checkReleaseChangelog, formatReleaseCheck, formatSynthesisDraft, synthesizeDraft } from "../changelog/synthesize"
+import { checkReleaseChangelog, checkVersionIntent, formatReleaseCheck, formatSynthesisDraft, synthesizeDraft } from "../changelog/synthesize"
+import { applyNotesToLatestBlock, buildAutoNotes, checkNotesFile, latestBlockOf, resolveNotesFile } from "../changelog/notes"
+import { readTextFile } from "../read-text"
 import { checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion } from "../changelog/doc"
 import { childExitCode, EXIT } from "../exit-codes"
 import { resolveRedactEnabled } from "../privacy/redact"
@@ -100,14 +102,42 @@ export function registerChangelogCommands(program: Command): void {
   }
 
   // 版本：消费变更集 → 归类格式化 → 同步文档镜像
-  function runChangelogBump(options: ChangelogOptions & { history?: boolean; syncDoc?: boolean; exclude?: string; include?: string }): void {
+  function runChangelogBump(options: ChangelogOptions & { history?: boolean; syncDoc?: boolean; allowAuto?: boolean; exclude?: string; include?: string }): void {
     const ctx = resolveChangelogContext(options)
     const collect: CollectOptions = { exclude: splitDirs(options.exclude), include: splitDirs(options.include) }
     // 软告警：发版前存在未归档任务
     if (ctx.warn && hasActiveTasks()) {
       console.warn("⚠️ 存在未归档的 active 任务，建议先归档再发版")
     }
+    // 版本意图门：在消费变更集之前校验，避免版本已经升上去才发现缺意图
+    const intentProblems = checkVersionIntent(process.cwd(), ".changeset")
+    if (intentProblems.length > 0) {
+      console.error(`⚠️ 版本意图校验未通过：${intentProblems.length} 项`)
+      for (const problem of intentProblems) console.error(`  ${problem.kind}：${problem.detail}`)
+      process.exitCode = 1
+      return
+    }
+    // 发布说明门：默认必须有载体；显式 --allow-auto 才允许按变更集生成最小块
+    const notesFile = resolveNotesFile(process.cwd())
+    const notesCheck = checkNotesFile(notesFile)
+    if (notesCheck && notesCheck.problems.length > 0) {
+      console.error(`⚠️ 发布说明校验未通过：${notesCheck.problems.length} 项`)
+      for (const problem of notesCheck.problems) console.error(`  ${problem.kind}：${problem.detail}`)
+      process.exitCode = 1
+      return
+    }
+    if (!notesCheck && !options.allowAuto) {
+      console.error(`⚠️ 未找到发布说明 ${notesFile}；请先写发布说明，或显式传 --allow-auto`)
+      process.exitCode = 1
+      return
+    }
+    const notesContent = notesCheck ? readTextFile(notesFile) : null
     runChangeset(["version"])
+    // 用发布说明覆盖 changesets 自动写出的英文源组块；无载体时生成最小风格 B 块
+    applyNotesToLatestBlock("CHANGELOG.md", notesContent ?? buildAutoNotes(latestBlockOf("CHANGELOG.md")))
+    if (notesCheck === null) {
+      console.warn("⚠️ 未提供发布说明，版本块由变更集临时生成，未经综合")
+    }
     // 软告警须前置于归类（须待 changesets 写入新块后再取数，否则无英文源标题块可扫）；
     // 归类后无前缀条目即并入兜底组，前缀缺失无从统计
     if (ctx.warn) warnUntypedEntries(Object.values(ctx.merged), collect)
@@ -190,9 +220,18 @@ export function registerChangelogCommands(program: Command): void {
     console.log(formatSynthesisDraft(synthesizeDraft(".changeset")))
   }
 
-  // 门禁：检查最新版本块的亮点数与过程性内容，失败设退出码
+  // 门禁：检查最新版本块的三段式结构、版本意图与过程性内容，失败设退出码
   function runChangelogCheck(): void {
     const result = checkReleaseChangelog("CHANGELOG.md")
+    const notesCheck = checkNotesFile(resolveNotesFile(process.cwd()))
+    if (notesCheck) {
+      result.problems.push(...notesCheck.problems)
+      result.hints.push(...notesCheck.hints)
+      if (notesCheck.themeCount !== result.highlightCount) {
+        result.problems.push({ kind: "说明与日志不一致", detail: `载体 ${notesCheck.themeCount} 个主题，日志 ${result.highlightCount} 个主题` })
+      }
+      result.ok = result.problems.length === 0
+    }
     console.log(formatReleaseCheck(result))
     if (!result.ok) process.exitCode = 1
   }
@@ -227,15 +266,16 @@ export function registerChangelogCommands(program: Command): void {
 
   addChangelogCommonOptions(changelogCmd.command("bump").description("消费变更集并生成新版本块，归一一遍历史块后同步文档镜像"))
     .option("--history", "兼容旧写法：bump 现已默认归一历史块，无需再传")
+    .option("--allow-auto", "无发布说明时生成最小风格 B 块并告警")
     .option("--no-sync-doc", "不自动同步文档站镜像")
     .option("--exclude <dirs>", "额外跳过的目录，逗号分隔（默认已跳过依赖、产物与 gitignore 目录）")
     .option("--include <dirs>", "强制处理的目录，逗号分隔（覆盖默认跳过名单）")
-    .action(async (options: ChangelogOptions & { history?: boolean; syncDoc?: boolean; exclude?: string; include?: string }) => {
+    .action(async (options: ChangelogOptions & { history?: boolean; syncDoc?: boolean; allowAuto?: boolean; exclude?: string; include?: string }) => {
       if (!(await ensureProjectSelected())) return
       runChangelogBump(options)
     })
 
-  addChangelogCommonOptions(changelogCmd.command("changelog").description("按语言与类型归类重排 CHANGELOG 条目"))
+  addChangelogCommonOptions(changelogCmd.command("changelog").description("默认只剥离类型前缀并格式化；--history 追溯历史块；语义分组为草案中间产物"))
     .option("--history", "追溯改写历史版本块（默认保留）")
     .option("--exclude <dirs>", "额外跳过的目录，逗号分隔（默认已跳过依赖、产物与 gitignore 目录）")
     .option("--include <dirs>", "强制处理的目录，逗号分隔（覆盖默认跳过名单）")
@@ -277,7 +317,7 @@ export function registerChangelogCommands(program: Command): void {
 
   changelogCmd
     .command("synthesize")
-    .description("按对象聚类待发布变更集，输出主题与噪声草案（只读，不改写）")
+    .description("按能力主题聚类待发布变更集，输出主题与噪声草案（只读，不改写）")
     .option("--draft", "兼容写法：本命令默认即草案模式")
     .action(async () => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
@@ -286,7 +326,7 @@ export function registerChangelogCommands(program: Command): void {
 
   changelogCmd
     .command("check")
-    .description("检查 CHANGELOG 最新版本块的亮点数与过程性内容（只读）")
+    .description("检查最新版本块的三段式结构、版本意图与过程性内容（只读）")
     .action(async () => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       runChangelogCheck()
