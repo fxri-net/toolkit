@@ -61,9 +61,9 @@ export interface PendingReportRecord extends PendingReport {
   file: string
 }
 
-// 提交成功后的汇报提示：只给下一步命令，不输出正文
-export function commitReportHint(task: string, commit: string): string {
-  return `汇报已在提交输出中打印：${task} · ${commit}；贴入回复正文后运行 toolkit task report ${task} --shown --pasted "<整段正文>"`
+// 提交成功后的汇报提示：只给下一步命令，不输出正文；走 stderr，避免混入可贴正文
+export function commitReportHint(task: string): string {
+  return `【提示】task report ${task} --shown --pasted "<正文>"（正文只贴一次）`
 }
 
 function pendingReportDir(cwd: string): string {
@@ -111,7 +111,7 @@ export function assertNoPendingReports(cwd: string, dir?: string): void {
   const items = readPendingReports(scope)
   if (items.length === 0) return
   const tasks = items.map((item) => item.task).join("、")
-  throw new Error(`存在待交付简报：${tasks}；正文已在提交时打印，贴入回复正文后运行 toolkit task report <任务键> --shown --pasted "<整段正文>" 再继续`)
+  throw new Error(`存在待交付简报：${tasks}；运行 toolkit task report <任务键> --shown --pasted "<正文>" 确认后再继续`)
 }
 
 // 标记已打印：只写 printedAt，不删除记录；展示与正文是否贴入由下一命令确认

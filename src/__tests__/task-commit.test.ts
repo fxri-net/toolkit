@@ -239,9 +239,7 @@ describe("任务级提交隔离", () => {
     expect(result.reportText).toHaveLength(1)
     expect(result.reportText?.[0]).toContain("进度：0/1")
     expect(result.reportText?.[0]).toContain("当前：20261201-测试-任务甲（进行中）")
-    expect(commitReportHint(result.task, result.commit)).toBe(
-      `汇报已在提交输出中打印：${result.task} · ${result.commit}；贴入回复正文后运行 toolkit task report ${result.task} --shown --pasted "<整段正文>"`,
-    )
+    expect(commitReportHint(result.task)).toBe(`【提示】task report ${result.task} --shown --pasted "<正文>"（正文只贴一次）`)
   })
 
   it("报告键与计划表同款：日期 + 12 位哈希", () => {    expect(cacheKeyFor("20261201-测试-任务甲")).toMatch(/^20261201-[0-9a-f]{12}$/)

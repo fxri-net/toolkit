@@ -1483,7 +1483,7 @@ export function registerTasksCommands(program: Command): void {
         } else if (result.report) {
           // 提交输出即唯一一次打印：正文在前，确认提示在后
           if (result.reportText) console.log(formatReportText(result.reportText))
-          console.log(commitReportHint(result.task, result.commit))
+          console.error(commitReportHint(result.task))
         } else {
           // 存量任务缺「计划位置」：保留原有提交摘要，不做自由撰写
           console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
@@ -1548,11 +1548,11 @@ export function registerTasksCommands(program: Command): void {
         }
         // 同一记录已打印过：不再重复输出正文，只提示等待确认
         if (presented.alreadyPrinted) {
-          console.log(`已展示，待确认：${presented.task}；确认已贴入回复正文后运行 toolkit task report ${presented.task} --shown --pasted "<整段正文>"`)
+          console.error(`【提示】已展示，待确认：${presented.task}；确认后运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`)
           return
         }
         console.log(formatReportText(presented.reportText))
-        console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task report ${presented.task} --shown --pasted "<整段正文>"`))
+        console.error(line.hint(`【提示】正文已打印；贴入回复一次后运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1

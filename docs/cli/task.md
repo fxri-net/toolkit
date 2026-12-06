@@ -25,7 +25,7 @@ toolkit task export 报表.xlsx     # 导出任务（写文件按扩展名识别
 toolkit task import 需求清单.csv --dry-run # 导入预演
 toolkit task add --title "命令分组" --scope cli --plan-hash <hash> --yes # 新建任务档（TTY 无参进入交互；非 TTY 须 --yes）
 toolkit task resume 命令分组      # 恢复：打印计划表并续租（贴正文后手动标记展示）
-toolkit task report 命令分组      # 打印该条汇报（贴入回复正文后标记展示并删除）
+toolkit task report 命令分组      # 打印该条汇报（正文贴一次后标记展示并删除）
 toolkit task update 命令分组 --status 进行中 --plan-hash <hash> --yes # 改状态 / 字段；转进行中须带计划哈希，终态须同时给 --completed
 toolkit task update 命令分组 --user-message "【1、2、3】都要处理" --intent 执行 --yes # 记录用户原话与意图判定；仅评估写 --intent 无需执行
 toolkit task --dir <path>         # 指定任务目录（CLI 参数 > 配置 task.dir > 默认 .tasks）
@@ -53,7 +53,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 | `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺完整用户原话与意图判定时拒绝归档 |
 | `check` | 校验 active 任务、载体、入口壳、产物忽略、变更集写法与登记、文件卫生 |
 | `commit <key>` | 按登记文件提交：临时索引，其余改动不参与；同文件被多任务登记时中止 |
-| `report` | 打印待交付汇报（不删除）；贴入回复正文后 `--shown [键] --pasted "<整段正文>"` 删除；`--format json` 取 `data.items`；未确认前阻断写命令 |
+| `report` | 打印待交付汇报（不删除）；正文 stdout / 提示 stderr；正文贴一次后 `--shown [键] --pasted "<正文>"` 删除；`--format json` 取 `data.items`；未确认前阻断写命令 |
 | `verify <key>` | 改动面验收：档写实、lint、静态预检（含类型）、映射测试、任务档体检一次列全；不含全量回归 |
 | `normalize` | 检查并修复归档块；`--fix` 修复，`--check` 显式声明只读 |
 | `stats` | 周期统计（人用视图，不落盘；工作区根逐项目统计并给合计） |
@@ -156,13 +156,13 @@ toolkit task commit <键> -m "类型：描述"
 ### 进度汇报（report）
 
 ```bash
-toolkit task report <键>           # 打印该条汇报（不删除记录）
+toolkit task report <键>           # 打印该条汇报（stdout 正文 / stderr 提示；不删除记录）
 toolkit task report                # 只有一条待交付时打印
 toolkit task report --format json  # 机器可读：data.items（只列出、不删除）
 toolkit task report <键> --shown   # 确认已贴入回复正文并删除记录
 ```
 
-- `task commit` 成功即打印简报；`task report <键>` 打印后立即贴入回复，再在同行内 `--shown --pasted "<整段正文>"`，不得只贴首行；每任务出简报，无活动任务时追加汇总。
+- `task commit` 成功即把简报打到 stdout，提示走 stderr；正文贴一次后运行 `--shown --pasted "<正文>"`；提示不贴，确认后不重复。
 - `--pasted` 不一致或缺失即拒绝并保留记录；重复运行只返回「已展示，待确认」，未打印直接 `--shown` 被拒。
 - 多条待交付须指定任务键，命令列出键与提交；未确认前阻断写命令与新建计划，详见 [任务指南](../guide/tasks#计划表与进度汇报)。
 
