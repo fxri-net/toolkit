@@ -1500,14 +1500,21 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksCommonOptions(tasksCmd.command("report [task]").description("汇报：打印待交付汇报；贴入回复正文后 --shown 删除记录"))
     .option("--shown [task]", "确认已贴入回复正文并删除待交付记录（须先打印；只有一个时可省略任务键）")
+    .option("--pasted <text>", "确认展示时必填：已贴入回复的完整正文，须与打印正文逐字一致")
     .option("--format <format>", "输出格式（json，输出到 stdout；返回 data.items）")
-    .action((task: string | undefined, options: TasksCommonOptions & { shown?: string | boolean; format?: string }) => {
+    .action((task: string | undefined, options: TasksCommonOptions & { shown?: string | boolean; pasted?: string; format?: string }) => {
       const cwd = process.cwd()
+      // --pasted 只服务 --shown 的完整性校验，单独使用视为误用
+      if (options.shown === undefined && options.pasted !== undefined) {
+        console.error("⚠️ --pasted 只能与 --shown 一起使用")
+        process.exitCode = 1
+        return
+      }
       // 标记已展示：确认已贴入回复正文后才删除；未打印过拒绝
       if (options.shown !== undefined) {
         const shownKey = typeof options.shown === "string" ? options.shown : task
         try {
-          const shown = markReportShown(cwd, shownKey)
+          const shown = markReportShown(cwd, shownKey, options.pasted)
           if (options.format === "json") {
             printJson(jsonEnvelope({ command: "task report", data: { shown } }))
           } else if (shown.length === 0) {
@@ -1541,11 +1548,11 @@ export function registerTasksCommands(program: Command): void {
         }
         // 同一记录已打印过：不再重复输出正文，只提示等待确认
         if (presented.alreadyPrinted) {
-          console.log(`已展示，待确认：${presented.task}；确认已贴入回复正文后运行 toolkit task report ${presented.task} --shown`)
+          console.log(`已展示，待确认：${presented.task}；确认已贴入回复正文后运行 toolkit task report ${presented.task} --shown --pasted "<整段正文>"`)
           return
         }
         console.log(formatReportText(presented.reportText))
-        console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task report ${presented.task} --shown`))
+        console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task report ${presented.task} --shown --pasted "<整段正文>"`))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1

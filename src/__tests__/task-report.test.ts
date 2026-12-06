@@ -18,7 +18,7 @@ describe("待交付汇报交付", () => {
     expect(presented).toMatchObject({ task: "20261201-测试-任务甲", commit: "aaaaaaa", reportText: ["进度：1/2"], alreadyPrinted: false })
     expect(readPendingReports(dir).map((item) => item.task)).toEqual(["20261201-测试-任务甲", "20261201-测试-任务乙"])
     expect(readPendingReports(dir)[0]?.printedAt).toBeTruthy()
-    expect(markReportShown(dir, "20261201-测试-任务甲")).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir, "20261201-测试-任务甲", "进度：1/2")).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir).map((item) => item.task)).toEqual(["20261201-测试-任务乙"])
   })
 
@@ -67,7 +67,32 @@ describe("待交付汇报交付", () => {
     expect(() => markReportShown(dir)).toThrow("尚未打印")
     expect(readPendingReports(dir)).toHaveLength(1)
     presentPendingReport(dir)
-    expect(markReportShown(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir, undefined, "进度：1/1")).toEqual(["20261201-测试-任务甲"])
+    expect(readPendingReports(dir)).toEqual([])
+  })
+
+  it("缺少 --pasted 或只贴首行时拒绝确认，记录保留", () => {
+    const dir = tempDir("fxts-tk-report-")
+    seed(dir, "20261201-测试-任务甲", "bbbbbbb", [
+      "进度：2/2 · 提交：bbbbbbb · 当前：20261201-测试-任务甲（已完成） · 下一步：无",
+      "计划结束：任务（2） · 已完成（2）",
+    ], "2026-12-01T01:00:00.000Z")
+    presentPendingReport(dir)
+    expect(() => markReportShown(dir)).toThrow("缺少 --pasted")
+    expect(() => markReportShown(dir, undefined, "进度：2/2 · 提交：bbbbbbb · 当前：20261201-测试-任务甲（已完成） · 下一步：无")).toThrow("未完整贴出")
+    expect(readPendingReports(dir)).toHaveLength(1)
+  })
+
+  it("完整正文含空行时可通过，CRLF 与行尾空白归一", () => {
+    const dir = tempDir("fxts-tk-report-")
+    const lines = [
+      "进度：2/2 · 提交：bbbbbbb · 当前：20261201-测试-任务甲（已完成） · 下一步：无",
+      "计划结束：任务（2） · 已完成（2）",
+    ]
+    seed(dir, "20261201-测试-任务甲", "bbbbbbb", lines, "2026-12-01T01:00:00.000Z")
+    presentPendingReport(dir)
+    const pasted = `${lines[0]}  \r\n\r\n${lines[1]}\r\n`
+    expect(markReportShown(dir, undefined, pasted)).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
   })
 

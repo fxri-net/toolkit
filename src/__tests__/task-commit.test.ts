@@ -240,7 +240,7 @@ describe("任务级提交隔离", () => {
     expect(result.reportText?.[0]).toContain("进度：0/1")
     expect(result.reportText?.[0]).toContain("当前：20261201-测试-任务甲（进行中）")
     expect(commitReportHint(result.task, result.commit)).toBe(
-      `汇报已在提交输出中打印：${result.task} · ${result.commit}；贴入回复正文后运行 toolkit task report ${result.task} --shown`,
+      `汇报已在提交输出中打印：${result.task} · ${result.commit}；贴入回复正文后运行 toolkit task report ${result.task} --shown --pasted "<整段正文>"`,
     )
   })
 
@@ -270,7 +270,7 @@ describe("任务级提交隔离", () => {
     // 已打印只提示待确认，确认展示后才清除
     expect(presented?.alreadyPrinted).toBe(true)
     expect(readPendingReports(dir)).toHaveLength(1)
-    expect(markReportShown(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir, undefined, result.reportText!.join("\n\n"))).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
     expect(() => assertNoPendingReports(dir)).not.toThrow()
   })
@@ -288,7 +288,7 @@ describe("任务级提交隔离", () => {
     expect(presentPendingReport(dir)?.alreadyPrinted).toBe(false)
     // 重复调用不重复打印，只返回已展示标记
     expect(presentPendingReport(dir)?.alreadyPrinted).toBe(true)
-    expect(markReportShown(dir)).toEqual(["20261201-测试-任务甲"])
+    expect(markReportShown(dir, undefined, "进度：1/1 · 提交：abcdef1 · 当前：20261201-测试-任务甲（已完成） · 下一步：无")).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
   })
 
