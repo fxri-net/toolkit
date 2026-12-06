@@ -42,7 +42,7 @@ search: false
 
 - 任务档字段 `> 授权：` / `> 执行授权：` 迁移为 `> 需求来源：` / `> 开工凭据：`，语义不再混用
 - `task update --exec-auth` 迁移为 `--start-proof`，旧参数不再接受；已完成任务缺有效开工凭据仍拒绝归档
-- `docs dist check` 并入 `docs check`，前者不再可用；产物缺失时该一项按原样跳过
+- `docs dist check` 并入 `docs check`，改用后者执行；前者不再可用，产物缺失时该一项按原样跳过
 
 ### ✨ 本次亮点
 
@@ -179,6 +179,10 @@ search: false
 
 本次发布：发版技能补版本口径示例——只增不改记 patch，改动既有判定口径或用法才评估 minor。
 
+### ✨ 本次亮点
+
+- 版本口径：发版技能补示例——只增不改记 patch，改动既有判定口径或用法才评估 minor
+
 ## 2.0.7
 
 > 2026-11-25 发布
@@ -282,16 +286,16 @@ search: false
 
 > 2026-11-23 发布
 
-本次发布：命令域单数化、技能命名收敛为三段式，报告输出统一为八键信封；旧名别名保留到 2.1.0，迁移统一用 `toolkit upgrade`，对照表见 `docs/upgrade-v2.md`。
+本次发布：命令域单数化、技能命名收敛为三段式，报告输出统一为八键信封；旧名别名保留到 2.1.0，迁移统一用 `toolkit upgrade`。
 
 ### 🚨 升级必读
 
 - 顶层命令单数化：`tasks` / `skills` / `rules` / `conventions` 迁移为 `task` / `skill` / `rule` / `convention`，旧名保留别名并提示弃用，2.1.0 后移除
 - 发版域 `changelog` 迁移为 `release`，子命令为 `status` / `bump` / `changelog` / `mirror` / `publish` / `audit` / `changeset`
-- 技能名收敛为 `fxri-<族>-<主题>`：`plan-to-task` → `plan-task`、`session-recap` → `plan-recap`、`skill-authoring` → `writing-skill`、`docs-writing` → `writing-docs`、`text-encoding` → `code-encoding`；旧名写入 `metadata.previousNames`，选择集与安装自动跟随
+- 技能名收敛为 `fxri-<族>-<主题>`：`plan-to-task` → `plan-task`、`session-recap` → `plan-recap`、`skill-authoring` → `writing-skill`、`docs-writing` → `writing-docs`、`text-encoding` → `code-encoding`；旧名写入 `metadata.previousNames`，选择集与安装自动跟随，已装技能用 `toolkit upgrade` 迁移旧名
 - 配置段名单数化：`skillsInstall` / `skillsDelivery` / `projectSkills` / `tasks` 迁移为 `skillInstall` / `skillDelivery` / `projectSkill` / `task`，旧段名读时兼容并提示，`init` 就地重写项目层与本地层
-- 报告类 `--format json` 改八键信封 `{ schemaVersion, command, code, message, data, extend, debug, issues }`，退出码移入 `extend.exitCode`；`usage data export`、`task export <path>` 与 `release changeset` 保持原格式
-- 一键迁移：`toolkit upgrade` 覆盖配置段名、旧闸门键、`package.json` 旧钩子与旧命令、技能旧名与历史 `.bak`，支持 `--check` / `--dry-run` / `--diff` / `--restore`
+- 报告类 `--format json` 改为八键信封 `{ schemaVersion, command, code, message, data, extend, debug, issues }`，退出码移入 `extend.exitCode`；`usage data export`、`task export <path>` 与 `release changeset` 保持原格式
+- 一键迁移：`toolkit upgrade` 覆盖配置段名、旧闸门键、`package.json` 旧钩子与旧命令、技能旧名与历史 `.bak`，支持 `--check` / `--dry-run` / `--diff` / `--restore`；对照表见 `docs/upgrade-v2.md`
 
 ### ✨ 本次亮点
 
