@@ -10,6 +10,8 @@ import {
   HIGHLIGHT_MIN,
   MIGRATION_WORDS,
   findProcessContents,
+  findStyleBlockers,
+  findStyleHints,
   latestBlock,
   sectionsOf,
   type ReleaseCheckHint,
@@ -68,6 +70,8 @@ export function validateNotes(content: string): NotesCheckResult {
       problems.push({ kind: "载体结构不合规", detail: `主题行须为「能力名：说明」：${theme}` })
     }
   }
+  problems.push(...findStyleBlockers(highlights?.lines ?? []))
+  hints.push(...findStyleHints(highlights?.lines ?? []))
   for (const hit of findProcessContents(highlights?.lines ?? [])) {
     problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
   }

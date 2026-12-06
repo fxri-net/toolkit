@@ -1077,13 +1077,13 @@ describe("checkReleaseChangelog", () => {
     )
   })
 
-  it("缩进子项不计入亮点数", () => {
+  it("缩进子项按绝对风格判失败", () => {
     withChangelog(
       `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 子项一\n  - 子项二\n- 能力乙：说明\n- 能力丙：说明\n`,
       (file) => {
-        const result = checkReleaseChangelog(file)
-        expect(result.problems.map((item) => item.kind)).not.toContain("亮点超限")
-        expect(result.ok).toBe(true)
+        const kinds = checkReleaseChangelog(file).problems.map((item) => item.kind)
+        expect(kinds).not.toContain("亮点超限")
+        expect(kinds).toContain("亮点含子项")
       },
     )
   })
@@ -1131,6 +1131,28 @@ describe("checkReleaseChangelog", () => {
         expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).not.toContain("过程性内容")
       },
     )
+  })
+
+  it("绝对风格：主题行过长与技术细节偏多只提示", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发版说明：${"很".repeat(101)}\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).hints.map((item) => item.kind)).toContain("主题行过长")
+      },
+    )
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发版说明：新增 \`--allow-auto\` 与 \`schemas/agents.json\` 支持\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).hints.map((item) => item.kind)).toContain("技术细节偏多")
+      },
+    )
+  })
+
+  it("本仓 2.0.17 已发布块符合绝对风格", () => {
+    const kinds = checkReleaseChangelog("CHANGELOG.md", { processContent: false }).problems.map((item) => item.kind)
+    expect(kinds).not.toContain("亮点含子项")
+    expect(kinds).not.toContain("主题行过长")
+    expect(kinds).not.toContain("实现参数")
   })
 
   it("已发布块可跳过过程性内容检查；覆盖率不再误报", () => {

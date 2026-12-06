@@ -236,7 +236,7 @@ export function registerChangelogCommands(program: Command): void {
     const version = /^## (\d+\.\d+\.\d+)/m.exec(readTextFile("CHANGELOG.md").replace(/\r\n/g, "\n"))?.[1]
     // 已发布块（存在 v<版本> 标签）跳过过程性内容与载体比对：新门禁只面向待发布块
     const released = version ? spawnSync("git", ["tag", "--list", `v${version}`], { encoding: "utf8" }).stdout.trim() !== "" : false
-    const result = checkReleaseChangelog("CHANGELOG.md", { processContent: !released })
+    const result = checkReleaseChangelog("CHANGELOG.md", { processContent: !released, style: !released })
     const notesCheck = released ? null : checkNotesFile(resolveNotesFile(process.cwd()))
     if (notesCheck) {
       result.problems.push(...notesCheck.problems)

@@ -41,6 +41,10 @@ export const PROCESS_LOG_MARKERS = [
   "scope.md", "Task:", "薄壳", "载体标记", "规范载体", "规则锚点", "归档口径", "任务存档",
 ]
 
+// 绝对风格：主题固定单行、主题行提示上限、技术细节提示；不以任何上一版本为基准
+const THEME_LINE_MAX = 100
+const IMPLEMENTATION_TOKEN = /`--[a-z]|\.(json|ya?ml)\b|schemas\/|canonical|surfaceAudit|COPILOT_HOME/i
+
 // 扫描给定行中的过程性内容，返回全部命中项
 export function findProcessContents(lines: string[]): Array<{ line: string; marker: string }> {
   const hits: Array<{ line: string; marker: string }> = []
@@ -49,6 +53,22 @@ export function findProcessContents(lines: string[]): Array<{ line: string; mark
     if (marker) hits.push({ line, marker })
   }
   return hits
+}
+
+// 绝对风格硬约束：亮点区不允许缩进子项
+export function findStyleBlockers(lines: string[]): Array<{ kind: "亮点含子项"; detail: string }> {
+  return lines.filter((line) => /^\s{2,}- /.test(line)).map((line) => ({ kind: "亮点含子项", detail: line.trim() }))
+}
+
+// 绝对风格提示：主题行超过 100 字、技术细节偏多（命令 / 配置键作对象时保留，不判失败）
+export function findStyleHints(lines: string[]): Array<{ kind: "主题行过长" | "技术细节偏多"; detail: string }> {
+  const hints: Array<{ kind: "主题行过长" | "技术细节偏多"; detail: string }> = []
+  for (const line of lines.filter((item) => item.startsWith("- "))) {
+    const text = line.replace(/^- /, "")
+    if (text.length > THEME_LINE_MAX) hints.push({ kind: "主题行过长", detail: `${text.length} 字：${text}` })
+    if (IMPLEMENTATION_TOKEN.test(text)) hints.push({ kind: "技术细节偏多", detail: text })
+  }
+  return hints
 }
 
 // 过程动词开头：亮点区禁止以此类词开头，须改写成用户视角
@@ -187,12 +207,12 @@ export function formatSynthesisDraft(draft: SynthesisDraft): string {
 }
 
 export interface ReleaseCheckProblem {
-  kind: "亮点超限" | "亮点不足" | "破坏性缺迁移" | "过程动词开头" | "过程性内容" | "主区超限" | "概述行不合规" | "版本意图不合规" | "载体结构不合规" | "说明与日志不一致"
+  kind: "亮点超限" | "亮点不足" | "破坏性缺迁移" | "过程动词开头" | "过程性内容" | "亮点含子项" | "主区超限" | "概述行不合规" | "版本意图不合规" | "载体结构不合规" | "说明与日志不一致"
   detail: string
 }
 
 export interface ReleaseCheckHint {
-  kind: "亮点不足"
+  kind: "亮点不足" | "主题行过长" | "技术细节偏多"
   detail: string
 }
 
@@ -316,6 +336,8 @@ export function checkVersionIntent(projectRoot = process.cwd(), changesetDir = "
 export interface ReleaseCheckOptions {
   // 是否扫描过程性内容：已发布块（存在 v<版本> 标签）跳过，避免新门禁误报历史日志
   processContent?: boolean
+  // 是否执行绝对风格检查：已发布块跳过，新块按规范判定
+  style?: boolean
 }
 
 export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions = {}): ReleaseCheckResult {
@@ -344,6 +366,10 @@ export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions
     for (const hit of findProcessContents(roles.highlights)) {
       problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
     }
+  }
+  if (options.style !== false) {
+    problems.push(...findStyleBlockers(roles.highlights))
+    hints.push(...findStyleHints(roles.highlights))
   }
 
   for (const lines of roles.breaking) {
