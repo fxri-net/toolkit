@@ -1111,6 +1111,21 @@ describe("checkReleaseChangelog", () => {
     )
   })
 
+  it("亮点区出现过程性内容时报出，正常发布门禁不误报", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 变更集登记口径收敛\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("过程性内容")
+      },
+    )
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发布门禁：新增三段式校验\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      },
+    )
+  })
+
   it("概述行缺失或超过 80 字时报出", () => {
     withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 本次亮点\n\n${threeHighlights}`, (file) => {
       expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("概述行不合规")
@@ -1217,6 +1232,11 @@ describe("release notes", () => {
       expect(text).toContain("本次发布：示例。")
       expect(text).toContain("## 0.9.0")
     })
+  })
+
+  it("过程性内容在写入前即被拦截", () => {
+    const content = "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：说明\n  - 仓库规则改由生成能力维护\n- 能力乙：说明\n- 能力丙：说明\n"
+    expect(validateNotes(content).problems.map((item) => item.kind)).toContain("过程性内容")
   })
 
   it("buildAutoNotes 生成概述与至多 7 个主题", () => {

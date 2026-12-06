@@ -33,6 +33,23 @@ const PROCESS_MARKERS = [
   "frontmatter", "YAML", "快照", "门禁", "自检", "fixture", "mock",
 ]
 
+// 主日志过程性内容：窄口径短语，避免误伤「发布门禁」这类正常能力
+export const PROCESS_LOG_MARKERS = [
+  "变更集登记", "仓库规则", "源仓库", "概念变体", "概念命名", "概念目录",
+  "版本面", "版本增量", "门禁登记", "自检", "快照", "scripts/", "AGENTS.md",
+  ".trae/rules", "单测", "回归测试", "覆盖率", "fixture", "mock",
+]
+
+// 扫描给定行中的过程性内容，返回全部命中项
+export function findProcessContents(lines: string[]): Array<{ line: string; marker: string }> {
+  const hits: Array<{ line: string; marker: string }> = []
+  for (const line of lines) {
+    const marker = PROCESS_LOG_MARKERS.find((item) => line.includes(item))
+    if (marker) hits.push({ line, marker })
+  }
+  return hits
+}
+
 // 过程动词开头：亮点区禁止以此类词开头，须改写成用户视角
 const PROCESS_VERB = /^- (补齐|收敛|调整|完善|补充|重构|修改|优化|修复)([：:]|\s|[\u4e00-\u9fa5A-Za-z])/u
 
@@ -118,14 +135,12 @@ export function synthesizeDraft(dir = ".changeset"): SynthesisDraft {
   const byTheme = new Map<string, DraftEntry[]>()
   for (const entry of entries) {
     if (!(NET_TYPES as readonly string[]).includes(entry.type)) continue
-    const scopes = extractScope(entry.text)
-    if (scopes.length === 0) {
-      const reason = processReason(entry.text)
-      if (reason) {
-        noise.push({ file: entry.file, text: entry.text, reason })
-        continue
-      }
+    const reason = processReason(entry.text)
+    if (reason) {
+      noise.push({ file: entry.file, text: entry.text, reason })
+      continue
     }
+    const scopes = extractScope(entry.text)
     // 聚类优先级：类型前缀映射的能力主题 > 显式对象标识 > 兜底
     const theme = typeTheme(entry.type) ?? scopes[0] ?? SLOT_THEMES.other
     const list = byTheme.get(theme) ?? []
@@ -171,7 +186,7 @@ export function formatSynthesisDraft(draft: SynthesisDraft): string {
 }
 
 export interface ReleaseCheckProblem {
-  kind: "亮点超限" | "亮点不足" | "破坏性缺迁移" | "过程动词开头" | "主区超限" | "概述行不合规" | "版本意图不合规" | "载体结构不合规" | "说明与日志不一致"
+  kind: "亮点超限" | "亮点不足" | "破坏性缺迁移" | "过程动词开头" | "过程性内容" | "主区超限" | "概述行不合规" | "版本意图不合规" | "载体结构不合规" | "说明与日志不一致"
   detail: string
 }
 
@@ -318,6 +333,9 @@ export function checkReleaseChangelog(file: string): ReleaseCheckResult {
   }
   for (const item of highlights) {
     if (PROCESS_VERB.test(item)) problems.push({ kind: "过程动词开头", detail: item })
+  }
+  for (const hit of findProcessContents(roles.highlights)) {
+    problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
   }
 
   for (const lines of roles.breaking) {
