@@ -232,8 +232,12 @@ export function registerChangelogCommands(program: Command): void {
 
   // 门禁：检查最新版本块的三段式结构、版本意图与过程性内容，失败设退出码
   function runChangelogCheck(): void {
-    const result = checkReleaseChangelog("CHANGELOG.md")
-    const notesCheck = checkNotesFile(resolveNotesFile(process.cwd()))
+    // 首个版本标题即最新块（块本身不含标题行，故从全文取）
+    const version = /^## (\d+\.\d+\.\d+)/m.exec(readTextFile("CHANGELOG.md").replace(/\r\n/g, "\n"))?.[1]
+    // 已发布块（存在 v<版本> 标签）跳过过程性内容与载体比对：新门禁只面向待发布块
+    const released = version ? spawnSync("git", ["tag", "--list", `v${version}`], { encoding: "utf8" }).stdout.trim() !== "" : false
+    const result = checkReleaseChangelog("CHANGELOG.md", { processContent: !released })
+    const notesCheck = released ? null : checkNotesFile(resolveNotesFile(process.cwd()))
     if (notesCheck) {
       result.problems.push(...notesCheck.problems)
       result.hints.push(...notesCheck.hints)

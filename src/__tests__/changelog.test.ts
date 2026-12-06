@@ -1133,6 +1133,22 @@ describe("checkReleaseChangelog", () => {
     )
   })
 
+  it("已发布块可跳过过程性内容检查；覆盖率不再误报", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 任务级验收：任务流程适用面统一为 scope.md 单源\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("过程性内容")
+        expect(checkReleaseChangelog(file, { processContent: false }).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      },
+    )
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 任务级验收：按改动面映射测试并采集改动行覆盖率\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      },
+    )
+  })
+
   it("概述行缺失或超过 80 字时报出", () => {
     withChangelog(`## 1.0.0\n\n> 2026-12-05 发布\n\n### ✨ 本次亮点\n\n${threeHighlights}`, (file) => {
       expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("概述行不合规")

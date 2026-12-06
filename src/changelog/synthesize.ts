@@ -37,7 +37,7 @@ const PROCESS_MARKERS = [
 export const PROCESS_LOG_MARKERS = [
   "变更集登记", "仓库规则", "源仓库", "概念变体", "概念命名", "概念目录",
   "版本面", "版本增量", "门禁登记", "自检", "快照", "scripts/", "AGENTS.md",
-  ".trae/rules", "单测", "回归测试", "覆盖率", "fixture", "mock",
+  ".trae/rules", "单测", "回归测试", "fixture", "mock",
   "scope.md", "Task:", "薄壳", "载体标记", "规范载体", "规则锚点", "归档口径", "任务存档",
 ]
 
@@ -313,7 +313,12 @@ export function checkVersionIntent(projectRoot = process.cwd(), changesetDir = "
 }
 
 // 对最新版本块做门禁：概述、三段式结构、亮点主题数、破坏性迁移、过程动词、主区行数、版本意图
-export function checkReleaseChangelog(file: string): ReleaseCheckResult {
+export interface ReleaseCheckOptions {
+  // 是否扫描过程性内容：已发布块（存在 v<版本> 标签）跳过，避免新门禁误报历史日志
+  processContent?: boolean
+}
+
+export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions = {}): ReleaseCheckResult {
   const problems: ReleaseCheckProblem[] = []
   const hints: ReleaseCheckHint[] = []
   if (!existsSync(file)) return { ok: true, problems, hints, highlightCount: 0 }
@@ -335,8 +340,10 @@ export function checkReleaseChangelog(file: string): ReleaseCheckResult {
   for (const item of highlights) {
     if (PROCESS_VERB.test(item)) problems.push({ kind: "过程动词开头", detail: item })
   }
-  for (const hit of findProcessContents(roles.highlights)) {
-    problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
+  if (options.processContent !== false) {
+    for (const hit of findProcessContents(roles.highlights)) {
+      problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
+    }
   }
 
   for (const lines of roles.breaking) {
