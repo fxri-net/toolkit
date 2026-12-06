@@ -105,7 +105,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "skill source notify", stage: "current", tier: "advanced" },
   { path: "skill source refresh", stage: "current" },
   { path: "skill source remove", stage: "current" },
-  { path: "skill status", params: "[--path]", stage: "current" },
+  { path: "skill status", params: "[--path] [--session]", stage: "current" },
   { path: "skill uninstall", stage: "current" },
 
   { path: "usage", stage: "current" },

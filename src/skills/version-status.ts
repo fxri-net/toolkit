@@ -134,3 +134,29 @@ export function collectSkillVersionUpdates(cwd = process.cwd()): SkillVersionRep
   }))
   return { builtin, external, unknown, sources }
 }
+
+// 会话预检：仓库真源版本清单 + 已安装落后项，供 skill status --session 与会话刷新
+export interface SessionPreflight {
+  skills: Array<{ name: string; version: string; installed: string; status: "current" | "behind" }>
+  external: SkillUpdateInfo[]
+  unknown: SkillUnknownInfo[]
+}
+
+export function buildSessionPreflight(
+  report: SkillVersionReport,
+  packageSkills: Array<{ name: string; version: string }>,
+): SessionPreflight {
+  const outdated = new Map([...report.builtin, ...report.external].map((item) => [item.name, item]))
+  const skills = packageSkills
+    .map((skill) => {
+      const update = outdated.get(skill.name)
+      return {
+        name: skill.name,
+        version: skill.version,
+        installed: update?.installed ?? skill.version,
+        status: update ? ("behind" as const) : ("current" as const),
+      }
+    })
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return { skills, external: report.external, unknown: report.unknown }
+}

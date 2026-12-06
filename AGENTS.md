@@ -77,6 +77,8 @@
 
 技能以仓库 `skills/` 为唯一真源；本仓开发时统一把技能装到全局技能目录，不维护项目面技能副本与薄壳（规范入口壳 `toolkit-conventions` 除外，由 `task init` 生成）。
 
+全局安装默认软链，仓库 `skills/` 改动即反映到磁盘；会话开始或使用技能前跑 `node dist/cli.js skill status --session`，会话已加载版本低于仓库版本时重新读取 `skills/<name>/SKILL.md`，不依赖手动开新会话。
+
 - 技能：新增、删除、改名或 description 变更后，用 `pnpm dev skill install`（等价 `node dist/cli.js skill install`）按缺省作用域安装到全局技能目录；本仓不维护项目面技能副本与薄壳，`.agents/skills/` 只放 `task init` 生成的 `toolkit-conventions` 规范入口壳。
 - 规则：`.trae/rules/git-commit-message.md` 由 `node dist/cli.js rule sync` 生成（含 `generated_by` / `generated_sha256`，勿手改）；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳。手改或未同步由 `src/__tests__/rules-sync.test.ts` 拦截。
 - CLI：技能正文里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`；改 `src/` 后先 `pnpm build`，保证验证的是最新代码。

@@ -7,6 +7,7 @@ import { dirname, join, normalize } from "node:path"
 import { pathToFileURL } from "node:url"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { removeArtifact } from "../skills/source/artifact"
+import { buildSessionPreflight } from "../skills/version-status"
 import { CARRIER_VERSION, ENTRY_VERSION, entryVersionText } from "../conventions/format"
 import {
   AGENT_SKILL_DIRS,
@@ -147,6 +148,23 @@ afterEach(() => {
   resetToolkitConfigCache()
   resetSkillsRootCache()
   rmSync(home, { recursive: true, force: true })
+})
+
+describe("skill session preflight", () => {
+  it("标出落后技能并保留仓库版本", () => {
+    const report = {
+      builtin: [{ name: "fxri-a", installed: "1.0.0", latest: "1.1.0", source: "toolkit", temporary: false }],
+      external: [],
+      unknown: [],
+      sources: [],
+    }
+    const result = buildSessionPreflight(report, [
+      { name: "fxri-a", version: "1.1.0" },
+      { name: "fxri-b", version: "2.0.0" },
+    ])
+    expect(result.skills.find((item) => item.name === "fxri-a")).toMatchObject({ status: "behind", installed: "1.0.0", version: "1.1.0" })
+    expect(result.skills.find((item) => item.name === "fxri-b")).toMatchObject({ status: "current", version: "2.0.0" })
+  })
 })
 
 describe("包根与技能真源定位", () => {

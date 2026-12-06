@@ -11,7 +11,7 @@ import { assertChoice } from "../cli-ui"
 import { runScopeMount } from "../scope/interactive"
 import { analyzeSkillLinkage, formatLinkageHints, type SkillLinkageReport } from "../scope/linkage"
 import { isHomeDirectory } from "../scope/paths"
-import { collectSkillVersionUpdates, type SkillVersionReport } from "../skills/version-status"
+import { buildSessionPreflight, collectSkillVersionUpdates, type SkillVersionReport } from "../skills/version-status"
 import { DEFAULT_MAX_CHARS } from "../skills/lint"
 import { SKILL_PREFIX } from "../skills/prefix"
 import { versionGt } from "../version"
@@ -1358,10 +1358,11 @@ export function registerSkillsCommands(program: Command): void {
     .option("--scope <scope>", "作用域（project 项目面 / global 全局面 / all 两者；缺省按现场自动判定）")
     .option("--explain <skill>", "解释指定技能的分发形态推导过程（只读，不受 --scope 影响）")
     .option("--path", "只输出包根路径（内含 skills/，可委托上游安装器安装到表外 agent）")
+    .option("--session", "只输出技能版本预检：仓库真源 vs 已安装，供会话开始前刷新")
     .option("--matrix", "以矩阵视图列出技能形态与命中依据（只读）")
     .option("--at <dir>", "以指定目录为判定起点（配合 --matrix，不改变进程 cwd）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action(async (options: { scope?: string; explain?: string; path?: boolean; matrix?: boolean; at?: string; format?: string }) => {
+    .action(async (options: { scope?: string; explain?: string; path?: boolean; session?: boolean; matrix?: boolean; at?: string; format?: string }) => {
       try {
         if (!assertJsonFormat(options.format)) return
         // 矩阵视图：逐技能给出产物形态、当前目录形态与命中规则，附旧配置迁移提示
@@ -1389,6 +1390,28 @@ export function registerSkillsCommands(program: Command): void {
         if (options.explain) {
           if (options.format === "json") printJson(jsonEnvelope({ command: "skill status", data: explainSkillDelivery(options.explain) }))
           else printDeliveryExplanation(options.explain)
+          return
+        }
+        // 会话预检：只列仓库真源版本与已安装落后项，不改产物；供 AI 在会话开始或使用技能前比对
+        if (options.session) {
+          const report = collectSkillVersionUpdates()
+          const preflight = buildSessionPreflight(report, listPackageSkills())
+          if (options.format === "json") {
+            printJson(jsonEnvelope({ command: "skill status", data: { session: preflight } }))
+            return
+          }
+          console.log("技能版本预检（仓库真源 → 已安装）")
+          for (const item of preflight.skills) {
+            const label =
+              item.status === "behind"
+                ? `落后：已装 ${item.installed}；重读 skills/${item.name}/SKILL.md 或运行 toolkit skill install`
+                : "一致或未检测到安装记录"
+            console.log(`- ${item.name} ${item.version}（${label}）`)
+          }
+          for (const item of preflight.external) console.log(`- ${item.name} ${item.latest}（第三方来源落后：已装 ${item.installed}）`)
+          for (const item of preflight.unknown) console.log(`- ${item.name}（版本未知：${item.missing === "installed" ? "未检测到已安装" : "来源版本缺失"}）`)
+          console.log("")
+          console.log("若会话已加载的技能版本低于上述仓库版本，先重新读取对应 skills/<name>/SKILL.md，再继续；不要依赖手动开新会话。")
           return
         }
         const rawScope = resolveScopeChoice(options.scope)
