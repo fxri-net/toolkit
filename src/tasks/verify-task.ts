@@ -56,6 +56,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/skills/install/autolink.ts": ["src/__tests__/skills.test.ts"],
   "src/ignore/fragments.ts": ["src/__tests__/task-init.test.ts"],
   "src/skills/install/global.ts": ["src/__tests__/skills.test.ts"],
+  "src/skills/install.ts": ["src/__tests__/skills.test.ts"],
   "src/skills/install/project.ts": ["src/__tests__/skills.test.ts"],
   "src/skills/lint.ts": ["src/__tests__/skills-lint.test.ts"],
   "src/skills/source/discover.ts": ["src/__tests__/skills-discover-cache.test.ts", "src/__tests__/skills-targets.test.ts"],
@@ -130,6 +131,11 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
   if (paths.some((p) => p.startsWith("templates/rules/") || p.startsWith("docs/rules/"))) {
     const snapshotTest = "src/__tests__/cli-golden.test.ts"
     if (existsSync(`${cwd}/${snapshotTest}`)) tests.add(snapshotTest)
+  }
+  // 项目内规则入口快照：.trae/rules 的手改或失同步由规则同步测试兜住
+  if (paths.some((p) => p.startsWith(".trae/rules/"))) {
+    const ruleSyncTest = "src/__tests__/rules-sync.test.ts"
+    if (existsSync(`${cwd}/${ruleSyncTest}`)) tests.add(ruleSyncTest)
   }
   // 命令入口改动会牵动选项矩阵与错误路径，任务级补齐，避免只在全量里暴露
   if (paths.some((p) => p.startsWith("src/commands/") || p === "src/cli-main.ts")) {

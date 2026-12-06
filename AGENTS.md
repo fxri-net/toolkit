@@ -24,7 +24,7 @@
 
 `.tasks/conventions/` 载体的索引表与 AGENTS / rules / skills 条文存在对应关系：修改 AGENTS.md、`docs/rules/` 下的规则页或 skills 条文的变更，须同步检查索引对应行的「当前语义」是否需要更新；语义变更先在 `history.md` 留痕、再更新索引表，随该变更同批落盘。
 
-**动手前先读 `.tasks/conventions/index.md`**：本包源仓库不生成入口壳，AGENTS.md 即其规范触发面——先看端清单与索引了解本项目已确立哪些规范，条文以各文件的单一事实源为准。
+**动手前先读 `.tasks/conventions/index.md`**：本包源仓库不生成 `toolkit-conventions` 入口壳；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳，AGENTS.md 即其规范触发面——先看端清单与索引了解本项目已确立哪些规范，条文以各文件的单一事实源为准。
 
 ## 验收方式
 

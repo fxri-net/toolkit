@@ -13,7 +13,7 @@
     "conventions-carrier": { "commands": ["toolkit convention", "toolkit rule"], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
     "coverage-tiers": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-coverage.mjs"] },
     "cross-platform": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml"] },
-    "derived-sync": { "commands": [], "skills": ["fxri-plan-task", "fxri-plan-review"], "templates": ["templates/rules"], "checks": ["scripts/check-derived.mjs"] },
+    "derived-sync": { "commands": [], "skills": ["fxri-plan-task", "fxri-plan-review"], "templates": ["templates/rules"], "checks": ["scripts/check-derived.mjs", "scripts/verify.mjs"] },
     "distribution-first": { "commands": [], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
     "distribution-reachability": { "commands": [], "skills": ["fxri-writing-skill"], "templates": [], "checks": [] },
     "docs-quality": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },

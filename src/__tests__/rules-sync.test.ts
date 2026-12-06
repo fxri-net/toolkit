@@ -67,3 +67,21 @@ describe("提交规则显式同步", () => {
     expect(state.handEdited).toBe(true)
   })
 })
+
+describe("仓库内规则入口", () => {
+  it("提交规则快照已同步且含生成摘要", () => {
+    const state = inspectRuleSync(process.cwd())
+    expect(state.upToDate).toBe(true)
+    expect(state.handEdited).toBe(false)
+    const text = readFileSync(join(process.cwd(), RULE_SYNC_TARGET), "utf8")
+    expect(text).toContain('generated_by: "@fxri/toolkit ')
+    expect(text).toMatch(/generated_sha256: [0-9a-f]{64}/)
+  })
+
+  it("agents 入口是只指向仓库根 AGENTS.md 的薄壳", () => {
+    const text = readFileSync(join(process.cwd(), ".trae/rules/agents.md"), "utf8").trim()
+    expect(text).toBe("先读仓库根目录 AGENTS.md 并严格遵循其中全部规则。")
+    expect(text).not.toContain("Rule Name:")
+    expect(text).not.toContain(".trae/rules/AGENTS.md")
+  })
+})

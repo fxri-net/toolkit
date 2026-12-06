@@ -35,6 +35,17 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+
+
+  it("项目内规则入口改动映射到规则同步测试", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "rules-sync.test.ts"), "")
+    const plan = planAffected([".trae/rules/agents.md"], dir)
+    expect(plan.tests).toEqual(["src/__tests__/rules-sync.test.ts"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("规则页与规则模板映射到 CLI 快照测试", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })

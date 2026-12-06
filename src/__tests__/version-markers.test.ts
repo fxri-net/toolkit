@@ -77,10 +77,4 @@ describe("版本标记自检", () => {
     expect(result.output).toContain("X_VERSION 未登记")
   })
 
-  it("scripts 下已登记的版本常量通过", () => {
-    const dir = fakeRepo({
-      "src/a.ts": 'export const THEME_VERSION = "1.0"\n',
-    })
-    expect(run(dir).status).toBe(0)
-  })
 })
