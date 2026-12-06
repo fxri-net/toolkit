@@ -452,7 +452,7 @@ describe("入口层体检", () => {
     expect(report.summary).toContain("无待处理项")
   })
 
-  it("源仓库现场（package.json 的 name 为 @fxri/toolkit）不给补生成入口壳的提示", () => {
+  it("源仓库现场（package.json 的 name 为 @fxri/toolkit）同样提示补生成入口壳", () => {
     const root = makeDir("fxts-tk-status-src-")
     const cwd = makeDir("fxts-tk-status-src-cwd-")
     makeCarrier(root, cleanRows)
@@ -461,9 +461,8 @@ describe("入口层体检", () => {
     const report = conventionsStatus(root, cwd)
     expect(report.shells).toEqual([])
     expect(report.warnings).toBe(0)
-    // 源仓库不生成壳属预期，不得提示跑注定空转的 toolkit task init
-    expect(report.items.filter((i) => i.scope === "入口层" && i.message.includes("toolkit task init"))).toEqual([])
-    expect(report.items.filter((i) => i.scope === "入口层" && i.message.includes("本包源仓库不生成入口壳"))).toHaveLength(1)
+    expect(report.items.filter((i) => i.scope === "入口层" && i.message.includes("toolkit task init"))).toHaveLength(1)
+    expect(report.items.filter((i) => i.scope === "入口层" && i.message.includes("本包源仓库不生成入口壳"))).toHaveLength(0)
   })
 
   it("多壳标记版本与当前 toolkit 不一致（含无标记）时合并为一条并列出落点", () => {

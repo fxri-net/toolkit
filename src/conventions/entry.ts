@@ -143,7 +143,7 @@ export function ignoredShellAlert(shells: EntryShell[]): EntryShellAlert | null 
   }
 }
 
-// 判是否为本包源仓库：源仓库靠 fxri-* 技能自举，不生成自己的入口壳
+// 判是否为本包源仓库：技能安装与运行方式仍按源仓库护栏处理，规范入口壳与普通项目同口径生成
 export function isToolkitSourceRepo(cwd: string): boolean {
   const pkg = join(cwd, "package.json")
   if (!existsSync(pkg)) return false

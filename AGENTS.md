@@ -24,7 +24,7 @@
 
 `.tasks/conventions/` 载体的索引表与 AGENTS / rules / skills 条文存在对应关系：修改 AGENTS.md、`docs/rules/` 下的规则页或 skills 条文的变更，须同步检查索引对应行的「当前语义」是否需要更新；语义变更先在 `history.md` 留痕、再更新索引表，随该变更同批落盘。
 
-**动手前先读 `.tasks/conventions/index.md`**：本包源仓库不生成 `toolkit-conventions` 入口壳；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳，AGENTS.md 即其规范触发面——先看端清单与索引了解本项目已确立哪些规范，条文以各文件的单一事实源为准。
+**动手前先读 `.tasks/conventions/index.md`**：`toolkit-conventions` 规范入口壳由 `task init` 生成在 `.agents/skills/` 下；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳——先看端清单与索引了解本项目已确立哪些规范，条文以各文件的单一事实源为准。
 
 ## 验收方式
 
@@ -75,9 +75,9 @@
 
 ## 本仓库能力自举
 
-技能以仓库 `skills/` 为唯一真源；本仓开发时统一把技能装到全局技能目录，不维护项目面技能壳。
+技能以仓库 `skills/` 为唯一真源；本仓开发时统一把技能装到全局技能目录，不维护项目面技能副本与薄壳（规范入口壳 `toolkit-conventions` 除外，由 `task init` 生成）。
 
-- 技能：新增、删除、改名或 description 变更后，用 `pnpm dev skill install`（等价 `node dist/cli.js skill install`）按缺省作用域安装到全局技能目录；本仓不维护 `.agents/skills` / `.workbuddy/skills` 项目面技能壳。
+- 技能：新增、删除、改名或 description 变更后，用 `pnpm dev skill install`（等价 `node dist/cli.js skill install`）按缺省作用域安装到全局技能目录；本仓不维护项目面技能副本与薄壳，`.agents/skills/` 只放 `task init` 生成的 `toolkit-conventions` 规范入口壳。
 - 规则：`.trae/rules/git-commit-message.md` 由 `node dist/cli.js rule sync` 生成（含 `generated_by` / `generated_sha256`，勿手改）；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳。手改或未同步由 `src/__tests__/rules-sync.test.ts` 拦截。
 - CLI：技能正文里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`；改 `src/` 后先 `pnpm build`，保证验证的是最新代码。
 - 全局安装只服务其他项目；`scripts/check-skill-live.mjs` 只作可选环境体检，不进门禁。

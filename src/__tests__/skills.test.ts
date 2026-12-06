@@ -1295,7 +1295,7 @@ describe("项目侧技能分发（真源副本 + 薄壳）", () => {
   })
 
   it("源仓库拒绝项目面安装、预演与卸载", () => {
-    // 源仓库禁止项目面安装：项目面副本会制造第二真源，真源始终是仓库 skills/
+    // 源仓库的 .agents/skills 是同名自举壳，复制副本会覆盖它并制造第二真源
     const repo = tempDir("fxts-tk-src-repo-")
     writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "@fxri/toolkit" }), "utf8")
     mkdirSync(join(repo, ".agents", "skills"), { recursive: true })

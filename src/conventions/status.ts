@@ -29,7 +29,7 @@ import {
   type ConventionsForm,
 } from "./format"
 import { detectShapeDefects } from "./shape"
-import { ENTRY_SHELL_NAME, PROJECT_SKILL_DIRS, findEntryShells, ignoredShellAlert, isCurrentEntryVersion, isToolkitSourceRepo, mismatchedShellAlert, staleShellAlert, type EntryShell } from "./entry"
+import { ENTRY_SHELL_NAME, PROJECT_SKILL_DIRS, findEntryShells, ignoredShellAlert, isCurrentEntryVersion, mismatchedShellAlert, staleShellAlert, type EntryShell } from "./entry"
 import { gitIgnoredSet } from "../git-ignore"
 
 // 体检项：level 只分「待处理（warn）」与「提示（info）」，info 不计入问题数
@@ -312,7 +312,7 @@ function checkEntryLayer(cwd: string, items: ConventionsStatusItem[]): EntryShel
     if (alert) items.push({ level: "warn", scope: "入口层", message: alert.message })
   }
   // 入口壳缺口：候选目录已存在但缺壳（只判壳在不在、版本对不对，规格面整体归审计任务）
-  if (shells.length > 0 && !isToolkitSourceRepo(cwd)) {
+  if (shells.length > 0) {
     const covered = new Set(shells.map((shell) => shell.dir))
     const missingDirs = PROJECT_SKILL_DIRS.filter((rel) => existsSync(join(cwd, rel)) && !covered.has(`${rel}/${ENTRY_SHELL_NAME}`))
     if (missingDirs.length > 0) {
@@ -324,11 +324,7 @@ function checkEntryLayer(cwd: string, items: ConventionsStatusItem[]): EntryShel
     }
   }
   if (shells.length === 0) {
-    items.push(
-      isToolkitSourceRepo(cwd)
-        ? { level: "info", scope: "入口层", message: "本包源仓库不生成入口壳（靠 fxri-* 技能自举）：无需补生成" }
-        : { level: "info", scope: "入口层", message: "未找到入口壳：执行 toolkit task init 可生成（项目级技能目录）" },
-    )
+    items.push({ level: "info", scope: "入口层", message: "未找到入口壳：执行 toolkit task init 可生成（项目级技能目录）" })
   }
   return states
 }

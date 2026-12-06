@@ -35,8 +35,6 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-
-
   it("项目内规则入口改动映射到规则同步测试", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })

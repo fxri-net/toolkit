@@ -464,17 +464,8 @@ function findBlockingFile(cwd: string, target: string): string | null {
 }
 
 // 技能入口层：生成项目级入口壳 + 按开关在已存在的 AGENTS.md 中幂等追加指针块
-// 源仓库靠 fxri-* 技能自举，不生成自己的入口壳（内部判定，不暴露 CLI 参数）
+// 技能入口层：源仓库与普通项目同口径生成规范入口壳；技能副本的源仓库护栏在 install 侧
 function scaffoldEntryLayer(cwd: string, dryRun: boolean, agentsPointer: boolean): InitProduct[] {
-  if (isToolkitSourceRepo(cwd)) {
-    return [
-      {
-        target: "技能入口层",
-        action: "skipped",
-        detail: "@fxri/toolkit 源仓库靠 fxri-* 技能自举，不生成入口壳与 AGENTS.md 指针块",
-      },
-    ]
-  }
   const skillDirs = resolveProjectSkillDirs(cwd)
   const products: InitProduct[] = []
   // 一次批量判定全部落点的 gitignore 状态，避免逐壳各起一个 git 子进程

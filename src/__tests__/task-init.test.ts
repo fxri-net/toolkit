@@ -294,15 +294,18 @@ describe("initWorkspace 技能入口层", () => {
     expect(skipped?.hint).toContain("fxri-plan-task")
   })
 
-  it("源仓库（package.json name 为 @fxri/toolkit）不生成入口壳与指针块", () => {
+  it("源仓库（package.json name 为 @fxri/toolkit）同样生成入口壳", () => {
     const { cwd } = track(runInDir("fxts-tk-init-src-"))
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "@fxri/toolkit", version: "0.0.0" }), "utf8")
     writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
 
     const report = initWorkspace(".tasks", cwd)
-    expect(existsSync(join(cwd, FALLBACK_SKILL_DIR))).toBe(false)
+    const shell = join(cwd, FALLBACK_SKILL_DIR, ENTRY_SHELL_NAME, SKILL_ENTRY)
+    expect(existsSync(shell)).toBe(true)
+    expect(readFileSync(shell, "utf8")).toContain(`name: ${ENTRY_SHELL_NAME}`)
+    // 指针块默认不写，团队治理文件保持原样
     expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toBe("# AGENTS\n")
-    expect(report.products.some((p) => p.action === "skipped" && p.target === "技能入口层")).toBe(true)
+    expect(report.products.some((p) => p.action === "created" && p.target === `${FALLBACK_SKILL_DIR}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`)).toBe(true)
   })
 })
 

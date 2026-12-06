@@ -233,7 +233,7 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 
 判定只看 CLI 安装位置与项目配置边界，不依赖 `package.json` 或任何语言清单，非 Node 项目同样适用；monorepo 子目录执行亦能命中项目面。**用户主目录视为边界**：home 自身及其以上不作为项目根，在 `~` 下执行一律按全局面（`global`）；显式 `--scope project` 报错，`--scope all` 跳过项目面并告警。
 
-**本包源仓库自身视为 `global`**：源仓库开发时用 `skill install` 无参安装到全局技能目录；普通项目面安装与卸载在源仓库直接报错，不维护项目面技能壳，真源仍是 `skills/`。
+**本包源仓库自身视为 `global`**：源仓库开发时用 `skill install` 无参安装到全局技能目录；普通项目面安装与卸载在源仓库直接报错，不维护项目面技能副本与薄壳，真源仍是 `skills/`；`toolkit-conventions` 入口壳由 `task init` 生成，不属技能副本。
 
 传入非法取值（非 `project` / `global` / `all`）时报错退出（退出码 1），不静默回落默认值。
 

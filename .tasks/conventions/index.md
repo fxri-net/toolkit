@@ -67,7 +67,7 @@
 | C-72 | 规则通用性与可选标注 | 写全局规则或规则模块时：只写跨项目通用纪律；仅部分项目成立的步骤（发布、CI、变更集、特定工具）用「【可选】」标注适用条件；必然事件（流水线自动执行、工具默认行为）不复述 | common | [AGENTS.md](../../AGENTS.md) 质量门 5、[docs/rules/ai.md](../../docs/rules/ai.md)「怎么改这份规则」 |
 | C-73 | 分发技能实现中立 | 写随包分发的技能时：正文与 references 只写角色、判据与占位符；本仓开发命令、产物入口、脚本与源码路径不得出现；生成物由脚本维护并豁免正文检查 | common | `src/skills/lint.ts`（机检）、[SKILL.md](../../skills/fxri-writing-skill/SKILL.md)「实现中立」 |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
-| C-75 | 技能自举薄壳 | 本仓自举：仓库根 `.agents/skills` 同名薄壳直指 `skills/`，技能内的 `toolkit` 命令一律以 `node dist/cli.js` 执行；技能以仓库为唯一真源，全局安装只服务其他项目 | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
+| C-75 | 本仓技能使用 | 维护本仓技能安装或执行命令时：以 `skills/` 为唯一真源，技能安装统一走全局 `skill install`，不维护项目面技能副本与薄壳；`toolkit-conventions` 规范入口壳由 `task init` 生成在项目级技能目录，属规范触发面、不属技能壳；本仓内技能正文里的 `toolkit` 命令一律以 `node dist/cli.js` 执行，其它业务仓库按全局 `toolkit` 使用 | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
 | C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/tasks/types.ts`、`src/__tests__/status-classification.test.ts` |
 
 ## 三、用法说明

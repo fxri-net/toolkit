@@ -297,7 +297,7 @@ if (existsSync(join(root, "AGENTS.md"))) {
     .split("\n")
     .forEach((line, index) => {
       if (/pnpm add -g|skill install/.test(line)) return
-      // 本仓命令替换说明：同行已给出 node dist/cli.js 替换口径时，裸 toolkit 指技能正文里的调用，不属误用
+      // 本仓自举说明：同行已给出 node dist/cli.js 替换口径时，裸 toolkit 指技能正文里的调用，不属误用
       if (/node dist\/cli\.js/.test(line)) return
       if (/`toolkit\s/.test(line)) {
         errors.push(`AGENTS.md L${index + 1} 的命令示例用了全局 toolkit：改 \`node dist/cli.js <域> …\``)
