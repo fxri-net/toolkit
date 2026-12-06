@@ -107,7 +107,7 @@ toolkit task import 需求清单.csv --target active
 
 ```bash
 toolkit release changeset add  # 创建变更集（等价 changeset，选 patch/minor/major）
-toolkit release audit          # 可选：列出同对象净变更候选，先人工合并
+toolkit release audit          # 可选：列出同对象净变更候选，先由 AI 合并（用户确认）
 toolkit release synthesize     # 可选：按对象聚类输出主题与噪声草案（只读）
 toolkit release bump           # 消费变更集：升版本号 + 中文 CHANGELOG + 发布日期
 toolkit release check          # 校验最新版本块亮点数与过程性内容（只读）

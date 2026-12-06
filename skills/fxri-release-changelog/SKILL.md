@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次交付物落在这些产物与动作上——变更集文件（`.changeset/*.md`）、更新日志、版本号、标签、发布与推送——就默认加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常提交（commit message 撰写与 git 提交，由提交规则承接）。
 license: MIT
 metadata:
-  version: "1.4.45"
+  version: "1.4.46"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.45（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.4.46（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
 
 ## 何时使用
 
@@ -80,15 +80,15 @@ metadata:
    - ⚠️ **润色在各自文件内完成**：改写 / 删除条目只作用于原文件，禁止合并成 `consolidated-*` 聚合文件；`release audit`、变更集概览与 `task check` 遇到聚合文件直接报错
    - 判定基准、归并类型、边界与折叠清单留痕按 `references/changelog-format.md` §3 执行；无法确认是否同源时保留原条目，不猜
    - 删除或改写被覆盖的变更集文件后，按净变更重新核对 bump：新能力被整体回退时，相应的 minor 不再成立
-3. 消费发版：`toolkit release bump`（工具不可用时 `npx changeset version`）——从发布说明写版本块，版本号与日期由 changeset 结果注入；工具不可用时按综合规范模板人工写块。默认必须写发布说明；`--allow-auto` 仅作显式降级，使用前须向用户确认并说明未经综合。
+3. 消费发版：`toolkit release bump`（工具不可用时 `npx changeset version`）——从发布说明写版本块，版本号与日期由 changeset 结果注入；工具不可用时由 AI 按综合规范模板写块。默认必须写发布说明；`--allow-auto` 仅作显式降级，使用前须向用户确认并说明未经综合。
 4. 格式化与门禁：按 `references/changelog-format.md` 剥离类型前缀并格式化；语义分组只在 `--history` 追溯或草案中间产物中使用（示例：`### Patch Changes` 下 `- 修复：xxx` 在 `--history` 下归入 `### 🐛 问题修复`）。分组只看类型前缀、与 bump 正交，默认只处理最新块。格式化后跑 `release check` 校验三段式结构、版本意图、过程动词、过程性内容、破坏性迁移与行数上限；失败须回第 2 步重新润色与综合。
-5. 归一：`toolkit release bump` 已在写镜像前自动归一历史块——changesets 写入会把「父条目 + 缩进子项」重排成松散列表（条目之间插空行），不归一会把这个中间态写进归档页，下次归一又整体回退，形成每次发版都出现的空行抖动。人工润色若改动了条目间距，再补跑一次 `toolkit release changelog --history`；项目另有更新日志镜像页（如 `docs/changelog.md`）且手动跑过 `--history` 时，再跑一次 `toolkit release mirror`，否则镜像一致性校验会失败
+5. 归一：`toolkit release bump` 已在写镜像前自动归一历史块——changesets 写入会把「父条目 + 缩进子项」重排成松散列表（条目之间插空行），不归一会把这个中间态写进归档页，下次归一又整体回退，形成每次发版都出现的空行抖动。AI 润色若改动了条目间距，再补跑一次 `toolkit release changelog --history`；项目另有更新日志镜像页（如 `docs/changelog.md`）且手动跑过 `--history` 时，再跑一次 `toolkit release mirror`，否则镜像一致性校验会失败
 6. 清理：删除已消费的 `.changeset/*.md`
 7. 门禁：发布前跑一次项目的**全量**验收命令（如项目的全量 `verify` 脚本）——**关卡设在发布前而非推送前**：发布不可逆、推送可重推；任一步失败即中止发版，不进入提交、打标签、发布
    - 文档站的规则版本表页新增行的「首次发布」须与本次版本一致；不一致先改文档再跑门禁
 8. 发布：提交版本与 CHANGELOG 改动 → 打 `vX.Y.Z` 标签 → 按项目渠道发布（如 `npm publish`）
 
-⚠️ 自动生成的条目必须人工核对润色，与仓库既有 CHANGELOG 风格保持一致。
+⚠️ 自动生成的条目必须由 AI 按规范重写润色，与仓库既有 CHANGELOG 风格保持一致。
 
 ## 手工模式（无 changesets 项目）
 
@@ -100,10 +100,10 @@ metadata:
 | --- | --- |
 | version 后 CHANGELOG 分组标题仍是英文 | 按 references 的映射表补一次格式化 |
 | CHANGELOG 出现「- - 条目」双前缀伪影（变更集条目以 `- ` 开头） | `toolkit release bump/changelog` 已自动还原为顶层条目；手工模式按 references 规则手动清理 |
-| 条目与仓库既有风格不一致 | 人工润色为项目语言与句式，勿保留机器直译 |
-| 变更集遗漏（发版后才发现功能未记录） | 补建变更集随下次发版；本次在发布说明中人工补充 |
+| 条目与仓库既有风格不一致 | 由 AI 按规范改写为项目语言与句式，勿保留机器直译 |
+| 变更集遗漏（发版后才发现功能未记录） | 补建变更集随下次发版；本次在发布说明中由 AI 补充 |
 | `toolkit task check` 报「变更集条目缺类型前缀」 | 打开所列文件，给缺前缀的**顶层条目**按「类型：描述」补前缀（缩进续行随父条目迁属、无需加）；补前缀只改分类信号，不改变 bump 级别 |
-| `toolkit task check` 报「变更集条目未加「- 」列表标记」 | 打开所列文件，把裸行改为 `- 类型：描述`（成因见流程第 1 步）；已发版才发现时按 references「人工事实更正」修 `CHANGELOG.md` 并重跑 `toolkit release mirror` |
+| `toolkit task check` 报「变更集条目未加「- 」列表标记」 | 打开所列文件，把裸行改为 `- 类型：描述`（成因见流程第 1 步）；已发版才发现时按 references「事实更正」修 `CHANGELOG.md` 并重跑 `toolkit release mirror` |
 | 改动已发布却无归档记录（有提交、无任务档） | 先补归档再继续发布后续步骤（归档口径见 `fxri-plan-task`，会话收尾沉淀见 `fxri-plan-recap`）；发版本身不补建档 |
 | 发版后历史块内出现多余空行（`自举一致性` 类零改动用例失败） | `release bump` 已默认归一；仍出现时（旧版本、手工 `changeset version` 或手改）跑 `toolkit release changelog --history`，再补跑 `release mirror` |
 | 格式化时 stderr 报「归类后条目数由 N 降为 M，疑似丢失内容」 | 归类只应搬移条目，减少即疑似丢内容：核对该版本块是否含非纯条目分组（标题下先出现正文）或被保留分组；若已在流程第 2 步按净变更合并，条目减少属预期，对照折叠清单确认后忽略，否则按 references 的归类规则修回 |

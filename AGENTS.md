@@ -67,7 +67,7 @@
 
 流程细节（净变更合并、bump、历史块归一、镜像、提交、打标签、发布、推送）以 `skills/fxri-release-changelog/` 为准。本仓特有约束：
 
-- 步骤 2 的候选审计用 `node dist/cli.js release audit` 与 `node dist/cli.js release synthesize --draft`，发布前按综合规范人工评估，均只提示、不自动改写，不挂进 `pnpm verify`；格式化后用 `node dist/cli.js release check` 校验版本块体量，失败须回综合步骤。
+- 步骤 2 的候选审计用 `node dist/cli.js release audit` 与 `node dist/cli.js release synthesize --draft`，发布前由 AI 按综合规范评估（用户确认），均只提示、不自动改写，不挂进 `pnpm verify`；格式化后用 `node dist/cli.js release check` 校验版本块体量，失败须回综合步骤。
 - 版本、CHANGELOG 与 `docs/changelog.md` 镜像同批提交；发版提交独立于任务收尾提交。
 - ⚠️ `package.json` 的 `release` script 仅含 `build && publish`，禁止直接跑 `pnpm release` 发版。
 - ⚠️ 门禁 `pnpm verify --full` 必须挡在 publish 之前（publish 不可逆，push 失败可重推）。
@@ -95,5 +95,5 @@
 - [ ] 技能用途描述已同步 `docs/guide/skills.md` 技能表与 `skills/README.md`「技能列表」表（含版本标注）
 - [ ] 涉规范载体（convention）的改动：`fxri-plan-recap/SKILL.md` 的 R3 压缩要点已与 `fxri-plan-task/references/conventions-spec.md` 同步
 - [ ] 涉规范载体（convention）的改动：`src/tasks/init.ts` 的 `index.md` / `history.md` 骨架模板与入口壳版本分流、`src/tasks/validate.ts` 的形态告警口径、`src/conventions/` 的形态识别与升级链路、`src/conventions/entry.ts` 的入口壳生成与版本告警已同步
-- [ ] 发布前跑 `node dist/cli.js release audit`，有同对象净变更候选先人工合并；该检查只提示，不挂进 `pnpm verify`
+- [ ] 发布前跑 `node dist/cli.js release audit`，有同对象净变更候选先由 AI 合并（用户确认）；该检查只提示，不挂进 `pnpm verify`
 - [ ] 变更已跑 `pnpm verify` 全绿（单一步骤清单真源，步骤见 `scripts/verify.mjs`）；能力 / 文档 / 技能 / 概念等多面一致已按 `AGENTS.md` 逐面复核
