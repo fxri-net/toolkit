@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { assertNoPendingReports, commitReportHint, commitTask, parseRegisteredPaths, readPendingReports } from "../tasks/commit"
+import { assertNoPendingReports, commitReportHint, commitTask, parseRegisteredPaths, readPendingReports, writePendingReport } from "../tasks/commit"
 import { markReportShown, presentPendingReport } from "../tasks/report"
 import { markPlanShown } from "../tasks/plan"
 import { cacheKeyFor } from "../tasks/cache-key"
@@ -234,14 +234,13 @@ describe("任务级提交隔离", () => {
       expect(result.report.total).toBe(1)
       expect(result.report.status).toBe("进行中")
     }
-    // reportText 供 --format json 与兼容读取；交付由 task report 一次完成
+    // reportText 由提交输出打印一次；JSON 模式在 data.reportText 中交付
     expect(result.reportText).toEqual(renderReport(result.report!))
     expect(result.reportText).toHaveLength(1)
     expect(result.reportText?.[0]).toContain("进度：0/1")
     expect(result.reportText?.[0]).toContain("当前：20261201-测试-任务甲（进行中）")
-    // 提交输出只给下一步命令提示，不再要求人工粘贴正文
     expect(commitReportHint(result.task, result.commit)).toBe(
-      `汇报已生成：${result.task} · ${result.commit}；运行 toolkit task report ${result.task} 打印，贴入回复正文后 --shown`,
+      `汇报已在提交输出中打印：${result.task} · ${result.commit}；贴入回复正文后运行 toolkit task report ${result.task} --shown`,
     )
   })
 
@@ -262,25 +261,29 @@ describe("任务级提交隔离", () => {
     const pending = readPendingReports(dir)
     expect(pending.map((item) => item.task)).toEqual(["20261201-测试-任务甲"])
     expect(pending[0]?.reportText).toEqual(result.reportText)
+    // 提交输出即唯一一次打印：待交付记录已带 printedAt
+    expect(pending[0]?.printedAt).toBeTruthy()
     expect(() => assertNoPendingReports(dir)).toThrow("待交付")
     const presented = presentPendingReport(dir)
     expect(presented?.task).toBe("20261201-测试-任务甲")
     expect(presented?.reportText).toEqual(result.reportText)
-    // 打印后仍保留记录，确认展示后才清除
+    // 已打印只提示待确认，确认展示后才清除
+    expect(presented?.alreadyPrinted).toBe(true)
     expect(readPendingReports(dir)).toHaveLength(1)
     expect(markReportShown(dir)).toEqual(["20261201-测试-任务甲"])
     expect(readPendingReports(dir)).toEqual([])
     expect(() => assertNoPendingReports(dir)).not.toThrow()
   })
 
-  it("未打印禁止确认，打印后确认才清除", () => {
-    const { dir, tasksDir } = makeRepo()
-    writeFileSync(join(dir, "a.txt"), "a\n")
-    writeTask(tasksDir, "20261201-测试-任务甲", ["a.txt"])
-    const file = join(tasksDir, "active", "202612", "20261201-测试-任务甲.md")
-    writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
-    stamp(dir, tasksDir, "任务甲", ["a.txt"])
-    commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+  it("未打印记录禁止确认，打印一次后确认才清除", () => {
+    const { dir } = makeRepo()
+    // 直接写入一条未打印记录，覆盖旧记录 / 手动恢复路径
+    writePendingReport(dir, {
+      task: "20261201-测试-任务甲",
+      commit: "abcdef1",
+      reportText: ["进度：1/1 · 提交：abcdef1 · 当前：20261201-测试-任务甲（已完成） · 下一步：无"],
+      createdAt: new Date().toISOString(),
+    })
     expect(() => markReportShown(dir)).toThrow("尚未打印")
     expect(presentPendingReport(dir)?.alreadyPrinted).toBe(false)
     // 重复调用不重复打印，只返回已展示标记

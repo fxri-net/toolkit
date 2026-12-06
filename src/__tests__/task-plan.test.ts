@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { PLAN_RESUME_HEADING, planHeading } from "../commands/task"
 import {
   PLAN_TTL_MS,
   clearPlanCache,
@@ -188,6 +189,14 @@ describe("计划表临时渲染", () => {
     markPlanShown(dir, hash)
     expect(isPlanShown(dir, hash)).toBe(true)
     expect(isPlanShown(dir, hash, Date.now() + PLAN_TTL_MS + 1000)).toBe(false)
+  })
+
+  it("恢复重印标题与正常出表区分", () => {
+    const id = "20261207-abcdef123456"
+    const revision = "0123456789ab"
+    expect(planHeading(id, revision)).toBe(`计划：${id} · 修订 ${revision}`)
+    expect(planHeading(id, revision, true)).toBe(`计划（恢复重印）：${id} · 修订 ${revision}`)
+    expect(PLAN_RESUME_HEADING).toContain("恢复重印")
   })
 
   it("计划位置行只接受合法的第 N 个共 M 个", () => {

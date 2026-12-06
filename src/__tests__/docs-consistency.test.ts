@@ -181,6 +181,9 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(canonical, "plan-table 未禁止预写").toContain("不得预写")
     expect(canonical, "plan-table 未写表格一致判据").toContain("与工具输出一致")
     expect(canonical, "plan-table 未写标识不展示").toContain("不展示哈希与标识")
+    expect(canonical, "plan-table 未写正常流程一次").toContain("正常流程只展示一次")
+    expect(canonical, "plan-table 未标注恢复重印").toContain("恢复重印")
+    expect(readDoc("skills/fxri-plan-task/references/report.md"), "report 未汇总三条单次打印约束").toContain("计划表、简报与结束汇报都只展示一次")
     for (const file of ["skills/fxri-plan-task/references/gate-auth.md", "skills/fxri-plan-task/references/instruction-ledger.md"]) {
       expect(readDoc(file), `${file} 未指向展示协议`).toContain("展示协议")
     }

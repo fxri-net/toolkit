@@ -149,6 +149,14 @@ function applyStatusFilter(filter: TaskFilter, v?: string): boolean {
   return true
 }
 
+// 计划表标题：正常出表与恢复重印使用不同标识，恢复重印不得冒充正常流程
+export function planHeading(id: string, revision: string, reprint = false): string {
+  return `${reprint ? "计划（恢复重印）" : "计划"}：${id} · 修订 ${revision}`
+}
+
+// 恢复执行重印标题：与正常出表区分
+export const PLAN_RESUME_HEADING = "计划表（恢复重印并续租）："
+
 // 注册 tasks 命令：装配点只负责按序调用
 export function registerTasksCommands(program: Command): void {
   // tasks 域：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出
@@ -1082,7 +1090,7 @@ export function registerTasksCommands(program: Command): void {
             )
             return
           }
-          console.log(`计划：${planIdFor(cwd, hash)} · 修订 ${planHash(table)}`)
+          console.log(planHeading(planIdFor(cwd, hash), planHash(table), true))
           console.log(table)
           console.log(line.hint("工具输出用户不可见，必须贴入回复正文。"))
           return
@@ -1114,7 +1122,7 @@ export function registerTasksCommands(program: Command): void {
             printJson(jsonEnvelope({ command: "task plan", data: planPayload(table, targetHash, planIdFor(cwd, targetHash)) }))
             return
           }
-          console.log(`计划：${planIdFor(cwd, targetHash)} · 修订 ${planHash(table)}`)
+          console.log(planHeading(planIdFor(cwd, targetHash), planHash(table)))
           console.log(table)
           console.log(line.hint(`来源计划保留：${(options.from ?? []).join("、") || "未指定"}；请把其任务改挂 ${planIdFor(cwd, targetHash)} 后重新展示。`))
           return
@@ -1154,7 +1162,7 @@ export function registerTasksCommands(program: Command): void {
           )
           return
         }
-        console.log(`计划：${planIdFor(cwd, hash)} · 修订 ${planHash(table)}`)
+        console.log(planHeading(planIdFor(cwd, hash), planHash(table)))
         console.log(table)
         console.log(line.hint("工具输出用户不可见，必须贴入回复正文。"))
       } catch (e) {
@@ -1187,7 +1195,7 @@ export function registerTasksCommands(program: Command): void {
           )
           return
         }
-        console.log("计划表（重印并续租）：")
+        console.log(PLAN_RESUME_HEADING)
         console.log(result.table)
         console.log(
           line.hint(
@@ -1473,7 +1481,8 @@ export function registerTasksCommands(program: Command): void {
         if (options.format === "json") {
           console.log(JSON.stringify({ schemaVersion: "1.0", command: "task commit", code: 200, message: "已提交", data: result }, null, 2))
         } else if (result.report) {
-          // 汇报由 CLI 产物承载：提示下一命令打印，贴入正文后标记已展示，不再要求人工复制
+          // 提交输出即唯一一次打印：正文在前，确认提示在后
+          if (result.reportText) console.log(formatReportText(result.reportText))
           console.log(commitReportHint(result.task, result.commit))
         } else {
           // 存量任务缺「计划位置」：保留原有提交摘要，不做自由撰写
