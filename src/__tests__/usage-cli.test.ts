@@ -65,7 +65,7 @@ function event(overrides: Partial<SkillUsageEvent> = {}): SkillUsageEvent {
   return {
     schemaVersion: "1.0",
     eventId: "sha256:imported",
-    occurredAt: "2026-11-06T10:00:00.000+08:00",
+    occurredAt: new Date(Date.now() - 60_000).toISOString(),
     agent: "trae",
     sessionId: "s1",
     skill: "fxri-plan-task",

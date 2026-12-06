@@ -928,7 +928,7 @@ describe("文档一致性：提交信息规则模板真源镜像", () => {
     const body = template.replace(/^> 规则更新时间 [^\n]*\n/, "").trim()
     const source = readDoc(".trae/rules/git-commit-message.md")
       .replace(/^---\n[\s\S]*?\n---\n/, "")
-      .replace(/^<!-- 由 toolkit 生成[^\n]*\n\n?/, "")
+      .replace(/^\s*<!-- 由 toolkit 生成[^\n]*\n\n?/, "")
       .trim()
     expect(body).toBe(source)
   })
