@@ -19,7 +19,7 @@ const skillDoc = [
   "",
   "# 演示技能",
   "",
-  "> 本技能版本 1.0.0（随 @fxri/toolkit 同批分发）",
+  "> 本技能版本 1.0.0（随 @fxri/toolkit 同批分发）。被问版本时即报此值；与 `toolkit skill status --session` 的仓库版本不一致时重读 `skills/fxri-demo/SKILL.md`。",
   "",
   "细则见 `references/task-spec.md`。",
   "",
@@ -105,6 +105,32 @@ describe("规范一致性：技能版本递增", () => {
       const file = join(root, rel)
       writeFileSync(file, readFileSync(file, "utf8").replace("| 1.0.0 |", "| 1.0.1 |"), "utf8")
     }
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(0)
+  })
+})
+
+// 版本行预检契约：版本号一致但缺预检路径时仍要拦住，防止技能口径漂移
+describe("规范一致性：版本行会话预检契约", () => {
+  const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }
+
+  it("版本行缺少预检路径时报 error", () => {
+    const legacy = skillDoc.replace(
+      /^> 本技能版本[^\n]*$/m,
+      "> 本技能版本 1.0.0（随 @fxri/toolkit 同批分发）。被问版本时即报此值；与 `toolkit skill status` 的磁盘值不一致，开新会话即可。",
+    )
+    const root = createFixture({ ...base, "skills/fxri-demo/SKILL.md": legacy })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("版本行未给出会话预检路径")
+  })
+
+  it("跨包中立写法放行", () => {
+    const neutral = skillDoc.replace(
+      /^> 本技能版本[^\n]*$/m,
+      "> 本技能版本 1.0.0（随所在技能包同批分发）。被问版本时即报此值；与所在包的技能清单或版本检查结果不一致时重读技能正文。",
+    )
+    const root = createFixture({ ...base, "skills/fxri-demo/SKILL.md": neutral })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(0)
   })

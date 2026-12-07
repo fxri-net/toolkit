@@ -48,6 +48,11 @@ for (const name of skillNames) {
     errors.push(`skills/${name}/SKILL.md 版本双写位不一致：frontmatter ${version || "无"} / 正文 ${body || "无"}`)
   }
   if (!version) errors.push(`skills/${name}/SKILL.md 未声明 metadata.version`)
+  // 版本行须给出会话预检路径：内置技能指向 skill status --session，跨包技能可写版本检查结果
+  const versionLine = /^> 本技能版本[^\n]*/m.exec(text)?.[0] ?? ""
+  if (versionLine && !/skill status --session|版本检查结果/.test(versionLine)) {
+    errors.push(`skills/${name}/SKILL.md 版本行未给出会话预检路径：补「与 skill status --session 的仓库版本不一致时重读」或等价的本地检查方式`)
+  }
   // 技能入口随包分发：不得出现本仓规范编号或仓库脚本路径，读者项目没有这些对象
   for (const [label, pattern] of [
     ["本仓规范编号 C-<n>", /\bC-\d+\b/],

@@ -3,7 +3,7 @@ name: fxri-plan-review
 description: 已落档计划与任务拆分的复核：判断任务是否可独立验收、是否漏项、粒度是否合适，并检查方案是否披露建档与归档安排、改动是否全部留痕，输出新增疏漏与建议。只要用户对已落档计划或任务表达复核意图，或你在开工前想二次校验，就默认加载；用户没点名复核也算。进入后按复核清单取用，没有计划可复核就直接退出。唯一不覆盖：尚未落档的初次方案讨论与发版执行。
 license: MIT
 metadata:
-  version: "1.2.15"
+  version: "1.2.16"
   tier: core
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 任务方案复核
 
-> 本技能版本 1.2.15（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status` 的磁盘值不一致即说明会话上下文已过期，开新会话即可。
+> 本技能版本 1.2.16（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的仓库版本不一致时重读 `skills/fxri-plan-review/SKILL.md`。
 
 ## 何时使用
 
