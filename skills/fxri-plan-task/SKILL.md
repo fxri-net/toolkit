@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 任务生命周期管理与改动留痕：从方案确认到任务归档的全过程——拆解任务、出计划表、逐仓建档、状态流转、开工授权、规范载体迁移升级、归档与沉淀；任何真实改动（文件、平台或低代码配置、数据、文档、设计稿、外部系统对象）都归这里。只要本次会改动、已经改动业务内容，或正在定方案、要改法或要落地方案，或用户提到拆任务、建档、落盘、归档、任务跟踪、规范升级，就默认加载；用户没点名任务管理也算。进入后按首屏分诊取用，没有对应条款直接退出。唯一不覆盖：无改动、无方案的纯问答与只读查询。
 license: MIT
 metadata:
-  version: "1.14.112"
+  version: "1.14.113"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.112（随包分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.113（随包分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -134,6 +134,8 @@ metadata:
 ### 5. 归档
 
 按 `archive-spec.md` 执行：先按四级时间源取证 `completed`、转已完成，再调用 `toolkit task archive` 归档；工具不可用时手工归档。归档后回报路径，未归档不得提交。归档前提示存在未提交归档块时，按 `references/warning-actions.md` 让用户选择，默认推荐合并、不强制。整理归档块只用 `archive merge / materialize / check`，不手改文本。**触达比对须在归档前跑完**，无脚本则跳过；缺用户原话与意图判定按 `gate-auth.md` §六补齐。
+
+**纯整理任务不归档**：详见归档参考。
 
 ### 5.5 任务级规范沉淀（归档后执行）
 
