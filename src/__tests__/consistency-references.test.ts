@@ -19,7 +19,7 @@ const skillDoc = [
   "",
   "# 演示技能",
   "",
-  "> 本技能版本 1.0.0（随 @fxri/toolkit 同批分发）。被问版本时即报此值；与 `toolkit skill status --session` 的仓库版本不一致时重读 `skills/fxri-demo/SKILL.md`。",
+  "> 本技能版本 1.0.0（随 @fxri/toolkit 同批分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。",
   "",
   "细则见 `references/task-spec.md`。",
   "",
@@ -133,6 +133,17 @@ describe("规范一致性：版本行会话预检契约", () => {
     const root = createFixture({ ...base, "skills/fxri-demo/SKILL.md": neutral })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(0)
+  })
+
+  it("版本行出现仓库相对路径时报 error", () => {
+    const leaked = skillDoc.replace(
+      /^> 本技能版本[^\n]*$/m,
+      "> 本技能版本 1.0.0（随 @fxri/toolkit 同批分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读 `skills/fxri-demo/SKILL.md`。",
+    )
+    const root = createFixture({ ...base, "skills/fxri-demo/SKILL.md": leaked })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("版本行含仓库相对路径")
   })
 })
 

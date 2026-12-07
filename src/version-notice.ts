@@ -67,6 +67,6 @@ export function versionNotice(input: VersionNoticeInput): string | null {
   const from = cache.lastSeenVersion
   // 人工直接调用给完整处置；AI 协作只给一行，避免每条命令重复打扰
   return input.tty
-    ? `⚠️ toolkit 已从 ${from} 升级到 ${current}。本会话加载的技能正文可能已过期：运行 toolkit skill status --session 查看落后项，重读对应 SKILL.md 即可，不必开新会话。查看完整更新：toolkit skill status`
-    : `⚠️ toolkit 已从 ${from} 升级到 ${current}；本会话加载的技能正文可能已过期：运行 toolkit skill status --session 查看落后项，重读对应 SKILL.md 即可，不必开新会话`
+    ? `⚠️ toolkit 已从 ${from} 升级到 ${current}。本会话加载的技能正文可能已过期：运行 toolkit skill status --session 查看落后项，从技能源目录重读对应 SKILL.md 即可，不必开新会话。查看完整更新：toolkit skill status`
+    : `⚠️ toolkit 已从 ${from} 升级到 ${current}；本会话加载的技能正文可能已过期：运行 toolkit skill status --session 查看落后项，从技能源目录重读对应 SKILL.md 即可，不必开新会话`
 }

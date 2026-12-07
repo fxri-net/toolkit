@@ -81,7 +81,7 @@
 
 - 技能：新增、删除、改名或 description 变更后，用 `pnpm dev skill install`（等价 `node dist/cli.js skill install`）按缺省作用域安装到全局技能目录；本仓不维护项目面技能副本与薄壳，`.agents/skills/` 只放 `task init` 生成的 `toolkit-conventions` 规范入口壳。
 - 规则：`.trae/rules/git-commit-message.md` 由 `node dist/cli.js rule sync` 生成（含 `generated_by` / `generated_sha256`，勿手改）；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳。手改或未同步由 `src/__tests__/rules-sync.test.ts` 拦截。
-- CLI：技能正文里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`；改 `src/` 后先 `pnpm build`，保证验证的是最新代码。
+- CLI：技能正文与全局规则里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`（对外分发的规则与技能文本仍保留 `toolkit` 写法）；改 `src/` 后先 `pnpm build`，保证验证的是最新代码。
 - 全局安装只服务其他项目；`scripts/check-skill-live.mjs` 只作可选环境体检，不进门禁。
 
 ## 维护者发布前核对

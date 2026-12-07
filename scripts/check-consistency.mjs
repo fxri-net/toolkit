@@ -53,6 +53,10 @@ for (const name of skillNames) {
   if (versionLine && !/skill status --session|版本检查结果/.test(versionLine)) {
     errors.push(`skills/${name}/SKILL.md 版本行未给出会话预检路径：补「与 skill status --session 的仓库版本不一致时重读」或等价的本地检查方式`)
   }
+  // 版本行不得写仓库相对路径：技能随包分发，用户侧只有技能源目录
+  if (versionLine && /skills\/[^\s`]*SKILL\.md/.test(versionLine)) {
+    errors.push(`skills/${name}/SKILL.md 版本行含仓库相对路径：改为「重读技能正文（技能源见 toolkit skill status）」`)
+  }
   // 技能入口随包分发：不得出现本仓规范编号或仓库脚本路径，读者项目没有这些对象
   for (const [label, pattern] of [
     ["本仓规范编号 C-<n>", /\bC-\d+\b/],
@@ -224,6 +228,8 @@ for (const name of skillNames) {
     // 只扫随包技能正文：SKILL.md、references / assets 下的 markdown
     if (!/(^|\/)(SKILL\.md|references\/.+\.md|assets\/.+\.md)$/.test(file)) continue
     const text = read(file)
+    // 版本行自带「技能源」声明，不能拿来替代正文引用的兜底句：判兜底前先剔除
+    const textWithoutVersion = text.replace(/^> 本技能版本[^\n]*$/m, "")
     const body = stripCode(text)
     // 远端链接：frontmatter source 与明确标注可选的链接行除外
     body.split("\n").forEach((line, index) => {
@@ -244,7 +250,7 @@ for (const name of skillNames) {
         }
         continue
       }
-      if (/\.\.\/fxri-[^/]+\//.test(target) && !SIBLING_FALLBACK.test(text)) {
+      if (/\.\.\/fxri-[^/]+\//.test(target) && !SIBLING_FALLBACK.test(textWithoutVersion)) {
         errors.push(`${file} 的兄弟技能引用 ${target} 缺少「技能源 / 包内真源」兜底（C-49）`)
         continue
       }
@@ -252,7 +258,7 @@ for (const name of skillNames) {
     }
     // 兄弟技能行内引用：允许，但整篇须有兜底句；带 ../ 与裸 fxri-*/references 两种写法都算
     const siblingInline = [...text.matchAll(/`((?:\.\.\/)*fxri-[a-z][a-z0-9-]*\/[^`]+\.md)`/g)].map((match) => match[1])
-    if (siblingInline.length > 0 && !SIBLING_FALLBACK.test(text)) {
+    if (siblingInline.length > 0 && !SIBLING_FALLBACK.test(textWithoutVersion)) {
       errors.push(`${file} 的兄弟技能引用 ${siblingInline[0]} 缺少「技能源 / 包内真源」兜底（C-49）`)
     }
   }

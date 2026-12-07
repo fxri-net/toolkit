@@ -8,7 +8,7 @@ title: 发版与升级
 
 旧版本升级后，项目内跑 `toolkit upgrade` 迁移旧工程与本机数据；`toolkit status` 自查。技能**默认自动跟随** CLI 升级；副本形式需重跑 `toolkit skill install`，项目面由 `prepare` 钩子刷新。
 
-磁盘上的技能已是最新，会话里的正文是加载时快照：升级后的第一条 `toolkit` 命令会在 stderr 提示一次会话上下文可能过期，按提示跑 `toolkit skill status --session` 查看落后项，重读对应 `SKILL.md` 即可继续，不必开新会话。命令与检查步骤见 [操作手册 · 升级](../handbook#升级)，Node 版本兼容见 [完整攻略 · 升级与版本兼容](../guide/release#升级与版本兼容)。
+磁盘上的技能已是最新，会话里的正文是加载时快照：升级后的第一条 `toolkit` 命令会在 stderr 提示一次会话上下文可能过期，按提示跑 `toolkit skill status --session` 查看落后项，重读该技能正文（技能源见 `toolkit skill status`）即可继续，不必开新会话。命令与检查步骤见 [操作手册 · 升级](../handbook#升级)，Node 版本兼容见 [完整攻略 · 升级与版本兼容](../guide/release#升级与版本兼容)。
 
 ## 任务做完必须提交、发版、推送吗？
 

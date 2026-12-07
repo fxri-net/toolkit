@@ -36,6 +36,7 @@ describe("升级后版本提醒", () => {
     const first = versionNotice({ version: "1.0.1", cacheFile })
     expect(first).toContain("已从 1.0.0 升级到 1.0.1")
     expect(first).toContain("skill status --session")
+    expect(first).toContain("技能源")
     expect(first).toContain("重读")
     expect(versionNotice({ version: "1.0.1", cacheFile })).toBeNull()
   })
