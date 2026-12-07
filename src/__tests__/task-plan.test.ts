@@ -19,10 +19,12 @@ import {
   readPlanTable,
   removePlanTemp,
   renderPlanTable,
+  requirementItemOf,
   showPlanTable,
   sweepPlanTemps,
   writePlanTemp,
 } from "../tasks/plan"
+import { checkPlanRequirements } from "../tasks/plan-gate"
 import { tempDir } from "./helpers"
 
 describe("计划表临时渲染", () => {
@@ -203,5 +205,32 @@ describe("计划表临时渲染", () => {
     expect(parsePlanPositionLine("> 计划位置：第 2 个（共 7 个）；前置：无；后继：无")).toEqual({ current: 2, total: 7 })
     expect(parsePlanPositionLine("> 计划位置：待排期")).toBeNull()
     expect(parsePlanPositionLine("> 计划位置：第 8 个（共 7 个）")).toBeNull()
+  })
+})
+
+// 需求项粒度：一条消息可含多个需求项，各自建任务；一个需求项不按完成面拆
+describe("需求项粒度", () => {
+  const multi = parsePlanRows(["R1|任务甲|原句|执行|已授权|待办", "R2|任务乙|原句|执行|已授权|待办"])
+
+  it("解析 > 需求项 行的 ID 与用户可见结果", () => {
+    expect(requirementItemOf("> 需求项：R1 用户可以导出报表")).toEqual({ id: "R1", outcome: "用户可以导出报表" })
+    expect(requirementItemOf("## 背景")).toBeNull()
+  })
+
+  it("单任务计划不要求需求项行", () => {
+    expect(checkPlanRequirements(parsePlanRows(["R1|任务|原句|执行|已授权|待办"]))).toEqual({ ok: true })
+  })
+
+  it("多需求项计划要求需求 ID 唯一且任务声明一致", () => {
+    expect(checkPlanRequirements(multi).ok).toBe(true)
+    expect(checkPlanRequirements(multi, "## 背景").ok).toBe(false)
+    expect(checkPlanRequirements(multi, "> 需求项：R3 结果").ok).toBe(false)
+    expect(checkPlanRequirements(multi, "> 需求项：R1 结果")).toEqual({ ok: true })
+    expect(checkPlanRequirements(multi, "# 任务甲\n\n> 需求项：R2 结果").ok).toBe(false)
+  })
+
+  it("需求 ID 重复或非法时报错", () => {
+    expect(checkPlanRequirements(parsePlanRows(["R1|任务甲|原句|执行|已授权|待办", "R1|任务乙|原句|执行|已授权|待办"])).ok).toBe(false)
+    expect(checkPlanRequirements(parsePlanRows(["A1|任务甲|原句|执行|已授权|待办", "R2|任务乙|原句|执行|已授权|待办"])).ok).toBe(false)
   })
 })

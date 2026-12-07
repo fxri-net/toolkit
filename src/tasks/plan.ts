@@ -25,6 +25,17 @@ export const PLAN_COLUMNS = ["顺序", "需求 ID", "任务", "原始指令", "�
 // 执行方式闭集：决定授权后建档与推进方式
 export const PLAN_ACTIONS = ["执行", "仅建档", "单独授权", "只读"] as const
 
+// 需求项行：多需求项计划里，每条任务用「> 需求项：R<n> <用户可见结果>」声明对应的需求项
+export interface RequirementItem {
+  id: string
+  outcome: string
+}
+
+export function requirementItemOf(content: string): RequirementItem | null {
+  const matched = /^> 需求项：\s*(R\d+)\s+(.+)$/m.exec(content.replace(/\r\n?/g, "\n"))
+  return matched ? { id: matched[1]!, outcome: matched[2]!.trim() } : null
+}
+
 // 渲染固定列 Markdown 表：顺序从 1 连续、行序即执行顺序
 export function renderPlanTable(rows: PlanRow[]): string {
   const header = `| ${PLAN_COLUMNS.join(" | ")} |`

@@ -1,8 +1,9 @@
 // CheckIssue.line 行号定位：frontmatter 键问题指向键所在行、正文问题指向命中行、文件级问题不带行号
 import { describe, it, expect } from "vitest"
-import { rmSync, renameSync } from "node:fs"
+import { mkdirSync, rmSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { makeTasksDir, writeActiveTask } from "./helpers"
+import { makeTasksDir, tempDir, writeActiveTask } from "./helpers"
+import { parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
 import { validateTasks } from "../tasks/validate"
 
 describe("CheckIssue.line 行号定位", () => {
@@ -60,6 +61,36 @@ describe("CheckIssue.line 行号定位", () => {
     expect(both.filter((i) => i.level === "warn" && i.message.includes("缺少「> 计划"))).toHaveLength(2)
     expect(both.some((i) => i.level === "error" && i.message.includes("计划哈希"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("多需求项计划缺需求项声明时报 error，补齐后通过", () => {
+    const root = tempDir("fxts-tk-req-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    mkdirSync(join(tasksDir, "active"), { recursive: true })
+    mkdirSync(join(tasksDir, "archive"), { recursive: true })
+    const table = renderPlanTable(
+      parsePlanRows(["R1|任务甲|原句|执行|已授权|待办", "R2|任务乙|原句|执行|已授权|待办"]),
+    )
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    const id = planIdFor(root, hash)
+    const body = `> 计划：${id}`
+    writeActiveTask(tasksDir, "20260903-唐启云-任务甲.md", { status: "进行中", title: "任务甲", body })
+    writeActiveTask(tasksDir, "20260903-唐启云-任务乙.md", { status: "进行中", title: "任务乙", body })
+    expect(validateTasks(tasksDir, root).issues.some((i) => i.check === "plan-requirement")).toBe(true)
+    writeActiveTask(tasksDir, "20260903-唐启云-任务甲.md", {
+      status: "进行中",
+      title: "任务甲",
+      body: `${body}\n> 需求项：R1 完成任务甲`,
+    })
+    writeActiveTask(tasksDir, "20260903-唐启云-任务乙.md", {
+      status: "进行中",
+      title: "任务乙",
+      body: `${body}\n> 需求项：R2 完成任务乙`,
+    })
+    expect(validateTasks(tasksDir, root).issues.some((i) => i.check === "plan-requirement")).toBe(false)
+    rmSync(root, { recursive: true, force: true })
   })
 
   it("文件级问题（active 根目录直放）不带行号", () => {

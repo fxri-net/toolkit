@@ -13,6 +13,7 @@ import {
   parsePlanTable,
   planIdFor,
   readPlanTable,
+  requirementItemOf,
   showPlanTable,
   type PlanRow,
 } from "./plan"
@@ -69,6 +70,34 @@ function assertPlanPrefiled(rows: PlanRow[], tableHash: string, tasksDir: string
   if (!result.ok) throw new Error(result.detail ?? "整表预建档未完成")
 }
 
+// 需求项门禁：一条用户消息可含多个需求项，各自建任务；多需求项计划里需求 ID 唯一，
+// 任务档用「> 需求项：R<n> <用户可见结果>」声明对应项。单任务计划不要求。
+export function checkPlanRequirements(rows: PlanRow[], content?: string): { ok: boolean; detail?: string } {
+  const executable = rows.filter((row) => row.action === "执行" || row.action === "仅建档")
+  if (executable.length <= 1) return { ok: true }
+  const ids = executable.map((row) => row.requirement.trim())
+  if (ids.some((id) => !/^R\d+$/.test(id))) {
+    return { ok: false, detail: "计划表需求 ID 须为非空 R<n>：一行对应一个可独立交付的需求项" }
+  }
+  if (new Set(ids).size !== ids.length) {
+    return { ok: false, detail: `计划表需求 ID 重复：${ids.join("、")}；同一需求项只保留一行，不得按完成面拆成多行` }
+  }
+  if (content === undefined) return { ok: true }
+  const item = requirementItemOf(content)
+  if (!item) {
+    return { ok: false, detail: "多需求项计划的任务档须写「> 需求项：R<n> <一句话用户可见结果>」；一条消息可含多个需求项，各自建任务" }
+  }
+  if (!ids.includes(item.id)) {
+    return { ok: false, detail: `任务档需求项 ${item.id} 不在计划表中；需求项须与所在行需求 ID 一致` }
+  }
+  const title = titleOf(content)
+  const row = title ? executable.find((item) => item.task === title) : undefined
+  if (row && row.requirement !== item.id) {
+    return { ok: false, detail: `任务档需求项 ${item.id} 与计划行 ${row.requirement} 不一致；需求项须与所在行需求 ID 一致` }
+  }
+  return { ok: true }
+}
+
 // 任务目录是否在当前项目之外：项目外没有缓存可查，只校验哈希一致
 export function isExternalTasksDir(tasksDir: string, cwd: string): boolean {
   return !isInside(resolve(tasksDir), resolve(findProjectRoot(cwd)))
@@ -114,6 +143,8 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
     }
     if (input.content !== undefined && titleOf(input.content)) {
       assertPlanPrefiled(rows, provided, input.tasksDir)
+      const requirements = checkPlanRequirements(rows, input.content)
+      if (!requirements.ok) throw new Error(requirements.detail ?? "多需求项计划缺少需求项声明")
       assertPlanSerialOrder({ cwd: input.cwd, tasksDir: input.tasksDir, content: input.content })
     }
   }

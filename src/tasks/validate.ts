@@ -7,7 +7,7 @@ import { parseFrontmatter, titleOf } from "./parse"
 import { DIRTY_OWNER_STATUSES, IN_FLIGHT_STATUSES } from "./types"
 import { parseRegisteredPaths } from "./commit"
 import { parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } from "./plan"
-import { checkPlanPrefiling, isExternalTasksDir } from "./plan-gate"
+import { checkPlanPrefiling, checkPlanRequirements, isExternalTasksDir } from "./plan-gate"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
 import { readDeclaredEndpoints, validateTaskFile } from "./validate-file"
@@ -99,6 +99,10 @@ function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string)
     if (parsed.error) {
       issues.push({ level: "error", file: name, check: "plan-schema", message: parsed.error })
       continue
+    }
+    const requirements = checkPlanRequirements(parsed.rows, content)
+    if (!requirements.ok) {
+      issues.push({ level: "error", file: name, check: "plan-requirement", message: requirements.detail ?? "多需求项计划缺少需求项声明" })
     }
     const title = titleOf(content)
     if (title) {

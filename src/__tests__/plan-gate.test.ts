@@ -155,13 +155,13 @@ describe("计划门禁：最新哈希与整表预建档", () => {
     const ctx = twoRowPlan()
     const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
       title: "任务甲",
-      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}`,
+      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}\n> 需求项：R1 完成任务甲`,
     })
     const content = readFileSync(first, "utf8")
     expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content })).toThrow("整表预建档未完成")
     writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
       title: "任务乙",
-      body: `> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无\n> 计划：${ctx.id}`,
+      body: `> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无\n> 计划：${ctx.id}\n> 需求项：R2 完成任务乙`,
     })
     expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content }).external).toBe(false)
   })
@@ -236,7 +236,7 @@ describe("计划门禁：错误分支与边界", () => {
     const ctx = twoRowPlan()
     const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
       title: "任务甲",
-      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}`,
+      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}\n> 需求项：R1 完成任务甲`,
     })
     writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
       title: "任务乙",
@@ -249,10 +249,25 @@ describe("计划门禁：错误分支与边界", () => {
     const ctx = twoRowPlan()
     const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
       title: "任务甲",
-      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}`,
+      body: `> 计划位置：第 1 个（共 2 个）；前置：无；后继：任务乙\n> 计划：${ctx.id}\n> 需求项：R1 完成任务甲`,
     })
-    writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", { title: "任务乙", body: `> 计划：${ctx.id}` })
+    writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", { title: "任务乙", body: `> 计划：${ctx.id}\n> 需求项：R2 完成任务乙` })
     expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(first, "utf8") }).external).toBe(false)
+  })
+
+  it("需求项与计划行不一致时拒绝转进行中", () => {
+    const ctx = twoRowPlan()
+    const first = writeActiveTask(ctx.tasksDir, "20261202-测试-任务甲.md", {
+      title: "任务甲",
+      body: `> 计划：${ctx.id}\n> 需求项：R2 完成任务甲`,
+    })
+    writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
+      title: "任务乙",
+      body: `> 计划：${ctx.id}\n> 需求项：R2 完成任务乙`,
+    })
+    expect(() =>
+      assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(first, "utf8") }),
+    ).toThrow("需求项")
   })
 
   it("归档任务只核对存在，不追溯旧哈希", () => {
@@ -260,7 +275,7 @@ describe("计划门禁：错误分支与边界", () => {
     writeArchiveFile(ctx.tasksDir, "2026-12-02", [{ title: "任务甲", completed: "2026-12-02 10:00:00", body: "> 计划：20261202-deadbeef1234" }])
     const second = writeActiveTask(ctx.tasksDir, "20261202-测试-任务乙.md", {
       title: "任务乙",
-      body: `> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无\n> 计划：${ctx.id}`,
+      body: `> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无\n> 计划：${ctx.id}\n> 需求项：R2 完成任务乙`,
     })
     expect(assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content: readFileSync(second, "utf8") }).external).toBe(false)
   })
