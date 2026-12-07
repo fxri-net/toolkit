@@ -423,6 +423,20 @@ ${rows}
     rmSync(cwd, { recursive: true, force: true })
   })
 
+  it("当前语义写成纯采用式指针时告警，路由句不告警", () => {
+    const dir = makeTmp("fxts-tk-conv-cell-pointer-")
+    const cwd = makeTmp("fxts-tk-conv-cell-pointer-cwd-")
+    build(dir, "| C-1 | 四级时间源 | 本仓口径：采用概念「单一真源」 | common | [common.md](./common.md) |")
+
+    const warns = warnTexts(dir, cwd)
+    expect(warns.filter((m) => m.includes("纯指针"))).toHaveLength(1)
+
+    build(dir, "| C-1 | 四级时间源 | 建档时：当场打点优先；细则见技能 fxri-demo | common | [common.md](./common.md) |")
+    expect(warnTexts(dir, cwd).filter((m) => m.includes("纯指针"))).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
   it("归属分册与源列指向不同分册时告警", () => {
     const dir = makeTmp("fxts-tk-conv-cell-owner-src-")
     const cwd = makeTmp("fxts-tk-conv-cell-owner-src-cwd-")

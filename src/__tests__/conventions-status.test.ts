@@ -272,6 +272,15 @@ describe("索引体检", () => {
     expect(report.items.filter((i) => i.message.includes("活跃条目 C-9 未出现在索引表"))).toHaveLength(1)
   })
 
+  it("当前语义写成纯采用式指针时告警", () => {
+    const root = makeDir("fxts-tk-status-pointer-")
+    const cwd = makeDir("fxts-tk-status-pointer-cwd-")
+    makeCarrier(root, `| ${idOf(1)} | 四级时间源 | 本仓口径：采用概念「单一真源」 | common | [common.md](./common.md) |`)
+
+    const report = conventionsStatus(root, cwd)
+    expect(report.items.filter((i) => i.message.includes("纯指针"))).toHaveLength(1)
+  })
+
   it("源列重复本行 ID 时告警", () => {
     const root = makeDir("fxts-tk-status-selfid-")
     const cwd = makeDir("fxts-tk-status-selfid-cwd-")

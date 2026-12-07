@@ -32,6 +32,9 @@ const STRAY_SOURCE_PATTERN = /^[-*]\s+(?:\*\*)?确立来源/
 // history.md「修订内容」列禁用语料：自指套话与重复索引列的条文去向
 const HISTORY_FILLER_PATTERN = /本次起入表|新立条目：|条文全文落/
 
+// 纯指针判据：当前语义只写「采用 / 见 + 概念 / 技能」时没有适用条件，读取侧无法路由
+const PURE_POINTER_PATTERN = /^(?:本仓口径：)?(?:采用|见)(?:概念|技能)/
+
 // 单条形态偏离：file 为绝对路径（各调用方按自身现场渲染），line 为 1 基行号（列集合类偏离无单一行号）
 export interface ShapeDefect {
   file: string
@@ -190,6 +193,14 @@ function indexCellDefects(state: CarrierState): ShapeDefect[] {
     report(
       semanticRows.map((row) => row.line),
       `${INDEX_FILE} 条目 ${semanticRows[0]!.id} 等的「${INDEX_ANCHOR_HEADER}」缺全角冒号：应写作「何时适用：一句话要求」，语义重写须人工确认`,
+    )
+  }
+
+  const pointerRows = rows.filter((row) => PURE_POINTER_PATTERN.test(row.semantic.trim()))
+  if (pointerRows.length > 0) {
+    report(
+      pointerRows.map((row) => row.line),
+      `${INDEX_FILE} 条目 ${pointerRows[0]!.id} 等的「${INDEX_ANCHOR_HEADER}」是纯指针：须写「何时适用：一句话要求」，细则指向可加载载体；概念目录不承担运行时加载`,
     )
   }
 
