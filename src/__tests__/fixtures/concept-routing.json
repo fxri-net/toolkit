@@ -21,6 +21,7 @@
     { "text": "概念目录迭代", "expect": "concept-evolution" },
     { "text": "规则越补越漏", "expect": "admission-first" },
     { "text": "删除后无法恢复", "expect": "safe-delete" },
+    { "text": "查看状态却改了文件", "expect": "side-effect-isolation" },
     { "text": "产物跑到父目录", "expect": "path-boundary" },
     { "text": "升级后配置丢了", "expect": "migration-backup" },
     { "text": "提交里带手机号", "expect": "privacy-redaction" },
