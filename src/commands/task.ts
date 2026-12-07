@@ -48,6 +48,7 @@ import { assertNoPendingReports, commitReportHint, commitTask, readPendingReport
 import { markReportShown, presentPendingReport } from "../tasks/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { verifyTask } from "../tasks/verify-task"
+import { reviewTasks } from "../tasks/review"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
 import { resolveRedactEnabled } from "../privacy/redact"
@@ -1570,6 +1571,28 @@ export function registerTasksCommands(program: Command): void {
       // 只读命令同样按唯一信号推断；推断不出只报候选，不改退出码；显式 --dir 按单目标处理
       if (options.dir === undefined && !(await ensureProjectSelected({ readOnly: true }))) return
       runTasksCheck(options)
+    })
+
+  addTasksCommonOptions(tasksCmd.command("review").description("任务取证：只读输出重复候选 / 校验证据 / 计划一致性 / 触达面命中，供复核与建档使用"))
+    .option("--keyword <word>", "触达面命中关键词（可重复；只扫 active 正文，不写盘）", collectValue, [])
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action(async (options: TasksCommonOptions & { keyword?: string[]; format?: string }) => {
+      if (isWorkspaceContext() && options.dir === undefined) {
+        console.error("⚠️ 任务取证不支持容器级汇总；请进入具体项目会话或用 --dir 指定任务目录")
+        process.exitCode = 1
+        return
+      }
+      if (options.dir === undefined && !(await ensureProjectSelected({ readOnly: true }))) return
+      if (!assertJsonFormat(options.format)) return
+      const ctx = resolveTasksContext(options)
+      if (!ctx) return
+      try {
+        const evidence = reviewTasks(ctx.dir, process.cwd(), options.keyword ?? [])
+        printJson(jsonEnvelope({ command: "task review", data: evidence }))
+      } catch (e) {
+        console.error(`⚠️ 取证失败：${(e as Error).message}`)
+        process.exitCode = 1
+      }
     })
 
   addTasksCommonOptions(tasksCmd.command("normalize").description("任务区归一化：默认只读检查，--fix 修复（含去 BOM）"))

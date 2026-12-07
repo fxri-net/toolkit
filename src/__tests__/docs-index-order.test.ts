@@ -106,6 +106,7 @@ describe("索引顺序与命令覆盖", () => {
       "skill-sources": "skill",
       "docs-theme": "docs",
       "docs-check": "docs",
+      "task-review": "task",
     }
     const expected: string[] = []
     for (const path of groupPaths("参考").filter((item) => item.startsWith("cli/"))) {
