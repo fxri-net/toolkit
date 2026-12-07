@@ -1,7 +1,7 @@
 // 整体状态聚合单测：健康 / 有问题 / 未初始化三种现场，以及 --check 退出码与统一信封
 // 各域取数一律 mock 真实实现的导出函数，只验证聚合层的问题映射与计数，不在测试内复刻域内规则
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { mkdirSync, rmSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tempDir } from "./helpers"
 
@@ -106,6 +106,35 @@ describe("collectStatus 三现场", () => {
     // 版本与弃用项取自注册表静态登记
     expect(report.deprecated.length).toBeGreaterThan(0)
     expect(report.runtimeHits).toEqual([])
+  })
+
+  it("规范载体已初始化：任务目录下的 conventions 能被识别", () => {
+    const dir = makeDir(true)
+    mkdirSync(join(dir, ".tasks", "conventions"), { recursive: true })
+    writeFileSync(
+      join(dir, ".tasks", "conventions", "index.md"),
+      [
+        "<!-- toolkit-conventions: v3.0 -->",
+        "# 项目协作规范索引",
+        "",
+        "## 一、端清单",
+        "",
+        "| 端名 | 说明 |",
+        "| --- | --- |",
+        "",
+        "## 二、索引",
+        "",
+        "| ID | 规则 | 当前语义 | 归属 | 单一事实源 |",
+        "| --- | --- | --- | --- | --- |",
+        "",
+        "## 三、用法说明",
+        "",
+      ].join("\n"),
+    )
+    const report = collectStatus("1.2.3", dir)
+    const carrier = report.sections.find((section) => section.id === "carrier")
+    expect(carrier?.summary).not.toBe("规范载体未初始化")
+    expect(carrier?.summary).toContain("入口层")
   })
 
   it("有问题现场：各域问题按 scope 汇总，error 决定整体结论", () => {

@@ -232,7 +232,10 @@ function versionDomain(version: string, deprecated: CommandMigrationRow[], hits:
 function carrierDomain(cwd: string, tasksAbs: string): DomainResult {
   let report
   try {
-    report = conventionsStatus(resolveCarrierRoot(tasksAbs, cwd), cwd)
+    // 入口壳与本地配置按调用方所属项目根判定；载体读取根是任务目录，不能把项目根当任务目录传入
+    const info = resolveProject(cwd)
+    const base = info.source === "workspace" ? resolveCarrierRoot(tasksAbs, cwd) : info.root
+    report = conventionsStatus(tasksAbs, base)
   } catch (e) {
     return { summary: `规范载体体检失败（跳过）：${(e as Error).message}`, issues: [] }
   }

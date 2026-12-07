@@ -40,7 +40,7 @@
 | C-42 | 多系统与多 Shell | 写命令或平台分支时：平台差异只进适配层，两平台各有单测，文档给多平台写法 | platform | [platform.md](./platform.md) |
 | C-43 | 段落级可读性 | 写正文段落时：一段一行、渲染段与逻辑句分号上限指向 `scripts/check-docs-readability.mjs` 常量、中文排版不留多余空格且链接与中英边界留空格、并列 ≥5 改列表 | docs | [docs.md](./docs.md) |
 | C-44 | 自检脚本配假现场 | 改 `scripts/check-*.mjs` 时：每个新增或修改的校验都要有假现场用例（合规通过 / 违规报出），容错分支同样要锁 | testing | [testing.md](./testing.md) |
-| C-45 | 命名与封装统一 | 写代码或命名时：动词族与谓词形态固定、参数用 options/config、当前源码不用 fx 前缀（新增前缀须先立目录与白名单）、全局命名带 FX_TOOLKIT_ 标识；展示基建须收敛单模块并落门禁；未发布与内部实现整体改名、不留双读双写或双形态，仅已发布外部面只读兼容并写明移除版本；运行时产物命名以 `docs/guide/git.md` 与 `src/runtime-artifacts.ts` 为单源 | common | [common.md](./common.md) |
+| C-45 | 命名与封装统一 | 写代码或命名时：动词族与谓词形态固定、参数用 options/config、整体改名不留兼容层；细则见 common.md | common | [common.md](./common.md) |
 | C-46 | 运行时版本基线 | 写代码时：以 engines 为唯一基线、只用基线已稳定 API、最低版本须有 CI 回归入口、类型声明与基线一致 | platform | [platform.md](./platform.md) |
 | C-47 | 交互与入口统一 | 新增或改命令入口 / 交互时：交互走 `cli-ui` 基座，写操作预览 + 确认 + `--yes`，裸命令按域类型给视图，强制交互用 `--interactive`，入口矩阵以 `docs/cli.md` 为准 | common | [common.md](./common.md)、[cli.md](../../docs/cli.md) |
 | C-48 | 单一真源与事实注册表 | 改代码、文档或技能前：同一事实只留一个 owner，按派生 > 指针 > 生成 > 校验选手段，用户可见事实不得只放本仓，新增事实先登记 `F-<n>` | common | [common.md](./common.md) |
@@ -55,7 +55,7 @@
 | C-58 | 使用者文案口径 | 写使用者页面时：主语是工具、单页单一收件人、以委托语组织；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md)、[docs.md](./docs.md) |
 | C-59 | 规则文本收件人 | 写规则模块或规则页可复制块时：收件人是 AI，凡指向用户的授权、确认与选择一律写「用户」，`你` 只用于给 AI 定角色 | common | [common.md](./common.md) |
 | C-60 | 能力变更多面一致 | 能力变更归档前：按面清单逐面核对并标注已同步 / 无触达；最少两方即成立，本仓面含能力自身、文档、skills、concepts、变更集、规则锚点、conventions | common | [AGENTS.md](../../AGENTS.md) 质量门 |
-| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 `MAJOR.MINOR` 两位并用 `schemaVersion`；载体标记与壳标记同样两段式（如 `v3.0`），历史整数仅 legacy 读取、新增由 `check-version-markers` 机检拦截；各契约独立递增，同批次同影响只升一次且不得跳级；全部版本面登记在 `scripts/version-surfaces.mjs`，由 `check-version-deltas` 逐提交校验；读取兼容旧写法 | common | [common.md](./common.md) |
+| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 MAJOR.MINOR 两位、用 schemaVersion、同批次只升一次且不跳级；细则见 common.md | common | [common.md](./common.md) |
 | C-62 | 单一主入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
 | C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) |
 | C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有可核验的交付物改动即可，类型不作限定（仓库文件只是其中一类）；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) |
@@ -67,7 +67,7 @@
 | C-72 | 规则通用性与可选标注 | 写全局规则或规则模块时：只写跨项目通用纪律；仅部分项目成立的步骤（发布、CI、变更集、特定工具）用「【可选】」标注适用条件；必然事件（流水线自动执行、工具默认行为）不复述 | common | [AGENTS.md](../../AGENTS.md) 质量门 5、[docs/rules/ai.md](../../docs/rules/ai.md)「怎么改这份规则」 |
 | C-73 | 分发技能实现中立 | 写随包技能时：正文只写角色、判据与占位符，不写本仓实现；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skills/lint.ts` |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
-| C-75 | 本仓技能使用 | 维护本仓技能安装或执行命令时：以 `skills/` 为唯一真源，技能安装统一走全局 `skill install`，不维护项目面技能副本与薄壳；`toolkit-conventions` 规范入口壳由 `task init` 生成在项目级技能目录，属规范触发面、不属技能壳；本仓内技能正文里的 `toolkit` 命令一律以 `node dist/cli.js` 执行，其它业务仓库按全局 `toolkit` 使用 | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
+| C-75 | 本仓技能使用 | 维护本仓技能安装或执行命令时：以 skills/ 为唯一真源，全局安装，本仓内用 node dist/cli.js 执行；细则见 AGENTS.md | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
 | C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/tasks/types.ts`、`src/__tests__/status-classification.test.ts` |
 | C-77 | 只读与副作用隔离 | 设计命令或启动期副作用时：只读 / 诊断命令不得触发写盘副作用（含技能链接自愈）；副作用能力只挂显式白名单，白名单默认空、新增命令默认不触发，登记项须可解析 | common | [common.md](./common.md) |
 | C-79 | 需求项粒度与纵向切片 | 拆任务或出计划表时：任务按可独立交付的需求项切，一条消息可含多个需求项并各建任务；一个需求项不得按代码 / 文档 / 测试 / 规范 / 变更集拆成多条；多需求项计划须写 `> 需求项：`，与需求 ID 一致 | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、[plan-table.md](../../skills/fxri-plan-task/references/plan-table.md) |
