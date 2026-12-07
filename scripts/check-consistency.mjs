@@ -689,6 +689,27 @@ if (existsSync(join(root, CONVENTIONS_COMMON))) {
   }
 }
 
+// 规范归属（AGENTS 质量门）：索引行必须写「何时适用：一句话要求」，纯「采用…」指针无法被 AI 路由
+const CONVENTIONS_INDEX = ".tasks/conventions/index.md"
+if (existsSync(join(root, CONVENTIONS_INDEX))) {
+  const lines = read(CONVENTIONS_INDEX).split("\n")
+  const headerIndex = lines.findIndex((line) => /^\|\s*ID\s*\|\s*规则\s*\|\s*当前语义\s*\|\s*归属\s*\|\s*单一事实源\s*\|/.test(line))
+  if (headerIndex >= 0) {
+    // 表头下一行为分隔行，数据从再下一行开始；遇到非表格行即结束
+    for (let index = headerIndex + 2; index < lines.length; index++) {
+      const line = lines[index]
+      if (!line.startsWith("|")) break
+      const cells = line.split("|").slice(1, -1).map((cell) => cell.trim())
+      if (cells.length !== 5 || !/^C-\d+$/.test(cells[0])) continue
+      if (/^(?:本仓口径：)?(?:采用|见)(?:概念|技能)/.test(cells[2])) {
+        errors.push(
+          `${CONVENTIONS_INDEX} 条目 ${cells[0]} 的「当前语义」是纯指针：须写「何时适用：一句话要求」，细则指向可加载载体`,
+        )
+      }
+    }
+  }
+}
+
 // 开工闸门（C-2）：条文须为「默认拒绝 + 闸门确认」，防止回退成靠短语枚举推断授权
 const GATE_FILE = "skills/fxri-plan-task/references/gate-auth.md"
 if (existsSync(join(root, GATE_FILE))) {

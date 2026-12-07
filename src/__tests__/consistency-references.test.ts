@@ -476,6 +476,43 @@ describe("规范一致性：规则块读者向措辞", () => {
   })
 })
 
+// 规范归属：索引行必须是「何时适用：一句话要求」，纯「采用…」指针无法被 AI 路由
+describe("规范一致性：规范归属路由写法", () => {
+  const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }
+  const indexDoc = (semantic: string, source = "[catalog.json](../../concepts/catalog.json)") =>
+    [
+      "<!-- toolkit-conventions: v3.0 -->",
+      "# 项目协作规范索引",
+      "",
+      "| ID | 规则 | 当前语义 | 归属 | 单一事实源 |",
+      "| --- | --- | --- | --- | --- |",
+      `| C-1 | 演示规则 | ${semantic} | common | ${source} |`,
+      "",
+    ].join("\n")
+
+  it("路由句加技能指针时通过", () => {
+    const semantic = "改配置时：无法采纳须告警并说明回落；细则见技能 fxri-demo"
+    const root = createFixture({ ...base, ".tasks/conventions/index.md": indexDoc(semantic, "[fxri-demo](../../skills/fxri-demo/SKILL.md)") })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status, result.stderr).toBe(0)
+  })
+
+  it("纯「采用概念」式指针报 error", () => {
+    const root = createFixture({ ...base, ".tasks/conventions/index.md": indexDoc("本仓口径：采用概念「单一真源」") })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("纯指针")
+  })
+
+  it("纯「采用技能」式指针同样报 error", () => {
+    const semantic = "本仓口径：采用技能 fxri-demo"
+    const root = createFixture({ ...base, ".tasks/conventions/index.md": indexDoc(semantic, "[fxri-demo](../../skills/fxri-demo/SKILL.md)") })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("纯指针")
+  })
+})
+
 // 事实注册表（C-48）：只校验结构——小节存在、ID 连续、批次合法；不解析 owner 散文路径
 function factsDoc(ids: string[], batch = "B1"): string {
   return [
