@@ -676,6 +676,35 @@
       "examples": ["删除插件目录前校验目标位于项目根内"]
     },
     {
+      "id": "side-effect-isolation",
+      "name": "副作用隔离",
+      "aliases": ["只读无副作用", "副作用白名单"],
+      "category": "safety",
+      "summary": "只读与诊断动作不产生写盘副作用；需要副作用的动作只从显式白名单触发，白名单默认空、新增动作默认不触发。",
+      "problem": "诊断动作先自动修复再报告，用户看不到真实现场；新增动作也可能悄悄带上写盘副作用。",
+      "value": ["诊断结果可信", "新增能力默认安全"],
+      "adoptionLevel": "tooling",
+      "triggers": ["查看状态却改了文件", "版本命令触发修复", "只读命令不纯净", "副作用从哪触发"],
+      "signals": ["诊断命令先修复后报告", "只查看状态也写盘"],
+      "variants": [
+        { "id": "readonly-path", "name": "只读路径", "summary": "查询与诊断路径不写盘、不发请求、不做隐式迁移。" },
+        { "id": "explicit-whitelist", "name": "白名单触发", "summary": "副作用能力只挂在显式登记的动作上，白名单默认空，新增动作默认不触发。" },
+        { "id": "registrable", "name": "登记可解析", "summary": "登记项必须能解析到真实动作，登记失效即校验失败。" }
+      ],
+      "related": ["self-healing", "output-contract", "fail-loud"],
+      "adoption": {
+        "prerequisites": ["区分只读动作与写入动作"],
+        "steps": [
+          { "title": "分动作", "detail": "把动作分成只读与写入两类，只读路径不得产生任何用户可观察的落盘改动。" },
+          { "title": "挂白名单", "detail": "启动期副作用只从显式白名单触发；白名单默认空，新增动作默认不触发。" },
+          { "title": "校验登记", "detail": "校验白名单登记项均可解析，避免登记失效后副作用静默消失。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["查看状态的命令不再顺手修复悬空引用", "版本查询不写状态文件"]
+    },
+    {
       "id": "path-boundary",
       "name": "路径边界",
       "aliases": ["路径守卫"],

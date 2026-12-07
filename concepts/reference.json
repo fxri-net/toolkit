@@ -44,6 +44,7 @@
     "safe-delete": { "commands": ["toolkit trash"], "skills": ["fxri-base-safety"], "templates": [], "checks": [] },
     "scope": { "commands": ["toolkit scope"], "skills": [], "templates": [], "checks": [] },
     "self-healing": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/gates/registry.ts"] },
+    "side-effect-isolation": { "commands": ["toolkit skill"], "skills": [], "templates": [], "checks": ["src/command-registry.ts", "src/__tests__/command-registry.test.ts"] },
     "single-source": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-consistency.mjs", "scripts/version-surfaces.mjs"] },
     "skill-distribution": { "commands": ["toolkit skill"], "skills": ["fxri-writing-skill"], "templates": [], "checks": [] },
     "structural-isolation": { "commands": ["toolkit workspace", "toolkit status"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
