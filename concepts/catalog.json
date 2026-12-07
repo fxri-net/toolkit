@@ -815,7 +815,7 @@
       "name": "仓库章程分层",
       "aliases": ["协作章程", "仓库规则分层"],
       "category": "collaboration",
-      "summary": "仓库章程分三层：跟随工具链的纪律只引用不复写，项目特有约定就地写清，规范索引只给指针。",
+      "summary": "仓库章程分三层：跟随工具链的纪律只引用不复写，项目特有约定就地写清，规范索引写路由句并把细则指向可加载载体。",
       "problem": "多仓库各抄一份协作纪律，工具升级后章程失同步，同一纪律在不同仓库说法还不一致。",
       "value": ["章程随工具升级不失同步", "项目约定与通用纪律一眼可分"],
       "adoptionLevel": "generic",
@@ -824,7 +824,7 @@
       "variants": [
         { "id": "thin-reference", "name": "薄引用", "summary": "通用纪律只写入口与版本锚点，正文随工具分发。" },
         { "id": "local-section", "name": "项目约定区", "summary": "仓库特有的目录、阈值与发布口令集中写在一节。" },
-        { "id": "index-pointer", "name": "索引指针", "summary": "跨任务复用的规范收进索引，章程只给入口。" }
+        { "id": "index-pointer", "name": "索引路由", "summary": "索引行写「何时适用：一句话要求」，细则指向技能或规则模板；不写「采用 X」式纯指针。" }
       ],
       "related": ["conventions-carrier", "distribution-first", "three-way-consistency"],
       "adoption": {
@@ -833,7 +833,7 @@
           { "title": "分层", "detail": "把现有章程标注为通用纪律、项目约定、规范指针三类。" },
           { "title": "删复述", "detail": "通用纪律改为引用随包内容，保留版本锚点便于自查落后。" },
           { "title": "收项目约定", "detail": "目录、阈值、发布口令等特例集中一处，注明生效范围。" },
-          { "title": "建索引", "detail": "跨任务复用的规范进索引，章程只给入口。" },
+          { "title": "建索引", "detail": "跨任务复用的规范进索引，索引行保留「何时适用：一句话要求」，细则指向可加载载体。" },
           { "title": "设检查", "detail": "用一致性检查锁定锚点与引用可解析。" }
         ],
         "files": []
@@ -898,7 +898,7 @@
       "name": "规范载体",
       "aliases": ["conventions"],
       "category": "collaboration",
-      "summary": "把跨任务复用的规范收进索引、分册与历史，形成可检索载体。",
+      "summary": "把跨任务复用的规范收进索引、分册与历史，形成可检索、可路由且能被任务加载的载体。",
       "problem": "同一约定反复口头说明，换人就丢。",
       "value": ["规范可检索", "语义演进有留痕"],
       "adoptionLevel": "generic",
@@ -909,7 +909,8 @@
         { "id": "history", "name": "历史", "summary": "只追加语义变更，不改旧行。" },
         { "id": "entry-shell", "name": "入口壳", "summary": "把载体摘要放进 agent 可自动读取的位置。" },
         { "id": "rule-module", "name": "规则模块", "summary": "把规则拆成可独立读通的模块，按预设组合。" },
-        { "id": "snapshot-anchor", "name": "快照锚点", "summary": "复制型产物首行带更新时间，取所含模块的最大值。" }
+        { "id": "snapshot-anchor", "name": "快照锚点", "summary": "复制型产物首行带更新时间，取所含模块的最大值。" },
+        { "id": "loading-surface", "name": "加载面判定", "summary": "正文与指针必须落在任务会读的面：索引保留路由句，细则进技能或规则模板；概念目录只作参考，不承担运行时加载。" }
       ],
       "related": ["task-lifecycle"],
       "adoption": {

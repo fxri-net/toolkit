@@ -63,7 +63,7 @@
 | C-68 | 分发依赖边界 | 新增或修改跨仓分发产物时：源码只导入接收方已声明的直接依赖与相对模块，不得依赖其传递依赖，并补导入面守卫 | common | [common.md](./common.md) |
 | C-69 | 文档索引分层 | 写高层文档索引时：只收无标识入口页，行序取侧栏顺序；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md)、[docs.md](./docs.md) |
 | C-70 | 清单排序 | 写清单或新增条目时：参考面按稳定键升序、发现面按任务分组、主题面组序声明、相关度面按声明维度、生成物交生成器；同一对象跨面同序，命令域序取 `DOMAIN_ORDER`，豁免登记台账 | common | 概念「清单排序」（`concepts/catalog.json`）、`scripts/order-policy.mjs`、`scripts/check-order.mjs` |
-| C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判分发物本体 / 分发等价物 / 本仓特有项三问，只允许指针、触发面与差异说明，不以归档面替代索引 | common | [common.md](./common.md) |
+| C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判三问，替代物须可被任务触发加载，概念不算载体，索引保留路由句 | common | [common.md](./common.md) |
 | C-72 | 规则通用性与可选标注 | 写全局规则或规则模块时：只写跨项目通用纪律；仅部分项目成立的步骤（发布、CI、变更集、特定工具）用「【可选】」标注适用条件；必然事件（流水线自动执行、工具默认行为）不复述 | common | [AGENTS.md](../../AGENTS.md) 质量门 5、[docs/rules/ai.md](../../docs/rules/ai.md)「怎么改这份规则」 |
 | C-73 | 分发技能实现中立 | 写随包技能时：正文只写角色、判据与占位符，不写本仓实现；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skills/lint.ts` |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
