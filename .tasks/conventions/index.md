@@ -69,6 +69,7 @@
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
 | C-75 | 本仓技能使用 | 维护本仓技能安装或执行命令时：以 `skills/` 为唯一真源，技能安装统一走全局 `skill install`，不维护项目面技能副本与薄壳；`toolkit-conventions` 规范入口壳由 `task init` 生成在项目级技能目录，属规范触发面、不属技能壳；本仓内技能正文里的 `toolkit` 命令一律以 `node dist/cli.js` 执行，其它业务仓库按全局 `toolkit` 使用 | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
 | C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/tasks/types.ts`、`src/__tests__/status-classification.test.ts` |
+| C-77 | 只读与副作用隔离 | 设计命令或启动期副作用时：只读 / 诊断命令不得触发写盘副作用（含技能链接自愈）；副作用能力只挂显式白名单，白名单默认空、新增命令默认不触发，登记项须可解析 | common | [common.md](./common.md) |
 
 ## 三、用法说明
 

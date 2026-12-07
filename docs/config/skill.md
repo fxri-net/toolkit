@@ -12,19 +12,19 @@ title: 技能分发偏好（skills）
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `autoLink` | boolean | `true` | 链接自愈开关：每次执行 `toolkit` 时，对状态文件记载的软链做补链与修链（悬空或指向其他版本的链接重建） |
+| `autoLink` | boolean | `true` | 链接自愈开关：仅在 `setup`、`upgrade` 与技能管理命令（`skill install` / `uninstall` / `reconcile` / `mount`）启动时修链；只读命令不触发 |
 | `autoLinkReplaceForeign` | boolean | `false` | 自愈遇到同名实体目录 / 普通文件时是否先清理再重建为软链：`false` 一律不动（状态记录保留，需处置用 `skill install --force`），`true` 清理重建 |
 
 `autoLink` 读取状态文件 `~/.agents/.toolkit-skills.json` 记载的软链：内容一致的异地软链不视为错误、不重指；两者都不影响显式 `install`。
 
 **作用边界**（护栏）：
 
-- **仅作用于全局面软链**：`autoLink` / `autoLinkReplaceForeign` 只做全局技能目录的软链自愈；项目面（仓库内唯一真源副本 + 各候选目录薄壳）不受这两个开关影响，其刷新由 `toolkit task init` 写入的 `package.json` `prepare` 钩子（`toolkit skill install --scope project --refresh`）承担，产物归属账另存 `<仓库根>/.toolkit/state.json`（非配置文件、随 git 分发）
+- **仅作用于全局面软链**：`autoLink` / `autoLinkReplaceForeign` 只做全局技能目录的软链自愈；项目面不受这两个开关影响，其刷新由 `toolkit task init` 写入的 `package.json` `prepare` 钩子（`toolkit skill install --scope project --refresh`）承担，产物归属账另存 `<仓库根>/.toolkit/state.json`
 - **只补链与修链**：不含首次安装（未安装过、无状态文件时不动作），不含副本刷新（副本形式的技能不自动升级，需重跑 `toolkit skill install`）
 - **只对状态文件记载的链接生效**：现场被替换成实体目录 / 普通文件时默认一律不动，并在命令结束时于 stderr 提示「检测到 N 个非本包技能条目，未替换」；显式把 `autoLinkReplaceForeign` 设为 `true` 才清理后重建为软链。该开关**只豁免实体产物**，悬空与指向其他版本（内容与真源不一致）的链接仍照常修复
 - **`CI` 环境自动跳过**：`CI` 为非空且不等于 `0` / `false` / `off` / `no` 时不执行，避免污染流水线；与升级提示共用同一判定
 - **任何失败静默**：修链失败不影响命令本身，条目留在状态文件里下次再试
-- 修复发生时向 **stderr** 输出一行 `已自动修复 N 个技能链接`（stdout 留给机器可读输出）；不需要自愈可把 `autoLink` 设为 `false` 关闭
+- 修复发生时向 **stderr** 输出一行 `已自动修复 N 个技能链接`；不需要自愈可把 `autoLink` 设为 `false` 关闭
 
 ```json
 {

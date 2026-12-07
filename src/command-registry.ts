@@ -221,6 +221,33 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "tasks", stage: "current", deprecatesTo: "task" },
 ]
 
+// 技能链接自愈白名单：只有显式登记的命令才在启动时修链。
+// 其余命令（含全部只读 / 诊断命令与无子命令路径）默认不触发；新增命令须在此登记才会自愈。
+export const SELF_HEAL_COMMANDS: ReadonlySet<string> = new Set([
+  "setup",
+  "upgrade",
+  "skill install",
+  "skill uninstall",
+  "skill reconcile",
+  "skill mount",
+])
+
+// 从原始参数解析命令路径：取前三个非选项词并按最长登记路径匹配；
+// 遇到选项即停止，未命中返回空串（调用方按默认拒绝处理）。
+export function resolveCommandPath(args: readonly string[]): string {
+  const words: string[] = []
+  for (const arg of args) {
+    if (arg.startsWith("-")) break
+    words.push(arg)
+    if (words.length === 3) break
+  }
+  for (let length = words.length; length > 0; length -= 1) {
+    const candidate = words.slice(0, length).join(" ")
+    if (COMMAND_REGISTRY.some((entry) => entry.path === candidate && !entry.deprecatesTo)) return candidate
+  }
+  return ""
+}
+
 // 迁移对照表行：只列带弃用目标或别名的条目，供升级说明与帮助附录渲染
 export interface CommandMigrationRow {
   from: string

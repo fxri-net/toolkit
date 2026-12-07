@@ -45,7 +45,7 @@ export async function runCli(version: string): Promise<void> {
     { registerConceptCommands },
     { registerCapabilityCommands },
     { setTrashContext },
-    { removedCommandHint, rewriteDeprecatedArgv, recordDeprecationHits },
+    { removedCommandHint, rewriteDeprecatedArgv, recordDeprecationHits, resolveCommandPath, SELF_HEAL_COMMANDS },
     { projectOverrideError, setProjectOverride },
   ] = await Promise.all([
     import("commander"),
@@ -225,13 +225,15 @@ export async function runCli(version: string): Promise<void> {
   setupHelp(program)
   registerHelpCommand(program)
 
-  // 链接自愈先于命令执行：升级后旧链接悬空时本次命令即复位（开关 skills.autoLink，CI 环境自动跳过）
-  // 帮助路径不加载配置、不写盘：避免 -h / --help / help 子命令前打印旧段告警
+  // 链接自愈先于命令执行：只有白名单命令触发（install / uninstall / 升级 / 接入）；
+  // 只读 / 诊断命令与无子命令路径默认不修链，避免 status 类命令先修后报
   const helpRequested = cliArgs.includes("-h") || cliArgs.includes("--help") || cliArgs[0] === "help"
   if (!helpRequested) {
     // 非替换模式下被跳过的非本包条目数：只计数不处理，命令结束后统一提示
     let foreignSkipped = 0
-    const repaired = autoLinkSkills({ onForeignEntry: () => (foreignSkipped += 1) })
+    const repaired = SELF_HEAL_COMMANDS.has(resolveCommandPath(cliArgs))
+      ? autoLinkSkills({ onForeignEntry: () => (foreignSkipped += 1) })
+      : 0
     // 提示走 stderr：stdout 为机器可读输出（--format json）的专用通道，不得混入诊断信息
     if (repaired > 0) {
       console.error(`${line.ok(`已自动修复 ${repaired} 个技能链接`)}（${style.hint("如不需要可配置 .toolkitrc.json 的 skills.autoLink: false 关闭")}）`)
