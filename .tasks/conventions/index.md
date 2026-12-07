@@ -27,7 +27,7 @@
 | C-17 | 测试不复刻实现 | 写派生 / 镜像逻辑测试时：期望直接调用真实实现，不在测试内重写 | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
 | C-22 | 门禁单源与时点 | 改验收或发版：任务级只跑改动面、检查一次列全，全量只在不可逆流程前跑一次；细则见技能 fxri-plan-task | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、`scripts/verify.mjs` |
 | C-23 | 测试现场形态 | 写模拟现场的测试时：每种真实现场形态都要有用例，不得只造一种（路径写法含真实路径与链接别名）；实现返回真实形态时期望值同归一 | testing | [testing.md](./testing.md) |
-| C-25 | 版本括注 | 写文档时：版本括注只标单一能力点首次引入且紧邻对象，演进史交 CHANGELOG | docs | [docs.md](./docs.md) |
+| C-25 | 版本括注 | 写文档时：本仓采用「版本括注只标单一能力点首次引入且紧邻对象」，项目自有习惯优先；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md) |
 | C-26 | 降级不静默 | 处理用户显式传值时：无法采纳须 stderr 告警并说明回落，否则非 0 退出 | common | [common.md](./common.md) |
 | C-28 | 规则落门禁 | 新增可检出要求时：同批补检测入口，且置于不可逆动作之前 | common | [common.md](./common.md) |
 | C-29 | 门禁环境无关 | 新增或改门禁步骤时：固定时区等环境变量，合成数据 UTC、真实任务数据东八区 | common | [common.md](./common.md) |
@@ -44,7 +44,7 @@
 | C-46 | 运行时版本基线 | 写代码时：以 engines 为唯一基线、只用基线已稳定 API、最低版本须有 CI 回归入口、类型声明与基线一致 | platform | [platform.md](./platform.md) |
 | C-47 | 交互与入口统一 | 新增或改命令入口 / 交互时：交互走 `cli-ui` 基座，写操作预览 + 确认 + `--yes`，裸命令按域类型给视图，强制交互用 `--interactive`，入口矩阵以 `docs/cli.md` 为准 | common | [common.md](./common.md)、[cli.md](../../docs/cli.md) |
 | C-48 | 单一真源与事实注册表 | 改代码、文档或技能前：同一事实只留一个 owner，按派生 > 指针 > 生成 > 校验选手段，用户可见事实不得只放本仓，新增事实先登记 `F-<n>` | common | [common.md](./common.md) |
-| C-49 | 离线自包含 | 写技能或工具提示时：规范正文、候选清单与升级步骤随包分发，技能内远端链接须标可选，跨技能引用带兜底，升级提示给本地入口 | common | [common.md](./common.md)、`scripts/check-consistency.mjs` |
+| C-49 | 离线自包含 | 写随包分发的技能或工具提示时：正文与升级步骤随包分发，远端链接只作可选补充；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`scripts/check-consistency.mjs` |
 | C-50 | 人读文案与机器键分离 | 写 CLI 人读文案时：文本层只给中文，机器键只进 JSON；交互选项带一行影响面说明（只作展示）；称谓、符号与提示语按 `docs/glossary.md` 术语与 `docs/cli.md` 文案约定 | common | [docs/cli.md](../../docs/cli.md) 文案约定 |
 | C-51 | 声明式写入即收敛 | 改配置后需要同步派生物时：写命令内完成预览 → 落配置 → 收敛 → 报告，幂等且失败不静默；低层写入口只提示漂移与收敛命令 | common | [common.md](./common.md) |
 | C-52 | 命令域归属 | 加命令时：顶层只做跨域编排，单域初始化与配置动作归该域，编排层调用域内命令而非复制实现 | common | [common.md](./common.md) |

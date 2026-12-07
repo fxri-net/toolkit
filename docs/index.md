@@ -30,9 +30,6 @@ hero:
     - theme: alt
       text: 完整攻略
       link: ./guide/
-    - theme: alt
-      text: 为什么这样设计
-      link: ./why-it-works
 
 features:
   - icon: 🗂️
