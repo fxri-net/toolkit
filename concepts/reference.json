@@ -7,7 +7,7 @@
     "agent-catalog-adapters": { "commands": ["toolkit skill"], "skills": [], "templates": [], "checks": [] },
     "authorized-waiver": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/__tests__/gate-waivers.test.ts"] },
     "build-trigger": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
-    "concept-distribution": { "commands": ["toolkit concept"], "skills": ["fxri-writing-skill", "fxri-writing-docs", "fxri-plan-task"], "templates": ["templates/rules"], "checks": ["src/__tests__/concept.test.ts"] },
+    "concept-distribution": { "commands": ["toolkit concept"], "skills": ["fxri-writing-skill", "fxri-writing-docs", "fxri-plan-task", "fxri-base-adoption"], "templates": ["templates/rules"], "checks": ["src/__tests__/concept.test.ts"] },
     "concept-evolution": { "commands": ["toolkit concept"], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": [], "checks": ["src/__tests__/concept.test.ts", "scripts/check-order.mjs"] },
     "config-layers": { "commands": ["toolkit config"], "skills": [], "templates": [], "checks": [] },
     "conventions-carrier": { "commands": ["toolkit convention", "toolkit rule"], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },

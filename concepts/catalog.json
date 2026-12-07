@@ -1296,7 +1296,8 @@
         { "id": "shipped-surface", "name": "分发面", "summary": "逐层列出随包清单与安装落点，只引用安装后仍存在的文件。" },
         { "id": "reachability", "name": "可达与降级", "summary": "跨层引用必须可达；缺失时给替代读取路径或明确跳过，不静默中断。" },
         { "id": "instance-boundary", "name": "实例边界", "summary": "通用层写角色、判据与占位符；命令名、路径与阈值留在项目侧。" },
-        { "id": "feedback", "name": "回流沉淀", "summary": "项目里反复出现的做法按判断、流程与检查逐层上移，只上移可迁移部分。" }
+        { "id": "feedback", "name": "回流沉淀", "summary": "项目里反复出现的做法按判断、流程与检查逐层上移，只上移可迁移部分。" },
+        { "id": "adoption-landing", "name": "采纳落点", "summary": "概念落到项目时，索引写「何时适用：一句话要求」，正文落可加载载体或项目分册；概念 id 记入来源，便于升级反查。" }
       ],
       "related": ["distribution-first", "distribution-reachability", "skill-distribution", "trigger-routing", "single-source", "concept-evolution"],
       "adoption": {
@@ -1306,7 +1307,8 @@
           { "title": "定分发面", "detail": "逐层列出随包与安装落点，确认用户项目能读到；源码仓维护物标注不随包。" },
           { "title": "补可达", "detail": "跨层或跨单元引用改为安装后路径；缺失时给降级读取或明确跳过。" },
           { "title": "留实例", "detail": "命令名、路径与阈值留在项目侧，通用层只写角色与判据。" },
-          { "title": "加守卫", "detail": "用门禁检查越界路径、不可达引用与概念本体的实现标记。" }
+          { "title": "加守卫", "detail": "用门禁检查越界路径、不可达引用与概念本体的实现标记。" },
+          { "title": "落项目", "detail": "采纳时把通用判据写成项目路由句，实例参数就地写；有技能或规则模板承载则指向它，否则条文留项目载体，并记录概念来源。" }
         ],
         "files": []
       },
