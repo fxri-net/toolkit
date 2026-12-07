@@ -14,7 +14,7 @@ heroAside:
       text: 你确认后，AI 开始执行
     - role: 工具
       text: 验收 → 归档 → 沉淀
-  note: 方案 → 任务档 → 执行 → 验收 → 归档 → 沉淀
+  note: 方案定稿即落档，换会话不丢细节 → 执行 → 验收 → 归档 → 沉淀为规范
 
 hero:
   name: 方弦工具集
@@ -30,6 +30,9 @@ hero:
     - theme: alt
       text: 完整攻略
       link: ./guide/
+    - theme: alt
+      text: 为什么这样设计
+      link: ./why-it-works
 
 features:
   - icon: ✅
@@ -139,6 +142,7 @@ features:
 | 前后端多仓 / 多层目录 | [多目录与工作区](./multi-project)：自动选仓与旧落点处置 |
 | 公司 / 组织内部统一 | [适用场景 · 组织](./scenarios#公司-组织内部统一)：统一规范、按目录生效 |
 | 想把工具推给团队 | [内部推广](./adoption)：一句话介绍、试点方案与决策者问答 |
+| 想知道为什么先落档后执行 | [为什么这样设计](./why-it-works)：方案细节、认可结论与踩坑经验如何留下来 |
 
 ## 30 秒上手
 
