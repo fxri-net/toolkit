@@ -45,6 +45,8 @@ title: 会话沉淀、恢复与历史修正
 
 **表格形态**：任务区 md 表格以**紧凑形态**（`| a | b |`）为规范形态；prettier 等格式化器填充出的列对齐空白属偏离。`toolkit task init` 幂等托管 `.prettierignore`（任务区不参与格式化）；`toolkit convention format` 把存量表格压回紧凑形态 （只动空白层、跳过 fenced code block、幂等），并把索引表单元格归一——单一事实源按是否在载体内，分别写成相对链接或行内代码；归属写裸值。规则去掉引号。当前语义缺全角冒号时只出清单不改写。
 
+载体形态、索引与入口层的现场可用 `toolkit convention status` 只读体检；命令契约见 [规范载体](../cli/convention)。
+
 ## 存量规范载体迁移
 
 旧单文件 `.tasks/conventions.md` 说一句「把 conventions.md 迁到新形态」即可，AI 走三段式（**可中断、中途停下不丢内容**）： ① 建 `conventions/`，旧文件**整体**搬为 `index.md`（原文一字不丢）并删旧文件；② AI 逐条给出「`common` / 某端」建议与理由； ③ 用户逐条确认后写索引行、拆条文入分册，未确认条目保持原样留在 `index.md`。

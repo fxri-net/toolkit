@@ -56,6 +56,10 @@
 - `updateCheck.enabled`：仅全局层写 → `false`
 - 若项目层也写了 `changelog` 段，则**整段覆盖**全局同名段、全局层配置的语言表整体失效——这是「全局层 → 项目层」段级覆盖的体现
 
+## 配置体检
+
+`toolkit config status` 只读查看三层配置的命中文件、来源层与生效情况，不打印配置值；`config get <key> --explain` 展开单个键的三层覆盖链；`config set <key> <value> --dry-run` 在写入前预览改动。命令细节见 [配置体检（config）](./cli/config)。
+
 ## 其余规则
 
 - 覆盖链：CLI `--flag` > 环境变量 > 本地层 > 项目层 > 全局层 > 默认值

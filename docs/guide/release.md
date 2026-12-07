@@ -32,6 +32,10 @@ toolkit release changelog --history  # 连带追溯改写历史版本块
 
 整理历史时另跑 `toolkit release audit` 列出同对象候选，按净变更合并后再压缩提交，并同步镜像页与快照。未发布的日志不提前改写。
 
+## 文档站工程化
+
+主题、导航与构建产物随包检查；桌面和移动端响应式适配；死链与跨仓库不一致在构建前发现。命令与主题参数见 [文档站主题](../cli/docs-theme) 与 [文档站校验](../cli/docs-check)。
+
 ## 文档站部署
 
 固定 GitHub Pages 自动构建（push main 触发）；构建命令、根路径与回链变量见 [文档站主题 · 站点部署](../cli/docs-theme#站点部署)。

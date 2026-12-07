@@ -35,91 +35,91 @@ hero:
       link: ./why-it-works
 
 features:
-  - icon: ✅
-    title: 协作 · 方案落盘即约束
-    details: AI 把确认过的方案落成任务档，写清背景、步骤、影响范围和验证方式；之后的校验、归档和沉淀都有据可查。
-    link: ./guide/
-    linkText: 查看工作流
-  - icon: 📐
-    title: 协作 · 规范可以沉淀和体检
-    details: AI 从任务里提炼规范，收进可检索的规范载体；载体能升级、能体检，不用再靠人记。
-    link: ./cli/convention
-    linkText: 查看规范载体
+  - icon: 🗂️
+    title: 协作 · 方案落盘可追溯
+    details: AI 把确认过的方案写成任务文件，记录背景、步骤、影响范围和验证方式；之后的校验、归档和沉淀都有据可查。
+    link: ./guide/tasks#方案落盘工作流
+    linkText: 查看落盘流程
   - icon: 🔒
     title: 协作 · 多人协作不互踩
     details: 每个任务都有唯一标识，归档时加锁；多人、多个 AI 并行处理，也不会互相覆盖。
     link: ./guide/tasks#归档规则要点
-    linkText: 查看任务规范
+    linkText: 查看归档规则
   - icon: 📊
-    title: 协作 · 任务区总览与统计
-    details: 默认打开待完成看板，需要时也能连归档一起看；支持按状态、负责人和日期筛选，也能导出报表，不必逐个翻文件。
-    link: ./cli/task
-    linkText: 查看任务管理
+    title: 协作 · 任务总览与统计
+    details: 默认列出未完成任务，需要时也能连归档一起看；支持按状态、负责人和日期筛选，还能导出报表，不必逐个翻文件。
+    link: ./handbook#总览与统计
+    linkText: 查看任务用法
+  - icon: 📐
+    title: 协作 · 规范可以沉淀和体检
+    details: AI 把任务里反复出现的做法提炼成规范，收进可检索的规范载体；规范能升级、能体检，不用再靠人记。
+    link: ./guide/sessions#conventions-规范沉淀地
+    linkText: 查看规范沉淀
   - icon: 📁
     title: 协作 · 多目录与工作区
-    details: 在子目录或多仓目录里执行时，工具会自动找到对应项目，把生成的文件放回项目根；容器目录只做只读汇总，项目规范与写入只在项目会话里生效。
+    details: 在子目录或多仓目录里执行时，工具会自动找到对应项目，把生成的文件放回项目根，不会散落到当前目录。
     link: ./multi-project
     linkText: 查看工作区
   - icon: 📋
     title: 协作 · 一眼自查
-    details: 一次自查会汇总任务、技能、配置和文档站的状态；发现问题时返回失败，可以直接接进 CI 当门禁。
-    link: ./cli/status
-    linkText: 查看状态
+    details: 一次自查汇总任务、技能、配置和文档站的状态；发现问题时返回失败，可以直接接进 CI 当门禁。
+    link: ./handbook#状态自查
+    linkText: 查看自查方式
   - icon: 🧩
     title: 分发 · AI 技能包
-    details: 零依赖的 Agent Skills，一份内容可以分发到各个 agent；升级时替换技能源即可。
-    link: ./cli/skill
+    details: 零依赖的 Agent Skills，一份内容可以分发到各个 AI 工具；升级时替换技能源即可。
+    link: ./guide/skills#ai-技能包-skills
     linkText: 查看技能分发
+  - icon: 🧭
+    title: 分发 · 全局规则可组合
+    details: 按模块组合、排序并复制 AI 全局规则；升级后重新组合就能同步，不会留下过期规则。
+    link: ./rules/
+    linkText: 查看规则组合
+  - icon: 🎯
+    title: 分发 · 作用域按目录生效
+    details: 默认在所有目录生效；可以按目录、项目标记或 git 远端收窄范围，跨项目不会互相串用。
+    link: ./guide/skills#项目级激活模板
+    linkText: 查看项目级激活
   - icon: 💡
     title: 分发 · 概念目录可采纳
     details: 按场景浏览可迁移的工程概念；点开即可看前置、步骤与变体，概念本身不绑定工具。
     link: ./concepts
     linkText: 查看概念清单
-  - icon: 🧭
-    title: 分发 · 全局规则可组合
-    details: 按模块组合、排序并复制 AI 全局规则；升级后重新组合就能同步，不会留下过期规则。
-    link: ./cli/rule
-    linkText: 查看规则组合
-  - icon: 🎯
-    title: 分发 · 作用域按目录生效
-    details: 默认在所有目录生效；可以按目录、项目标记或 git 远端收窄范围，跨项目不会互相串用。
-    link: ./cli/scope
-    linkText: 查看作用域
   - icon: 📈
     title: 分发 · 技能使用有据可查
     details: 默认关闭；开启后可以统计技能使用次数和会话，触发词需要单独开启采集；数据只留在本机，可随时导出。
-    link: ./cli/usage
+    link: ./usage/
     linkText: 查看使用统计
-  - icon: 🌍
-    title: 治理 · 多语言日志
-    details: 变更说明按类型分组，自动生成多语言更新日志；分组标题可以本地化，发版记录不用手写。
-    link: ./cli/release
-    linkText: 查看发版
+  - icon: ⚙️
+    title: 治理 · 配置体检
+    details: 全局、项目、本地三层配置的来源和生效情况一目了然；查具体值时能看到各层来源，改动前可以先预览。
+    link: ./config#配置体检
+    linkText: 查看配置体检
   - icon: 🛡️
     title: 治理 · 隐私脱敏
     details: 本机路径按档位扫描；任务归档和更新日志写入前，会按配置掩码邮箱、手机号和密钥。
-    link: ./config/redact
-    linkText: 查看脱敏配置
+    link: ./guide/release#隐私脱敏
+    linkText: 查看脱敏机制
+  - icon: 🌍
+    title: 治理 · 多语言日志
+    details: 变更说明按类型分组，自动生成多语言更新日志；分组标题可以本地化，发版记录不用手写。
+    link: ./guide/release#多语言-changelog
+    linkText: 查看发版流程
   - icon: 🌐
     title: 治理 · 文档站工程化
-    details: 主题、导航与构建产物随包检查；桌面与移动端响应式，跨仓漂移和死链提前发现。
-    link: ./cli/docs-theme
-    linkText: 查看文档站主题
+    details: 主题、导航与构建产物随包检查，桌面和移动端都适配，死链提前发现。
+    link: ./guide/release#文档站工程化
+    linkText: 查看文档站工程化
   - icon: 🔄
     title: 治理 · 升级迁移可回滚
     details: 旧配置、技能旧名和状态数据可以一次迁移；先预览再写入，失败时按备份恢复。
-    link: ./cli/upgrade
-    linkText: 查看升级迁移
-  - icon: 🧰
-    title: 治理 · 配置体检
-    details: 全局、项目、本地三层配置的来源和生效情况一目了然；查具体值时能看到各层来源，改动前可以先预览。
-    link: ./cli/config
-    linkText: 查看配置体检
+    link: ./upgrade-v2
+    linkText: 查看升级说明
 ---
 
 ## 按委托语找入口
 
-不确定该用哪条命令时，直接对 AI 说这几句话即可，工具会自己落到对应能力：
+不确定该找哪个能力时，直接对 AI 说这几句话即可，工具会自己落到对应能力：
 
 | 你说什么 | AI 会做什么 | 细节 |
 | --- | --- | --- |
