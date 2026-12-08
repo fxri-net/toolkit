@@ -36,6 +36,7 @@
 - **提交归档一致性在提交时校验**：`task commit` 检查本次提交含业务面文件时必须有归档变更，不扫历史；业务面提交必须走 `task commit`，确需手工提交时提交信息写 `Task: <任务键>`，否则 CI 按推送范围兜底识别。任务流程适用面以 `skills/fxri-plan-task/references/scope.md` 为唯一判定。任务级验收与全量口径都内置了「一次列全、不短路」，失败时按输出清单一次改完再重跑。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
 - **验证凭证按内容复用**：`scripts/verify.mjs` 按面（code / docs / skills / templates / deps / release）写内容指纹凭证，同内容再次运行复用、不因 HEAD 变化重跑；版本号与更新日志属惰性面；`--fresh` 强制重跑，`--status` 只读查看。
+- **门禁登记边界**：`scripts/verify.mjs` 的步骤与凭证自动共享；新增步骤须同步 `src/gates/registry.ts` 的来源字段与 `scripts/verify-receipt.mjs` 的 `STEP_FACES`，一致性测试会拦截漏登记；CI artifact、技能与文档的门禁描述仍需手工同步。
 - **任务级验收**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准；归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
 - **整体重命名不留兼容层**：未发布与内部实现一次改完，不留双读双写、回退分支或相对 / 绝对双形态；仅已发布外部面保留只读兼容并写明移除条件。细则见 `.tasks/conventions/` C-45。
 - **门禁默认阻断，授权偏离只提醒**：任务档写 `> 门禁豁免：<id>（用户原句「…」）`（`task add/update --waive/--waive-proof`）后，该可豁免项在 `task verify` / `task check` / `task commit` 只提醒并留痕；`task commit` 写入 `Gate-Waiver` 尾注，流水线按提交范围放行。类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项清单以 `src/gates/registry.ts` 为单一真源。
