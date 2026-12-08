@@ -78,7 +78,7 @@ function checkSkillBump() {
   for (const name of new Set(paths.map((path) => path.split("/")[1]))) {
     const current = skillMeta.get(name)?.version
     if (!current) continue
-    const head = spawnSync("git", ["show", `HEAD:skills/${name}/SKILL.md`], { cwd: root, encoding: "utf8" })
+    const head = spawnSync("git", ["show", `HEAD:skills/${name}/SKILL.md`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
     // 新技能没有 HEAD 版本可比，首次落地不要求再次递增
     if (head.status !== 0) continue
     const headVersion = frontmatterValue((head.stdout ?? "").replace(/\r\n/g, "\n"), "version")

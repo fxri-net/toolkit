@@ -18,7 +18,7 @@ const root = resolve(option("--root") || defaultRoot)
 const historyRel = ".tasks/conventions/history.md"
 const base = option("--base") || (process.env.VERIFY_DIFF_BASE ?? "").trim() || "HEAD"
 
-const diff = spawnSync("git", ["diff", "-U0", base, "--", historyRel], { cwd: root, encoding: "utf8" })
+const diff = spawnSync("git", ["diff", "-U0", base, "--", historyRel], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
 if (diff.status !== 0) {
   console.log(`演进记录追加位次：跳过（git 不可用或基线无效：${base}）`)
   process.exit(0)

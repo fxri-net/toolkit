@@ -88,7 +88,7 @@ export function compareVersions(left, right) {
 
 // 默认命令执行：只读列出，命令不存在或非零退出都视为该管理器不可用
 function defaultRun(command, args, { shell }) {
-  const result = spawnSync(command, args, { encoding: "utf8", shell })
+  const result = spawnSync(command, args, { encoding: "utf8", shell, stdio: ["ignore", "pipe", "pipe"] })
   return {
     ok: !result.error && result.status === 0,
     output: `${result.stdout ?? ""}\n${result.stderr ?? ""}`,

@@ -173,7 +173,7 @@ export function syncSkillTables(files: string[], skills: Array<{ name: string; v
 
 // git 命令输出：失败返回 null，由调用方按「无法判断」处理
 function gitOutput(args: string[], cwd: string): string | null {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" })
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   if (result.status !== 0) return null
   return (result.stdout ?? "").replace(/\r\n/g, "\n")
 }

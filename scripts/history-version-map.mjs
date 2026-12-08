@@ -20,7 +20,7 @@ const head = option("--head") ?? "HEAD"
 
 function git(gitArgs) {
   try {
-    return execFileSync("git", gitArgs, { cwd: root, encoding: "utf8" }).replace(/\r\n/g, "\n")
+    return execFileSync("git", gitArgs, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).replace(/\r\n/g, "\n")
   } catch {
     return null
   }

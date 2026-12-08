@@ -27,7 +27,7 @@ import { ALL_STATUSES, DONE_STATUSES, IN_FLIGHT_STATUSES, type TaskStatus } from
 // 本机默认负责人：优先 git user.name，失败回落系统用户名
 export function defaultOwner(): string {
   try {
-    const name = execFileSync("git", ["config", "user.name"], { encoding: "utf8" }).trim()
+    const name = execFileSync("git", ["config", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
     if (name) return name
   } catch {
     // 非 git 仓库或未配置时回落系统用户名

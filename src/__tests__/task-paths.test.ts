@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { setProjectOverride } from "../scope/project-root"
 import { resolveTasksPath } from "../tasks/paths"
+import { readGitRemote } from "../scope/paths"
 import { tempDir } from "./helpers"
 
 let workspace = ""
@@ -45,6 +46,10 @@ describe("任务目录拒绝波浪号路径", () => {
     expect(resolveTasksPath("../shared/.tasks", project)).toBe(join(workspace, "shared", ".tasks"))
     const abs = join(workspace, "abs-tasks")
     expect(resolveTasksPath(abs, project)).toBe(abs)
+  })
+
+  it("无 git 远端时读取 origin 返回 null", () => {
+    expect(readGitRemote(project)).toBeNull()
   })
 
   it("显式选中的项目按自身 task.dir 解析", () => {

@@ -21,7 +21,7 @@ function collectGateWaivers() {
   const ids = new Set(cliWaiveIds)
   const base = (process.env.VERIFY_DIFF_BASE ?? "").trim()
   if (!base) return ids
-  const res = spawnSync("git", ["log", "--format=%B", `${base}..HEAD`], { cwd: root, encoding: "utf8" })
+  const res = spawnSync("git", ["log", "--format=%B", `${base}..HEAD`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   if (res.status !== 0) return ids
   for (const matched of res.stdout.matchAll(/^Gate-Waiver:\s*([A-Za-z0-9-]+)/gm)) ids.add(matched[1])
   return ids
@@ -217,7 +217,7 @@ function docsTouched(names) {
  * @return {string[]|null} 改动文件列表；git 不可用或基线无效时返回 null
  */
 function diffNames(base) {
-  const res = spawnSync("git", ["diff", "--name-only", base, "HEAD"], { cwd: root, encoding: "utf8" })
+  const res = spawnSync("git", ["diff", "--name-only", base, "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   if (res.status !== 0) return null
   return res.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
 }
@@ -378,7 +378,7 @@ async function runWithRetry(step) {
 const cliEnv = { FX_TOOLKIT_NO_UPDATE_CHECK: "1" }
 // 技能规范校验基线：优先最近标签，浅克隆 / 无标签时回落 HEAD（lint 自行说明跳过原因）
 const skillBase = (() => {
-  const tagged = spawnSync("git", ["describe", "--tags", "--abbrev=0"], { cwd: root, encoding: "utf8" })
+  const tagged = spawnSync("git", ["describe", "--tags", "--abbrev=0"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   const ref = tagged.status === 0 ? tagged.stdout.trim() : ""
   return ref || "HEAD"
 })()
@@ -644,7 +644,7 @@ const receiptCache = join(root, ".toolkit", "cache")
 const receiptEntries = collectRepoEntries({
   root,
   runGit: (args) => {
-    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" })
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
     return { ok: result.status === 0, stdout: result.stdout ?? "" }
   },
 })
@@ -743,7 +743,7 @@ const FULL_RUN_ATTEMPTS = join(root, ".toolkit", "cache", "verify", "full-run-at
 const FULL_RUN_REASON = join(root, ".toolkit", "cache", "verify", "full-run-reason.md")
 
 function currentHead() {
-  const res = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" })
+  const res = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   return res.status === 0 ? res.stdout.trim() : "no-head"
 }
 

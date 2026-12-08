@@ -17,7 +17,7 @@ const base = baseIndex >= 0 ? (args[baseIndex + 1] ?? "") : (process.env.VERIFY_
 
 // 执行 git 并取 stdout；失败返回 null，由调用方决定跳过还是报错
 function git(list) {
-  const result = spawnSync("git", list, { cwd: root, encoding: "utf8" })
+  const result = spawnSync("git", list, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   return result.status === 0 ? (result.stdout ?? "").trim() : null
 }
 

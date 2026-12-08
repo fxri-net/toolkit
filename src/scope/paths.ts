@@ -66,7 +66,7 @@ export function normalizeRemote(url: string): string {
 
 // 读取 origin 远端：失败或超时返回 null，由调用方按未命中处理（不阻断判定）
 export function readGitRemote(root: string, timeout = 1000): string | null {
-  const result = spawnSync("git", ["config", "--get", "remote.origin.url"], { cwd: root, encoding: "utf8", timeout })
+  const result = spawnSync("git", ["config", "--get", "remote.origin.url"], { cwd: root, encoding: "utf8", timeout, stdio: ["ignore", "pipe", "ignore"] })
   if (result.status !== 0) return null
   const url = (result.stdout ?? "").trim()
   return url || null

@@ -16,7 +16,7 @@ const EXCLUDED_PREFIXES = ["docs/changelog/"]
 /** 执行 git 命令，失败返回 null（无 tag / 非 git 仓库 / 浅克隆都按跳过处理） */
 function git(args) {
   try {
-    return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+    return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
   } catch {
     return null
   }
@@ -43,7 +43,7 @@ const files = listed
 // 协议按字节长度切分内容，不能按字符串长度；内容含换行，须靠 size 定界
 function batchBaseline(tag, files) {
   const input = files.map((file) => `${tag}:${file}`).join("\n") + "\n"
-  const result = spawnSync("git", ["cat-file", "--batch"], { input, maxBuffer: 64 * 1024 * 1024 })
+  const result = spawnSync("git", ["cat-file", "--batch"], { input, maxBuffer: 64 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] })
   if (result.status !== 0) return null
   const buffer = result.stdout
   const contents = new Map()

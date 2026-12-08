@@ -32,6 +32,7 @@ function run(command, args, options = {}) {
     env: options.env ?? process.env,
     input: "",
     timeout: options.timeout ?? 120000,
+    stdio: ["pipe", "pipe", "pipe"],
   })
   return {
     ok: result.status === 0,

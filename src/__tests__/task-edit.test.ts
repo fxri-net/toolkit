@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createTask, findActiveTask, taskSlug, updateTask } from "../tasks/edit"
+import { createTask, defaultOwner, findActiveTask, taskSlug, updateTask } from "../tasks/edit"
 import { resetToolkitConfigCache } from "../config"
 import { tempDir } from "./helpers"
 
@@ -25,6 +25,12 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
+})
+
+describe("默认负责人", () => {
+  it("优先取 git user.name，缺失时回落系统用户名", () => {
+    expect(defaultOwner().length).toBeGreaterThan(0)
+  })
 })
 
 describe("createTask：按模板建档", () => {

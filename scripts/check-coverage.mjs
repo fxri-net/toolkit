@@ -47,7 +47,7 @@ function parseArgs(argv) {
  */
 function git(args) {
   try {
-    return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).replace(/\r\n/g, "\n")
+    return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).replace(/\r\n/g, "\n")
   } catch {
     return null
   }

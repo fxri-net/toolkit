@@ -65,7 +65,7 @@ function loadTypeScript(cwd: string): TsModule | null {
 }
 
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 })
+  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1024 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] })
 }
 
 // 范围归一：默认 origin/main..HEAD；两端都必须是可解析的提交

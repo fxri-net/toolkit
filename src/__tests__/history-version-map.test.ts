@@ -1,5 +1,5 @@
 // 历史整理版本映射：跳级场景给出净增量、无内容变化保持、重复运行结果一致
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -19,11 +19,13 @@ function makeRepo(): { dir: string; git: (args: string[]) => string } {
 }
 
 function runMap(dir: string, base: string, head = "HEAD"): unknown {
-  const output = execFileSync(process.execPath, ["scripts/history-version-map.mjs", "--cwd", dir, "--base", base, "--head", head], {
+  const result = spawnSync(process.execPath, ["scripts/history-version-map.mjs", "--cwd", dir, "--base", base, "--head", head], {
     cwd: process.cwd(),
     encoding: "utf8",
   })
-  return JSON.parse(output)
+  // 新增技能 / 缺失 SKILL.md 是预期探测，不得把 git fatal 泄漏到 stderr
+  expect(result.stderr).toBe("")
+  return JSON.parse(result.stdout)
 }
 
 describe("历史整理版本映射", () => {
@@ -56,6 +58,18 @@ describe("历史整理版本映射", () => {
     const map = runMap(dir, base) as Array<{ commit: string; skills: Record<string, { current: string; suggested: string }> }>
     expect(map[0]?.skills["fxri-demo"]).toEqual({ current: "1.2.17", suggested: "1.2.18" })
     expect(map[1]?.skills["fxri-demo"]).toEqual({ current: "1.2.17", suggested: "1.2.19" })
+  })
+
+  it("区间内新增技能不打印 git fatal", () => {
+    const { dir, git } = makeRepo()
+    const base = git(["rev-parse", "HEAD"]).trim()
+    mkdirSync(join(dir, "skills", "fxri-extra"), { recursive: true })
+    writeFileSync(join(dir, "skills", "fxri-extra", "SKILL.md"), '---\nname: fxri-extra\nmetadata:\n  version: "0.1.0"\n---\n\n> 本技能版本 0.1.0\n\n正文\n')
+    git(["add", "."])
+    git(["commit", "-q", "-m", "新增技能"])
+
+    const map = runMap(dir, base) as Array<{ commit: string; skills: Record<string, { current: string; suggested: string }> }>
+    expect(map[0]?.skills["fxri-extra"]).toEqual({ current: "0.1.0", suggested: "0.1.0" })
   })
 
   it("重复运行输出一致", () => {

@@ -139,7 +139,7 @@ export function writePendingReport(cwd: string, payload: PendingReport): string 
 }
 
 const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
-  spawnSync("git", args, { cwd, encoding: "utf8", env })
+  spawnSync("git", args, { cwd, encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] })
 
 // 已登记但工作区不存在的路径：只有 git 确认是删除（暂存或未暂存）才放行，避免把漏建文件当成删除
 function isDeleted(cwd: string, path: string): boolean {

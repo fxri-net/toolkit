@@ -1,5 +1,5 @@
 // 版本增量检查：跳级、内容与版本不联动、同批次重复递增、镜像不一致
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
@@ -46,6 +46,12 @@ function run(dir: string, ...args: string[]): { status: number; output: string }
     const e = error as { status?: number; stdout?: string; stderr?: string }
     return { status: e.status ?? 1, output: `${e.stdout ?? ""}${e.stderr ?? ""}` }
   }
+}
+
+// 运行检查脚本并保留 stderr：用于断言探测失败不向终端泄漏 git fatal
+function runCaptured(dir: string, ...args: string[]): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8" })
+  return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" }
 }
 
 // 最小技能：两处版本声明一致
@@ -164,6 +170,16 @@ describe("版本增量检查", () => {
     const result = run(dir, "--base", "HEAD")
     expect(result.status).toBe(1)
     expect(result.output).toContain("内容未变却刷新锚点")
+  })
+
+  it("区间内新增规则模块：检查通过且 stderr 无 git fatal", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n' })
+    mkdirSync(join(dir, "templates/rules"), { recursive: true })
+    writeFileSync(join(dir, "templates/rules/core.md"), "> 规则更新时间 2026-01-01 00:00\n\n内容甲\n", "utf8")
+    commit(dir, "新增规则模块")
+    const result = runCaptured(dir, "--range", "HEAD~1..HEAD")
+    expect(result.status).toBe(0)
+    expect(result.stderr).not.toContain("fatal:")
   })
 
   it("--last-tag 以最近标签为基线：单步递增通过、跳级报错", () => {

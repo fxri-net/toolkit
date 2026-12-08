@@ -474,7 +474,7 @@ function checkBudget(entry: string, issues: SkillLintIssue[], options: { budget:
 
 // git 调用：超时与执行失败统一由 status 判定，不抛异常
 function runGit(args: string[], cwd: string) {
-  return spawnSync("git", args, { cwd, encoding: "utf8", timeout: 15000 })
+  return spawnSync("git", args, { cwd, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "pipe"] })
 }
 
 // 基准仓库信息：按检查根缓存，避免逐技能重复探测

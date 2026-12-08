@@ -28,7 +28,7 @@ const cacheRoot = join(root, ".toolkit", "cache")
 const entries = collectRepoEntries({
   root,
   runGit: (args) => {
-    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" })
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
     return { ok: result.status === 0, stdout: result.stdout ?? "" }
   },
 })

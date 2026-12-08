@@ -10,6 +10,7 @@ try {
   const raw = execFileSync(process.execPath, [join(root, "dist", "cli.js"), "skill", "status", "--format", "json"], {
     cwd: root,
     encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
   })
   data = JSON.parse(raw).data
 } catch (error) {

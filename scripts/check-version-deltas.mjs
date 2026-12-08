@@ -32,7 +32,7 @@ const warn = (surface, where, message) => warnings.push(`${surface}｜${where}�
 // git 命令封装：失败时返回 null，由调用方按缺失处理
 function git(...params) {
   try {
-    return execFileSync("git", params, { cwd: root, encoding: "utf8" }).replace(/\r\n/g, "\n")
+    return execFileSync("git", params, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).replace(/\r\n/g, "\n")
   } catch {
     return null
   }
