@@ -35,6 +35,7 @@
 - **全量门禁只在发版等不可逆流程前跑一次**；任务循环只跑 `task verify`，提交与推送不跑全量（CI 自动承担），归档前只做秒级自检。有未提交改动时 `pnpm verify` / `--full` 会被拒绝（仅阻塞 / 搁置 / 待办任务档除外）；发版准备加 `--allow-full --full-intent 全量 --full-reason-kind 发布前 --full-reason "<原因>"`；任务级缺口加 `--full-reason-task <键>`。原因与修复任务写入 `.toolkit/cache/verify/full-run-reason.md`。
 - **提交归档一致性在提交时校验**：`task commit` 检查本次提交含业务面文件时必须有归档变更，不扫历史；业务面提交必须走 `task commit`，确需手工提交时提交信息写 `Task: <任务键>`，否则 CI 按推送范围兜底识别。任务流程适用面以 `skills/fxri-plan-task/references/scope.md` 为唯一判定。任务级验收与全量口径都内置了「一次列全、不短路」，失败时按输出清单一次改完再重跑。
 - 任一步失败即不得交付；`pnpm lint` 是 eslint 不做类型检查、`pnpm build` 亦不拦截类型错误，单跑二者不能替代本门禁；类型检查须覆盖测试文件，配置见 `tsconfig.typecheck.json`。
+- **验证凭证按内容复用**：`scripts/verify.mjs` 按面（code / docs / skills / templates / deps / release）写内容指纹凭证，同内容再次运行复用、不因 HEAD 变化重跑；版本号与更新日志属惰性面；`--fresh` 强制重跑，`--status` 只读查看。
 - **任务级验收**：任务提交前跑 `node dist/cli.js task verify <键>`；检查项与失败处置以该命令输出和 `skills/fxri-plan-task/` 为准；归档前只跑 `pnpm check:derived` 与 `node dist/cli.js task check`（均秒级、非门禁）。
 - **整体重命名不留兼容层**：未发布与内部实现一次改完，不留双读双写、回退分支或相对 / 绝对双形态；仅已发布外部面保留只读兼容并写明移除条件。细则见 `.tasks/conventions/` C-45。
 - **门禁默认阻断，授权偏离只提醒**：任务档写 `> 门禁豁免：<id>（用户原句「…」）`（`task add/update --waive/--waive-proof`）后，该可豁免项在 `task verify` / `task check` / `task commit` 只提醒并留痕；`task commit` 写入 `Gate-Waiver` 尾注，流水线按提交范围放行。类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项清单以 `src/gates/registry.ts` 为单一真源。
@@ -69,6 +70,9 @@
 ## 发版链路
 
 流程细节（净变更合并、bump、历史块归一、镜像、提交、打标签、发布、推送）以 `skills/fxri-release-changelog/` 为准。本仓特有约束：
+
+- 发布前先跑 `node scripts/release-preflight.mjs`：五面凭证覆盖当前内容则跳过全量，缺口才补跑。编排由用户选定——先推送后发版要求 GitHub 与 GitLab 双平台 CI 均绿；先发版后推送以本地凭证为准，推送后的 CI 结果不等待。
+- CI 凭证：流水线把 receipts 与平台结论上传 artifact，本地下载到 `.toolkit/cache/verify/ci/` 后用 `node scripts/ci-status.mjs` 判定；GitHub 与 GitLab 缺一不通过。
 
 - 步骤 2 的候选审计用 `node dist/cli.js release audit` 与 `node dist/cli.js release synthesize --draft`，发布前由 AI 按综合规范评估（用户确认），均只提示、不自动改写，不挂进 `pnpm verify`；格式化后用 `node dist/cli.js release check` 校验版本块体量，失败须回综合步骤。
 - 版本、CHANGELOG 与 `docs/changelog.md` 镜像同批提交；发版提交独立于任务收尾提交。

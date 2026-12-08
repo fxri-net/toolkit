@@ -55,6 +55,7 @@ title: 任务文件与方案落盘
 - 只采纳首条用户原话与首条意图判定，多余行报错。
 - `task update` 转 `进行中` 须带与任务档 `> 计划` 一致的 `--plan-hash`（执行期内有效，超 24 小时需重印续租）；任务已进行中时，任何开工指令都算恢复，先 `task resume <键>` 重印并按任务档刷新状态列。
 - 本地全量：工作区有未提交改动（阻塞 / 搁置 / 待办任务档除外）时 `pnpm verify` 会被拒绝；任务循环用 `task verify`，发版准备加 `--allow-full --full-intent 全量 --full-reason-kind 发布前 --full-reason "<原因>"`；任务级缺口须加 `--full-reason-task <键>`。同批次最多两次、第三次须 `--force`。`--user-message` 与 `--intent` 成对写入；`task check` 对无效结构记 error。
+- 验证凭证：`scripts/verify.mjs` 按面（code / docs / skills / templates / deps / release）计算内容指纹并写入 `.toolkit/cache/verify/receipts/`；同一内容再次运行复用已通过凭证，不因 HEAD 变化重跑；`--fresh` 强制重跑，`--status` 只读查看各面凭证。版本号与更新日志属惰性面，不改变代码面凭证。
 
 ### 门禁豁免
 

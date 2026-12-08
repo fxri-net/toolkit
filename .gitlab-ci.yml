@@ -40,10 +40,16 @@ test:
     - toolchain:ensure
   script:
     - pnpm verify
+  # 验证凭证随流水线归档：本地发版预检下载后判定双平台结论，避免重复跑全量
+  after_script:
+    - mkdir -p .toolkit/cache/verify/ci
+    - printf '{"platform":"gitlab","commit":"%s","result":"%s","at":"%s"}\n' "$CI_COMMIT_SHA" "$CI_JOB_STATUS" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > .toolkit/cache/verify/ci/gitlab.json
   # 文档产物由 pages 复用，避免同一流水线构建两次文档站
   artifacts:
     paths:
       - docs/.vitepress/dist
+      - .toolkit/cache/verify/receipts
+      - .toolkit/cache/verify/ci
     expire_in: 1 day
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

@@ -17,7 +17,8 @@
     "components/RuleComposer.vue",
     "components/diagrams/ConceptMap.vue",
     "components/diagrams/TaskJourney.vue",
-    "components/diagrams/ModelMap.vue"
+    "components/diagrams/ModelMap.vue",
+    "components/diagrams/MemoryMap.vue"
   ],
   "exclude": ["node_modules", ".vitepress/cache", ".vitepress/dist"]
 }

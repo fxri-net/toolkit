@@ -1,0 +1,206 @@
+// 验证凭证：面归属、惰性面、指纹与可复用判定；期望值直接调用真实实现，不复刻转换逻辑
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import {
+  collectEntries,
+  entryDigest,
+  evaluateFaces,
+  evaluatePreflight,
+  faceFingerprint,
+  faceOf,
+  isLazyPath,
+  normalizeForFingerprint,
+  readCiReceipts,
+  receiptUsable,
+  recordCiReceipt,
+  stepsHash,
+  writeReceipt,
+} from "../../scripts/verify-receipt.mjs"
+import { tempDir } from "./helpers"
+
+const toolchain = { node: "20.20.2", pnpm: "10.34.4" }
+const platform = "win32-x64"
+
+describe("验证凭证面归属", () => {
+  it("按路径归入唯一面", () => {
+    expect(faceOf("src/cli.ts")).toBe("code")
+    expect(faceOf("scripts/verify.mjs")).toBe("code")
+    expect(faceOf("docs/guide/start.md")).toBe("docs")
+    expect(faceOf("skills/fxri-plan-task/SKILL.md")).toBe("skills")
+    expect(faceOf("templates/rules/core.md")).toBe("templates")
+    expect(faceOf("package.json")).toBe("deps")
+    expect(faceOf(".changeset/a.md")).toBe("release")
+    expect(faceOf("src/__tests__/a.test.ts")).toBe("code")
+  })
+
+  it("任务区与无关文件不参与任何面", () => {
+    expect(faceOf(".tasks/active/202612/a.md")).toBeNull()
+    expect(faceOf("node_modules/x.js")).toBeNull()
+  })
+
+  it("识别验证惰性面", () => {
+    expect(isLazyPath("package.json")).toBe(true)
+    expect(isLazyPath("CHANGELOG.md")).toBe(true)
+    expect(isLazyPath("docs/changelog.md")).toBe(true)
+    expect(isLazyPath(".changeset/a.md")).toBe(true)
+    expect(isLazyPath("src/cli.ts")).toBe(false)
+  })
+})
+
+describe("验证凭证指纹", () => {
+  it("包元数据剔除版本号、保留依赖", () => {
+    const before = normalizeForFingerprint("package.json", JSON.stringify({ version: "1.0.0", dependencies: { a: "1" } }))
+    const after = normalizeForFingerprint("package.json", JSON.stringify({ version: "1.0.1", dependencies: { a: "1" } }))
+    expect(before).toBe(after)
+    const changed = normalizeForFingerprint("package.json", JSON.stringify({ version: "1.0.0", dependencies: { a: "2" } }))
+    expect(changed).not.toBe(before)
+  })
+
+  it("版本变化不改变包元数据摘要，依赖变化会改变", () => {
+    const base = { path: "package.json" }
+    const a = entryDigest(base.path, JSON.stringify({ version: "1.0.0", dependencies: { a: "1" } }))
+    const b = entryDigest(base.path, JSON.stringify({ version: "1.0.1", dependencies: { a: "1" } }))
+    const c = entryDigest(base.path, JSON.stringify({ version: "1.0.0", dependencies: { a: "2" } }))
+    expect(a).toBe(b)
+    expect(a).not.toBe(c)
+  })
+
+  it("删除文件也改变摘要", () => {
+    expect(entryDigest("src/a.ts", "x")).not.toBe(entryDigest("src/a.ts", null))
+  })
+
+  it("只收集面内路径并排序", () => {
+    const entries = collectEntries({
+      paths: ["src/b.ts", ".tasks/a.md", "src/a.ts"],
+      readFile: () => "x",
+    })
+    expect(entries.map((entry) => entry.path)).toEqual(["src/a.ts", "src/b.ts"])
+  })
+
+  it("步骤清单只看稳定标识：口径文案不改变哈希，增删步骤会改变", () => {
+    const base = [{ id: "unit-tests", label: "单元测试", args: ["run"] }]
+    const relabeled = [{ id: "unit-tests", label: "单元测试（不含覆盖率）", args: ["run", "--coverage"] }]
+    expect(stepsHash(base)).toBe(stepsHash(relabeled))
+    // 同一 id 在多阶段重复出现时按集合去重，门禁与预检口径一致
+    expect(stepsHash([...base, ...base])).toBe(stepsHash(base))
+    expect(stepsHash([...base, { id: "build", label: "构建" }])).not.toBe(stepsHash(base))
+  })
+
+  it("内容或工具链变化改变面指纹，同输入稳定", () => {
+    const entries = [{ path: "src/a.ts", digest: entryDigest("src/a.ts", "x") }]
+    const first = faceFingerprint({ face: "code", entries, stepsHash: "h", toolchain, platform })
+    expect(faceFingerprint({ face: "code", entries, stepsHash: "h", toolchain, platform })).toBe(first)
+    const changed = [{ path: "src/a.ts", digest: entryDigest("src/a.ts", "y") }]
+    expect(faceFingerprint({ face: "code", entries: changed, stepsHash: "h", toolchain, platform })).not.toBe(first)
+    expect(faceFingerprint({ face: "code", entries, stepsHash: "h", toolchain: { ...toolchain, node: "22.0.0" }, platform })).not.toBe(first)
+  })
+})
+
+describe("验证凭证可复用判定", () => {
+  const fingerprint = "abc123"
+  const receipt = {
+    face: "code",
+    fingerprint,
+    result: "passed",
+    platform,
+    toolchain,
+    at: new Date("2026-12-08T10:00:00Z").toISOString(),
+  }
+  const now = Date.parse("2026-12-08T12:00:00Z")
+
+  it("通过且未超期时可复用", () => {
+    expect(receiptUsable({ receipt, fingerprint, toolchain, platform, now })).toEqual({ ok: true, reason: "" })
+  })
+
+  it("指纹、平台、工具链、时间任一不符即不可复用", () => {
+    expect(receiptUsable({ receipt, fingerprint: "other", toolchain, platform, now }).ok).toBe(false)
+    expect(receiptUsable({ receipt, fingerprint, toolchain, platform: "linux-x64", now }).ok).toBe(false)
+    expect(receiptUsable({ receipt, fingerprint, toolchain: { ...toolchain, pnpm: "9" }, platform, now }).ok).toBe(false)
+    expect(receiptUsable({ receipt, fingerprint, toolchain, platform, now: now + 8 * 24 * 60 * 60 * 1000 }).ok).toBe(false)
+  })
+
+  it("未通过或缺失的凭证不可复用", () => {
+    expect(receiptUsable({ receipt: { ...receipt, result: "failed" }, fingerprint, toolchain, platform, now }).ok).toBe(false)
+    expect(receiptUsable({ receipt: null, fingerprint, toolchain, platform, now }).ok).toBe(false)
+  })
+})
+
+describe("发版预检判定", () => {
+  // 五面可复用即就绪；release 面不在要求内
+  const usableFaces = new Map(
+    ["deps", "code", "docs", "skills", "templates"].map((face) => [face, { usable: true, reason: "" }]),
+  )
+
+  it("五面凭证齐全即已就绪", () => {
+    expect(evaluatePreflight({ faceState: usableFaces, ci: null })).toEqual({ ready: true, kind: "ready", missing: [] })
+  })
+
+  it("缺任意一面要求补验，release 面不影响", () => {
+    const missingCode = new Map(usableFaces)
+    missingCode.set("code", { usable: false, reason: "指纹不匹配" })
+    expect(evaluatePreflight({ faceState: missingCode, ci: null })).toEqual({ ready: false, kind: "verify", missing: ["code"] })
+
+    const lazyChanged = new Map(usableFaces)
+    lazyChanged.set("release", { usable: false, reason: "指纹不匹配" })
+    expect(evaluatePreflight({ faceState: lazyChanged, ci: null }).ready).toBe(true)
+  })
+
+  it("要求 CI 时 GitHub 与 GitLab 都必须 success", () => {
+    expect(evaluatePreflight({ faceState: usableFaces, ci: [{ platform: "github", result: "success" }] })).toEqual({
+      ready: false,
+      kind: "ci",
+      missing: ["gitlab"],
+    })
+    expect(
+      evaluatePreflight({
+        faceState: usableFaces,
+        ci: [
+          { platform: "github", result: "success" },
+          { platform: "gitlab", result: "failed" },
+        ],
+      }).missing,
+    ).toEqual(["gitlab"])
+    expect(
+      evaluatePreflight({
+        faceState: usableFaces,
+        ci: [
+          { platform: "github", result: "success" },
+          { platform: "gitlab", result: "success" },
+        ],
+      }).ready,
+    ).toBe(true)
+  })
+})
+
+describe("CI 凭证读写", () => {
+  it("按平台记录并可读回，同平台新结论覆盖旧结论", () => {
+    const root = tempDir()
+    const cacheRoot = join(root, ".toolkit", "cache")
+    recordCiReceipt(cacheRoot, { platform: "github", commit: "abc", result: "failed", at: "t1" })
+    recordCiReceipt(cacheRoot, { platform: "gitlab", commit: "abc", result: "success", at: "t1" })
+    expect(readCiReceipts(cacheRoot).map((entry) => entry.platform).sort()).toEqual(["github", "gitlab"])
+
+    recordCiReceipt(cacheRoot, { platform: "github", commit: "abc", result: "success", at: "t2" })
+    expect(readCiReceipts(cacheRoot).find((entry) => entry.platform === "github")?.result).toBe("success")
+  })
+})
+
+describe("验证凭证读写", () => {
+  it("写入通过凭证后可复用，失败凭证不可复用", () => {
+    const root = tempDir()
+    const cacheRoot = join(root, ".toolkit", "cache")
+    const entries = [{ path: "src/a.ts", digest: entryDigest("src/a.ts", "x") }]
+    const stepsByFace = new Map<string, object[]>([["code", [{ id: "unit-tests", label: "单元测试", args: [] }]]])
+    const base = { entries, stepsByFace, toolchain, platform, cacheRoot }
+
+    const missing = evaluateFaces({ ...base, reuse: true })
+    expect(missing.get("code")?.usable).toBe(false)
+
+    const fingerprint = missing.get("code")!.fingerprint
+    writeReceipt(cacheRoot, { face: "code", fingerprint, result: "passed", platform, toolchain, at: new Date().toISOString() })
+    expect(evaluateFaces({ ...base, reuse: true }).get("code")?.usable).toBe(true)
+
+    writeReceipt(cacheRoot, { face: "code", fingerprint, result: "failed", platform, toolchain, at: new Date().toISOString() })
+    expect(evaluateFaces({ ...base, reuse: true }).get("code")?.usable).toBe(false)
+  })
+})

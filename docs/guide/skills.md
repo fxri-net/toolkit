@@ -16,7 +16,7 @@ title: AI 技能包与项目级激活
 | `fxri-plan-recap` | 1.8.15 | 会话收尾全量沉淀 + 规范沉淀 / 新会话三层恢复 / 历史任务时间批量修正；`task check` 告警的轻量处置（确认 / 拒绝）；汇报按打印 → 贴正文 → 仅展示一次 → `--shown` | core |
 | `fxri-plan-review` | 1.2.18 | 复核已落档任务拆分：输出新增疏漏与建议，按 `直接落档` / `需要确认` / `仅作提示` 标记后续是否落档；新增落档完整性复核（最近几轮全覆盖、共识清单、规范复核）；跨任务治理盘点合并 / 冲突 / 废弃候选，只读清单，逐条裁决后落档 | core |
 | `fxri-plan-task` | 1.14.113 | 方案落盘：七列计划表（执行方式 / 整表预建档 / 展示确认去重 / 最新哈希）→ 逐仓建档 → 校验 → 归档 → 规范沉淀；落档覆盖最近几轮细节并做规范复核；汇报先打印、贴正文后标记展示；纯整理任务不归档、完成后删档 | core |
-| `fxri-release-changelog` | 1.4.48 | changesets 发版与多语言 CHANGELOG 维护；润色在各自文件内完成，禁止 consolidated-* 聚合文件 | optional |
+| `fxri-release-changelog` | 1.4.49 | changesets 发版与多语言 CHANGELOG 维护；润色在各自文件内完成，禁止 consolidated-* 聚合文件 | optional |
 | `fxri-test-tty` | 0.2.5 | 交互测试：PTY 驱动向导与多选，含断言清单 | optional |
 | `fxri-writing-docs` | 0.3.19 | 文档写作与文档站规范：页面写作（结论先行、最短路径、参考与叙事分离、收件人与委托语、文案与表格可读性、标题形态）、分类骨架、标题与索引、导航与 404、首页卡片落点、更新日志搜索索引、命令示例对齐 | optional |
 | `fxri-writing-skill` | 1.1.20 | 技能编写规范：新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint、版本递增交给 bump | optional |

@@ -6,6 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
 // 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与四处 CI（GitHub check / windows / macos、GitLab test）共用同一份清单。
@@ -27,6 +28,9 @@ function collectGateWaivers() {
 }
 
 const flags = new Set(process.argv.slice(2))
+// 验证凭证：--status 只读列各面凭证；--fresh / --no-reuse 本次忽略已有凭证（发版需要新鲜结论时用）
+const freshRun = flags.has("--fresh") || flags.has("--no-reuse")
+const statusOnly = flags.has("--status")
 // 全量放行与步骤排除：--allow-full 须附 --authorization 用户原句；--exclude <id,...> 跳过调用方已执行的检查
 const allowFull = flags.has("--allow-full")
 let fullAuthorization = ""
@@ -618,6 +622,68 @@ async function runSerial(steps) {
   return failures
 }
 
+// 面归属与步骤清单哈希同处 verify-receipt，发版预检与门禁共用同一份口径
+/**
+ * 取步骤受影响的面：未登记的步骤返回空数组，表示每次执行。
+ * @param {object} step 步骤定义
+ * @return {string[]} 面 id 列表
+ */
+function stepFaces(step) {
+  return STEP_FACES[step.id ?? ""] ?? []
+}
+
+// 工具链与平台参与指纹：换 node / pnpm 或换操作系统后不复用
+const receiptToolchain = {
+  node: process.version.replace(/^v/, ""),
+  pnpm: (spawnSync("pnpm", ["--version"], { encoding: "utf8", shell: isWindows }).stdout ?? "").trim() || "unknown",
+}
+const receiptPlatform = `${process.platform}-${process.arch}`
+const receiptCache = join(root, ".toolkit", "cache")
+
+// 收集参与指纹的条目：git 清单由适配函数注入，内容读工作区
+const receiptEntries = collectRepoEntries({
+  root,
+  runGit: (args) => {
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" })
+    return { ok: result.status === 0, stdout: result.stdout ?? "" }
+  },
+})
+const receiptStepsByFace = new Map(FACES.map((face) => [face.id, []]))
+for (const step of [...parallelSteps, ...heavySteps, ...buildSteps, ...tailSteps]) {
+  for (const face of stepFaces(step)) receiptStepsByFace.get(face).push(step)
+}
+const reuseAllowed = !freshRun && !isCI && !full && !preflight && !testsOnly && receiptEntries !== null
+
+// 只读状态：列出各面凭证与可复用结论，不跑任何检查
+if (statusOnly) {
+  if (receiptEntries === null) {
+    console.error("✖ 无法读取 git 文件清单，不能计算验证凭证")
+    process.exit(2)
+  }
+  const rows = statusRows({ cacheRoot: receiptCache, entries: receiptEntries, stepsByFace: receiptStepsByFace, toolchain: receiptToolchain, platform: receiptPlatform, reuse: true })
+  console.log("验证凭证（面 / 结果 / 时间 / 结论）：")
+  for (const row of rows) {
+    const state = row.usable ? "可复用" : `不可复用（${row.reason}）`
+    console.log(`- ${row.face}：${row.result}${row.at ? `（${row.at}）` : ""}；${state}`)
+  }
+  process.exit(0)
+}
+
+// 复用凭证：仅当步骤涉及的全部面都可复用时跳过；产物缺失（dist / 文档产物）时不跳过
+if (reuseAllowed) {
+  const evaluated = evaluateFaces({ entries: receiptEntries, stepsByFace: receiptStepsByFace, toolchain: receiptToolchain, platform: receiptPlatform, cacheRoot: receiptCache, reuse: true })
+  const artifactReady = (step) => {
+    if (step.id === "build") return existsSync(join(root, "dist", "cli.js"))
+    if (step.id === "docs-build") return existsSync(join(root, "docs", ".vitepress", "dist"))
+    return true
+  }
+  for (const step of [...parallelSteps, ...heavySteps, ...buildSteps, ...tailSteps]) {
+    const faces = stepFaces(step)
+    if (step.skip || faces.length === 0 || !artifactReady(step)) continue
+    if (faces.every((face) => evaluated.get(face)?.usable)) step.skip = `复用凭证：${faces.join(" + ")}`
+  }
+}
+
 // 调用方已执行的检查：按 --exclude 跳过，避免 task verify 与 preflight 重复
 if (excludeIds.size > 0) {
   for (const step of [...parallelSteps, ...heavySteps, ...buildSteps, ...tailSteps]) {
@@ -863,6 +929,27 @@ const failures = [
   ...(await runPhase("构建与文档", buildSteps)),
   ...(await runSerial(tailSteps)),
 ]
+// 写验证凭证：只认全量或流水线口径，本地裁剪口径不写，避免局部结论被当成整面通过；失败也记录但不参与复用
+if ((isCI || full) && !preflight && !testsOnly && receiptEntries !== null) {
+  const failedLabels = new Set(failures)
+  const evaluated = evaluateFaces({ entries: receiptEntries, stepsByFace: receiptStepsByFace, toolchain: receiptToolchain, platform: receiptPlatform, cacheRoot: receiptCache, reuse: false })
+  const at = new Date().toISOString()
+  for (const face of FACES) {
+    const steps = receiptStepsByFace.get(face.id) ?? []
+    if (steps.length === 0) continue
+    const passed = steps.every((step) => step.skip || !failedLabels.has(step.label))
+    writeReceipt(receiptCache, {
+      face: face.id,
+      fingerprint: evaluated.get(face.id).fingerprint,
+      result: passed ? "passed" : "failed",
+      commit: fullHead,
+      platform: receiptPlatform,
+      toolchain: receiptToolchain,
+      at,
+    })
+  }
+}
+
 const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
 
 if (failures.length > 0) {
