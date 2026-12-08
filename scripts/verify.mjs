@@ -917,8 +917,11 @@ if (isCI || full) {
   if (sync.error) console.error(`✖ 派生同步执行失败：${sync.error.message}`)
   const before = workingTreeState()
   console.log("\n▶ 静态检查（自动修复）")
-  const fix = spawnSync("eslint", [".", "--fix"], { cwd: root, stdio: "inherit", shell: isWindows })
+  // 与正式 lint 步骤同源解析：优先直调本地入口，Windows 下不依赖系统 PATH
+  const fixCommand = commandOf({ tool: "eslint", args: [".", "--fix"] })
+  const fix = spawnSync(fixCommand.command, fixCommand.args, { cwd: root, stdio: "inherit", shell: fixCommand.shell, env: { ...process.env, ...fixCommand.env } })
   if (fix.error) console.error(`✖ 自动修复执行失败：${fix.error.message}`)
+  else if (fix.status !== 0) console.error(`✖ 自动修复执行失败：eslint 退出码 ${fix.status}`)
   if (workingTreeState() !== before) console.log("提示：已自动修复工作区文件，请复核 git diff 后再提交")
 }
 
