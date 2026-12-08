@@ -22,11 +22,11 @@ afterEach(() => {
 })
 
 describe("规则清单与模块", () => {
-  it("清单包含 6 个模块，id 唯一且首行锚点合法", () => {
+  it("清单包含 7 个模块，id 唯一且首行锚点合法", () => {
     const ruleset = loadRuleset()
     const modules = loadRuleModules()
-    expect(ruleset.modules.map((mod) => mod.id)).toEqual(["core", "output", "workflow", "preferences", "commit", "usage"])
-    expect(modules).toHaveLength(6)
+    expect(ruleset.modules.map((mod) => mod.id)).toEqual(["role", "core", "output", "workflow", "preferences", "commit", "usage"])
+    expect(modules).toHaveLength(7)
     for (const mod of modules) {
       expect(mod.anchor, `${mod.id} 锚点格式`).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
       expect(mod.body.length).toBeGreaterThan(0)
@@ -66,7 +66,7 @@ describe("规则清单与模块", () => {
   it("极简预设含工作流与可裁剪偏好，推荐预设含可裁剪偏好与提交信息", () => {
     const ruleset = loadRuleset()
     expect(ruleset.presets.minimal?.modules).toEqual(["workflow", "preferences"])
-    expect(ruleset.presets.recommended?.modules).toEqual(["core", "output", "workflow", "preferences", "commit"])
+    expect(ruleset.presets.recommended?.modules).toEqual(["role", "core", "output", "workflow", "preferences", "commit"])
     expect(ruleset.presets.complete).toBeUndefined()
     // 预设说明供交互与文档派生：显示名非空，说明写清适合谁
     for (const [name, preset] of Object.entries(ruleset.presets)) {
@@ -100,7 +100,7 @@ describe("规则清单与模块", () => {
   it("--no-anchor 等价只输出正文", () => {
     const text = composeRules(["core"], { anchor: false })
     expect(text.startsWith("> 规则更新时间")).toBe(false)
-    expect(text.startsWith("你是一个严谨的编程助手")).toBe(true)
+    expect(text.startsWith("## 代码规范")).toBe(true)
   })
 
   it("可裁剪偏好单独组合以二级标题开头，旧 id practices 仍可用", () => {

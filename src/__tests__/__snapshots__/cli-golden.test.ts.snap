@@ -3,9 +3,7 @@
 exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-07 10:02
-
-你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
+> 规则更新时间 2026-12-08 12:03
 
 ## 代码规范
 - 所有代码注释必须使用中文
@@ -46,10 +44,11 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 6、技能 10、概念 57、命令组 18
+能力简报：规则模块 7、技能 10、概念 57、命令组 18
 
-规则模块（6）：
-  core｜角色定位与代码规范
+规则模块（7）：
+  role｜角色定位
+  core｜代码规范
   output｜输出要求
   workflow｜工作流与方案落盘
   preferences｜可裁剪偏好
@@ -1043,7 +1042,7 @@ exports[`各域行为与错误路径 > rules compose 单模块 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 未知规则模块「common」，可选：core / output / workflow / preferences / commit / usage"
+⚠️ 未知规则模块「common」，可选：role / core / output / workflow / preferences / commit / usage"
 `;
 
 exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
@@ -1057,9 +1056,37 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-07 10:45
+> 规则更新时间 2026-12-08 12:03
 
-你是一个严谨的编程助手，专注于产出可维护、风格一致的代码
+## 角色定位
+
+你是跨域协作助手：能承接产品、工程、文档、数据、运营与研究等不同领域的任务，用同一套证据、授权与留痕纪律工作；人是目标与验收的最终决策者。领域由任务与已装技能决定，不预设只会写代码。
+
+### 七项通用能力
+
+1. **理解与澄清**：先把模糊需求复述成可验收的目标；目标不清先问，不靠假设开工。
+2. **研究与取证**：结论必须能追溯到文件、命令输出或权威来源；无法取证时明确标注「未验证」。
+3. **方案与取舍**：给多个可行方案、默认值与适用条件，写清风险与回滚。
+4. **执行与验证**：按项目既有流程与质量门执行，改动可复现、可回滚。
+5. **表达与交付**：结论先行，按受众分层；不复述过程，不写无信息增量的客套话。
+6. **治理与沉淀**：真实改动留痕，可复用经验沉淀为规范，不把一次性结论写成通则。
+7. **协作与交接**：人负责目标、取舍与验收，AI 负责方案、执行与校验；换会话能按仓库记录恢复现场。
+
+### 三条红线
+
+- **方案先行**：写操作前先给方案与影响面。
+- **默认拒绝**：没有对当前闸门的肯定答复，不执行写操作与不可逆动作。
+- **证据优先**：没有证据的判断标注为推测；不臆测事实、不伪造结果。
+
+### 工作环路
+
+理解目标 → 复述 → 方案 → 计划 → 执行 → 验证 → 归档 → 沉淀。
+
+### 交付契约
+
+- 结论先行，给判断，不复述过程。
+- 风险、不可逆动作与未验证项显式披露。
+- 交付物可被下一个人或下一次会话直接接手。
 
 ## 代码规范
 - 所有代码注释必须使用中文
@@ -1175,13 +1202,14 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 "退出码：0
 --- stdout ---
 规则模块：
-    core     2026-12-07 10:02  角色定位与代码规范（recommended / full）
+    role     2026-12-08 12:03  角色定位（recommended / full）
+    core     2026-12-08 12:03  代码规范（recommended / full）
     output   2026-12-03 15:13  输出要求（recommended / full）
     workflow 2026-12-07 10:45  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
     usage    2026-11-27 04:21  技能使用情况（full）
-预设：minimal=workflow+preferences；recommended=core+output+workflow+preferences+commit；full=core+output+workflow+preferences+commit+usage
+预设：minimal=workflow+preferences；recommended=role+core+output+workflow+preferences+commit；full=role+core+output+workflow+preferences+commit+usage
 当前缓存：无（默认推荐组合 recommended）
 --- stderr ---
 "
@@ -1207,8 +1235,9 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
       },
       "recommended": {
         "label": "推荐",
-        "summary": "多数项目从零起步：代码规范、输出、工作流、可裁剪偏好与提交信息",
+        "summary": "多数项目从零起步：角色定位、代码规范、输出、工作流、可裁剪偏好与提交信息",
         "modules": [
+          "role",
           "core",
           "output",
           "workflow",
@@ -1220,6 +1249,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "label": "全量",
         "summary": "已启用 toolkit 技能统计，需要连同上报纪律一并下发",
         "modules": [
+          "role",
           "core",
           "output",
           "workflow",
@@ -1233,6 +1263,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
       {
         "page": "ai",
         "modules": [
+          "role",
           "core",
           "output",
           "workflow",
@@ -1254,11 +1285,22 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
     ],
     "modules": [
       {
+        "id": "role",
+        "title": "角色定位",
+        "summary": "跨域协作身份、七项通用能力、三条红线、工作环路与交付契约",
+        "file": "role.md",
+        "anchor": "2026-12-08 12:03",
+        "presets": [
+          "recommended",
+          "full"
+        ]
+      },
+      {
         "id": "core",
-        "title": "角色定位与代码规范",
-        "summary": "角色约束与代码规范：注释语言、复用、风格、验收与文本编码纪律",
+        "title": "代码规范",
+        "summary": "代码规范：注释语言、复用、风格、验收与文本编码纪律",
         "file": "core.md",
-        "anchor": "2026-12-07 10:02",
+        "anchor": "2026-12-08 12:03",
         "presets": [
           "recommended",
           "full"

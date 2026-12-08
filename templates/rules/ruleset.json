@@ -2,9 +2,15 @@
   "schemaVersion": "1.0",
   "modules": [
     {
+      "id": "role",
+      "title": "角色定位",
+      "summary": "跨域协作身份、七项通用能力、三条红线、工作环路与交付契约",
+      "file": "role.md"
+    },
+    {
       "id": "core",
-      "title": "角色定位与代码规范",
-      "summary": "角色约束与代码规范：注释语言、复用、风格、验收与文本编码纪律",
+      "title": "代码规范",
+      "summary": "代码规范：注释语言、复用、风格、验收与文本编码纪律",
       "file": "core.md"
     },
     {
@@ -46,17 +52,17 @@
     },
     "recommended": {
       "label": "推荐",
-      "summary": "多数项目从零起步：代码规范、输出、工作流、可裁剪偏好与提交信息",
-      "modules": ["core", "output", "workflow", "preferences", "commit"]
+      "summary": "多数项目从零起步：角色定位、代码规范、输出、工作流、可裁剪偏好与提交信息",
+      "modules": ["role", "core", "output", "workflow", "preferences", "commit"]
     },
     "full": {
       "label": "全量",
       "summary": "已启用 toolkit 技能统计，需要连同上报纪律一并下发",
-      "modules": ["core", "output", "workflow", "preferences", "commit", "usage"]
+      "modules": ["role", "core", "output", "workflow", "preferences", "commit", "usage"]
     }
   },
   "pages": [
-    { "page": "ai", "modules": ["core", "output", "workflow", "preferences"] },
+    { "page": "ai", "modules": ["role", "core", "output", "workflow", "preferences"] },
     { "page": "commit", "modules": ["commit"] },
     { "page": "usage", "modules": ["usage"] }
   ]

@@ -3,19 +3,19 @@ name: fxri-base-safety
 description: 不可逆动作安全：凡是可能让内容不可恢复的操作——删除、清理、覆盖、迁移、卸载、改写 git 历史、删分支或标签、强制推送、用旧版本盖新版本——都归这里。只要本次要做上述任一动作，或用户说顺手清一下、恢复成上一版，就默认加载；用户没点名安全也算。进入后按动作类型取用，只读查询与无删除风险的改码直接退出。唯一不覆盖：发版与提交动作的授权（由发版技能承接）。
 license: MIT
 metadata:
-  version: "0.2.8"
+  version: "0.2.9"
   tier: core
   previousNames: ["fxri-code-safety"]
   type: practice
   scope: general
-  triggers: [删除, 清理, 覆盖, 迁移, 误删恢复, 破坏性操作, 删除条目, 合并概念, 清理内容]
+  triggers: [删除, 清理, 覆盖, 迁移, 误删恢复, 破坏性操作]
   author: fxri
   source: https://github.com/fxri-net/toolkit
 ---
 
 # 破坏性操作安全
 
-> 本技能版本 0.2.8（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.2.9（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 

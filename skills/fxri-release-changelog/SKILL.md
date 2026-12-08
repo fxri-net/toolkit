@@ -3,18 +3,18 @@ name: fxri-release-changelog
 description: 发版链路：变更说明、版本号、更新日志、标签、发布与推送边界的完整流程，也覆盖无 changesets 的手工模式。只要本次交付物落在这些产物与动作上——变更集文件（`.changeset/*.md`）、更新日志、版本号、标签、发布与推送——就默认加载；用户没点名发版也算。进入后按链路步取用，只做日常提交就直接退出。唯一不覆盖：日常提交（commit message 撰写与 git 提交，由提交规则承接）。
 license: MIT
 metadata:
-  version: "1.4.49"
+  version: "1.4.50"
   tier: optional
   type: practice
   scope: general
-  triggers: [变更集, 发版, CHANGELOG 格式化, 生成更新日志, 写变更集, 补变更说明, 变更集条目, 发布前综合, 版本块门禁]
+  triggers: [变更集, 发版, 更新日志, 版本号, 发布, 标签]
   author: fxri
   source: https://github.com/fxri-net/toolkit
 ---
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.49（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.50（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -62,7 +62,7 @@ metadata:
 
 | 编排 | 发布前必须满足 | 发布后 |
 | --- | --- | --- |
-| 先推送后发版 | 同一提交在 GitHub 与 GitLab 两个平台的 CI 均 success，缺一不算通过 | 不再等待任何 CI |
+| 先推送后发版 | 同一提交在项目声明的全部 CI 平台均 success，缺一不算通过 | 不再等待任何 CI |
 | 先发版后推送 | 本地验证凭证覆盖当前内容（发版预检「已就绪」），或先跑一次本地全量 | 推送后的 CI 结果异步记录，不阻塞本次发布 |
 
 - 「CI 通过」只认双平台 success；只绿一个、进行中或读取失败均按未通过处理并说明缺哪个平台。

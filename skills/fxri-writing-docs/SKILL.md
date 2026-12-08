@@ -3,19 +3,19 @@ name: fxri-writing-docs
 description: 文档写作与文档站规范：只要是写给人看的文档——README、docs/ 下手写页、站点导航与页面——都归这里。只要本次交付落在文档域就默认加载：新建或改写文档页，调整分类、导航、标题、索引或站内链接，写命令示例与代码块，新建或改版文档站；用户没点名文档规范也算。进入后按首屏分诊取用，没有对应条款直接退出，不必读完。唯一不覆盖：配图与品牌视觉资产。
 license: MIT
 metadata:
-  version: "0.3.19"
+  version: "0.3.20"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
   scope: docs
-  triggers: [首页卡片, 文档站导航, 分类骨架, 页面标题, 站内引用, 代码块注释对齐, 更新文档页, 改文档命令, 文档收件人]
+  triggers: [文档写作, 文档站, 导航, 页面标题, 站内引用, 代码块]
   author: fxri
   source: https://github.com/fxri-net/toolkit
 ---
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.3.19（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.3.20（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 

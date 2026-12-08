@@ -155,6 +155,7 @@ function checkNamespace(target: SkillTarget, content: string, table: NamespaceTa
   if (!scope) pushIssue(issues, entry, "error", "metadata-scope", "metadata.scope 不能为空")
   const triggers = readSkillFrontmatterListFromContent(content, "triggers")
   if (triggers.length === 0) pushIssue(issues, entry, "error", "metadata-triggers", "metadata.triggers 须为非空字符串数组")
+  if (triggers.length > 6) pushIssue(issues, entry, "warn", "metadata-triggers-count", `metadata.triggers 建议 3–6 个短触发词，当前 ${triggers.length} 个；长词与描述重复，交给 description 路由`)
 }
 
 // 族表与技能归属双向一致：同一技能只属一族，族内技能数与表一致（被 --ignore 跳过的技能不参与比对）
