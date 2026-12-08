@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 概念采纳：任何「某类做法怎么落地」「要不要引入」「有没有更规范的做法」的请求都归这里，覆盖工程、交付、安全、协作、分发各域的做法与工具选型，包括评估未推送提交是否值得整合。只要用户描述做法类现象、要求改法或落地方案，或遇到不熟悉 / 非常规做法，就默认加载；用户没点名概念目录也算。进入后先用 toolkit concept route 按原话定位，再取采纳步骤；无匹配即退出，不强行套用。唯一不覆盖：直接编写业务代码。
 license: MIT
 metadata:
-  version: "0.1.62"
+  version: "0.1.63"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.62（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.1.63（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
