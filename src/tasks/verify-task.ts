@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
-import { parseRegisteredPaths } from "./commit"
+import { findTaskContent, parseRegisteredPaths } from "./commit"
 import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
 import { stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
@@ -271,8 +271,29 @@ export function applyGateWaivers(steps: CheckStep[], content: string): string[] 
 // 验收：所有检查项互不短路，一次列全；全部通过后写戳，失败则清掉旧戳
 export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   const cwd = input.cwd ?? process.cwd()
-  const file = findActiveTask(input.tasksDir, input.key)
-  const content = readFileSync(file, "utf8")
+  let file: string
+  let content: string
+  let archived = false
+  try {
+    file = findActiveTask(input.tasksDir, input.key)
+    content = readFileSync(file, "utf8")
+  } catch {
+    // 归档后修正登记元数据时 active 已不存在：按归档块重算验收戳，不再跑 active 专用门禁
+    const found = findTaskContent(input.tasksDir, input.key)
+    if (found.active) throw new Error(`未找到任务：${input.key}`)
+    archived = true
+    file = found.file
+    content = found.content
+  }
+  if (archived) {
+    stampVerified(cwd, input.key, parseRegisteredPaths(content), input.tasksDir)
+    return {
+      plan: { sources: [], tests: [], docs: false, skills: false, templates: false, unmatched: [] },
+      steps: [{ name: "归档任务验收戳", ok: true, detail: "已按当前登记刷新" }],
+      warnings: [],
+      ok: true,
+    }
+  }
   const paths = parseRegisteredPaths(content)
   const plan = planAffected(paths, cwd)
   // 计划租约只作提醒：任务已做到收尾时再阻断没有意义

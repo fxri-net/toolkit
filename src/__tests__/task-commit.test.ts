@@ -9,6 +9,7 @@ import { markPlanShown } from "../tasks/plan"
 import { cacheKeyFor } from "../tasks/cache-key"
 import { renderReport } from "../tasks/brief"
 import { readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
+import { verifyTask } from "../tasks/verify-task"
 import { tempDir } from "./helpers"
 
 function makeRepo(): { dir: string; tasksDir: string } {
@@ -472,6 +473,27 @@ describe("任务级提交隔离", () => {
     stamp(dir, tasksDir, "任务甲", ["a.txt"])
     writeFileSync(join(dir, "a.txt"), "changed\n")
     expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("验收后登记文件有改动")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档块登记路径修正后可重跑验收并提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    mkdirSync(join(tasksDir, "archive", "202612"), { recursive: true })
+    const archiveFile = join(tasksDir, "archive", "202612", "20261201.md")
+    const block = (files: string[]) =>
+      ["# 20261201 归档", "", "## 20261201-测试-任务丁", "", "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00", "", "## 影响范围", "", `- 文件：${files.join("、")}`, ""].join("\n")
+
+    writeFileSync(archiveFile, block(["a.txt", "b.txt"]))
+    stamp(dir, tasksDir, "任务丁", ["a.txt", "b.txt"])
+    // 修正归档块：删掉误登记的 b.txt，验收戳随即失效
+    writeFileSync(archiveFile, block(["a.txt"]))
+    expect(() => commitTask({ tasksDir, key: "任务丁", message: "修改：提交丁", cwd: dir })).toThrow("验收后登记文件有改动")
+
+    // 归档任务可重新验收并按当前登记刷新戳，随后放行提交
+    expect(verifyTask({ tasksDir, key: "任务丁", cwd: dir }).ok).toBe(true)
+    const result = commitTask({ tasksDir, key: "任务丁", message: "修改：提交丁", cwd: dir })
+    expect(result.task).toBe("20261201-测试-任务丁")
     rmSync(dir, { recursive: true, force: true })
   })
 

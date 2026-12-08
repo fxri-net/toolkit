@@ -16,6 +16,7 @@ import {
   parsePlanTable,
   planHash,
   planIdFor,
+  positionFromTasks,
   readPlanTable,
   removePlanTemp,
   renderPlanTable,
@@ -26,6 +27,17 @@ import {
 } from "../tasks/plan"
 import { checkPlanRequirements } from "../tasks/plan-gate"
 import { tempDir } from "./helpers"
+
+describe("计划位置匹配", () => {
+  it("按忽略空白归一匹配，空格差异也能命中", () => {
+    expect(positionFromTasks(["任务甲", "CI 双平台"], "CI双平台")).toBe("> 计划位置：第 2 个（共 2 个）；前置：任务甲；后继：无")
+  })
+
+  it("找不到或归一后重名返回 null", () => {
+    expect(positionFromTasks(["任务甲"], "任务乙")).toBeNull()
+    expect(positionFromTasks(["任务甲", "任务 甲"], "任务甲")).toBeNull()
+  })
+})
 
 describe("计划表临时渲染", () => {
   it("渲染固定列并按传入顺序编号", () => {

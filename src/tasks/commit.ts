@@ -169,7 +169,7 @@ function findOverlap(tasksDir: string, selfFile: string, paths: string[]): strin
 }
 
 // 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；active 标记供计划租约判断
-function findTaskContent(tasksDir: string, key: string): { file: string; content: string; active: boolean } {
+export function findTaskContent(tasksDir: string, key: string): { file: string; content: string; active: boolean } {
   try {
     const file = findActiveTask(tasksDir, key)
     return { file, content: readFileSync(file, "utf8"), active: true }

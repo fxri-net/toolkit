@@ -103,10 +103,17 @@ export function planTasks(planTable: string | null | undefined): string[] {
   return tasks
 }
 
+// 任务标题比较口径：NFC 归一后忽略空白差异，避免「CI 双平台」与「CI双平台」被判成两个任务
+export function normalizeTaskTitle(title: string): string {
+  return title.normalize("NFC").replace(/\s+/g, "").trim()
+}
+
 // 由计划表任务名生成计划位置行：标题唯一命中才返回，找不到或重名返回 null
 export function positionFromTasks(tasks: string[], title: string): string | null {
-  const index = tasks.indexOf(title)
-  if (index < 0 || tasks.indexOf(title, index + 1) !== -1) return null
+  const target = normalizeTaskTitle(title)
+  const indexes = tasks.map((task, index) => (normalizeTaskTitle(task) === target ? index : -1)).filter((index) => index >= 0)
+  if (indexes.length !== 1) return null
+  const index = indexes[0]!
   const prev = index > 0 ? tasks[index - 1]! : "无"
   const next = index + 1 < tasks.length ? tasks[index + 1]! : "无"
   return `> 计划位置：第 ${index + 1} 个（共 ${tasks.length} 个）；前置：${prev}；后继：${next}`

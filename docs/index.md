@@ -14,7 +14,7 @@ heroAside:
       text: 你确认后，AI 开始执行
     - role: 工具
       text: 验收 → 归档 → 沉淀
-  note: 方案定稿即落档，换会话不丢细节 → 执行 → 验收 → 归档 → 沉淀为规范
+  note: 方案 → 任务档 → 执行 → 验收 → 归档 → 沉淀
 
 hero:
   name: 方弦工具集
@@ -110,7 +110,7 @@ features:
   - icon: 🔄
     title: 治理 · 升级迁移可回滚
     details: 旧配置、技能旧名和状态数据可以一次迁移；先预览再写入，失败时按备份恢复。
-    link: ./upgrade-v2
+    link: ./cli/upgrade
     linkText: 查看升级说明
 ---
 

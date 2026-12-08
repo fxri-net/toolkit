@@ -1005,10 +1005,12 @@ export function registerTasksCommands(program: Command): void {
       }
       // 每个任务都必须先出计划表：与转进行中共用同一门禁，非预演时校验计划哈希与缓存
       let planId: string | undefined
+      let planExternal = false
       if (!options.dryRun) {
         try {
           const started = assertPlanStart({ cwd: process.cwd(), tasksDir: dir, planId: options.planHash })
           planId = started.planId
+          planExternal = started.external
           if (started.external) console.warn("⚠️ 跨目录建档未找到计划缓存：仅校验哈希非空；建议先在目标任务项目内运行 task plan")
           // 顺带清理无人引用的计划缓存
           sweepPlanTemps(process.cwd(), collectReferencedPlanHashes(dir))
@@ -1022,7 +1024,13 @@ export function registerTasksCommands(program: Command): void {
         // 只给计划哈希时从计划表自动补全位置；显式 --plan 优先，找不到标题则保持待排期并提示
         const planText = options.plan ?? (planId ? planPositionFor(process.cwd(), planId, title) ?? undefined : undefined)
         if (planId && !options.plan && !planText) {
-          console.warn("⚠️ 计划表中未唯一定位到任务标题，计划位置写为待排期；请核对标题或显式传 --plan")
+          if (planExternal) {
+            console.warn("⚠️ 计划表中未唯一定位到任务标题，计划位置写为待排期；请核对标题或显式传 --plan")
+          } else {
+            console.error("⚠️ 计划表中未唯一定位到任务标题：请让 --title 与计划行任务名一致（忽略空白差异），或显式传 --plan")
+            process.exitCode = 1
+            return
+          }
         }
         const result = createTask({
           dir,

@@ -8,6 +8,7 @@ import {
   collectFiledPlanTasks,
   isPlanShown,
   normalizePlanHash,
+  normalizeTaskTitle,
   parsePlanHash,
   parsePlanId,
   parsePlanTable,
@@ -47,7 +48,7 @@ export function checkPlanPrefiling(rows: PlanRow[], tableHash: string, tasksDir:
   const mismatched: string[] = []
   for (const row of rows) {
     if (row.action !== "执行" && row.action !== "仅建档") continue
-    const entries = filed.filter((entry) => entry.title === row.task)
+    const entries = filed.filter((entry) => normalizeTaskTitle(entry.title) === normalizeTaskTitle(row.task))
     if (entries.length === 0) {
       missing.push(row.task)
       continue
