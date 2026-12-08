@@ -1021,16 +1021,16 @@ export function registerTasksCommands(program: Command): void {
         }
       }
       try {
-        // 只给计划哈希时从计划表自动补全位置；显式 --plan 优先，找不到标题则保持待排期并提示
-        const planText = options.plan ?? (planId ? planPositionFor(process.cwd(), planId, title) ?? undefined : undefined)
-        if (planId && !options.plan && !planText) {
-          if (planExternal) {
-            console.warn("⚠️ 计划表中未唯一定位到任务标题，计划位置写为待排期；请核对标题或显式传 --plan")
-          } else {
-            console.error("⚠️ 计划表中未唯一定位到任务标题：请让 --title 与计划行任务名一致（忽略空白差异），或显式传 --plan")
-            process.exitCode = 1
-            return
-          }
+        // 计划哈希存在时必须按标题定位计划行；显式 --plan 只覆盖位置文案，不豁免标题一致性
+        const matchedPosition = planId ? planPositionFor(process.cwd(), planId, title) ?? undefined : undefined
+        const planText = options.plan ?? matchedPosition
+        if (planId && !planExternal && !matchedPosition) {
+          console.error("⚠️ 计划表中未唯一定位到任务标题：请让 --title 与计划行任务名一致（忽略空白差异）")
+          process.exitCode = 1
+          return
+        }
+        if (planId && planExternal && !planText) {
+          console.warn("⚠️ 计划表中未唯一定位到任务标题，计划位置写为待排期；请核对标题或显式传 --plan")
         }
         const result = createTask({
           dir,
