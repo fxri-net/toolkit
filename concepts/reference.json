@@ -20,7 +20,7 @@
     "encoding-eol": { "commands": [], "skills": ["fxri-base-encoding"], "templates": [], "checks": [] },
     "external-deliverable": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
     "first-paint-stability": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": [] },
-    "history-compaction": { "commands": ["toolkit task", "toolkit concept run"], "skills": ["fxri-base-adoption", "fxri-base-safety"], "templates": [], "checks": ["scripts/check-version-deltas.mjs"] },
+    "history-compaction": { "commands": ["toolkit task", "toolkit concept run"], "skills": ["fxri-base-adoption", "fxri-base-safety"], "templates": [], "checks": ["scripts/check-version-deltas.mjs", "scripts/history-version-map.mjs", "src/__tests__/history-version-map.test.ts"] },
     "history-integrity-check": { "commands": ["toolkit concept run"], "skills": ["fxri-base-adoption"], "templates": [], "checks": ["src/__tests__/concept-tools.test.ts"] },
     "holistic-rename": { "commands": [], "skills": ["fxri-plan-task"], "templates": [], "checks": ["scripts/check-consistency.mjs"] },
     "intent-judgment": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/tasks/auth.ts", "src/__tests__/task-auth.test.ts"] },
