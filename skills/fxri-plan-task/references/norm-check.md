@@ -13,7 +13,7 @@
 按顺序找，命中即用，不要求全读：
 
 1. 项目规范载体（如 `.tasks/conventions/index.md` 或等价索引）。
-2. 项目根规则文件：`AGENTS.md`、`CLAUDE.md`、`README.md`、`docs/rules/` 等。
+2. 项目根规则文件与规则目录：如 `AGENTS.md`、`CLAUDE.md`、`README.md` 或项目的规则页目录。
 3. 配置、schema 与对外契约。
 4. 既有代码、测试与目录约定。
 5. 用户在当前对话中明确提出的约束。

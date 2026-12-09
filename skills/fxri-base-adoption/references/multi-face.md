@@ -24,7 +24,7 @@
 | 文档 | README、docs/、命令页 | 触达文件清单 | 同上 |
 | 技能 | SKILL.md、references、assets | 技能版本与引用 | 同上 |
 | 变更集 | 对外可感知变化 | 变更集文件 | 同上 |
-| 规则 | templates/rules、docs/rules、AGENTS | 锚点与条文 | 同上 |
+| 规则 | 项目的规则模板目录、规则页或根规则文件 | 锚点与条文 | 同上 |
 | 概念 | concepts/catalog.json、概念页 | 概念步骤 / 信号 | 同上 |
 | 载体 | .tasks/conventions | 索引与 history | 同上 |
 
