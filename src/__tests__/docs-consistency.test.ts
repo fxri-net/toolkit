@@ -196,6 +196,17 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(readDoc("skills/fxri-plan-task/references/instruction-ledger.md"), "instruction-ledger 列序与 PLAN_COLUMNS 不一致").toContain(PLAN_COLUMNS.join(" / "))
   })
 
+  // 原始指令列只做逐字摘录：与指令台账的单源约束一致，需求概括另写需求来源
+  it("计划表原始指令逐字摘录用户原句", () => {
+    const table = readDoc("skills/fxri-plan-task/references/plan-table.md")
+    expect(table, "plan-table 未写逐字摘录").toContain("逐字摘录")
+    expect(table, "plan-table 仍写原句摘要").not.toContain("原句摘要")
+    const ledger = readDoc("skills/fxri-plan-task/references/instruction-ledger.md")
+    expect(ledger, "instruction-ledger 表头仍写原句摘要").not.toContain("原句摘要")
+    expect(ledger, "instruction-ledger 缺不写转述").toContain("不写转述")
+    expect(readDoc("skills/fxri-plan-task/assets/active-task-template.md"), "模板占位未改为需求概括").toContain("<需求概括>")
+  })
+
   // 落档 / 复核 / 方案接受不是开工：计划表授权列只在开工确认后写已授权
   it("计划表授权列按闸门态填写，落档 / 复核不等于开工", () => {
     for (const file of ["skills/fxri-plan-task/references/plan-table.md", "skills/fxri-plan-task/references/gate-auth.md"]) {

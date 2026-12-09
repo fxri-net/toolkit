@@ -166,8 +166,8 @@ export function createTask(input: AddTaskInput): { file: string; content: string
     content = content.replace(/(> 计划位置：.*\n)/, `$1> 计划：${planValue}\n`)
   }
   if (input.waivers?.length) content = withGateWaivers(content, input.waivers)
-  // 授权行：模板占位统一写待补，由建档人回填用户原句摘要
-  content = content.replace("<用户原句摘要>", "（待补）")
+  // 需求来源：模板占位统一写待补，由建档人回填需求概括
+  content = content.replace("<需求概括>", "（待补）")
   // 依赖：替换空数组或模板占位
   content = content.replace(/^depends_on:.*$/m, `depends_on: ${JSON.stringify(input.dependsOn ?? [])}`)
   // 正文占位：换成自包含骨架
