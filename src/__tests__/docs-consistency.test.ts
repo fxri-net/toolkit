@@ -1046,3 +1046,44 @@ describe("文档一致性：根描述文案单一真源", () => {
     expect(readDoc("concepts/reference.json"), "reference.json note 未说明 checks 不随包").toContain("checks 指本仓源码，不随包")
   })
 })
+
+// 全局规则文案与命令指引：预设组成、首次配置入口、usage 增删与 check 契约都是易漂移点，
+// 统一从真实 ruleset 取期望，防止文档与命令语义分叉
+describe("文档一致性：全局规则文案与命令指引", () => {
+  it("两处推荐预设与 ruleset 的 recommended 组成一致", () => {
+    const expected = loadRuleset().presets.recommended?.modules.map((id) => `\`${id}\``).join(" + ")
+    expect(expected, "ruleset 缺少 recommended 预设").toBeTruthy()
+    for (const file of ["docs/cli/rule.md", "docs/rules/index.md"]) {
+      expect(readDoc(file), `${file} 的 recommended 预设组成与 ruleset 不一致`).toContain(expected as string)
+    }
+  })
+
+  it("首次配置入口写 rule compose，不把 rule apply 当成首次组合", () => {
+    const line = readDoc("docs/getting-started.md")
+      .split("\n")
+      .find((item) => item.includes("配合全局技能分发"))
+    expect(line, "快速开始缺少全局规则入口说明").toBeTruthy()
+    expect(line).toContain("toolkit rule compose")
+    expect(line).not.toContain("toolkit rule apply")
+  })
+
+  it("关闭 usage 规则通道用重新组合，不把 rule remove 当成移除单个模块", () => {
+    expect(readDoc("docs/usage/agent-integration.md")).toContain("去掉 `usage` 模块")
+    expect(readDoc("docs/cli/usage.md")).toContain("重新组合并去掉 `usage` 模块")
+  })
+
+  it("首页卡片用读者语言，不堆内部模型词", () => {
+    const details = /title: 分发 · 全局规则可组合\n\s+details: (.*)/.exec(readDoc("docs/index.md"))?.[1] ?? ""
+    expect(details).toContain("同步到各个 AI 工具")
+    for (const term of ["真源", "落点", "link / import / render / copy", "rule apply"]) {
+      expect(details, `首页卡片摘要仍含内部词「${term}」`).not.toContain(term)
+    }
+  })
+
+  it("rule apply 非交互必须显式指定目标，check 保留 422 契约", () => {
+    const cli = readDoc("docs/cli/rule.md")
+    expect(cli).toContain("非交互必须显式给出 `--agent` / `--all-agents`")
+    expect(cli).not.toContain("非交互缺省只处理状态里已登记的落点")
+    expect(cli).toContain("`code` 为 `422`")
+  })
+})

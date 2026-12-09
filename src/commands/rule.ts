@@ -3,12 +3,16 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { Command } from "commander"
 import { composeRules, listRules, loadRuleset, type Ruleset } from "../rules"
+import { applyRules, listRuleStatus, planRuleApply, ruleApplyPreviewLines, type RuleApplyOptions, type RuleApplyResult, type RuleTargetStatus } from "../rules/apply"
 import { clearRulesSelection, readRulesSelection, writeRulesSelection, type RulesSelection } from "../rules/cache"
 import { copyToClipboard } from "../rules/clipboard"
+import { removeRules, type RuleRemoveOptions, type RuleRemoveResult } from "../rules/remove"
+import { readRulesSource, rulesSourceFile, sourceHash } from "../rules/source"
+import { readRulesState } from "../rules/state"
 import { buildPresetChoices, CUSTOM_PRESET, defaultPreset, normalizePickedModules } from "../rules/select"
 import { inspectRuleSync, writeRuleSync } from "../rules/sync"
 import { INTERACTIVE_EXIT, exitOnPromptCancel, isInteractive, reportCancelled } from "../prompts"
-import { askCheckbox, askConfirm, askSelectOrExit, fail, reportWrite } from "../cli-ui"
+import { askCheckbox, askConfirm, askSelectOrExit, confirmWrite, fail, reportWrite } from "../cli-ui"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { printJson } from "./shared"
 import { line, style } from "../term-style"
@@ -47,6 +51,158 @@ async function selectInteractively(
       ),
     }
   }
+}
+
+const RULE_TARGET_STATUS_TEXT: Record<RuleTargetStatus, string> = {
+  current: "已配置",
+  unconfigured: "未配置",
+  missing: "缺失",
+  drift: "漂移",
+  conflict: "冲突",
+}
+
+function ruleTargetChoices(options: { onlyConfigured?: boolean; checkedConfigured?: boolean } = {}) {
+  return listRuleStatus()
+    .filter((item) => !options.onlyConfigured || item.status !== "unconfigured")
+    .map((item) => ({
+      name: `${item.label}｜${RULE_TARGET_STATUS_TEXT[item.status]}｜${item.path}`,
+      value: item.agent,
+      checked: options.checkedConfigured ? item.status !== "unconfigured" : false,
+    }))
+}
+
+async function pickRuleTargets(message: string, options: { onlyConfigured?: boolean; checkedConfigured?: boolean } = {}): Promise<string[] | null> {
+  const choices = ruleTargetChoices(options)
+  if (choices.length === 0) return []
+  return askCheckbox({ message, choices, pageSize: 10, escape: "cancel" })
+}
+
+function parseMultiValue(values?: string[]): string[] {
+  return [...new Set((values ?? []).flatMap((item) => item.split(/[,，]/)).map((item) => item.trim()).filter(Boolean))]
+}
+
+function applyActionText(action: RuleApplyResult["items"][number]["action"]): string {
+  if (action === "current") return "已是最新"
+  if (action === "create") return "新增"
+  if (action === "replace") return "替换"
+  if (action === "adopt") return "接管"
+  if (action === "append") return "追加引用"
+  if (action === "manual") return "跳过（含用户内容）"
+  if (action === "blocked") return "跳过（超限）"
+  return "冲突"
+}
+
+function printApplyResult(result: RuleApplyResult): void {
+  for (const item of result.items) {
+    const text = `${item.label}：${applyActionText(item.action)} → ${item.path}${item.reason ? `（${item.reason}）` : ""}`
+    if (item.action === "conflict" || item.action === "manual" || item.action === "blocked") console.error(`⚠️ ${text}`)
+    else console.log(`✔ ${text}`)
+  }
+  if (result.failed) process.exitCode = 1
+}
+
+function removeActionText(action: RuleRemoveResult["items"][number]["action"]): string {
+  if (action === "remove") return "移除"
+  if (action === "missing") return "已缺失"
+  if (action === "conflict") return "冲突"
+  return "跳过"
+}
+
+function printRemoveResult(result: RuleRemoveResult): void {
+  for (const item of result.items) {
+    const text = `${item.agent}：${removeActionText(item.action)} → ${item.path}${item.reason ? `（${item.reason}）` : ""}`
+    if (item.action === "conflict") console.error(`⚠️ ${text}`)
+    else console.log(`✔ ${text}`)
+  }
+  if (result.sourcePurged) console.log(line.hint("真源与状态已移除"))
+  if (result.failed) process.exitCode = 1
+}
+
+async function runRuleApply(options: RuleApplyOptions & { yes?: boolean }): Promise<void> {
+  if (!isInteractive() && !options.yes) {
+    console.error("⚠️ 非交互环境须显式加 --yes")
+    process.exitCode = INTERACTIVE_EXIT
+    return
+  }
+  let agents = options.agents
+  if ((!agents || agents.length === 0) && !options.allAgents) {
+    if (!isInteractive()) {
+      console.error("⚠️ 非交互环境须显式指定 --agent 或 --all-agents，并加 --yes")
+      process.exitCode = INTERACTIVE_EXIT
+      return
+    }
+    const picked = await pickRuleTargets("同步到哪些 Agent 的全局规则？", { checkedConfigured: true })
+    if (picked === null) {
+      reportCancelled()
+      return
+    }
+    if (picked.length === 0) {
+      console.log(line.hint("未选择 Agent，未写入"))
+      return
+    }
+    agents = picked
+  }
+  const plan = planRuleApply({ ...options, agents })
+  for (const name of plan.invalid) console.warn(`⚠️ 忽略未知 Agent：${name}`)
+  for (const name of plan.unavailable) console.warn(`⚠️ 忽略本机未检测到的 Agent：${name}`)
+  if (plan.items.length === 0) {
+    console.log(line.hint("没有可写的 Agent 全局规则落点"))
+    return
+  }
+  const lines = ruleApplyPreviewLines(plan, applyActionText)
+  if (options.dryRun) {
+    await confirmWrite({ title: "将同步全局规则：", lines, dryRun: true, verb: "写入" })
+    return
+  }
+  const ok = await confirmWrite({ title: "将同步全局规则：", lines, yes: options.yes, verb: "写入" })
+  if (!ok) {
+    reportCancelled()
+    return
+  }
+  printApplyResult(applyRules({ ...options, agents }))
+}
+
+async function runRuleRemove(options: RuleRemoveOptions & { yes?: boolean }): Promise<void> {
+  if (!isInteractive() && !options.yes) {
+    console.error("⚠️ 非交互环境须显式加 --yes")
+    process.exitCode = INTERACTIVE_EXIT
+    return
+  }
+  let agents = options.agents
+  if ((!agents || agents.length === 0) && !options.allAgents) {
+    if (!isInteractive()) {
+      console.error("⚠️ 非交互环境须显式指定 --agent 或 --all-agents，并加 --yes")
+      process.exitCode = INTERACTIVE_EXIT
+      return
+    }
+    const picked = await pickRuleTargets("移除哪些 Agent 的全局规则？", { onlyConfigured: true, checkedConfigured: false })
+    if (picked === null) {
+      reportCancelled()
+      return
+    }
+    if (picked.length === 0) {
+      console.log(line.hint("未选择 Agent，未移除"))
+      return
+    }
+    agents = picked
+  }
+  const preview = removeRules({ ...options, agents, dryRun: true })
+  if (preview.items.length === 0) {
+    console.log(line.hint("没有已登记的全局规则落点"))
+    return
+  }
+  const lines = preview.items.map((item) => `${item.agent}：${removeActionText(item.action)} → ${item.path}${item.reason ? `（${item.reason}）` : ""}`)
+  if (options.purgeSource) lines.push("全部移除后删除真源与状态")
+  if (options.dryRun) {
+    await confirmWrite({ title: "将移除全局规则：", lines, dryRun: true, verb: "移除" })
+    return
+  }
+  const ok = await confirmWrite({ title: "将移除全局规则：", lines, yes: options.yes, verb: "移除" })
+  if (!ok) {
+    reportCancelled()
+    return
+  }
+  printRemoveResult(removeRules({ ...options, agents }))
 }
 
 // 规则锚点格式：模块首行与规则页 fenced 块首行共用
@@ -146,6 +302,9 @@ export function registerRulesCommands(program: Command): void {
         if (!assertJsonFormat(options.format)) return
         const listed = listRules()
         const selection = readRulesSelection(listed.modules.map((mod) => mod.id))
+        const sourceText = readRulesSource()
+        const state = readRulesState()
+        const targetStatuses = listRuleStatus()
         if (options.format === "json") {
           printJson(
             jsonEnvelope({
@@ -155,6 +314,13 @@ export function registerRulesCommands(program: Command): void {
                 ...listed,
                 selection: selection?.modules ?? null,
                 selectionPreset: selection?.preset ?? null,
+                source: {
+                  path: rulesSourceFile(),
+                  exists: sourceText !== null,
+                  hash: sourceText ? sourceHash(sourceText).slice(0, 12) : null,
+                  modules: state?.source.modules ?? null,
+                },
+                targets: targetStatuses,
               },
             }),
           )
@@ -171,6 +337,14 @@ export function registerRulesCommands(program: Command): void {
           ? `${selection.preset ? `预设 ${selection.preset}` : "自定义"}（${selection.modules.join(" → ")}）`
           : "无（默认推荐组合 recommended）"
         console.log(`当前缓存：${cachedLabel}`)
+        console.log(`真源：${rulesSourceFile()}${sourceText ? `（${state?.source.modules.length ?? 0} 模块，${sourceHash(sourceText).slice(0, 12)}）` : "（尚未生成）"}`)
+        if (targetStatuses.length > 0) {
+          console.log("Agent 全局规则：")
+          for (const item of targetStatuses) {
+            const mark = item.status === "current" ? "✔" : item.status === "unconfigured" ? " " : "⚠️"
+            console.log(`  ${mark} ${item.label.padEnd(14)} ${RULE_TARGET_STATUS_TEXT[item.status]}  ${item.mode.padEnd(6)} ${item.path}`)
+          }
+        }
       } catch (error) {
         console.error(`⚠️ ${(error as Error).message}`)
         process.exitCode = 1
@@ -276,15 +450,92 @@ export function registerRulesCommands(program: Command): void {
         }
         console.log(text)
         rememberCombo()
-        // 交互模式：输出后尽量直接送剪贴板，少一步手动复制；失败只提示，不影响退出码
+        // 交互模式：先保留剪贴板复制；未选择 Agent 即仅复制
         if (interactive && !dryRun) {
           const copied = copyToClipboard(text)
           console.error(
             copied.ok
-              ? `✔ ${style.ok(`已复制到剪贴板（${copied.label}）`)}，${style.hint("可直接粘贴到 Agent 的全局规则入口")}`
+              ? `✔ ${style.ok(`已复制到剪贴板（${copied.label}）`)}，${style.hint("可直接粘贴；不选 Agent 即仅复制")}`
               : style.hint("未检测到可用剪贴板，已输出到 stdout，可手动复制"),
           )
+          const picked = await pickRuleTargets("同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留复制）", { checkedConfigured: true })
+          if (picked === null || picked.length === 0) {
+            console.error(line.hint("已跳过写入；规则文本已复制，可手动粘贴"))
+            return
+          }
+          const plan = planRuleApply({ modules: ids, anchor: options.anchor !== false, agents: picked })
+          const ok = await confirmWrite({ title: "将同步全局规则：", lines: ruleApplyPreviewLines(plan, applyActionText), verb: "写入" })
+          if (!ok) {
+            reportCancelled()
+            return
+          }
+          printApplyResult(applyRules({ modules: ids, anchor: options.anchor !== false, agents: picked }))
         }
+      } catch (error) {
+        if (exitOnPromptCancel(error)) return
+        console.error(`⚠️ ${(error as Error).message}`)
+        process.exitCode = 1
+      }
+    })
+
+  rulesCmd
+    .command("apply")
+    .description("把全局规则真源同步到所选 Agent（已配置替换、未配置新增；无参 TTY 交互）")
+    .option("--agent <name...>", "Agent 名称（可重复，也可逗号分隔）")
+    .option("--all-agents", "同步所有已检测到的可写 Agent")
+    .option("--preset <name>", presetHint())
+    .option("--module <id...>", "模块 id（可重复，也可逗号分隔）")
+    .option("--no-anchor", "不输出首行更新时间锚点")
+    .option("--force", "显式接管冲突落点")
+    .option("--dry-run", "只预览，不写盘")
+    .option("--yes", "跳过确认")
+    .action(async (options: { agent?: string[]; allAgents?: boolean; preset?: string; module?: string[]; anchor?: boolean; force?: boolean; dryRun?: boolean; yes?: boolean }) => {
+      try {
+        const modules = parseMultiValue(options.module)
+        if (options.preset && modules.length > 0) {
+          fail("--preset 与 --module 不能同时使用")
+          return
+        }
+        if (options.module && modules.length === 0) {
+          fail("--module 不能为空")
+          return
+        }
+        await runRuleApply({
+          agents: parseMultiValue(options.agent),
+          allAgents: options.allAgents,
+          preset: options.preset,
+          modules,
+          anchor: options.anchor !== false,
+          force: options.force,
+          dryRun: options.dryRun,
+          yes: options.yes,
+        })
+      } catch (error) {
+        if (exitOnPromptCancel(error)) return
+        console.error(`⚠️ ${(error as Error).message}`)
+        process.exitCode = 1
+      }
+    })
+
+  rulesCmd
+    .command("remove")
+    .description("移除本工具写入的 Agent 全局规则（无参 TTY 多选；只删本工具产物）")
+    .option("--agent <name...>", "Agent 名称（可重复，也可逗号分隔）")
+    .option("--all-agents", "移除所有已登记的 Agent 落点")
+    .option("--force", "备份后移除手改副本或非本工具文件")
+    .option("--purge-source", "全部移除后删除真源与状态")
+    .option("--dry-run", "只预览，不写盘")
+    .option("--yes", "跳过确认")
+    .action(async (options: { agent?: string[]; allAgents?: boolean; force?: boolean; purgeSource?: boolean; dryRun?: boolean; yes?: boolean }) => {
+      try {
+        await runRuleRemove({
+          agents: parseMultiValue(options.agent),
+          allAgents: options.allAgents,
+          force: options.force,
+          purgeSource: options.purgeSource,
+          dryRun: options.dryRun,
+          yes: options.yes,
+        })
       } catch (error) {
         if (exitOnPromptCancel(error)) return
         console.error(`⚠️ ${(error as Error).message}`)

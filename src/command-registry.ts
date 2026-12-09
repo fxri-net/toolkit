@@ -79,9 +79,11 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "capability", params: "[--brief] [--format json]", stage: "current" },
 
   { path: "rule", stage: "current" },
+  { path: "rule apply", stage: "current" },
   { path: "rule check", stage: "current" },
   { path: "rule compose", stage: "current" },
   { path: "rule list", stage: "current" },
+  { path: "rule remove", stage: "current" },
   { path: "rule reset", stage: "current" },
   { path: "rule sync", stage: "current" },
 

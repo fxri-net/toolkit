@@ -88,6 +88,20 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/runtime-artifacts.ts": ["src/__tests__/artifact-naming.test.ts"],
   "src/upgrade/backup.ts": ["src/__tests__/upgrade.test.ts"],
   "src/setup/selection.ts": ["src/__tests__/setup-wizard.test.ts"],
+  "src/setup/index.ts": ["src/__tests__/setup-wizard.test.ts"],
+  "src/rules/index.ts": ["src/__tests__/rules.test.ts"],
+  "src/rules/targets.ts": ["src/__tests__/rules.test.ts", "src/__tests__/rules-apply.test.ts"],
+  "src/rules/source.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/state.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/lock.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/link.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/import-line.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/render.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/migrate.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/apply.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/rules/remove.ts": ["src/__tests__/rules-apply.test.ts"],
+  "src/commands/rule.ts": ["src/__tests__/rules-apply.test.ts", "src/__tests__/cli-golden.test.ts"],
+  "src/setup/steps.ts": ["src/__tests__/setup-wizard.test.ts", "src/__tests__/rules-apply.test.ts"],
 }
 
 // 脚本别名：scripts/ 下的校验脚本改动时一并带出对应测试，避免只能手工补跑

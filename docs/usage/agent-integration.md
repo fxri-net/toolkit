@@ -10,12 +10,14 @@ title: Agent 接入
 
 | 对比项 | 规则（`channel=rule`） | Hook（`channel=hook`） |
 | --- | --- | --- |
-| 启用 | `--channel rule` 下跑 `usage setup init --yes --preset recommended`，再把 `rule compose --module usage --no-cache` 的输出复制进全局规则 | `usage setup init --yes --preset recommended --channel hook`，或 `setup hooks install` 后 `config set usage.enabled true` |
+| 启用 | `--channel rule` 下跑 `usage setup init --yes --preset recommended`，再在 `toolkit rule compose` 里勾上 `usage` 并同步到 Agent | `usage setup init --yes --preset recommended --channel hook`，或 `setup hooks install` 后 `config set usage.enabled true` |
 | 依赖 | 只需 Agent 能执行 CLI；与 Agent 配置、IDE 开关、沙箱策略无关 | 依赖各 Agent 的 Hook 配置与执行环境；部分 Agent 还需 IDE 侧启用或桥接插件 |
 | 自动性 | 由 AI 按规则主动触发（我们自己发起的钩子），每批工具调用后合并一次；按调用次数逐条记录 | 由 Agent 事件被动触发，可采集触发词、参数与结果，也能识别未托管技能 |
 | 明细字段 | 规则只传技能名；触发词 / 参数 / 结果 / 耗时由工具**异步反查会话记录**补齐 | 来自 Hook 载荷，随事件一并到达 |
-| 关闭 | 删除全局规则段，或 `toolkit usage config channel hook` 切走 | `toolkit usage setup hooks remove` / `toolkit usage setup uninstall` |
+| 关闭 | 在 `toolkit rule compose` 里去掉 `usage` 后重新同步；停用整个 Agent 规则才用 `toolkit rule remove`，或切到 hook | `toolkit usage setup hooks remove` / `toolkit usage setup uninstall` |
 | 限制 | 依赖 AI 遵守规则；反查依赖会话记录可读，读不到时字段留空但计数不受影响 | 任一环节（配置、IDE 开关、沙箱）失效都会静默无记录，需 `usage setup hooks status` / `usage data doctor` 排查 |
+
+规则通道需要文本时，在 `toolkit rule compose` 里保留已有模块并勾上 `usage`，用 `--copy` 复制完整规则；已配置落点会在确认时一并同步，后续更新用 `toolkit rule apply`。
 
 ### 字段可得性
 
@@ -42,7 +44,7 @@ title: Agent 接入
 
 两种方式都不影响已有记录；补齐后只对之后的事件生效。⚠️ dsh 的会话是 v4 事件流，当前解析器尚未适配，**升级 Node 或安装 zstd 都不会让明细出现**——该适配属后续能力。
 
-切换通道不会自动清理另一侧：切到 `rule` 后应 `usage setup hooks remove`，切到 `hook` 后应删掉规则段（`usage config channel` 切换时会提示）。
+切换通道不会自动清理另一侧：切到 `rule` 后应 `usage setup hooks remove`，切到 `hook` 后应重新组合并去掉 `usage` 模块；只有要停用某个 Agent 的全部规则时才用 `toolkit rule remove`（`usage config channel` 切换时会提示）。
 
 ## Hook 支持矩阵
 
@@ -103,7 +105,7 @@ dsh 不直接读 `hooks.json`，要经 Claude Code 兼容层桥接插件才生�
 
 profile 级提示（桥接条目 / 插件缺失）只在 Hook 已安装时出现；使用 rule 通道时无需处理这些提示。
 
-⚠️ **运行沙箱限制**：dsh 的 Hook 进程受运行时文件沙箱约束，可能无法写用户主目录下的统计库，表现为 `usage data doctor` / `usage setup hooks status` 报 `Access to the path ... is denied` 或始终「暂无记录」。此时 Hook 通道不可用，改用规则通道（`toolkit usage config channel rule` + 复制 [技能使用情况规则](../rules/usage)），不依赖任何 Agent 配置。
+⚠️ **运行沙箱限制**：dsh 的 Hook 进程受运行时文件沙箱约束，可能无法写用户主目录下的统计库，表现为 `usage data doctor` / `usage setup hooks status` 报 `Access to the path ... is denied` 或始终「暂无记录」。此时 Hook 通道不可用，改用规则通道（`toolkit usage config channel rule` 后在 `toolkit rule compose` 里勾上 `usage` 并同步），不依赖任何 Agent Hook 配置。
 
 重复执行 `toolkit usage setup init` 会沿用历史选择：已配置时默认「保持当前配置（只重装 Hook）」，选择「自定义」则逐项回填现有值。升级后修复 Hook 路径时优先用「保持当前配置」。
 
@@ -119,7 +121,7 @@ profile 级提示（桥接条目 / 插件缺失）只在 Hook 已安装时出现
 
 `usage setup hooks status` 以本地时间显示最近触发时间与最近状态；`usage setup uninstall` 支持 `--dry-run` 预演。 Hook 错误写入数据目录的 `hook-errors.log`，只保留最近 200 行。
 
-规则通道不用 Hook：执行 `toolkit usage config channel rule` 后，按 [技能使用情况规则](../rules/usage) 把规则段复制进 Agent 全局规则即可；`usage setup hooks status` / `usage data doctor` 会在「通道与 Hook 实际状态不一致」时告警。
+规则通道不用 Hook：执行 `toolkit usage config channel rule` 后，把 `usage` 模块纳入组合并同步（`toolkit rule compose`；仅需文本时用 `--copy` 复制完整规则，规则见 [技能使用情况规则](../rules/usage)）；`usage setup hooks status` / `usage data doctor` 会在「通道与 Hook 实际状态不一致」时告警。
 
 工具侧若另有 Hook 开关，需要一并处理，否则命令侧删了配置、工具侧仍按旧配置调用：
 

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "1.0",
+  "targets": [
+    {
+      "agent": "cline",
+      "type": "link",
+      "path": ".cline/rules/toolkit-global-rules.md",
+      "detect": [".cline"]
+    },
+    {
+      "agent": "claude-code",
+      "type": "import",
+      "path": ".claude/CLAUDE.md",
+      "dirEnv": "CLAUDE_CONFIG_DIR",
+      "detect": [".claude"]
+    },
+    {
+      "agent": "codebuddy",
+      "type": "link",
+      "path": ".codebuddy/rules/toolkit-global-rules.md",
+      "detect": [".codebuddy"]
+    },
+    {
+      "agent": "codex",
+      "type": "link",
+      "path": ".codex/AGENTS.md",
+      "dirEnv": "CODEX_HOME",
+      "detect": [".codex"],
+      "fixed": true
+    },
+    {
+      "agent": "cursor",
+      "type": "render",
+      "path": ".cursor/rules/toolkit-global-rules.mdc",
+      "detect": [".cursor"],
+      "header": "---\ndescription: FXRI toolkit 全局规则\nglobs:\nalwaysApply: true\n---"
+    },
+    {
+      "agent": "gemini-cli",
+      "type": "import",
+      "path": ".gemini/GEMINI.md",
+      "detect": [".gemini"]
+    },
+    {
+      "agent": "github-copilot",
+      "type": "link",
+      "path": ".copilot/copilot-instructions.md",
+      "dirEnv": "COPILOT_HOME",
+      "detect": [".copilot"],
+      "fixed": true
+    },
+    {
+      "agent": "kiro-cli",
+      "type": "link",
+      "path": ".kiro/steering/toolkit-global-rules.md",
+      "detect": [".kiro"]
+    },
+    {
+      "agent": "opencode",
+      "type": "link",
+      "path": ".config/opencode/AGENTS.md",
+      "dirEnv": "XDG_CONFIG_HOME",
+      "detect": [".config/opencode"],
+      "fixed": true
+    },
+    {
+      "agent": "qwen-code",
+      "type": "import",
+      "path": ".qwen/QWEN.md",
+      "detect": [".qwen"]
+    },
+    {
+      "agent": "trae",
+      "type": "link",
+      "path": ".trae/user_rules/toolkit-global-rules.md",
+      "adoptDir": ".trae/user_rules",
+      "detect": [".trae"]
+    },
+    {
+      "agent": "trae-cn",
+      "type": "link",
+      "path": ".trae-cn/user_rules/toolkit-global-rules.md",
+      "adoptDir": ".trae-cn/user_rules",
+      "detect": [".trae-cn"]
+    },
+    {
+      "agent": "windsurf",
+      "type": "link",
+      "path": ".codeium/windsurf/memories/global_rules.md",
+      "detect": [".codeium/windsurf"],
+      "maxChars": 6000,
+      "fixed": true
+    }
+  ]
+}

@@ -182,17 +182,21 @@ toolkit skill mount ~/work         # 在父目录下的项目里做项目面安�
 
 ## 配置全局规则
 
-> 快速接入已由 `toolkit setup` 覆盖；本节是单独组合、手动粘贴的进阶用法。
+> 快速接入已由 `toolkit setup` 覆盖；本节是单独组合、手动入口与后续更新的进阶用法。
 
 全局规则会整段进入 Agent 上下文，按需组合、只留当前需要的模块：
 
 ```bash
-toolkit rule compose   # 交互式选择预设或自定义模块，选完自动尝试复制到剪贴板
+toolkit rule compose         # 交互选模块 → 复制文本 → 多选要同步的 Agent（不选即仅复制）
+toolkit rule compose --copy  # 仅复制到剪贴板，不写文件
+toolkit rule apply           # 已配置后更新真源并刷新落点
+toolkit rule remove          # 无参 TTY 多选移除本工具落点，默认保留真源
 ```
 
 - 预设：`minimal`（极简）/ `recommended`（推荐，默认）/ `full`（全量）；也可选「自定义」逐项勾选
-- 非交互环境（脚本 / CI）用 `--preset` 或 `--module`；`toolkit rule list` 查看模块与当前选择
-- 组合只输出文本，**需粘贴到所用 Agent 的全局规则入口**（如 Trae 的规则设置、Claude Code 的 `CLAUDE.md`、 Cursor 的全局 Rules）；入口随工具版本变化，以各工具官方文档为准
+- 非交互环境（脚本 / CI）用 `--preset` 或 `--module`；`toolkit rule list` 查看模块、真源与落点状态
+- `rule compose` 交互模式默认先复制文本，再让你选择同步到哪些 Agent；不选即仅复制，可粘贴到 GUI-only Agent 的全局规则入口（如 Trae 的规则设置、Cursor 的全局 Rules），入口以各工具官方文档为准
+- 后续更新运行 `toolkit rule apply`；`rule remove` 只摘除本工具写入的落点，不删用户文件
 - 也可在文档站 [规则组合器](./rules/) 里勾选模块后一键复制
 
 ## 相关页面

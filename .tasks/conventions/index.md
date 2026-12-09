@@ -71,6 +71,7 @@
 | C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/tasks/types.ts`、`src/__tests__/status-classification.test.ts` |
 | C-77 | 只读与副作用隔离 | 设计命令或启动期副作用时：只读 / 诊断命令不得触发写盘副作用（含技能链接自愈）；副作用能力只挂显式白名单，白名单默认空、新增命令默认不触发，登记项须可解析 | common | [common.md](./common.md) |
 | C-79 | 需求项粒度与纵向切片 | 拆任务或出计划表时：任务按可独立交付的需求项切，一条消息可含多个需求项并各建任务；一个需求项不得按代码 / 文档 / 测试 / 规范 / 变更集拆成多条；多需求项计划须写 `> 需求项：`，与需求 ID 一致 | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、[plan-table.md](../../skills/fxri-plan-task/references/plan-table.md) |
+| C-80 | 工具产物前缀与命名分层 | 新增工具产物时：可见文件 / 标记用 `toolkit-`，隐藏状态 / 锁用 `.toolkit-`，`.toolkit/` 内不重复；技能保持 `fxri-`，Agent 固定入口豁免 | hygiene | [hygiene.md](./hygiene.md) |
 
 ## 三、用法说明
 

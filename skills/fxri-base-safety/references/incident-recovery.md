@@ -27,7 +27,7 @@
 2. **版本管理器与运行时**：恢复 `fnm` / `nvm` 等安装目录，装回基线 Node 版本（以项目 `.node-version` 为准）。
 3. **包管理器**：恢复 pnpm / npm / corepack 的全局目录与配置。
 4. **全局工具**：按原版本重装全局 CLI（官方推荐；项目内安装仅作可选），重装后跑一次 `--version` 确认。
-5. **技能与规则**：`toolkit skill install` 恢复技能产物，`toolkit rule compose` 恢复全局规则快照。
+5. **技能与规则**：`toolkit skill install` 恢复技能产物，`toolkit rule compose` 重新选择模块并同步到已登记落点（已有真源后日常更新用 `rule apply`；仅需文本时用 `--copy`）。
 6. **项目依赖**：按锁文件安装，先 `pnpm install --frozen-lockfile`，失败再排查配置。
 7. **本地配置**：恢复 `.toolkitrc.local.json`、编辑器与终端配置；个人偏好按需补回。
 

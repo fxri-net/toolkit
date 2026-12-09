@@ -78,6 +78,13 @@ export const STATIC_VERSION_SURFACES = [
     content: ["src/rules/index.ts", "templates/rules/ruleset.json"],
     mirrors: [{ kind: "json", file: "templates/rules/ruleset.json", field: "schemaVersion" }],
   }),
+  batch("rules-state", "规则状态", "src/rules/state.ts", "RULES_STATE_VERSION", {
+    content: ["src/rules/state.ts"],
+  }),
+  batch("rule-targets", "规则落点注册表", "src/rules/targets.ts", "RULE_TARGETS_VERSION", {
+    content: ["src/rules/targets.ts", "schemas/rule-targets.json"],
+    mirrors: [{ kind: "json", file: "schemas/rule-targets.json", field: "schemaVersion" }],
+  }),
   batch("concept-catalog", "概念目录", "src/commands/concept.ts", "CONCEPT_CATALOG_VERSION", {
     content: ["src/commands/concept.ts", "concepts/catalog.json", "schemas/concept-catalog.schema.json"],
     warnContent: ["schemas/concept-catalog.schema.json"],

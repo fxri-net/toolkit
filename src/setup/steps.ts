@@ -1,7 +1,7 @@
 // 接入向导的步骤适配：复用现有命令注册执行，不复制各域内部逻辑
 import { Command } from "commander"
 import { hasGlobalSkillsInstalled } from "../skills"
-import { readRulesSelection } from "../rules/cache"
+import { hasRuleTargets } from "../rules/apply"
 
 export type StepId = "skills" | "rules" | "scope" | "usage"
 
@@ -26,7 +26,7 @@ export interface SetupStep {
 // 体检：只读探测已就绪项，供默认勾选与状态展示
 export function inspectSetupSteps(preset: string, rulesPresetExplicit = false): SetupStep[] {
   const skillsReady = hasGlobalSkillsInstalled()
-  const rulesReady = readRulesSelection() !== null
+  const rulesReady = hasRuleTargets()
   return [
     {
       id: "skills",
@@ -45,18 +45,16 @@ export function inspectSetupSteps(preset: string, rulesPresetExplicit = false): 
     {
       id: "rules",
       label: "配置全局规则",
-      summary: "生成规则文本并复制，由你粘贴到 Agent 的全局规则入口",
+      summary: "生成真源并同步到所选 Agent 的全局规则（可仅复制）",
       ready: rulesReady,
       selected: !rulesReady,
       interactive: true,
       readiness: true,
       // 未显式指定预设时进入模块选择；指定了预设则直接按预设组合
-      // 复制也写入组合缓存，与裸 compose 共用一份记忆；--yes 不读不写，避免替用户固定默认组合
-      argv: rulesPresetExplicit
-        ? ["rule", "compose", "--preset", preset, "--copy"]
-        : ["rule", "compose", "--copy"],
+      // 交互路径由 compose 先复制再让用户选择落点；--yes 只复制，不替用户猜目标
+      argv: rulesPresetExplicit ? ["rule", "compose", "--preset", preset] : ["rule", "compose"],
       argvYes: ["rule", "compose", "--preset", preset, "--copy", "--no-cache"],
-      retry: `toolkit rule compose --preset ${preset} --copy`,
+      retry: "toolkit rule compose",
     },
     {
       id: "scope",

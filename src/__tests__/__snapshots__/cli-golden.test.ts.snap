@@ -132,7 +132,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   status
   workspace：context、init、open
   capability
-  rule：check、compose、list、reset、sync
+  rule：apply、check、compose、list、remove、reset、sync
   scope：allow、default、deny、guard、profile、remove、reset、status
   skill：bump、install、lint、list、mount、reconcile、source、source notify、source refresh、source remove、status、uninstall
   usage：config、config capture、config channel、config origins、config scope、config storage、config upload、config upload send、config upload setup、config upload status、data、data dedupe、data doctor、data export、data import、data purge、data rebuild、flush、ingest、log、record、setup、setup hooks、setup hooks install、setup hooks remove、setup hooks status、setup init、setup uninstall、show、show stats
@@ -1211,6 +1211,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
     usage    2026-11-27 04:21  技能使用情况（full）
 预设：minimal=workflow+preferences；recommended=role+core+output+workflow+preferences+commit；full=role+core+output+workflow+preferences+commit+usage
 当前缓存：无（默认推荐组合 recommended）
+真源：<SANDBOX>/home/.agents/rules/toolkit-global-rules.md（尚未生成）
 --- stderr ---
 "
 `;
@@ -1364,7 +1365,14 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
       }
     ],
     "selection": null,
-    "selectionPreset": null
+    "selectionPreset": null,
+    "source": {
+      "path": "<SANDBOX>/home/.agents/rules/toolkit-global-rules.md",
+      "exists": false,
+      "hash": null,
+      "modules": null
+    },
+    "targets": []
   },
   "extend": {
     "exitCode": 0
@@ -1403,9 +1411,11 @@ Options:
   -h, --help         显示帮助
 
 Commands:
+  apply [options]    把全局规则真源同步到所选 Agent（已配置替换、未配置新增；无参 TTY 交互）
   check [options]    校验规则模块与规则页的更新锚点是否同源（只报不改）
   compose [options]  组合规则模块并输出（TTY 无参时交互选择；非 TTY 按缓存 > 推荐组合 recommended）
   list [options]     列出规则模块、预设与当前缓存选择
+  remove [options]   移除本工具写入的 Agent 全局规则（无参 TTY 多选；只删本工具产物）
   reset [options]    清除规则组合缓存
   sync [options]     把提交信息规则同步到项目内 .trae/rules/git-commit-message.md（显式运行，不自动刷新）
 
@@ -2699,9 +2709,11 @@ Options:
   -h, --help         显示帮助
 
 Commands:
+  apply [options]    把全局规则真源同步到所选 Agent（已配置替换、未配置新增；无参 TTY 交互）
   check [options]    校验规则模块与规则页的更新锚点是否同源（只报不改）
   compose [options]  组合规则模块并输出（TTY 无参时交互选择；非 TTY 按缓存 > 推荐组合 recommended）
   list [options]     列出规则模块、预设与当前缓存选择
+  remove [options]   移除本工具写入的 Agent 全局规则（无参 TTY 多选；只删本工具产物）
   reset [options]    清除规则组合缓存
   sync [options]     把提交信息规则同步到项目内 .trae/rules/git-commit-message.md（显式运行，不自动刷新）
 

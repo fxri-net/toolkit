@@ -28,6 +28,10 @@ title: 缓存目录
 | 技能状态账本 | `~/.agents/.toolkit-skills.json`、`<repo>/.toolkit/state.json` | 记录已安装技能与选择，不是派生数据 |
 | 使用情况事件 | `~/.toolkit/usage/` | 用户数据，清理需 `toolkit usage data purge` |
 | 锁文件 | `~/.agents/.toolkit-skills.lock`、`<repo>/.toolkit/skills.lock` | 运行时互斥状态 |
+| 规则真源 | `~/.agents/rules/toolkit-global-rules.md` | 规则正文的唯一来源，删除会让链接型落点断链 |
+| 规则状态 | `~/.agents/.toolkit-rules.json` | 记录真源哈希与落点形态，是索引不是派生缓存 |
+| 规则锁 | `~/.agents/.toolkit-rules.lock` | 运行时互斥状态 |
+| 规则备份 | `~/.toolkit/backup/rules/<时间戳>/` | 接管旧文件或覆盖手改前的可恢复备份 |
 
 ## 相关页面
 

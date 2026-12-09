@@ -54,7 +54,13 @@ title: 术语表（glossary）
 | 概念包 | 一组概念的预设组合（bundle），与规则「预设」、技能「推荐包」区分 | `toolkit concept list --format json` |
 | 确认 | 写前展示预览并交互确认；`--yes` 跳过确认 | `usage` / `skill` / `config` 写命令；`scope` 写命令在非 TTY 带显式参数直接执行 |
 | 来源 | 技能来源：内置 `toolkit` 源与 `--source` 外部来源 | `skill`、`skill source` |
-| 目标 | 技能安装目标：agent 全局目录 / 项目薄壳目录 | `skill install`、`skill status` |
+| 目标 | 技能安装目标：agent 全局目录 / 项目薄壳目录；不用于指规则落点 | `skill install`、`skill status` |
+| 真源 | 全局规则的唯一正文文件 `~/.agents/rules/toolkit-global-rules.md`，各 Agent 落点指向它 | `rule apply`、`rule compose` |
+| 落点 | 某 Agent 的全局规则入口文件及形态（link / import / render / copy / manual） | `rule apply`、`rule remove`、`rule list` |
+| 引用行 | `import` 形态写入共享记忆文件的一行 `@../.agents/rules/toolkit-global-rules.md` | `rule apply` |
+| 渲染副本 | 带 frontmatter 的规则副本（如 Cursor `.mdc`），由 `rule apply` 刷新 | `rule apply` |
+| 剪贴板复制 | 把组合文本写入系统剪贴板、不写文件；与 `copy` 落点的文件副本区分 | `rule compose`、`rule compose --copy` |
+| 移除 | `rule remove` 摘除本工具写入的落点，不等于删除用户文件；默认保留真源 | `rule remove` |
 | 范围 | 按上下文区分：作用域命中范围（scope）或技能统计范围（usage） | `scope` / `usage config scope` |
 | 名单模式 | 作用域的缺省判定：全部生效（all）/ 仅名单内生效（allowlist）/ 全部生效（denylist 兼容读取） | `scope status` / `status --lists` / `default` |
 | 命中策略 | 当前目录最终命中的那条作用域策略；名单配置生成的规则显示中文名，新策略保留 `policy:<id>` | `scope status`、`scope status --policies` |

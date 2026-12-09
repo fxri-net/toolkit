@@ -43,6 +43,7 @@ const KIND_SPECS = {
   "release-notes": { lifecycle: "cache", scope: "project", dir: "cache/release", shape: "singleton", singleton: "release-notes.md" },
   history: { lifecycle: "history", scope: "project", dir: "backup/history", shape: "entity", ext: "md", withTime: true },
   migration: { lifecycle: "backup", scope: "project", dir: "backup/migration", shape: "entity", withTime: true },
+  "rule-target": { lifecycle: "backup", scope: "user", dir: "backup/rules", shape: "entity", withTime: true },
   "full-run-reason": { lifecycle: "cache", scope: "project", dir: "cache/verify", shape: "singleton", singleton: "full-run-reason.md" },
   "full-run-attempts": { lifecycle: "cache", scope: "project", dir: "cache/verify", shape: "singleton", singleton: "full-run-attempts.json" },
   "skill-source": { lifecycle: "cache", scope: "user", dir: "cache/skill-sources", shape: "content-key" },

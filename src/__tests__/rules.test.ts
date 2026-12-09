@@ -7,6 +7,8 @@ import { composeRules, listRules, loadRuleModules, loadRuleset } from "../rules"
 import { CLIP_FILE_ENV, clipboardCommands, copyToClipboard } from "../rules/clipboard"
 import { clearRulesSelection, readRulesSelection, rulesSelectionPath, writeRulesSelection } from "../rules/cache"
 import { CUSTOM_PRESET, defaultPreset } from "../rules/select"
+import { RULES_LOCK_FILE, RULES_SOURCE_FILE, RULES_STATE_FILE } from "../rules/source"
+import { loadRuleTargetDefs } from "../rules/targets"
 import { tempDir } from "./helpers"
 
 let home = ""
@@ -19,6 +21,23 @@ beforeEach(() => {
 afterEach(() => {
   setHomeDirForTest(undefined)
   rmSync(home, { recursive: true, force: true })
+})
+
+describe("规则落点注册表", () => {
+  it("agent 均存在，专用落点带 toolkit- 前缀，固定入口豁免", () => {
+    const defs = loadRuleTargetDefs()
+    expect(defs.length).toBeGreaterThan(0)
+    for (const def of defs) {
+      if ((def.type === "link" || def.type === "render") && !def.fixed) {
+        expect(def.path.split("/").pop()?.startsWith("toolkit-")).toBe(true)
+      }
+    }
+    expect(RULES_SOURCE_FILE.startsWith("toolkit-")).toBe(true)
+    expect(RULES_STATE_FILE.startsWith(".toolkit-")).toBe(true)
+    expect(RULES_LOCK_FILE.startsWith(".toolkit-")).toBe(true)
+    expect(defs.some((def) => def.agent === "codebuddy")).toBe(true)
+    expect(defs.some((def) => def.agent === "workbuddy")).toBe(false)
+  })
 })
 
 describe("规则清单与模块", () => {

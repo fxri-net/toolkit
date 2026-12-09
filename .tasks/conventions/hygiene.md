@@ -10,3 +10,23 @@
 - **反例**：在任务档正文或归档叙述里列举被参考仓库的实名（如「已把 `foo-web`、`bar-service` 的规范升级至最新版」），或把实名当作 frontmatter 字段的示例值——本仓文本随 git 分发后即携带外部仓库的目录命名，而读者只具本仓视角、无从判断该名与本仓的关系。
 - **理由**：任务区是仓库自述面，只承载本仓事实；实名指涉外仓既污染本仓文本，又把某次会话偶发的参照对象固化成仓库事实，还随分发外泄无关仓库信息。
 - **配套**：视角判据（只记本仓）的归档细则由 `skills/fxri-plan-task` 承载；本条负责用词判据（不写他仓名），两者同属任务区文本治理，互为补充。
+
+## C-80. 工具产物前缀与命名分层
+
+新增由本工具写入、用户或 Agent 可见的产物时，按所在命名空间选择前缀，不把所有前缀叠在同一处。
+
+- **要求**：
+  - 用户或 Agent 可见的独立文件与标记用 `toolkit-` 前缀（如规则真源 `toolkit-global-rules.md`、落点文件、`toolkit-skill-shell` 一类标记）。
+  - 用户主目录下的隐藏状态、锁与通知用 `.toolkit-` 前缀（如 `.toolkit-rules.json`、`.toolkit-rules.lock`）。
+  - `.toolkit/` 目录内的 cache / backup / trash / usage 与项目 state 由目录命名空间承载，**不再重复** `toolkit-` / `.toolkit-` 前缀。
+  - 技能名保持 `fxri-` 前缀，不套用工具产物前缀；技能产物按技能名分发。
+  - Agent 固定的入口文件名（如 `CLAUDE.md`、`GEMINI.md`、`QWEN.md`、`AGENTS.md`、`global_rules.md`、`copilot-instructions.md`）不改名，只把内容指向带前缀的真源。
+  - 新增产物先登记：运行时产物在 `src/runtime-artifacts.ts` 登记 kind，其余固定名走命名常量；路径由构造器统一生成，不在各命令自拼。
+  - 新增 kind 或固定名时同批补前缀断言，覆盖「可见 / 隐藏 / 容器内不重复」三类归属。
+- **反例**：
+  - 在 `~/.agents/rules/` 写 `global-rules.md` 这类无前缀可见文件，与用户或其他工具的同名文件混在同一命名空间。
+  - 在 `~/.toolkit/cache/` 下写 `toolkit-foo.json`，目录已表达归属，再加前缀形成双重命名。
+  - 把 `CLAUDE.md` 改名为 `toolkit-claude.md`，Agent 不再读取该入口。
+  - 新增状态文件不登记 kind，路径在各命令内手拼，导致清理、备份与体检扫描不到。
+- **理由**：用户主目录与 Agent 配置目录是共享命名空间，无前缀产物既难识别归属，也容易被同名文件覆盖；分层前缀让「可见 / 隐藏 / 容器内 / 技能名 / Agent 固定入口」各有唯一判据，同时不破坏 Agent 的硬编码入口。
+- **配套**：运行时产物 kind 与路径以 `src/runtime-artifacts.ts` 为单源；规则真源、状态、锁与落点见 `docs/cli/rule`；规则落点的前缀断言在 `src/__tests__/rules.test.ts`；技能命名规范见 `skills/fxri-writing-skill`。

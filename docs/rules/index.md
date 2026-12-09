@@ -16,7 +16,7 @@ title: 全局规则
 | 预设 | 包含模块 | 适合谁 |
 | --- | --- | --- |
 | `minimal`（极简） | `workflow` + `preferences` | 已有自己的代码规范，只想补授权、落盘与可裁剪偏好 |
-| `recommended`（推荐，默认） | `core` + `output` + `workflow` + `preferences` + `commit` | 多数项目从零起步 |
+| `recommended`（推荐，默认） | `role` + `core` + `output` + `workflow` + `preferences` + `commit` | 多数项目从零起步 |
 | `full`（全量） | 推荐组合 + `usage` | 已启用 toolkit 技能统计，需连同上报纪律一并下发 |
 
 - `commit` 与既有 Conventional Commits / commitlint 互斥；`usage` 仅在启用使用统计时参考。
@@ -54,15 +54,37 @@ title: 全局规则
 
 ## 怎么落地
 
-命令行 `toolkit rule compose` 交互式选择（或文档站组合器复制）后，粘贴到所用 Agent 的全局规则入口：
+规则正文只存在一份真源：`~/.agents/rules/toolkit-global-rules.md`。日常用 `toolkit rule compose` 选模块后可把真源同步到所选 Agent，或仅复制文本手动粘贴；以后更新只改真源：
 
-| Agent | 全局规则入口 |
+```bash
+toolkit rule compose                  # 选模块 → 复制文本 → 多选要同步的 Agent（不选即仅复制）
+toolkit rule apply                    # 更新真源并刷新已配置落点
+toolkit rule remove --agent trae-cn   # 移除本工具写入的落点，默认保留真源
+```
+
+按 Agent 的落点形态：
+
+| Agent | 落点形态 | 说明 |
+| --- | --- | --- |
+| Trae / Trae CN | `link` | 接管 `~/.trae*/user_rules/` 下的旧规则文件，保留原文件名；无旧文件时新建 `toolkit-global-rules.md` |
+| Claude Code / Gemini CLI / Qwen Code | `import` | 在 `CLAUDE.md` / `GEMINI.md` / `QWEN.md` 加一行 `@../.agents/rules/toolkit-global-rules.md` |
+| Codex / OpenCode / Copilot CLI / Windsurf | `link` | 指向真源；Agent 固定入口名不改（如 `AGENTS.md`、`copilot-instructions.md`、`global_rules.md`） |
+| Cline / Kiro / CodeBuddy | `link` | 专用规则目录下写入 `toolkit-global-rules.md` 链接 |
+| Cursor | `render` | 生成带 frontmatter 的 `toolkit-global-rules.mdc`，由 `rule apply` 刷新；待实测 |
+| WorkBuddy | `manual` | 全局规则面暂无已核实文件入口（技能面走 `.workbuddy/skills`），需手动粘贴 |
+
+边界：CodeBuddy 使用 `~/.codebuddy/rules/` 用户规则目录，可自动同步；WorkBuddy 若实测与 CodeBuddy 共用该目录才可复用同一落点，否则保持手动。Windsurf 单文件上限 6000 字符，超限时 `rule apply` 阻断并提示，不截断。
+
+GUI-only 或未核实文件入口的 Agent 仍用手动入口：
+
+| Agent | 手动入口 |
 | --- | --- |
-| Trae | 设置中的「规则 / Rules」入口，新建用户级规则后粘贴 |
+| Trae / Trae CN | 设置中的「规则 / Rules」，新建用户级规则后粘贴 |
 | Claude Code | 用户目录下的 `CLAUDE.md`（亦可用 `AGENTS.md`） |
 | Cursor | Settings → Rules → User Rules |
+| WorkBuddy | 暂无已核实的全局规则入口；把 `rule compose --copy` 的文本按官方入口粘贴 |
 
-入口名称与位置随工具版本变化，以各工具官方文档为准；本工具只生成文本，不自动写入任何 Agent 的配置文件。
+入口名称与位置随工具版本变化，以各工具官方文档为准；未核实路径不自动写入，宁可手动。
 
 ## 相关页面
 

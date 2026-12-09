@@ -13,7 +13,7 @@
 | `toolkit status` | 整体状态：只读聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项 | — | [整体状态](./cli/status) |
 | `toolkit workspace` | 工作区：查看清单与上下文；`init` 生成路由壳 | `open` / `context` / `init` | [工作区](./cli/workspace) |
 | `toolkit capability` | 能力复读：分组列出规则模块、技能、概念与命令组 | — | [能力复读](./cli/capability) |
-| `toolkit rule` | 全局规则：列出模块、组合输出、锚点校验与缓存管理 | `list` / `compose` / `reset` / `check` / `sync` | [全局规则](./cli/rule) |
+| `toolkit rule` | 全局规则：列出模块、组合输出、同步到所选 Agent、移除与锚点校验 | `list` / `compose` / `apply` / `remove` / `reset` / `check` / `sync` | [全局规则](./cli/rule) |
 | `toolkit scope` | 作用域：按项目 / 目录判定技能是否生效（默认全域生效） | `status` / `allow` / `deny` / `remove` / `default` / `reset` / `profile` / `guard`（裸命令进交互，详见 scope 页） | [作用域](./cli/scope) |
 | `toolkit skill` | AI 技能分发：安装、状态、卸载、来源与版本 | `install` / `status` / `uninstall` / `source` / `bump` / `lint` | [技能分发](./cli/skill) · [技能校验](./cli/skill-lint) |
 | `toolkit usage` | 技能使用情况：开关、统计与导出 | `show` / `data` / `config` / `setup` / `record` | [技能使用情况](./cli/usage) |
@@ -42,7 +42,8 @@
 | 新会话恢复 | `toolkit capability --brief` → `toolkit status`（或 `toolkit task --view all` + `toolkit convention status`） |
 | 技能升级 / 换装 | `toolkit skill status` → `toolkit skill install`（外部来源见 `skill source`） |
 | 看分发形态会怎么落 | `toolkit skill install --dry-run`（只读预览，不写文件） |
-| 复制全局规则 | `toolkit rule compose`（按需 `--preset` / `--module`，`--copy` 直接进剪贴板） |
+| 同步 / 移除全局规则 | `toolkit rule compose`（首次组合并同步）→ `toolkit rule apply`（后续刷新）→ `toolkit rule remove`（只移除本工具产物） |
+| 复制全局规则 | `toolkit rule compose`（按需 `--preset` / `--module`；`--copy` 仅复制到剪贴板） |
 | 规范沉淀 | `toolkit convention status` → `toolkit convention upgrade` / `format` |
 | 排查配置 | `toolkit config status`（不打印配置值）→ `toolkit config get <key> --explain`（看来源层与覆盖链） |
 | 改配置 | `toolkit config set <key> <value>`（`--layer` 选层；非交互加 `--yes`），删除用 `config unset` |
@@ -61,7 +62,7 @@
 | `toolkit setup` | 本机接入向导 | 提示改用 `--yes`，按无交互退出码结束 | 无 | 无 |
 | `toolkit task` | 打印任务总览（默认视图） | 同左，退出 0 | 无 | `list` / `stats --format json`、`export` |
 | `toolkit workspace` | 项目清单与项目根 | 同左，退出 0 | 无 | `context --format json` |
-| `toolkit rule` | 打印本域帮助 | 同左，退出 0 | 无 | `list` / `compose --format json` |
+| `toolkit rule` | 打印本域帮助 | 同左，退出 0 | 无 | `list --format json`（含真源与落点状态） |
 | `toolkit scope` | 状态优先向导 | 输出状态摘要与子命令提示，退出 0 | `--interactive`（无终端时按无交互退出码结束，见 [退出码](./cli/exit-codes)） | `status --format json` |
 | `toolkit skill` | 打印本域帮助 | 同左，退出 0 | `skill mount` 需交互（非 TTY 退 2） | 多数子命令 `--format json`（`mount` 等除外） |
 | `toolkit usage` | 交互菜单 | 输出 `show` 摘要与子命令提示，退出 0 | `usage setup --interactive`（无终端时按无交互退出码结束，见 [退出码](./cli/exit-codes)） | `show` / `show stats` / `data doctor` 等 `--format json` |

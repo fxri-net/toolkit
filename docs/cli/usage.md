@@ -14,7 +14,7 @@ toolkit usage show stats --since 30d --limit 10 # 统计视图
 toolkit usage setup init               # 初始化向导，回车即按默认启用（一方 + 第三方技能）
 toolkit usage setup                    # 交互菜单：状态、统计、开关、Hook、上传、导出与清理
 toolkit usage config channel rule      # 采集通道：rule（全局规则上报）/ hook（Agent Hook）
-toolkit rule compose --module usage --no-cache # 输出可复制进全局规则的文案（等价于原 usage rule；一次性输出不改默认组合）
+toolkit rule compose --module usage --no-cache # 输出可复制进全局规则的文案（等价于原 usage rule；一次性输出不改默认组合；把 usage 加进已同步规则请用 rule compose 重新组合并同步）
 toolkit usage record --skill fxri-plan-task --skill fxri-plan-review # 规则通道批量上报（静默）
 toolkit config set usage.enabled true  # 打开总开关（关闭用 false）
 toolkit usage config origins --first-party --third-party
@@ -51,7 +51,7 @@ toolkit usage data doctor
 
 | 子命令 | 说明 | 主要选项 |
 | --- | --- | --- |
-| `config channel` | 查看或切换采集通道；切到 `rule` 提示清理 Hook，切到 `hook` 提示删除规则段 | `rule|hook`、`--format json`；非法值报错退出 |
+| `config channel` | 查看或切换采集通道；切到 `rule` 提示清理 Hook，切到 `hook` 提示重新组合并去掉 `usage` 模块；要停用整个 Agent 规则才用 `rule remove` | `rule|hook`、`--format json`；非法值报错退出 |
 | `config origins` | 查看或设置来源开关（只打印来源段） | `--first-party/--no-first-party`、`--third-party/--no-third-party`、`--unmanaged/--no-unmanaged`、`--format json` |
 | `config scope` | 查看或设置技能范围 | `--mode`、`--add`、`--remove`、`--format json` |
 | `config capture` | 查看或设置采集字段 | `--trigger` / `--no-trigger`、`--args` / `--no-args`、`--outcome` / `--no-outcome`、`--format json` |
@@ -83,7 +83,7 @@ toolkit usage data doctor
 | `log` | 手工补录一次使用（`--session` 必填） | `--skill`、`--session`（必填）、`--agent`、`--prompt`、`--args`、`--outcome` |
 | `flush` | 内部命令：消费上报队列并写入事件（后台 worker 与惰性兜底调用，通常无需手动执行） | `--dir`、`--limit` |
 
-> `usage rule` 已移除：输出全局规则文案请用 `toolkit rule compose --module usage --no-cache`（与旧命令输出逐字一致）。总开关改由 `toolkit config set usage.enabled true|false` 写入；旧的 `usage enable` / `usage disable` 命中时提示迁移。
+> `usage rule` 已移除：输出全局规则文案请用 `toolkit rule compose --module usage --no-cache`（与旧命令输出逐字一致）；把 `usage` 加进已配置落点请用 `toolkit rule compose` 重新组合并同步（`rule apply` 只刷新已有组合）。总开关改由 `toolkit config set usage.enabled true|false` 写入；旧的 `usage enable` / `usage disable` 命中时提示迁移。
 
 ## 时间参数
 

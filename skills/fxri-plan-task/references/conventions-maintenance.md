@@ -127,10 +127,12 @@ const naked = scanChangesetLines(...)
 - 只作可见度统计，不阻断；语义类规范（文风、用词）允许长期无检测入口；
 - 引用索引中不存在的 ID（拼写错误、条目已退休）以 info 提示，由人工核对。
 
-## 规则模块命令
+## 规则模块与全局规则命令
 
-- `toolkit rule list`：列出模块与预设。
-- `toolkit rule compose`：组合输出，锚点取所含模块的最大值。
-- `toolkit rule check`：校验锚点与复制块。
-- `toolkit rule sync`：把组合结果同步到目标文件。
-- 修改规则模块后先 `compose` 再 `check`，最后 `sync`；未变更模块不刷新锚点。
+- `toolkit rule list`：列出模块、预设与缓存选择，并显示真源与各 Agent 落点状态。
+- `toolkit rule compose`：组合输出，锚点取所含模块的最大值；交互模式下复制文本并可选择同步到哪些 Agent，`--copy` 只复制、`--out` 只写文件。
+- `toolkit rule apply`：把用户级全局规则真源 `~/.agents/rules/toolkit-global-rules.md` 同步到所选 Agent，已配置替换、未配置新增。
+- `toolkit rule remove`：移除本工具写入的全局规则落点，默认保留真源；`--purge-source` 才删真源与状态。
+- `toolkit rule check`：校验模块与规则页的更新锚点。
+- `toolkit rule sync`：只同步项目内提交规则 `.trae/rules/git-commit-message.md`，与用户级全局规则无关。
+- 修改规则模块后先 `compose` 再 `check`：项目内提交规则用 `sync`，用户级全局规则用 `apply`；未变更模块不刷新锚点。

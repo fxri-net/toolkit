@@ -147,6 +147,13 @@ export function loadRuleModules(dir = defaultRulesDir()): RuleDefinition[] {
   })
 }
 
+// 模块正文的二级标题：旧规则识别按正文标题比对，不能用显示标题 title（两者可能不同）
+export function moduleHeadings(dir = defaultRulesDir()): string[] {
+  return loadRuleModules(dir)
+    .map((mod) => /^## (.+)$/m.exec(mod.body)?.[1]?.trim())
+    .filter((heading): heading is string => Boolean(heading))
+}
+
 // 组合指定模块：ids 顺序即输出顺序
 export function composeRules(ids: string[], options: { dir?: string; anchor?: boolean } = {}): string {
   return composeModules(loadRuleModules(options.dir), ids, { anchor: options.anchor })
