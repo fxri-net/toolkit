@@ -586,7 +586,7 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   if (description) {
     if (description.length > 400) pushIssue(issues, entry, "error", "description-length", `description 超过 400 字：${description.length}`)
     if (!description.includes("唯一不覆盖")) pushIssue(issues, entry, "error", "description-exclusion", "description 缺少「唯一不覆盖」段：按域定义 / 准入 / 退出 / 唯一排除四段式书写")
-    if (!description.includes("意图：")) pushIssue(issues, entry, "error", "description-intent", "description 缺少「意图：」段：准入须写明用户想达成什么")
+    if (!description.includes("意图：")) pushIssue(issues, entry, "error", "description-intent", "description 缺少「意图：」段：准入须写明 AI 要达成的结果")
     if (!description.includes("范围：") && !description.includes("产物：")) {
       pushIssue(issues, entry, "error", "description-scope-artifact", "description 缺少「范围：」或「产物：」段：准入至少覆盖一项")
     }

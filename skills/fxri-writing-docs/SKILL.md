@@ -1,9 +1,9 @@
 ---
 name: fxri-writing-docs
-description: 文档写作与文档站规范：只要是写给人看的文档——README、docs/ 下手写页、站点导航与页面——都归这里。只要本次工作落在这个域就加载——意图：新建或改写文档、整理导航与索引、修正站内链接或搭建文档站，含写命令示例与代码块；范围：README、docs/ 下手写页、站点导航与页面；产物：文档页、导航与目录、站内链接与文档站产物；用户没点名文档规范也算。进入后按首屏分诊取用，没有对应条款直接退出，不必读完。唯一不覆盖：技能文件（归技能工程）与配图、品牌视觉资产。
+description: 文档写作与文档站规范：只要是写给人看的文档——README、docs/ 下手写页、站点导航与页面——都归这里。只要 AI 本次任务涉及这个域就加载——意图：新建或改写文档、整理导航与索引、修正站内链接或搭建文档站，含写命令示例与代码块；范围：README、docs/ 下手写页、站点导航与页面；产物：文档页、导航与目录、站内链接与文档站产物；无需用户点名。进入后按首屏分诊取用，没有对应条款直接退出，不必读完。唯一不覆盖：技能文件（归技能工程）与配图、品牌视觉资产。
 license: MIT
 metadata:
-  version: "0.3.23"
+  version: "0.3.24"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.3.23（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.3.24（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
