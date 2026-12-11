@@ -970,7 +970,7 @@
         { "id": "syntax-only", "name": "语法层边界", "summary": "只解析语法结构，不替代类型检查、lint 与测试；结论要写明这一边界。" },
         { "id": "checked-skipped", "name": "范围透明", "summary": "按扩展名输出已检查与已跳过；跳过项不静默放过，交给项目自己的检查命令。" },
         { "id": "lang-coverage", "name": "覆盖常见格式", "summary": "JSON 先严格再按 JSONC 兜底；覆盖 TS / JS 与单文件组件的 script 块，其他语言不假装支持。" },
-        { "id": "ondemand-reminder", "name": "按需提醒", "summary": "只在同一需求散成多条提交、连续修复或用户说历史乱时提一次；拒绝后不再提。" },
+        { "id": "ondemand-reminder", "name": "按需提醒", "summary": "只在同一需求散成多条提交、连续修复，或 AI 判断历史提交需要整理时提一次；拒绝后不再提。" },
         { "id": "per-commit", "name": "逐提交校验", "summary": "按提交逐一解析，不只看终态；终态一致不能代替中间提交可解析。" }
       ],
       "related": ["history-compaction", "fail-loud", "quality-gate", "distribution-reachability"],
