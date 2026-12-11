@@ -28,6 +28,8 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 
 容器现场还会显示 `根路由壳：已同步 / 缺失 / 已过期`；`--format json` 的 `data.workspaceShell` 同源，可用 `toolkit workspace init --check` 作 CI 漂移门。
 
+初始化现场还会显示 `当前 agent 技能目录：<dir>（存在 / 缺失，运行 toolkit task init 可补齐）`；`--format json` 的 `data.agentSkillDir` 与 `data.agentSkillDirMissing` 同源。未识别当前 agent 时不显示该行。
+
 JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区现场另带 `project.workspace`（清单）、`project.workspaceTruncated`（触顶）与 `project.workspaceSkipped`（不可读目录）；根路由壳体检的 `data.workspaceShell.skipped` 与后者同源。
 
 `status` 只调用各域既有检查函数，不重写规则；与 `pnpm verify` 的分工：
@@ -106,6 +108,7 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区
 | --- | --- | --- |
 | `command` / `code` / `message` / `extend.exitCode` / `issues[]` | 命令名、报告结论码、结论文案、进程退出码、聚合问题（`level` / `scope` / `message`） | 稳定契约 |
 | `data.version` / `data.initialized` / `data.sections[]` / `data.deprecated[]` / `data.runtimeHits[]` | 版本、初始化标记、逐区块摘要、静态迁移项、运行时命中记录 | 可能随版本扩展 |
+| `data.agentSkillDir` / `data.agentSkillDirMissing` | 当前 agent 的项目技能目录与是否缺失；未识别 agent 时为 `null` / `false` | 可能随版本扩展 |
 | `data.surfaceAudit[]` | 规格面取证行（`id` / `label` / `state` / `note`），仅 `--check` 时出现 | 可能随版本扩展 |
 
 ⚠️ `issues[].level` 为 `error` / `warn` / `info`，`scope` 为 `任务区` / `技能现场` / `配置层` / `文档站`；`code` 只在无 error 级问题时为 `200`（否则 `422`），而 `extend.exitCode` 仅在带 `--check` 且存在 error 时为 `1`。

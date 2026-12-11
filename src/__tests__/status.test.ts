@@ -302,6 +302,22 @@ describe("runStatus 输出与退出码", () => {
     expect(process.exitCode).toBe(0)
   })
 
+  it("当前 agent 技能目录缺失时给出提示，且不改变退出码", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    process.chdir(makeDir(true))
+    const previous = process.env.FX_TOOLKIT_AGENT
+    process.env.FX_TOOLKIT_AGENT = "workbuddy"
+    try {
+      runStatus({}, "1.2.3")
+      const output = log.mock.calls.map((call) => call.join(" ")).join("\n")
+      expect(output).toContain("当前 agent 技能目录：.workbuddy/skills（缺失")
+      expect(process.exitCode).toBe(0)
+    } finally {
+      if (previous === undefined) delete process.env.FX_TOOLKIT_AGENT
+      else process.env.FX_TOOLKIT_AGENT = previous
+    }
+  })
+
   it("--check --format json 带 surfaceAudit，非 --check 时不带", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
     process.chdir(makeDir(true))

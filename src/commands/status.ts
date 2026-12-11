@@ -21,6 +21,7 @@ import {
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line } from "../term-style"
 import { inspectWorkspaceShell, type WorkspaceShellInspection } from "../workspace/shell"
+import { currentAgentProjectDir } from "../conventions/entry"
 import { printJson } from "./shared"
 
 export interface StatusOptions {
@@ -64,6 +65,14 @@ function shellLine(shell: WorkspaceShellInspection): string {
   return `根路由壳：${label}${detail.length > 0 ? `（${detail.join("；")}）` : ""}`
 }
 
+// 当前 agent 项目技能目录：缺失时给一行提示，不参与退出码
+function agentDirLine(report: StatusReport): string | null {
+  const dir = currentAgentProjectDir(report.project.root)
+  if (!dir) return null
+  const missing = !existsSync(join(report.project.root, dir))
+  return `当前 agent 技能目录：${dir}（${missing ? "缺失，运行 toolkit task init 可补齐" : "存在"}）`
+}
+
 // 体检失败不让 status 崩溃：转成一条 error 级现场，仍按只读展示
 function inspectShellSafe(root: string): WorkspaceShellInspection {
   try {
@@ -92,6 +101,8 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     console.log(`起点：${foldHome(report.cwd)}`)
     console.log(projectLine(report, null))
     if (shell) console.log(shellLine(shell))
+    const workspaceAgent = agentDirLine(report)
+    if (workspaceAgent) console.log(workspaceAgent)
     console.log("")
     console.log("当前目录是多仓工作区（自身无仓库），无法唯一确定项目：")
     for (const repoLine of workspaceRepoLines(report.project.workspace ?? [], true)) console.log(repoLine)
@@ -105,6 +116,8 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     console.log(`当前目录未初始化：未找到任务区 ${report.tasksDir}`)
     console.log(projectLine(report, inference))
     if (shell) console.log(shellLine(shell))
+    const uninitAgent = agentDirLine(report)
+    if (uninitAgent) console.log(uninitAgent)
     if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
     console.log(line.hint("下一步：运行 toolkit task init 创建任务区、规范载体与技能入口层"))
     return
@@ -113,6 +126,8 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
   console.log(`起点：${foldHome(report.cwd)}`)
   console.log(projectLine(report, inference))
   if (shell) console.log(shellLine(shell))
+  const agentLine = agentDirLine(report)
+  if (agentLine) console.log(agentLine)
   if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
   console.log("")
   report.sections.forEach((section) => {
@@ -293,6 +308,8 @@ export function runStatus(options: StatusOptions, version: string): void {
   const inference = origin.source === "workspace" ? inferWorkspaceProject(origin) : null
   if (inference) setProjectOverride(inference.root)
   const report = collectStatus(version)
+  const agentSkillDir = currentAgentProjectDir(report.project.root)
+  const agentSkillDirMissing = Boolean(agentSkillDir && !existsSync(join(report.project.root, agentSkillDir)))
   // 规格面取证只在 --check 且已初始化时输出：未初始化没有可取证的项目资产
   const audit = options.check && report.initialized ? collectSurfaceAudit(report) : null
   if (options.format === "json") {
@@ -306,6 +323,8 @@ export function runStatus(options: StatusOptions, version: string): void {
           cwd: report.cwd,
           tasksDir: report.tasksDir,
           project: report.project,
+          agentSkillDir,
+          agentSkillDirMissing,
           workspaceShell: shell,
           sections: report.sections,
           deprecated: report.deprecated,
