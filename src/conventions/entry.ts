@@ -21,6 +21,27 @@ const registryProjectDirs = (agentsRegistry as Array<{ projectDir?: string }>)
   .filter((dir): dir is string => Boolean(dir))
 export const PROJECT_SKILL_DIRS: string[] = [...new Set([FALLBACK_SKILL_DIR, ...registryProjectDirs])]
 
+// 已登记项目技能目录现场：同一目录可能对应多个 agent，按目录归并；未识别当前 agent 时用于提示候选
+export interface ProjectSkillDirState {
+  dir: string
+  agents: string[]
+  exists: boolean
+}
+
+// 列出注册表声明的全部项目技能目录及存在状态：只读现场，不推断当前 agent
+export function projectSkillDirStates(cwd: string): ProjectSkillDirState[] {
+  const grouped = new Map<string, string[]>()
+  for (const agent of agentsRegistry as Array<{ name: string; projectDir?: string }>) {
+    if (!agent.projectDir) continue
+    const names = grouped.get(agent.projectDir) ?? []
+    names.push(agent.name)
+    grouped.set(agent.projectDir, names)
+  }
+  return [...grouped.entries()]
+    .map(([dir, agents]) => ({ dir, agents, exists: existsSync(join(cwd, dir)) }))
+    .sort((a, b) => a.dir.localeCompare(b.dir))
+}
+
 // AGENTS.md 指针块标记：仅当 AGENTS.md 已存在时幂等追加，不新建文件
 export const AGENTS_POINTER_START = "<!-- toolkit-conventions-pointer:start -->"
 export const AGENTS_POINTER_END = "<!-- toolkit-conventions-pointer:end -->"

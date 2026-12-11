@@ -6,7 +6,7 @@ import type { Command } from "commander"
 import { foldHome } from "../config-status"
 import { askConfirm } from "../cli-ui"
 import { writeConfigKey } from "../config-edit"
-import { PROJECT_SKILL_DIRS, currentAgentProjectDir } from "../conventions/entry"
+import { PROJECT_SKILL_DIRS, currentAgentProjectDir, projectSkillDirStates, type ProjectSkillDirState } from "../conventions/entry"
 import { EXIT } from "../exit-codes"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import {
@@ -52,6 +52,8 @@ interface ProjectContext {
   skillDirs: string[]
   agentSkillDir: string | null
   agentSkillDirMissing: boolean
+  // 未识别当前 agent 时的目录现场：全部已登记 projectDir 与存在状态
+  agentSkillCandidates: ProjectSkillDirState[]
 }
 
 // 收集项目上下文：只读文件存在性，不解析正文，避免把规范内容带进容器会话
@@ -81,6 +83,7 @@ function collectContext(root: string, source: ProjectInfo["source"], gitRoot: st
     skillDirs: PROJECT_SKILL_DIRS.filter((dir) => existsSync(join(root, dir))),
     agentSkillDir,
     agentSkillDirMissing: Boolean(agentSkillDir && !existsSync(join(root, agentSkillDir))),
+    agentSkillCandidates: projectSkillDirStates(root),
   }
 }
 
@@ -93,6 +96,11 @@ function printContext(context: ProjectContext): void {
   console.log(`项目面技能：${context.skillDirs.length > 0 ? context.skillDirs.join("、") : "无"}`)
   if (context.agentSkillDir) {
     console.log(`当前 agent 技能目录：${context.agentSkillDir}（${context.agentSkillDirMissing ? "缺失，运行 task init 可补齐" : "存在"}）`)
+  } else {
+    // 未识别时不猜 agent：只给已登记目录的总数与缺失数，并指明确认方式
+    const total = context.agentSkillCandidates.length
+    const missing = context.agentSkillCandidates.filter((item) => !item.exists).length
+    console.log(`当前 agent 未识别：可设置 workspace.agent 或 FX_TOOLKIT_AGENT 指定（已登记项目技能目录 ${total} 个，其中 ${missing} 个未创建）`)
   }
 }
 

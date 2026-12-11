@@ -60,7 +60,7 @@ title: 任务与流程
 
 它是在**已存在的**项目级技能目录（如 `.agents/skills/toolkit-conventions/SKILL.md`）生成的**只作入口、不承载条文**的小技能壳。多个候选目录并存时每处各写一份，都不存在则回落 `.agents/skills/`；它让 AI 在项目里按需发现 `.tasks/conventions/` 载体，正文指回 `index.md`。属侵入性写入，`init` 逐项报告动作；落点被 `.gitignore` 覆盖时只提示（**不代改**），因为那样壳不会随 git 分发。
 
-当前 agent 的项目技能目录不存在时，`task init` 会创建它并写入口壳；`workspace context` 会报告缺失。
+当前 agent 的项目技能目录不存在时，`task init` 会创建它并写入口壳；`workspace context` 会报告缺失。识别不出当前 agent（如未配置的 WorkBuddy）时不按 home 猜测，只报已登记目录的总数与未创建数；设置 `workspace.agent` 或 `FX_TOOLKIT_AGENT` 后再跑 `task init` 即可补齐。
 
 不需要可直接删除，重跑 `init` 会补回；壳标记落后或正文与模板不同时，重跑 `init` 都会就地更新为当前版本。
 

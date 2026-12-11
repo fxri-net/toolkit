@@ -99,6 +99,7 @@ describe("工作区只读命令（CLI 契约）", () => {
           rules: Array<{ path: string }>
           conventions: { exists: boolean }
           skillDirs: string[]
+          agentSkillCandidates: Array<{ dir: string; agents: string[]; exists: boolean }>
         }>
       }
     }
@@ -107,6 +108,47 @@ describe("工作区只读命令（CLI 契约）", () => {
     expect(project.rules.map((rule) => rule.path)).toContain("AGENTS.md")
     expect(project.conventions.exists).toBe(true)
     expect(project.skillDirs).toContain(".agents/skills")
+    // 未识别 agent 时仍列出全部已登记目录及其现场，供脚本判断候选
+    expect(project.agentSkillCandidates.find((item) => item.dir === ".agents/skills")?.exists).toBe(true)
+  })
+
+  it("workspace context 未识别 agent 时只报目录统计，不猜具体目录", { timeout: 30000 }, async () => {
+    const repo = makeRepo("repo")
+    // 清掉所有 agent 信号，模拟未配置的现场
+    const keys = ["FX_TOOLKIT_AGENT", "FX_TOOLKIT_USAGE_AGENT", "TRAE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CONFIG_DIR"]
+    const saved = new Map(keys.map((key) => [key, process.env[key]]))
+    for (const key of keys) delete process.env[key]
+    try {
+      const { code, out } = await runCli(["workspace", "context", "--cwd", repo])
+      expect(code).toBe(0)
+      const text = out.join("\n")
+      expect(text).toContain("当前 agent 未识别")
+      expect(text).toContain("未创建")
+      // 不凭空给出某个具体目录的「缺失」结论
+      expect(text).not.toContain("当前 agent 技能目录：")
+    } finally {
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
+  })
+
+  it("显式指定 agent 时给出其项目技能目录与缺失提示", { timeout: 30000 }, async () => {
+    const repo = makeRepo("repo")
+    const saved = process.env.FX_TOOLKIT_AGENT
+    process.env.FX_TOOLKIT_AGENT = "workbuddy"
+    try {
+      const { code, out } = await runCli(["workspace", "context", "--cwd", repo])
+      expect(code).toBe(0)
+      const text = out.join("\n")
+      expect(text).toContain("当前 agent 技能目录：.workbuddy/skills")
+      expect(text).toContain("缺失")
+      expect(text).not.toContain("当前 agent 未识别")
+    } finally {
+      if (saved === undefined) delete process.env.FX_TOOLKIT_AGENT
+      else process.env.FX_TOOLKIT_AGENT = saved
+    }
   })
 
   it("--project 选中项目后读取该项目自己的 task.dir", { timeout: 30000 }, async () => {
