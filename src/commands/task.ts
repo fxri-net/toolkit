@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
-import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planPositionFor, readPlanTable, renderPlanTable, sweepPlanTemps, writePlanTemp, type PlanRow } from "../tasks/plan"
+import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, sweepPlanTemps, writePlanTemp, type PlanRow } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { formatReportText } from "../tasks/brief"
 import { pairWaiverInputs } from "../tasks/waivers"
@@ -1063,7 +1063,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
     .option("--shown <hash>", "标记计划表已贴入回复正文：同一计划再次出表只提示「已展示」")
     .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用）")
-    .option("--revise <hash>", "修订已有计划：沿用计划标识重写表格，完成旧修订后作废展示标记")
+    .option("--revise <hash>", "修订已有计划：沿用计划标识重写表格；非状态列变化时作废展示标记，仅状态变化保留确认")
     .option("--merge-into <hash>", "合并计划：把 --from 的计划行并入目标计划（标题须唯一）")
     .option("--from <hash>", "被合并的来源计划（可重复，与 --merge-into 配合）", collectValue, [])
     .option("--expect-revision <hash>", "乐观锁：当前修订哈希与传入不一致时拒绝写入")
@@ -1144,6 +1144,8 @@ export function registerTasksCommands(program: Command): void {
         }
         const table = renderPlanTable(rows)
         let hash: string
+        // 仅状态列变化时保留展示确认：状态真源在任务档，状态推进不构成新的展示义务
+        let statusOnly = false
         if (options.revise) {
           hash = normalizePlanHash(options.revise)
           const current = hash ? readPlanTable(cwd, hash) : null
@@ -1151,7 +1153,8 @@ export function registerTasksCommands(program: Command): void {
           if (options.expectRevision && planHash(current) !== normalizePlanHash(options.expectRevision)) {
             throw new Error(`计划修订不匹配：当前 ${planHash(current)}，期望 ${options.expectRevision}`)
           }
-          clearPlanShown(cwd, hash)
+          statusOnly = samePlanExceptStatus(current, table)
+          if (!statusOnly) clearPlanShown(cwd, hash)
         } else {
           hash = newPlanHash(cwd)
         }
@@ -1169,6 +1172,10 @@ export function registerTasksCommands(program: Command): void {
               data: planPayload(table, hash, planIdFor(cwd, hash)),
             }),
           )
+          return
+        }
+        if (statusOnly) {
+          console.log(line.hint(`仅状态列变化：${planIdFor(cwd, hash)} 的展示确认已保留，无需重贴；状态以任务档为准`))
           return
         }
         console.log(planHeading(planIdFor(cwd, hash), planHash(table)))

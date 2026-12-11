@@ -21,6 +21,7 @@ import {
   removePlanTemp,
   renderPlanTable,
   requirementItemOf,
+  samePlanExceptStatus,
   showPlanTable,
   sweepPlanTemps,
   writePlanTemp,
@@ -205,6 +206,19 @@ describe("计划表临时渲染", () => {
     markPlanShown(dir, hash)
     expect(isPlanShown(dir, hash)).toBe(true)
     expect(isPlanShown(dir, hash, Date.now() + PLAN_TTL_MS + 1000)).toBe(false)
+  })
+
+  it("计划修订只改状态列时视为状态推进", () => {
+    const before = renderPlanTable(parsePlanRows(["R1|任务甲|甲|执行|已授权|待办", "R2|任务乙|乙|执行|已授权|待办"]))
+    const statusOnly = renderPlanTable(parsePlanRows(["R1|任务甲|甲|执行|已授权|已完成", "R2|任务乙|乙|执行|已授权|进行中"]))
+    expect(samePlanExceptStatus(before, statusOnly)).toBe(true)
+    const changedTask = renderPlanTable(parsePlanRows(["R1|任务丙|甲|执行|已授权|待办", "R2|任务乙|乙|执行|已授权|待办"]))
+    expect(samePlanExceptStatus(before, changedTask)).toBe(false)
+    const changedAuth = renderPlanTable(parsePlanRows(["R1|任务甲|甲|执行|待授权|待办", "R2|任务乙|乙|执行|已授权|待办"]))
+    expect(samePlanExceptStatus(before, changedAuth)).toBe(false)
+    const changedAction = renderPlanTable(parsePlanRows(["R1|任务甲|甲|仅建档|已授权|待办", "R2|任务乙|乙|执行|已授权|待办"]))
+    expect(samePlanExceptStatus(before, changedAction)).toBe(false)
+    expect(samePlanExceptStatus("不是计划表", before)).toBe(false)
   })
 
   it("恢复重印标题与正常出表区分", () => {

@@ -87,6 +87,32 @@ export function parsePlanTable(table: string): { rows: PlanRow[]; error?: string
   return { rows }
 }
 
+// 计划修订比较：去掉「状态」列后逐格一致，视为仅状态推进；结构不合法按实质变更处理
+export function samePlanExceptStatus(before: string, after: string): boolean {
+  const stripStatus = (table: string): string[] | null => {
+    const lines = table.replace(/\r\n?/g, "\n").split("\n")
+    const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
+    if (headerIndex < 0) return null
+    const header = tableCells(lines[headerIndex] ?? "")
+    const statusIndex = header.indexOf("状态")
+    if (statusIndex < 0) return null
+    const rows: string[] = []
+    for (let i = headerIndex; i < lines.length; i += 1) {
+      const line = lines[i] ?? ""
+      if (!line.startsWith("|")) break
+      const cells = tableCells(line)
+      if (cells.length !== PLAN_COLUMNS.length) return null
+      cells.splice(statusIndex, 1)
+      rows.push(cells.join("|"))
+    }
+    return rows
+  }
+  const beforeRows = stripStatus(before)
+  const afterRows = stripStatus(after)
+  if (!beforeRows || !afterRows) return false
+  return beforeRows.length === afterRows.length && beforeRows.every((row, index) => row === afterRows[index])
+}
+
 // 从计划表按顺序取任务名；表缺失或列不匹配时返回空数组
 export function planTasks(planTable: string | null | undefined): string[] {
   if (!planTable) return []
