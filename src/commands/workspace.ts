@@ -121,7 +121,7 @@ export function runWorkspaceView(): void {
 
 // 切换指引：open 只输出项目根与下一步，不代用户切换会话
 function emitOpen(info: { root: string; source: ProjectInfo["source"]; gitRoot: string | null }, format?: string): void {
-  const guidance = "跨项目时先读该项目的规范入口；规范、任务区与技能按目标项目生效"
+  const guidance = "跨项目时先加载该项目的规范入口壳（toolkit-conventions）；入口壳不可用时再读 conventions/index.md；切换目标时重读新项目索引，上一项目条文失效，不持久记录；真隔离需新会话或容器；规范、任务区与技能按目标项目生效"
   if (format === "json") {
     printJson(
       jsonEnvelope({

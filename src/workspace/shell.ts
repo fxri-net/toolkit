@@ -97,10 +97,10 @@ export function renderWorkspaceBlock(projects: WorkspaceProjectEntry[], eol = "\
     "",
     "## 工作区项目路由（由 toolkit 生成，勿手改区块内内容）",
     "",
-    "本目录是多仓工作区，规范按项目独立生效。开始某项目内任务前，先读该项目的规范入口：",
+    "本目录是多仓工作区，规范按项目独立生效。开始某项目内任务前，先加载该项目的规范入口壳（toolkit-conventions）；入口壳不可用时再读 conventions/index.md：",
     ...projects.map((item) => `- \`${item.name}\` → ${item.entry ? `\`${item.entry}\`` : "未初始化（先运行 `toolkit task init`）"}`),
     "",
-    "纪律：规范按目标项目分别适用，同一会话可跨项目；不把一个项目的规范套到另一个项目。",
+    "纪律：规范按目标项目分别适用，同一会话可跨项目；不把一个项目的规范套到另一个项目。切换目标时重读新项目索引，上一项目条文失效；不持久记录；真隔离需新会话或容器。",
     WORKSPACE_BLOCK_END,
   ]
   return lines.join(eol)

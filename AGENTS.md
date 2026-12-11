@@ -27,7 +27,7 @@
 
 `.tasks/conventions/` 载体的索引表与 AGENTS / rules / skills 条文存在对应关系：修改 AGENTS.md、`docs/rules/` 下的规则页或 skills 条文的变更，须同步检查索引对应行的「当前语义」是否需要更新；语义变更先在 `history.md` 留痕、再更新索引表，随该变更同批落盘。
 
-**任何操作前先读 `.tasks/conventions/index.md`**：`toolkit-conventions` 规范入口壳由 `task init` 生成在 `.agents/skills/` 下；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳——先看端清单与索引了解本项目已确立哪些规范，条文以各文件的单一事实源为准。跨仓操作按被操作对象所属仓库的规范入口执行，不把本仓规范套到其他仓。
+本仓与外部仓库同口径：规范入口由已安装的 `toolkit-conventions` 技能与项目级入口壳提供，`AGENTS.md` 不复述读取路径与步骤；条文仍以任务区 `conventions/index.md` 及各分册为单一事实源。
 
 ## 验收方式
 

@@ -18,7 +18,7 @@ describe("入口壳模板", () => {
     const shell = buildEntryShell()
     expect(shell).toContain("**何时使用**：在本项目内进行任何操作之前")
     expect(shell).toContain("**默认约束**：未读目标项目的规范索引")
-    expect(shell).toContain("**跨项目口径**：规范按被操作对象所属项目生效")
+    expect(shell).toContain("**跨项目口径**：规范按被操作对象所属项目临时生效")
     expect(shell).toContain("plan 系列技能管流程")
     // 段落顺序：何时使用 → 取用顺序 → 默认约束 → 跨项目口径 → 退出说明
     const at = (text: string) => shell.indexOf(text)

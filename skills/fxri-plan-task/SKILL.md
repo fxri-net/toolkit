@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 任务生命周期管理与改动留痕：从方案确认到任务归档——拆解任务、出计划表、逐仓建档、状态流转、开工授权、规范升级、归档与沉淀；任何真实改动都归这里。只要本次工作落在这个域就加载——意图：拆任务、定方案、开工、留痕、归档或沉淀；范围：文件、平台或低代码配置、数据、文档、设计稿、外部系统对象等真实改动；产物：任务档、计划表、归档块与规范沉淀；用户没点名任务管理也算。进入后按首屏分诊取用，没有对应条款直接退出。唯一不覆盖：无改动、无方案的纯问答与只读查询。
 license: MIT
 metadata:
-  version: "1.14.121"
+  version: "1.14.122"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.121（随包分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.122（随包分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
