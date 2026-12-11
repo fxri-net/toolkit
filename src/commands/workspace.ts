@@ -6,7 +6,7 @@ import type { Command } from "commander"
 import { foldHome } from "../config-status"
 import { askConfirm } from "../cli-ui"
 import { writeConfigKey } from "../config-edit"
-import { PROJECT_SKILL_DIRS } from "../conventions/entry"
+import { PROJECT_SKILL_DIRS, currentAgentProjectDir } from "../conventions/entry"
 import { EXIT } from "../exit-codes"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import {
@@ -50,6 +50,8 @@ interface ProjectContext {
   conventions: { dir: string; index: string; exists: boolean }
   rules: Array<{ path: string; kind: string }>
   skillDirs: string[]
+  agentSkillDir: string | null
+  agentSkillDirMissing: boolean
 }
 
 // 收集项目上下文：只读文件存在性，不解析正文，避免把规范内容带进容器会话
@@ -67,6 +69,7 @@ function collectContext(root: string, source: ProjectInfo["source"], gitRoot: st
       if (name.endsWith(".md")) rules.push({ path: `.trae/rules/${name}`, kind: "rules" })
     }
   }
+  const agentSkillDir = currentAgentProjectDir(root)
   return {
     root,
     source,
@@ -76,6 +79,8 @@ function collectContext(root: string, source: ProjectInfo["source"], gitRoot: st
     conventions: { dir: conventionsDir, index: indexFile, exists: existsSync(indexFile) },
     rules,
     skillDirs: PROJECT_SKILL_DIRS.filter((dir) => existsSync(join(root, dir))),
+    agentSkillDir,
+    agentSkillDirMissing: Boolean(agentSkillDir && !existsSync(join(root, agentSkillDir))),
   }
 }
 
@@ -86,6 +91,9 @@ function printContext(context: ProjectContext): void {
   console.log(`规范载体：${foldHome(context.conventions.index)}（${context.conventions.exists ? "存在" : "缺失"}）`)
   console.log(`规则：${context.rules.length > 0 ? context.rules.map((item) => item.path).join("、") : "无"}`)
   console.log(`项目面技能：${context.skillDirs.length > 0 ? context.skillDirs.join("、") : "无"}`)
+  if (context.agentSkillDir) {
+    console.log(`当前 agent 技能目录：${context.agentSkillDir}（${context.agentSkillDirMissing ? "缺失，运行 task init 可补齐" : "存在"}）`)
+  }
 }
 
 // 不可读目录提示：清单类输出共用，只告警不阻断

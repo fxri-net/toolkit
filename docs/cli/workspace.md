@@ -84,6 +84,7 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | 规范载体 | `conventions/index.md` 是否存在；只给入口，不读正文 |
 | 规则 | 根 `AGENTS.md` / `CLAUDE.md` / `.cursorrules` 与 `.trae/rules/*.md` 的文件清单 |
 | 项目面技能 | 已存在的项目级技能目录（`.agents/skills` 等） |
+| 当前 agent 技能目录 | 显式 / 配置 / 会话变量可确定 agent 时，给出其项目技能目录与是否存在；缺失时提示 `task init` 补齐 |
 
 ## 参数
 
@@ -103,6 +104,8 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | --- | --- |
 | `root` / `source` | 会话起点解析出的项目根与来源 |
 | `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `conventions` / `rules[]` / `skillDirs[]` |
+
+`projects[]` 另含 `agentSkillDir` / `agentSkillDirMissing`：当前 agent 的项目技能目录与是否缺失。
 
 `workspace init` 的 `data` 另含：`agent` / `detectedBy` / `schemaVersion` / `projects[]`（`name` / `entry`）/ `files[]`（`path` / `action`）/ `written` / `skipped[]`（不可读目录的 `dir` / `code`）；`--dry-run` 时附 `agentsContent` / `pointerContent`。
 

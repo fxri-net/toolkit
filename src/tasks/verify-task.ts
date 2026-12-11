@@ -47,7 +47,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
   "src/conventions/shape.ts": ["src/__tests__/conventions-status.test.ts"],
   "src/conventions/status.ts": ["src/__tests__/conventions-status.test.ts"],
-  "src/conventions/entry.ts": ["src/__tests__/task-init.test.ts"],
+  "src/conventions/entry.ts": ["src/__tests__/entry-shell.test.ts", "src/__tests__/task-init.test.ts"],
   "src/docs/theme.ts": ["src/__tests__/docs-theme.test.ts"],
   "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
   "src/gates/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
@@ -102,6 +102,9 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/rules/remove.ts": ["src/__tests__/rules-apply.test.ts"],
   "src/commands/rule.ts": ["src/__tests__/rules-apply.test.ts", "src/__tests__/cli-golden.test.ts"],
   "src/setup/steps.ts": ["src/__tests__/setup-wizard.test.ts", "src/__tests__/rules-apply.test.ts"],
+  "src/conventions/format.ts": ["src/__tests__/entry-shell.test.ts", "src/__tests__/conventions-format.test.ts"],
+  "src/workspace/shell.ts": ["src/__tests__/workspace-shell.test.ts"],
+  "src/commands/workspace.ts": ["src/__tests__/workspace-select-cli.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/cli-golden.test.ts"],
 }
 
 // 脚本别名：scripts/ 下的校验脚本改动时一并带出对应测试，避免只能手工补跑

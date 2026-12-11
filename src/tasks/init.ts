@@ -466,7 +466,7 @@ function findBlockingFile(cwd: string, target: string): string | null {
 // 技能入口层：生成项目级入口壳 + 按开关在已存在的 AGENTS.md 中幂等追加指针块
 // 技能入口层：源仓库与普通项目同口径生成规范入口壳；技能副本的源仓库护栏在 install 侧
 function scaffoldEntryLayer(cwd: string, dryRun: boolean, agentsPointer: boolean): InitProduct[] {
-  const skillDirs = resolveProjectSkillDirs(cwd)
+  const skillDirs = resolveProjectSkillDirs(cwd, { includeCurrentAgent: true })
   const products: InitProduct[] = []
   // 一次批量判定全部落点的 gitignore 状态，避免逐壳各起一个 git 子进程
   const ignored = gitIgnoredSet(cwd, skillDirs.map((skillDir) => `${skillDir}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`))
@@ -573,7 +573,7 @@ function isPublishRisk(pkg: Record<string, unknown>): boolean {
 // 发布型包的打包面产物清单：技能真源副本恒定落仓库根、项目态归属账恒定，入口薄壳按 init 实际写入的候选目录逐项列出
 // 薄壳落到哪些候选目录取决于现场（已存在者各一份，全缺失时回落 .agents/skills），故清单须动态拼接、不能写死
 function collectPackArtifacts(cwd: string): string[] {
-  const dirs = new Set([".agents/skills", ...resolveProjectSkillDirs(cwd)].map((dir) => `${dir}/`))
+  const dirs = new Set([".agents/skills", ...resolveProjectSkillDirs(cwd, { includeCurrentAgent: true })].map((dir) => `${dir}/`))
   dirs.add(".toolkit/")
   return [...dirs]
 }
