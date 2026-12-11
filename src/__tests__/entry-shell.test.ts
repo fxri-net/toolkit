@@ -13,16 +13,18 @@ describe("入口壳模板", () => {
 
   it("含何时使用与默认约束，段落顺序与 plan 系列一致，且保持极薄", () => {
     const shell = buildEntryShell()
-    expect(shell).toContain("**何时使用**：出方案 / 评估 / 下结论 / 动手改动之前")
-    expect(shell).toContain("**默认约束**：未读索引不得给出方案 / 评估结论 / 开始改动")
+    expect(shell).toContain("**何时使用**：在本项目内进行任何操作之前")
+    expect(shell).toContain("**默认约束**：未读目标项目的规范索引")
+    expect(shell).toContain("**跨项目口径**：规范按被操作对象所属项目生效")
     expect(shell).toContain("plan 系列技能管流程")
-    // 段落顺序：何时使用 → 取用顺序 → 默认约束 → 退出说明
+    // 段落顺序：何时使用 → 取用顺序 → 默认约束 → 跨项目口径 → 退出说明
     const at = (text: string) => shell.indexOf(text)
     expect(at("**何时使用**")).toBeLessThan(at("按以下顺序取用"))
     expect(at("按以下顺序取用")).toBeLessThan(at("**默认约束**"))
-    expect(at("**默认约束**")).toBeLessThan(at("不涉及本项目协作规范时直接退出"))
-    // 极薄：非空行不超过 15 行，且不搬条文正文
-    expect(shell.split("\n").filter((line) => line.trim() !== "").length).toBeLessThanOrEqual(15)
+    expect(at("**默认约束**")).toBeLessThan(at("**跨项目口径**"))
+    expect(at("**跨项目口径**")).toBeLessThan(at("不属于任何项目的纯闲聊直接退出"))
+    // 极薄：非空行不超过 17 行（新增目标范围与跨项目路由职责），且不搬条文正文
+    expect(shell.split("\n").filter((line) => line.trim() !== "").length).toBeLessThanOrEqual(17)
     expect(shell).not.toContain("## ")
   })
 })

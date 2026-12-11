@@ -53,7 +53,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 本机接入（setup） | 一条命令完成技能安装、全局规则配置与生效范围设置（交互向导，不初始化任务区） | [CLI 参考](./docs/cli/setup.md) |
 | 任务管理（task） | 把方案落盘、过滤总览、校验归档，并支持导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide/tasks.md#任务文件规范) |
 | 整体状态（status） | 一条命令汇总任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项；多仓工作区按改动自动选仓；`--check` 存在错误级问题时退出 1，可作自查门禁 | [CLI 参考](./docs/cli/status.md) |
-| 工作区（workspace） | 按会话单位查看项目清单、项目根与项目上下文；`init` 可按当前 agent 生成根路由壳，容器会话只读汇总，规范与写入按项目会话生效 | [CLI 参考](./docs/cli/workspace.md) |
+| 工作区（workspace） | 按会话查看项目清单、项目根与项目上下文；`init` 可按当前 agent 生成根路由壳，容器会话只读汇总，规范与写入按目标项目适用 | [CLI 参考](./docs/cli/workspace.md) |
 | 能力复读（capability） | 分组列出规则模块、技能、概念与命令组，新会话与上下文压缩后快速校准可用能力；支持 `--brief` 与 JSON | [CLI 参考](./docs/cli/capability.md) |
 | 全局规则（rule） | 按模块组合、排序与复制 AI 全局规则（含提交信息、技能使用情况等模块），预设与缓存随包分发 | [CLI 参考](./docs/cli/rule.md) |
 | 作用域（scope） | 按项目 / 目录决定技能是否生效：策略规则、白名单 / 黑名单、标记与 git 远端；默认全域；技能矩阵与内容闸门联动 | [CLI 参考](./docs/cli/scope.md) · [配置参考](./docs/config/activation.md) |

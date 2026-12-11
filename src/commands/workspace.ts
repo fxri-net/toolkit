@@ -113,7 +113,7 @@ export function runWorkspaceView(): void {
 
 // 切换指引：open 只输出项目根与下一步，不代用户切换会话
 function emitOpen(info: { root: string; source: ProjectInfo["source"]; gitRoot: string | null }, format?: string): void {
-  const guidance = "以该目录作为会话根重新打开会话；规范、任务区与技能按该项目生效"
+  const guidance = "跨项目时先读该项目的规范入口；规范、任务区与技能按目标项目生效"
   if (format === "json") {
     printJson(
       jsonEnvelope({

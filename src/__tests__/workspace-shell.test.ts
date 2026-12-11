@@ -74,7 +74,7 @@ describe("工作区根路由壳：区块与项目入口", () => {
   it("区块渲染带 schemaVersion，且不含项目规范正文", () => {
     const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: "a/.tasks/conventions/index.md" }])
     expect(block).toContain(`schemaVersion: ${WORKSPACE_SCHEMA_VERSION}`)
-    expect(block).toContain("只应用当前项目目录内的规范")
+    expect(block).toContain("规范按目标项目分别适用")
     expect(block).not.toContain("# index")
   })
 

@@ -100,7 +100,7 @@ export function renderWorkspaceBlock(projects: WorkspaceProjectEntry[], eol = "\
     "本目录是多仓工作区，规范按项目独立生效。开始某项目内任务前，先读该项目的规范入口：",
     ...projects.map((item) => `- \`${item.name}\` → ${item.entry ? `\`${item.entry}\`` : "未初始化（先运行 `toolkit task init`）"}`),
     "",
-    "纪律：只应用当前项目目录内的规范，不把某项目规范套到其它项目。",
+    "纪律：规范按目标项目分别适用，同一会话可跨项目；不把一个项目的规范套到另一个项目。",
     WORKSPACE_BLOCK_END,
   ]
   return lines.join(eol)
