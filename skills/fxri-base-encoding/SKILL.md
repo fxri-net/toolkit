@@ -1,9 +1,9 @@
 ---
 name: fxri-base-encoding
-description: 文本字节形态：写脚本、配置、数据交换文本，或让文本经过 shell、子进程、API、远端元数据之前，按读取方的解码与字节形态决定怎么写。只要出现乱码、首行报错、BOM、CRLF、非 ASCII 变形，或文本要跨进程跨机器，就默认加载；用户没点名编码也算。进入后按分诊定位到对应节，不涉字节形态就直接退出。唯一不覆盖：编码转换算法与格式规范细节（如 Base64、URL、CSV、时区换算的规则本身）；文本写出与传递的字节形态仍归本技能。
+description: 文本字节形态：写脚本、配置、数据交换文本，或让文本经过 shell、子进程、API、远端元数据之前，按读取方的解码与字节形态决定怎么写。只要本次工作落在这个域就加载——意图：避免乱码、首行报错或跨进程传递变形，按读取方决定字节形态；范围：脚本、配置、数据交换文本，以及经 shell / 子进程 / API / 远端元数据传递的文本；产物：按读取方要求写出的文本（BOM、行尾、非 ASCII 传递形态）；用户没点名编码也算。进入后按分诊定位到对应节，不涉字节形态就直接退出。唯一不覆盖：编码转换算法与格式规范细节（如 Base64、URL、CSV、时区换算的规则本身）；文本写出与传递的字节形态仍归本技能。
 license: MIT
 metadata:
-  version: "1.3.5"
+  version: "1.3.6"
   tier: optional
   previousNames: ["fxri-text-encoding", "fxri-code-encoding"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文本编码与字节形态
 
-> 本技能版本 1.3.5（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.3.6（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 读取地图
 

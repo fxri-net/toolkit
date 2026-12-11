@@ -581,11 +581,15 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   }
   const name = readSkillFrontmatterValueFromContent(content, "name")
   if (name && name !== target.name) pushIssue(issues, entry, "error", "name-mismatch", `frontmatter name 与目录名不一致：${name} ≠ ${target.name}`)
-  // description：域准入四段式，长度 ≤400 字，必须写唯一排除段
+  // description：域准入四段式，长度 ≤400 字，必须写唯一排除段；准入覆盖意图且范围 / 产物至少一项
   const description = readSkillFrontmatterValueFromContent(content, "description")
   if (description) {
     if (description.length > 400) pushIssue(issues, entry, "error", "description-length", `description 超过 400 字：${description.length}`)
     if (!description.includes("唯一不覆盖")) pushIssue(issues, entry, "error", "description-exclusion", "description 缺少「唯一不覆盖」段：按域定义 / 准入 / 退出 / 唯一排除四段式书写")
+    if (!description.includes("意图：")) pushIssue(issues, entry, "error", "description-intent", "description 缺少「意图：」段：准入须写明用户想达成什么")
+    if (!description.includes("范围：") && !description.includes("产物：")) {
+      pushIssue(issues, entry, "error", "description-scope-artifact", "description 缺少「范围：」或「产物：」段：准入至少覆盖一项")
+    }
   }
   const tier = readSkillFrontmatterValueFromContent(content, "tier")
   if (tier && !TIERS.includes(tier)) pushIssue(issues, entry, "error", "tier-invalid", `metadata.tier 仅支持 ${TIERS.join(" / ")}：${tier}`)
