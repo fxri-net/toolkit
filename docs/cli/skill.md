@@ -162,6 +162,11 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
   - `form` 恒为分发形态推导值，是否已装看 `installed`；未安装条目 `targets` 为 0，`form` 仍按配置给出形态（含「不安装」）
   - `targets` 为已写入的目标目录数（仅 JSON 提供，文本行不展示）；文本层才以「未安装」替代形态位，脚本筛选未装技能请用 `installed === false`
 
+### 技能路由卡（route）
+
+- 从各 `SKILL.md` 的 `description` 抽「意图 / 范围 / 产物 / 唯一不覆盖」，逐技能一行，缺项显示 `—`
+- 只读参考：不改加载机制、看过也不自动加载；JSON 逐条含 `name` / `intent` / `scope` / `artifact` / `exclude`
+
 ### 卸载技能（uninstall）
 
 - **全局面**先清选择 / 来源配置、再清产物、最后重写状态：只清理本包登记产物（链接摘除、副本一致才删），其余交人工确认

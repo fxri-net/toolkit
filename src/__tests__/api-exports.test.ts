@@ -15,6 +15,13 @@ describe("Node API 导出面与文档一致", () => {
     expect(api.resolveTasksDir()).toBe(join(".tasks"))
   })
 
+  it("导出会话反查函数供只读审计复用", () => {
+    expect(typeof api.detectAgent).toBe("function")
+    expect(typeof api.parseSessionTranscript).toBe("function")
+    expect(typeof api.lookupSessionTranscript).toBe("function")
+    expect(typeof api.findLeakCandidates).toBe("function")
+  })
+
   it("configStatus 返回三层报告结构", () => {
     const dir = tempDir("fxts-tk-api-exports-")
     try {

@@ -77,6 +77,8 @@ import {
   printSkillMatrix,
   legacyShapeHints,
   buildSkillList,
+  buildSkillRoutes,
+  formatSkillRoute,
   skillDescriptionMap,
   formatSkillLine,
   packageVersion,
@@ -2150,6 +2152,28 @@ export function registerSkillsCommands(program: Command): void {
         }
       } catch (e) {
         console.error(`⚠️ 读取技能列表失败：${(e as Error).message}`)
+        process.exitCode = 1
+      }
+    })
+
+  // 技能路由卡：只读输出「技能 → 意图 / 范围 / 产物 / 唯一不覆盖」，供会话开始或写前浏览
+  skillsCmd
+    .command("route")
+    .description("输出技能路由卡（技能 → 意图 / 范围 / 产物 / 不适用）")
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action((options: { format?: string } = {}) => {
+      try {
+        if (!assertJsonFormat(options.format)) return
+        const cards = buildSkillRoutes()
+        if (options.format === "json") {
+          printJson(jsonEnvelope({ command: "skill route", data: { skills: cards } }))
+          return
+        }
+        console.log("会话技能路由卡")
+        for (const card of cards) console.log(`- ${formatSkillRoute(card)}`)
+        console.log("提示：这是只读路由参考；是否加载仍按触发判定，不因看过路由卡自动加载。")
+      } catch (e) {
+        console.error(`⚠️ 读取技能路由卡失败：${(e as Error).message}`)
         process.exitCode = 1
       }
     })

@@ -104,6 +104,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "skill list", stage: "current" },
   { path: "skill mount", stage: "current", tier: "advanced" },
   { path: "skill reconcile", stage: "current" },
+  { path: "skill route", stage: "current" },
   { path: "skill source", stage: "current" },
   { path: "skill source notify", stage: "current", tier: "advanced" },
   { path: "skill source refresh", stage: "current" },

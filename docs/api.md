@@ -114,6 +114,17 @@ languages.en = {
 | `parseBool(value, fallback)` | 布尔解析（认 `0/1`、`true/false`、`on/off`、`yes/no`） |
 | `resolveEnabled(cli, envKey, config, fallback)` | 三档开关合并：CLI 参数 > 环境变量 > 配置 > 默认 |
 
+## 会话反查（审计用）
+
+| 函数 | 说明 |
+| --- | --- |
+| `detectAgent(env?)` | 按显式变量与各 Agent 会话变量 / 配置目录识别 agent；识别不出返回 `unknown` |
+| `lookupSessionTranscript(agent, sessionId)` | 读 Claude Code 的会话 jsonl，返回用户消息与技能调用；正文不可读的 Agent 返回 `null` |
+| `parseSessionTranscript(text)` | 解析会话文本为 `{ messages, calls }`，按记录序号排列，无时间戳也可用 |
+| `findLeakCandidates(transcript, index)` | 按触发词与消息窗口反查候选漏触发，给消息片段、命中触发词与窗口内已加载技能 |
+
+候选只说明「该加载」，不直接判为漏触发；Trae 正文不落可读文件、DeepSeek Harness 格式未适配时只能看结构与 usage 缺口。
+
 ## 配置
 
 | 函数 | 说明 |

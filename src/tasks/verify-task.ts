@@ -105,6 +105,13 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/conventions/format.ts": ["src/__tests__/entry-shell.test.ts", "src/__tests__/conventions-format.test.ts"],
   "src/workspace/shell.ts": ["src/__tests__/workspace-shell.test.ts"],
   "src/commands/workspace.ts": ["src/__tests__/workspace-select-cli.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/cli-golden.test.ts"],
+  "src/index.ts": ["src/__tests__/api-exports.test.ts"],
+  "src/skills/index.ts": ["src/__tests__/skills-list.test.ts"],
+  "src/skills/route.ts": ["src/__tests__/skills-list.test.ts"],
+  "src/usage/sessions/index.ts": ["src/__tests__/usage-sessions.test.ts"],
+  "src/usage/sessions/jsonl.ts": ["src/__tests__/usage-sessions.test.ts"],
+  "src/usage/sessions/types.ts": ["src/__tests__/usage-sessions.test.ts"],
+  "src/usage/sessions/leak.ts": ["src/__tests__/usage-sessions.test.ts"],
 }
 
 // 脚本别名：scripts/ 下的校验脚本改动时一并带出对应测试，避免只能手工补跑

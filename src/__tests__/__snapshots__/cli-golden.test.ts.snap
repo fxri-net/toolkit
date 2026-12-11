@@ -134,7 +134,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   capability
   rule：apply、check、compose、list、remove、reset、sync
   scope：allow、default、deny、guard、profile、remove、reset、status
-  skill：bump、install、lint、list、mount、reconcile、source、source notify、source refresh、source remove、status、uninstall
+  skill：bump、install、lint、list、mount、reconcile、route、source、source notify、source refresh、source remove、status、uninstall
   usage：config、config capture、config channel、config origins、config scope、config storage、config upload、config upload send、config upload setup、config upload status、data、data dedupe、data doctor、data export、data import、data purge、data rebuild、flush、ingest、log、record、setup、setup hooks、setup hooks install、setup hooks remove、setup hooks status、setup init、setup uninstall、show、show stats
   convention：format、status、upgrade
   release：audit、bump、changelog、changeset、changeset add、changeset init、changeset list、changeset pre、changeset status、changeset tag、check、mirror、publish、status、synthesize
@@ -1056,7 +1056,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-11 22:21
+> 规则更新时间 2026-12-11 22:53
 
 ## 角色定位
 
@@ -1124,6 +1124,7 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
   - 发布链路：\`fxri-release-changelog\`；不可逆动作：\`fxri-base-safety\`；做法采纳：\`fxri-base-adoption\`
 - 触发后按其首屏分诊取用；技能明确不覆盖当前场景时直接退出，不硬套。
 - 加载前能说出属于该域的一句理由；说不出来就按兜底索引找，或先看已装技能与技能源路径（\`toolkit skill status\`）。
+- 拿不准某个技能是否覆盖当前场景时，可跑 \`toolkit skill route\` 看路由卡（技能 → 意图 / 范围 / 产物 / 不适用）；只读参考，看完仍按触发判定加载。
 - 发现漏触发：当场补加载并回补该做的处理（建档、归档、校验），不推到下次。
 - 边界：\`docs/\` 下计划 / 规格 / 笔记不加载文档技能；他包 \`skills/\` 不套用本工具版本规则。
 - 技能未装：按本规则与项目文档执行，不按技能名硬找、不阻塞；不自行安装。
@@ -1206,7 +1207,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
     role     2026-12-08 12:03  角色定位（recommended / full）
     core     2026-12-08 12:03  代码规范（recommended / full）
     output   2026-12-03 15:13  输出要求（recommended / full）
-    workflow 2026-12-11 22:21  工作流与方案落盘（minimal / recommended / full）
+    workflow 2026-12-11 22:53  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
     usage    2026-11-27 04:21  技能使用情况（full）
@@ -1324,7 +1325,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "工作流与方案落盘",
         "summary": "方案先行、只读判定、默认拒绝与闸门确认、技能描述主路由与辅助自检兜底、未安装降级、作用域查询",
         "file": "workflow.md",
-        "anchor": "2026-12-11 22:21",
+        "anchor": "2026-12-11 22:53",
         "presets": [
           "minimal",
           "recommended",
@@ -1806,6 +1807,7 @@ Commands:
                                 references / 敏感信息 / 版本递增）
   list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
   reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
+  route [options]               输出技能路由卡（技能 → 意图 / 范围 / 产物 / 不适用）
   source [options] [command]    查看 / 刷新 / 注销外部技能来源，并管理来源提示频率
   status [options]              查看技能现场状态与真源版本（默认按现场判定作用域；含分发形态、待收敛、悬空 / 漂移 / 缺失
                                 / 同名冲突）
@@ -2848,6 +2850,7 @@ Commands:
                                 references / 敏感信息 / 版本递增）
   list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
   reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
+  route [options]               输出技能路由卡（技能 → 意图 / 范围 / 产物 / 不适用）
   source [options] [command]    查看 / 刷新 / 注销外部技能来源，并管理来源提示频率
   status [options]              查看技能现场状态与真源版本（默认按现场判定作用域；含分发形态、待收敛、悬空 / 漂移 / 缺失
                                 / 同名冲突）

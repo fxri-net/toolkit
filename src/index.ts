@@ -37,3 +37,9 @@ export { redactText } from "./privacy/redact"
 export { parseBool, resolveEnabled } from "./switch"
 export { loadToolkitConfig, getConfigSection, resetToolkitConfigCache, resolveTasksDir } from "./config"
 export { configStatus } from "./config-status"
+
+// usage 域 · 会话反查：供只读审计脚本复用，不在此层做判定
+export { detectAgent, lookupSessionTranscript, parseSessionTranscript } from "./usage/sessions"
+export { findLeakCandidates } from "./usage/sessions/leak"
+export type { LeakCandidate, TriggerEntry } from "./usage/sessions/leak"
+export type { SessionCall, SessionLookup, SessionMessage, SessionTranscript } from "./usage/sessions/types"

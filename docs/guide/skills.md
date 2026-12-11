@@ -67,6 +67,10 @@ title: AI 技能包与项目级激活
 
 ## 触发评测
 
-本仓提供两个只读脚本：`node scripts/eval-triggers.mjs` 校验技能 description 是否覆盖「意图 × 范围 × 产物」并核对语料；`node scripts/audit-skills.mjs` 输出结构缺口与漏触发判定限制。真实被动命中率需要活的 agent 会话，脚本不伪造。
+本仓提供两个只读脚本：`node scripts/eval-triggers.mjs` 校验技能 description 是否覆盖「意图 × 范围 × 产物」并核对语料；`node scripts/audit-skills.mjs` 输出结构缺口，并在会话正文可读时反查漏触发候选。
 
-`node scripts/skill-route.mjs` 输出会话启动路由卡（技能 → 意图 / 范围 / 产物 / 负例），供会话开始或写前浏览；不改技能加载机制。写前 gate 与平台 hook 首版只做评估：可校验 active 任务档与任务登记，无法可靠校验「是否已读规范」。
+`node scripts/audit-skills.mjs [--session <jsonl>] [--agent <名>]` 的漏触发反查依赖会话正文：Claude Code 的 jsonl 可读时，按用户消息与技能调用序列给「消息片段 → 候选技能 → 窗口内已加载」证据；Trae 正文不落可读文件、DeepSeek Harness 格式未适配时只输出降级说明，不判定漏触发。
+
+候选来自 SKILL.md 的 `metadata.triggers` 命中，只说明「该加载」；脚本先读编译产物，改动源码后需 `pnpm build`。真实被动命中率需要活的 agent 会话，脚本不伪造。
+
+`toolkit skill route` 输出会话启动路由卡（技能 → 意图 / 范围 / 产物 / 不适用），供会话开始或写前浏览；不改技能加载机制。写前 gate 与平台 hook 首版只做评估：可校验 active 任务档与任务登记，无法可靠校验「是否已读规范」。

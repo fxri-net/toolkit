@@ -1,12 +1,13 @@
 // 会话反查入口：按环境变量与会话目录识别 Agent，再分派到各适配器
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { getHomeDir } from "../../config"
 import { ENV_USAGE_AGENT } from "../../env"
-import { lookupClaudeSession } from "./claude"
+import { findClaudeSessionFile, lookupClaudeSession } from "./claude"
 import { lookupDshSession } from "./dsh"
+import { parseSessionTranscript } from "./jsonl"
 import { lookupTraeSession } from "./trae"
-import type { SessionLookup } from "./types"
+import type { SessionLookup, SessionTranscript } from "./types"
 
 // 识别 Agent：显式环境变量 > 各 Agent 的会话变量 > 已存在的配置目录
 export function detectAgent(env: NodeJS.ProcessEnv = process.env): string {
@@ -29,3 +30,18 @@ export function lookupSessionCalls(agent: string, sessionId: string): SessionLoo
   if (agent === "trae") return lookupTraeSession()
   return null
 }
+
+// 反查会话全文：仅 Claude Code 有可读 jsonl；其它 Agent 的正文不可读时返回 null，由调用方降级说明
+export function lookupSessionTranscript(agent: string, sessionId: string): SessionTranscript | null {
+  if (agent !== "claude") return null
+  try {
+    const file = findClaudeSessionFile(sessionId)
+    if (!file) return null
+    const parsed = parseSessionTranscript(readFileSync(file, "utf8"))
+    return { agent, file, messages: parsed.messages, calls: parsed.calls }
+  } catch {
+    return null
+  }
+}
+
+export { parseSessionTranscript } from "./jsonl"

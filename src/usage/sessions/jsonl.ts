@@ -2,7 +2,7 @@
 // 只提取技能名、触发词、参数、结果与耗时；无法识别的记录直接跳过，不抛错
 import { extractSkillArgs, extractSkillName } from "../event"
 import type { UsageOutcome } from "../types"
-import type { SessionCall } from "./types"
+import type { SessionCall, SessionMessage, SessionTranscript } from "./types"
 
 // 判普通对象
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -36,12 +36,14 @@ function toOutcome(block: Record<string, unknown>): UsageOutcome {
   return "unknown"
 }
 
-// 解析会话文件：返回按出现顺序排列的技能调用
-export function parseSessionJsonl(text: string): SessionCall[] {
+// 解析会话文件：返回按出现顺序排列的技能调用与用户消息
+export function parseSessionTranscript(text: string): Pick<SessionTranscript, "messages" | "calls"> {
   const calls: SessionCall[] = []
+  const messages: SessionMessage[] = []
   // 待补结果的调用：tool_use_id → calls 下标
   const pending = new Map<string, number>()
   let prompt: string | undefined
+  let order = 0
   for (const line of text.split(/\r?\n/)) {
     const raw = line.trim()
     if (!raw) continue
@@ -52,21 +54,28 @@ export function parseSessionJsonl(text: string): SessionCall[] {
       continue
     }
     if (!isPlainObject(record)) continue
+    order += 1
     const role = typeof record.type === "string" ? record.type : typeof record.role === "string" ? record.role : ""
     const content = isPlainObject(record.message) ? record.message.content : record.content
-    // 用户消息：纯文本才算触发词，只含 tool_result 的消息不覆盖
+    const timestamp = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : Number.NaN
+    // 用户消息：纯文本才算触发词与消息，只含 tool_result 的消息不覆盖
     if (role === "user") {
       const hasResult = Array.isArray(content) && content.some((block) => isPlainObject(block) && block.type === "tool_result")
-      if (!hasResult) prompt = extractText(content) ?? prompt
+      const text = hasResult ? undefined : extractText(content)
+      if (text) {
+        prompt = text
+        const message: SessionMessage = { text, order }
+        if (Number.isFinite(timestamp)) message.at = timestamp
+        messages.push(message)
+      }
     }
-    const timestamp = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : Number.NaN
     for (const block of extractBlocks(record)) {
       if (block.type === "tool_use") {
         const name = typeof block.name === "string" ? block.name : undefined
         const skill = extractSkillName(name, block.input)
         if (!skill) continue
         const id = typeof block.id === "string" ? block.id : undefined
-        const call: SessionCall = { skill }
+        const call: SessionCall = { skill, order }
         if (prompt) call.prompt = prompt
         const args = extractSkillArgs(block.input)
         if (args) call.args = args
@@ -85,5 +94,10 @@ export function parseSessionJsonl(text: string): SessionCall[] {
       }
     }
   }
-  return calls
+  return { messages, calls }
+}
+
+// 只取技能调用：既有调用方与测试继续用这一形态
+export function parseSessionJsonl(text: string): SessionCall[] {
+  return parseSessionTranscript(text).calls
 }
