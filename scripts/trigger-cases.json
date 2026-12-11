@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "cases": [
+    { "skill": "fxri-base-adoption", "intent": ["给做法定性", "评估要不要引入", "定落地方案"], "scope": ["工程", "交付", "安全", "协作", "分发"], "artifact": ["采纳步骤", "取舍结论", "落地建议"], "negative": ["直接写业务代码"] },
+    { "skill": "fxri-base-encoding", "intent": ["避免乱码", "首行报错", "跨进程传递变形"], "scope": ["脚本", "配置", "数据交换文本"], "artifact": ["BOM", "行尾", "非 ASCII 传递形态"], "negative": ["编码转换算法细节"] },
+    { "skill": "fxri-base-safety", "intent": ["不可逆动作前确认范围", "避免误删", "恢复成上一版"], "scope": ["删除", "覆盖", "迁移", "git 历史"], "artifact": ["影响披露", "确认记录", "回滚方案"], "negative": ["发版与提交授权"] },
+    { "skill": "fxri-plan-recap", "intent": ["会话收尾沉淀", "恢复现场", "修正历史任务时间"], "scope": ["本会话改动", "active / archive 任务区"], "artifact": ["归档块", "恢复清单", "时间修正结果"], "negative": ["会话中途建档"] },
+    { "skill": "fxri-plan-review", "intent": ["复核已落档方案", "检查任务拆分", "跨任务盘点"], "scope": ["active / archive 任务档", "计划表"], "artifact": ["复核结论", "只读处置清单"], "negative": ["尚未落档的初次方案讨论"] },
+    { "skill": "fxri-plan-task", "intent": ["拆任务", "定方案", "开工", "留痕", "归档"], "scope": ["真实改动", "文件", "平台配置", "数据", "文档"], "artifact": ["任务档", "计划表", "归档块", "规范沉淀"], "negative": ["无改动纯问答"] },
+    { "skill": "fxri-release-changelog", "intent": ["准备发版", "写变更说明", "定版本号", "打标签"], "scope": ["变更集", "更新日志", "版本号", "标签", "发布与推送"], "artifact": ["变更集", "更新日志", "版本块", "发布产物"], "negative": ["日常提交"] },
+    { "skill": "fxri-test-tty", "intent": ["验证交互路径", "复现提示重复", "复现挂起"], "scope": ["伪终端", "向导", "单选多选", "确认与取消"], "artifact": ["终端交互结论", "退出码", "落盘断言"], "negative": ["非交互测试"] },
+    { "skill": "fxri-writing-docs", "intent": ["新建或改写文档", "整理导航", "修正站内链接"], "scope": ["README", "docs/ 下手写页", "站点导航"], "artifact": ["文档页", "导航与目录", "文档站产物"], "negative": ["技能文件"] },
+    { "skill": "fxri-writing-skill", "intent": ["新建删除或改名技能", "调整触发描述", "拆分 references"], "scope": ["SKILL.md 入口", "references", "assets", "技能元数据"], "artifact": ["技能入口", "版本声明", "技能表"], "negative": ["技能工程之外的文档与流程"] }
+  ]
+}

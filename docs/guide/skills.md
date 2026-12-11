@@ -64,3 +64,9 @@ title: AI 技能包与项目级激活
 **路径三 · 策略 / 技能矩阵**：全局技能照装，用 `toolkit scope allow|deny --skill`（可附带路径条件）按目录与技能维度收口；被矩阵限制的技能自动按入口壳分发，只在命中目录下发正文，个人项目不命中即不加载，规则见 [作用域配置](../config/activation)。
 
 **个人项目**：不放上述文件即可（兼容 agent 仍可能按 `description` 自动触发）；若希望**稳定**启用，仍建议在项目 rules 中显式声明。用上游安装器时可把 `skills-lock.json` 一并提交；内置 `toolkit skill install` 随包同批分发，无需额外锁文件。
+
+## 触发评测
+
+本仓提供两个只读脚本：`node scripts/eval-triggers.mjs` 校验技能 description 是否覆盖「意图 × 范围 × 产物」并核对语料；`node scripts/audit-skills.mjs` 输出结构缺口与漏触发判定限制。真实被动命中率需要活的 agent 会话，脚本不伪造。
+
+`node scripts/skill-route.mjs` 输出会话启动路由卡（技能 → 意图 / 范围 / 产物 / 负例），供会话开始或写前浏览；不改技能加载机制。写前 gate 与平台 hook 首版只做评估：可校验 active 任务档与任务登记，无法可靠校验「是否已读规范」。
