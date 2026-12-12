@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.56"
+  version: "1.4.57"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.56（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.57（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -42,7 +42,7 @@ metadata:
 
 - ⚠️ 发版不是必经步骤：仅在用户明确要求，或用户全局 / 个人 / 项目规则约定时才进入本技能，不主动发版
 - ⚠️ **发版是收尾动作，不是任务**：本技能不为发版本身建档——发版的输入是「已归档的任务改动」，发版过程及其固有产物（版本号、更新日志、标签）不构成任务、不作为建档对象。例外：过程中暴露的、需改仓库文件才能修复的缺陷（打包配置错误、发布渠道错误、版本号冲突）→ 走 fxri-plan-task 先建档再改
-- `.tasks/active/` 存在未归档任务 → 发版前须已归档，归档方式按仓库既有约定（无专用流程时用 `toolkit task archive`，口径见 `fxri-plan-task`）；无任务区则跳过
+- 任务区 `active/` 存在未归档任务 → 发版前须已归档，归档方式按仓库既有约定（无专用流程时用 `toolkit task archive`，口径见 `fxri-plan-task`）；无任务区则跳过
 - **覆盖核对**：本次待发布的改动逐项确认已有归档记录；出现「有改动却无归档记录」→ 先补归档再发版（同上，方式按仓库约定，`toolkit task` 可完成建档与归档）
 - 项目根存在 `.changeset/` 目录 → 走「changesets 流程」
 - 不存在 → 走「手工模式」（规范见 `references/changelog-format.md`）

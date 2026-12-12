@@ -1,13 +1,13 @@
 # 规范载体规范（conventions）
 
-> 面向多人 + AI 协作，任何语言项目可直接使用，仅依赖文件读写能力。本文件为 SKILL.md 的配套规范，定义 `.tasks/conventions/` 的目录结构、索引与分册结构；读写判定、修订、表格形态与自查见 `conventions-maintenance.md`，存量迁移见 `conventions-migration.md`，文风与模板见 `conventions-templates.md`，任务文件规范见 `task-spec.md`。
+> 面向多人 + AI 协作，任何语言项目可直接使用，仅依赖文件读写能力。本文件为 SKILL.md 的配套规范，定义 `<任务区>/conventions/` 的目录结构、索引与分册结构；读写判定、修订、表格形态与自查见 `conventions-maintenance.md`，存量迁移见 `conventions-migration.md`，文风与模板见 `conventions-templates.md`，任务文件规范见 `task-spec.md`。
 
 ## 1. 载体结构
 
-> `.tasks/` 外层骨架（`active/` / `archive/` / `conventions/` 三目录与命名）以 `task-spec.md` §1 为真源；本节只展开 `conventions/` 内部结构。
+> `<任务区>/` 外层骨架（`active/` / `archive/` / `conventions/` 三目录与命名；默认目录名 `.tasks`，可用 `task.dir` 改）以 `task-spec.md` §1 为真源；本节只展开 `conventions/` 内部结构。
 
 ```
-.tasks/
+<任务区>/
 ├── active/                    # 进行中的任务
 ├── archive/                   # 已终结任务归档
 └── conventions/               # 项目协作规范载体
@@ -23,7 +23,7 @@
 - `history.md` 是修订留痕：规则语义变更在此追加；与 `index.md` 分离，避免「每次语义变更追加」的写与「每次建档常驻读」的读两类频次互相陪绑
 - `retired.md` 是退休台账：条目作废即从索引迁出至此并冻结语义；与 `index.md` 分离，使废弃正文不再落入任何常规读面
 - 分册**按需创建**，判据是「该归属下有无需独立承载的条文」，不设条数阈值——溯源索引式项目可能始终只有 `index.md`
-- 目录与任务目录同在 `.tasks/` 根层，纯 Markdown 随 git 走；默认 `.tasks` 目录名可随任务区自定而变，内部结构不变
+- 目录与任务目录同在任务区根层，纯 Markdown 随 git 走；默认目录名 `.tasks` 可随任务区自定而变，内部结构不变
 - 非任务文件：`toolkit task` 各子命令不读其内容，`check` 不因内容告警；仅在**载体形态异常**时给软告警（旧单文件残留、缺 `index.md`、标记与结构不一致）；**入口层现场异常**（壳标记与当前 toolkit 不一致、壳被 gitignore 覆盖）另见下段入口壳
 
 ### 1.1 三分区与不变量

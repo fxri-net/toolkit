@@ -473,6 +473,26 @@ function checkRepoSpecific(files: SkillFile[], issues: SkillLintIssue[], overrid
   }
 }
 
+// 任务区路径按角色引用：目录名可经 task.dir 配置，正文写 `.tasks` 字面须同行声明默认值
+const TASK_DIR_LITERAL = /\.tasks(?![a-z0-9-])/g
+
+function checkTaskDirLiteral(files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
+  for (const file of files) {
+    const inFace = file.rel === SKILL_ENTRY || file.rel.startsWith(`${REFERENCES_DIR}/`)
+    if (!inFace || !file.rel.endsWith(".md")) continue
+    const text = normalizeText(contentOf(file.abs, overrides))
+    for (const matched of text.matchAll(TASK_DIR_LITERAL)) {
+      const lineStart = text.lastIndexOf("\n", matched.index - 1) + 1
+      const lineEnd = text.indexOf("\n", matched.index)
+      const line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd)
+      // 定义处声明默认值：同行出现「默认」即视为合法声明
+      if (line.includes("默认")) continue
+      const lineNo = text.slice(0, matched.index).split("\n").length
+      pushIssue(issues, file.abs, "error", "task-dir-literal", "任务区可经 task.dir 配置：改为 `<任务区>/…`，默认值只在定义处声明一次", lineNo)
+    }
+  }
+}
+
 // 入口篇幅只按字符：超硬上限报错，超告警线只告警；行数不作判据
 function checkBudget(entry: string, issues: SkillLintIssue[], options: { budget: number; warnChars: number }, overrides: ContentOverrides): void {
   const chars = normalizeText(contentOf(entry, overrides)).length
@@ -638,6 +658,7 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   checkUnusedReferences(target, files, issues, overrides)
   checkSensitive(target, files, issues, overrides)
   checkRepoSpecific(files, issues, overrides)
+  checkTaskDirLiteral(files, issues, overrides)
   return files
 }
 

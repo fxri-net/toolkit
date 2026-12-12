@@ -254,6 +254,22 @@ describe("通用技能不写本仓专有实现", () => {
   })
 })
 
+describe("任务区路径按角色引用", () => {
+  it("`.tasks` 字面未声明默认值时错误，声明默认或角色写法放行", () => {
+    const bad = makeRoot()
+    writeSkill(bad, "fxri-alpha", { extraBody: "写入 `.tasks/conventions/index.md`。" })
+    expect(codes(lintSkills({ dirs: [bad] }))).toContain("task-dir-literal")
+
+    const declared = makeRoot()
+    writeSkill(declared, "fxri-beta", { extraBody: "任务区（默认 `.tasks`，可用 `task.dir` 改）。" })
+    expect(codes(lintSkills({ dirs: [declared] }))).not.toContain("task-dir-literal")
+
+    const role = makeRoot()
+    writeSkill(role, "fxri-gamma", { extraBody: "读取 `<任务区>/conventions/index.md`。" })
+    expect(codes(lintSkills({ dirs: [role] }))).not.toContain("task-dir-literal")
+  })
+})
+
 describe("目标解析", () => {
   it("目录缺失、无技能与同名技能均按错误处理", () => {
     const missing = join(makeRoot(), "nope")

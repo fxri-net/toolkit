@@ -3,7 +3,7 @@ name: fxri-base-safety
 description: 不可逆动作安全：删除、清理、覆盖、迁移、卸载、改写历史、删分支或标签、强制推送、用旧版盖新版之前，使用本技能，先确认范围、回滚方式与用户授权；已经误删时按止损与恢复顺序处理。不适用于：普通只读查询、无删除风险的改码，以及本技能范围之外的流程授权。
 license: MIT
 metadata:
-  version: "0.2.14"
+  version: "0.2.15"
   tier: core
   previousNames: ["fxri-code-safety"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 破坏性操作安全
 
-> 本技能版本 0.2.14（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.2.15（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
