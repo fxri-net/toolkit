@@ -42,6 +42,7 @@
   - metadata.version 内容变更即递增，且与正文首部版本声明一致；入口在篇幅告警线内，references 与 assets 相对路径有效。
   - 技能用途已同步 `docs/guide/skills.md` 技能表与 `skills/README.md` 技能列表（含版本标注）。
   - 涉规范载体改动时，同步 `fxri-plan-recap` 的 R3 压缩要点、`src/tasks/init.ts` 的骨架模板、`src/tasks/validate.ts` 的形态告警、`src/conventions/` 与 `src/conventions/entry.ts` 的入口壳链路。
+  - 新增机检须同步命令帮助描述与 CLI 快照，同一批落盘，避免能力与可见文案脱节。
   - 发布前跑 `node dist/cli.js skill lint` 与 `node dist/cli.js release audit`；变更已跑 `pnpm verify` 全绿，并按 `AGENTS.md` 的 8 面逐面复核。
 - **理由**：维护者流程属本包特有、不随包分发；留在 `AGENTS.md` 会与技能规范重复并漂移（description 三段式条目曾与 `fxri-writing-skill` 冲突）。
 - **配套**：`AGENTS.md`「维护者发布前核对」只留指针；技能写法以 `fxri-writing-skill` 为准。
