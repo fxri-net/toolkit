@@ -3,7 +3,7 @@ name: fxri-writing-skill
 description: 技能编写：对象是技能入口 `SKILL.md`、`references`、`assets` 或技能元数据时使用本技能，覆盖新建、改名、删除、描述与触发词、版本、拆分与压缩正文。不适用于：非技能文件的文档与流程任务。
 license: MIT
 metadata:
-  version: "1.1.29"
+  version: "1.1.30"
   tier: optional
   previousNames: ["fxri-skill-authoring"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 技能编写规范
 
-> 本技能版本 1.1.29（随所在技能包同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与所在包的技能清单或版本检查结果不一致时重读技能正文，不依赖开新会话。
+> 本技能版本 1.1.30（随所在技能包同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与所在包的技能清单或版本检查结果不一致时重读技能正文，不依赖开新会话。
 
 ## 何时使用
 

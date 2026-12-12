@@ -1,9 +1,9 @@
 ---
 name: fxri-base-encoding
-description: 文本字节形态：本次任务会写出脚本、配置或传递文本，或让文本经过 shell、子进程、API 与远端元数据时，在写第一行之前使用本技能，按读取方的解码方式决定 BOM、行尾与非 ASCII 形态；出现乱码、首行报错、转码后中文丢失时同样适用。不适用于：编码转换算法与 Base64、URL、CSV 格式规则本身。
+description: 文本字节形态：本次任务会写出脚本、配置或数据文件，或让文本跨 shell、子进程、API 与远端边界传递时，在写第一行之前使用本技能，按读取方的解码方式决定 BOM、行尾与非 ASCII 形态；出现乱码、首行报错、转码后中文丢失时同样适用。不适用于：编码转换算法与 Base64、URL、CSV 格式规则本身。
 license: MIT
 metadata:
-  version: "1.3.9"
+  version: "1.3.10"
   tier: optional
   previousNames: ["fxri-text-encoding", "fxri-code-encoding"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文本编码与字节形态
 
-> 本技能版本 1.3.9（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.3.10（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 读取地图
 
