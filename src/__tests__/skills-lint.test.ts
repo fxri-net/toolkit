@@ -270,6 +270,23 @@ describe("任务区路径按角色引用", () => {
   })
 })
 
+describe("平台与远端数量由项目声明", () => {
+  it("入口与 references 出现计数写法即错误，改为全部平台 / 全部远端后放行", () => {
+    for (const term of ["双平台", "三平台", "三端", "四端", "四处 CI"]) {
+      const root = makeRoot()
+      writeSkill(root, "fxri-alpha", { extraBody: `发布前确认${term}均通过。` })
+      expect(codes(lintSkills({ dirs: [root] }))).toContain("platform-count")
+    }
+    const reference = makeRoot()
+    writeSkill(reference, "fxri-beta", { referenceBody: "# 指南\n\n推送三端后等待流水线。\n" })
+    expect(codes(lintSkills({ dirs: [reference] }))).toContain("platform-count")
+
+    const ok = makeRoot()
+    writeSkill(ok, "fxri-gamma", { extraBody: "发布前确认项目声明的全部 CI 平台均通过，推送全部远端。" })
+    expect(codes(lintSkills({ dirs: [ok] }))).not.toContain("platform-count")
+  })
+})
+
 describe("目标解析", () => {
   it("目录缺失、无技能与同名技能均按错误处理", () => {
     const missing = join(makeRoot(), "nope")

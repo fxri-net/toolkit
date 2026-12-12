@@ -493,6 +493,25 @@ function checkTaskDirLiteral(files: SkillFile[], issues: SkillLintIssue[], overr
   }
 }
 
+// 平台与远端数量由项目声明：通用技能不写死这类计数，换一个项目就不成立
+const PLATFORM_COUNT_TERMS = ["双平台", "三平台", "三端", "四端", "四处 CI"] as const
+
+function checkPlatformCount(files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
+  for (const file of files) {
+    const inFace = file.rel === SKILL_ENTRY || file.rel.startsWith(`${REFERENCES_DIR}/`)
+    if (!inFace || !file.rel.endsWith(".md")) continue
+    const text = normalizeText(contentOf(file.abs, overrides))
+    for (const term of PLATFORM_COUNT_TERMS) {
+      let at = text.indexOf(term)
+      while (at >= 0) {
+        const line = text.slice(0, at).split("\n").length
+        pushIssue(issues, file.abs, "error", "platform-count", `平台与远端数量由项目声明：不写「${term}」，改为「项目声明的全部 CI 平台」或「全部远端」`, line)
+        at = text.indexOf(term, at + term.length)
+      }
+    }
+  }
+}
+
 // 入口篇幅只按字符：超硬上限报错，超告警线只告警；行数不作判据
 function checkBudget(entry: string, issues: SkillLintIssue[], options: { budget: number; warnChars: number }, overrides: ContentOverrides): void {
   const chars = normalizeText(contentOf(entry, overrides)).length
@@ -659,6 +678,7 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   checkSensitive(target, files, issues, overrides)
   checkRepoSpecific(files, issues, overrides)
   checkTaskDirLiteral(files, issues, overrides)
+  checkPlatformCount(files, issues, overrides)
   return files
 }
 
