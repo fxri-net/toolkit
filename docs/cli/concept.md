@@ -6,7 +6,7 @@ title: 概念目录（concept）
 
 `toolkit concept` 读取随包分发的概念目录，列出可迁移到任意项目的工程概念、变体与采纳步骤。它面向 AI 与脚本：默认输出人读摘要，加 `--format json` 输出统一信封，便于 AI 直接取用。人读的完整详情已就地展开在 [概念清单](../concepts)，本页只说明命令与机器输出。概念配套的可执行检查统一由 `concept run` 分发，一级命令不随概念数量增长。
 
-概念分两层：`concepts/catalog.json` 是概念本体，不含任何具体工具；`concepts/reference.json` 单独登记本仓参考实现，只在安装 @fxri/toolkit 后可见，供已用本工具的用户对照。
+概念分两层：`concepts/catalog.json` 是概念本体，不含任何具体工具；`concepts/reference.json` 单独登记参考实现，只在安装 @fxri/toolkit 后可见，供已用本工具的用户对照。
 
 > 概念是可选采纳的工程取舍，不是硬性规则；摘要与变体按常见场景表述，采纳时以项目实际与概念包声明为准。安全、合规、授权等被写成「必须 / 不得」的条目属于护栏，采纳后应按硬约束执行，不因概念整体可选而放宽。
 
@@ -47,8 +47,8 @@ toolkit concept run history-compaction check --range origin/main..HEAD
 - 整句口语用 `route`，`--match` 只做字面辅助。
 - 概念条目只描述可迁移内容：`triggers`（用户口语触发词）、`variants`（变体）、`related`（相关概念）与 `adoption`（前置、步骤、涉及文件）。
 - `triggers` 是示例语料（每个概念必填），不是闭集；匹配以语义与 `signals` 为主，`--match` 只做字面辅助。
-- 命中参考实现时，`show` 末尾单独输出「本仓参考实现（可选）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查。
-- 参考实现是可选的：只有能指认到本仓命令 / 技能 / 模板 / 检查的概念才登记，其余概念只提供本体与采纳步骤；未登记不影响 `show` 输出概念详情。
+- 命中参考实现时，`show` 末尾单独输出「可选参考实现（需安装 @fxri/toolkit）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查。
+- 参考实现是可选的：只有能登记具体命令 / 技能 / 模板 / 检查的概念才登记，其余概念只提供本体与采纳步骤；未登记不影响 `show` 输出概念详情。
 - 概念包（`bundles`）把一组概念按场景组合，与规则预设、技能推荐包分属不同层。
 - `run <id>` 不带 action 时列出该概念的可用动作；未知 id 或 action 报错并提示可用项。
 - 只读动作直接执行；写动作默认只预览，须显式 `--write`，并按 `fxri-base-safety` 披露影响与回滚。

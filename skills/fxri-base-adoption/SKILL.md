@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 做法取舍：拿不准某类做法、工具或规范该不该引入、有没有更规范的做法时，使用本技能，按概念清单给候选与成本风险；也用于评估尚未落地的本地改动是否值得保留、合并或丢弃。典型信号：选型犹豫、准备按惯例动手但项目没有对应规范、遇到陌生术语、提交历史或文档结构感觉不对劲。不适用于：直接写业务代码与功能实现。
 license: MIT
 metadata:
-  version: "0.1.69"
+  version: "0.1.70"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.69（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.1.70（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -44,7 +44,7 @@ metadata:
    - **执行前检查（缺项不得动手）**：rebase、squash、amend、filter 前逐项回显确认单：范围（起点、终点，含两端）、力度变体（中粒度主题块、轻量配对、相邻簇、按计划合并、跨任务主题块）、归档呈现（摘要化、计数与时间、不合并，先问用户）、详细执行计划文件（`.toolkit/backup/history/<YYYYMMDD>-<HHmmss>-<12hex>.md`，不入库）、备份分支、版本重判、收尾门禁。历史整理只改历史不改内容：先冻结基线并记录树哈希，重写后差异只能落在版本产物白名单内；版本重判是唯一例外，树哈希不一致且不在白名单即中止回滚。
    - **变更集重组**：仅对原本有变更集的提交生效。每个终态提交只留一条变更集，条目按净产物重写，与归档块各自锚定提交产物、互不映射；过期失效删除，bump 不高于压缩前同对象最高等级，原本没有的不补建。细则见 [历史整理操作口径](./references/history-compaction.md)。
    - 校验命令见 [历史整理校验命令](./references/history-check.md)；范围、力度、候选筛选、备份、呈现与恢复见 [历史整理操作口径](./references/history-compaction.md)。开始前提示不可逆风险（本地可恢复、远端强推不可撤销）；结束后询问是否清理备份与执行期记录，未确认不删。多面一致默认作用于当前分支未推送改动（含工作区改动）；多版本运行时测试默认作用于同批次的发布制品（构建并打包后只装生产依赖验证），不以开发树或开发工具链判定运行时下限；已推送、指定范围或全量须用户显式要求，起点只缩小范围，空批次要明确说明。
-6. **取步骤**：执行 `toolkit concept show <id> --format json`，按 `adoption.steps` 逐步落地；`reference` 字段是本仓实现，只在用户已装本工具时作对照。
+6. **取步骤**：执行 `toolkit concept show <id> --format json`，按 `adoption.steps` 逐步落地；`reference` 字段是可选参考实现，与概念步骤无关，未安装 @fxri/toolkit 时忽略。
 7. **先预览后写入**：涉及写入、删除、覆盖时先列出目标并披露不可恢复部分；用户确认后再执行。
 8. **验收**：跑项目自己的门禁；失败按步骤回滚。
 
@@ -63,14 +63,14 @@ metadata:
 - 不在用户未选择时直接改项目。
 - 不自行按文件重叠把不同任务的提交归为一簇；跨组与跨任务合并只在用户显式选定对应力度时进行，并须完成归档合并。
 - 不把概念目录当成任务清单，跳过确认批量执行。
-- 不把 `reference` 里的本仓命令当成概念步骤本身；用户未装本工具时直接忽略该字段。
+- 不把参考实现里的命令当成概念步骤本身；未安装时直接忽略该字段。
 - 不复制概念正文到项目里；项目需要的是采纳结果，不是目录副本。
 - 不把操作手册塞进概念本体；运行细节放参考实现或技能参考。
 
 ## 参考
 
 - 概念本体：`@fxri/toolkit` 包内 `concepts/catalog.json`（随包分发，不依赖外网；仅装技能目录时不可用）。
-- 本仓参考实现：包内 `concepts/reference.json`（可选，需安装本工具）。
+- 可选参考实现：包内 `concepts/reference.json`（需安装 @fxri/toolkit）。
 - 命令：`toolkit concept route <原话>`、`toolkit concept list`、`toolkit concept show <id>`。
 - 历史整理校验命令：[history-check.md](./references/history-check.md)。
 - 多版本运行时测试口径：[version-matrix.md](./references/version-matrix.md)。

@@ -1163,11 +1163,11 @@
       "value": ["读者不用先学词", "同一术语可检索", "改名有旧名兜底"],
       "adoptionLevel": "generic",
       "triggers": ["生造词太多", "看不懂术语", "换个说法", "术语表", "文档太绕"],
-      "signals": ["概念名需要额外解释", "同一对象多个叫法", "名称只在源码仓可读"],
+      "signals": ["概念名需要额外解释", "同一对象多个叫法", "名称脱离来源项目就无法理解"],
       "variants": [
         { "id": "common-word", "name": "日常用词", "summary": "能用日常词或动作句，就不用压缩词、隐喻或自造四字词。" },
         { "id": "define-first", "name": "首次定义", "summary": "确需自造术语时，首次出现给一句定义，并登记术语表。" },
-        { "id": "alias", "name": "旧名别名", "summary": "改名保留旧名作别名与检索词，不留下只在本仓可读的入口。" },
+        { "id": "alias", "name": "旧名别名", "summary": "改名保留旧名作别名与检索词，不留下只在某个具体项目内可读的入口。" },
         { "id": "glossary", "name": "术语表", "summary": "术语集中登记，正文只引用不重复定义。" }
       ],
       "related": ["docs-quality", "distribution-first", "addressee-first"],
@@ -1177,7 +1177,7 @@
           { "title": "先改写", "detail": "把名词压缩和隐喻改成动作句；读者不需要先学一套词。" },
           { "title": "再定义", "detail": "确需保留的术语在首次出现处给一句定义，并登记术语表。" },
           { "title": "留别名", "detail": "改名时保留旧名作别名，grep 旧名确认无残留入口。" },
-          { "title": "加检查", "detail": "术语表与概念名可解析；新增概念名不得只在本仓可读。" }
+          { "title": "加检查", "detail": "术语表与概念名可解析；新增概念名不得只在某个具体项目内可读。" }
         ],
         "files": []
       },
@@ -1229,9 +1229,10 @@
       "variants": [
         { "id": "three-questions", "name": "三问判定", "summary": "换一个项目还成立吗、是否已有规则或技能承载、它是判据还是实例参数，三问都指向通用才上移。" },
         { "id": "place-by-kind", "name": "按性质落点", "summary": "稳定纪律进规则，流程细节进技能，可迁移做法进概念，骨架进模板。" },
-        { "id": "portable-examples", "name": "示例可移植", "summary": "通用技能的示例用占位符与角色表述，不写本仓开发命令、产物入口或源码路径。" },
+        { "id": "portable-examples", "name": "示例可移植", "summary": "通用技能的示例用占位符与角色表述，不写具体项目的开发命令、产物入口或源码路径。" },
         { "id": "instance-stays", "name": "实例留项", "summary": "命令名、路径与阈值等实例参数留在项目侧，通用层只写角色与判据。" },
-        { "id": "inward-restatement", "name": "内部复述收敛", "summary": "对外分发的内容不在本仓重复展开，只留指针、触发面与差异说明；退役前先判分发物本体、等价物与本仓特有项。" }
+        { "id": "inward-restatement", "name": "内部复述收敛", "summary": "对外分发的内容不在项目内重复展开，只留指针、触发面与差异说明；退役前先判分发物本体、等价物与项目特有项。" },
+        { "id": "origin-free", "name": "无出处自指", "summary": "判据不依赖读者知道文字来自哪个仓库或包；区分时写对象或依赖条件，换到任意项目仍能照做。" }
       ],
       "related": ["single-source", "skill-distribution", "self-hosting", "concept-distribution"],
       "adoption": {
@@ -1245,7 +1246,7 @@
         "files": []
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["把重复出现的验收纪律抽成通用规则，项目侧只留本仓命令"]
+      "examples": ["把重复出现的验收纪律抽成通用规则，项目侧只留项目内命令"]
     },
     {
       "id": "concept-evolution",
@@ -1354,12 +1355,15 @@
       "problem": "规则层复述技能细节，能力升级后用户快照失同步；只靠规则触发又覆盖不了同义需求。",
       "value": ["技能细节只维护一份", "未装技能也有兜底", "触发面可自检"],
       "adoptionLevel": "generic",
-      "triggers": ["技能什么时候加载", "规则和技能重复", "触发词不准", "未装技能怎么办"],
+      "triggers": ["技能什么时候加载", "规则和技能重复", "触发词不准", "未装技能怎么办", "技能没被触发", "每次都要点名才加载"],
       "signals": ["规则里复述技能流程", "技能描述只列关键词", "未装技能时流程中断"],
       "variants": [
         { "id": "description-primary", "name": "描述主路由", "summary": "技能 description 写域定义、准入、退出与边界，承担加载前路由。" },
         { "id": "rule-fallback", "name": "规则兜底", "summary": "规则只在描述触达不到的时点补自检，并给技能兜底索引。" },
-        { "id": "missing-skill", "name": "未装降级", "summary": "未装技能时按规则与项目文档执行，不按技能名硬找、不阻塞。" }
+        { "id": "missing-skill", "name": "未装降级", "summary": "未装技能时按规则与项目文档执行，不按技能名硬找、不阻塞。" },
+        { "id": "self-contained", "name": "描述单装自足", "summary": "只装一个技能时，仅凭描述就能判断该不该加载；不引用其它技能名，不依赖兜底索引。" },
+        { "id": "trigger-type", "name": "按触发型定判据", "summary": "基线、前置约束、意图、阶段四种触发型各按其边界写判据，不把一种模板套到所有技能。" },
+        { "id": "negative-boundary", "name": "否定边界不泄正向词", "summary": "边界只写通用不适用情形，不写其它技能的正向动作；否定句里的词同样会被词面路由当成正信号。" }
       ],
       "related": ["distribution-first", "skill-distribution", "repo-charter", "concept-distribution"],
       "adoption": {
@@ -1367,7 +1371,8 @@
         "steps": [
           { "title": "写描述", "detail": "用域定义、准入、退出、边界四段写 description，不把条款清单搬进去。" },
           { "title": "收规则", "detail": "规则层只留触发优先级、自检时点与兜底索引，不复述技能流程。" },
-          { "title": "留降级", "detail": "未装技能时给出按规则与项目文档执行的路径。" }
+          { "title": "留降级", "detail": "未装技能时给出按规则与项目文档执行的路径。" },
+          { "title": "被动验证", "detail": "在没有项目规则补位的环境里跑，并区分首轮发现与动作前约束；规划阶段未加载不算漏。" }
         ],
         "files": []
       },

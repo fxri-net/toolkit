@@ -1056,7 +1056,7 @@ describe("文档一致性：根描述文案单一真源", () => {
     for (const file of ["skills/README.md", "skills/fxri-plan-task/references/skill-dirs.generated.md"]) {
       expect(readDoc(file), `${file} 仍引用根 scripts/`).not.toMatch(/(^|[^a-zA-Z0-9_.-])scripts\//m)
     }
-    expect(readDoc("concepts/reference.json"), "reference.json note 未说明 checks 不随包").toContain("checks 指本仓源码，不随包")
+    expect(readDoc("concepts/reference.json"), "reference.json note 未说明 checks 不随包").toContain("checks 指向工具集源码，不随包")
   })
 })
 

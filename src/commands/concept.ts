@@ -292,7 +292,7 @@ function printConcept(concept: Concept, reference: ConceptReferenceEntry | null)
   console.log(`  成本：${concept.cost.effort}　风险：${concept.cost.risk}　可逆：${concept.cost.reversible ? "是" : "否"}`)
   if (!reference) return
   // 参考实现单独成段：需要安装本工具，与概念本体区分
-  console.log(line.hint("  本仓参考实现（可选，需安装 @fxri/toolkit）："))
+  console.log(line.hint("  可选参考实现（需安装 @fxri/toolkit）："))
   if (reference.commands.length > 0) console.log(line.hint(`    命令：${reference.commands.join("、")}`))
   if (reference.skills.length > 0) console.log(line.hint(`    技能：${reference.skills.join("、")}`))
   if (reference.templates.length > 0) console.log(line.hint(`    模板：${reference.templates.join("、")}`))
