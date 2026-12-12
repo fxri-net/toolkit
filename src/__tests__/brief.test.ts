@@ -5,7 +5,7 @@ import { planTasks } from "../tasks/plan"
 
 function table(rows: string[]): string {
   return [
-    "| 顺序 | 需求 ID | 任务 | 原始指令 | 执行方式 | 授权 | 状态 |",
+    "| 顺序 | 需求 ID | 工作项 | 原始指令 | 类型 | 授权 | 状态 |",
     "| --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
   ].join("\n")
@@ -24,7 +24,7 @@ describe("进度汇报", () => {
   })
 
   it("从计划表按顺序取任务名", () => {
-    expect(planTasks(table(["| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 待办 |"]))).toEqual(["任务甲"])
+    expect(planTasks(table(["| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 待执行 |"]))).toEqual(["任务甲"])
     expect(planTasks(null)).toEqual([])
   })
 
@@ -34,9 +34,9 @@ describe("进度汇报", () => {
       content: block(2, 3, "任务丙"),
       commit: "abc1234",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 阻塞 |",
-        "| 3 | R3 | 任务丙 | 丙 | 执行 | 已授权 | 待办 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 阻塞 |",
+        "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 待执行 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
@@ -56,9 +56,9 @@ describe("进度汇报", () => {
       content: block(2, 3, "任务丙"),
       commit: "",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 搁置 |",
-        "| 3 | R3 | 任务丙 | 丙 | 执行 | 已授权 | 待办 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 搁置 |",
+        "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 待执行 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
@@ -75,9 +75,9 @@ describe("进度汇报", () => {
       content: block(3, 3, "无", "任务丙"),
       commit: "def5678",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 已放弃 |",
-        "| 3 | R3 | 任务丙 | 丙 | 执行 | 已授权 | 阻塞 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 已放弃 |",
+        "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 阻塞 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
@@ -97,8 +97,8 @@ describe("进度汇报", () => {
       content: block(2, 2, "无", "任务乙"),
       commit: "b8c9d0e",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已放弃 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 已放弃 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已放弃 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 已放弃 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 2, status: "已放弃", archived: true },
@@ -117,9 +117,9 @@ describe("进度汇报", () => {
       content: block(3, 3, "无", "任务丙"),
       commit: "f6a7b8c",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 已完成 |",
-        "| 3 | R3 | 任务丙 | 丙 | 执行 | 已授权 | 已完成 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 已完成 |",
+        "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 已完成 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
@@ -137,8 +137,8 @@ describe("进度汇报", () => {
       content: block(2, 2, "无", "任务乙"),
       commit: "a1b2c3d",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 进行中 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 进行中 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 2, status: "已完成", archived: true },
@@ -149,15 +149,15 @@ describe("进度汇报", () => {
     expect(renderReport(report!)[0]).toBe("进度：1/2 · 提交：a1b2c3d · 当前：任务乙（进行中） · 下一步：任务乙")
   })
 
-  it("只读 / 仅建档行不占计划任务总数", () => {
+  it("仅建档 / 分析行不占计划任务总数", () => {
     const report = buildReport({
       file: "x.md",
       content: block(1, 3, "任务丙", "任务甲"),
       commit: "def5678",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
         "| 2 | R2 | 任务乙 | 乙 | 仅建档 | 已授权 | 已完成 |",
-        "| 3 | R3 | 任务丙 | 丙 | 只读 | 已授权 | 待办 |",
+        "| 3 | R3 | 任务丙 | 丙 | 分析 | 已授权 | 待执行 |",
       ]),
       planTasks: [{ title: "任务甲", current: 1, total: 3, status: "已完成", archived: true }],
     })
@@ -172,8 +172,8 @@ describe("进度汇报", () => {
       content: block(2, 2, "无", "任务乙"),
       commit: "abc1234",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 已完成 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 已完成 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 2, status: "已完成", archived: true },
@@ -237,9 +237,9 @@ describe("汇报格式强制模板", () => {
       content: block(2, 3, "任务丙"),
       commit: "abc1234",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 阻塞 |",
-        "| 3 | R3 | 任务丙 | 丙 | 执行 | 已授权 | 待办 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 阻塞 |",
+        "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 待执行 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
@@ -259,9 +259,9 @@ describe("汇报格式强制模板", () => {
       content: block(2, 3, "无"),
       commit: "def5678",
       planTable: table([
-        "| 1 | R1 | 任务甲 | 甲 | 执行 | 已授权 | 已完成 |",
-        "| 2 | R2 | 任务乙 | 乙 | 执行 | 已授权 | 已放弃 |",
-        "| 3 | R3 | 任务丙 | 丙 | 执行 | 已授权 | 搁置 |",
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 已放弃 |",
+        "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 搁置 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },

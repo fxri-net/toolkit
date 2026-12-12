@@ -454,10 +454,10 @@ describe("写盘产物", () => {
   })
 
   it("task plan 文本只输出表格，标识保留在 JSON", async () => {
-    const row = "R1|基线任务示例|原句|执行|已授权|待办"
+    const row = "R1|基线任务示例|原句|任务|已授权|待执行"
     const text = await runCli(["task", "plan", "--row", row])
     expect(text.code).toBe(0)
-    expect(text.stdout).toContain("| 顺序 | 需求 ID | 任务 | 原始指令 | 执行方式 | 授权 | 状态 |")
+    expect(text.stdout).toContain("| 顺序 | 需求 ID | 工作项 | 原始指令 | 类型 | 授权 | 状态 |")
     expect(text.stdout).not.toContain("计划表哈希：")
     expect(text.stdout).not.toContain("计划表标识：")
     const json = await runCli(["task", "plan", "--row", row, "--format", "json"])

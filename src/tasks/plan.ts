@@ -14,18 +14,20 @@ export interface PlanRow {
   requirement: string
   task: string
   instruction: string
-  action: string
+  type: string
   authorization: string
   status: string
 }
 
 // 计划表列名与列序的单一真源：渲染、解析、文档断言与 golden 均以此为准
-export const PLAN_COLUMNS = ["顺序", "需求 ID", "任务", "原始指令", "执行方式", "授权", "状态"] as const
+export const PLAN_COLUMNS = ["顺序", "需求 ID", "工作项", "原始指令", "类型", "授权", "状态"] as const
 
-// 执行方式闭集：决定授权后建档与推进方式
-export const PLAN_ACTIONS = ["执行", "仅建档", "单独授权", "只读"] as const
-// 授权列闭集：只有「已授权」能开工，其余一律按待授权阻止推进
-export const PLAN_AUTHORIZATIONS = ["待授权", "已授权"] as const
+// 类型闭集：决定该行是否建档、是否执行、是否提交
+export const PLAN_TYPES = ["任务", "仅建档", "过程", "分析"] as const
+// 授权列闭集：只有「已授权」能开工；「单独授权」轮到该行须单独出卡
+export const PLAN_AUTHORIZATIONS = ["待授权", "已授权", "单独授权"] as const
+// 状态闭集：只作展示，真源是任务档 frontmatter
+export const PLAN_STATUSES = ["待执行", "进行中", "已完成", "阻塞", "搁置", "已放弃"] as const
 
 // 需求项行：多需求项计划里，每条任务用「> 需求项：R<n> <用户可见结果>」声明对应的需求项
 export interface RequirementItem {
@@ -43,7 +45,7 @@ export function renderPlanTable(rows: PlanRow[]): string {
   const header = `| ${PLAN_COLUMNS.join(" | ")} |`
   const divider = `| ${PLAN_COLUMNS.map(() => "---").join(" | ")} |`
   const body = rows.map((row) =>
-    `| ${[row.order, row.requirement, row.task, row.instruction, row.action, row.authorization, row.status].join(" | ")} |`,
+    `| ${[row.order, row.requirement, row.task, row.instruction, row.type, row.authorization, row.status].join(" | ")} |`,
   )
   return [header, divider, ...body].join("\n")
 }
@@ -53,13 +55,17 @@ function tableCells(line: string): string[] {
   return line.split("|").slice(1, -1).map((cell) => cell.trim())
 }
 
-// 解析计划表为结构化行：列名与列序必须与 PLAN_COLUMNS 完全一致，执行方式须在闭集内
+// 解析计划表为结构化行：列名与列序必须与 PLAN_COLUMNS 完全一致，类型 / 授权 / 状态须在闭集内
 export function parsePlanTable(table: string): { rows: PlanRow[]; error?: string } {
   const lines = table.replace(/\r\n?/g, "\n").split("\n")
   const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
   if (headerIndex < 0) return { rows: [], error: "计划表缺少表头" }
   const header = tableCells(lines[headerIndex] ?? "")
   if (header.length !== PLAN_COLUMNS.length || header.some((cell, index) => cell !== PLAN_COLUMNS[index])) {
+    // 旧结构不留双格式：列名命中旧写法时给出升级提示，按租约自然过期后重出
+    if (header.length === PLAN_COLUMNS.length && (header[2] === "任务" || header[4] === "执行方式")) {
+      return { rows: [], error: "计划表列已升级（任务 → 工作项、执行方式 → 类型 / 授权 / 状态），请重新出表" }
+    }
     return { rows: [], error: `计划表列结构不符：${header.join(" | ")}；应为 ${PLAN_COLUMNS.join(" | ")}` }
   }
   const rows: PlanRow[] = []
@@ -70,18 +76,26 @@ export function parsePlanTable(table: string): { rows: PlanRow[]; error?: string
     if (cells.length !== PLAN_COLUMNS.length) return { rows: [], error: `计划表行列数不符：${line.trim()}` }
     const order = Number(cells[0])
     if (!Number.isInteger(order) || order <= 0) return { rows: [], error: `计划表顺序非法：${cells[0]}` }
-    const action = cells[4] ?? ""
-    if (!PLAN_ACTIONS.includes(action as (typeof PLAN_ACTIONS)[number])) {
-      return { rows: [], error: `计划表执行方式非法：${action || "空"}；可选 ${PLAN_ACTIONS.join(" / ")}` }
+    const type = cells[4] ?? ""
+    if (!PLAN_TYPES.includes(type as (typeof PLAN_TYPES)[number])) {
+      return { rows: [], error: `计划表类型非法：${type || "空"}；可选 ${PLAN_TYPES.join(" / ")}` }
+    }
+    const authorization = cells[5] ?? ""
+    if (!PLAN_AUTHORIZATIONS.includes(authorization as (typeof PLAN_AUTHORIZATIONS)[number])) {
+      return { rows: [], error: `计划表授权非法：${authorization || "空"}；可选 ${PLAN_AUTHORIZATIONS.join(" / ")}` }
+    }
+    const status = cells[6] ?? ""
+    if (!PLAN_STATUSES.includes(status as (typeof PLAN_STATUSES)[number])) {
+      return { rows: [], error: `计划表状态非法：${status || "空"}；可选 ${PLAN_STATUSES.join(" / ")}` }
     }
     rows.push({
       order,
       requirement: cells[1] ?? "",
       task: cells[2] ?? "",
       instruction: cells[3] ?? "",
-      action,
-      authorization: cells[5] ?? "",
-      status: cells[6] ?? "",
+      type,
+      authorization,
+      status,
     })
   }
   return { rows }
@@ -113,13 +127,13 @@ export function samePlanExceptStatus(before: string, after: string): boolean {
   return beforeRows.length === afterRows.length && beforeRows.every((row, index) => row === afterRows[index])
 }
 
-// 从计划表按顺序取任务名；表缺失或列不匹配时返回空数组
+// 从计划表按顺序取工作项名；表缺失或列不匹配时返回空数组
 export function planTasks(planTable: string | null | undefined): string[] {
   if (!planTable) return []
   const lines = planTable.replace(/\r\n?/g, "\n").split("\n")
   const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
   if (headerIndex < 0) return []
-  const taskIndex = tableCells(lines[headerIndex] ?? "").indexOf("任务")
+  const taskIndex = tableCells(lines[headerIndex] ?? "").indexOf("工作项")
   if (taskIndex < 0) return []
   const tasks: string[] = []
   for (let i = headerIndex + 2; i < lines.length; i += 1) {
@@ -346,7 +360,7 @@ export function refreshPlanStatuses(table: string, tasksDir: string, planId: str
   const headerIndex = lines.findIndex((line) => /^\|\s*顺序\s*\|/.test(line))
   if (headerIndex < 0) return table
   const header = (lines[headerIndex] ?? "").split("|").slice(1, -1).map((cell) => cell.trim())
-  const taskIndex = header.indexOf("任务")
+  const taskIndex = header.indexOf("工作项")
   const statusIndex = header.indexOf("状态")
   if (taskIndex < 0 || statusIndex < 0) return table
   for (let index = headerIndex + 2; index < lines.length; index++) {
@@ -356,7 +370,8 @@ export function refreshPlanStatuses(table: string, tasksDir: string, planId: str
     const task = cells[taskIndex]
     const status = task ? statuses.get(task) : undefined
     if (!status) continue
-    cells[statusIndex] = status
+    // 任务档用「待办」表示未开工，计划状态列用「待执行」，展示口径按此映射
+    cells[statusIndex] = status === "待办" ? "待执行" : status
     lines[index] = `| ${cells.join(" | ")} |`
   }
   return lines.join("\n")
@@ -479,21 +494,24 @@ export function mergePlanRows(target: PlanRow[], sources: PlanRow[][]): { rows: 
   return { rows: rows.map((row, index) => ({ ...row, order: index + 1 })), conflicts }
 }
 
-// 解析 --row：需求ID|任务|原始指令|执行方式|授权|状态；顺序按传入次序自动编号
+// 解析 --row：需求ID|工作项|原始指令|类型|授权|状态；顺序按传入次序自动编号
 export function parsePlanRows(values: string[]): PlanRow[] {
   return values.map((value, index) => {
-    const [requirement = "", task = "", instruction = "", action = "", authorization = "", status = "待办"] = value
+    const [requirement = "", task = "", instruction = "", type = "", authorization = "", status = "待执行"] = value
       .split("|")
       .map((item) => item.trim())
     if (!requirement || !instruction || !task) {
-      throw new Error(`计划行缺少必填列（需求 ID / 任务 / 原始指令）：${value}`)
+      throw new Error(`计划行缺少必填列（需求 ID / 工作项 / 原始指令）：${value}`)
     }
-    if (!PLAN_ACTIONS.includes(action as (typeof PLAN_ACTIONS)[number])) {
-      throw new Error(`计划行执行方式非法：${action || "空"}；可选 ${PLAN_ACTIONS.join(" / ")}（${value}）`)
+    if (!PLAN_TYPES.includes(type as (typeof PLAN_TYPES)[number])) {
+      throw new Error(`计划行类型非法：${type || "空"}；可选 ${PLAN_TYPES.join(" / ")}（${value}）`)
     }
     if (!PLAN_AUTHORIZATIONS.includes(authorization as (typeof PLAN_AUTHORIZATIONS)[number])) {
       throw new Error(`计划行授权非法：${authorization || "空"}；可选 ${PLAN_AUTHORIZATIONS.join(" / ")}（${value}）`)
     }
-    return { order: index + 1, requirement, task, instruction, action, authorization, status }
+    if (!PLAN_STATUSES.includes(status as (typeof PLAN_STATUSES)[number])) {
+      throw new Error(`计划行状态非法：${status || "空"}；可选 ${PLAN_STATUSES.join(" / ")}（${value}）`)
+    }
+    return { order: index + 1, requirement, task, instruction, type, authorization, status }
   })
 }

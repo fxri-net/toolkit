@@ -21,33 +21,36 @@ import {
 import { collectPlanTasks, isResolved } from "./plan-progress"
 import { titleOf } from "./parse"
 
-// 计划表列结构：列名、列序与执行方式闭集一次校验，失败即要求重出
+// 计划表列结构：列名、列序与类型闭集一次校验，失败即要求重出
 function planRowsOrThrow(table: string): PlanRow[] {
   const parsed = parsePlanTable(table)
   if (parsed.error) throw new Error(`${parsed.error}；先运行 toolkit task plan 重新出表`)
   return parsed.rows
 }
 
-// 计划表授权列：只有开工闸门确认后才写「已授权」；落档 / 复核 / 方案接受仍是待授权
+// 计划表授权列：只有开工闸门确认后才写「已授权」；单独授权行轮到该行须再次出卡
 function assertPlanAuthorized(rows: PlanRow[], content: string): void {
   const title = titleOf(content)
   let matched = title ? rows.find((row) => row.task === title) : undefined
   if (!matched && title) matched = rows.find((row) => row.task.includes(title) || title.includes(row.task))
   if (!matched && !title && rows.length === 1) matched = rows[0]
   if (!matched) throw new Error("计划表中未找到本任务行；先重出计划表并确认任务名一致")
+  if (matched.authorization === "单独授权") {
+    throw new Error("本行授权为「单独授权」：轮到该行须先按影响对象单独出卡并取得用户确认，不能沿用整表授权")
+  }
   if (matched.authorization !== "已授权") {
     throw new Error(`计划表授权仍为「${matched.authorization || "待授权"}」：授权到达后先重出并在回复正文展示计划表，再转「进行中」`)
   }
 }
 
-// 整表预建档：执行 / 仅建档行必须已有任务档，active 档的哈希须与当前表一致；
+// 整表预建档：任务 / 仅建档行必须已有任务档，active 档的哈希须与当前表一致；
 // 归档档只核对存在（历史哈希与计划位置不追溯，归档块不可变）；顺序与位置由计划表派生，不作硬校验
 export function checkPlanPrefiling(rows: PlanRow[], tableHash: string, tasksDir: string): { ok: boolean; detail?: string } {
   const filed = collectFiledPlanTasks(tasksDir)
   const missing: string[] = []
   const mismatched: string[] = []
   for (const row of rows) {
-    if (row.action !== "执行" && row.action !== "仅建档") continue
+    if (row.type !== "任务" && row.type !== "仅建档") continue
     const entries = filed.filter((entry) => normalizeTaskTitle(entry.title) === normalizeTaskTitle(row.task))
     if (entries.length === 0) {
       missing.push(row.task)
@@ -62,7 +65,7 @@ export function checkPlanPrefiling(rows: PlanRow[], tableHash: string, tasksDir:
   const parts: string[] = []
   if (missing.length > 0) parts.push(`未建档：${missing.join("、")}`)
   if (mismatched.length > 0) parts.push(`与当前表不一致：${mismatched.join("、")}`)
-  return { ok: false, detail: `整表预建档未完成（${parts.join("；")}）；先按计划表一次建完全部执行 / 仅建档行，再转进行中` }
+  return { ok: false, detail: `整表预建档未完成（${parts.join("；")}）；先按计划表一次建完全部任务 / 仅建档行，再转进行中` }
 }
 
 // 预建档断言：转进行中前调用
@@ -74,7 +77,7 @@ function assertPlanPrefiled(rows: PlanRow[], tableHash: string, tasksDir: string
 // 需求项门禁：一条用户消息可含多个需求项，各自建任务；多需求项计划里需求 ID 唯一，
 // 任务档用「> 需求项：R<n> <用户可见结果>」声明对应项。单任务计划不要求。
 export function checkPlanRequirements(rows: PlanRow[], content?: string): { ok: boolean; detail?: string } {
-  const executable = rows.filter((row) => row.action === "执行" || row.action === "仅建档")
+  const executable = rows.filter((row) => row.type === "任务" || row.type === "仅建档")
   if (executable.length <= 1) return { ok: true }
   const ids = executable.map((row) => row.requirement.trim())
   if (ids.some((id) => !/^R\d+$/.test(id))) {
@@ -152,7 +155,7 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
   return { external, planId: planIdFor(input.cwd, provided) }
 }
 
-// 计划内串行门控：同一计划内更早的执行行未终结时，后项不得开工；并行请另建计划
+// 计划内串行门控：同一计划内更早的任务行未终结时，后项不得开工；并行请另建计划
 export function checkPlanSerialOrder(input: { cwd: string; tasksDir: string; content: string }): { ok: boolean; detail?: string } {
   const hash = parsePlanHash(input.content)
   if (!hash) return { ok: true }
@@ -167,7 +170,7 @@ export function checkPlanSerialOrder(input: { cwd: string; tasksDir: string; con
   if (!current) return { ok: true }
   const tasks = collectPlanTasks(input.tasksDir, hash)
   for (const row of parsed.rows) {
-    if (row.action !== "执行" || row.order >= current.order) continue
+    if (row.type !== "任务" || row.order >= current.order) continue
     const task = tasks.find((item) => item.title === row.task)
     if (!task) continue
     if (!isResolved(task)) {

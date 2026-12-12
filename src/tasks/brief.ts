@@ -33,7 +33,7 @@ export interface ReportInput {
   commit: string
   // 按计划哈希扫描到的任务块
   planTasks?: PlanTask[] | null
-  // 计划表原文：只取执行行作为本次授权执行的任务
+  // 计划表原文：只取任务行作为本次授权执行的任务
   planTable?: string | null
 }
 
@@ -74,12 +74,13 @@ function countStatuses(statuses: string[]): Array<{ status: string; count: numbe
   }))
 }
 
-// 生成汇报：有计划表时按执行行统计；缺表时按计划位置与任务块兜底
+// 生成汇报：有计划表时按任务行统计；缺表时按计划位置与任务块兜底
 export function buildReport(input: ReportInput): ProgressReport | null {
   const position = parsePlanPosition(input.content)
   const title = titleOf(input.content) || basename(input.file, ".md")
   const found = input.planTasks ?? []
-  const execRows = (input.planTable ? parsePlanTable(input.planTable).rows : []).filter((row) => row.action === "执行")
+  // 只有「任务」行计入本次授权执行的进度；仅建档 / 过程 / 分析不计
+  const execRows = (input.planTable ? parsePlanTable(input.planTable).rows : []).filter((row) => row.type === "任务")
   const rowIndex = execRows.findIndex((row) => row.task === title)
   if (execRows.length > 0 && rowIndex >= 0) {
     const statuses = execRows.map((row) => found.find((task) => task.title === row.task)?.status || row.status || "待办")
@@ -99,7 +100,7 @@ export function buildReport(input: ReportInput): ProgressReport | null {
       ? { ...base, kind: "final", counts: countStatuses(statuses) }
       : { ...base, kind: "brief" }
   }
-  // 无计划表或当前任务不在执行行内：沿用计划位置与任务块兜底
+  // 无计划表或当前任务不在任务行内：沿用计划位置与任务块兜底
   if (!position) return null
   const total = Math.max(position.total, found.length, 1)
   const statuses = found.map((task) => task.status || "待办")

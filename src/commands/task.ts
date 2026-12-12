@@ -162,7 +162,7 @@ export const PLAN_RESUME_HEADING = "计划表（恢复重印并续租）："
 export function registerTasksCommands(program: Command): void {
   // tasks 域：任务总览 / 归档 / 校验 / 归一化 / 统计 / 导入导出
 
-  // --row 重复传参累加：需求ID|任务|原始指令|执行方式|授权|状态
+  // --row 重复传参累加：需求ID|工作项|原始指令|类型|授权|状态
   const collectRow = (value: string, previous: string[]): string[] => [...previous, value]
   // 通用重复传参累加：豁免、合并记录等成对选项共用
   const collectValue = (value: string, previous: string[]): string[] => [...previous, value]
@@ -1059,7 +1059,7 @@ export function registerTasksCommands(program: Command): void {
   tasksCmd
     .command("plan")
     .description("渲染计划表并输出哈希与标识；--shown 标记已展示，--show 重印并续租；JSON 含 notePath（便笺）")
-    .option("--row <row>", "计划行（可重复）：需求ID|任务|原始指令|执行方式|授权|状态", collectRow, [])
+    .option("--row <row>", "计划行（可重复）：需求ID|工作项|原始指令|类型|授权|状态", collectRow, [])
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
     .option("--shown <hash>", "标记计划表已贴入回复正文：同一计划再次出表只提示「已展示」")
     .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用）")
