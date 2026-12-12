@@ -74,6 +74,7 @@
 | C-80 | 工具产物前缀与命名分层 | 新增工具产物时：可见文件 / 标记用 `toolkit-`，隐藏状态 / 锁用 `.toolkit-`，`.toolkit/` 内不重复；技能保持 `fxri-`，Agent 固定入口豁免 | hygiene | [hygiene.md](./hygiene.md) |
 | C-81 | 对外文档可执行性 | 写用户页面时：命令与路径须读者能执行，本仓构建 / 验收 / 脚本 / 源码只进维护者文档，命中即由仓库自检报错 | docs | [docs.md](./docs.md) |
 | C-82 | 兼容标记按发布批次净增 | 递增版本时：两段式兼容标记与包版本按发布基线净增一次，基线不可用须显式告警；三段式内容 / 规则版本逐次递增，见 C-61 | common | [common.md](./common.md)、`scripts/version-baseline.mjs` |
+| C-83 | 维护者发布前核对 | 发布本包前：核对技能元数据、描述口径、版本与用途表、载体联动与门禁；细则见 hygiene 分册 | hygiene | [hygiene.md](./hygiene.md) |
 
 ## 三、用法说明
 

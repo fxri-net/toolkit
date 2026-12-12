@@ -30,3 +30,18 @@
   - 新增状态文件不登记 kind，路径在各命令内手拼，导致清理、备份与体检扫描不到。
 - **理由**：用户主目录与 Agent 配置目录是共享命名空间，无前缀产物既难识别归属，也容易被同名文件覆盖；分层前缀让「可见 / 隐藏 / 容器内 / 技能名 / Agent 固定入口」各有唯一判据，同时不破坏 Agent 的硬编码入口。
 - **配套**：运行时产物 kind 与路径以 `src/runtime-artifacts.ts` 为单源；规则真源、状态、锁与落点见 `docs/cli/rule`；规则落点的前缀断言在 `src/__tests__/rules.test.ts`；技能命名规范见 `skills/fxri-writing-skill`。
+
+## C-83. 维护者发布前核对
+
+发布 `@fxri/toolkit` 前逐项核对；使用技能的项目不适用。20261213 由 `AGENTS.md` 同名清单迁入，description 口径按 `fxri-writing-skill` 修正。
+
+- **要求**：
+  - name 为 `fxri-<族>-<主题>`、与目录名一致、不超过 64 字符，族已在 `skills/namespaces.json` 登记。
+  - metadata.type / scope / triggers 已声明（type 取 profile / practice / template；triggers 为 6–10 个短触发词）。
+  - description 单装自足：写清判据、边界与自足，第三人称，不超过 400 字，不设下限、不要求标签式分段；写法见技能 `fxri-writing-skill`「描述怎么写」。
+  - metadata.version 内容变更即递增，且与正文首部版本声明一致；入口在篇幅告警线内，references 与 assets 相对路径有效。
+  - 技能用途已同步 `docs/guide/skills.md` 技能表与 `skills/README.md` 技能列表（含版本标注）。
+  - 涉规范载体改动时，同步 `fxri-plan-recap` 的 R3 压缩要点、`src/tasks/init.ts` 的骨架模板、`src/tasks/validate.ts` 的形态告警、`src/conventions/` 与 `src/conventions/entry.ts` 的入口壳链路。
+  - 发布前跑 `node dist/cli.js skill lint` 与 `node dist/cli.js release audit`；变更已跑 `pnpm verify` 全绿，并按 `AGENTS.md` 的 8 面逐面复核。
+- **理由**：维护者流程属本包特有、不随包分发；留在 `AGENTS.md` 会与技能规范重复并漂移（description 三段式条目曾与 `fxri-writing-skill` 冲突）。
+- **配套**：`AGENTS.md`「维护者发布前核对」只留指针；技能写法以 `fxri-writing-skill` 为准。

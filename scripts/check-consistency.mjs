@@ -303,6 +303,8 @@ if (existsSync(join(root, "AGENTS.md"))) {
     { pattern: /验收\s*→\s*归档\s*→\s*沉淀\s*→\s*提交/, label: "收尾流程枚举" },
     { pattern: /一次覆盖改动面全部检查/, label: "verify 覆盖细节" },
     { pattern: /未登记业务改动与任务档体检/, label: "verify 覆盖细节" },
+    { pattern: /--allow-full|--full-intent|--full-reason-kind/, label: "verify 参数枚举" },
+    { pattern: /metadata\.triggers|120–400 字/, label: "维护者清单细节" },
   ]
   read("AGENTS.md")
     .split("\n")
