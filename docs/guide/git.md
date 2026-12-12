@@ -42,7 +42,7 @@ title: Git 纳管范围
 | `.toolkit/backup/history/<日期>-<时间>-<哈希>.md` | 历史整理等执行期过程档案 | `toolkit clean history` |
 | `.toolkit/trash/` | 删除回收站 | `toolkit trash` |
 
-已登记 kind：`plan`、`plan-latest`、`plan-shown`、`report`、`verify`、`version-intent`、`release-notes`、`history`、`migration`、`rule-target`、`full-run-reason`、`full-run-attempts`、`skill-source`、`update-check`、`version-notice`、`deprecations`、`rules-selection`、`setup-selection`。
+已登记 kind：`plan`、`plan-shown`、`plan-note`、`report`、`verify`、`version-intent`、`release-notes`、`history`、`migration`、`rule-target`、`full-run-reason`、`full-run-attempts`、`skill-source`、`update-check`、`version-notice`、`deprecations`、`rules-selection`、`setup-selection`。
 
 `toolkit task init` 会生成 `.tasks/` 骨架、项目级技能入口壳与 `.gitignore` 片段；项目本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子 （`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
 

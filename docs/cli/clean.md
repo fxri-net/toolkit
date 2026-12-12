@@ -33,7 +33,7 @@ toolkit clean --scope backup --all --dry-run
 
 | 类别 | 范围 | 边界 |
 | --- | --- | --- |
-| `cache` | `.toolkit/cache/` 下的计划、汇报、验收戳、全量门禁记录与构建缓存 | 被 active 任务引用的计划与汇报缓存不删 |
+| `cache` | `.toolkit/cache/` 下的计划（含便笺）、汇报、验收戳、全量门禁记录与构建缓存 | 被 active 任务引用的计划与汇报缓存不删 |
 | `backup` | 项目根与用户主目录的 `.toolkit/backup/` 下不含 `manifest.json` 的残留与旧版散落目录，含规则落点备份 | 迁移备份在 `backup/migration/`，改用 `toolkit upgrade --prune-backups` |
 | `history` | `.toolkit/backup/history/` 过程档案与旧版 `history-redo*` 记录 | 历史整理备份分支与 reflog 不在此范围 |
 
@@ -41,7 +41,7 @@ toolkit clean --scope backup --all --dry-run
 
 - **默认只预览**：未给出 `--older-than` / `--keep` / `--all` 时列出可清理项但不删除；给出方式但未加 `--yes`（非交互）时同样只预览。
 - **交互可选范围**：终端内无参运行时先多选类别，再选择清理方式与天数 / 保留数，预览后确认。
-- **保护引用**：扫描 `.tasks/active/` 登记的计划哈希，对应计划缓存与汇报缓存不参与清理。
+- **保护引用**：扫描 `.tasks/active/` 登记的计划哈希，对应计划（表 / 标记 / 便笺）与汇报缓存不参与清理。
 - **迁移备份分离**：含 `manifest.json` 的迁移备份由 `upgrade --prune-backups` 管理，`clean` 只提示数量。
 - **规则落点备份**：`rule apply` / `rule remove` 在用户主目录 `.toolkit/backup/` 下写入的规则备份同属 `backup` 类别，按 `--target global` 或 `all` 扫描。
 - **不默认全清**：`--all` 也只在显式指定类别后生效，且执行仍需 `--yes` 或终端确认。

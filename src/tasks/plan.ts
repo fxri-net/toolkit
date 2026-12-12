@@ -234,6 +234,12 @@ export function planTempFile(cwd: string, hash: string, now = new Date()): strin
   return entityPath(findProjectRoot(cwd), "plan", normalized, now)
 }
 
+// 计划便笺：与计划表同键的 `.note` 缓存，随计划一起清理；不存在时不报错
+export function planNotePath(cwd: string, hash: string, now = new Date()): string {
+  const id = planIdFor(cwd, hash, now)
+  return join(planDir(cwd), entityNameFromKey(id, "note"))
+}
+
 // 按哈希定位缓存：只认 `YYYYMMDD-<hash>.md`
 function findPlanTemp(cwd: string, hash: string): string | null {
   const normalized = normalizePlanHash(hash)
@@ -392,12 +398,29 @@ export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = ne
       rmSync(file, { force: true })
       continue
     }
-    const matched = /^\d{8}-([0-9a-f]{12})\.(md|shown)$/.exec(name)
+    const matched = /^\d{8}-([0-9a-f]{12})\.(md|shown|note)$/.exec(name)
     if (!matched || !matched[1]) continue
     const hash = matched[1]
     if (referenced.has(hash)) continue
     if (matched[2] === "shown") {
       if (!planFiles.has(hash)) rmSync(file, { force: true })
+      continue
+    }
+    // 便笺依附计划表：表没了即删；表还在则按表的租约判断，不看便笺自身 mtime
+    if (matched[2] === "note") {
+      if (!planFiles.has(hash)) {
+        rmSync(file, { force: true })
+        continue
+      }
+      const tableFile = join(dir, name.replace(/\.note$/, ".md"))
+      try {
+        if (now - statSync(tableFile).mtimeMs <= PLAN_TTL_MS) continue
+      } catch {
+        // 表已被本轮删除或不可读：便笺一并清理
+        rmSync(file, { force: true })
+        continue
+      }
+      rmSync(file, { force: true })
       continue
     }
     try {
@@ -409,7 +432,7 @@ export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = ne
   }
 }
 
-// 计划结束清理：删除该计划的表与展示标记
+// 计划结束清理：删除该计划的表、展示标记与便笺
 export function clearPlanCache(cwd: string, hash: string): void {
   const normalized = normalizePlanHash(hash)
   if (!normalized) return
@@ -421,7 +444,7 @@ export function clearPlanCache(cwd: string, hash: string): void {
     return
   }
   for (const name of names) {
-    if (name.endsWith(`-${normalized}.md`) || name.endsWith(`-${normalized}.shown`)) {
+    if (name.endsWith(`-${normalized}.md`) || name.endsWith(`-${normalized}.shown`) || name.endsWith(`-${normalized}.note`)) {
       rmSync(join(dir, name), { force: true })
     }
   }

@@ -15,7 +15,9 @@ function seed(dir: string): void {
   mkdirSync(join(dir, ".tasks", "active"), { recursive: true })
   writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.md"), "plan\n")
   writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.shown"), "1\n")
+  writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.note"), "note\n")
   writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261202-000000000000.md"), "old\n")
+  writeFileSync(join(dir, ".toolkit", "cache", "plan", "20261202-000000000000.note"), "old note\n")
   writeFileSync(join(dir, ".toolkit", "cache", "report", "20261203-abcdef123456.json"), "{}\n")
   writeFileSync(join(dir, ".toolkit", "cache", "verify", "任务甲.json"), "{}\n")
   writeFileSync(join(dir, ".toolkit", "cache", "tsconfig.tsbuildinfo"), "x\n")
@@ -45,12 +47,15 @@ describe("统一清理", () => {
       expect.arrayContaining([
         join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.md"),
         join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.shown"),
+        join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.note"),
         join(dir, ".toolkit", "cache", "report", "20261203-abcdef123456.json"),
       ]),
     )
     expect(existsSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.md"))).toBe(true)
     expect(existsSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.shown"))).toBe(true)
+    expect(existsSync(join(dir, ".toolkit", "cache", "plan", "20261203-abcdef123456.note"))).toBe(true)
     expect(existsSync(join(dir, ".toolkit", "cache", "plan", "20261202-000000000000.md"))).toBe(false)
+    expect(existsSync(join(dir, ".toolkit", "cache", "plan", "20261202-000000000000.note"))).toBe(false)
     expect(existsSync(join(dir, ".toolkit", "cache", "verify", "任务甲.json"))).toBe(false)
     expect(existsSync(join(dir, ".toolkit", "cache", "tsconfig.tsbuildinfo"))).toBe(false)
     // 其它类别不受影响

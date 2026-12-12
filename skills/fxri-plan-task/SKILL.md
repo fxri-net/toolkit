@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.128"
+  version: "1.14.129"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.128（随包分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.129（随包分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -38,6 +38,7 @@ metadata:
 | 建档、填 frontmatter、归档、落档边界 | `references/task-spec.md`、`references/archive-spec.md` | 其余 |
 | 判断工具是否可用、用加速命令替代手工步骤 | `references/tooling.md` | 其余 |
 | 出开发计划表、定顺序与需求编号 | `references/plan-table.md` | 其余 |
+| 写计划便笺（目标 / 决策 / 待答 / 风险） | `references/plan-doc.md` | 其余 |
 | 执行态入口体检（冲突 + 方案合规） | `references/conflict-check.md` | 其余 |
 | 判断方案适用哪些规范并留痕 | `references/norm-check.md` | 其余 |
 | `task check` / `status` 报可修复告警，判断是否问用户执行修复 | `references/warning-actions.md` | 其余 |

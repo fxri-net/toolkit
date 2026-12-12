@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
-import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, sweepPlanTemps, writePlanTemp, type PlanRow } from "../tasks/plan"
+import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, sweepPlanTemps, writePlanTemp, type PlanRow } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { formatReportText } from "../tasks/brief"
 import { pairWaiverInputs } from "../tasks/waivers"
@@ -1058,7 +1058,7 @@ export function registerTasksCommands(program: Command): void {
   // 计划表：固定列渲染到 .toolkit/cache/plan，保留 24 小时供校验；--show 重印并续租
   tasksCmd
     .command("plan")
-    .description("渲染计划表并输出哈希与标识；--shown 标记已展示，--show 重印已缓存计划并续租")
+    .description("渲染计划表并输出哈希与标识；--shown 标记已展示，--show 重印并续租；JSON 含 notePath（便笺）")
     .option("--row <row>", "计划行（可重复）：需求ID|任务|原始指令|执行方式|授权|状态", collectRow, [])
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
     .option("--shown <hash>", "标记计划表已贴入回复正文：同一计划再次出表只提示「已展示」")
@@ -1094,7 +1094,7 @@ export function registerTasksCommands(program: Command): void {
             printJson(
               jsonEnvelope({
                 command: "task plan",
-                data: planPayload(table, hash, planIdFor(cwd, hash)),
+                data: planPayload(table, hash, planIdFor(cwd, hash), planNotePath(cwd, hash)),
               }),
             )
             return
@@ -1128,7 +1128,7 @@ export function registerTasksCommands(program: Command): void {
           clearPlanShown(cwd, targetHash)
           writePlanTemp(cwd, targetHash, table)
           if (options.format === "json") {
-            printJson(jsonEnvelope({ command: "task plan", data: planPayload(table, targetHash, planIdFor(cwd, targetHash)) }))
+            printJson(jsonEnvelope({ command: "task plan", data: planPayload(table, targetHash, planIdFor(cwd, targetHash), planNotePath(cwd, targetHash)) }))
             return
           }
           console.log(planHeading(planIdFor(cwd, targetHash), planHash(table)))
@@ -1169,7 +1169,7 @@ export function registerTasksCommands(program: Command): void {
           printJson(
             jsonEnvelope({
               command: "task plan",
-              data: planPayload(table, hash, planIdFor(cwd, hash)),
+              data: planPayload(table, hash, planIdFor(cwd, hash), planNotePath(cwd, hash)),
             }),
           )
           return
@@ -1206,7 +1206,7 @@ export function registerTasksCommands(program: Command): void {
           printJson(
             jsonEnvelope({
               command: "task resume",
-              data: planPayload(result.table ?? "", parsePlanHash(content), planIdFor(process.cwd(), parsePlanHash(content))),
+              data: planPayload(result.table ?? "", parsePlanHash(content), planIdFor(process.cwd(), parsePlanHash(content)), planNotePath(process.cwd(), parsePlanHash(content))),
             }),
           )
           return

@@ -114,6 +114,8 @@ title: 任务文件与方案落盘
 
 `toolkit task plan` / `task resume` 先给一行计划抬头（标识 + 修订号）再给表格，打印后立即贴出，再运行 `task plan --shown <标识>`；标识取 `--format json` 的 `data.id`，不贴出；同一计划只提示已展示，重印用 `--show`。
 
+计划便笺：`--format json` 的 `data.notePath` 指向同键 `.note` 缓存，可写目标、决策、待答与风险；便笺是本地缓存，不入库、不进变更集与归档，随计划一起清理。
+
 计划标识供 `task add --plan-hash` 建档，一经生成不随表格内容变化；同日同负责人可并存多个计划，互不要求共享哈希。修订用 `task plan --revise <标识>` 沿用 planId，合并用 `task plan --merge-into <目标> --from <来源...>`；计划最后一条任务提交后自动清理（24 小时仅约束读取租约）。授权到达后按表一次建完执行 / 仅建档行；单独授权行只登记、轮到该行停下单独出卡；`task update --status 进行中` 校验整表预建档与计划内串行顺序，缺档、旧标识或前序未终结即拒绝。
 
 计划表未确认展示时，`task add`、转进行中与 `task verify` / `task commit` 均被拒绝；同一计划只展示一次，修订 / 合并后展示标记作废，需重新贴出并 `--shown`；仅未展示或中断恢复时用 `task resume` / `--show` 重印并续租，覆盖全新开始、中断后重启与中断后继续。

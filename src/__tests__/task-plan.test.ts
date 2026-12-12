@@ -16,6 +16,8 @@ import {
   parsePlanTable,
   planHash,
   planIdFor,
+  planNotePath,
+  planTempFile,
   positionFromTasks,
   readPlanTable,
   removePlanTemp,
@@ -74,6 +76,17 @@ describe("计划表临时渲染", () => {
     expect(existsSync(file)).toBe(false)
   })
 
+  it("计划便笺与计划表同键，扩展名为 note", () => {
+    const dir = tempDir("fxts-tk-plan-")
+    writeFileSync(join(dir, "package.json"), "{}\n")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|已授权|待执行"]))
+    const hash = planHash(table)
+    writePlanTemp(dir, hash, table)
+    const note = planNotePath(dir, hash)
+    expect(note.replace(/\\/g, "/")).toMatch(/\/\.toolkit\/cache\/plan\/\d{8}-[0-9a-f]{12}\.note$/)
+    expect(note.replace(/\.note$/, "")).toBe(planTempFile(dir, hash).replace(/\.md$/, ""))
+  })
+
   it("缺少必填列时报错", () => {
     expect(() => parsePlanRows(["R1||任务"])).toThrow("缺少必填列")
   })
@@ -126,27 +139,49 @@ describe("计划表临时渲染", () => {
     expect(existsSync(file)).toBe(false)
   })
 
+  it("便笺租约跟随计划表，不按自身 mtime", () => {
+    const dir = tempDir("fxts-tk-plan-")
+    writeFileSync(join(dir, "package.json"), "{}\n")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|已授权|待执行"]))
+    const hash = planHash(table)
+    const file = writePlanTemp(dir, hash, table)
+    const note = planNotePath(dir, hash)
+    writeFileSync(note, "note\n")
+    const stale = new Date(Date.now() - PLAN_TTL_MS - 1000)
+    utimesSync(note, stale, stale)
+    sweepPlanTemps(dir)
+    expect(existsSync(note)).toBe(true)
+    utimesSync(file, stale, stale)
+    sweepPlanTemps(dir)
+    expect(existsSync(file)).toBe(false)
+    expect(existsSync(note)).toBe(false)
+  })
+
   it("清理孤儿展示标记与临时文件", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     const planDir = join(dir, ".toolkit", "cache", "plan")
     mkdirSync(planDir, { recursive: true })
     writeFileSync(join(planDir, "20261202-deadbeef0000.shown"), "1\n")
+    writeFileSync(join(planDir, "20261202-deadbeef0000.note"), "note\n")
     writeFileSync(join(planDir, ".tmp-123.md"), "x\n")
     sweepPlanTemps(dir)
     expect(readdirSync(planDir)).toEqual([])
   })
 
-  it("计划结束清理表与展示标记", () => {
+  it("计划结束清理表、展示标记与便笺", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|执行|已授权|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     markPlanShown(dir, hash)
+    const note = planNotePath(dir, hash)
+    writeFileSync(note, "note\n")
     clearPlanCache(dir, hash)
     expect(readPlanTable(dir, hash)).toBeNull()
     expect(isPlanShown(dir, hash)).toBe(false)
+    expect(existsSync(note)).toBe(false)
   })
 
   it("重印读取忽略有效期并续租", () => {

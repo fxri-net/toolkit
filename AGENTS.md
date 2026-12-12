@@ -61,6 +61,7 @@
 - **命令归属**：一级命令只留工具主业务；概念配套工具统一进 `node dist/cli.js concept run <id> <action>`，不按概念新增一级命令；只读动作直接执行，写动作默认预览并需 `--write`。
 - **破坏性文件操作先限定范围**：递归删除 / 清理 / 迁移只允许作用于仓库、临时目录、`.toolkit/backup` 与已登记技能目录；执行前列出目标并确认，优先用本仓 CLI（`node dist/cli.js`），不用原生 `Remove-Item -Recurse` / `rm -rf`；代码侧的递归删除统一走 `src/safe-remove.ts`，由 `scripts/check-destructive-fs.mjs` 门禁兜底。披露口径、执行边界与误删恢复见 `skills/fxri-base-safety/`。
 - 任务收尾流程（verify、归档、沉淀、commit 的顺序与校验口径）以 `skills/fxri-plan-task/` 的 §6 为准；本仓只要求：提交前必须通过 `node dist/cli.js task verify`，归档后用 `node dist/cli.js task commit`。
+- **计划便笺**：计划便笺是本地缓存（`.toolkit/cache/plan/<日期>-<哈希>.note`），计划是临时协调物；任务档与归档才是持久产物。
 - 任务时间字段按**四级时间源**取证，口径以 `skills/fxri-plan-task/references/task-spec.md` 为准。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对 `file:///` 链接； active 可暂留需绝对路径索引的本机资源，归档时按 task-spec 归一为 `<本机>/…` 或 `~/…` 占位。
 - 提交信息遵循 `.trae/rules/git-commit-message.md`；类型字典与变更集条目前缀见 `skills/fxri-release-changelog/references/changelog-format.md`。

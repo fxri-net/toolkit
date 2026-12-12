@@ -37,6 +37,7 @@ export const RELEASE_NOTES_DEFAULT = ".toolkit/cache/release/release-notes.md"
 const KIND_SPECS = {
   plan: { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "entity", ext: "md" },
   "plan-shown": { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "entity", ext: "shown" },
+  "plan-note": { lifecycle: "cache", scope: "project", dir: "cache/plan", shape: "entity", ext: "note" },
   report: { lifecycle: "cache", scope: "project", dir: "cache/report", shape: "entity", ext: "json" },
   verify: { lifecycle: "cache", scope: "project", dir: "cache/verify", shape: "entity", ext: "json" },
   "version-intent": { lifecycle: "cache", scope: "project", dir: "cache/release", shape: "singleton", singleton: "version-intent.json" },

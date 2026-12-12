@@ -122,7 +122,7 @@ export function scanClean(root: string, categories: readonly CleanCategory[]): C
           for (const file of readdirSync(full, { withFileTypes: true })) {
             const filePath = join(full, file.name)
             const planHash =
-              entry.name === "plan" ? /^(\d{8}-[0-9a-f]{12})\.(md|shown)$/.exec(file.name)?.[1] : undefined
+              entry.name === "plan" ? /^(\d{8}-[0-9a-f]{12})\.(md|shown|note)$/.exec(file.name)?.[1] : undefined
             const reportHit = entry.name === "report" && [...hashes].some((item) => file.name.includes(item))
             const covered = entry.name === "plan" ? Boolean(planHash && hashes.has(planHash)) : reportHit
             if (covered) {
