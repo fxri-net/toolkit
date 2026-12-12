@@ -3,19 +3,19 @@ name: fxri-base-safety
 description: 不可逆动作安全：删除、清理、覆盖、迁移、卸载、改写历史、删分支或标签、强制推送、用旧版盖新版之前，使用本技能，先确认范围、回滚方式与用户授权；已经误删时按止损与恢复顺序处理。不适用于：普通只读查询、无删除风险的改码，以及本技能范围之外的流程授权。
 license: MIT
 metadata:
-  version: "0.2.15"
+  version: "0.2.16"
   tier: core
   previousNames: ["fxri-code-safety"]
   type: practice
   scope: general
-  triggers: [删除, 清理, 覆盖, 迁移, 误删恢复, 破坏性操作]
+  triggers: [删除, 清理, 覆盖, 迁移, 误删恢复, 破坏性操作, 改写历史, 强制推送]
   author: fxri
   source: https://github.com/fxri-net/toolkit
 ---
 
 # 破坏性操作安全
 
-> 本技能版本 0.2.15（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.2.16（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -32,6 +32,8 @@ metadata:
 | 方案 / 评审要披露影响 | 本文件「方案阶段披露」+ `references/destructive-ops.md` |
 | 执行删除、清理、迁移 | 本文件「执行前检查」+ `references/destructive-ops.md` |
 | 已经误删，要止损与恢复 | `references/incident-recovery.md` |
+
+没有对应行就直接退出，不必读完。
 
 ## 方案阶段披露（请求授权之前）
 

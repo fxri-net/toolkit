@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.57"
+  version: "1.4.58"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.57（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.58（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -37,6 +37,8 @@ metadata:
 | 无 changesets 项目手工维护 | `references/changelog-format.md` §1–§4 | — |
 
 文中引用 `fxri-plan-task` / `fxri-plan-recap` 时，若未单独安装，读 `toolkit skill status` 打印的「技能源」目录下同名文件。
+
+没有对应行就直接退出，不必读完。
 
 ## 前置检查
 

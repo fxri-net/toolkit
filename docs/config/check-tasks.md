@@ -14,7 +14,7 @@ title: 校验与任务区（check / task）
 | `includeCheckbox` | boolean | `true` | `task check` 是否把正文未勾选的 `- [ ]` 扫为未闭合待办 |
 | `pendingMarkers` | boolean | `true` | `task check` 是否扫描词标记（待办/待实施/…）；只认正文行首子项形态，跳过标题、代码块与引用块 |
 
-`task check` 另校验 `scope` 取值是否在 `.tasks/conventions/index.md` 的端清单内（`common` 恒合法），载体缺失或端清单为空表时跳过；只校验 active 任务，不回溯归档。
+`task check` 另校验 `scope` 取值是否在任务区（默认 `.tasks/`）的 `conventions/index.md` 端清单内（`common` 恒合法），载体缺失或端清单为空表时跳过；只校验 active 任务，不回溯归档。
 
 计划表检查：`task check` 对执行态（进行中 / 阻塞）任务校验七列结构、最新哈希、任务档计划位置、整表预建档与多需求项计划的需求项声明（`plan-requirement`）；搁置 / 待办任务在转进行中时由 `task update` 校验，不因旧计划缓存阻断任务区体检。`--plan-only` 只跑这些检查，供门禁前置步骤只读调用。`.changeset/` 下出现 `consolidated-*` 聚合文件按错误阻断，要求恢复原文件后逐文件处理。
 

@@ -59,7 +59,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 作用域（scope） | 按项目 / 目录决定技能是否生效：策略规则、白名单 / 黑名单、标记与 git 远端；默认全域；技能矩阵与内容闸门联动 | [CLI 参考](./docs/cli/scope.md) · [配置参考](./docs/config/activation.md) |
 | 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
 | 技能使用情况（usage） | 统计技能调用次数、触发词与结果；默认关闭、不联网、数据只留本机 | [CLI 参考](./docs/cli/usage.md) · [技能使用情况概览](./docs/usage/index.md) |
-| 规范载体（convention） | 把任务里提炼的规范收进 `.tasks/conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions规范沉淀地) |
+| 规范载体（convention） | 把任务里提炼的规范收进任务区（默认 `.tasks/`）的 `conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions规范沉淀地) |
 | 发版与更新日志（release） | 封装 changesets 发版、分组标题本地化 | [CLI 参考](./docs/cli/release.md) |
 | 升级迁移（upgrade） | 旧工程与本机契约数据一键迁移，涵盖三层配置、工程脚本、技能旧名、规范载体，以及状态与事件的版本；支持预演、复检与备份恢复 | [升级迁移](./docs/cli/upgrade.md) |
 | 回收站（trash） | 用户可见删除先入项目内回收站，可列出、恢复、按策略清理与统计 | [CLI 参考](./docs/cli/trash.md) |

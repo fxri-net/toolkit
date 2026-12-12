@@ -3,7 +3,7 @@ name: fxri-plan-review
 description: 方案复核：上下文里已有落档任务或明确任务清单，且要复核拆分是否合理、有没有漏项、粒度是否合适，或盘点跨任务的重合与废弃候选时，使用本技能。不适用于：方案尚未落档时的讨论、没有既有任务集的评估。
 license: MIT
 metadata:
-  version: "1.2.26"
+  version: "1.2.27"
   tier: core
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 任务方案复核
 
-> 本技能版本 1.2.26（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.2.27（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -23,6 +23,16 @@ metadata:
 - 跨任务处置意图（盘点所有任务 / 哪些能合并 / 有没有该废弃的 / 任务冲突怎么办）也加载，走治理模式
 - 拿不准是否已落档时问用户，不猜
 - 不加载：初次方案讨论、单纯建档 / 归档、会话收尾、发版动作本身，以及「评估技术方案性能 / 依赖版本」等非任务集评估
+
+## 分诊
+
+| 你在做什么 | 读哪节 |
+| --- | --- |
+| 复核单批任务的拆分与粒度 | 本文件「复核清单」+ `references/review-checklist.md` |
+| 跨任务盘点、合并或废弃 | 本文件「治理模式」+ `references/governance.md` |
+| 判断该不该触发复核 | 本文件「何时使用」 |
+
+没有对应行就直接退出，不必读完。
 
 ## 治理模式
 
@@ -105,5 +115,5 @@ metadata:
 
 - 复核清单、反例与输出模板：`references/review-checklist.md`
 - 该触发 / 不该触发样例：`references/trigger-examples.md`
-- 任务粒度与提交边界：`fxri-plan-task/references/task-spec.md`（仓库另有 `SPEC.md` 时一并遵循）
+- 任务粒度与提交边界：`fxri-plan-task/references/task-spec.md`（仓库另有 `SPEC.md` 时一并遵循；该技能未安装时读 `toolkit skill status` 打印的技能源目录下同名文件）
 - 执行态入口体检（冲突 + 方案合规）：`fxri-plan-task/references/conflict-check.md`（只查最近一轮是否体检、合规结论是否落任务档、阻断是否经授权）兄弟技能路径不存在时，改读 `toolkit skill status` 打印的「技能源」目录下同名文件（包内真源）

@@ -1804,7 +1804,7 @@ Commands:
   install [options]             安装技能（默认按现场判定作用域：仓库内写项目面副本 + 薄壳，否则写全局目录；包内
                                 skills/ 与 --source 外部来源统一处理）
   lint [options] [dirs...]      校验技能规范（命名族 / 元数据 / frontmatter / 版本双写 / 篇幅 /
-                                references / 敏感信息 / 版本递增）
+                                references / 敏感信息 / 任务区路径 / 版本递增）
   list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
   reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
   route [options]               输出技能路由卡（技能 → 能力首句 / 触发词 / 边界）
@@ -2847,7 +2847,7 @@ Commands:
   install [options]             安装技能（默认按现场判定作用域：仓库内写项目面副本 + 薄壳，否则写全局目录；包内
                                 skills/ 与 --source 外部来源统一处理）
   lint [options] [dirs...]      校验技能规范（命名族 / 元数据 / frontmatter / 版本双写 / 篇幅 /
-                                references / 敏感信息 / 版本递增）
+                                references / 敏感信息 / 任务区路径 / 版本递增）
   list [options]                列出已安装技能（名称 / 简介 / 版本 / 形态）
   reconcile [options]           按当前配置收敛技能产物形态（不改选择集、不新增技能）
   route [options]               输出技能路由卡（技能 → 能力首句 / 触发词 / 边界）

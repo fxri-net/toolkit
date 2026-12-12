@@ -3,7 +3,7 @@ name: fxri-test-tty
 description: 交互路径真终端验证：本次任务改了选择、确认、向导等交互代码，或需要验证选择列表、多选、确认框、向导与取消中断的真实按键流转，或交互手工能过但脚本断言失败（输出噪声、默认值、配置查找穿透）时，使用本技能，用伪终端驱动并断言退出码与落盘产物。不适用于：单元测试、快照测试、非 TTY 的输出断言、浏览器 UI 自动化。
 license: MIT
 metadata:
-  version: "0.2.9"
+  version: "0.2.10"
   tier: optional
   type: practice
   scope: cli
@@ -14,7 +14,7 @@ metadata:
 
 # 交互路径真终端测试
 
-> 本技能版本 0.2.9（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.2.10（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 本技能沉淀自一轮 `node-pty` + Windows ConPTY 真机实测：5 条交互路径、13 项断言全部通过，覆盖选择与取消、两级向导、多选与确认；抽象为「CLI 入口 + 交互用例表」，不绑定具体命令。
 
@@ -24,7 +24,7 @@ metadata:
 - 交互行为无法用 `--yes` 或参数化路径覆盖，必须验证真实按键流转。
 - 交互测试「手工能过、脚本断言失败」：输出噪声、确认框默认值、配置查找穿透等。
 
-不适用：单元测试、快照测试、非 TTY 的 stdout 断言、浏览器 UI 自动化。
+不适用于：单元测试、快照测试、非 TTY 的 stdout 断言、浏览器 UI 自动化。
 
 ## 分诊
 

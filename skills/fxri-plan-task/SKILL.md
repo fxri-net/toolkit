@@ -3,19 +3,19 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.130"
+  version: "1.14.131"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
   scope: general
-  triggers: [任务建档, 任务归档, 任务分解, 计划表, 落盘, 开工授权]
+  triggers: [任务建档, 任务归档, 任务分解, 计划表, 落盘, 开工授权, 任务校验]
   author: fxri
   source: https://github.com/fxri-net/toolkit
 ---
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.130（随包分发）。被问版本时即报此值；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.131（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -44,7 +44,9 @@ metadata:
 | `task check` / `status` 报可修复告警，判断是否问用户执行修复 | `references/warning-actions.md` | 其余 |
 | 读写或修订载体、处置存量或 v1 / v2 升级、落笔条文与文风 | 本技能 conventions 四篇（规则、读写、迁移、模板） | 无 |
 
-`references/task-spec.md`、`references/plan-table.md` 是规则真源，本文件只写流程。conventions 四篇为 `references/` 下 `conventions-spec.md`（规则）/ `conventions-maintenance.md`（读写）/ `conventions-migration.md`（迁移）/ `conventions-templates.md`（模板）。不涉场景不读；兄弟技能未装时读 `toolkit skill status`「技能源」目录同名文件。
+`references/task-spec.md`、`references/plan-table.md` 是规则真源，本文件只写流程；conventions 四篇见 `references/conventions-spec.md`（维护、迁移、模板为同目录 `conventions-*` 篇）。不涉场景不读；兄弟技能未装时读 `toolkit skill status`「技能源」目录同名文件。
+
+没有对应行就直接退出，不必读完。
 
 ## 工作流
 

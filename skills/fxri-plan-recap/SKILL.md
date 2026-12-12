@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.19"
+  version: "1.8.20"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.19（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.20（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -41,6 +41,8 @@ metadata:
 | 读写 conventions 载体 | 本文件 R3 + `../fxri-plan-task/references/conventions-spec.md`、`conventions-maintenance.md` | 其余 |
 
 兄弟技能路径不存在时，改读 `toolkit skill status` 打印的「技能源」目录下同名文件。
+
+没有对应行就直接退出，不必读完。
 
 ## 核心规则
 
@@ -88,7 +90,7 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 1. **全量回放**：按时间线回放本会话，产出**全部任务候选清单**（结论、决策及理由、代码改动、未告知用户的改动、未建档或未归档的改动、未尽事项、用户明示要求记录的内容；无关闲聊不记）。⚠️ 决策及其理由必须记——会话一关就丢
 2. **事前核对（防漏档关口）**：候选清单每条附时间证据级别（0/1/2/3），**先输出给用户确认无遗漏**，确认后才落盘
 3. **逐条落盘**（先查后写；格式见 `../fxri-plan-task/references/task-spec.md`，兄弟路径不存在时读包内真源）：
-   - 多仓会话逐仓逐任务建档：每个产生改动的仓库各自独立建档（一任务一档，不得合并）；只读参与的仓库不建档；是否需建档以 `fxri-plan-task/references/scope.md` 为唯一判定
+   - 多仓会话逐仓逐任务建档：每个产生改动的仓库各自独立建档（一任务一档，不得合并）；只读参与的仓库不建档；是否需建档以 `fxri-plan-task/references/scope.md` 为唯一判定（该技能未安装时读 `toolkit skill status` 打印的技能源目录下同名文件）
    - 有对应任务 → 更新原文件，正文追加结论与决策，时间字段按 R1 校准
    - 无对应任务但有独立成果 → 按规范建档，`created` 取任务真实创建日；未告知用户的改动先补披露再建档
    - 未尽事项 → 拆独立任务；用户表达暂缓、以后再做等暂缓意图时落 `搁置`（示例非穷举，按语义判定），并按 task-spec §2.3 在正文首个二级标题处写 `## 搁置` 四行（搁置原因 / 重启条件 / 进度锚点 / 搁置日期），否则落 `待办`；不留游离待办。收尾动作不单独成档，缺归档须补档（见 R2）
