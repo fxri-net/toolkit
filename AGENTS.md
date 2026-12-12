@@ -42,7 +42,7 @@
 - **门禁默认阻断，授权偏离只提醒**：任务档写 `> 门禁豁免：<id>（用户原句「…」）`（`task add/update --waive/--waive-proof`）后，该可豁免项在 `task verify` / `task check` / `task commit` 只提醒并留痕；`task commit` 写入 `Gate-Waiver` 尾注，流水线按提交范围放行。类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项清单以 `src/gates/registry.ts` 为单一真源。
 - **格式化不扩大 diff**：数据文件保持既有紧凑格式（短数组与纯标量对象写一行）；格式化只改必要处，不整文件重排。
 - **派生点在动手阶段补齐**：生成物（规则页、升级对照、候选目录、环境变量、退出码）、版本表、快照、导航与索引、变更集一次改完，不靠门禁逐轮报错；本地 `pnpm verify` 会先跑「派生同步（自动修复）」，`--full` 与流水线只读、不写盘。
-- **版本增量**：`scripts/check-version-deltas.mjs` 已挂 `pnpm verify`；本地按 `--base HEAD`、CI 按 `VERIFY_DIFF_BASE`、全量按最近发布标签校验，历史整理后按其区间模式复核。只报不改。
+- **版本增量**：`scripts/check-version-deltas.mjs` 已挂 `pnpm verify`；两段式兼容标记与包版本按发布基线（最近可达稳定标签，无标签回退上游 merge-base）校验净增量，三段式内容 / 规则版本逐提交校验单步递增，批次内连跳用历史整理收敛；版本面判定不读 HEAD 或 `VERIFY_DIFF_BASE`，`--base` / `--range` 仅用于历史整理审计。只报不改。
 - **检查一次列全、修复一次改完**：同一轮检查须把所有问题一并列出（检查命令不得只报首个问题），修复时全量检索同类点一次改完再重跑，不逐条试错；预检类命令（如 `task commit`）把可并行判定的问题聚合后一次抛出。
 - **验收与提交须串联失败即止**：`node dist/cli.js task verify` 与 `node dist/cli.js task commit` 之间用 `&&` 串联或分步执行，禁止用 `;`；步骤失败命中环境抖动特征（文件占用 / 权限 / 超时）时自动重试一次并打印提示，重试仍失败才判未过。
 - **覆盖率门禁按职责分层**：阈值、分层清单与本地口径以 `scripts/check-coverage.mjs` 为唯一真源；通过时给一行结论，失败才展开未覆盖明细。
@@ -90,6 +90,7 @@
 - 技能：新增、删除、改名或 description 变更后，用 `pnpm dev skill install`（等价 `node dist/cli.js skill install`）按缺省作用域安装到全局技能目录；本仓不维护项目面技能副本与薄壳，`.agents/skills/` 只放 `task init` 生成的 `toolkit-conventions` 规范入口壳。
 - 规则：`.trae/rules/git-commit-message.md` 由 `node dist/cli.js rule sync` 生成（含 `generated_by` / `generated_sha256`，勿手改）；`.trae/rules/agents.md` 是只指向仓库根 `AGENTS.md` 的薄壳。手改或未同步由 `src/__tests__/rules-sync.test.ts` 拦截。
 - CLI：技能正文与全局规则里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`（对外分发的规则与技能文本仍保留 `toolkit` 写法）；改 `src/` 后先 `pnpm build`，保证验证的是最新代码。
+- 触发结构与漏触发反查：`node scripts/eval-triggers.mjs` 校验语料每条原话至少命中一个触发词并输出覆盖率；`node scripts/audit-skills.mjs` 复用技能校验输出结构缺口，会话正文可读时反查漏触发候选。两者只读、不挂门禁。
 - 全局安装只服务其他项目；`scripts/check-skill-live.mjs` 只作可选环境体检，不进门禁。
 
 ## 维护者发布前核对
@@ -97,8 +98,8 @@
 > 本节仅本包维护者发布 `@fxri/toolkit` 时适用；使用技能的项目无需执行。内容不随包分发。
 
 - [ ] name：`fxri-<族>-<主题>`、与目录名一致、≤64 字符，族已在 `skills/namespaces.json` 登记
-- [ ] metadata.type / metadata.scope / metadata.triggers 已声明（type ∈ profile / practice / template；triggers 为非空短触发词，新技能建议 3–6 个）
-- [ ] description：按四段式（域定义 / 准入 / 退出 / 唯一排除），≤400 字，排除项 ≤1，不列正文条款清单
+- [ ] metadata.type / metadata.scope / metadata.triggers 已声明（type ∈ profile / practice / template；triggers 为 6–10 个短触发词，新技能建议先从用户说法里取）
+- [ ] description：三段式（能力一句 / `用于：` 4–6 条用户说法 / `不用于：` 相邻域一行），120–400 字，第三人称，不写「意图 / 范围 / 产物」分段与跨技能共用元指令，排除项 ≤1，不列正文条款清单
 - [ ] metadata.version：内容变更即递增，且与正文首部版本声明一致
 - [ ] 主干 SKILL.md 控制在篇幅告警线内（默认档见 `node dist/cli.js skill lint --help`），细节下沉 `references/`，可复制资产放 `assets/`
 - [ ] 引用的 references / assets 相对路径有效

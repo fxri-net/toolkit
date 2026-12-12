@@ -33,7 +33,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       # 覆盖率仅在 ubuntu 采集：v8 provider 的统计结果存在跨平台差异，双平台跑只会引入抖动，且覆盖率是增幅门槛而非回归指标，单平台足够
-      # 文档站构建按本次改动面裁剪：base 取 push 的 before / PR 的 base，首推与强推取不到时脚本内保守全跑
+      # 文档站构建与覆盖率按本次改动面裁剪：base 取 push 的 before / PR 的 base；版本检查不读该 base，固定取发布标签
       - name: 门禁校验（全量）
         env:
           VERIFY_DIFF_BASE: ${{ github.event.before || github.event.pull_request.base.sha }}

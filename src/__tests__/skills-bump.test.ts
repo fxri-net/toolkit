@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "nod
 import { dirname, join } from "node:path"
 import { bumpSkillVersions, syncSkillTables } from "../skills/bump"
 import { bumpVersion, isValidVersion } from "../skills/versioning"
+import { resolveReleaseBaseline } from "../version/baseline"
 import { tempDir } from "./helpers"
 
 let root = ""
@@ -22,7 +23,7 @@ function writeSkill(dir: string, name: string, options: SkillFixture = {}): stri
   const body = options.bodyVersion === null ? null : (options.bodyVersion ?? version)
   const skillDir = join(dir, name)
   mkdirSync(skillDir, { recursive: true })
-  const lines = ["---", `name: ${name}`, "description: 测试技能：域定义；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。"]
+  const lines = ["---", `name: ${name}`, "description: 测试技能：版本递增夹具；只要 AI 本次任务涉及这个域就加载——意图：验证版本改写；范围：测试技能目录；产物：两处版本声明；无需用户点名。进入后按分诊取用；唯一不覆盖：无。"]
   if (options.license !== false) lines.push("license: MIT")
   lines.push("metadata:", `  version: "${version}"`, "  tier: core", "  author: fxri", "  source: https://github.com/fxri-net/toolkit", "---", "", `# ${name}`, "")
   if (body !== null) lines.push(`> 本技能版本 ${body}（测试）`, "")
@@ -229,6 +230,16 @@ describe("bumpSkillVersions", () => {
     expect(isValidVersion("1.2.3")).toBe(true)
     expect(isValidVersion("1.2.3-beta.1")).toBe(true)
     expect(isValidVersion("1.2")).toBe(false)
+  })
+
+  it("发布基线优先取可达稳定标签，无标签且无上游时显式不可用", () => {
+    writeSkill(root, "fxri-alpha")
+    commitAll(root, "init")
+    const none = resolveReleaseBaseline(root)
+    expect(none).toMatchObject({ ref: null, source: "none" })
+    expect(none.warnings.join("")).toContain("发布基线不可用")
+    execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "tag", "v1.0.0"], { cwd: root, stdio: "pipe" })
+    expect(resolveReleaseBaseline(root)).toMatchObject({ ref: "v1.0.0", source: "tag" })
   })
 })
 

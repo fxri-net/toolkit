@@ -417,7 +417,7 @@ const parallelSteps = [
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
   { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
   { id: "version-markers", label: "版本标记统一两段式", args: ["scripts/check-version-markers.mjs"] },
-  // 版本增量：跳级 / 同批次重复递增 / 内容与版本不联动 / 镜像不一致；全量按最近发布标签复核
+  // 版本增量：跳级 / 发布批次净增 / 内容与版本不联动 / 镜像不一致；基线取发布标签
   { id: "version-deltas", label: "版本增量（跳级 / 重复递增）", args: ["scripts/check-version-deltas.mjs", ...(full ? ["--last-tag"] : [])] },
   // 退出码数值唯一来源：阻止 src 下重新出现 2 / 3 / 130 字面量
   { id: "exit-codes", label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"], skip: touched(["src/"]) ? undefined : "未触及 src" },
@@ -738,7 +738,7 @@ function activeTaskStatuses(tasksDir) {
   return statuses
 }
 
-// 全量尝试计数与原因记录：同一批次（按 HEAD 判定）最多两次，第三次须 --force
+// 全量尝试计数与原因记录：同一提交轮次（按 HEAD 判定）最多两次，第三次须 --force
 const FULL_RUN_ATTEMPTS = join(root, ".toolkit", "cache", "verify", "full-run-attempts.json")
 const FULL_RUN_REASON = join(root, ".toolkit", "cache", "verify", "full-run-reason.md")
 
@@ -756,7 +756,7 @@ function readFullRunAttempts() {
   }
 }
 
-// 本批次尝试次数：只数同一 HEAD 的记录，提交后自然进入新批次
+// 本提交轮次尝试次数：只数同一 HEAD 的记录，提交后自然进入下一轮次
 function batchAttempts(head) {
   return readFullRunAttempts().filter((item) => item?.head === head).length
 }
@@ -787,12 +787,12 @@ function missingVerifyStamps(keys) {
   return keys.filter((key) => !existsSync(verifyStampFile(key)))
 }
 
-// 原因落盘：记录时间、批次、任务键、授权原句（审计）与任务级门禁反查结果
+// 原因落盘：记录时间、提交轮次、任务键、授权原句（审计）与任务级门禁反查结果
 function recordFullRunReason({ head, reason, authorization, taskKeys, missing }) {
   const now = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" })
   const lines = [
     `- 时间：${now}`,
-    `- 批次：${head}`,
+    `- 提交轮次：${head}`,
     `- 意图：${fullIntent}`,
     `- 原因分类：${fullReasonKind}`,
     `- 修复任务：${fullReasonTask || "无（发布前流程）"}`,

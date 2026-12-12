@@ -54,6 +54,12 @@ function runCaptured(dir: string, ...args: string[]): { status: number | null; s
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" }
 }
 
+// 带环境变量运行：用于验证版本检查不受 VERIFY_DIFF_BASE 影响
+function runEnv(dir: string, env: Record<string, string>, ...args: string[]): { status: number; output: string } {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } })
+  return { status: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}` }
+}
+
 // 最小技能：两处版本声明一致
 function skill(version: string, extra = ""): string {
   return [
@@ -126,7 +132,7 @@ describe("版本增量检查", () => {
     commit(dir, "主题 2.9")
     const result = run(dir, "--range", "HEAD~2..HEAD")
     expect(result.status).toBe(1)
-    expect(result.output).toContain("同一未发布批次内递增 2 次")
+    expect(result.output).toContain("批次内跨级：2.7 → 2.9")
   })
 
   it("包版本跨级递增报错", () => {
@@ -135,7 +141,7 @@ describe("版本增量检查", () => {
     commit(dir, "包版本跨级")
     const result = run(dir, "--range", "HEAD~1..HEAD")
     expect(result.status).toBe(1)
-    expect(result.output).toContain("跨级递增：2.0.0 → 2.0.3")
+    expect(result.output).toContain("批次内跨级：2.0.0 → 2.0.3")
   })
 
   it("技能表版本与 frontmatter 不一致报错", () => {
@@ -194,4 +200,50 @@ describe("版本增量检查", () => {
     expect(result.status).toBe(1)
     expect(result.output).toContain("跨级")
   }, 120000)
+
+  it("默认取发布标签：两段式面两次内容变更只升一次版本，且不受 VERIFY_DIFF_BASE 影响", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', ...theme("2.7") })
+    git(dir, "tag", "v2.0.0")
+    for (const [file, content] of Object.entries(theme("2.8"))) writeFileSync(join(dir, file), content, "utf8")
+    commit(dir, "第一次")
+    for (const [file, content] of Object.entries(theme("2.8"))) writeFileSync(join(dir, file), `${content}\n`, "utf8")
+    commit(dir, "第二次")
+    const result = runEnv(dir, { VERIFY_DIFF_BASE: "HEAD~1" })
+    expect(result.status).toBe(0)
+    expect(result.output).toContain("发布基线 v2.0.0")
+  })
+
+  it("发布基线不可用：告警并跳过批次判定，--strict 失败", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', "skills/fxri-alpha/SKILL.md": skill("1.0.0") })
+    writeFileSync(join(dir, "skills/fxri-alpha/SKILL.md"), skill("1.0.1", "补充说明。\n"), "utf8")
+    commit(dir, "无标签仓库")
+    const loose = runCaptured(dir)
+    expect(loose.status).toBe(0)
+    expect(`${loose.stdout}${loose.stderr}`).toContain("发布基线不可用")
+    expect(run(dir, "--strict").status).toBe(1)
+  })
+
+  it("陈旧分支按同线最高发布版本拦截", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n', ...theme("2.0") })
+    git(dir, "tag", "v2.0.0")
+    for (const [file, content] of Object.entries(theme("2.5"))) writeFileSync(join(dir, file), content, "utf8")
+    commit(dir, "主线版本")
+    git(dir, "tag", "v2.0.5")
+    git(dir, "checkout", "-b", "old", "v2.0.0")
+    for (const [file, content] of Object.entries(theme("2.1"))) writeFileSync(join(dir, file), content, "utf8")
+    commit(dir, "旧分支版本")
+    const result = run(dir)
+    expect(result.status).toBe(1)
+    expect(result.output).toContain("低于同线最高发布版本 2.5")
+  })
+
+  it("新增技能无基线时不阻断", () => {
+    const dir = fakeRepo({ "package.json": '{"version":"2.0.0"}\n' })
+    git(dir, "tag", "v2.0.0")
+    mkdirSync(join(dir, "skills", "fxri-new"), { recursive: true })
+    writeFileSync(join(dir, "skills/fxri-new/SKILL.md"), skill("0.1.0"), "utf8")
+    commit(dir, "新增技能")
+    const result = run(dir)
+    expect(result.status).toBe(0)
+  })
 })

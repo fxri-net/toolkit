@@ -33,7 +33,9 @@ test:
   stage: test
   interruptible: true
   # 覆盖率门禁按本次推送的改动行判定；首个提交无 before 时脚本降级为只校验全局下限
+  # 版本检查取发布基线（最近稳定标签），必须完整克隆才能取到历史与标签
   variables:
+    GIT_DEPTH: "0"
     VERIFY_DIFF_BASE: $CI_COMMIT_BEFORE_SHA
   needs:
     - toolchain:spec

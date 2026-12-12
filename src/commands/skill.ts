@@ -1761,6 +1761,8 @@ export function registerSkillsCommands(program: Command): void {
             return
           }
         }
+        // 基线：显式 --base > HEAD；三段式内容版本按每次变更递增
+        const base = options.base?.trim() || "HEAD"
         const results = bumpSkillVersions({
           skillsDirs: options.dir && options.dir.length > 0 ? options.dir : [join(process.cwd(), "skills")],
           names: name ? [name] : undefined,
@@ -1769,7 +1771,7 @@ export function registerSkillsCommands(program: Command): void {
           set: options.set,
           from: options.from as "frontmatter" | "body" | undefined,
           dryRun: options.dryRun,
-          base: options.base ?? "HEAD",
+          base,
           force: options.force,
         })
         // 技能表同步：本包缺省开启；外部目录须显式传文件，--no-sync-tables 可关闭
@@ -2156,10 +2158,10 @@ export function registerSkillsCommands(program: Command): void {
       }
     })
 
-  // 技能路由卡：只读输出「技能 → 意图 / 范围 / 产物 / 唯一不覆盖」，供会话开始或写前浏览
+  // 技能路由卡：只读输出「技能 → 能力首句 / 触发词 / 边界」，供会话开始或写前浏览
   skillsCmd
     .command("route")
-    .description("输出技能路由卡（技能 → 意图 / 范围 / 产物 / 不适用）")
+    .description("输出技能路由卡（技能 → 能力首句 / 触发词 / 边界）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: { format?: string } = {}) => {
       try {

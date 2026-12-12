@@ -67,7 +67,7 @@ for (const name of skillNames) {
 }
 checkSkillBump()
 
-// 技能内容改动但版本未递增：本地 preflight 与 CI 共用；干净检出无 diff 时自然跳过
+// 技能内容改动但版本未递增：三段式内容版本按每次变更递增，比较对象是 HEAD
 function checkSkillBump() {
   const changed = spawnSync("git", ["status", "--porcelain", "--", "skills"], { cwd: root, encoding: "utf8" })
   if (changed.status !== 0) return

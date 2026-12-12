@@ -15,6 +15,7 @@ import {
   buildVersionSurfaces,
   jsonField,
 } from "./version-surfaces.mjs"
+import { compareVersion, resolveReleaseBaseline } from "./version-baseline.mjs"
 
 const root = process.cwd()
 const args = process.argv.slice(2)
@@ -118,6 +119,16 @@ function changedPaths(fromRev, toRev, paths) {
 }
 
 // 内容是否发生实质变化：仅版本行变化不算
+// 基线与终态之间的改动路径：区别于 contentChanged 的「父子提交」比较
+function changedBetween(fromRev, toRev, paths) {
+  if (toRev === null) {
+    const diff = git("diff", "--name-only", fromRev, "--", ...paths)
+    const untracked = git("ls-files", "--others", "--exclude-standard", "--", ...paths)
+    return `${diff ?? ""}\n${untracked ?? ""}`.split("\n").filter(Boolean)
+  }
+  return (git("diff", "--name-only", fromRev, toRev, "--", ...paths) ?? "").split("\n").filter(Boolean)
+}
+
 // 兼容性产物是否变化：只对显式登记 warnContent 的面提示版本未递增
 function warnContentChanged(surface, fromRev, toRev) {
   const paths = surface.warnContent ?? []
@@ -280,13 +291,16 @@ function checkRulesAnchors(finalRev) {
   }
 }
 
-// 单个区间检查：逐提交检查增量
+// 区间内触及指定路径的提交：按路径裁剪，避免逐提交扫描无关版本面
+function commitsTouching(base, head, paths) {
+  return (git("rev-list", "--reverse", `${base}..${head}`, "--", ...paths) ?? "").split("\n").filter(Boolean)
+}
+
+// per-change 面：每次内容变更必须单步递增；只遍历触及该面的提交
 function checkCommits(surfaces, base, head) {
-  const commits = (git("rev-list", "--reverse", `${base}..${head}`) ?? "").split("\n").filter(Boolean)
-  const changedCount = new Map()
   for (const surface of surfaces) {
     if (surface.kind === "timestamp") continue
-    for (const commit of commits) {
+    for (const commit of commitsTouching(base, head, surface.content ?? [surface.source])) {
       const parent = git("rev-parse", `${commit}^`)?.trim()
       if (!parent) continue
       const before = readSurfaceVersion(surface, parent)
@@ -296,20 +310,70 @@ function checkCommits(surfaces, base, head) {
       if (!from || !to) continue
       const changed = contentChanged(surface, parent, commit)
       const where = commitLabel(commit)
-      if (surface.kind === "per-change") {
-        if (changed && sameVersion(from, to)) fail(surface.label, where, `内容有改动但版本未递增：${from}`)
-        if (!changed && !sameVersion(from, to)) fail(surface.label, where, `内容未变却递增：${from} → ${to}`)
-        if (!sameVersion(from, to) && !legalStep(from, to, surface.width)) fail(surface.label, where, `跨级递增：${from} → ${to}`)
-      } else {
-        if (!sameVersion(from, to)) changedCount.set(surface.id, (changedCount.get(surface.id) ?? 0) + 1)
-        if (!sameVersion(from, to) && !legalStep(from, to, surface.width)) fail(surface.label, where, `跨级递增：${from} → ${to}`)
-        if (sameVersion(from, to) && warnContentChanged(surface, parent, commit)) {
-          warn(surface.label, where, `兼容性产物有改动但版本未递增：${from}（需人工确认是否升版）`)
-        }
-      }
+      if (changed && sameVersion(from, to)) fail(surface.label, where, `内容有改动但版本未递增：${from}`)
+      if (!changed && !sameVersion(from, to)) fail(surface.label, where, `内容未变却递增：${from} → ${to}`)
+      if (!sameVersion(from, to) && !legalStep(from, to, surface.width)) fail(surface.label, where, `跨级递增：${from} → ${to}`)
     }
   }
-  return { commits, changedCount }
+}
+
+// 版本面净内容变化：技能面忽略纯版本行差异，其余文件与引用变更照常计入
+function surfaceContentChanged(surface, base, finalRev, changedFiles) {
+  const paths = surface.content ?? [surface.source]
+  const inside = (file) => paths.some((prefix) => file === prefix || file.startsWith(`${prefix.replace(/\/$/, "")}/`))
+  const changed = [...changedFiles].filter(inside)
+  if (changed.length === 0) return false
+  if (surface.format !== "skill") return true
+  if (changed.some((file) => file !== surface.source)) return true
+  const before = readAt(base, surface.source)
+  const after = readAt(finalRev, surface.source)
+  if (before === null || after === null) return true
+  return stripSkillVersion(before) !== stripSkillVersion(after)
+}
+
+// 净增量判定：批量面只看发布基线到终态，不按提交次数累计
+// 内容变 → 必须相对发布基线单步递增；内容未变 → 版本不得变（contentVersioned 面报错、其余告警）
+function checkBatchSurfaces(surfaces, base, finalRev, monotonicRef) {
+  const where = finalRev === null ? "工作区" : commitLabel(finalRev)
+  const paths = [...new Set(surfaces.flatMap((surface) => surface.content ?? [surface.source]))]
+  const changedFiles = new Set(changedBetween(base, finalRev, paths))
+  const changedUnder = (prefixes) =>
+    [...changedFiles].some((file) => prefixes.some((prefix) => file === prefix || file.startsWith(`${prefix.replace(/\/$/, "")}/`)))
+
+  for (const surface of surfaces) {
+    const before = readSurfaceVersion(surface, base)
+    const after = readSurfaceVersion(surface, finalRev)
+    const from = versionText(before)
+    const to = versionText(after)
+    if (!from && to) {
+      if (surface.contentVersioned) warn(surface.label, where, `新增版本面 ${to}（发布基线中不存在），跳过增量判定`)
+      continue
+    }
+    if (from && !to) continue
+    if (!from || !to) continue
+    const changed = surfaceContentChanged(surface, base, finalRev, changedFiles)
+    if (sameVersion(from, to)) {
+      if (changed && surface.contentVersioned) {
+        fail(surface.label, where, `净内容有改动但版本未递增：${from}`)
+      } else if (changed && surface.warnContent && changedUnder(surface.warnContent)) {
+        warn(surface.label, where, `兼容性产物有改动但版本未递增：${from}（需人工确认是否升版）`)
+      }
+      continue
+    }
+    if (changed) {
+      if (!legalStep(from, to, surface.width)) fail(surface.label, where, `批次内跨级：${from} → ${to}`)
+      if (monotonicRef) {
+        const published = versionText(readSurfaceVersion(surface, monotonicRef))
+        if (published && compareVersion(to, published) < 0) {
+          fail(surface.label, where, `低于同线最高发布版本 ${published}：${to}（陈旧分支合并需按当前发布线取版本）`)
+        }
+      }
+    } else {
+      const message = `净内容与发布基线一致却递增：${from} → ${to}`
+      if (surface.contentVersioned) fail(surface.label, where, `内容未变却递增：${from} → ${to}`)
+      else warn(surface.label, where, `${message}（可回退版本）`)
+    }
+  }
 }
 
 // 工作区检查：HEAD / 基线到当前文件
@@ -338,33 +402,14 @@ function checkWorkingTree(surfaces, base) {
   return changedCount
 }
 
-// 批次上限：同一未发布批次同一面最多一次增量
-function checkBatchTotals(surfaces, base, changedCount, finalRev) {
-  for (const surface of surfaces) {
-    if (surface.kind !== "batch" && surface.kind !== "release") continue
-    const count = changedCount.get(surface.id) ?? 0
-    if (surface.kind === "batch" && count > 1) {
-      const from = versionText(readSurfaceVersion(surface, base))
-      const to = versionText(readSurfaceVersion(surface, finalRev))
-      fail(surface.label, "批次", `同一未发布批次内递增 ${count} 次：${from} → ${to}`)
-    }
-    const from = versionText(readSurfaceVersion(surface, base))
-    const to = versionText(readSurfaceVersion(surface, finalRev))
-    if (from && to && !sameVersion(from, to) && !legalStep(from, to, surface.width)) {
-      fail(surface.label, "批次", `批次内跨级：${from} → ${to}`)
-    }
-  }
-}
-
-// 时间锚点逐提交联动：内容变则锚点变，锚点变则内容变
+// 时间锚点逐提交联动：只检查触及该模块的提交，内容变则锚点变，锚点变则内容变
 function checkAnchorCommits(base, head) {
   const modulesDir = join(root, RULES_ANCHOR.modules)
   if (!existsSync(modulesDir)) return
-  const commits = (git("rev-list", "--reverse", `${base}..${head}`) ?? "").split("\n").filter(Boolean)
   for (const entry of readdirSync(modulesDir)) {
     if (!entry.endsWith(".md")) continue
     const file = `${RULES_ANCHOR.modules}/${entry}`
-    for (const commit of commits) {
+    for (const commit of commitsTouching(base, head, [file])) {
       const parent = git("rev-parse", `${commit}^`)?.trim()
       if (!parent) continue
       const before = readAt(parent, file)
@@ -413,13 +458,27 @@ if (!isGitRepo()) {
 const allSurfaces = buildVersionSurfaces(root)
 const rangeArg = valueOf("--range")
 const baseArg = valueOf("--base")
-const envBase = (process.env.VERIFY_DIFF_BASE ?? "").trim()
-const mode = rangeArg ? "range" : has("--last-tag") ? "last-tag" : "base"
-const base = mode === "range" ? rangeArg.split("..")[0] : mode === "last-tag" ? git("describe", "--tags", "--abbrev=0")?.trim() : baseArg || envBase || "HEAD"
+const release = resolveReleaseBaseline(root)
 
+// 基线语义：默认与 --last-tag 用发布基线；--range / --base 为显式审计；不再读取 VERIFY_DIFF_BASE
+let base = null
+let monotonicRef = null
+if (rangeArg) {
+  base = rangeArg.split("..")[0]
+} else if (baseArg) {
+  base = baseArg
+} else {
+  base = release.ref
+  monotonicRef = release.highest
+  for (const message of release.warnings) console.warn(`⚠️ ${message}`)
+}
+
+// 发布基线不可用：只做终态镜像与锚点取证，批次判定显式跳过，绝不静默改用 HEAD
 if (!base) {
-  console.error("版本增量检查未找到基线：请传 --base / --range，或确保存在发布标签")
-  process.exit(1)
+  console.warn("版本增量检查：发布基线不可用，已跳过批次版本判定；可传 --base / --range 显式审计")
+  checkMirrors(allSurfaces, null)
+  checkRulesAnchors(null)
+  process.exit(has("--strict") ? 1 : 0)
 }
 if (git("rev-parse", "--verify", "--quiet", base) === null) {
   console.error(`版本增量检查基线不存在：${base}`)
@@ -432,23 +491,21 @@ const surfaces = allSurfaces.filter((surface) => {
   if (existsSync(join(root, surface.source))) return true
   return readAt(base, surface.source) !== null
 })
+const perChange = surfaces.filter((surface) => surface.kind === "per-change")
+const batchSurfaces = surfaces.filter((surface) => surface.kind === "batch" || surface.kind === "release")
 
-let changedCount = new Map()
-if (mode === "range") {
-  const result = checkCommits(surfaces, base, "HEAD")
-  changedCount = result.changedCount
+if (rangeArg) {
+  checkCommits(perChange, base, "HEAD")
   checkAnchorCommits(base, "HEAD")
-  checkBatchTotals(surfaces, base, changedCount, "HEAD")
+  checkBatchSurfaces(batchSurfaces, base, "HEAD", null)
   checkMirrors(surfaces, "HEAD")
   checkRulesAnchors("HEAD")
 } else {
-  const result = checkCommits(surfaces, base, "HEAD")
-  changedCount = result.changedCount
+  checkCommits(perChange, base, "HEAD")
   checkAnchorCommits(base, "HEAD")
   checkAnchorWorkingTree(base)
-  const workingCount = checkWorkingTree(surfaces, "HEAD")
-  for (const [id, count] of workingCount) changedCount.set(id, (changedCount.get(id) ?? 0) + count)
-  checkBatchTotals(surfaces, base, changedCount, null)
+  checkWorkingTree(perChange, "HEAD")
+  checkBatchSurfaces(batchSurfaces, base, null, monotonicRef)
   checkMirrors(surfaces, null)
   checkRulesAnchors(null)
 }
@@ -462,4 +519,5 @@ if (errors.length > 0) {
   for (const item of errors) console.error(`【error】${item}`)
   process.exit(1)
 }
-console.log(`版本增量检查：${surfaces.length - 1} 个版本面通过（基线 ${base}）`)
+const suffix = monotonicRef ? `，同线最高 ${monotonicRef}` : ""
+console.log(`版本增量检查：${surfaces.length - 1} 个版本面通过（发布基线 ${base}${suffix}）`)

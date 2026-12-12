@@ -4,7 +4,7 @@ title: 技能版本递增（skill bump）
 
 # 技能版本递增（skill bump）
 
-> 同源改写 `SKILL.md` 的两处版本声明；技能版本独立于产品包版本，内部规则变更即递增。缺省按 `--base HEAD` 幂等，并同步两张技能表。
+> 同源改写 `SKILL.md` 的两处版本声明；技能版本独立于产品包版本，属三段式内容版本，内容变了就递增一次。缺省以 HEAD 为幂等基线，并同步两张技能表。
 
 ```bash
 toolkit skill bump fxri-plan-task patch                   # 单技能 patch 递增
@@ -14,7 +14,7 @@ toolkit skill bump fxri-plan-review --set 2.0.0           # 直接设定版本�
 toolkit skill bump --dir skills --all patch               # 外部仓：对指定技能目录批量递增
 toolkit skill bump --dir a/skills --dir b/skills --all patch --yes # monorepo 多根
 toolkit skill bump fxri-plan-review --from body           # 两处版本不一致时以正文为准
-toolkit skill bump fxri-plan-task patch --base HEAD       # 内容未变或已相对 HEAD 递增过时跳过
+toolkit skill bump fxri-plan-task patch --base v2.0.20    # 显式指定幂等基线；已相对基线递增过时跳过
 toolkit skill bump fxri-plan-task patch --force           # 跳过幂等判断，强制递增
 toolkit skill bump fxri-plan-task patch --no-sync-tables  # 关闭两张技能表同步
 toolkit skill bump --dir skills --all patch --sync-tables skills/README.md docs/guide/skills.md
@@ -28,7 +28,7 @@ toolkit skill bump --dir skills --all patch --sync-tables skills/README.md docs/
 - **写回前校验**：按待写内容跑一遍 `toolkit skill lint`（内存校验，不重复落盘），存在错误时整体中止、不写半截
 - **预演**：`--dry-run` 只打印 `from → to`，不写盘，但仍按待写内容校验
 - **确认**：`--all` 在交互态需确认；非交互环境须显式 `--yes`
-- **幂等**：缺省 `--base HEAD`；当前版本已领先基线（本次已递增过）或技能内容相对基线未变时跳过并提示，不再累加
+- **幂等**：缺省以 HEAD 为基线；内容未变或已相对该基线递增过时跳过并提示，不重复累加。三段式内容版本按每次变更递增，批次内连跳用历史整理收敛
 - **强制与设值**：`--force` 跳过幂等判断强制递增；`--set` 与当前版本相同时跳过
 - **技能表同步**：缺省同步 `skills/README.md` 与 `docs/guide/skills.md` 的版本列；`--sync-tables [files...]` 指定其他表，`--no-sync-tables` 关闭；`--dir` 外部目录须显式传文件，否则只提示不同步
 - **缺失处置**：文件或行缺失只告警不阻断，`--dry-run` 不写盘

@@ -174,6 +174,7 @@ export function collectSkillSurfaces(root) {
     .map((name) => ({
       id: `skill:${name}`,
       label: `技能 ${name}`,
+      // 技能版本是三段式内容版本：内容变了就单步递增，不按批次合并
       kind: "per-change",
       width: 3,
       format: "skill",

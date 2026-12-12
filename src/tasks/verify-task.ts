@@ -106,6 +106,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/workspace/shell.ts": ["src/__tests__/workspace-shell.test.ts"],
   "src/commands/workspace.ts": ["src/__tests__/workspace-select-cli.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/cli-golden.test.ts"],
   "src/index.ts": ["src/__tests__/api-exports.test.ts"],
+  "src/version/baseline.ts": ["src/__tests__/skills-bump.test.ts"],
   "src/skills/index.ts": ["src/__tests__/skills-list.test.ts"],
   "src/skills/route.ts": ["src/__tests__/skills-list.test.ts"],
   "src/usage/sessions/index.ts": ["src/__tests__/usage-sessions.test.ts"],
