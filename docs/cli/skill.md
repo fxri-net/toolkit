@@ -164,8 +164,8 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 
 ### 技能路由卡（route）
 
-- 逐技能一行，取 `description` 首句、`metadata.triggers` 与 `不用于：` 段，缺项显示 `—`
-- 只读参考：不改加载机制、看过也不自动加载；JSON 逐条含 `name` / `summary` / `triggers` / `exclude`
+- 逐技能一行，取 `description` 首句、`metadata.triggers` 与边界段（兼容不适用于 / 不归本技能等写法），缺项显示 `—`
+- 只读参考：不改加载机制、看过也不自动加载；JSON 含 `name` / `summary` / `triggers` / `exclude`
 
 ### 卸载技能（uninstall）
 

@@ -20,7 +20,7 @@ toolkit skill lint skills/ --ignore 'fxri-temp-*'  # 跳过误报技能（按目
 
 - **目录与 frontmatter**：目录名小写 kebab 且带 `--prefix` 前缀（默认 `fxri-`）；必填 `name` / `description` / `license` / `metadata.version` / `metadata.tier` / `metadata.author` / `metadata.source`；`tier` 仅 `core` / `optional`。`name` 与目录名一致
 - **版本双写**：`metadata.version` 为严格 `x.y.z`，正文首部「本技能版本」必须存在且与 frontmatter 一致（缺失按错误处理）
-- **description**：三段式，首句写能力，`用于：` 列出 4–6 条用户会说的任务或说法（顿号分隔），`不用于：` 写相邻域一行。长度 120–400 字，第三人称，引号外不出现「你」。不写「意图 / 范围 / 产物」分段与跨技能共用元指令（如「只要 AI 本次任务涉及」「无需用户点名」「唯一不覆盖」）
+- **description**：自足判据——只装这一个技能时，仅凭描述就能判断该不该加载。校验不引用其它技能名、不依赖兜底索引或路由卡、写了「不适用于」边界、第三人称（引号外不出现「你」）、长度不超过 400 字；不要求统一模板或固定段式
 - **触发词**：`metadata.triggers` 须 6–10 个短触发词，且至少 2 个出现在 description 中，语料与描述脱节按错误处理
 - **入口篇幅**：只按字符计，超告警线只告警，超硬上限报错；默认 8000 字符告警、12000 字符报错，`--budget` 可调字符硬上限，告警线按 2/3 推导。`--warn-lines` / `--max-lines` 已移除，传入即报迁移错误。`references/` 不计入
 - **references**：相对引用必须可达，且不得越出本次检查根（同一检查根内的跨技能引用允许）；`references/` 下未被任何文档引用的文件报错

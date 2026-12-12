@@ -8,16 +8,16 @@
 
 | 技能 | 版本 | 用途 | 层级 |
 | --- | --- | --- | --- |
-| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.67 | 工程做法的采纳与取舍：判断某类做法、工具或规范该不该引入，覆盖工程、交付、安全、协作与分发各域，并给出落地步骤与成本风险 | optional |
-| [fxri-base-encoding](./fxri-base-encoding/SKILL.md) | 1.3.8 | 文本字节形态：写脚本、配置或数据交换文本，跨进程或跨机器传递前按读取方的解码方式决定 BOM、行尾与非 ASCII 形态 | optional |
-| [fxri-base-safety](./fxri-base-safety/SKILL.md) | 0.2.13 | 不可逆动作安全：删除、清理、覆盖、迁移与改写历史前确认范围、回滚方式与用户授权，误删后按止损与恢复顺序处理 | core |
-| [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.8.18 | 工作记忆的生命周期管理：会话收尾时补齐未建档与未归档的改动并归档，新会话开场按任务区恢复现场，也可批量修正历史任务时间 | core |
-| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.2.24 | 已落档计划与任务拆分的复核：判断任务能否独立验收、是否漏项、粒度是否合适，并盘点跨任务的重合与废弃候选 | core |
-| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.126 | 任务生命周期管理与改动留痕：把方案拆成任务、逐仓建档、流转状态、归档并沉淀规范，任何真实改动都走这条链路 | core |
-| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.54 | 发版链路：从变更集、版本号到更新日志、标签与发布推送的完整流程，也覆盖没有变更集的手工模式 | optional |
-| [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.2.8 | 交互式 CLI 的真终端验证：用伪终端驱动向导、单选多选与确认取消，断言退出码、落盘产物与沙箱隔离 | optional |
-| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.25 | 文档写作与文档站规范：写给人看的 README、docs 页面、导航与站内链接，结论先行、最短路径 | optional |
-| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.28 | 技能工程：新建、修改、改名或删除技能，调整入口结构、描述、触发词、版本与 references 拆分，并做技能文案评审 | optional |
+| [fxri-base-adoption](./fxri-base-adoption/SKILL.md) | 0.1.68 | 工程做法的采纳与取舍：判断某类做法、工具或规范该不该引入，覆盖工程、交付、安全、协作与分发各域，并给出落地步骤与成本风险 | optional |
+| [fxri-base-encoding](./fxri-base-encoding/SKILL.md) | 1.3.9 | 文本字节形态：写脚本、配置或数据交换文本，跨进程或跨机器传递前按读取方的解码方式决定 BOM、行尾与非 ASCII 形态 | optional |
+| [fxri-base-safety](./fxri-base-safety/SKILL.md) | 0.2.14 | 不可逆动作安全：删除、清理、覆盖、迁移与改写历史前确认范围、回滚方式与用户授权，误删后按止损与恢复顺序处理 | core |
+| [fxri-plan-recap](./fxri-plan-recap/SKILL.md) | 1.8.19 | 工作记忆的生命周期管理：会话收尾时补齐未建档与未归档的改动并归档，新会话开场按任务区恢复现场，也可批量修正历史任务时间 | core |
+| [fxri-plan-review](./fxri-plan-review/SKILL.md) | 1.2.25 | 已落档计划与任务拆分的复核：判断任务能否独立验收、是否漏项、粒度是否合适，并盘点跨任务的重合与废弃候选 | core |
+| [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.127 | 任务生命周期管理与改动留痕：把方案拆成任务、逐仓建档、流转状态、归档并沉淀规范，任何真实改动都走这条链路 | core |
+| [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.55 | 发版链路：从变更集、版本号到更新日志、标签与发布推送的完整流程，也覆盖没有变更集的手工模式 | optional |
+| [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.2.9 | 交互式 CLI 的真终端验证：用伪终端驱动向导、单选多选与确认取消，断言退出码、落盘产物与沙箱隔离 | optional |
+| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.26 | 文档写作与文档站规范：写给人看的 README、docs 页面、导航与站内链接，结论先行、最短路径 | optional |
+| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.29 | 技能工程：新建、修改、改名或删除技能，调整入口结构、描述、触发词、版本与 references 拆分，并做技能文案评审 | optional |
 
 表中按名称升序排列，能力族与归属见 [namespaces.json](./namespaces.json)；技能名统一为 `fxri-<族>-<主题>`。
 
@@ -146,7 +146,7 @@ pnpm dlx skills add fxri-toolkit --global       # npm 用户把 pnpm dlx 换成 
 
 每个技能是独立目录、独立激活单元：兼容 agent 会把各技能的 `description` 常驻上下文用于匹配触发，正文仅在触发时加载、`references/` 按需读取——不触发的技能只占 `description` 这一层，不占正文体积。唯一约束是目录名（即 `name`）不重复；`description` 以域准入为主，最多一条相邻域排除，与常见通用技能重叠概率低。
 
-- **触发按具体说法**：`description` 首句写能力，`用于：` 列 4–6 条用户会说的任务或说法，`不用于：` 写相邻域；不写「意图 / 范围 / 产物」分段与跨技能共用元指令，也不列正文条款清单。`metadata.triggers` 保留 6–10 个短触发词，其中至少两个出现在描述里。个人口头禅不进通用触发词（示例非穷举）；触发判据优先取上下文中可观测的事实（动作、产物类型、写入通道、症状），临时 / 一次性 / 不入库不构成豁免。
+- **触发按自身判据**：每个技能独立激活，`description` 必须单装自足——只装这一个技能时也能判断该不该加载。按技能自己的边界选主判据式（意图 / 范围 / 产物 / 阶段 / 症状 / 通道），写清判据与边界；不引用其它技能名，不依赖兜底索引或路由卡，也不套统一模板。`metadata.triggers` 保留 6–10 个短触发词，只服务本技能的口语检索。个人口头禅不进通用触发词（示例非穷举）；判据优先取上下文中可观测的事实（动作、产物类型、写入通道、症状），临时 / 一次性 / 不入库不构成豁免。
 
 ## 命名约定
 

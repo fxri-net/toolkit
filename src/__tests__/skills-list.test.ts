@@ -180,9 +180,9 @@ describe("skill route", () => {
   it("路由卡从 SKILL.md 抽能力首句、触发词与不用于，缺省字段显示 —", () => {
     const cards = buildSkillRoutes()
     const card = cards.find((item) => item.name === "fxri-plan-task")!
-    expect(card.summary).toContain("任务生命周期管理")
+    expect(card.summary).toContain("改动留痕")
     expect(card.triggers).toContain("任务建档")
-    expect(card.exclude).toContain("只读问答")
+    expect(card.exclude).toContain("只读查询")
     // 单行文案保留三段字段，取不到的字段用 — 兜底
     const text = formatSkillRoute({ name: "x", summary: "", triggers: [], exclude: "" })
     expect(text).toBe("x：—；触发词 —；不用于 —")
@@ -191,6 +191,6 @@ describe("skill route", () => {
   it("CLI 逐技能一行输出，JSON 保留三段字段", async () => {
     const log = await runCli(["skill", "route"])
     expect(log[0]).toBe("会话技能路由卡")
-    expect(log.some((item) => item.startsWith("- fxri-plan-task：任务生命周期管理"))).toBe(true)
+    expect(log.some((item) => item.startsWith("- fxri-plan-task：改动留痕"))).toBe(true)
   })
 })

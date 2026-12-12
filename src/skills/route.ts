@@ -14,9 +14,9 @@ export interface SkillRouteCard {
   exclude: string
 }
 
-// 相邻域：取「不用于：」到句号为止的内容
+// 相邻域：取边界标记到句号为止的内容，兼容各技能自己的写法
 function excludeOf(description: string): string {
-  return /不用于：([^。]*)/.exec(description)?.[1]?.trim() ?? ""
+  return /(?:不适用于|不归本技能|不属于本技能|不用于)[：:]([^。]*)/.exec(description)?.[1]?.trim() ?? ""
 }
 
 // 路由卡清单：按技能名升序；首句能力为空的条目不输出，避免空卡

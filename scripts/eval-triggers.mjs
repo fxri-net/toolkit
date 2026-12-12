@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 触发语料评测：校验每条用户原话至少与一个触发词有词面交集，并输出覆盖率
+// 触发语料评测：逐个技能独立校验，不跨技能比较
+// 校验项：描述自足（不引用其它技能 / 不依赖全局索引 / 写了边界）、每条正例至少命中一个触发词、每条负例不得命中触发词
 // 只读、只报不改：真实被动命中率需要活的 agent 会话，本脚本不伪造
-// 跨技能相似度只作护栏告警，不承担命中率判定
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -12,11 +12,13 @@ const corpusFile = join(root, "scripts", "trigger-cases.json")
 
 const TRIGGER_MIN = 6
 const TRIGGER_MAX = 10
-const TRIGGER_IN_DESCRIPTION = 2
 const UTTERANCE_MIN = 6
 const UTTERANCE_MAX = 8
-// 描述相似度只作护栏：超过该值提示复核两条描述是否在争同一批任务
-const SIMILARITY_WARN = 0.55
+const NEGATIVE_COUNT = 2
+// 自足性判据与技能检查保持一致：技能独立激活，描述只写自己的判据
+const CROSS_SKILL_PATTERN = /\bfxri-[a-z0-9-]+\b/
+const GLOBAL_INDEX_PHRASES = ["兜底索引", "skill route", "路由卡"]
+const BOUNDARY_PHRASES = ["不适用于", "不归本技能", "不属于本技能", "不用于"]
 
 const corpus = JSON.parse(readFileSync(corpusFile, "utf8"))
 const cases = new Map(corpus.cases.map((item) => [item.skill, item]))
@@ -27,12 +29,10 @@ const skillNames = readdirSync(skillsDir, { withFileTypes: true })
 
 const errors = []
 const lines = []
-const descriptions = new Map()
 
 for (const skill of skillNames) {
   const text = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8")
   const description = /^description:\s*(.*)$/m.exec(text)?.[1] ?? ""
-  descriptions.set(skill, description)
   const raw = /^\s*triggers:\s*\[([^\]]*)\]\s*$/m.exec(text)?.[1] ?? ""
   const triggers = raw
     .split(",")
@@ -46,10 +46,11 @@ for (const skill of skillNames) {
   if (triggers.length < TRIGGER_MIN || triggers.length > TRIGGER_MAX) {
     errors.push(`${skill}：metadata.triggers 须 ${TRIGGER_MIN}–${TRIGGER_MAX} 个，当前 ${triggers.length} 个`)
   }
-  const coveredInDescription = triggers.filter((term) => description.includes(term)).length
-  if (coveredInDescription < TRIGGER_IN_DESCRIPTION) {
-    errors.push(`${skill}：description 只覆盖 ${coveredInDescription} 个触发词，至少 ${TRIGGER_IN_DESCRIPTION} 个`)
+  if (CROSS_SKILL_PATTERN.test(description)) errors.push(`${skill}：description 引用了其它技能名，独立激活时无法自足`)
+  for (const phrase of GLOBAL_INDEX_PHRASES) {
+    if (description.includes(phrase)) errors.push(`${skill}：description 依赖全局索引或路由卡（${phrase}）`)
   }
+  if (!BOUNDARY_PHRASES.some((phrase) => description.includes(phrase))) errors.push(`${skill}：description 缺少边界（不适用于的通用情形）`)
   const utterances = item.utterances ?? []
   if (utterances.length < UTTERANCE_MIN || utterances.length > UTTERANCE_MAX) {
     errors.push(`${skill}：语料须 ${UTTERANCE_MIN}–${UTTERANCE_MAX} 条用户原话，当前 ${utterances.length} 条`)
@@ -63,42 +64,25 @@ for (const skill of skillNames) {
     }
     errors.push(`${skill}：「${utterance}」未命中任何触发词（${triggers.join(" / ")}）`)
   }
-  lines.push(`${skill}：${matched}/${utterances.length}`)
+  const negatives = item.negative ?? []
+  if (negatives.length !== NEGATIVE_COUNT) {
+    errors.push(`${skill}：负例须 ${NEGATIVE_COUNT} 条，当前 ${negatives.length} 条`)
+  }
+  for (const sample of negatives) {
+    const hit = triggers.find((term) => sample.includes(term))
+    if (hit) errors.push(`${skill}：负例「${sample}」命中了触发词「${hit}」，换一条相邻域的通用说法`)
+  }
+  lines.push(`${skill}：正例 ${matched}/${utterances.length}，负例 ${negatives.length}`)
 }
 
 for (const skill of cases.keys()) {
   if (!skillNames.includes(skill)) errors.push(`${skill}：语料存在但技能不存在`)
 }
 
-// 相似度护栏：描述去掉固定标记后按字符二元组比较，只提示不判失败
-function bigrams(text) {
-  const plain = text.replace(/用于：|不用于：/g, "")
-  const out = new Set()
-  for (let i = 0; i < plain.length - 1; i += 1) out.add(plain.slice(i, i + 2))
-  return out
-}
-const pairs = []
-for (let i = 0; i < skillNames.length; i += 1) {
-  for (let j = i + 1; j < skillNames.length; j += 1) {
-    const a = bigrams(descriptions.get(skillNames[i]) ?? "")
-    const b = bigrams(descriptions.get(skillNames[j]) ?? "")
-    if (a.size === 0 || b.size === 0) continue
-    let shared = 0
-    for (const item of a) if (b.has(item)) shared += 1
-    pairs.push({ a: skillNames[i], b: skillNames[j], score: shared / (a.size + b.size - shared) })
-  }
-}
-pairs.sort((left, right) => right.score - left.score)
-
 if (errors.length > 0) {
   console.error(`触发语料评测：${errors.length} 项未通过`)
   for (const error of errors) console.error(`✖ ${error}`)
   process.exit(1)
 }
-console.log(`触发语料评测：${skillNames.length}/${skillNames.length} 技能通过，语料 ${corpus.cases.reduce((sum, item) => sum + (item.utterances?.length ?? 0), 0)} 条`)
+console.log(`触发语料评测：${skillNames.length}/${skillNames.length} 技能通过，语料 ${corpus.cases.reduce((sum, item) => sum + (item.utterances?.length ?? 0), 0)} 条正例`)
 for (const line of lines) console.log(`- ${line}`)
-const top = pairs[0]
-if (top) {
-  const level = top.score > SIMILARITY_WARN ? "⚠️ 超过护栏" : "护栏内"
-  console.log(`相似度护栏：最高 ${top.a} ↔ ${top.b} = ${top.score.toFixed(2)}（${level}，只提示不判失败）`)
-}

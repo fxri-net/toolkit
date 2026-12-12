@@ -36,19 +36,17 @@ const TIERS: readonly string[] = SKILL_TIERS
 const NAMESPACES_FILE = "namespaces.json"
 // 元数据三件取值：形态枚举 / 作用域非空 / 触发词非空数组
 const SKILL_TYPES: readonly string[] = SKILL_TYPE_VALUES
-// 触发词数量区间：少于下限语料不足，多于上限说明长词混入，应交给描述路由
+// 触发词数量区间：少于下限语料不足，多于上限说明长词混入
 const TRIGGER_MIN = 6
 const TRIGGER_MAX = 10
-// 描述中必须出现的触发词个数：语料与路由文本至少有两个共同锚点
-const TRIGGER_IN_DESCRIPTION = 2
-// 描述三段式长度区间：短于下限写不出具体说法，长于上限挤占常驻上下文
-const DESCRIPTION_MIN = 120
+// 描述长度上限：只限常驻上下文成本，不设下限，避免为凑字数写成介绍
 const DESCRIPTION_MAX = 400
-// 「用于：」段的条目数区间
-const DESCRIPTION_USE_MIN = 4
-const DESCRIPTION_USE_MAX = 6
-// 跨技能共用元指令：所有技能都写等于没有路由信号，出现即错误
-const SHARED_TEMPLATE_PHRASES = ["只要 AI 本次任务涉及", "只要本次工作落在", "无需用户点名", "唯一不覆盖", "进入后按", "意图：", "范围：", "产物："]
+// 自足性：技能独立激活，描述不引用其它技能名
+const CROSS_SKILL_PATTERN = /\bfxri-[a-z0-9-]+\b/
+// 自足性：描述不依赖全局索引或路由卡，单装时也要能判断
+const GLOBAL_INDEX_PHRASES = ["兜底索引", "skill route", "路由卡"]
+// 边界标记：至少写清哪些通用情形不适用
+const BOUNDARY_PHRASES = ["不适用于", "不归本技能", "不属于本技能", "不用于"]
 
 export interface SkillLintOptions {
   // 待检查目录：缺省为本包 skills/
@@ -170,12 +168,6 @@ function checkNamespace(target: SkillTarget, content: string, table: NamespaceTa
   if (triggers.length === 0) pushIssue(issues, entry, "error", "metadata-triggers", "metadata.triggers 须为非空字符串数组")
   else if (triggers.length < TRIGGER_MIN || triggers.length > TRIGGER_MAX) {
     pushIssue(issues, entry, "error", "metadata-triggers-count", `metadata.triggers 须 ${TRIGGER_MIN}–${TRIGGER_MAX} 个短触发词，当前 ${triggers.length} 个`)
-  }
-  // 触发词是加载后的检索语料：至少两个要出现在描述里，否则语料与路由文本脱节
-  const description = readSkillFrontmatterValueFromContent(content, "description")
-  const covered = triggers.filter((term) => description.includes(term))
-  if (triggers.length > 0 && covered.length < TRIGGER_IN_DESCRIPTION) {
-    pushIssue(issues, entry, "error", "trigger-coverage", `metadata.triggers 至少 ${TRIGGER_IN_DESCRIPTION} 个须出现在 description 中，当前 ${covered.length} 个`)
   }
 }
 
@@ -581,34 +573,24 @@ function withoutQuotes(text: string): string {
   return text.replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"/g, "")
 }
 
-// 描述校验：三段式结构、长度区间、第三人称，以及跨技能共用元指令
+// 描述校验：自足（不引用其它技能 / 不依赖全局索引）、写清边界、第三人称、长度上限
 function checkDescription(entry: string, content: string, issues: SkillLintIssue[]): void {
   const description = readSkillFrontmatterValueFromContent(content, "description")
   if (!description) return
-  if (description.length < DESCRIPTION_MIN || description.length > DESCRIPTION_MAX) {
-    pushIssue(issues, entry, "error", "description-length", `description 须为 ${DESCRIPTION_MIN}–${DESCRIPTION_MAX} 字：当前 ${description.length}`)
+  if (description.length > DESCRIPTION_MAX) {
+    pushIssue(issues, entry, "error", "description-length", `description 超过 ${DESCRIPTION_MAX} 字：当前 ${description.length}`)
   }
   const plain = withoutQuotes(description)
-  for (const phrase of SHARED_TEMPLATE_PHRASES) {
+  if (CROSS_SKILL_PATTERN.test(plain)) {
+    pushIssue(issues, entry, "error", "description-cross-skill", "description 不引用其它技能名：每个技能独立激活，只写自己的判据")
+  }
+  for (const phrase of GLOBAL_INDEX_PHRASES) {
     if (plain.includes(phrase)) {
-      pushIssue(issues, entry, "error", "description-template", `description 不写跨技能共用元指令「${phrase}」：改写成具体任务与用户说法`)
+      pushIssue(issues, entry, "error", "description-global-index", `description 不依赖全局索引或路由卡（${phrase}）：单装时也要能判断`)
     }
   }
-  const use = /(?<!不)用于：([^。]*)/.exec(description)?.[1]?.trim() ?? ""
-  const avoid = /不用于：([^。]*)/.exec(description)?.[1]?.trim() ?? ""
-  if (!use) pushIssue(issues, entry, "error", "description-format", "description 缺少「用于：」段：列出 4–6 个具体任务或用户说法，条目之间用顿号分隔")
-  if (!avoid) pushIssue(issues, entry, "error", "description-format", "description 缺少「不用于：」段：写明相邻域一行")
-  if (use) {
-    const items = use.split("、").map((item) => item.trim()).filter(Boolean)
-    if (items.length < DESCRIPTION_USE_MIN || items.length > DESCRIPTION_USE_MAX) {
-      pushIssue(
-        issues,
-        entry,
-        "error",
-        "description-utterances",
-        `「用于：」段须写 ${DESCRIPTION_USE_MIN}–${DESCRIPTION_USE_MAX} 条，当前 ${items.length} 条（条目之间用顿号分隔）`,
-      )
-    }
+  if (!BOUNDARY_PHRASES.some((phrase) => plain.includes(phrase))) {
+    pushIssue(issues, entry, "error", "description-boundary", "description 缺少边界：写清哪些通用情形不适用")
   }
   if (plain.includes("你")) pushIssue(issues, entry, "error", "description-person", "description 用第三人称：引号外不出现「你」")
 }

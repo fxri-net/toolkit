@@ -1,9 +1,9 @@
 ---
 name: fxri-plan-review
-description: 已落档计划与任务拆分的复核：判断任务能否独立验收、是否漏项、粒度是否合适，并盘点跨任务的重合与废弃候选，避免任务重复建档。用于：任务复核、计划复核、任务拆分评估、继续评估已落档方案、跨任务治理、任务盘点。不用于：尚未落档的初次方案讨论与发版执行。
+description: 方案复核：上下文里已有落档任务或明确任务清单，且要复核拆分是否合理、有没有漏项、粒度是否合适，或盘点跨任务的重合与废弃候选时，使用本技能。不适用于：方案尚未落档时的讨论、没有既有任务集的评估。
 license: MIT
 metadata:
-  version: "1.2.24"
+  version: "1.2.25"
   tier: core
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 任务方案复核
 
-> 本技能版本 1.2.24（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.2.25（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 

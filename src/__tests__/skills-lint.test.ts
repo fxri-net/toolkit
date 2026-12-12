@@ -102,25 +102,25 @@ describe("结构与字段", () => {
     expect(report.files).toHaveLength(1)
   })
 
-  it("description 超长或缺不用于段按错误处理", () => {
+  it("description 超长或缺边界按错误处理", () => {
     const long = makeRoot()
-    writeSkill(long, "fxri-alpha", { description: `${"域".repeat(401)}不用于：无。` })
+    writeSkill(long, "fxri-alpha", { description: `${"域".repeat(401)}不适用于：无。` })
     expect(codes(lintSkills({ dirs: [long] }))).toContain("description-length")
     const missing = makeRoot()
-    writeSkill(missing, "fxri-beta", { description: "测试技能：只有能力描述，没有列出具体说法，也没有写相邻域。" })
-    expect(codes(lintSkills({ dirs: [missing] }))).toContain("description-format")
+    writeSkill(missing, "fxri-beta", { description: "测试技能：只有能力描述，没有边界说明。" })
+    expect(codes(lintSkills({ dirs: [missing] }))).toContain("description-boundary")
   })
 
-  it("description 含共用模板句、非第三人称或用于条目不足按错误处理", () => {
-    const template = makeRoot()
-    writeSkill(template, "fxri-alpha", { description: "测试技能：域定义。只要 AI 本次任务涉及这个域就加载。用于：测试对象、测试结论、分诊取用、域定义核对。不用于：无。" })
-    expect(codes(lintSkills({ dirs: [template] }))).toContain("description-template")
+  it("description 引用其它技能、依赖全局索引或非第三人称按错误处理", () => {
+    const cross = makeRoot()
+    writeSkill(cross, "fxri-alpha", { description: "测试技能：覆盖技能校验夹具。参考 fxri-plan-task 的做法。不适用于：无。" })
+    expect(codes(lintSkills({ dirs: [cross] }))).toContain("description-cross-skill")
+    const globalIndex = makeRoot()
+    writeSkill(globalIndex, "fxri-beta", { description: "测试技能：覆盖技能校验夹具。拿不准时按 skill route 判断。不适用于：无。" })
+    expect(codes(lintSkills({ dirs: [globalIndex] }))).toContain("description-global-index")
     const person = makeRoot()
-    writeSkill(person, "fxri-beta", { description: "测试技能：域定义，告诉你什么时候该用。用于：测试对象、测试结论、分诊取用、域定义核对。不用于：无。" })
+    writeSkill(person, "fxri-gamma", { description: "测试技能：覆盖技能校验夹具，告诉你什么时候该用。不适用于：无。" })
     expect(codes(lintSkills({ dirs: [person] }))).toContain("description-person")
-    const few = makeRoot()
-    writeSkill(few, "fxri-gamma", { description: "测试技能：域定义，覆盖结构与字段断言场景，不参与真实路由，也不承诺任何实际能力与流程。用于：测试对象、测试结论。不用于：无。" })
-    expect(codes(lintSkills({ dirs: [few] }))).toContain("description-utterances")
   })
 
   it("版本两处不一致与正文缺声明按错误处理", () => {
@@ -312,15 +312,11 @@ describe("命名族与元数据（仅本包 skills/ 生效）", () => {
     expect(found).toEqual(expect.arrayContaining(["metadata-type", "metadata-scope", "metadata-triggers"]))
   })
 
-  it("触发词数量与描述覆盖按错误处理", () => {
+  it("触发词数量按错误处理", () => {
     const few = makeRoot()
     writeNamespaces(few, { plan: ["fxri-plan-alpha"] })
     writeSkill(few, "fxri-plan-alpha", { triggers: "[测试对象, 测试结论]" })
     expect(codes(lintSkills({ dirs: [few] }))).toContain("metadata-triggers-count")
-    const uncovered = makeRoot()
-    writeNamespaces(uncovered, { plan: ["fxri-plan-alpha"] })
-    writeSkill(uncovered, "fxri-plan-alpha", { triggers: "[甲, 乙, 丙, 丁, 戊, 己]" })
-    expect(codes(lintSkills({ dirs: [uncovered] }))).toContain("trigger-coverage")
   })
 
   it("族内技能数与表不一致按错误处理", () => {
