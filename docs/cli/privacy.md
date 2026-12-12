@@ -32,7 +32,7 @@ toolkit privacy scan --format json    # 机器可读结果
 
 ## 与任务区体检的关系
 
-`toolkit task check` 复用同一扫描：任务归档与规范载体里的本机路径按档位报 error / warn，`active/` 只提示。`pnpm verify` 也包含本命令，档位 `off` 时立即通过，业务仓库无需额外配置。
+`toolkit task check` 复用同一扫描：任务归档与规范载体里的本机路径按档位报 error / warn，`active/` 只提示。项目的汇总验收也包含本命令，档位 `off` 时立即通过，业务仓库无需额外配置。
 
 ## 与脱敏的关系
 

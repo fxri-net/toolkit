@@ -16,10 +16,10 @@ title: AI 技能包与项目级激活
 | `fxri-plan-recap` | 1.8.18 | 工作记忆的生命周期管理：会话收尾时补齐未建档与未归档的改动并归档，新会话开场按任务区恢复现场，也可批量修正历史任务时间 | core |
 | `fxri-plan-review` | 1.2.24 | 已落档计划与任务拆分的复核：判断任务能否独立验收、是否漏项、粒度是否合适，并盘点跨任务的重合与废弃候选 | core |
 | `fxri-plan-task` | 1.14.126 | 任务生命周期管理与改动留痕：把方案拆成任务、逐仓建档、流转状态、归档并沉淀规范，任何真实改动都走这条链路 | core |
-| `fxri-release-changelog` | 1.4.53 | 发版链路：从变更集、版本号到更新日志、标签与发布推送的完整流程，也覆盖没有变更集的手工模式 | optional |
+| `fxri-release-changelog` | 1.4.54 | 发版链路：从变更集、版本号到更新日志、标签与发布推送的完整流程，也覆盖没有变更集的手工模式 | optional |
 | `fxri-test-tty` | 0.2.8 | 交互式 CLI 的真终端验证：用伪终端驱动向导、单选多选与确认取消，断言退出码、落盘产物与沙箱隔离 | optional |
 | `fxri-writing-docs` | 0.3.25 | 文档写作与文档站规范：写给人看的 README、docs 页面、导航与站内链接，结论先行、最短路径 | optional |
-| `fxri-writing-skill` | 1.1.27 | 技能工程：新建、修改、改名或删除技能，调整入口结构、描述、触发词、版本与 references 拆分，并做技能文案评审 | optional |
+| `fxri-writing-skill` | 1.1.28 | 技能工程：新建、修改、改名或删除技能，调整入口结构、描述、触发词、版本与 references 拆分，并做技能文案评审 | optional |
 
 表中按名称升序排列。族名与归属见 [skills/namespaces.json](https://github.com/fxri-net/toolkit/blob/main/skills/namespaces.json)。技能名统一为 `fxri-<族>-<主题>`。
 
@@ -67,10 +67,11 @@ title: AI 技能包与项目级激活
 
 ## 触发评测
 
-本仓提供两个只读脚本：`node scripts/eval-triggers.mjs` 校验每条用户原话至少命中一个触发词并输出覆盖率；`node scripts/audit-skills.mjs` 复用技能校验输出结构缺口，并在会话正文可读时反查漏触发候选。
+技能加载前只看 `description`；真实命中率要在活会话里验证：用你会说的原话发指令，不点名技能，看是否正确加载并按其流程动作。
 
-`node scripts/audit-skills.mjs [--session <jsonl>] [--agent <名>]` 的漏触发反查依赖会话正文：Claude Code 的 jsonl 可读时，按用户消息与技能调用序列给「消息片段 → 候选技能 → 窗口内已加载」证据；Trae 正文不落可读文件、DeepSeek Harness 格式未适配时只输出降级说明，不判定漏触发。
-
-候选来自 SKILL.md 的 `metadata.triggers` 命中，只说明「该加载」；脚本先读编译产物，改动源码后需 `pnpm build`。真实被动命中率需要活的 agent 会话，脚本不伪造。
-
-`toolkit skill route` 输出会话启动路由卡（技能 → 能力首句 / 触发词 / 不用于），供会话开始或写前浏览；不改技能加载机制。写前 gate 与平台 hook 首版只做评估：可校验 active 任务档与任务登记，无法可靠校验「是否已读规范」。
+- 同一意图至少准备三种说法（口语、正式、带动作），相邻域也记负例，避免只覆盖一种话术（示例非穷举）。
+- 观察点：是否加载、加载后是否真正参与（出方案、过闸门、建档）、是否误触发。
+- 缺口归因：描述缺具体说法、触发词未覆盖用户说法，还是与相邻技能边界不清。
+- 修复后按同一语料复测，记录前后对比。
+- `toolkit skill route` 输出会话启动路由卡（技能 → 能力首句 / 触发词 / 不用于），供会话开始或写前浏览；只读参考，不改加载机制。
+- 写前 gate 与平台 hook 首版只做评估：可校验 active 任务档与任务登记，无法可靠校验「是否已读规范」。

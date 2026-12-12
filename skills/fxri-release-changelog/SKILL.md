@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版链路：从变更集、版本号到更新日志、标签与发布推送的完整流程，也覆盖没有变更集的手工模式，含多语言更新日志与版本块体量检查，发布前核对版本与日志同批提交。用于：变更集、发版、更新日志、版本号、标签、发布与推送边界。不用于：日常提交信息撰写与单纯 git 提交。
 license: MIT
 metadata:
-  version: "1.4.53"
+  version: "1.4.54"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.53（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.54（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 

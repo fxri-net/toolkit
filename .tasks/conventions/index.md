@@ -72,6 +72,8 @@
 | C-77 | 只读与副作用隔离 | 设计命令或启动期副作用时：只读 / 诊断命令不得触发写盘副作用（含技能链接自愈）；副作用能力只挂显式白名单，白名单默认空、新增命令默认不触发，登记项须可解析 | common | [common.md](./common.md) |
 | C-79 | 需求项粒度与纵向切片 | 拆任务或出计划表时：任务按可独立交付的需求项切，一条消息可含多个需求项并各建任务；一个需求项不得按代码 / 文档 / 测试 / 规范 / 变更集拆成多条；多需求项计划须写 `> 需求项：`，与需求 ID 一致 | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、[plan-table.md](../../skills/fxri-plan-task/references/plan-table.md) |
 | C-80 | 工具产物前缀与命名分层 | 新增工具产物时：可见文件 / 标记用 `toolkit-`，隐藏状态 / 锁用 `.toolkit-`，`.toolkit/` 内不重复；技能保持 `fxri-`，Agent 固定入口豁免 | hygiene | [hygiene.md](./hygiene.md) |
+| C-81 | 对外文档可执行性 | 写用户页面时：命令与路径须读者能执行，本仓构建 / 验收 / 脚本 / 源码只进维护者文档，命中即由仓库自检报错 | docs | [docs.md](./docs.md) |
+| C-82 | 兼容标记按发布批次净增 | 递增版本时：两段式兼容标记与包版本按发布基线净增一次，基线不可用须显式告警；三段式内容 / 规则版本逐次递增，见 C-61 | common | [common.md](./common.md)、`scripts/version-baseline.mjs` |
 
 ## 三、用法说明
 

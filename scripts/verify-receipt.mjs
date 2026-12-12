@@ -23,6 +23,7 @@ export const STEP_FACES = {
   "cli-wording": ["code"],
   "docs-readability": ["docs"],
   "docs-comments": ["docs"],
+  "docs-runnable": ["docs"],
   "docs-headings": ["docs"],
   "unit-tests": ["code", "deps", "docs", "skills", "templates"],
   coverage: ["code", "deps", "docs", "skills", "templates"],

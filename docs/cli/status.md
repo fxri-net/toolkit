@@ -32,7 +32,7 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 
 JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区现场另带 `project.workspace`（清单）、`project.workspaceTruncated`（触顶）与 `project.workspaceSkipped`（不可读目录）；根路由壳体检的 `data.workspaceShell.skipped` 与后者同源。
 
-`status` 只调用各域既有检查函数，不重写规则；与 `pnpm verify` 的分工：
+`status` 只调用各域既有检查函数，不重写规则；与项目验收命令的分工：
 
 - `status` 面向「我现在该修什么」：按域给出现场与待处理项
 - `verify` 面向「能否交付」：聚合门禁，任一步失败即阻断

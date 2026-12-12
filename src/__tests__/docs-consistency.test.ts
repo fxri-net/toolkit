@@ -365,7 +365,9 @@ describe("文档一致性：规划态与执行态分离", () => {
     for (const file of ["skills/fxri-base-safety/SKILL.md", "skills/fxri-release-changelog/SKILL.md"]) {
       expect(readDoc(file), `${file} 未同步结构化授权原则`).toContain("不按关键词白名单")
     }
-    expect(readDoc("docs/guide/tasks.md"), "任务指南仍是旧的全量授权参数").toContain("--full-intent 全量")
+    const guideTasks = readDoc("docs/guide/tasks.md")
+    expect(guideTasks, "任务指南缺少结构化的意图判定").toContain("意图判定` 是闭集")
+    expect(guideTasks, "任务指南仍在写本仓全量授权参数").not.toContain("--full-intent")
   })
 
   // 任务级 / 全量门禁拆分是本仓特有做法；随包技能只写通用分层，不复制本仓命令与流水线细节

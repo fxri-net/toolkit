@@ -50,7 +50,7 @@
 | 工具升级后 / 从 1.x 升级 | `toolkit status` 出现升级提示 → 项目内跑 `toolkit upgrade`（预览后确认，含本机数据版本）→ 再 `toolkit status` 复检 |
 | 误删恢复 | `toolkit trash list` → `toolkit trash restore <id>`（或 `latest`）；确认不再需要再 `toolkit trash prune` |
 | 清理本地缓存与残留 | `toolkit clean`（默认预览；按类别与 `--older-than` / `--keep` / `--all` 选择） |
-| 发版 | `toolkit release bump` → `pnpm verify` → 打标签发布 |
+| 发版 | `toolkit release bump` → 项目验收 → 打标签发布 |
 | 看技能用了多少次 | `toolkit usage show stats`（`--by session` / `--by trigger` / `--limit`） |
 | 文档站主题漂移 | `toolkit docs theme check` |
 | 文档站导航或产物不合规 | `toolkit docs nav check` / `toolkit docs check` |
