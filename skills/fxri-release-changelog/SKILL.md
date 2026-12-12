@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.58"
+  version: "1.4.59"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.58（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.59（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -30,6 +30,7 @@ metadata:
 | 你在做什么 | 必读 | 可跳过 |
 | --- | --- | --- |
 | 写版本块、改呈现格式、发布前综合、体量门禁 | `references/release-synthesis.md`（呈现层唯一事实源） | — |
+| 定发布与推送顺序、判定 CI 通过 | `references/release-synthesis.md`「发布与推送编排」 | 其余 |
 | 写变更集条目、判 bump、语义分组 | `references/changelog-format.md`（记账层唯一事实源） | §4 多语言扩展 |
 | 判定技能内容版本递增口径 | `references/changelog-format.md` 的「版本口径」小节 | 其余小节 |
 | 写变更集条目、发布前合并净变更 | 本文件「changesets 流程」 | §4 多语言扩展 |
@@ -60,16 +61,7 @@ metadata:
 
 ## 发布前 CI 预检与两种编排
 
-发布与推送的先后由用户选定，等待只发生在当前编排确实需要的位置：
-
-| 编排 | 发布前必须满足 | 发布后 |
-| --- | --- | --- |
-| 先推送后发版 | 同一提交在项目声明的全部 CI 平台均 success，缺一不算通过 | 不再等待任何 CI |
-| 先发版后推送 | 本地验证凭证覆盖当前内容（发版预检「已就绪」），或先跑一次本地全量 | 推送后的 CI 结果异步记录，不阻塞本次发布 |
-
-- 「CI 通过」只认双平台 success；只绿一个、进行中或读取失败均按未通过处理并说明缺哪个平台。
-- 凭证须落到本地可读处（流水线 artifact 或状态查询），读不到时明确提示，不冒充通过；提醒只出现一次。
-- 先发版编排不要求推送后的 CI：失败走补丁版，不回滚已发布内容。
+编排选择、CI 通过判定与凭证读取见 `references/release-synthesis.md` 的「发布与推送编排」。
 
 ## changesets 流程
 
