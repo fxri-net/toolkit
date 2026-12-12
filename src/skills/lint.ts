@@ -36,6 +36,19 @@ const TIERS: readonly string[] = SKILL_TIERS
 const NAMESPACES_FILE = "namespaces.json"
 // 元数据三件取值：形态枚举 / 作用域非空 / 触发词非空数组
 const SKILL_TYPES: readonly string[] = SKILL_TYPE_VALUES
+// 触发词数量区间：少于下限语料不足，多于上限说明长词混入，应交给描述路由
+const TRIGGER_MIN = 6
+const TRIGGER_MAX = 10
+// 描述中必须出现的触发词个数：语料与路由文本至少有两个共同锚点
+const TRIGGER_IN_DESCRIPTION = 2
+// 描述三段式长度区间：短于下限写不出具体说法，长于上限挤占常驻上下文
+const DESCRIPTION_MIN = 120
+const DESCRIPTION_MAX = 400
+// 「用于：」段的条目数区间
+const DESCRIPTION_USE_MIN = 4
+const DESCRIPTION_USE_MAX = 6
+// 跨技能共用元指令：所有技能都写等于没有路由信号，出现即错误
+const SHARED_TEMPLATE_PHRASES = ["只要 AI 本次任务涉及", "只要本次工作落在", "无需用户点名", "唯一不覆盖", "进入后按", "意图：", "范围：", "产物："]
 
 export interface SkillLintOptions {
   // 待检查目录：缺省为本包 skills/
@@ -155,7 +168,15 @@ function checkNamespace(target: SkillTarget, content: string, table: NamespaceTa
   if (!scope) pushIssue(issues, entry, "error", "metadata-scope", "metadata.scope 不能为空")
   const triggers = readSkillFrontmatterListFromContent(content, "triggers")
   if (triggers.length === 0) pushIssue(issues, entry, "error", "metadata-triggers", "metadata.triggers 须为非空字符串数组")
-  if (triggers.length > 6) pushIssue(issues, entry, "warn", "metadata-triggers-count", `metadata.triggers 建议 3–6 个短触发词，当前 ${triggers.length} 个；长词与描述重复，交给 description 路由`)
+  else if (triggers.length < TRIGGER_MIN || triggers.length > TRIGGER_MAX) {
+    pushIssue(issues, entry, "error", "metadata-triggers-count", `metadata.triggers 须 ${TRIGGER_MIN}–${TRIGGER_MAX} 个短触发词，当前 ${triggers.length} 个`)
+  }
+  // 触发词是加载后的检索语料：至少两个要出现在描述里，否则语料与路由文本脱节
+  const description = readSkillFrontmatterValueFromContent(content, "description")
+  const covered = triggers.filter((term) => description.includes(term))
+  if (triggers.length > 0 && covered.length < TRIGGER_IN_DESCRIPTION) {
+    pushIssue(issues, entry, "error", "trigger-coverage", `metadata.triggers 至少 ${TRIGGER_IN_DESCRIPTION} 个须出现在 description 中，当前 ${covered.length} 个`)
+  }
 }
 
 // 族表与技能归属双向一致：同一技能只属一族，族内技能数与表一致（被 --ignore 跳过的技能不参与比对）
@@ -555,6 +576,43 @@ function checkVersionBump(target: SkillTarget, files: SkillFile[], base: string,
   }
 }
 
+// 引号内视为引用用户原话：第三人称与共用模板句只判引号外的正文
+function withoutQuotes(text: string): string {
+  return text.replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"/g, "")
+}
+
+// 描述校验：三段式结构、长度区间、第三人称，以及跨技能共用元指令
+function checkDescription(entry: string, content: string, issues: SkillLintIssue[]): void {
+  const description = readSkillFrontmatterValueFromContent(content, "description")
+  if (!description) return
+  if (description.length < DESCRIPTION_MIN || description.length > DESCRIPTION_MAX) {
+    pushIssue(issues, entry, "error", "description-length", `description 须为 ${DESCRIPTION_MIN}–${DESCRIPTION_MAX} 字：当前 ${description.length}`)
+  }
+  const plain = withoutQuotes(description)
+  for (const phrase of SHARED_TEMPLATE_PHRASES) {
+    if (plain.includes(phrase)) {
+      pushIssue(issues, entry, "error", "description-template", `description 不写跨技能共用元指令「${phrase}」：改写成具体任务与用户说法`)
+    }
+  }
+  const use = /(?<!不)用于：([^。]*)/.exec(description)?.[1]?.trim() ?? ""
+  const avoid = /不用于：([^。]*)/.exec(description)?.[1]?.trim() ?? ""
+  if (!use) pushIssue(issues, entry, "error", "description-format", "description 缺少「用于：」段：列出 4–6 个具体任务或用户说法，条目之间用顿号分隔")
+  if (!avoid) pushIssue(issues, entry, "error", "description-format", "description 缺少「不用于：」段：写明相邻域一行")
+  if (use) {
+    const items = use.split("、").map((item) => item.trim()).filter(Boolean)
+    if (items.length < DESCRIPTION_USE_MIN || items.length > DESCRIPTION_USE_MAX) {
+      pushIssue(
+        issues,
+        entry,
+        "error",
+        "description-utterances",
+        `「用于：」段须写 ${DESCRIPTION_USE_MIN}–${DESCRIPTION_USE_MAX} 条，当前 ${items.length} 条（条目之间用顿号分隔）`,
+      )
+    }
+  }
+  if (plain.includes("你")) pushIssue(issues, entry, "error", "description-person", "description 用第三人称：引号外不出现「你」")
+}
+
 // 单个技能的结构与规范检查
 interface LintRules {
   budget: number
@@ -581,16 +639,8 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   }
   const name = readSkillFrontmatterValueFromContent(content, "name")
   if (name && name !== target.name) pushIssue(issues, entry, "error", "name-mismatch", `frontmatter name 与目录名不一致：${name} ≠ ${target.name}`)
-  // description：域准入四段式，长度 ≤400 字，必须写唯一排除段；准入覆盖意图且范围 / 产物至少一项
-  const description = readSkillFrontmatterValueFromContent(content, "description")
-  if (description) {
-    if (description.length > 400) pushIssue(issues, entry, "error", "description-length", `description 超过 400 字：${description.length}`)
-    if (!description.includes("唯一不覆盖")) pushIssue(issues, entry, "error", "description-exclusion", "description 缺少「唯一不覆盖」段：按域定义 / 准入 / 退出 / 唯一排除四段式书写")
-    if (!description.includes("意图：")) pushIssue(issues, entry, "error", "description-intent", "description 缺少「意图：」段：准入须写明 AI 要达成的结果")
-    if (!description.includes("范围：") && !description.includes("产物：")) {
-      pushIssue(issues, entry, "error", "description-scope-artifact", "description 缺少「范围：」或「产物：」段：准入至少覆盖一项")
-    }
-  }
+  // description：能力一句 + 「用于：」4–6 条具体说法 + 「不用于：」相邻域，结构维度不进描述
+  checkDescription(entry, content, issues)
   const tier = readSkillFrontmatterValueFromContent(content, "tier")
   if (tier && !TIERS.includes(tier)) pushIssue(issues, entry, "error", "tier-invalid", `metadata.tier 仅支持 ${TIERS.join(" / ")}：${tier}`)
   // 版本：严格三段式 + 正文双写一致

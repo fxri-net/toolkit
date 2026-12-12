@@ -23,7 +23,7 @@ function writeSkill(dir: string, name: string, options: SkillFixture = {}): stri
   const body = options.bodyVersion === null ? null : (options.bodyVersion ?? version)
   const skillDir = join(dir, name)
   mkdirSync(skillDir, { recursive: true })
-  const lines = ["---", `name: ${name}`, "description: 测试技能：版本递增夹具；只要 AI 本次任务涉及这个域就加载——意图：验证版本改写；范围：测试技能目录；产物：两处版本声明；无需用户点名。进入后按分诊取用；唯一不覆盖：无。"]
+  const lines = ["---", `name: ${name}`, "description: 测试技能：版本递增夹具，只用于验证两处版本声明同步与基准幂等，不参与真实路由与任何交付场景，也不写入真实仓库，只在临时目录运行。用于：测试对象、测试结论、分诊取用、域定义核对、references 可达性、敏感信息扫描。不用于：真实的技能编写与文档写作。"]
   if (options.license !== false) lines.push("license: MIT")
   lines.push("metadata:", `  version: "${version}"`, "  tier: core", "  author: fxri", "  source: https://github.com/fxri-net/toolkit", "---", "", `# ${name}`, "")
   if (body !== null) lines.push(`> 本技能版本 ${body}（测试）`, "")

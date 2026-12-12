@@ -4,6 +4,7 @@
 // 候选不等于确定漏触发：命中触发词只说明「该加载」，是否真该加载仍需人工判断
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { spawnSync } from "node:child_process"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -23,16 +24,33 @@ const skills = readdirSync(skillsDir, { withFileTypes: true })
     return name
   })
 
-const gaps = []
-for (const skill of skills) {
-  const text = skillTexts.get(skill) ?? ""
-  const description = /^description:\s*(.*)$/m.exec(text)?.[1] ?? ""
-  if (!cases.has(skill)) gaps.push(`${skill}：未登记触发语料`)
-  if (!description.includes("意图：")) gaps.push(`${skill}：description 缺少「意图：」`)
-  if (!description.includes("范围：") && !description.includes("产物：")) gaps.push(`${skill}：description 缺少「范围：」或「产物：」`)
+// 结构缺口复用真实校验：跑技能检查的 JSON 输出，不在脚本里复刻同一份判据
+function structuralGaps() {
+  const cli = join(root, "dist", "cli.js")
+  if (!existsSync(cli)) return { gaps: ["未找到编译产物：先运行项目构建命令后重试"], checked: 0 }
+  const result = spawnSync(process.execPath, [cli, "skill", "lint", "--format", "json"], { cwd: root, encoding: "utf8" })
+  if (!result.stdout.trim()) {
+    const reason = (result.stderr ?? "").trim().split("\n").pop() || "未知原因"
+    return { gaps: [`技能检查执行失败：${reason}`], checked: 0 }
+  }
+  try {
+    const parsed = JSON.parse(result.stdout)
+    const issues = parsed?.data?.issues ?? parsed?.issues ?? []
+    return {
+      gaps: issues.map((issue) => `${issue.file}${issue.line ? `:${issue.line}` : ""} ${issue.code}（${issue.level}）：${issue.message}`),
+      checked: parsed?.data?.summary?.skills ?? 0,
+    }
+  } catch (e) {
+    return { gaps: [`技能检查输出无法解析：${e.message}`], checked: 0 }
+  }
 }
 
-console.log(`技能审计：${skills.length} 个技能，${gaps.length} 项结构缺口`)
+const { gaps, checked } = structuralGaps()
+for (const skill of skills) {
+  if (!cases.has(skill)) gaps.push(`${skill}：未登记触发语料`)
+}
+
+console.log(`技能审计：${checked} 个技能，${gaps.length} 项结构缺口`)
 for (const gap of gaps) console.log(`✖ ${gap}`)
 
 // 触发词索引：取 SKILL.md 的 metadata.triggers（面向用户的短触发词），不用 AI 视角的 description

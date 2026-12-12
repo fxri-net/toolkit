@@ -1,21 +1,21 @@
 ---
 name: fxri-plan-recap
-description: 工作记忆的生命周期管理：会话收尾时回溯整场协作、补齐未建档与未归档改动并归档，新会话开场按三层恢复现场，也可批量修正历史任务时间。只要 AI 本次任务涉及这个域就加载——意图：会话收尾沉淀（如「收个尾」）、新会话恢复现场（如「继续上次」）、批量修正历史任务时间；范围：本会话的改动、任务区 active / archive 与历史任务时间；产物：归档块、恢复清单、时间修正结果；无需用户点名。进入后按模式取用，不涉收尾或恢复则直接退出。唯一不覆盖：会话中途的常规建档（归任务生命周期技能）。
+description: 工作记忆的生命周期管理：会话收尾时回溯整场协作，补齐未建档与未归档的改动并归档，新会话开场按任务区恢复现场，也可批量修正历史任务时间。用于：会话收尾、收个尾、继续上次、上下文恢复、历史任务时间修正、归档本次会话。不用于：会话中途的常规建档与发版流程。
 license: MIT
 metadata:
-  version: "1.8.17"
+  version: "1.8.18"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
   scope: general
-  triggers: [会话收尾, 上下文恢复, 历史任务时间修正, 归档本次会话]
+  triggers: [会话收尾, 收个尾, 继续上次, 上下文恢复, 历史任务时间修正, 归档本次会话]
   author: fxri
   source: https://github.com/fxri-net/toolkit
 ---
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.17（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.18（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 

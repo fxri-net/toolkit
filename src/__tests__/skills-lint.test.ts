@@ -39,7 +39,7 @@ function writeSkill(root: string, name: string, options: SkillOptions = {}): str
   mkdirSync(join(dir, "references"), { recursive: true })
   const version = options.version ?? "1.0.0"
   const bodyVersion = options.bodyVersion === null ? null : (options.bodyVersion ?? version)
-  const lines = ["---", `name: ${options.nameInFrontmatter ?? name}`, `description: ${options.description ?? "测试技能：域定义。只要本次工作落在这个域就加载——意图：测试；范围：测试对象；产物：测试结论；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。"}`]
+  const lines = ["---", `name: ${options.nameInFrontmatter ?? name}`, `description: ${options.description ?? "测试技能：覆盖技能校验的各类夹具，供结构与字段断言与版本递增断言使用，不参与真实路由，也不承诺任何实际能力与流程。用于：测试对象、测试结论、分诊取用、域定义核对、references 可达性、敏感信息扫描。不用于：真实的技能编写与文档写作。"}`]
   if (options.license !== null) lines.push(`license: ${options.license ?? "MIT"}`)
   lines.push("metadata:", `  version: "${version}"`)
   if (options.tier !== null) lines.push(`  tier: ${options.tier ?? "core"}`)
@@ -47,7 +47,7 @@ function writeSkill(root: string, name: string, options: SkillOptions = {}): str
   if (options.source !== null) lines.push(`  source: ${options.source ?? "https://github.com/fxri-net/toolkit"}`)
   if (options.type !== null) lines.push(`  type: ${options.type ?? "practice"}`)
   if (options.scope !== null) lines.push(`  scope: ${options.scope ?? "general"}`)
-  if (options.triggers !== null) lines.push(`  triggers: ${options.triggers ?? "[建档, 归档]"}`)
+  if (options.triggers !== null) lines.push(`  triggers: ${options.triggers ?? "[测试对象, 测试结论, 分诊取用, 域定义, references, 敏感信息]"}`)
   lines.push("---", "", `# ${name}`, "")
   if (bodyVersion !== null) lines.push(`> 本技能版本 ${bodyVersion}（测试）`, "")
   lines.push("## 参考", "", "- 指南：`references/guide.md`", "")
@@ -102,22 +102,25 @@ describe("结构与字段", () => {
     expect(report.files).toHaveLength(1)
   })
 
-  it("description 超长或缺唯一排除段按错误处理", () => {
+  it("description 超长或缺不用于段按错误处理", () => {
     const long = makeRoot()
-    writeSkill(long, "fxri-alpha", { description: `${"域".repeat(401)}唯一不覆盖：无。` })
+    writeSkill(long, "fxri-alpha", { description: `${"域".repeat(401)}不用于：无。` })
     expect(codes(lintSkills({ dirs: [long] }))).toContain("description-length")
     const missing = makeRoot()
-    writeSkill(missing, "fxri-beta", { description: "测试技能：没有排除段" })
-    expect(codes(lintSkills({ dirs: [missing] }))).toContain("description-exclusion")
+    writeSkill(missing, "fxri-beta", { description: "测试技能：只有能力描述，没有列出具体说法，也没有写相邻域。" })
+    expect(codes(lintSkills({ dirs: [missing] }))).toContain("description-format")
   })
 
-  it("description 缺少意图或范围 / 产物按错误处理", () => {
-    const noIntent = makeRoot()
-    writeSkill(noIntent, "fxri-alpha", { description: "测试技能：域定义。只要本次工作落在这个域就加载——范围：测试对象；进入后按分诊取用；唯一不覆盖：无。" })
-    expect(codes(lintSkills({ dirs: [noIntent] }))).toContain("description-intent")
-    const noScopeArtifact = makeRoot()
-    writeSkill(noScopeArtifact, "fxri-beta", { description: "测试技能：域定义。只要本次工作落在这个域就加载——意图：测试；进入后按分诊取用；唯一不覆盖：无。" })
-    expect(codes(lintSkills({ dirs: [noScopeArtifact] }))).toContain("description-scope-artifact")
+  it("description 含共用模板句、非第三人称或用于条目不足按错误处理", () => {
+    const template = makeRoot()
+    writeSkill(template, "fxri-alpha", { description: "测试技能：域定义。只要 AI 本次任务涉及这个域就加载。用于：测试对象、测试结论、分诊取用、域定义核对。不用于：无。" })
+    expect(codes(lintSkills({ dirs: [template] }))).toContain("description-template")
+    const person = makeRoot()
+    writeSkill(person, "fxri-beta", { description: "测试技能：域定义，告诉你什么时候该用。用于：测试对象、测试结论、分诊取用、域定义核对。不用于：无。" })
+    expect(codes(lintSkills({ dirs: [person] }))).toContain("description-person")
+    const few = makeRoot()
+    writeSkill(few, "fxri-gamma", { description: "测试技能：域定义，覆盖结构与字段断言场景，不参与真实路由，也不承诺任何实际能力与流程。用于：测试对象、测试结论。不用于：无。" })
+    expect(codes(lintSkills({ dirs: [few] }))).toContain("description-utterances")
   })
 
   it("版本两处不一致与正文缺声明按错误处理", () => {
@@ -309,6 +312,17 @@ describe("命名族与元数据（仅本包 skills/ 生效）", () => {
     expect(found).toEqual(expect.arrayContaining(["metadata-type", "metadata-scope", "metadata-triggers"]))
   })
 
+  it("触发词数量与描述覆盖按错误处理", () => {
+    const few = makeRoot()
+    writeNamespaces(few, { plan: ["fxri-plan-alpha"] })
+    writeSkill(few, "fxri-plan-alpha", { triggers: "[测试对象, 测试结论]" })
+    expect(codes(lintSkills({ dirs: [few] }))).toContain("metadata-triggers-count")
+    const uncovered = makeRoot()
+    writeNamespaces(uncovered, { plan: ["fxri-plan-alpha"] })
+    writeSkill(uncovered, "fxri-plan-alpha", { triggers: "[甲, 乙, 丙, 丁, 戊, 己]" })
+    expect(codes(lintSkills({ dirs: [uncovered] }))).toContain("trigger-coverage")
+  })
+
   it("族内技能数与表不一致按错误处理", () => {
     const root = makeRoot()
     writeNamespaces(root, { plan: ["fxri-plan-alpha", "fxri-plan-beta"] })
@@ -334,7 +348,7 @@ describe("版本递增（--base）", () => {
   it("内容变更未递增时报错，递增后通过", () => {
     const skills = makeRepo()
     const entry = join(skills, "fxri-alpha", "SKILL.md")
-    const original = `---\nname: fxri-alpha\ndescription: 测试技能：域定义。只要本次工作落在这个域就加载——意图：测试；范围：测试对象；产物：测试结论；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [建档, 归档]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n\n- 新增内容\n`
+    const original = `---\nname: fxri-alpha\ndescription: 测试技能：覆盖技能校验的各类夹具，供结构与字段断言与版本递增断言使用，不参与真实路由，也不承诺任何实际能力与流程。用于：测试对象、测试结论、分诊取用、域定义核对、references 可达性、敏感信息扫描。不用于：真实的技能编写与文档写作。\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [测试对象, 测试结论, 分诊取用, 域定义, references, 敏感信息]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n\n- 新增内容\n`
     writeFileSync(entry, original, "utf8")
     expect(codes(lintSkills({ dirs: [skills], base: "HEAD" }))).toContain("version-not-bumped")
     writeFileSync(entry, original.replaceAll('"1.0.0"', '"1.0.1"').replace("本技能版本 1.0.0", "本技能版本 1.0.1"), "utf8")
@@ -344,7 +358,7 @@ describe("版本递增（--base）", () => {
   it("仅行尾变化不算内容变更", () => {
     const skills = makeRepo()
     const entry = join(skills, "fxri-alpha", "SKILL.md")
-    const lf = `---\nname: fxri-alpha\ndescription: 测试技能：域定义。只要本次工作落在这个域就加载——意图：测试；范围：测试对象；产物：测试结论；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [建档, 归档]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n`
+    const lf = `---\nname: fxri-alpha\ndescription: 测试技能：覆盖技能校验的各类夹具，供结构与字段断言与版本递增断言使用，不参与真实路由，也不承诺任何实际能力与流程。用于：测试对象、测试结论、分诊取用、域定义核对、references 可达性、敏感信息扫描。不用于：真实的技能编写与文档写作。\nlicense: MIT\nmetadata:\n  version: "1.0.0"\n  tier: core\n  author: fxri\n  source: https://github.com/fxri-net/toolkit\n  type: practice\n  scope: general\n  triggers: [测试对象, 测试结论, 分诊取用, 域定义, references, 敏感信息]\n---\n\n# fxri-alpha\n\n> 本技能版本 1.0.0（测试）\n\n## 参考\n\n- 指南：\`references/guide.md\`\n`
     writeFileSync(entry, lf.replaceAll("\n", "\r\n"), "utf8")
     expect(codes(lintSkills({ dirs: [skills], base: "HEAD" }))).toEqual([])
   })

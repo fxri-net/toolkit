@@ -1,40 +1,43 @@
-// 技能路由卡：从 SKILL.md 描述抽出「意图 / 范围 / 产物 / 唯一不覆盖」，供会话开始或写前浏览
+// 技能路由卡：从 SKILL.md 抽「能力首句 + 触发词 + 不用于」，供会话开始或写前浏览
 // 只读参考：不改变技能加载机制，也不替 AI 判断该不该加载
+import { join } from "node:path"
+import { readTextFile } from "../read-text"
+import { firstSentence, stripMarkdownInline } from "../text-line"
 import { listPackageSkills } from "./source"
+import { readSkillFrontmatterListFromContent } from "./source/metadata"
 
-// 单个技能的路由卡：字段取不到时为空串
+// 单个技能的路由卡：取不到的字段为空串或空数组
 export interface SkillRouteCard {
   name: string
-  intent: string
-  scope: string
-  artifact: string
+  summary: string
+  triggers: string[]
   exclude: string
 }
 
-// 取段：从「标签：」到下一个分号或句号为止
-function segment(description: string, label: string): string {
-  const match = new RegExp(`${label}：([^；。]+)`).exec(description)
-  return match?.[1]?.trim() ?? ""
+// 相邻域：取「不用于：」到句号为止的内容
+function excludeOf(description: string): string {
+  return /不用于：([^。]*)/.exec(description)?.[1]?.trim() ?? ""
 }
 
-// 路由卡清单：按技能名升序；描述里一个维度都没有的条目不输出，避免空卡
+// 路由卡清单：按技能名升序；首句能力为空的条目不输出，避免空卡
 export function buildSkillRoutes(): SkillRouteCard[] {
   return listPackageSkills()
     .map((skill) => {
       const description = skill.description ?? ""
+      const triggers = readSkillFrontmatterListFromContent(readTextFile(join(skill.dir, "SKILL.md")), "triggers")
       return {
         name: skill.name,
-        intent: segment(description, "意图"),
-        scope: segment(description, "范围"),
-        artifact: segment(description, "产物"),
-        exclude: segment(description, "唯一不覆盖"),
+        summary: firstSentence(stripMarkdownInline(description)).replace(/[。！？!?]$/, ""),
+        triggers,
+        exclude: excludeOf(description),
       }
     })
-    .filter((card) => card.intent !== "" || card.scope !== "" || card.artifact !== "")
+    .filter((card) => card.summary !== "")
 }
 
-// 单行文案：缺省维度显示「—」，便于扫读
+// 单行文案：缺省字段显示「—」，便于扫读
 export function formatSkillRoute(card: SkillRouteCard): string {
   const show = (value: string) => (value === "" ? "—" : value)
-  return `${card.name}：意图 ${show(card.intent)}；范围 ${show(card.scope)}；产物 ${show(card.artifact)}；不适用于 ${show(card.exclude)}`
+  const triggers = card.triggers.length > 0 ? card.triggers.join("、") : "—"
+  return `${card.name}：${show(card.summary)}；触发词 ${triggers}；不用于 ${show(card.exclude)}`
 }

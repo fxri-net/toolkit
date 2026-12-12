@@ -20,7 +20,7 @@ interface CliRun {
 function writeSkill(root: string, name: string, options: { license?: boolean; bodyLines?: number } = {}): string {
   const dir = join(root, name)
   mkdirSync(join(dir, "references"), { recursive: true })
-  const lines = ["---", `name: ${name}`, "description: 测试技能：域定义；进入后按分诊取用；无对应条款直接退出；唯一不覆盖：无。"]
+  const lines = ["---", `name: ${name}`, "description: 测试技能：覆盖技能校验的各类夹具，供结构与字段断言与版本递增断言使用，不参与真实路由，也不承诺任何实际能力与流程。用于：测试对象、测试结论、分诊取用、域定义核对、references 可达性、敏感信息扫描。不用于：真实的技能编写与文档写作。"]
   if (options.license !== false) lines.push("license: MIT")
   lines.push("metadata:", '  version: "1.0.0"', "  tier: core", "  author: fxri", "  source: https://github.com/fxri-net/toolkit", "---", "", `# ${name}`, "", "> 本技能版本 1.0.0（测试）", "", "## 参考", "", "- 指南：`references/guide.md`", "")
   if (options.bodyLines) lines.push(...Array.from({ length: options.bodyLines }, (_, index) => `- 行 ${index}`), "")
