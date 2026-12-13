@@ -5,6 +5,7 @@ import type { Command } from "commander"
 import { checkDocsTheme, checkDocsWiring, writeDocsTheme, type ThemeWiringResult } from "../docs/theme"
 import { checkDocsDist, DIST_RULES_VERSION } from "../docs/dist"
 import { checkDocsNav, NAV_RULES_VERSION, siteNavFile } from "../docs/nav"
+import { detectDocsSite } from "../docs/site"
 import { checkDocsTitles, TITLES_RULES_VERSION } from "../docs/titles"
 import { formatSiteNavText, isCompactSiteNavText } from "../docs/nav-format"
 import { migrateSiteNav } from "../docs/migrate"
@@ -31,8 +32,10 @@ export function registerDocsCommands(program: Command): void {
     if (!assertJsonFormat(options.format)) return
     const config = resolveDocsCheckConfig()
     const docsDir = resolve(options.dir ?? config.nav.dir)
-    if (!existsSync(docsDir)) {
-      if (options.format === "json") printJson(jsonEnvelope({ command: "docs check", data: { skipped: true, reason: `未找到文档目录 ${docsDir}` } }))
+    const site = detectDocsSite(docsDir)
+    if (!site.present) {
+      const reason = site.reason === "no-dir" ? `未找到文档目录 ${docsDir}` : `未检测到文档站 ${docsDir}（缺少 .vitepress、site-nav.json 或 vitepress 依赖）`
+      if (options.format === "json") printJson(jsonEnvelope({ command: "docs check", data: { skipped: true, reason } }))
       else console.log(line.hint(`未检测到文档站，跳过：${docsDir}`))
       return
     }

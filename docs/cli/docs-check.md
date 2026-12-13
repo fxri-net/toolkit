@@ -21,7 +21,7 @@ toolkit docs titles check             # 校验页面 title/H1、目录表文案�
 toolkit docs titles check --dir <path> # 指定文档目录（缺省 docs）
 ```
 
-裸 `toolkit docs` / `toolkit docs check` 执行主题 + 导航 + 产物 + 标题与索引全量校验。裸 `toolkit docs nav` / `toolkit docs titles` 打印各自子命令帮助（列出 `check`）。
+裸 `toolkit docs` / `toolkit docs check` 执行主题 + 导航 + 产物 + 标题与索引全量校验；只有检测到站点标记时才执行，普通 `docs/` 目录会被跳过。裸 `toolkit docs nav` / `toolkit docs titles` 打印各自子命令帮助（列出 `check`）。
 
 ## 数据单一真源
 
@@ -143,7 +143,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 ## 退出码与输出
 
 - 存在 error 级问题退出 1，仅 warn 退出 0。
-- 未检测到 `docs/` 目录时，裸 `toolkit docs` 跳过并退出 0；`docs/` 存在但缺主题或 `site-nav.json` 时按校验结论退出 1。
+- 未检测到 `docs/` 目录，或未发现站点标记（`docs/.vitepress`、`docs/site-nav.json`、`docs/package.json` 的 `vitepress` 依赖）时，裸 `toolkit docs` 与 `toolkit status` 跳过文档站检查并退出 0；只有确认是站点后，缺主题或 `site-nav.json` 才按校验结论退出 1。
 - 全量校验在产物目录缺失时跳过产物一项并退出 0，是否漏跑构建由调用方判断。
 - `docs titles check` 在文档目录缺失时跳过并退出 0；文档目录存在时按校验结论退出。
 - `--format json` 走统一信封（字段见 [输出约定](../cli#输出约定)）。

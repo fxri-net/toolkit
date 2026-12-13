@@ -10,6 +10,7 @@ import { inspectRuleSync } from "./rules/sync"
 import { resolveDocsCheckConfig } from "./docs/config"
 import { checkDocsDist } from "./docs/dist"
 import { checkDocsNav } from "./docs/nav"
+import { detectDocsSite } from "./docs/site"
 import { skillsStatus } from "./skills/status"
 import { conventionsStatus, resolveCarrierRoot } from "./conventions/status"
 import { legacyShapeHints } from "./skills/matrix"
@@ -154,7 +155,8 @@ function configDomain(cwd: string): DomainResult {
 function docsDomain(cwd: string): DomainResult {
   const config = resolveDocsCheckConfig()
   const docsDir = resolve(cwd, config.nav.dir)
-  if (!existsSync(docsDir)) return { summary: "未检测到文档站，跳过", issues: [] }
+  const site = detectDocsSite(docsDir)
+  if (!site.present) return { summary: "未检测到文档站，跳过", issues: [] }
   const nav = checkDocsNav(docsDir, { config: config.nav, rules: config.rules })
   const dist = checkDocsDist(docsDir, { config: config.dist, rules: config.rules })
   const issues: StatusIssue[] = [...nav.problems, ...dist.problems].map((problem) => ({

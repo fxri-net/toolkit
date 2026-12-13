@@ -58,13 +58,13 @@ function healthyDomains(): void {
 const dirs: string[] = []
 const originalCwd = process.cwd()
 
-// 建现场目录：withTasks 为真时创建 .tasks/active 与 docs，模拟已初始化项目
+// 建现场目录：withTasks 为真时创建 .tasks/active 与带 .vitepress 的 docs，模拟已初始化文档站
 function makeDir(withTasks: boolean): string {
   const dir = tempDir("fxts-tk-status-")
   dirs.push(dir)
   if (withTasks) {
     mkdirSync(join(dir, ".tasks", "active"), { recursive: true })
-    mkdirSync(join(dir, "docs"), { recursive: true })
+    mkdirSync(join(dir, "docs", ".vitepress"), { recursive: true })
   }
   return dir
 }
@@ -174,6 +174,15 @@ describe("collectStatus 三现场", () => {
     expect(report.sections.find((section) => section.id === "docs")?.ok).toBe(false)
     expect(report.issues.map((issue) => issue.scope)).toEqual(["技能现场", "技能现场", "配置层", "配置层", "文档站", "文档站"])
     expect(report.issues.some((issue) => issue.message.includes("nav/first-item"))).toBe(true)
+  })
+
+  it("普通 docs 目录不触发文档站检查", () => {
+    const dir = makeDir(true)
+    rmSync(join(dir, "docs", ".vitepress"), { recursive: true, force: true })
+    const report = collectStatus("1.2.3", dir)
+    expect(stubs.checkDocsNav).not.toHaveBeenCalled()
+    expect(stubs.checkDocsDist).not.toHaveBeenCalled()
+    expect(report.sections.find((section) => section.id === "docs")?.summary).toContain("未检测到文档站")
   })
 
   it("升级提示：存在旧形态时追加 upgrade 区块，不计入问题清单", () => {

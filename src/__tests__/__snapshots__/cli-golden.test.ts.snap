@@ -1017,24 +1017,11 @@ exports[`各域行为与错误路径 > docs 导航校验 1`] = `
 `;
 
 exports[`各域行为与错误路径 > docs 裸命令 1`] = `
-"退出码：1
+"退出码：0
 --- stdout ---
-⚠️ 主题校验失败（10 项）
-跳过产物校验：未找到 .vitepress/dist（需先执行文档站构建）
-✔ 标题与索引校验通过：1 页、0 个目录表
+未检测到文档站，跳过：<SANDBOX>/workspace/docs
 --- stderr ---
-  ✖ 缺少 Layout.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/Layout.vue
-  ✖ 缺少 components/HeroAside.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/HeroAside.vue
-  ✖ 缺少 components/ResponsiveTables.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/ResponsiveTables.vue
-  ✖ 缺少 components/WidthToggle.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
-  ✖ 缺少 components/diagrams/DiagramFrame.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramFrame.vue
-  ✖ 缺少 components/diagrams/DiagramNode.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramNode.vue
-  ✖ 缺少 index.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/index.ts
-  ✖ 缺少 markdown-tables.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/markdown-tables.ts
-  ✖ 缺少 width-init.ts（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/width-init.ts
-  ✖ 缺少 custom.css（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/custom.css
-⚠️ 导航校验失败（1 项）
-  ✖ [nav/file-missing] 未找到 docs/site-nav.json：把 config.mts 的 nav / sidebar 数组原样搬入该文件，配置改为 import nav from '../site-nav.json' 后在 themeConfig 引用（本命令只读数据，不解析源码）（docs/site-nav.json）"
+"
 `;
 
 exports[`各域行为与错误路径 > rules compose 单模块 1`] = `
