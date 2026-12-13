@@ -261,29 +261,31 @@ exports[`各域行为与错误路径 > config list 1`] = `
   redact.disable：未配置（默认 []）
   redact.enabled：未配置（默认 true）
   privacy.localPaths：未配置（默认 off）
-  check.warnings：未配置（默认 true）
+  task.checkWarnings：未配置（默认 true）
+  task.includeCheckbox：未配置（默认 true）
+  task.pendingMarkers：未配置（默认 true）
   updateCheck.enabled：未配置（默认 true）
   updateCheck.trustedRegistries：未配置（默认 registry.npmjs.org）
-  skills.autoLink：未配置（默认 true）
-  skills.autoLinkReplaceForeign：未配置（默认 false）
-  skillInstall.mode：未配置（默认 skills）
-  skillInstall.targets：未配置
-  skillDelivery.default：未配置（默认 full）
-  projectSkill.mode：未配置（默认 skills）
-  projectSkill.targets：未配置
+  skill.autoLink：未配置（默认 true）
+  skill.autoLinkReplaceForeign：未配置（默认 false）
+  skill.install.mode：未配置（默认 skills）
+  skill.install.targets：未配置
+  skill.delivery.default：未配置（默认 full）
+  skill.install.project.mode：未配置（默认 skills）
+  skill.install.project.targets：未配置
   workspace.agent：未配置
   activation.mode：未配置（默认 all）
   changelog.notesFile：未配置（默认 .toolkit/cache/release/release-notes.md）
-  docs.nav.dir：未配置（默认 docs）
+  docs.dir：未配置（默认 docs）
   docs.nav.firstItem：未配置（默认 快速开始）
   docs.nav.helpChildren：未配置（默认 常见问题、更新日志）
   docs.nav.itemFormat：未配置（默认 compact）
   docs.nav.lastItem：未配置（默认 帮助）
   docs.nav.maxGroupUnits：未配置（默认 4）
   docs.nav.maxItems：未配置（默认 5）
-  docs.nav.maxPageChars：未配置（默认 12000）
-  docs.nav.pageSizeExclude：未配置（默认 changelog.md、changelog/）
-  docs.dist.dir：未配置（默认 .vitepress/dist）
+  docs.pages.exclude：未配置（默认 changelog.md、changelog/）
+  docs.pages.maxChars：未配置（默认 12000）
+  docs.dist.outDir：未配置（默认 .vitepress/dist）
   docs.dist.searchProvider：未配置（默认 local）
   docs.dist.sitemap：未配置（默认 error）
   docs.titles.exclude：未配置（默认 []）
@@ -307,7 +309,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   usage.upload.enabled：未配置（默认 false）
   usage.upload.endpoint：未配置
   usage.upload.protocol：未配置（默认 webhook）
-共 50 个可写键；写入用 toolkit config set <key> <value>
+共 52 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -349,9 +351,21 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "check.warnings",
+        "key": "task.checkWarnings",
         "type": "boolean",
-        "summary": "tasks check 输出软告警",
+        "summary": "task check 输出软告警",
+        "source": null
+      },
+      {
+        "key": "task.includeCheckbox",
+        "type": "boolean",
+        "summary": "task check 扫描未勾选复选框",
+        "source": null
+      },
+      {
+        "key": "task.pendingMarkers",
+        "type": "boolean",
+        "summary": "task check 扫描词标记（待办 / 待实施等）",
         "source": null
       },
       {
@@ -367,43 +381,43 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "skills.autoLink",
+        "key": "skill.autoLink",
         "type": "boolean",
         "summary": "命令启动时自愈悬空技能链接",
         "source": null
       },
       {
-        "key": "skills.autoLinkReplaceForeign",
+        "key": "skill.autoLinkReplaceForeign",
         "type": "boolean",
         "summary": "自愈时替换指向其它包的同名技能链接",
         "source": null
       },
       {
-        "key": "skillInstall.mode",
+        "key": "skill.install.mode",
         "type": "enum",
         "summary": "全局技能安装形态",
         "source": null
       },
       {
-        "key": "skillInstall.targets",
+        "key": "skill.install.targets",
         "type": "stringList",
         "summary": "全局技能安装目标目录（逗号分隔）",
         "source": null
       },
       {
-        "key": "skillDelivery.default",
+        "key": "skill.delivery.default",
         "type": "enum",
         "summary": "技能分发默认形态（全文 / 入口壳 / 不安装）",
         "source": null
       },
       {
-        "key": "projectSkill.mode",
+        "key": "skill.install.project.mode",
         "type": "enum",
         "summary": "项目技能安装形态",
         "source": null
       },
       {
-        "key": "projectSkill.targets",
+        "key": "skill.install.project.targets",
         "type": "stringList",
         "summary": "项目技能安装目录（逗号分隔）",
         "source": null
@@ -427,9 +441,9 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "docs.nav.dir",
+        "key": "docs.dir",
         "type": "string",
-        "summary": "文档目录",
+        "summary": "文档目录（相对项目根）",
         "source": null
       },
       {
@@ -469,19 +483,19 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
-        "key": "docs.nav.maxPageChars",
-        "type": "number",
-        "summary": "单页正文字符上限",
-        "source": null
-      },
-      {
-        "key": "docs.nav.pageSizeExclude",
+        "key": "docs.pages.exclude",
         "type": "stringList",
         "summary": "不计入单页字符数的文件或目录前缀（逗号分隔）",
         "source": null
       },
       {
-        "key": "docs.dist.dir",
+        "key": "docs.pages.maxChars",
+        "type": "number",
+        "summary": "单页正文字符上限",
+        "source": null
+      },
+      {
+        "key": "docs.dist.outDir",
         "type": "string",
         "summary": "产物目录（相对文档目录）",
         "source": null
@@ -643,30 +657,32 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   redact.disable：未写
   redact.enabled：未写
   privacy.localPaths：未写
-  check.warnings：未写
+  task.checkWarnings：未写
+  task.includeCheckbox：未写
+  task.pendingMarkers：未写
   updateCheck.enabled：未写
-  skills.autoLink：未写
-  skills.autoLinkReplaceForeign：未写
-  skillDelivery.default：未写
-  projectSkill.mode：未写
-  projectSkill.targets：未写
+  skill.autoLink：未写
+  skill.autoLinkReplaceForeign：未写
+  skill.delivery.default：未写
+  skill.install.project.mode：未写
+  skill.install.project.targets：未写
   activation.mode：未写
   changelog.notesFile：未写
-  docs.nav.dir：未写
+  docs.dir：未写
   docs.nav.firstItem：未写
   docs.nav.helpChildren：未写
   docs.nav.itemFormat：未写
   docs.nav.lastItem：未写
   docs.nav.maxGroupUnits：未写
   docs.nav.maxItems：未写
-  docs.nav.maxPageChars：未写
-  docs.nav.pageSizeExclude：未写
-  docs.dist.dir：未写
+  docs.pages.exclude：未写
+  docs.pages.maxChars：未写
+  docs.dist.outDir：未写
   docs.dist.searchProvider：未写
   docs.dist.sitemap：未写
   docs.titles.exclude：未写
   docs.titles.extraFiles：未写
-共 27 个项目层可写键；写入用 toolkit config set <key> <value>
+共 29 个项目层可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -700,13 +716,13 @@ exports[`各域行为与错误路径 > config set 非法取值 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 配置键「check.warnings」取值非法：须为布尔值（true / false）（实际：maybe）"
+⚠️ 配置键「task.checkWarnings」取值非法：须为布尔值（true / false）（实际：maybe）"
 `;
 
 exports[`各域行为与错误路径 > config set 预演 1`] = `
 "退出码：0
 --- stdout ---
-将写入全局层：check.warnings = false（--dry-run，未落盘）
+将写入全局层：task.checkWarnings = false（--dry-run，未落盘）
 --- stderr ---
 "
 `;
@@ -726,10 +742,10 @@ exports[`各域行为与错误路径 > config status 1`] = `
   task.dir：项目层
   redact.enabled：默认值
   updateCheck.enabled：默认值
-  check.warnings：默认值
+  task.checkWarnings：默认值
 
 环境变量层：FX_TOOLKIT_NO_UPDATE_CHECK → updateCheck.enabled
-能力旁路：CI → skills.autoLink
+能力旁路：CI → skill.autoLink
 
 其余已配置段：无
 
@@ -791,7 +807,7 @@ exports[`各域行为与错误路径 > config status JSON 1`] = `
         "source": null
       },
       {
-        "key": "check.warnings",
+        "key": "task.checkWarnings",
         "source": null
       }
     ],
@@ -804,7 +820,7 @@ exports[`各域行为与错误路径 > config status JSON 1`] = `
     "bypass": [
       {
         "env": "CI",
-        "key": "skills.autoLink"
+        "key": "skill.autoLink"
       }
     ],
     "items": [],
@@ -2588,7 +2604,7 @@ Usage: toolkit docs [options] [command]
 文档站工具：默认全量校验（theme / nav / dist / titles），另可按项校验与写入
 
 Options:
-  --dir <path>                文档目录（默认 docs）
+  --dir <path>                文档目录（默认 docs，可用 docs.dir 配置）
   --format <format>           输出格式（json，输出到 stdout）
   -h, --help                  显示帮助
 
@@ -2798,9 +2814,9 @@ Options:
   --force               覆盖同名非本包产物（默认跳过，避免破坏用户自装技能；不改本包已登记副本的形态）
   --prune               清理未选择或关闭（off）形态残留、且内容与本包真源一致的旧产物（只清本包登记条目）
   --mode <mode>         技能安装模式：skills（core 必装）/ package（纯包管理器，允许零选）
-  --gate                开启内容闸门：本次把技能写入口壳（声明退出者除外），成功后把 skillDelivery.default 设为
+  --gate                开启内容闸门：本次把技能写入口壳（声明退出者除外），成功后把 skill.delivery.default 设为
                         gated
-  --embed               回退内容闸门：把入口壳改回全文，成功后把 skillDelivery.default 设为 full
+  --embed               回退内容闸门：把入口壳改回全文，成功后把 skill.delivery.default 设为 full
   --no-skills           本次不安装任何技能，不改模式与已保存选择
   --no-trash            永久删除被替换的旧产物（默认进项目内回收站）
   --format <format>     输出格式（json，输出到 stdout）

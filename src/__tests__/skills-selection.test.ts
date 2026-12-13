@@ -229,11 +229,14 @@ describe("状态文件新结构与旧结构导入", () => {
 })
 
 describe("技能选择落盘与未选择产物", () => {
-  it("安装后保存选择集到全局层 skillInstall，重装按保存值回显", () => {
+  it("安装后保存选择集到全局层 skill.install，重装按保存值回显", () => {
     const core = coreSkillNames(listPackageSkills())
     installSkills({ skills: core })
     expect(readSavedSelection(readSkillsInstallConfig())).toEqual(core)
-    expect(readGlobalConfig().skillInstall).toEqual({ selection: { toolkit: core }, targets: ["canonical"] })
+    expect((readGlobalConfig().skill as Record<string, Record<string, unknown>>).install).toEqual({
+      selection: { toolkit: core },
+      targets: ["canonical"],
+    })
   })
 
   it("未选择且有产物的技能单列 installed-unselected，不计入问题；--prune 只清内容一致的条目", () => {
@@ -269,40 +272,54 @@ describe("技能选择落盘与未选择产物", () => {
   })
 })
 
-describe("skillInstall / projectSkill 分层配置", () => {
-  it("skillInstall 只认全局层，写在项目层时告警并忽略", () => {
-    writeFileSync(join(project, ".toolkitrc.json"), JSON.stringify({ skillInstall: { selection: { toolkit: ["fxri-base-encoding"] } } }), "utf8")
+describe("skill.install / skill.install.project 分层配置", () => {
+  it("skill.install 只认全局层，写在项目层时告警并忽略", () => {
+    writeFileSync(
+      join(project, ".toolkitrc.json"),
+      JSON.stringify({ skill: { install: { selection: { toolkit: ["fxri-base-encoding"] } } } }),
+      "utf8",
+    )
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const config = readSkillsInstallConfig(project)
     expect(config.selection).toBeUndefined()
-    expect(warn.mock.calls.some(([message]) => String(message).includes("skillInstall") && String(message).includes("全局层"))).toBe(true)
+    expect(warn.mock.calls.some(([message]) => String(message).includes("skill.install.selection") && String(message).includes("全局层"))).toBe(true)
   })
 
-  it("projectSkill 只认项目层，写在全局层时告警并忽略", () => {
-    writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ projectSkill: { selection: ["fxri-plan-task"] } }), "utf8")
+  it("skill.install.project 只认项目层，写在全局层时告警并忽略", () => {
+    writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ skill: { install: { project: { selection: ["fxri-plan-task"] } } } }), "utf8")
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     expect(readProjectSkillsConfig(project).selection).toBeUndefined()
-    expect(warn.mock.calls.some(([message]) => String(message).includes("projectSkill") && String(message).includes("项目层"))).toBe(true)
+    expect(warn.mock.calls.some(([message]) => String(message).includes("skill.install.project") && String(message).includes("项目层"))).toBe(true)
   })
 
   it("写全局段只合并目标段、保留其他段，且不再生成同级 .bak", () => {
-    writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ task: { dir: ".tasks" }, skillInstall: { targets: ["claude-code"] } }), "utf8")
+    writeFileSync(
+      join(home, ".toolkitrc.json"),
+      JSON.stringify({ task: { dir: ".tasks" }, skill: { install: { targets: ["claude-code"] } } }),
+      "utf8",
+    )
     writeSkillsInstallConfig({ selection: { toolkit: ["fxri-plan-task"] } })
     const first = readGlobalConfig()
     expect(first.task).toEqual({ dir: ".tasks" })
-    expect(first.skillInstall).toEqual({ targets: ["claude-code"], selection: { toolkit: ["fxri-plan-task"] } })
+    expect((first.skill as Record<string, Record<string, unknown>>).install).toEqual({
+      targets: ["claude-code"],
+      selection: { toolkit: ["fxri-plan-task"] },
+    })
 
     writeSkillsInstallConfig({ targets: ["cursor"] })
     expect(existsSync(join(home, ".toolkitrc.json.bak"))).toBe(false)
     const second = readGlobalConfig()
-    expect(second.skillInstall).toEqual({ targets: ["cursor"], selection: { toolkit: ["fxri-plan-task"] } })
+    expect((second.skill as Record<string, Record<string, unknown>>).install).toEqual({
+      targets: ["cursor"],
+      selection: { toolkit: ["fxri-plan-task"] },
+    })
   })
 
   it("写项目段落在项目层，不写全局层", () => {
     writeProjectSkillsConfig({ selection: ["fxri-plan-task"] }, project)
     expect(existsSync(join(home, ".toolkitrc.json"))).toBe(false)
-    const projectConfig = JSON.parse(readFileSync(join(project, ".toolkitrc.json"), "utf8")) as { projectSkill?: unknown }
-    expect(projectConfig.projectSkill).toEqual({ selection: ["fxri-plan-task"] })
+    const projectConfig = JSON.parse(readFileSync(join(project, ".toolkitrc.json"), "utf8")) as { skill?: Record<string, Record<string, unknown>> }
+    expect(projectConfig.skill?.install?.project).toEqual({ selection: ["fxri-plan-task"] })
     expect(readProjectSkillsConfig(project).selection).toEqual(["fxri-plan-task"])
   })
 })

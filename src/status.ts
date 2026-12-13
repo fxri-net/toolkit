@@ -1,13 +1,13 @@
 // 整体状态聚合：只读调用各域既有检查函数，输出统一现场快照，不重写任何规则
 // 与 verify 的分工：status 面向「我现在该修什么」，verify 面向「能否交付」
 import { existsSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { join } from "node:path"
 import { commandMigrationRows, takeDeprecationHits, type CommandMigrationRow, type DeprecationHit } from "./command-registry"
 import { resolveTasksDir } from "./config"
 import { resolveTasksPath } from "./tasks/paths"
 import { configStatus } from "./config-status"
 import { inspectRuleSync } from "./rules/sync"
-import { resolveDocsCheckConfig } from "./docs/config"
+import { resolveDocsCheckConfig, resolveDocsPath } from "./docs/config"
 import { checkDocsDist } from "./docs/dist"
 import { checkDocsNav } from "./docs/nav"
 import { detectDocsSite } from "./docs/site"
@@ -154,10 +154,11 @@ function configDomain(cwd: string): DomainResult {
 // 文档站：与 docs nav check / dist check 共用同一实现；未接入文档站时整块跳过，产物未构建只标注不报错
 function docsDomain(cwd: string): DomainResult {
   const config = resolveDocsCheckConfig()
-  const docsDir = resolve(cwd, config.nav.dir)
+  // 与 docs check 同一解析入口：相对路径按项目根，避免 status 与 docs 命令读到两个文档目录
+  const docsDir = resolveDocsPath(undefined, cwd)
   const site = detectDocsSite(docsDir)
-  if (!site.present) return { summary: "未检测到文档站，跳过", issues: [] }
-  const nav = checkDocsNav(docsDir, { config: config.nav, rules: config.rules })
+  if (!site.present) return { summary: `未检测到文档站，跳过：${docsDir}`, issues: [] }
+  const nav = checkDocsNav(docsDir, { config: config.nav, pages: config.pages, rules: config.rules })
   const dist = checkDocsDist(docsDir, { config: config.dist, rules: config.rules })
   const issues: StatusIssue[] = [...nav.problems, ...dist.problems].map((problem) => ({
     level: problem.level,

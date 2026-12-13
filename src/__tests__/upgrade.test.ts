@@ -10,7 +10,7 @@ import { buildUpgradePlan, checkVersionGate, runUpgrade, verifyUpgrade } from ".
 import { detectUpgradeItems } from "../upgrade/detect"
 import { latestBackup, pruneBackups, pruneLayersFor, restoreBackup, upgradeRoots } from "../upgrade/backup"
 import { planUpgradeDiffs } from "../upgrade/diff"
-import { setHomeDirForTest, rewriteLegacySections } from "../config"
+import { getConfigPath, setHomeDirForTest, rewriteLegacySections } from "../config"
 import { writeConfigKey } from "../config-edit"
 import { writeSkillsDeliveryDefault } from "../skills/config"
 import { tempDir } from "./helpers"
@@ -52,19 +52,21 @@ const legacyPackage = `{
 `
 
 describe("升级迁移：配置改写", () => {
-  it("旧段名与原位置换名，闸门键映射为 skillDelivery，普通段保持不动", () => {
+  it("旧段名与原位置换名，闸门键映射为 skill.delivery，普通段保持不动", () => {
     const root = makeProject({ ".toolkitrc.json": legacyConfig, ".toolkitrc.local.json": JSON.stringify({ redact: { enabled: true } }) })
     const result = rewriteConfigFile(join(root, ".toolkitrc.json"))
     expect(result.manual).toEqual([])
     expect(result.changed).toBe(true)
     const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>
-    expect(Object.keys(parsed)).toEqual(["skillDelivery", "projectSkill", "task"])
-    expect(parsed.skillDelivery).toEqual({
+    // skillsInstall / projectSkills 都归到 skill 段，闸门键再落到 skill.delivery
+    expect(Object.keys(parsed)).toEqual(["skill", "task"])
+    expect(getConfigPath(parsed, "skill.delivery")).toEqual({
       rules: [
         { match: ["*"], delivery: "gated" },
         { match: ["fxri-test-tty"], delivery: "full" },
       ],
     })
+    expect(getConfigPath(parsed, "skill.install.project")).toEqual({ mode: "project" })
   })
 
   it("新旧段并存且内容不同时保留新段并把旧段列为人工项", () => {
@@ -124,17 +126,17 @@ describe("升级迁移：旧作用域形态", () => {
     expect(parsed.activation).toEqual({ mode: "allowlist", include: ["/a"] })
   })
 
-  it("skillDelivery.rules 交人工，不自动迁移", () => {
+  it("skill.delivery.rules 交人工，不自动迁移", () => {
     const root = makeProject({
-      ".toolkitrc.json": JSON.stringify({ skillDelivery: { rules: [{ match: ["fxri-*"], delivery: "gated" }] } }),
+      ".toolkitrc.json": JSON.stringify({ skill: { delivery: { rules: [{ match: ["fxri-*"], delivery: "gated" }] } } }),
     })
     const plan = buildUpgradePlan(root, { layers: ["project"] })
     const item = plan.items.find((entry) => entry.id === "config:project")
     expect(item?.status).toBe("manual")
     expect(item?.manualHint).toContain("优先于策略")
     runUpgrade(root, plan.items, { layers: ["project"] })
-    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as { skillDelivery?: { rules?: unknown[] } }
-    expect(parsed.skillDelivery?.rules).toHaveLength(1)
+    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>
+    expect(getConfigPath(parsed, "skill.delivery")).toEqual({ rules: [{ match: ["fxri-*"], delivery: "gated" }] })
   })
 
   it("空 activation 自动删除时，rules 仍保留并转人工提示", () => {
@@ -149,12 +151,9 @@ describe("升级迁移：旧作用域形态", () => {
     expect(item?.status).toBe("planned")
     expect(item?.manualHint).toContain("优先于策略")
     runUpgrade(root, plan.items, { layers: ["project"] })
-    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as {
-      activation?: unknown
-      skillDelivery?: { rules?: unknown[] }
-    }
+    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>
     expect(parsed.activation).toBeUndefined()
-    expect(parsed.skillDelivery?.rules).toHaveLength(1)
+    expect(getConfigPath(parsed, "skill.delivery")).toEqual({ rules: [{ match: ["fxri-*"], delivery: "gated" }] })
   })
 })
 
@@ -173,7 +172,7 @@ describe("升级迁移：行级差异", () => {
     expect(config?.patch).toContain("--- ")
     expect(config?.patch).toContain("+++ ")
     expect(config?.patch).toContain('-{"skillsInstall"')
-    expect(config?.patch).toContain('+  "skillDelivery": {')
+    expect(config?.patch).toContain('+  "skill": {')
 
     const pkg = diffs.find((entry) => entry.file.endsWith("package.json"))
     expect(pkg?.patch).toContain('+        "prepare": "toolkit skill install --scope project --refresh"')
@@ -242,7 +241,11 @@ describe("升级迁移：计划与复检", () => {
 })
 
 describe("升级迁移：人工项与旧段清理", () => {
-  const conflictConfig = JSON.stringify({ projectSkills: { selection: ["old"] }, projectSkill: { selection: ["new"] } })
+  // 新形态已写、更旧的旧名内容不同：改无可改，只能人工取舍
+  const conflictConfig = JSON.stringify({
+    skill: { install: { project: { selection: ["new"] } } },
+    projectSkills: { selection: ["old"] },
+  })
 
   it("新旧段内容不同在检测阶段判人工，不再计入自动残留", () => {
     const root = makeProject({ ".toolkitrc.json": conflictConfig })
@@ -262,7 +265,7 @@ describe("升级迁移：人工项与旧段清理", () => {
     expect(result.residue).toEqual([])
     const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>
     expect(parsed.projectSkills).toBeUndefined()
-    expect(parsed.projectSkill).toEqual({ selection: ["new"] })
+    expect(getConfigPath(parsed, "skill.install.project")).toEqual({ selection: ["new"] })
   })
 
   it("人工项无改动时不产生备份目录", () => {
@@ -274,26 +277,31 @@ describe("升级迁移：人工项与旧段清理", () => {
     expect(existsSync(join(root, ".toolkit", "backup"))).toBe(false)
   })
 
-  it("项目文件里的 skillInstall 判为误放层段并可清理", () => {
+  it("项目文件里的 skillInstall 判为误放层键并可清理", () => {
     const root = makeProject({ ".toolkitrc.json": JSON.stringify({ skillInstall: { mode: "skills" } }) })
     const plan = buildUpgradePlan(root, { layers: ["project"] })
     const item = plan.items.find((entry) => entry.id === "config:project")
-    expect(item?.status).toBe("manual")
+    // 段名改写可自动完成，误放层键仍列人工项；--prune-legacy 一次清干净
+    expect(item?.status).toBe("planned")
+    expect(item?.action).toContain("skillInstall → skill.install")
     expect(item?.manualHint).toContain("写错层")
-    expect(plan.autoResidue).toBe(0)
+    expect(plan.autoResidue).toBe(1)
     const dropped = buildUpgradePlan(root, { layers: ["project"], pruneLegacy: true })
     runUpgrade(root, dropped.items, { layers: ["project"], pruneLegacy: true })
-    expect((JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>).skillInstall).toBeUndefined()
+    const parsed = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as Record<string, unknown>
+    expect(parsed.skillInstall).toBeUndefined()
+    expect(parsed.skill).toBeUndefined()
   })
 
-  it("全局文件里的 projectSkill 判为误放层段", () => {
+  it("全局文件里的 projectSkill 判为误放层键", () => {
     const home = makeProject({ ".toolkitrc.json": JSON.stringify({ projectSkill: { selection: ["x"] } }) })
     setHomeDirForTest(home)
     const plan = buildUpgradePlan(home)
     const item = plan.items.find((entry) => entry.id === "config:global")
-    expect(item?.status).toBe("manual")
-    expect(item?.manualHint).toContain("projectSkill")
-    expect(plan.autoResidue).toBe(0)
+    expect(item?.status).toBe("planned")
+    expect(item?.action).toContain("projectSkill → skill.install.project")
+    expect(item?.manualHint).toContain("skill.install.project")
+    expect(plan.autoResidue).toBe(1)
   })
 })
 

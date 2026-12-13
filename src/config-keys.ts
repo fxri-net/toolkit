@@ -2,7 +2,7 @@
 // 每个键声明类型、默认写入层、可写层与校验口径，读取实现只按段取值，写入实现只按本表落盘，避免两处漂移
 import type { ConfigLayerName } from "./config"
 // 默认值单源：域模块持有默认值，本表只做展示镜像（F-2 / F-16 / F-17）
-import { DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_TITLES } from "./docs/config"
+import { DEFAULT_DOCS_DIR, DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_PAGES, DEFAULT_DOCS_TITLES } from "./docs/config"
 import { DEFAULT_USAGE_CONFIG, DEFAULT_USAGE_DIR_LABEL } from "./usage/config"
 // 枚举取值单源：分发形态由技能域模块持有
 import { DELIVERY_MODES } from "./skills/delivery"
@@ -40,9 +40,9 @@ export interface ConfigKeySpec {
 
 // 三层全开：未做层级约束的键默认允许任意层写入
 const ALL_LAYERS: readonly ConfigKeyLayer[] = ["global", "project", "local"]
-// 仅全局层：个人跨项目偏好（usage / skillInstall 等）
+// 仅全局层：个人跨项目偏好（usage / skill.install 等）
 const GLOBAL_ONLY: readonly ConfigKeyLayer[] = ["global"]
-// 仅项目层：团队共享偏好（projectSkill）
+// 仅项目层：团队共享偏好（skill.install.project）
 const PROJECT_ONLY: readonly ConfigKeyLayer[] = ["project"]
 // 仅全局 / 本地层：个人与机器偏好，禁止随项目仓库分发
 const GLOBAL_OR_LOCAL: readonly ConfigKeyLayer[] = ["global", "local"]
@@ -63,8 +63,10 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     defaultLayer: "project",
     writableLayers: ALL_LAYERS,
   },
-  // 校验
-  { key: "check.warnings", type: "boolean", summary: "tasks check 输出软告警", defaultLayer: "global", writableLayers: ALL_LAYERS },
+  // 任务校验
+  { key: "task.checkWarnings", type: "boolean", summary: "task check 输出软告警", defaultLayer: "global", writableLayers: ALL_LAYERS },
+  { key: "task.includeCheckbox", type: "boolean", summary: "task check 扫描未勾选复选框", defaultLayer: "global", writableLayers: ALL_LAYERS },
+  { key: "task.pendingMarkers", type: "boolean", summary: "task check 扫描词标记（待办 / 待实施等）", defaultLayer: "global", writableLayers: ALL_LAYERS },
   // 升级检查
   { key: "updateCheck.enabled", type: "boolean", summary: "检查新版本并提示", defaultLayer: "global", writableLayers: ALL_LAYERS },
   {
@@ -75,20 +77,20 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     writableLayers: GLOBAL_ONLY,
   },
   // 技能链接自愈
-  { key: "skills.autoLink", type: "boolean", summary: "命令启动时自愈悬空技能链接", defaultLayer: "global", writableLayers: ALL_LAYERS },
+  { key: "skill.autoLink", type: "boolean", summary: "命令启动时自愈悬空技能链接", defaultLayer: "global", writableLayers: ALL_LAYERS },
   {
-    key: "skills.autoLinkReplaceForeign",
+    key: "skill.autoLinkReplaceForeign",
     type: "boolean",
     summary: "自愈时替换指向其它包的同名技能链接",
     defaultLayer: "global",
     writableLayers: ALL_LAYERS,
   },
   // 技能安装偏好（全局面）
-  { key: "skillInstall.mode", type: "enum", values: ["skills", "package"], summary: "全局技能安装形态", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
-  { key: "skillInstall.targets", type: "stringList", summary: "全局技能安装目标目录（逗号分隔）", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
+  { key: "skill.install.mode", type: "enum", values: ["skills", "package"], summary: "全局技能安装形态", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
+  { key: "skill.install.targets", type: "stringList", summary: "全局技能安装目标目录（逗号分隔）", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   // 分发形态
   {
-    key: "skillDelivery.default",
+    key: "skill.delivery.default",
     type: "enum",
     values: DELIVERY_MODES,
     summary: "技能分发默认形态（全文 / 入口壳 / 不安装）",
@@ -96,8 +98,8 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     writableLayers: ALL_LAYERS,
   },
   // 技能安装偏好（项目面）
-  { key: "projectSkill.mode", type: "enum", values: ["skills", "package"], summary: "项目技能安装形态", defaultLayer: "project", writableLayers: PROJECT_ONLY },
-  { key: "projectSkill.targets", type: "stringList", summary: "项目技能安装目录（逗号分隔）", defaultLayer: "project", writableLayers: PROJECT_ONLY },
+  { key: "skill.install.project.mode", type: "enum", values: ["skills", "package"], summary: "项目技能安装形态", defaultLayer: "project", writableLayers: PROJECT_ONLY },
+  { key: "skill.install.project.targets", type: "stringList", summary: "项目技能安装目录（逗号分隔）", defaultLayer: "project", writableLayers: PROJECT_ONLY },
   // 工作区根路由壳
   {
     key: "workspace.agent",
@@ -124,8 +126,9 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     defaultLayer: "project",
     writableLayers: ALL_LAYERS,
   },
+  // 文档站根目录
+  { key: "docs.dir", type: "string", summary: "文档目录（相对项目根）", defaultLayer: "project", writableLayers: ALL_LAYERS },
   // 文档站导航
-  { key: "docs.nav.dir", type: "string", summary: "文档目录", defaultLayer: "project", writableLayers: ALL_LAYERS },
   { key: "docs.nav.firstItem", type: "string", summary: "导航首项名", defaultLayer: "project", writableLayers: ALL_LAYERS },
   {
     key: "docs.nav.helpChildren",
@@ -145,16 +148,17 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
   { key: "docs.nav.lastItem", type: "string", summary: "导航末项名", defaultLayer: "project", writableLayers: ALL_LAYERS },
   { key: "docs.nav.maxGroupUnits", type: "number", min: 1, summary: "导航分组名长度上限", defaultLayer: "project", writableLayers: ALL_LAYERS },
   { key: "docs.nav.maxItems", type: "number", min: 1, summary: "导航条目数上限", defaultLayer: "project", writableLayers: ALL_LAYERS },
-  { key: "docs.nav.maxPageChars", type: "number", min: 1, summary: "单页正文字符上限", defaultLayer: "project", writableLayers: ALL_LAYERS },
+  // 文档站单页体量
   {
-    key: "docs.nav.pageSizeExclude",
+    key: "docs.pages.exclude",
     type: "stringList",
     summary: "不计入单页字符数的文件或目录前缀（逗号分隔）",
     defaultLayer: "project",
     writableLayers: ALL_LAYERS,
   },
+  { key: "docs.pages.maxChars", type: "number", min: 1, summary: "单页正文字符上限", defaultLayer: "project", writableLayers: ALL_LAYERS },
   // 文档站产物
-  { key: "docs.dist.dir", type: "string", summary: "产物目录（相对文档目录）", defaultLayer: "project", writableLayers: ALL_LAYERS },
+  { key: "docs.dist.outDir", type: "string", summary: "产物目录（相对文档目录）", defaultLayer: "project", writableLayers: ALL_LAYERS },
   {
     key: "docs.dist.searchProvider",
     type: "enum",
@@ -235,29 +239,31 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
   "redact.disable": [],
   "redact.enabled": true,
   "privacy.localPaths": "off",
-  "check.warnings": true,
+  "task.checkWarnings": true,
+  "task.includeCheckbox": true,
+  "task.pendingMarkers": true,
   "updateCheck.enabled": true,
   "updateCheck.trustedRegistries": ["registry.npmjs.org"],
-  "skills.autoLink": true,
-  "skills.autoLinkReplaceForeign": false,
-  "skillInstall.mode": "skills",
-"skillInstall.targets": undefined,
-  "skillDelivery.default": "full",
-  "projectSkill.mode": "skills",
-"projectSkill.targets": undefined,
-"workspace.agent": undefined,
+  "skill.autoLink": true,
+  "skill.autoLinkReplaceForeign": false,
+  "skill.install.mode": "skills",
+  "skill.install.targets": undefined,
+  "skill.delivery.default": "full",
+  "skill.install.project.mode": "skills",
+  "skill.install.project.targets": undefined,
+  "workspace.agent": undefined,
   "activation.mode": "all",
   "changelog.notesFile": RELEASE_NOTES_DEFAULT,
-  "docs.nav.dir": DEFAULT_DOCS_NAV.dir,
+  "docs.dir": DEFAULT_DOCS_DIR,
   "docs.nav.firstItem": DEFAULT_DOCS_NAV.firstItem,
   "docs.nav.helpChildren": [...DEFAULT_DOCS_NAV.helpChildren],
   "docs.nav.itemFormat": DEFAULT_DOCS_NAV.itemFormat,
   "docs.nav.lastItem": DEFAULT_DOCS_NAV.lastItem,
   "docs.nav.maxGroupUnits": DEFAULT_DOCS_NAV.maxGroupUnits,
   "docs.nav.maxItems": DEFAULT_DOCS_NAV.maxItems,
-  "docs.nav.maxPageChars": DEFAULT_DOCS_NAV.maxPageChars,
-  "docs.nav.pageSizeExclude": [...DEFAULT_DOCS_NAV.pageSizeExclude],
-  "docs.dist.dir": DEFAULT_DOCS_DIST.dir,
+  "docs.pages.exclude": [...DEFAULT_DOCS_PAGES.exclude],
+  "docs.pages.maxChars": DEFAULT_DOCS_PAGES.maxChars,
+  "docs.dist.outDir": DEFAULT_DOCS_DIST.outDir,
   "docs.dist.searchProvider": DEFAULT_DOCS_DIST.searchProvider,
   "docs.dist.sitemap": DEFAULT_DOCS_DIST.sitemap,
   "docs.titles.exclude": [...DEFAULT_DOCS_TITLES.exclude],
@@ -279,7 +285,7 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
   "usage.storage.rotation": DEFAULT_USAGE_CONFIG.storage.rotation,
   "usage.upload.batchSize": DEFAULT_USAGE_CONFIG.upload.batchSize,
   "usage.upload.enabled": DEFAULT_USAGE_CONFIG.upload.enabled,
-"usage.upload.endpoint": undefined,
+  "usage.upload.endpoint": undefined,
   "usage.upload.protocol": DEFAULT_USAGE_CONFIG.upload.protocol,
 }
 

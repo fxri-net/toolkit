@@ -93,15 +93,15 @@ describe("configStatus 三层现场", () => {
     expect(source("task.dir")).toBe("项目层")
     expect(source("redact.enabled")).toBe("本地层")
     expect(source("updateCheck.enabled")).toBeNull()
-    expect(source("check.warnings")).toBeNull()
+    expect(source("task.checkWarnings")).toBeNull()
   })
 
   it("其余已配置段：只列展示键之外仍有字段的段", () => {
-    const { start } = makeProject({ sub: { skills: { autoLink: false }, check: { warnings: false } } })
+    const { start } = makeProject({ sub: { redact: { disable: ["phone"] }, task: { dir: "t", checkWarnings: false } } })
     const local = configStatus(start).levels.find((l) => l.layer === "本地层")
-    expect(local?.sections).toEqual(["skills", "check"])
-    // check.warnings 是展示键，check 段已在来源里可见；skills 段仅余非展示字段，须单列
-    expect(local?.otherSections).toEqual(["skills"])
+    expect(local?.sections).toEqual(["redact", "task"])
+    // task 段两个字段都是展示键，已在来源里可见；redact 段余下 disable，须单列
+    expect(local?.otherSections).toEqual(["redact"])
   })
 })
 
@@ -110,8 +110,8 @@ describe("configStatus 环境变量层与能力旁路", () => {
     process.env.FX_TOOLKIT_CHECK_WARN = "1"
     process.env.CI = "1"
     const report = configStatus(makeDir("fxts-tk-cfgst-env-"))
-    expect(report.env).toEqual([{ env: "FX_TOOLKIT_CHECK_WARN", key: "check.warnings" }])
-    expect(report.bypass).toEqual([{ env: "CI", key: "skills.autoLink" }])
+    expect(report.env).toEqual([{ env: "FX_TOOLKIT_CHECK_WARN", key: "task.checkWarnings" }])
+    expect(report.bypass).toEqual([{ env: "CI", key: "skill.autoLink" }])
   })
 
   it("命中只判非空，与是否开启无关", () => {
@@ -129,14 +129,14 @@ describe("configStatus 环境变量层与能力旁路", () => {
     // 键序跟随 CONFIG_ENV_OVERRIDES（FX_TOOLKIT_NO_UPDATE_CHECK 在 FX_TOOLKIT_CHECK_WARN 之前）
     expect(report.env).toEqual([
       { env: "FX_TOOLKIT_NO_UPDATE_CHECK", key: "updateCheck.enabled" },
-      { env: "FX_TOOLKIT_CHECK_WARN", key: "check.warnings" },
+      { env: "FX_TOOLKIT_CHECK_WARN", key: "task.checkWarnings" },
     ])
   })
 })
 
 describe("configStatus 本地层忽略提示", () => {
-  it("非 git 仓库：忽略判定不适用，且不被 check.warnings:false 静音", () => {
-    const { start } = makeProject({ sub: { check: { warnings: false } } })
+  it("非 git 仓库：忽略判定不适用，且不被 task.checkWarnings:false 静音", () => {
+    const { start } = makeProject({ sub: { task: { checkWarnings: false } } })
     const report = configStatus(start)
     const item = report.items.find((i) => i.scope === "本地层")
     expect(item?.level).toBe("info")
@@ -223,9 +223,9 @@ describe("configStatus 提示项与文本折叠", () => {
 
   it("已知段名清单与 docs/config.md 字段总览逐项一致", () => {
     const doc = readFileSync(join(process.cwd(), "docs", "config.md"), "utf8")
-    // 文档内有多段 JSON 示例，字段总览以含 projectSkill 的那一段为准（旧段名只作兼容读取，不进总览）
+    // 文档内有多段 JSON 示例，字段总览以含 skillProfiles 的那一段为准（示例块带 // 注释、不可解析）
     const blocks = [...doc.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1] as string)
-    const overview = blocks.find((block) => block.includes('"projectSkill"'))
+    const overview = blocks.find((block) => block.includes('"skillProfiles"'))
     expect(overview, "docs/config.md 缺少字段总览 JSON 块").toBeTruthy()
     expect(Object.keys(JSON.parse(overview as string))).toEqual([...CONFIG_KNOWN_SECTIONS])
   })

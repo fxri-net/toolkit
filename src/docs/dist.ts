@@ -7,7 +7,8 @@ import type { DocsProblem, ProblemLevel } from "./types"
 
 // 规则版本：规则或结构变更时递增（与包版本无关），供下游门禁比对与 --format json 输出
 // 1.1.0：sitemap 缺失可降级、产物目录与搜索实现可配置
-export const DIST_RULES_VERSION = "1.1.0"
+// 1.1.1：产物目录配置键改名 docs.dist.outDir（patch）
+export const DIST_RULES_VERSION = "1.1.1"
 
 export interface DistCheckResult {
   ok: boolean
@@ -41,7 +42,7 @@ export function checkDocsDist(
   const config: DocsDistConfig = { ...DEFAULT_DOCS_DIST, ...options.config }
   const rules = options.rules ?? {}
   const problems: DocsProblem[] = []
-  const distDir = join(docsDir, config.dir)
+  const distDir = join(docsDir, config.outDir)
   const add = (id: string, message: string, level: ProblemLevel = "error", file = displayPath(distDir)): void => {
     const effective = effectiveLevel(rules, id, level)
     if (effective) problems.push({ id, level: effective, file, message })

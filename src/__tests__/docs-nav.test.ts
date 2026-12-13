@@ -336,7 +336,7 @@ describe("checkDocsNav", () => {
     writeFileSync(join(dir, "guide.md"), longPage())
     expect(ids()).toContain("nav/page-size")
 
-    const result = checkDocsNav(dir, { config: { pageSizeExclude: ["changelog.md", "archive/"] } })
+    const result = checkDocsNav(dir, { pages: { exclude: ["changelog.md", "archive/"] } })
     const flagged = result.problems.filter((problem) => problem.id === "nav/page-size").map((problem) => problem.file)
     expect(flagged.some((file) => file.includes("archive/"))).toBe(false)
     expect(flagged.some((file) => file.endsWith("guide.md"))).toBe(true)

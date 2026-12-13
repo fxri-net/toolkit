@@ -129,7 +129,7 @@ languages.en = {
 
 | 函数 | 说明 |
 | --- | --- |
-| `loadToolkitConfig(startDir?)` | 加载配置并缓存：三层合并（全局打底、项目段级覆盖、本地字段级浅合并）；传 `startDir` 时按该起点现算、不写缓存 |
+| `loadToolkitConfig(startDir?)` | 加载配置并缓存：三层深合并（对象逐层递归、数组与标量整体替换）；传 `startDir` 时按该起点现算、不写缓存 |
 | `getConfigSection(key)` | 取某能力域配置段（对象），不存在返回 `undefined` |
 | `resolveTasksDir(cliValue?)` | 解析任务目录三档：CLI 参数 > 配置 `task.dir` > 默认 `.tasks`；⚠️ 相对路径的解析基准为项目根（git 工作树 / 项目标志目录）；旧段名 `tasks` 仍可读取 |
 | `resetToolkitConfigCache()` | 失效缓存（长驻进程 / 测试中改配置后调用） |

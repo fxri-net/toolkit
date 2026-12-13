@@ -177,7 +177,7 @@ toolkit skill mount ~/work         # 在父目录下的项目里做项目面安�
 
 - 旧 `activation` 字段的判定顺序：排除规则 → 排除标记 → 启用标记 → git 远端 → 白名单；不配置即全域生效
 - 策略规则（条件 + 技能维度）依次比较配置层、具体度、`deny` 优先于 `allow`、后写覆盖，最后只取唯一命中；旧字段会编译成同层策略，再一起参与比较
-- 需要「技能壳还在、正文只在激活项目加载」时，用 `skillDelivery` 规则或 `skill install --gate`；矩阵限制的技能会自动如此。要绝对干净则用 `skill mount`
+- 需要「技能壳还在、正文只在激活项目加载」时，用 `skill.delivery` 规则或 `skill install --gate`；矩阵限制的技能会自动如此。要绝对干净则用 `skill mount`
 - 命令契约见 [作用域](./cli/scope)，配置字段见 [作用域配置](./config/activation)
 
 ## 配置全局规则

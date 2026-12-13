@@ -1,9 +1,23 @@
-// 技能安装偏好：skillInstall 只读全局层（~/.toolkitrc.json），projectSkill 只读项目层（.toolkitrc.json）
+// 技能安装偏好：skill.install 只读全局层（~/.toolkitrc.json），skill.install.project 只读项目层（.toolkitrc.json）
 // 本地层 .toolkitrc.local.json 不参与技能安装偏好；误写层的取值一律告警并按未配置处理
-// 写配置只合并目标段、原子写、写前备份，写后重置配置缓存
+// 写配置只合并目标路径、原子写、写前备份，写后重置配置缓存
 import { existsSync, mkdirSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { CONFIG_PROJECT_FILE, getHomeDir, inspectConfigLayers, isGlobalConfigPath, resetToolkitConfigCache } from "../config"
+import {
+  CONFIG_PROJECT_FILE,
+  deepMergeConfig,
+  deleteConfigPath,
+  getConfigPath,
+  getHomeDir,
+  hasUsablePath,
+  inspectConfigLayers,
+  isGlobalConfigPath,
+  resetToolkitConfigCache,
+  setConfigPath,
+  type ConfigLayerName,
+  type ConfigLayerRecord,
+  type ConfigLayers,
+} from "../config"
 import { compilePattern } from "../scope/pattern"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { readTextFile } from "../read-text"
@@ -36,10 +50,14 @@ export interface ProjectSkillsConfig {
   mode?: SkillsMode
 }
 
-// 段归属层：只列只允许单一层读取的段，供升级识别「写错层」并按归属清理
+// 段归属层：只列只允许单一层读取的键路径，供升级识别「写错层」并按归属清理
+// 精确到子键：项目层的 skill.install 只承载 project 子段，全局面字段写进项目层才判误写
 export const SKILL_SECTION_LAYERS: Readonly<Record<string, readonly ("global" | "project" | "local")[]>> = {
-  skillInstall: ["global"],
-  projectSkill: ["project"],
+  "skill.install.mode": ["global"],
+  "skill.install.targets": ["global"],
+  "skill.install.selection": ["global"],
+  "skill.install.sources": ["global"],
+  "skill.install.project": ["project"],
 }
 
 // 告警去重集合：同一进程内同一个「文件 + 段 + 原因」只提示一次，避免 status 多次读取刷屏
@@ -89,12 +107,12 @@ function parseStringArray(section: string, field: string, value: unknown, file: 
 function parseSourceSelection(value: unknown, file: string | null): Record<string, string[]> | undefined {
   if (value === undefined) return undefined
   if (!isPlainObject(value)) {
-    warnInvalid("skillInstall", "selection", file, "须为「来源 → 技能名数组」对象")
+    warnInvalid("skill.install", "selection", file, "须为「来源 → 技能名数组」对象")
     return undefined
   }
   const out: Record<string, string[]> = {}
   for (const [source, names] of Object.entries(value)) {
-    const parsed = parseStringArray("skillInstall", `selection.${source}`, names, file)
+    const parsed = parseStringArray("skill.install", `selection.${source}`, names, file)
     if (parsed !== undefined) out[source] = parsed
   }
   return out
@@ -104,19 +122,19 @@ function parseSourceSelection(value: unknown, file: string | null): Record<strin
 function parseSources(value: unknown, file: string | null): Record<string, ExternalSourceConfig> | undefined {
   if (value === undefined) return undefined
   if (!isPlainObject(value)) {
-    warnInvalid("skillInstall", "sources", file, "须为「来源名 → 来源配置」对象")
+    warnInvalid("skill.install", "sources", file, "须为「来源名 → 来源配置」对象")
     return undefined
   }
   const out: Record<string, ExternalSourceConfig> = {}
   for (const [name, source] of Object.entries(value)) {
     if (!isPlainObject(source)) {
-      warnInvalid("skillInstall", `sources.${name}`, file, "来源配置须为对象且包含非空 root 或 url")
+      warnInvalid("skill.install", `sources.${name}`, file, "来源配置须为对象且包含非空 root 或 url")
       continue
     }
     const root = typeof source.root === "string" && source.root.trim() !== "" ? source.root.trim() : undefined
     const url = typeof source.url === "string" && source.url.trim() !== "" ? source.url.trim() : undefined
     if (!root && !url) {
-      warnInvalid("skillInstall", `sources.${name}`, file, "来源配置须包含非空 root 或 url")
+      warnInvalid("skill.install", `sources.${name}`, file, "来源配置须包含非空 root 或 url")
       continue
     }
     const ref = typeof source.ref === "string" && source.ref.trim() !== "" ? source.ref.trim() : undefined
@@ -125,18 +143,39 @@ function parseSources(value: unknown, file: string | null): Record<string, Exter
   return out
 }
 
+// 技能安装偏好的配置路径：全局面与项目面共用同一父段
+const SKILL_INSTALL_PATH = "skill.install"
+const SKILL_INSTALL_PROJECT_PATH = "skill.install.project"
+const SKILL_DELIVERY_PATH = "skill.delivery"
+
+// 段归属误写检查：按 SKILL_SECTION_LAYERS 判定每层写了不属于自己的键路径，告警并按未配置处理
+function warnMisplacedPaths(layers: ConfigLayers): void {
+  const records: Array<{ name: ConfigLayerName; record: ConfigLayerRecord }> = [
+    { name: "全局层", record: layers.global },
+    { name: "项目层", record: layers.project },
+    { name: "本地层", record: layers.local },
+  ]
+  for (const { name, record } of records) {
+    for (const [path, owners] of Object.entries(SKILL_SECTION_LAYERS)) {
+      if (owners.includes(name === "全局层" ? "global" : name === "项目层" ? "project" : "local")) continue
+      if (!hasUsablePath(record.config, path)) continue
+      const expected = owners.includes("project") ? "项目层（.toolkitrc.json）" : "全局层（~/.toolkitrc.json）"
+      warnMisplaced(path, record.file, expected, name)
+    }
+  }
+}
+
 // 读取全局技能安装偏好：只取全局层；项目层 / 本地层误写时告警并忽略
 export function readSkillsInstallConfig(startDir = process.cwd()): SkillsInstallConfig {
   const layers = inspectConfigLayers(startDir)
-  if (layers.project.config?.skillInstall !== undefined) warnMisplaced("skillInstall", layers.project.file, "全局层（~/.toolkitrc.json）", "项目层")
-  if (layers.local.config?.skillInstall !== undefined) warnMisplaced("skillInstall", layers.local.file, "全局层（~/.toolkitrc.json）", "本地层")
-  const section = layers.global.config?.skillInstall
+  warnMisplacedPaths(layers)
+  const section = getConfigPath(layers.global.config, SKILL_INSTALL_PATH)
   if (!isPlainObject(section)) return {}
   return {
-    targets: parseStringArray("skillInstall", "targets", section.targets, layers.global.file),
+    targets: parseStringArray("skill.install", "targets", section.targets, layers.global.file),
     sources: parseSources(section.sources, layers.global.file),
     selection: parseSourceSelection(section.selection, layers.global.file),
-    mode: parseMode("skillInstall", section.mode, layers.global.file),
+    mode: parseMode("skill.install", section.mode, layers.global.file),
     gate: parseGate(section.gate, layers.global.file),
   }
 }
@@ -144,14 +183,13 @@ export function readSkillsInstallConfig(startDir = process.cwd()): SkillsInstall
 // 读取项目技能安装偏好：只取项目层；全局层 / 本地层误写时告警并忽略
 export function readProjectSkillsConfig(cwd = process.cwd()): ProjectSkillsConfig {
   const layers = inspectConfigLayers(cwd)
-  if (layers.global.config?.projectSkill !== undefined) warnMisplaced("projectSkill", layers.global.file, "项目层（.toolkitrc.json）", "全局层")
-  if (layers.local.config?.projectSkill !== undefined) warnMisplaced("projectSkill", layers.local.file, "项目层（.toolkitrc.json）", "本地层")
-  const section = layers.project.config?.projectSkill
+  warnMisplacedPaths(layers)
+  const section = getConfigPath(layers.project.config, SKILL_INSTALL_PROJECT_PATH)
   if (!isPlainObject(section)) return {}
   return {
-    targets: parseStringArray("projectSkill", "targets", section.targets, layers.project.file),
-    selection: parseStringArray("projectSkill", "selection", section.selection, layers.project.file),
-    mode: parseMode("projectSkill", section.mode, layers.project.file),
+    targets: parseStringArray("skill.install.project", "targets", section.targets, layers.project.file),
+    selection: parseStringArray("skill.install.project", "selection", section.selection, layers.project.file),
+    mode: parseMode("skill.install.project", section.mode, layers.project.file),
   }
 }
 
@@ -173,7 +211,7 @@ function parseGate(value: unknown, file: string | null): boolean | GateRules | u
       exclude: parseGatePatterns(value.exclude, "exclude", file) ?? [],
     }
   }
-  warnInvalid("skillInstall", "gate", file, "须为布尔值或 { include, exclude } 对象")
+  warnInvalid("skill.install", "gate", file, "须为布尔值或 { include, exclude } 对象")
   return undefined
 }
 
@@ -181,18 +219,18 @@ function parseGate(value: unknown, file: string | null): boolean | GateRules | u
 function parseGatePatterns(value: unknown, field: string, file: string | null): string[] | undefined {
   if (value === undefined) return undefined
   if (!Array.isArray(value)) {
-    warnInvalid("skillInstall", `gate.${field}`, file, "须为字符串数组")
+    warnInvalid("skill.install", `gate.${field}`, file, "须为字符串数组")
     return undefined
   }
   const out: string[] = []
   for (const item of value) {
     if (typeof item !== "string" || item.trim() === "") {
-      warnInvalid("skillInstall", `gate.${field}`, file, "含非字符串或空项，已剔除")
+      warnInvalid("skill.install", `gate.${field}`, file, "含非字符串或空项，已剔除")
       continue
     }
     const compiled = compilePattern(item.trim())
     if (!compiled.ok) {
-      warnInvalid("skillInstall", `gate.${field}`, file, `规则「${item.trim()}」${compiled.reason}，已剔除`)
+      warnInvalid("skill.install", `gate.${field}`, file, `规则「${item.trim()}」${compiled.reason}，已剔除`)
       continue
     }
     out.push(item.trim())
@@ -200,38 +238,41 @@ function parseGatePatterns(value: unknown, field: string, file: string | null): 
   return out
 }
 
-// 安装面：全局面读全局层 + 本地层，项目面另读项目层（段级覆盖全局、本地层字段级覆盖）
+// 安装面：全局面读全局层 + 本地层，项目面另读项目层（三层按序深合并）
 export type SkillsDeliveryFace = "global" | "project"
 
-// 读取分发形态配置：按安装面合层后解析；旧键仅在无 skillDelivery 段时映射，读时只提示不写盘
+// 读取分发形态配置：按安装面合层后解析；旧键仅在无 skill.delivery 段时映射，读时只提示不写盘
 export function readSkillsDeliveryConfig(face: SkillsDeliveryFace = "global", startDir = process.cwd()): SkillsDeliveryConfig {
   const layers = inspectConfigLayers(startDir)
   // 全局面不读项目层：项目层配置只对项目面生效，误写时告警并按未配置处理
-  if (face === "global" && layers.project.config?.skillDelivery !== undefined && isPlainObject(layers.project.config.skillDelivery)) {
+  const projectDelivery = getConfigPath(layers.project.config, SKILL_DELIVERY_PATH)
+  if (face === "global" && isPlainObject(projectDelivery)) {
     warnOnce(
-      `${layers.project.file ?? ""}\u0000skillDelivery\u0000global-face`,
-      `⚠️ 忽略配置段「skillDelivery」${layers.project.file ? `（${layers.project.file}）` : ""}：全局面不读取项目层配置，该段仅对项目面生效（把该段移到全局层 ~/.toolkitrc.json，或删除项目层的该段）`,
+      `${layers.project.file ?? ""}\u0000skill.delivery\u0000global-face`,
+      `⚠️ 忽略配置段「skill.delivery」${layers.project.file ? `（${layers.project.file}）` : ""}：全局面不读取项目层配置，该段仅对项目面生效（把该段移到全局层 ~/.toolkitrc.json，或删除项目层的该段）`,
     )
   }
-  const globalSection = asDeliverySection(layers.global.config?.skillDelivery)
-  const projectSection = face === "project" ? asDeliverySection(layers.project.config?.skillDelivery) : undefined
-  const localSection = asDeliverySection(layers.local.config?.skillDelivery)
-  // 段级覆盖：项目层整段覆盖全局；本地层再按字段覆盖（rules 为数组，本地层写出时整体替换）
-  const merged = mergeDeliverySections(projectSection ?? globalSection, localSection)
-  const legacy = readLegacyGate(layers.global.config?.skillInstall)
+  const globalSection = asDeliverySection(getConfigPath(layers.global.config, SKILL_DELIVERY_PATH))
+  const projectSection = face === "project" ? asDeliverySection(projectDelivery) : undefined
+  const localSection = asDeliverySection(getConfigPath(layers.local.config, SKILL_DELIVERY_PATH))
+  // 按安装面叠加深合并：global → project（仅项目面）→ local，与三层配置的合并语义一致，
+  // 避免项目层只写 default 时把全局层 rules 整段挤掉（config get 与 skill install 读到的结论须相同）
+  const stack = face === "project" ? [globalSection, projectSection, localSection] : [globalSection, localSection]
+  const merged = stack.reduce<Record<string, unknown> | null>((acc, section) => (section ? deepMergeConfig(acc, section) : acc), null)
+  const legacy = readLegacyGate(getConfigPath(layers.global.config, SKILL_INSTALL_PATH))
   if (merged) {
     if (legacy) {
       warnOnce(
-        "skillDelivery\u0000legacy-ignored",
-        "⚠️ 忽略旧配置「skillInstall.gate」：已由配置段「skillDelivery」接管，旧键不再生效（2.1.0 起移除兼容）；可运行 toolkit upgrade --prune-legacy 清理",
+        "skill.delivery\u0000legacy-ignored",
+        "⚠️ 忽略旧配置「skill.install.gate」：已由配置段「skill.delivery」接管，旧键不再生效（2.1.0 起移除兼容）；可运行 toolkit upgrade --prune-legacy 清理",
       )
     }
     return parseDeliverySection(merged)
   }
   if (legacy) {
     warnOnce(
-      "skillDelivery\u0000legacy-migrated",
-      "⚠️ 检测到旧配置「skillInstall.gate」：已按「skillDelivery」等价值读取，建议迁移（2.1.0 起移除兼容）；可运行 toolkit upgrade --layers global 迁移",
+      "skill.delivery\u0000legacy-migrated",
+      "⚠️ 检测到旧配置「skill.install.gate」：已按「skill.delivery」等价值读取，建议迁移（2.1.0 起移除兼容）；可运行 toolkit upgrade --layers global 迁移",
     )
     return legacy
   }
@@ -241,20 +282,6 @@ export function readSkillsDeliveryConfig(face: SkillsDeliveryFace = "global", st
 // 只接受普通对象作为配置段：数组与标量已由配置加载统一告警剔除
 function asDeliverySection(value: unknown): Record<string, unknown> | undefined {
   return isPlainObject(value) ? value : undefined
-}
-
-// 段内字段级合并：本地层显式写出的字段覆盖基准段，null / undefined 视为未写
-function mergeDeliverySections(
-  base: Record<string, unknown> | undefined,
-  overlay: Record<string, unknown> | undefined,
-): Record<string, unknown> | undefined {
-  if (!base && !overlay) return undefined
-  const merged: Record<string, unknown> = { ...(base ?? {}) }
-  for (const [field, value] of Object.entries(overlay ?? {})) {
-    if (value === undefined || value === null) continue
-    merged[field] = value
-  }
-  return merged
 }
 
 // 解析合并后的段：default 与 rules 各自校验，非法项告警后剔除，其余内容不影响
@@ -269,7 +296,7 @@ function parseDeliverySection(section: Record<string, unknown>): SkillsDeliveryC
 function parseDeliveryMode(field: string, value: unknown): DeliveryMode | undefined {
   if (value === undefined) return undefined
   if (typeof value === "string" && DELIVERY_MODES.includes(value as DeliveryMode)) return value as DeliveryMode
-  warnInvalid("skillDelivery", field, null, "须为 全文（full）/ 入口壳（gated）/ 关闭（off）")
+  warnInvalid("skill.delivery", field, null, "须为 全文（full）/ 入口壳（gated）/ 关闭（off）")
   return undefined
 }
 
@@ -277,39 +304,39 @@ function parseDeliveryMode(field: string, value: unknown): DeliveryMode | undefi
 function parseDeliveryRules(value: unknown): DeliveryRule[] {
   if (value === undefined) return []
   if (!Array.isArray(value)) {
-    warnInvalid("skillDelivery", "rules", null, "须为规则数组")
+    warnInvalid("skill.delivery", "rules", null, "须为规则数组")
     return []
   }
   const out: DeliveryRule[] = []
   value.forEach((item, index) => {
     const field = `rules[${index}]`
     if (!isPlainObject(item)) {
-      warnInvalid("skillDelivery", field, null, "规则须为对象")
+      warnInvalid("skill.delivery", field, null, "规则须为对象")
       return
     }
     if (!Array.isArray(item.match)) {
-      warnInvalid("skillDelivery", `${field}.match`, null, "须为字符串数组")
+      warnInvalid("skill.delivery", `${field}.match`, null, "须为字符串数组")
       return
     }
     const patterns: string[] = []
     for (const raw of item.match) {
       if (typeof raw !== "string" || raw.trim() === "") {
-        warnInvalid("skillDelivery", `${field}.match`, null, "含非字符串或空项，已剔除")
+        warnInvalid("skill.delivery", `${field}.match`, null, "含非字符串或空项，已剔除")
         continue
       }
       const compiled = compilePattern(raw.trim())
       if (!compiled.ok) {
-        warnInvalid("skillDelivery", `${field}.match`, null, `规则「${raw.trim()}」${compiled.reason}，已剔除`)
+        warnInvalid("skill.delivery", `${field}.match`, null, `规则「${raw.trim()}」${compiled.reason}，已剔除`)
         continue
       }
       patterns.push(raw.trim())
     }
     if (patterns.length === 0) {
-      warnInvalid("skillDelivery", `${field}.match`, null, "无有效规则，整条规则已剔除")
+      warnInvalid("skill.delivery", `${field}.match`, null, "无有效规则，整条规则已剔除")
       return
     }
     if (item.delivery === undefined) {
-      warnInvalid("skillDelivery", `${field}.delivery`, null, "缺少 delivery")
+      warnInvalid("skill.delivery", `${field}.delivery`, null, "缺少 delivery")
       return
     }
     const delivery = parseDeliveryMode(`${field}.delivery`, item.delivery)
@@ -353,34 +380,34 @@ function readConfigRoot(file: string): Record<string, unknown> {
   return parsed
 }
 
-// 合并写入目标段：只改目标段，其余段与同段内其他字段原样保留；patch 中值为 undefined 的键表示删除
-function writeConfigSection(file: string, sectionName: string, patch: Record<string, unknown>): void {
+// 合并写入目标路径：只改目标对象，其余段与同对象内其他字段原样保留；patch 中值为 undefined 的键表示删除
+function writeConfigSection(file: string, path: string, patch: Record<string, unknown>): void {
   const root = readConfigRoot(file)
-  const current = root[sectionName]
+  const current = getConfigPath(root, path)
   const section: Record<string, unknown> = isPlainObject(current) ? { ...current } : {}
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) delete section[key]
     else section[key] = value
   }
-  if (Object.keys(section).length === 0) delete root[sectionName]
-  else root[sectionName] = section
+  if (Object.keys(section).length === 0) deleteConfigPath(root, path)
+  else setConfigPath(root, path, section)
   mkdirSync(dirname(file), { recursive: true })
   writeFileAtomic(file, formatJsonText(root))
   resetToolkitConfigCache()
 }
 
-// 写全局技能安装偏好：只合并 skillInstall 段；写入失败向上抛出，由调用方决定是否继续
+// 写全局技能安装偏好：只合并 skill.install 段；写入失败向上抛出，由调用方决定是否继续
 export function writeSkillsInstallConfig(patch: Partial<SkillsInstallConfig>): void {
-  writeConfigSection(join(getHomeDir(), ".toolkitrc.json"), "skillInstall", patch as Record<string, unknown>)
+  writeConfigSection(join(getHomeDir(), ".toolkitrc.json"), SKILL_INSTALL_PATH, patch as Record<string, unknown>)
 }
 
-// 写全局分发形态默认值：只合并 skillDelivery.default，已有 rules 原样保留（gate 命令降为语法糖）
+// 写全局分发形态默认值：只合并 skill.delivery.default，已有 rules 原样保留（gate 命令降为语法糖）
 export function writeSkillsDeliveryDefault(value: DeliveryMode): void {
-  writeConfigSection(join(getHomeDir(), ".toolkitrc.json"), "skillDelivery", { default: value })
+  writeConfigSection(join(getHomeDir(), ".toolkitrc.json"), SKILL_DELIVERY_PATH, { default: value })
 }
 
 // 写项目技能安装偏好：定位最近的项目层配置；不存在则在 cwd 下新建
-// 用户主目录不作为项目根，且项目层不得落到全局文件（两者同址时会把 projectSkill 写进全局层）
+// 用户主目录不作为项目根，且项目层不得落到全局文件（两者同址时会把项目面配置写进全局层）
 export function writeProjectSkillsConfig(patch: Partial<ProjectSkillsConfig>, cwd = process.cwd()): void {
   if (isHomeDirectory(cwd)) {
     throw new Error("用户主目录不作为项目根，不能写入项目面技能配置：请进入项目仓库，或改用 --scope global")
@@ -390,7 +417,7 @@ export function writeProjectSkillsConfig(patch: Partial<ProjectSkillsConfig>, cw
   if (isGlobalConfigPath(file)) {
     throw new Error(`项目面技能配置不能写入全局文件 ${file}：请进入项目目录，或改用 --scope global`)
   }
-  writeConfigSection(file, "projectSkill", patch as Record<string, unknown>)
+  writeConfigSection(file, SKILL_INSTALL_PROJECT_PATH, patch as Record<string, unknown>)
 }
 
 // 升级提示频率：与 update-check 的取值保持一致

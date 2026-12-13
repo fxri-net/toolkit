@@ -1,10 +1,11 @@
-// 文档站校验配置：三层 .toolkitrc 的 docs 段解析、默认值回落与规则覆盖
+// 文档站校验配置：三层 .toolkitrc 的 docs 段解析、默认值回落、规则覆盖与文档目录路径解析
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { resolveDocsCheckConfig } from "../docs/config"
-import { DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_TITLES } from "../docs/config"
+import { resolveDocsCheckConfig, resolveDocsPath, resolveDocsThemePath } from "../docs/config"
+import { DEFAULT_DOCS_DIR, DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_PAGES, DEFAULT_DOCS_TITLES } from "../docs/config"
+import { collectStatus } from "../status"
 import { checkDocsNav } from "../docs/nav"
 import { checkDocsDist } from "../docs/dist"
 import { formatSiteNavText } from "../docs/nav-format"
@@ -86,6 +87,8 @@ const HELP = {
 describe("resolveDocsCheckConfig", () => {
   it("未配置 docs 段时全部落规范默认值", () => {
     const config = resolveDocsCheckConfig()
+    expect(config.dir).toBe(DEFAULT_DOCS_DIR)
+    expect(config.pages).toEqual(DEFAULT_DOCS_PAGES)
     expect(config.nav).toEqual(DEFAULT_DOCS_NAV)
     expect(config.dist).toEqual(DEFAULT_DOCS_DIST)
     expect(config.titles).toEqual(DEFAULT_DOCS_TITLES)
@@ -96,7 +99,7 @@ describe("resolveDocsCheckConfig", () => {
     writeConfig({
       docs: {
         nav: { maxItems: 6, firstItem: "概览", helpChildren: ["FAQ", "Changelog"] },
-        dist: { dir: "out", sitemap: "off", searchProvider: "none" },
+        dist: { outDir: "out", sitemap: "off", searchProvider: "none" },
         titles: { extraFiles: ["README.md"], exclude: ["README.md#能力矩阵"] },
         rules: { "nav/page-size": "off", "nav/max-items": "warn" },
       },
@@ -106,17 +109,23 @@ describe("resolveDocsCheckConfig", () => {
     expect(config.nav.firstItem).toBe("概览")
     expect(config.nav.helpChildren).toEqual(["FAQ", "Changelog"])
     expect(config.nav.lastItem).toBe(DEFAULT_DOCS_NAV.lastItem)
-    expect(config.dist).toEqual({ dir: "out", sitemap: "off", searchProvider: "none" })
+    expect(config.dist).toEqual({ outDir: "out", sitemap: "off", searchProvider: "none" })
     expect(config.titles).toEqual({ extraFiles: ["README.md"], exclude: ["README.md#能力矩阵"] })
     expect(config.rules).toEqual({ "nav/page-size": "off", "nav/max-items": "warn" })
   })
 
-  it("单页体量按字符配置，旧行数键报迁移错误", () => {
-    expect(resolveDocsCheckConfig().nav.maxPageChars).toBe(DEFAULT_DOCS_NAV.maxPageChars)
-    writeConfig({ docs: { nav: { maxPageChars: 9000 } } })
-    expect(resolveDocsCheckConfig().nav.maxPageChars).toBe(9000)
+  it("单页体量按字符配置，旧行数键与错层旧键报迁移错误", () => {
+    expect(resolveDocsCheckConfig().pages.maxChars).toBe(DEFAULT_DOCS_PAGES.maxChars)
+    writeConfig({ docs: { pages: { maxChars: 9000 } } })
+    expect(resolveDocsCheckConfig().pages.maxChars).toBe(9000)
     writeConfig({ docs: { nav: { maxPageLines: 300 } } })
-    expect(() => resolveDocsCheckConfig()).toThrow("maxPageChars")
+    expect(() => resolveDocsCheckConfig()).toThrow("docs.pages.maxChars")
+    writeConfig({ docs: { nav: { maxPageChars: 9000 } } })
+    expect(() => resolveDocsCheckConfig()).toThrow("docs.pages.maxChars")
+    writeConfig({ docs: { nav: { dir: "doc" } } })
+    expect(() => resolveDocsCheckConfig()).toThrow("docs.dir")
+    writeConfig({ docs: { dist: { dir: "out" } } })
+    expect(() => resolveDocsCheckConfig()).toThrow("docs.dist.outDir")
   })
 
   it("分组名上限支持新键 maxGroupUnits，旧键 maxGroupHan 继续生效且新键优先", () => {
@@ -149,7 +158,9 @@ describe("resolveDocsCheckConfig", () => {
   it("类型非法与非法枚举回落默认，不产生半截配置", () => {
     writeConfig({
       docs: {
-        nav: { maxItems: "6", helpChildren: [1, 2], maxPageChars: -1, dir: "" },
+        dir: "",
+        pages: { maxChars: -1, exclude: [1, 2] },
+        nav: { maxItems: "6", helpChildren: [1, 2] },
         dist: { sitemap: "ignore", searchProvider: "algolia" },
         titles: { extraFiles: "README.md", exclude: [1, 2] },
         rules: { "nav/max-items": "fatal", "nav/page-size": "warn" },
@@ -158,8 +169,9 @@ describe("resolveDocsCheckConfig", () => {
     const config = resolveDocsCheckConfig()
     expect(config.nav.maxItems).toBe(DEFAULT_DOCS_NAV.maxItems)
     expect(config.nav.helpChildren).toEqual(DEFAULT_DOCS_NAV.helpChildren)
-    expect(config.nav.maxPageChars).toBe(DEFAULT_DOCS_NAV.maxPageChars)
-    expect(config.nav.dir).toBe(DEFAULT_DOCS_NAV.dir)
+    expect(config.pages.maxChars).toBe(DEFAULT_DOCS_PAGES.maxChars)
+    expect(config.pages.exclude).toEqual(DEFAULT_DOCS_PAGES.exclude)
+    expect(config.dir).toBe(DEFAULT_DOCS_DIR)
     expect(config.dist.sitemap).toBe(DEFAULT_DOCS_DIST.sitemap)
     expect(config.dist.searchProvider).toBe(DEFAULT_DOCS_DIST.searchProvider)
     expect(config.titles).toEqual(DEFAULT_DOCS_TITLES)
@@ -208,5 +220,61 @@ describe("配置对校验行为的实际影响", () => {
     expect(result.ok).toBe(true)
     expect(result.searchChecked).toBe(false)
     expect(result.problems).toEqual([])
+  })
+})
+
+describe("resolveDocsPath 与 task.dir 同基准", () => {
+  // 子目录执行场景：配置写在项目根，执行起点是项目内的下级目录
+  function subdir(): string {
+    const sub = join(project, "packages", "app")
+    mkdirSync(sub, { recursive: true })
+    return sub
+  }
+
+  it("相对 docs.dir 按项目根解析，子目录执行与项目根同一结论", () => {
+    writeConfig({ docs: { dir: "site" } })
+    const sub = subdir()
+    expect(resolveDocsPath(undefined, project)).toBe(join(project, "site"))
+    expect(resolveDocsPath(undefined, sub)).toBe(join(project, "site"))
+  })
+
+  it("未配置时默认 docs 同样按项目根解析", () => {
+    // 写空配置只为留下项目标志，docs 段未配置即走默认值
+    writeConfig({})
+    const sub = subdir()
+    expect(resolveDocsPath(undefined, sub)).toBe(join(project, DEFAULT_DOCS_DIR))
+  })
+
+  it("CLI --dir 优先于配置与默认，绝对路径原样使用", () => {
+    writeConfig({ docs: { dir: "site" } })
+    expect(resolveDocsPath("guide", project)).toBe(join(project, "guide"))
+    const absolute = join(project, "abs-docs")
+    expect(resolveDocsPath(absolute, project)).toBe(absolute)
+  })
+
+  it("~ 写法直接拒绝并给替代写法", () => {
+    expect(() => resolveDocsPath("~/docs", project)).toThrow(/不支持 ~ 展开/)
+    expect(() => resolveDocsPath("~/docs", project)).toThrow(/项目根相对路径或绝对路径/)
+    writeConfig({ docs: { dir: "~/docs" } })
+    expect(() => resolveDocsPath(undefined, project)).toThrow(/不支持 ~ 展开/)
+  })
+
+  it("主题目录默认随 docs.dir，--dir 显式传参按项目根解析", () => {
+    writeConfig({ docs: { dir: "site" } })
+    expect(resolveDocsThemePath(undefined, project)).toBe(join(project, "site", ".vitepress", "theme"))
+    expect(resolveDocsThemePath("custom/theme", project)).toBe(join(project, "custom", "theme"))
+    const absolute = join(project, "abs-theme")
+    expect(resolveDocsThemePath(absolute, project)).toBe(absolute)
+    expect(() => resolveDocsThemePath("~/theme", project)).toThrow(/主题目录不支持 ~ 展开/)
+  })
+
+  it("status 与 docs 命令解析到同一文档目录", () => {
+    writeConfig({ docs: { dir: "site" } })
+    const sub = subdir()
+    mkdirSync(join(project, ".tasks"), { recursive: true })
+    const report = collectStatus("0.0.0", sub)
+    const docs = report.sections.find((section) => section.id === "docs")
+    expect(docs?.summary).toContain(join(project, "site"))
+    expect(resolveDocsPath(undefined, sub)).toBe(join(project, "site"))
   })
 })

@@ -737,9 +737,9 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
     }
   }
 
-  // 方案正文子项未闭合扫描（软告警，不阻断；check.pendingMarkers=false 可关闭词标记扫描）
+  // 方案正文子项未闭合扫描（软告警，不阻断；task.pendingMarkers=false 可关闭词标记扫描）
   // 只认行首子项形态，并跳过 H1 / 代码块 / 引用块；逐条列出全部命中，避免修一条才发现下一条
-  const pendingOn = getConfigSection("check")?.pendingMarkers !== false
+  const pendingOn = getConfigSection("task")?.pendingMarkers !== false
   if (pendingOn) {
     for (const pending of findPendingHits(lines, fmEnd)) {
       issues.push({
@@ -751,8 +751,8 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
     }
   }
 
-  // 未勾选的 Markdown 任务复选框（软告警，默认开；.toolkitrc.json 的 check.includeCheckbox=false 可关）
-  const includeCheckbox = getConfigSection("check")?.includeCheckbox !== false
+  // 未勾选的 Markdown 任务复选框（软告警，默认开；.toolkitrc.json 的 task.includeCheckbox=false 可关）
+  const includeCheckbox = getConfigSection("task")?.includeCheckbox !== false
   if (includeCheckbox) {
     for (const line of bodyLines(lines, fmEnd, CHECKBOX_LINE_RE)) {
       issues.push({

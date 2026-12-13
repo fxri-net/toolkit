@@ -73,7 +73,7 @@ toolkit scope guard fxri-plan-task --at ~/work/project # 以指定项目为判�
 - 高级规则（启用标记 / git 远端 / 技能级规则）只读展示并给出配置文件路径，复制后自行编辑，不自造低频编辑 UI
 - 技能矩阵页：选择范围（当前项目 / 手动项目与子路径 / 扫描）、模式（只允许 / 全部允许但排除）、技能或档案，可选标记 / 远端条件；预览后写入，空现场提示先安装技能或创建档案，不写空规则
   - 技能项后缀暗色单行简介（来源 `description`），项目扫描列表的长路径按中段省略、`非 git` 以暗色标注；答案行只显示名称
-- 内容闸门与批量挂载已移出本域：默认分发形态用 `toolkit config set skillDelivery.default gated|full` 切换，`on` 对应 `gated`（入口壳）、`off` 对应 `full`（全文），查看用 `toolkit config get skillDelivery.default`；`toolkit skill install --gate` / `--embed` 生成或还原入口壳；批量挂载用 `toolkit skill mount`
+- 内容闸门与批量挂载已移出本域：默认分发形态用 `toolkit config set skill.delivery.default gated|full` 切换，`on` 对应 `gated`（入口壳）、`off` 对应 `full`（全文），查看用 `toolkit config get skill.delivery.default`；`toolkit skill install --gate` / `--embed` 生成或还原入口壳；批量挂载用 `toolkit skill mount`
 - 选择页统一提供「← 返回」（末位）与 ESC 返回上一级；首步选配置层的末位是「退出」，选中或按 ESC 都按取消处理、以 `0` 结束；Ctrl+C 才按取消退出码 `130`。
 - 多选不设出口项（`a` 全选会把出口一并勾上）：管理条目、技能矩阵、扫描结果按 ESC 返回上一级，批量挂载的项目多选按 ESC 取消整条命令。
 - ESC 有约 500ms 判定延迟（readline 需先排除方向键序列），属正常现象
@@ -96,7 +96,7 @@ toolkit scope guard fxri-plan-task --at ~/work/project # 以指定项目为判�
 
 ## 内容闸门 guard
 
-- 前置：技能已被判定为入口壳形态（矩阵限制或 `skillDelivery` 规则），由 `toolkit skill install` 生成入口壳；旧键 `skillInstall.gate` / `metadata.gate: false` 仍读时兼容，新配置用 `skillDelivery`
+- 前置：技能已被判定为入口壳形态（矩阵限制或 `skill.delivery` 规则），由 `toolkit skill install` 生成入口壳；旧键 `skill.install.gate` / `metadata.gate: false` 仍读时兼容，新配置用 `skill.delivery`
 - `toolkit scope guard <技能名>` 读取当前目录的作用域判定：**激活时**把真源 `SKILL.md` 正文写到 stdout。 guard 已包含目录判定，无需先跑 `scope status`；`status` 用于排查与解释，建议同目录同会话只查一次。`--at <目录>` 以指定目录为判定起点（不改变进程 cwd），供容器会话按项目查询；路径不存在或不是目录时退出 `1`。
 -  **未激活或策略声明该目录不安装（`delivery: off`）时** stdout 为空、原因写 stderr 并以**未激活退出码**结束（见 [退出码](./exit-codes)）形态按目录解析：`full` 与 `gated` 都输出正文，区别只在安装产物是全文还是入口壳
 - 输出契约：stdout 只放正文（供 AI 直接消费），参考文件目录与诊断一律走 stderr；只读，不写缓存

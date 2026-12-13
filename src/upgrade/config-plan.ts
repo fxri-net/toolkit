@@ -1,10 +1,10 @@
-// 配置改写计划：段名迁移、旧闸门键映射与误放层段清理，供检测、预览与落盘共用同一份转换
-import { CONFIG_LEGACY_SECTIONS } from "../config"
+// 配置改写计划：段名与键路径迁移、旧闸门键映射与误放层键清理，供检测、预览与落盘共用同一份转换
+import { CONFIG_LEGACY_KEYS, CONFIG_LEGACY_SECTIONS, deleteConfigPath, getConfigPath, hasUsablePath, isPlainObject, setConfigPath } from "../config"
 import { readTextFile } from "../read-text"
 import { SKILL_SECTION_LAYERS } from "../skills/config"
 import type { UpgradeLayer } from "./types"
 
-// 配置改写选项：pruneLegacy 删除已被忽略的旧段 / 误放段；layer 用于判定段归属与提示命令
+// 配置改写选项：pruneLegacy 删除已被忽略的旧段 / 误放键；layer 用于判定键归属与提示命令
 export interface ConfigPlanOptions {
   pruneLegacy?: boolean
   layer?: UpgradeLayer
@@ -20,7 +20,7 @@ function readObject(file: string): Record<string, unknown> | null {
   }
 }
 
-// 对象深比较：只用于新旧段「是否等价」的判定，不做语义推断
+// 对象深比较：只用于新旧路径「是否等价」的判定，不做语义推断
 function sameValue(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right)
 }
@@ -29,9 +29,6 @@ function sameValue(left: unknown, right: unknown): boolean {
 export function layerLabel(layer: UpgradeLayer): string {
   return layer === "global" ? "全局层" : layer === "project" ? "项目层" : "本地层"
 }
-
-// 段归属层清单：用于判断某段写在当前层是否会被读取
-// （旧段改名不依赖归属，避免把 skillsInstall.gate 这类可映射为 skillDelivery 的旧写法误删）
 
 // 旧闸门键转新段：布尔值转 default，include / exclude 转 rules 并保留排除优先
 function gateToDelivery(gate: unknown): Record<string, unknown> | null {
@@ -74,7 +71,13 @@ function cleanupCommand(layer: UpgradeLayer | undefined): string {
   return layer ? `toolkit upgrade --only config:${layer} --prune-legacy` : "toolkit upgrade --prune-legacy"
 }
 
-// 重写单个配置文件：段名整体搬移，旧闸门键映射，误放层段按归属清理
+// 空对象回收：删键后留下的空段一并删除，避免产出 skill: {} 这类残壳
+function pruneIfEmpty(data: Record<string, unknown>, path: string): void {
+  const value = getConfigPath(data, path)
+  if (isPlainObject(value) && Object.keys(value).length === 0) deleteConfigPath(data, path)
+}
+
+// 重写单个配置文件：旧段名 / 旧键路径搬移，旧闸门键映射，误放层键按归属清理
 // 返回结果不写盘，供 upgrade --diff 预览与真正写入共用同一份转换
 export function planConfigContent(file: string, options: ConfigPlanOptions = {}): { changed: boolean; content?: string; manual: string[] } {
   const data = readObject(file)
@@ -83,52 +86,60 @@ export function planConfigContent(file: string, options: ConfigPlanOptions = {})
   const originalKeys = Object.keys(data)
   const manual: string[] = []
   let changed = false
-  // 改写前记录分发规则：闸门映射会新生成 skillDelivery.rules，这类产物不算待人工迁移的旧规则
+  // 改写前记录分发规则：闸门映射会新生成 skill.delivery.rules，这类产物不算待人工迁移的旧规则
   const originalRules = (() => {
-    const section = data.skillDelivery
-    if (!section || typeof section !== "object" || Array.isArray(section)) return undefined
-    return (section as Record<string, unknown>).rules
+    const canonical = getConfigPath(data, "skill.delivery")
+    const section = isPlainObject(canonical) ? canonical : data.skillDelivery
+    return isPlainObject(section) ? section.rules : undefined
   })()
-  for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) {
-    if (!(legacy in data)) continue
-    if (canonical in data) {
-      if (sameValue(data[canonical], data[legacy])) {
-        delete data[legacy]
+
+  // 旧路径迁移：新路径未写有效值时搬值，新旧并存时按内容是否等价决定删除或交人工
+  const migrate = (legacy: string, canonical: string): void => {
+    if (!hasUsablePath(data, legacy)) return
+    const legacyValue = getConfigPath(data, legacy)
+    if (hasUsablePath(data, canonical)) {
+      if (sameValue(getConfigPath(data, canonical), legacyValue)) {
+        deleteConfigPath(data, legacy)
         changed = true
       } else if (options.pruneLegacy) {
-        delete data[legacy]
+        deleteConfigPath(data, legacy)
         changed = true
       } else {
         manual.push(
-          `段「${legacy}」与「${canonical}」内容不同（旧段已被忽略）：旧段 ${JSON.stringify(data[legacy])} / 新段 ${JSON.stringify(data[canonical])}；保留新段可执行 ${cleanupCommand(layer)}，保留旧段内容请先手工合并`,
+          `「${legacy}」与「${canonical}」内容不同（旧写法已被忽略）：旧 ${JSON.stringify(legacyValue)} / 新 ${JSON.stringify(getConfigPath(data, canonical))}；保留新写法可执行 ${cleanupCommand(layer)}，保留旧内容请先手工合并`,
         )
       }
-      continue
+      return
     }
-    data[canonical] = data[legacy]
-    delete data[legacy]
+    setConfigPath(data, canonical, legacyValue)
+    deleteConfigPath(data, legacy)
     changed = true
   }
-  const section = data.skillInstall
-  if (section && typeof section === "object" && !Array.isArray(section)) {
-    const legacy = section as Record<string, unknown>
-    if ("gate" in legacy) {
-      const delivery = gateToDelivery(legacy.gate)
-      if (delivery && data.skillDelivery === undefined) {
-        data.skillDelivery = delivery
-        delete legacy.gate
+  for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) migrate(legacy, canonical)
+  for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_KEYS)) migrate(legacy, canonical)
+
+  // 旧闸门键：映射为 skill.delivery；新段已接管时直接删旧键
+  const install = getConfigPath(data, "skill.install")
+  if (isPlainObject(install) && "gate" in install) {
+    const delivery = getConfigPath(data, "skill.delivery")
+    const deliveryExists = delivery !== undefined && delivery !== null
+    if (deliveryExists) {
+      delete install.gate
+      changed = true
+      pruneIfEmpty(data, "skill.install")
+    } else {
+      const mapped = gateToDelivery(install.gate)
+      if (mapped) {
+        setConfigPath(data, "skill.delivery", mapped)
+        delete install.gate
         changed = true
-        if (Object.keys(legacy).length === 0) delete data.skillInstall
-      } else if (data.skillDelivery !== undefined) {
-        // 新段已接管：旧键本就被忽略，直接删除
-        delete legacy.gate
-        changed = true
-        if (Object.keys(legacy).length === 0) delete data.skillInstall
+        pruneIfEmpty(data, "skill.install")
       } else {
-        manual.push("skillInstall.gate 形态无法识别，保留原键并交人工确认")
+        manual.push("skill.install.gate 形态无法识别，保留原键并交人工确认")
       }
     }
   }
+
   // 旧 activation：空名单与默认等价，可直接删除；含名单 / 标记时迁移会改变与 policies 的优先级，交人工
   if ("activation" in data) {
     if (isInertActivation(data.activation)) {
@@ -140,44 +151,48 @@ export function planConfigContent(file: string, options: ConfigPlanOptions = {})
       )
     }
   }
-  // skillDelivery.rules 优先于策略：自动迁移会改变优先级，只提示人工改写
+  // skill.delivery.rules 优先于策略：自动迁移会改变优先级，只提示人工改写
   if (Array.isArray(originalRules) && originalRules.length > 0) {
     manual.push(
-      `skillDelivery.rules 优先于策略：自动迁移会改变优先级，确认后用 toolkit scope allow / deny 改写并删除 rules`,
+      `skill.delivery.rules 优先于策略：自动迁移会改变优先级，确认后用 toolkit scope allow / deny 改写并删除 rules`,
     )
   }
-  // 误放层的新段：本层不读取的段按归属清理（skillInstall 仅全局层、projectSkill 仅项目层）
-  // 放在闸门映射之后：映射后整段已空的 skillInstall 不应再报「写错层」
+  // 误放层的键：本层不读取的键按归属清理（全局面字段只读全局层、项目面子段只读项目层）
+  // 放在闸门映射之后：映射后已空的 skill.install 不应再报「写错层」
   if (layer) {
-    for (const [name, owners] of Object.entries(SKILL_SECTION_LAYERS)) {
-      if (!(name in data) || owners.includes(layer)) continue
+    for (const [path, owners] of Object.entries(SKILL_SECTION_LAYERS)) {
+      if (owners.includes(layer) || !hasUsablePath(data, path)) continue
       if (options.pruneLegacy) {
-        delete data[name]
+        deleteConfigPath(data, path)
         changed = true
       } else {
-        manual.push(`段「${name}」写错层（${layerLabel(layer)}不读取，已忽略）；确认不需要时执行 ${cleanupCommand(layer)} 删除`)
+        manual.push(`键「${path}」写错层（${layerLabel(layer)}不读取，已忽略）；确认不需要时执行 ${cleanupCommand(layer)} 删除`)
       }
     }
   }
   if (!changed) return { changed, manual }
-  // 按键序重建：旧段在原位置换成新段，闸门映射出的新段占据旧段位置，其余新键追加
+  // 按键序重建：保留原有顶层顺序，旧顶层段改名后的新段落在原位置，其余新键追加
   const ordered: Record<string, unknown> = {}
+  const placed = new Set<string>()
   for (const key of originalKeys) {
     if (key in data) {
+      if (placed.has(key)) continue
       ordered[key] = data[key]
+      placed.add(key)
       continue
     }
     const canonical = CONFIG_LEGACY_SECTIONS[key]
-    if (canonical && canonical in data && !(canonical in ordered)) {
-      ordered[canonical] = data[canonical]
-      continue
-    }
-    if ((key === "skillInstall" || key === "skillsInstall") && data.skillDelivery !== undefined) {
-      ordered.skillDelivery = data.skillDelivery
+    const top = canonical?.split(".")[0]
+    if (top && top in data && !placed.has(top)) {
+      ordered[top] = data[top]
+      placed.add(top)
     }
   }
   for (const [key, value] of Object.entries(data)) {
-    if (!(key in ordered)) ordered[key] = value
+    if (!placed.has(key)) {
+      ordered[key] = value
+      placed.add(key)
+    }
   }
   return { changed, content: `${JSON.stringify(ordered, null, 2)}\n`, manual }
 }

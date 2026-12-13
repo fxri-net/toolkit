@@ -67,7 +67,7 @@ title: 任务文件与方案落盘
 - 写入口：`task add` / `task update --waive <id> --waive-proof "<原句>"`，两者成对传入、可重复。
 - 生效范围：`task verify`、`task check`、`task commit` 中命中项输出「已按授权豁免」并计入提醒；`task commit` 另写入 `Gate-Waiver: <id>` 尾注，流水线按提交范围放行。
 - 硬门不可豁免：类型检查、单测、覆盖率、构建、死链、隐私扫描、破坏性删除、任务档结构损坏等，写入即报 error。
-- 一次性偏离用任务档豁免；长期偏离改用既有配置（如 `docs.nav.pageSizeExclude`、`privacy.localPaths` 档位、`--skip-docs`），不长期挂豁免。
+- 一次性偏离用任务档豁免；长期偏离改用既有配置（如 `docs.pages.exclude`、`privacy.localPaths` 档位、`--skip-docs`），不长期挂豁免。
 
 ### 归档规则要点
 

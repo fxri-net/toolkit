@@ -25,8 +25,8 @@ toolkit skill install --scope project --refresh # 只刷新已存在的项目面
 toolkit skill install --mode package        # 纯包管理器模式：core 也可不装，允许零选
 toolkit skill install --no-skills           # 仅本次零装，不改模式与已保存选择
 toolkit skill install --gate                # 内容闸门：本次全部技能写入口壳，--embed 回退
-toolkit config get skillDelivery.default    # 查看默认分发形态
-toolkit config set skillDelivery.default gated # 切换为入口壳（full 回退全文，不覆盖 rules）
+toolkit config get skill.delivery.default   # 查看默认分发形态
+toolkit config set skill.delivery.default gated # 切换为入口壳（full 回退全文，不覆盖 rules）
 toolkit skill mount --dry-run               # 批量挂载：预览将写入的项目（由 scope mount 迁入，原命令已移除）
 toolkit skill install --copy                # 强制副本（仅全局面；入口壳形态的技能仍写壳并告警）
 toolkit skill install --dry-run             # 预演：输出分发计划，不写文件
@@ -87,9 +87,9 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
   - 仅在新名本次已新建 / 更新 / 跳过时清理；新名冲突或失败时保留旧名，沿用既有冲突 / 失败报告
   - 新名写入状态后旧名不再残留
   - 历史目标目录（曾安装过、本次未显式选择）里仍有旧名链接时，重装也会纳入清理，结果与全新安装一致
-- **分发形态**：按 [`skillDelivery`](../config/skill#技能分发形态-skilldelivery) 推导，`gated` 只写入口壳、`off` 不写产物（残留由 `--prune` 清理）
+- **分发形态**：按 [`skill.delivery`](../config/skill#技能分发形态-skill-delivery) 推导，`gated` 只写入口壳、`off` 不写产物（残留由 `--prune` 清理）
   - 策略规则里显式写的 `delivery` 优先于名单推导（见 [作用域策略](../config/activation#策略规则)）
-  - `--gate` / `--embed` 为本次显式取值，成功后写 `skillDelivery.default`；项目面同样生效
+  - `--gate` / `--embed` 为本次显式取值，成功后写 `skill.delivery.default`；项目面同样生效
 - 项目面按 [作用域与安装面](../config/skill#作用域与安装面) 的副本 + 薄壳口径写入；`gated` 技能的候选目录落入口壳，真源副本保留供 guard 读取正文
 - 项目面根取**项目根**（子目录执行与仓库根一致）；工作区按唯一信号选仓，推断不出给 `--project`；`status` 另提示一级子目录残留产物
 - **输出节奏**：动作前一行写清作用层（全局层 / 项目层）；动作中按目标逐项列出新建 / 重建 / 跳过 / 清理 / 失败；动作后汇总「完成 / 跳过 / 失败」，有失败时给出重试命令
@@ -121,7 +121,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 - 文本模式先打印版本检查块（CLI 当前 / 最新、registry 与提示频率），再打印技能真源版本清单、内容闸门开关与当前选择集，最后逐目标报告
 - 选择集之后单列「来源内未选择」的技能（不在选择集、也不计入问题），避免改名 / 新增后静默不可见；零选择时不打印
 - **逐目标状态**：软链正常 / 软链悬空 / 软链指向其他版本 / 副本已同步 / 副本已漂移（本包登记副本与真源不一致）/ 入口壳已过期（与当前版本不一致）/ 形态不符（现场产物与目标分发形态不一致）/ 缺失（仅指已选择但缺失）/ 同名冲突（同名非本包产物）/ 未选择但已安装（单列提示，不计入问题）/ 残留（目标形态为 `off`，用 `install --prune` 清理）
-- **分发形态**：按 `skillDelivery` 推导；`off` 的技能不参与缺失统计，其既有产物单列残留；项目面未启用时默认 `core` 仅作预览，不报缺失
+- **分发形态**：按 `skill.delivery` 推导；`off` 的技能不参与缺失统计，其既有产物单列残留；项目面未启用时默认 `core` 仅作预览，不报缺失
 - 来源中已无此名的悬空条目（改名后未声明曾用名）：`install` 无法补齐，汇总时给出含实际名字的 `uninstall` 命令
 - **健康目标折叠为一行**（`<目标>：<目录>　N 项正常`），仅含问题项或未选择产物的目标逐条展开
 - 末尾汇总需处理条目并按型给出指引：缺失 / 悬空 / 指向其他版本 / 副本漂移 / 入口壳过期用 `install` 补齐，同名冲突用 `install --force` 覆盖，未选择但已安装的产物需要清理时用 `install --prune`
@@ -184,7 +184,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 
 ### 分发形态（config）
 
-- `config get|set skillDelivery.default` 读写默认形态（取值为 `full` / `gated` / `off`），不覆盖 `rules`
+- `config get|set skill.delivery.default` 读写默认形态（取值为 `full` / `gated` / `off`），不覆盖 `rules`
 
 ### 项目扫描安装（mount）
 
@@ -254,7 +254,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
    - 目标选择页按 ESC 退回技能选择；确认页按 ESC 回目标选择，回答「否」按 `0` 退出
    - Ctrl+C 才按取消退出码 `130` 中断
 4. 已保存选择：非 TTY 或传入 `--yes` 时按保存的选择回显（非交互不进入任何提示）
-   - 全局层读 `~/.toolkitrc.json` 的 `skillInstall.selection`；项目层读 `.toolkitrc.json` 的 `projectSkill.selection`
+   - 全局层读 `~/.toolkitrc.json` 的 `skill.install.selection`；项目层读 `.toolkitrc.json` 的 `skill.install.project.selection`
    - 保存名单里的曾用名（来源声明的 `previousNames`）会迁移为现用名后再回显
    - 某个来源的整份名单都已不存在（来源整体改名 / 重构）时，按默认口径重算：内置源取 `core`、外部来源取全部，并向 stderr 告警一次
    - 只有部分名字失效时只剔除失效项并告警，新增技能不自动补选（避免来源往用户环境塞技能）
@@ -273,8 +273,8 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 ## 策略与内容闸门
 
 - 策略（`scope allow` / `deny` 带条件选项时）直接决定技能分发形态：带条件限制 → 入口壳，无条件拒绝 → 不安装，无需手动开闸门；名单配置的兜底拒绝属于目录 / 技能名单的补集，按带条件限制算入口壳
-- 矩阵限制的技能由 `install` 自动生成入口壳，`skill install --dry-run` 可预览；显式 `skillDelivery.rules` 仍可覆盖推导
-- 显式规则把被拒技能钉成全文时，提示「策略对该技能无效：已显式设为全文安装」；旧键 `skillInstall.gate` / `metadata.gate` 仍读时兼容
+- 矩阵限制的技能由 `install` 自动生成入口壳，`skill install --dry-run` 可预览；显式 `skill.delivery.rules` 仍可覆盖推导
+- 显式规则把被拒技能钉成全文时，提示「策略对该技能无效：已显式设为全文安装」；旧键 `skill.install.gate` / `metadata.gate` 仍读时兼容
 - 已安装但当前目录矩阵未允许的技能单列提示，不自动删除；确认不需要时用 `skill uninstall` 清理
 - 项目面安装（`install --scope project`）提供更硬的边界；策略与闸门只影响正文读取，不改变安装产物
 - 策略字段、优先级与子目录口径见 [作用域配置（activation / policies）](../config/activation)

@@ -7,14 +7,14 @@ title: 配置体检（config）
 > `list` / `get` / `set` / `unset` 是配置的唯一写入口；`status` 只读查看三层配置文件的生效情况与来源，不打印配置值。
 
 ```bash
-toolkit config list                      # 列出可写键：生效值与来源层（--layer 只看该层可写键）
-toolkit config get task.dir              # 读取单个键（--explain 展示类型、可写层与三层覆盖链）
-toolkit config set check.warnings false  # 写入（默认落该键的默认层；--layer global|project|local 切换）
-toolkit config unset task.dir            # 删除（默认该键的默认层；删后回收空段并提示回落来源）
-toolkit config list --cwd <path>         # 指定查找起点（四个子命令均支持）
-toolkit config status                    # 只读体检：三层命中 / 来源层 / 环境变量层（退出码恒 0）
-toolkit config status --format json      # JSON 输出：层级明细、展示键来源、环境变量层、待处理项
-toolkit config status --cwd <path>       # 指定向上查找的起始目录（缺省当前工作目录）
+toolkit config list                  # 列出可写键：生效值与来源层（--layer 只看该层可写键）
+toolkit config get task.dir          # 读取单个键（--explain 展示类型、可写层与三层覆盖链）
+toolkit config set task.checkWarnings false # 写入（默认落该键的默认层；--layer global|project|local 切换）
+toolkit config unset task.dir        # 删除（默认该键的默认层；删后回收空段并提示回落来源）
+toolkit config list --cwd <path>     # 指定查找起点（四个子命令均支持）
+toolkit config status                # 只读体检：三层命中 / 来源层 / 环境变量层（退出码恒 0）
+toolkit config status --format json  # JSON 输出：层级明细、展示键来源、环境变量层、待处理项
+toolkit config status --cwd <path>   # 指定向上查找的起始目录（缺省当前工作目录）
 ```
 
 裸 `toolkit config` 打印本域帮助（列出全部子命令）。
@@ -31,12 +31,12 @@ toolkit config status --cwd <path>       # 指定向上查找的起始目录（�
 
 - **键清单是唯一真源**（`src/config-keys.ts` 的 `CONFIG_KEYS`）：每键声明类型、默认层、可写层、默认值与敏感标记，`list` / `get` / `set` / `unset` 共用
 - **可写键范围**：仅 `CONFIG_KEYS` 里的简单叶子键（含 `docs.nav.helpChildren` 等字符串数组键与 `changelog.notesFile` 等嵌套简单叶子键）；`redact.rules`、`changelog.languages`、`docs.nav.locales` 等对象 / 复杂嵌套字段仍手改配置文件
-- **可写层约束**：`usage.*` 与 `skillInstall.*` 仅全局层、`projectSkill.*` 仅项目层；写到其它层直接报错，不静默改名
+- **可写层约束**：`usage.*` 与 `skill.install.mode` / `skill.install.targets` 仅全局层、`skill.install.project.*` 仅项目层；写到其它层直接报错，不静默改名
 - **未知键给建议**：拼接错误时按编辑距离给出最接近的候选（最多 3 个），退出码 1
 - **敏感值**：`usage.upload.endpoint` 的文本与 JSON 输出默认都打码为 `***`，加 `--reveal` 才输出原文——避免 `--format json` 把带 token 的端点写进 CI 日志
 - **降级不静默**：目标路径上已有非对象值（如 `"usage": false`）时报错并给出需手工修正的文件，不覆盖用户配置
 - **非仓库目录**：项目层 / 本地层写入前校验项目标志（`.git`、项目配置或项目产物），缺失时 stderr 提示将写入的路径，仍按指定目录写入、不阻断脚本；**用户主目录除外**：`~` 不作为项目根，项目层 / 本地层写入直接报错并提示改用 `--layer global`
-- **落盘**：原子写入、写后重置配置缓存（不再生成同级 `.bak`）；`toolkit task init` 会把项目层 / 本地层配置里的旧段名重写为新段名，旧段名在加载期按新段名读取、不再逐命令告警，迁移提示集中到 `toolkit config status` 与 `toolkit upgrade`，全局层与新旧段并存的情况用 `toolkit upgrade`（内容不同时加 `--prune-legacy`）；历史 `.bak` 由 `.toolkitrc.*.bak` 忽略规则覆盖，不会被误提交
+- **落盘**：原子写入、写后重置配置缓存（不再生成同级 `.bak`）；`toolkit task init` 会把项目层 / 本地层配置里的旧段名与旧键名重写为新写法，旧段名在加载期按新路径读取、不再逐命令告警，**改名的键不做兼容读取**（写旧键直接报迁移错误），迁移提示集中到 `toolkit config status` 与 `toolkit upgrade`，全局层与新旧写法并存的情况用 `toolkit upgrade`（内容不同时加 `--prune-legacy`）；历史 `.bak` 由 `.toolkitrc.*.bak` 忽略规则覆盖，不会被误提交
 
 | 选项 | 说明 |
 | --- | --- |
@@ -51,7 +51,7 @@ toolkit config status --cwd <path>       # 指定向上查找的起始目录（�
 ### 状态输出构成（status）
 
 - **结论与三层命中现场**：每层给出命中文件绝对路径，未命中为「无」；本地层另标 git 忽略态 （已忽略 / 未忽略 / 已跟踪（需 `git rm --cached`）/ 不适用：非仓库、位于工作树外或忽略判定不可用）。
-- **展示键来源层**：`task.dir` / `redact.enabled` / `updateCheck.enabled` / `check.warnings` 四键按叶子键标注，三层均未显式写出即「默认值」。
+- **展示键来源层**：`task.dir` / `redact.enabled` / `updateCheck.enabled` / `task.checkWarnings` 四键按叶子键标注，三层均未显式写出即「默认值」。
 - **环境变量层**：只列命中的键名与来源、不列值；命中 = 已设置且非空，不代表开启——`FX_TOOLKIT_REDACT=0` 会被列出但实际关闭脱敏，`FX_TOOLKIT_NO_UPDATE_CHECK` 设真值反而关闭更新检查，方向差异按键名判断。
 - **能力旁路**：`CI` 等非配置键覆盖，单列不混入覆盖列。
 - **其余已配置段**：除展示键外仍有内容的段名，按「全局层 / 项目层 / 本地层」分组，只列段名不列值。
@@ -86,7 +86,7 @@ toolkit config status --cwd <path>       # 指定向上查找的起始目录（�
 
 ⚠️ **文本模式折叠 home**：层级路径与待处理项文案中内嵌的路径都把 home 前缀显示为 `~/…`（避免共享日志 / 截图泄露本机目录结构）；`--format json` 保留绝对路径供脚本定位。
 
-⚠️ **自指关系与取舍**：`task check` 的「本地配置文件未入库」软告警受 `check.warnings` 支配，而该开关可被本地层（那个未入库的文件本身）设成 `false`。
+⚠️ **自指关系与取舍**：`task check` 的「本地配置文件未入库」软告警受 `task.checkWarnings` 支配，而该开关可被本地层（那个未入库的文件本身）设成 `false`。
 
 - 后果：告警被同一个文件静音，团队无从察觉
 - 处置：**不为该告警开例外**，改由 `config status` 的对应提示兜底

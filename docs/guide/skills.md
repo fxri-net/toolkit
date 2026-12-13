@@ -31,13 +31,13 @@ title: AI 技能包与项目级激活
 
 **安装**：装了 CLI 后一键分发（推荐，技能随包分发、与 CLI 同一发布批次）用 `toolkit skill install`；也可用上游安装器 `pnpm dlx skills add fxri-net/toolkit --global` 从 GitHub 拉取。命令、作用域与全部选项见 [技能分发](../cli/skill)。技能改名后直接重跑 `toolkit skill install` 即可：历史目标目录中的旧名链接会按 `previousNames` 一并清理，无需先 uninstall。
 
-矩阵策略限制的技能会自动只发入口壳；也可用 `skillDelivery` 规则或 `skill install --gate` 显式指定，`--embed` 回退全文。
+矩阵策略限制的技能会自动只发入口壳；也可用 `skill.delivery` 规则或 `skill install --gate` 显式指定，`--embed` 回退全文。
 
 **全局面分发目标四层**：主目标 `~/.agents/skills/`（多家 agent 共读，清单与判定口径见 [配置参考 · 作用域与安装面](../config/skill#作用域与安装面)） → 注册表内「已安装」的各 agent 全局目录（数据见 `schemas/agents.json`） → 运行时发现的技能目录（注册表未收录也能识别，默认只报告、需 `--agent` 显式纳入） → `--dir` 兜底；未安装的 agent 只报告、不凭空造目录。升级前的 Codex / Pi 落点若仍有登记，`status` 会单列「历史落点残留」提示清理（只提示、不自动删除）。
 
 默认**软链**（Windows 用 junction）。⚠️ 软链落点是**写入穿透**形态：改落点文件即改真源，要改技能内容请改真源。
 
-**项目面分发（`--scope project`）**：真源放在 `<仓库根>/.agents/skills/`（完整副本），其余已存在的候选目录，每个技能各放一份指向真源的**项目面薄壳**，避免多目录重复；按 `skillDelivery` 判定为 `gated` 的技能在候选目录落**入口壳**（正文由 `toolkit scope guard` 读项目真源副本），`off` 不落产物。归属账写 `<仓库根>/.toolkit/state.json`，`prepare` 钩子在 `pnpm install` 时自动刷新，队友 clone 即用。
+**项目面分发（`--scope project`）**：真源放在 `<仓库根>/.agents/skills/`（完整副本），其余已存在的候选目录，每个技能各放一份指向真源的**项目面薄壳**，避免多目录重复；按 `skill.delivery` 判定为 `gated` 的技能在候选目录落**入口壳**（正文由 `toolkit scope guard` 读项目真源副本），`off` 不落产物。归属账写 `<仓库根>/.toolkit/state.json`，`prepare` 钩子在 `pnpm install` 时自动刷新，队友 clone 即用。
 
 候选目录清单、逐技能现场状态与卸载口径见 [技能分发](../cli/skill)。
 

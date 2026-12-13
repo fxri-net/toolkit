@@ -75,7 +75,7 @@ title: 作用域配置（activation / policies）
 - `effect: deny` 不读取技能名单，写入带名单且无 `skills.match` 的 deny 规则会被拒绝；只拒绝某个技能时用 `scope deny --skill` 生成带 `skills.match` 的规则
 - `when` 为空或全空数组即兜底规则，加载时会告警
 - `delivery` 让「技能 × 目录」矩阵写进策略本身：`allow` + `gated` 表示该目录可用但只安装入口壳，`allow` + `off` 表示可用但不产出安装产物；`deny` + `full` 互斥（拒绝的规则不能声明全文），加载时告警并丢弃 `delivery`
-- 不写 `delivery` 时按命中结论推导：允许 → 全文；拒绝 / 不在允许名单 → 该目录不提供正文（产物侧见 [skillDelivery](../config/skill#技能分发形态-skilldelivery)）
+- 不写 `delivery` 时按命中结论推导：允许 → 全文；拒绝 / 不在允许名单 → 该目录不提供正文（产物侧见 [skill.delivery](../config/skill#技能分发形态-skill-delivery)）
 
 ```json
 {
@@ -118,7 +118,7 @@ title: 作用域配置（activation / policies）
 
 - 带条件的限制（路径 / 标记 / 远端拒绝，或允许名单收窄）→ 入口壳，正文由 `toolkit scope guard` 按目录判定
 - 无条件拒绝 → 不安装；无条件 `allow: ["*"]` 不产生限制
-- 显式 `skillDelivery.rules` 把被拒技能钉成全文时，联动提示「策略对该技能无效：已显式设为全文安装」
+- 显式 `skill.delivery.rules` 把被拒技能钉成全文时，联动提示「策略对该技能无效：已显式设为全文安装」
 - 已安装但当前目录矩阵未允许的技能只提示、不自动删除，可用 `toolkit skill uninstall` 清理
 - 软限制不是物理隔离；需要更强边界时用 `toolkit skill install --scope project`，`skill install --embed` 回退全文
 

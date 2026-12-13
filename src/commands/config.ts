@@ -343,7 +343,7 @@ export function registerConfigCommands(program: Command): void {
       try {
         const result = writeConfigKey(target, key, parsed.value, cwd)
         // 影响技能形态的配置键：低层写入口只提示漂移，不自动联动产物
-        if (key.startsWith("skillDelivery.") || key.startsWith("activation.")) {
+        if (key.startsWith("skill.delivery.") || key.startsWith("activation.")) {
           console.error("⚠️ 该配置影响技能分发形态，产物未自动收敛；可运行 toolkit skill reconcile")
         }
         // 写入时刻提示一次：外置任务区若被多个项目共用，建议各项目指向独立子目录

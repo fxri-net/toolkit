@@ -16,9 +16,9 @@ export const LEGACY_SHAPES: readonly LegacyShape[] = [
   },
   {
     id: "skill-delivery-rules",
-    label: "skillDelivery.rules",
+    label: "skill.delivery.rules",
     cleanup: "manual",
-    hint: "skillDelivery.rules：优先于策略，运行 toolkit upgrade --check 查看人工迁移指引",
+    hint: "skill.delivery.rules：优先于策略，运行 toolkit upgrade --check 查看人工迁移指引",
   },
 ]
 

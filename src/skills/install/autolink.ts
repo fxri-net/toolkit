@@ -14,7 +14,7 @@ export interface AutoLinkOptions {
 }
 
 export function autoLinkSkills(options: AutoLinkOptions = {}): number {
-  const section = getConfigSection("skills")
+  const section = getConfigSection("skill")
   if (section?.autoLink === false) return 0
   if (isCiEnv()) return 0
   const state = readSkillsState()

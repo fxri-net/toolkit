@@ -125,7 +125,7 @@ export function isUpdateCheckEnabled(): boolean {
   return !isDisabled()
 }
 
-// CI 判定：0/false/off/no 视为非 CI，与软开关口径一致；供升级提示与 skills.autoLink 共用
+// CI 判定：0/false/off/no 视为非 CI，与软开关口径一致；供升级提示与 skill.autoLink 共用
 export function isCiEnv(): boolean {
   const v = process.env.CI
   if (v === undefined || v === "") return false

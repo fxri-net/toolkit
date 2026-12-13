@@ -54,11 +54,11 @@ describe("技能矩阵", () => {
     expect(review?.artifact).toBe("full")
   })
 
-  it("旧 activation 与 skillDelivery.rules 给出迁移提示", () => {
+  it("旧 activation 与 skill.delivery.rules 给出迁移提示", () => {
     writeProject({ activation: { mode: "allowlist", include: [project] } })
-    writeGlobal({ skillDelivery: { rules: [{ match: ["fxri-*"], delivery: "gated" }] } })
+    writeGlobal({ skill: { delivery: { rules: [{ match: ["fxri-*"], delivery: "gated" }] } } })
     const hints = legacyShapeHints(project)
     expect(hints.join("\n")).toContain("activation")
-    expect(hints.join("\n")).toContain("skillDelivery.rules")
+    expect(hints.join("\n")).toContain("skill.delivery.rules")
   })
 })

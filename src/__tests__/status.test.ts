@@ -24,7 +24,11 @@ vi.mock("../config-status", async (importOriginal) => {
 })
 vi.mock("../docs/nav", () => ({ NAV_RULES_VERSION: "test", checkDocsNav: stubs.checkDocsNav }))
 vi.mock("../docs/dist", () => ({ DIST_RULES_VERSION: "test", checkDocsDist: stubs.checkDocsDist }))
-vi.mock("../docs/config", () => ({ resolveDocsCheckConfig: () => ({ nav: { dir: "docs" }, dist: {}, rules: {} }) }))
+// 只桩掉配置解析：路径解析 resolveDocsPath 保持真实实现，验证 status 与 docs 命令同基准
+vi.mock("../docs/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../docs/config")>()
+  return { ...actual, resolveDocsCheckConfig: () => ({ dir: "docs", pages: {}, nav: {}, dist: {}, rules: {} }) }
+})
 // 迁移检测取数与升级命令共用同一实现，聚合层只验证区块映射，不在此复刻检测规则
 vi.mock("../upgrade/detect", () => ({ detectUpgradeItems: stubs.detectUpgradeItems, countAutoResidue: stubs.countAutoResidue }))
 // 旧作用域 / 分发配置提示由 skills 域给出：健康现场固定为空，避免读到开发者本机全局配置

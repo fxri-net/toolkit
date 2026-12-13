@@ -31,7 +31,7 @@
 | C-26 | 降级不静默 | 处理用户显式传值时：无法采纳须 stderr 告警并说明回落，否则非 0 退出 | common | [common.md](./common.md) |
 | C-28 | 规则落门禁 | 新增可检出要求时：同批补检测入口，且置于不可逆动作之前 | common | [common.md](./common.md) |
 | C-29 | 门禁环境无关 | 新增或改门禁步骤时：固定时区等环境变量，合成数据 UTC、真实任务数据东八区 | common | [common.md](./common.md) |
-| C-30 | 配置分层 | 读写配置时：三层（全局→项目→本地）分层覆盖，`config status` 只列来源不打印值；可写键与默认值以 `src/config-keys.ts` 为单源 | common | [config.md](../../docs/config.md)、[cli.md](../../docs/cli.md)、`src/config-keys.ts` |
+| C-30 | 配置分层 | 读写配置时：三层（全局→项目→本地）深合并（对象递归、数组与标量整体替换、`null` 与未写等价），`config status` 只列来源不打印值；可写键与默认值以 `src/config-keys.ts` 为单源 | common | [config.md](../../docs/config.md)、[cli.md](../../docs/cli.md)、`src/config-keys.ts` |
 | C-32 | 路径归一适用范围 | 判断磁盘同一性时：取真实形态再比（同一路径两侧都要先取真实形态）；用户规则匹配时：只用字符串归一，不解析符号链接 | platform | [platform.md](./platform.md) |
 | C-33 | 类型检查覆盖测试 | 配置类型检查时：测试文件须纳入，走放开排除项的 `tsconfig.typecheck.json` | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
 | C-38 | 任务区不写外仓名 | 写任务区文本时：指称外部仓库用通用措辞，不写实名；「只记本仓内容」与「不写他仓名」是两条独立判据，条文同在本条 | hygiene | [hygiene.md](./hygiene.md) |
@@ -40,7 +40,7 @@
 | C-42 | 多系统与多 Shell | 写命令或平台分支时：平台差异只进适配层，两平台各有单测，文档给多平台写法 | platform | [platform.md](./platform.md) |
 | C-43 | 段落级可读性 | 写正文段落时：一段一行、渲染段与逻辑句分号上限指向 `scripts/check-docs-readability.mjs` 常量、中文排版不留多余空格且链接与中英边界留空格、并列 ≥5 改列表 | docs | [docs.md](./docs.md) |
 | C-44 | 自检脚本配假现场 | 改 `scripts/check-*.mjs` 时：每个新增或修改的校验都要有假现场用例（合规通过 / 违规报出），容错分支同样要锁 | testing | [testing.md](./testing.md) |
-| C-45 | 命名与封装统一 | 写代码或命名时：动词族与谓词形态固定、参数用 options/config、整体改名不留兼容层；细则见 common.md | common | [common.md](./common.md) |
+| C-45 | 命名与封装统一 | 写代码或命名时：动词族与谓词形态固定、参数用 options/config；未发布与内部实现整体改名不留兼容层，仅已发布且被外部消费的面保留只读兼容；细则见 common.md | common | [common.md](./common.md) |
 | C-46 | 运行时版本基线 | 写代码时：以 engines 为唯一基线、只用基线已稳定 API、最低版本须有 CI 回归入口、类型声明与基线一致 | platform | [platform.md](./platform.md) |
 | C-47 | 交互与入口统一 | 新增或改命令入口 / 交互时：交互走 `cli-ui` 基座，写操作预览 + 确认 + `--yes`，裸命令按域类型给视图，强制交互用 `--interactive`，入口矩阵以 `docs/cli.md` 为准 | common | [common.md](./common.md)、[cli.md](../../docs/cli.md) |
 | C-48 | 单一真源与事实注册表 | 改代码、文档或技能前：同一事实只留一个 owner，按派生 > 指针 > 生成 > 校验选手段，用户可见事实不得只放本仓，新增事实先登记 `F-<n>` | common | [common.md](./common.md) |
@@ -55,7 +55,7 @@
 | C-58 | 使用者文案口径 | 写使用者页面时：主语是工具、单页单一收件人、以委托语组织；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md)、[docs.md](./docs.md) |
 | C-59 | 规则文本收件人 | 写规则模块或规则页可复制块时：收件人是 AI，凡指向用户的授权、确认与选择一律写「用户」，`你` 只用于给 AI 定角色 | common | [common.md](./common.md) |
 | C-60 | 能力变更多面一致 | 能力变更归档前：按面清单逐面核对并标注已同步 / 无触达；最少两方即成立，本仓面含能力自身、文档、skills、concepts、变更集、规则锚点、conventions | common | [AGENTS.md](../../AGENTS.md) 质量门 |
-| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 MAJOR.MINOR 两位、用 schemaVersion、同批次只升一次且不跳级；细则见 common.md | common | [common.md](./common.md) |
+| C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 MAJOR.MINOR 两位、用 schemaVersion、不跳级；三段式逐次递增，两段式按批次净增（见 C-82）；细则见 common.md | common | [common.md](./common.md) |
 | C-62 | 单一主入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
 | C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装仅特殊环境可选、官方不推荐；版本一致锁全局安装版本并由团队统一升级；技能探测先全局后项目内 | common | [common.md](./common.md) |
 | C-64 | 任务边界不绑定仓库 | 判断任务是否成立时：有决策 + 有可核验的交付物改动即可，类型不作限定（仓库文件只是其中一类）；外部交付物记录平台、对象与回滚，发布不走变更集 | common | [common.md](./common.md) |

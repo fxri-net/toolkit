@@ -217,7 +217,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "rules", stage: "current", deprecatesTo: "rule" },
 
   { path: "skills", stage: "current", deprecatesTo: "skill" },
-  { path: "skills gate", stage: "current", deprecatesTo: "config get|set skillDelivery.default" },
+  { path: "skills gate", stage: "current", deprecatesTo: "config get|set skill.delivery.default" },
   // 旧路径：下沉到 status --path / config set 后仅保留重写，不再注册独立命令
   { path: "skills path", stage: "current", deprecatesTo: "skill status --path" },
   { path: "skills sources", stage: "current", deprecatesTo: "skill source" },
@@ -349,11 +349,11 @@ export const DEPRECATED_REWRITES: readonly DeprecatedRewrite[] = [
       // 首个位置参数为 on/off 时改写成 config set（on → gated、off → full），否则按查询处理
       const { positionals, options } = splitPositionals(rest, ["--format", "--cwd", "--layer"])
       const value = positionals[0]
-      if (value === undefined) return ["config", "get", "skillDelivery.default", ...rest]
+      if (value === undefined) return ["config", "get", "skill.delivery.default", ...rest]
       const mapped = value === "on" ? "gated" : value === "off" ? "full" : value
-      return ["config", "set", "skillDelivery.default", mapped, ...options, "--yes"]
+      return ["config", "set", "skill.delivery.default", mapped, ...options, "--yes"]
     },
-    note: "开（on）→ 入口壳（gated）、关（off）→ 全文（full）；查询改用 config get skillDelivery.default",
+    note: "开（on）→ 入口壳（gated）、关（off）→ 全文（full）；查询改用 config get skill.delivery.default",
   },
   // 顶层对象改名：放在表末，确保上面的长路径（changelog version / skills path 等）先匹配
   { from: ["tasks"], to: ["task"] },

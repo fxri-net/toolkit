@@ -1,14 +1,16 @@
 ---
-title: 技能分发偏好（skills）
+title: 技能分发偏好（skill）
 ---
 
-# 技能分发偏好（skills）
+# 技能分发偏好（skill）
 
 > 软链自愈、全局与项目面安装偏好；分发命令与现场体检见 [技能分发](../cli/skill)。
 
-⚠️ **段名已统一为单数**：旧段名 `skillsInstall` / `skillsDelivery` / `projectSkills` 仍可读取（按新段名生效、不逐命令告警，迁移提示见 `toolkit config status`），`toolkit task init` 会把项目层 / 本地层配置文件就地重写为新段名（原子写入，不再生成同级 `.bak`），全局层用 `toolkit upgrade --layers global`，新旧段并存且内容不同时加 `--prune-legacy` 删除已失效旧段，2.1.0 移除兼容。
+⚠️ **段名与键名已统一到 `skill` 单数能力域**。旧段名仍可读取，按新路径生效且不逐命令告警，迁移提示见 `toolkit config status`。`toolkit task init` 就地重写项目层与本地层，全局层用 `toolkit upgrade --layers global`。新旧并存且内容不同时加 `--prune-legacy` 删除已失效旧写法。
 
-## 技能分发（skills）
+⚠️ **改名的键不做兼容读取**：`skills.autoLink`、`skillInstall.mode` 等旧键写在配置里时**不生效**，命令直接报迁移错误，跑 `toolkit upgrade` 即改写。
+
+## 技能分发（skill）
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -28,11 +30,11 @@ title: 技能分发偏好（skills）
 
 ```json
 {
-  "skills": { "autoLink": true, "autoLinkReplaceForeign": true }
+  "skill": { "autoLink": true, "autoLinkReplaceForeign": false }
 }
 ```
 
-## 全局技能安装偏好（skillInstall）
+## 全局技能安装偏好（skill.install）
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -40,16 +42,18 @@ title: 技能分发偏好（skills）
 | `targets` | string[] | 无 | 长期目标选择：`canonical`、注册表 agent 的 `name`、自动发现目录派生出的名称；安装 / 交互后写回，未保存时首次写全部可用目标 |
 | `sources` | object | 无 | 永久外部来源登记：本地写 `root`，远程写 `url` 与可选 `ref`；由 `skill install --source --save` 写入 |
 | `mode` | string | `skills` | 安装模式：`skills`（core 必装）/ `package`（全部可选、允许零选）；非法值告警后按 `skills` |
-| `gate` | boolean | object | `false` | 旧键（建议迁移到 `skillDelivery`，2.1.0 起移除兼容）：布尔或 `{ include, exclude }` 裁剪范围；只影响全局面 |
+| `gate` | boolean | object | `false` | 旧键（建议迁移到 `skill.delivery`，2.1.0 起移除兼容）：布尔或 `{ include, exclude }` 裁剪范围；只影响全局面 |
 
 ```json
 {
-  "skillInstall": {
-    "selection": { "toolkit": ["fxri-plan-task", "fxri-plan-recap", "fxri-plan-review", "fxri-base-encoding"] },
-    "targets": ["canonical", "claude-code"],
-    "sources": {
-      "play": { "root": "<本机>/…/playbook" },
-      "remote": { "url": "https://github.com/fxri-net/playbook", "ref": "vX.Y.Z" }
+  "skill": {
+    "install": {
+      "selection": { "toolkit": ["fxri-plan-task", "fxri-plan-recap", "fxri-plan-review", "fxri-base-encoding"] },
+      "targets": ["canonical", "claude-code"],
+      "sources": {
+        "play": { "root": "<本机>/…/playbook" },
+        "remote": { "url": "https://github.com/fxri-net/playbook", "ref": "vX.Y.Z" }
+      }
     }
   }
 }
@@ -61,11 +65,11 @@ title: 技能分发偏好（skills）
 - `targets`：`--no-save-agents` 不写回；`--dir` 自定义目录不进入本字段。
 - `sources`：启动时自动解析并纳入安装 / 状态，远程来源缓存到 `~/.toolkit/cache/skill-sources/`，失效时告警跳过。
 - `mode`：交互列表按来源分组（`包内 · 必装` / `包内 · 可选` / 外部来源名），`package` 下包内合并为 `包内` 一组。
-- `gate`：`true` 按默认规则全量接管；`{ include, exclude }` 支持技能名 glob 或 `re:`、排除优先；技能可用 `metadata.gate: false` 单点退出，非法取值告警后按未声明处理。读取时映射为 `skillDelivery`，`install --gate` / `--embed` 改写 `skillDelivery.default`。
+- `gate`：`true` 按默认规则全量接管；`{ include, exclude }` 支持技能名 glob 或 `re:`、排除优先；技能可用 `metadata.gate: false` 单点退出，非法取值告警后按未声明处理。读取时映射为 `skill.delivery`，`install --gate` / `--embed` 改写 `skill.delivery.default`。
 
-⚠️ **仅认全局层**：`skillInstall` 只从全局层 `~/.toolkitrc.json` 读取；写在项目层 `.toolkitrc.json` 或本地层 `.toolkitrc.local.json` 时向 **stderr** 告警并忽略（不静默生效）。写入时只合并 `skillInstall` 段、保留同文件其他配置段，原子落盘并失效配置缓存（不再生成同级 `.bak`）。
+⚠️ **仅认全局层**：`skill.install` 只从全局层 `~/.toolkitrc.json` 读取；写在项目层或本地层时向 **stderr** 告警并忽略（不静默生效）。写入只合并该段、保留同文件其他配置，原子落盘并失效缓存（不再生成同级 `.bak`）。
 
-## 技能分发形态（skillDelivery）
+## 技能分发形态（skill.delivery）
 
 每个技能只有一种分发形态，由本段单源推导，三态互斥且穷尽：
 
@@ -82,7 +86,7 @@ title: 技能分发偏好（skills）
 
 同一技能命中多条规则时按具体度取胜（命中模式数 → 字面量长度 → 书写顺序），具体度相同取最后一条并向 stderr 提示被压规则。
 
-推导优先级（高 → 低）：技能声明 `metadata.gate: false`（旧键，按全文，命令行也不覆盖）→ 命令行显式取值 → `skillDelivery.rules` → 策略推导（矩阵）→ `skillDelivery.default` → 默认全文。
+推导优先级（高 → 低）：技能声明 `metadata.gate: false`（旧键，按全文，命令行也不覆盖）→ 命令行显式取值 → `skill.delivery.rules` → 策略推导（矩阵）→ `skill.delivery.default` → 默认全文。
 
 **策略推导**：矩阵对技能的声明直接决定形态，不需要再手动开闸门——
 
@@ -91,32 +95,34 @@ title: 技能分发偏好（skills）
 - 无条件拒绝（无任何条件）→ `off`；无条件 `allow: ["*"]` 不产生限制
 - 名单配置的兜底拒绝（`legacy:*:fallback:*` / `legacy:*:skill-fallback:*`）是目录或技能名单的补集，按带条件限制推导为 `gated`，不算无条件拒绝
 - 策略显式写 `delivery` 时直接作为该范围形态（`allow` + `full|gated|off` 均可），不再走上面的推导；`deny` 只能配 `gated` / `off`，配 `full` 时加载告警并丢弃该字段
-- 多个策略命中时 `source` 列出全部策略 id，`reason` 取最具体一条；显式 `skillDelivery.rules` 仍可覆盖推导
+- 多个策略命中时 `source` 列出全部策略 id，`reason` 取最具体一条；显式 `skill.delivery.rules` 仍可覆盖推导
 - 产物按技能汇总：所有目录都判全文才装全文；任一目录判入口壳或不安装就装全局入口壳（由 guard 按目录决定是否给正文）；全部目录都不安装才不安装
 - `toolkit skill status --explain <技能>` 逐级打印命中 / 未命中与被压规则
 
 **技能包默认**：`SKILL.md` frontmatter 可声明 `metadata.delivery: full | gated`，位于策略推导之后、全局默认之前；第三方技能可自带默认，用户 `rules` 仍可覆盖；非法取值告警后按未声明处理（不认 `off`，不安装只能由用户策略决定）。
 
-**按安装面读取**：全局面读全局层 + 本地层（项目层写法告警并按未配置处理）；项目面读全局层 + 项目层 + 本地层—— 项目层整段覆盖全局、本地层按字段覆盖。项目面的 `gated` 同样落入口壳：真源副本仍在 `<仓库根>/.agents/skills/`，入口壳调用同一个 `toolkit scope guard`，判定读项目层配置，正文取项目真源副本。
+**按安装面读取**：全局面读全局层 + 本地层（项目层写法告警并按未配置处理）；项目面读全局层 + 项目层 + 本地层——三层按序深合并，与 `config get` 的取值口径一致。项目面的 `gated` 同样落入口壳：真源副本仍在 `<仓库根>/.agents/skills/`，入口壳调用同一个 `toolkit scope guard`，判定读项目层配置，正文取项目真源副本。
 
-**旧配置迁移（只提示，不自动改写）**：`skillDelivery.rules` 可改用策略的 `delivery` 表达，`activation` 由名单配置编译为策略；新旧并存时按「rules > policies > default」解释，`skill status --matrix` 逐技能显示来源，`toolkit status` 在检测到旧字段时给一次迁移提示。
+**旧配置迁移（只提示，不自动改写）**：`skill.delivery.rules` 可改用策略的 `delivery` 表达，`activation` 由名单配置编译为策略；新旧并存时按「rules > policies > default」解释，`skill status --matrix` 逐技能显示来源，`toolkit status` 在检测到旧字段时给一次迁移提示。
 
 **旧键兼容**（读时映射、只提示不写盘，2.1.0 起移除）：
 
-- `skillInstall.gate: true` → `default: "gated"`；`skillInstall.gate: { include, exclude }` → 等价的 `rules` （include → `gated`、exclude → `full`，排除优先）
+- `skill.install.gate: true` → `default: "gated"`；`skill.install.gate: { include, exclude }` → 等价的 `rules` （include → `gated`、exclude → `full`，排除优先）
 - `SKILL.md` 的 `metadata.gate: false` → 该技能按全文安装
-- 新旧并存时以 `skillDelivery` 为准，旧键被忽略并在 **stderr** 告警
+- 新旧并存时以 `skill.delivery` 为准，旧键被忽略并在 **stderr** 告警
 
-`toolkit config set skillDelivery.default gated|full|off` 只写本段 `default`，不覆盖 `rules`；读取用 `toolkit config get skillDelivery.default`。`toolkit skill install --gate` / `--embed` 是本次安装的显式取值，成功后写 `default`。
+`toolkit config set skill.delivery.default gated|full|off` 只写本段 `default`，不覆盖 `rules`；读取用 `toolkit config get skill.delivery.default`。`toolkit skill install --gate` / `--embed` 是本次安装的显式取值，成功后写 `default`。
 
 ```json
 {
-  "skillDelivery": {
-    "default": "full",
-    "rules": [
-      { "match": ["fxri-plan-*", "fxri-session-*"], "delivery": "gated" },
-      { "match": ["fxri-writing-docs"], "delivery": "off" }
-    ]
+  "skill": {
+    "delivery": {
+      "default": "full",
+      "rules": [
+        { "match": ["fxri-plan-*", "fxri-session-*"], "delivery": "gated" },
+        { "match": ["fxri-writing-docs"], "delivery": "off" }
+      ]
+    }
   }
 }
 ```
@@ -125,7 +131,7 @@ title: 技能分发偏好（skills）
 
 **两类「移除」的差别**：作用域白名单 / 黑名单移除技能属声明式配置，写命令会**自动**把产物收敛成入口壳或不安装；取消安装选择或取消目标则**保留**已装产物（`status` 标「未选择但已安装」，`--prune` 才清理），避免误删本地改动出的副本。手工改配置、队友 pull 项目层配置后，用 `toolkit skill reconcile` 一键对齐形态：只动已装产物，不改选择集、不新增技能。
 
-## 项目面技能安装偏好（projectSkill）
+## 项目面技能安装偏好（skill.install.project）
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -135,20 +141,24 @@ title: 技能分发偏好（skills）
 
 ```json
 {
-  "projectSkill": {
-    "selection": ["fxri-plan-task", "fxri-plan-recap", "fxri-plan-review"],
-    "targets": [".trae/skills", ".claude/skills"]
+  "skill": {
+    "install": {
+      "project": {
+        "selection": ["fxri-plan-task", "fxri-plan-recap", "fxri-plan-review"],
+        "targets": [".trae/skills", ".claude/skills"]
+      }
+    }
   }
 }
 ```
 
-`projectSkill.selection` 的曾用名按 `previousNames` 迁移，外部来源技能默认选中；整份名单失效时按默认口径重算。
+`skill.install.project.selection` 的曾用名按 `previousNames` 迁移，外部来源技能默认选中；整份名单失效时按默认口径重算。
 
-⚠️ **仅认项目层**：`projectSkill` 只从项目层 `.toolkitrc.json` 读取；写在全局层或本地层时告警并忽略。项目面与全局面的选择集相互独立，`--scope all` 时两面共用本次交互结果。**用户主目录不作为项目根**：在 `~` 下不会写入 `projectSkill`，也不会把项目面配置落进全局文件；项目面安装请进入仓库。**未启用不等于异常**：无 `.toolkit/state.json` 且未保存 `selection` 时，status 与 `install --check` 均按未启用处理，默认 `core` 仅作预览，不报缺失与待收敛。
+⚠️ **仅认项目层**：`skill.install.project` 只从项目层 `.toolkitrc.json` 读取；写在全局层或本地层时告警并忽略。项目面与全局面的选择集相互独立，`--scope all` 时两面共用本次交互结果。**用户主目录不作为项目根**：在 `~` 下不写入 `skill.install.project`；项目面安装请进入仓库。**未启用不等于异常**：无 `.toolkit/state.json` 且未保存 `selection` 时，status 与 `install --check` 按未启用处理，默认 `core` 仅作预览，不报缺失与待收敛。
 
 ## 安装目标选择
 
-技能选择之后是**目标选择**：全局面选 agent 目录，项目面选已存在的候选薄壳目录；结果写入 `skillInstall.targets` / `projectSkill.targets`。
+技能选择之后是**目标选择**：全局面选 agent 目录，项目面选已存在的候选薄壳目录；结果写入 `skill.install.targets` / `skill.install.project.targets`。
 
 - **优先级**（从高到低）：`--all-agents` / `--agent <names>` 显式指定 → TTY 方向键多选 → 已保存的 targets → 首次全部可用目标
 - **交互**：用分组标题展示——`主目标` / `agent` / `自定义（一次性）`；项目面为 `项目目录` / `已保存（目录不存在）` / `自定义（一次性）`
@@ -253,7 +263,7 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 - 卸载链接时**只摘链、不碰真源**
 - 软链落点是**写入穿透**形态：在落点目录里编辑文件等于编辑技能真源，且该真源随包升级整体换新
   - `status` 在存在软链落点时于报告末尾提示「写入将穿透至技能真源目录，改内容请改真源」
-- `skills.autoLink` / `autoLinkReplaceForeign` 控制软链自愈（默认开；不含首次安装与副本升级，`CI` 自动跳过），边界见「skillInstall：全局技能安装偏好」一节
+- `skill.autoLink` / `autoLinkReplaceForeign` 控制软链自愈（默认开；不含首次安装与副本升级，`CI` 自动跳过），边界见「skill.install：全局技能安装偏好」一节
 - 状态文件为**用户级**（`~/.agents/.toolkit-skills.json`），与上游安装器的 `skills-lock.json` 相互独立
   - 结构为 `format`（`fxri.toolkit.skills-state`）+ `schemaVersion`（`"1.0"`）+ `sources`（来源 → 目标 → 逐技能条目）
   - 逐技能条目为 `name` / `version` / `mode` / `summary`（简介摘要，来源不可解析时供 `skill list` 兜底；旧账缺字段不报错，下次安装落盘）

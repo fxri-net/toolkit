@@ -1,14 +1,13 @@
 // 配置文件读取：三层加载——全局层 ~/.toolkitrc.json（个人跨项目偏好）、项目层自 process.cwd() 向上查找最近的
 // .toolkitrc.json（团队共享）、本地层自 process.cwd() 向上查找最近的 .toolkitrc.local.json（个人按项目、默认不入库）。
-// 合并粒度分层：全局层 → 项目层为段级整体覆盖，项目层 → 本地层为段内字段级浅合并（数组整体替换、深度仅一层）。
+// 合并统一为深合并：对象逐层合并，数组与标量整体替换，null / undefined 视为未写。
 // 覆盖链：CLI --flag > 环境变量 > 本地层 > 项目层 > 全局层 > 默认值。各能力域按需取自己的配置段。
 // 结构示例：
 // {
-//   "task":         { "dir": ".tasks" },
+//   "task":         { "dir": ".tasks", "checkWarnings": true },
 //   "redact":       { "enabled": true, "disable": [], "rules": [] },
 //   "updateCheck":  { "enabled": true },
-//   "check":        { "warnings": true },
-//   "skills":       { "autoLink": true, "autoLinkReplaceForeign": true }
+//   "skill":        { "autoLink": true, "autoLinkReplaceForeign": true }
 // }
 import { existsSync } from "node:fs"
 import { join, dirname, resolve } from "node:path"
@@ -24,12 +23,30 @@ export const CONFIG_PROJECT_FILE = ".toolkitrc.json"
 // 本地配置文件名：个人私有，默认被 git 忽略（导出供 config status 提示 home 下的同名文件不参与查找）
 export const CONFIG_LOCAL_FILE = ".toolkitrc.local.json"
 
-// 旧段名 → 新段名：配置段统一为单数；读取时自动迁移，init 重写文件，2.1.0 移除兼容
+// 旧段名 / 旧键路径 → 新路径：读取时自动迁移，init 与 upgrade 重写文件；前缀统一为单数能力域
+// 同一目标按「较新的旧名在前」排序：先迁入新值，更旧的旧名与之内容不同时按冲突交人工、--prune-legacy 保留新值
 export const CONFIG_LEGACY_SECTIONS: Readonly<Record<string, string>> = {
-  skillsInstall: "skillInstall",
-  skillsDelivery: "skillDelivery",
-  projectSkills: "projectSkill",
   tasks: "task",
+  skillInstall: "skill.install",
+  skillsInstall: "skill.install",
+  skillDelivery: "skill.delivery",
+  skillsDelivery: "skill.delivery",
+  projectSkill: "skill.install.project",
+  projectSkills: "skill.install.project",
+  skills: "skill",
+}
+
+// 旧键路径 → 新键路径：键级迁移与段级迁移共用同一套路径读写
+export const CONFIG_LEGACY_KEYS: Readonly<Record<string, string>> = {
+  "skills.autoLink": "skill.autoLink",
+  "skills.autoLinkReplaceForeign": "skill.autoLinkReplaceForeign",
+  "check.warnings": "task.checkWarnings",
+  "check.includeCheckbox": "task.includeCheckbox",
+  "check.pendingMarkers": "task.pendingMarkers",
+  "docs.nav.dir": "docs.dir",
+  "docs.nav.maxPageChars": "docs.pages.maxChars",
+  "docs.nav.pageSizeExclude": "docs.pages.exclude",
+  "docs.dist.dir": "docs.dist.outDir",
 }
 
 // 旧段名命中记录：结构化返回给 config status，加载期不逐命令告警
@@ -39,7 +56,7 @@ const DISPLAY_KEY_TYPES: ReadonlyArray<{ key: string; type: "string" | "boolean"
   { key: "task.dir", type: "string" },
   { key: "redact.enabled", type: "boolean" },
   { key: "updateCheck.enabled", type: "boolean" },
-  { key: "check.warnings", type: "boolean" },
+  { key: "task.checkWarnings", type: "boolean" },
 ]
 
 // 配置降级告警去重集合：同一进程内同一个「文件 + 键」只提示一次（getConfigSection 有多个落点调用，不去重会刷屏）
@@ -55,13 +72,15 @@ export interface ConfigFallback {
   detail: string
 }
 
-// 旧段名命中记录：只作诊断展示（config status），加载期不再打印，避免每条命令重复提示
+// 旧段名 / 旧键路径命中记录：只作诊断展示（config status），加载期不再打印，避免每条命令重复提示
+// applied 为 true 表加载期已按新路径生效（旧段名自动迁移）；false 表不生效、须迁移（旧键路径直接报错）
 export interface ConfigLegacySection {
   layer: ConfigLayerName
   file: string
   from: string
   to: string
   duplicated: boolean
+  applied: boolean
 }
 
 // 单层加载结果：file 为命中的配置文件绝对路径（未命中为 null），hit 表文件存在且解析成功，sections 为该层写出的段名
@@ -91,11 +110,11 @@ export const CONFIG_DISPLAY_KEYS: readonly string[] = DISPLAY_KEY_TYPES.map((ite
 export const CONFIG_ENV_OVERRIDES: ReadonlyArray<{ env: string; key: string }> = [
   { env: ENV_REDACT, key: "redact.enabled" },
   { env: ENV_NO_UPDATE_CHECK, key: "updateCheck.enabled" },
-  { env: ENV_CHECK_WARN, key: "check.warnings" },
+  { env: ENV_CHECK_WARN, key: "task.checkWarnings" },
 ]
 
-// 能力旁路组：非配置键覆盖（CI 下跳过 skills.autoLink 自愈），须与覆盖组分开呈现，避免被当作配置覆盖排查
-export const CONFIG_ENV_BYPASS: ReadonlyArray<{ env: string; key: string }> = [{ env: "CI", key: "skills.autoLink" }]
+// 能力旁路组：非配置键覆盖（CI 下跳过 skill.autoLink 自愈），须与覆盖组分开呈现，避免被当作配置覆盖排查
+export const CONFIG_ENV_BYPASS: ReadonlyArray<{ env: string; key: string }> = [{ env: "CI", key: "skill.autoLink" }]
 
 // 缓存：undefined=尚未加载；命中后为三层加载结果，无参 loadToolkitConfig 与 getConfigSection 共用
 let cached: ConfigLayers | undefined
@@ -120,8 +139,8 @@ function computeLayers(startDir: string): ConfigLayers {
   // 但全局层 ~/.toolkitrc.json 不会被误当项目层读取（否则同一文件被两层重复读取，测试与真实用户配置互相污染）
   const projectRecord = readLayer("项目层", findUpward(CONFIG_PROJECT_FILE, startDir, { stopAtHome: true }), fallbacks)
   const localRecord = readLayer("本地层", findUpward(CONFIG_LOCAL_FILE, startDir, { stopAtHome: true }), fallbacks)
-  const base = mergeSectioned(globalRecord.config, projectRecord.config)
-  const merged = mergeLocalOverlay(base, localRecord.config)
+  const base = deepMergeConfig(globalRecord.config, projectRecord.config)
+  const merged = deepMergeConfig(base, localRecord.config)
   return {
     global: globalRecord,
     project: projectRecord,
@@ -183,12 +202,6 @@ export function isGlobalConfigPath(file: string): boolean {
   return target === global
 }
 
-// 某段是否显式写出有效叶子值：段为对象且该字段非 null / undefined；与合并逻辑共用同一叶子有效性判定
-function hasUsableLeaf(config: Record<string, unknown> | null, sectionName: string, fieldName: string): boolean {
-  const section = config?.[sectionName]
-  return isPlainObject(section) && isUsableLeaf(section[fieldName])
-}
-
 // 现算三层加载结果且不打印降级告警：供 config status 取结构化降级记录自行渲染
 // 不走进程级缓存（缓存起点固定 process.cwd()，--cwd 指定他目录时会取到陈旧结果），也不经告警去重集（否则取不到明细）
 export function inspectConfigLayers(startDir?: string): ConfigLayers {
@@ -196,7 +209,7 @@ export function inspectConfigLayers(startDir?: string): ConfigLayers {
 }
 
 // 判是否普通对象：null 与数组均不算配置段 / 字段对象
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -205,47 +218,78 @@ function isUsableLeaf(value: unknown): boolean {
   return value !== undefined && value !== null
 }
 
-// 加载配置：无参走进程级缓存（起点 process.cwd()）；传 startDir 时按该起点现算且不写缓存
-// 三层段级合并后再叠本地层字段级覆盖；三层均无配置返回 null
-export function loadToolkitConfig(startDir?: string): Record<string, unknown> | null {
-  if (startDir === undefined) return cachedLayers().merged
-  const layers = computeLayers(resolve(startDir))
-  printFallbacks(layers.fallbacks)
-  return layers.merged
+// 配置路径拆分：点分路径 → 逐级字段名
+function splitConfigPath(path: string): string[] {
+  return path.split(".").filter((part) => part !== "")
 }
 
-// 本地层段内字段级浅合并：只覆盖本地层显式写出的子字段，未写的保留团队值；合并深度严格一层（字段值为对象时整体替换、不递归）
-// 边界：字段值为 null 与未写等价（本层不支持删除 / 清空团队键）；段值非对象已在 readLayer 的统一校验中告警剔除，此处只接对象段
-function mergeLocalOverlay(
+// 按路径取嵌套值：任一级缺失或非对象返回 undefined
+export function getConfigPath(config: Record<string, unknown> | null, path: string): unknown {
+  let current: unknown = config
+  for (const part of splitConfigPath(path)) {
+    if (!isPlainObject(current)) return undefined
+    current = current[part]
+  }
+  return current
+}
+
+// 按路径写嵌套值：中间层缺失时补对象，已有非对象中间层整体替换
+export function setConfigPath(config: Record<string, unknown>, path: string, value: unknown): void {
+  const parts = splitConfigPath(path)
+  let current: Record<string, unknown> = config
+  for (const part of parts.slice(0, -1)) {
+    if (!isPlainObject(current[part])) current[part] = {}
+    current = current[part] as Record<string, unknown>
+  }
+  current[parts[parts.length - 1] as string] = value
+}
+
+// 按路径删叶子值：末级删除后中间层变空对象时一并清理，避免留下空段
+export function deleteConfigPath(config: Record<string, unknown>, path: string): void {
+  const parts = splitConfigPath(path)
+  const parents: Array<{ node: Record<string, unknown>; part: string }> = []
+  let current: Record<string, unknown> = config
+  for (const part of parts.slice(0, -1)) {
+    const next = current[part]
+    if (!isPlainObject(next)) return
+    parents.push({ node: current, part })
+    current = next
+  }
+  delete current[parts[parts.length - 1] as string]
+  for (let index = parents.length - 1; index >= 0; index -= 1) {
+    const { node, part } = parents[index] as { node: Record<string, unknown>; part: string }
+    const child = node[part]
+    if (isPlainObject(child) && Object.keys(child).length === 0) delete node[part]
+  }
+}
+
+// 按路径判有效叶子：路径末端非 null / undefined 即视为已写
+export function hasUsablePath(config: Record<string, unknown> | null, path: string): boolean {
+  return isUsableLeaf(getConfigPath(config, path))
+}
+
+// 深合并：对象逐层合并，数组与标量整体替换；overlay 的 null / undefined 视为未写，不覆盖下层
+export function deepMergeConfig(
   base: Record<string, unknown> | null,
   overlay: Record<string, unknown> | null,
 ): Record<string, unknown> | null {
   if (!overlay) return base
   const merged: Record<string, unknown> = base ? { ...base } : {}
-  for (const [name, value] of Object.entries(overlay)) {
-    if (!isPlainObject(value)) continue
-    const baseSection = isPlainObject(merged[name]) ? (merged[name] as Record<string, unknown>) : {}
-    const section = { ...baseSection }
-    for (const [field, fieldValue] of Object.entries(value)) {
-      if (!isUsableLeaf(fieldValue)) continue
-      section[field] = fieldValue
-    }
-    merged[name] = section
+  for (const [key, value] of Object.entries(overlay)) {
+    if (!isUsableLeaf(value)) continue
+    const previous = merged[key]
+    merged[key] = isPlainObject(value) && isPlainObject(previous) ? deepMergeConfig(previous, value) ?? {} : value
   }
-  // overlay 无有效段时回落 base（含 null），与「三层均无配置返回 null」一致
   return Object.keys(merged).length > 0 ? merged : null
 }
 
-// 段级合并：项目配置出现的段整体覆盖全局同名段（非字段级深合并），项目未配的段落到全局
-function mergeSectioned(
-  globalCfg: Record<string, unknown> | null,
-  projectCfg: Record<string, unknown> | null,
-): Record<string, unknown> | null {
-  if (!globalCfg) return projectCfg
-  if (!projectCfg) return globalCfg
-  const merged = { ...globalCfg }
-  for (const [key, value] of Object.entries(projectCfg)) merged[key] = value
-  return merged
+// 加载配置：无参走进程级缓存（起点 process.cwd()）；传 startDir 时按该起点现算且不写缓存
+// 三层深合并；三层均无配置返回 null
+export function loadToolkitConfig(startDir?: string): Record<string, unknown> | null {
+  if (startDir === undefined) return cachedLayers().merged
+  const layers = computeLayers(resolve(startDir))
+  printFallbacks(layers.fallbacks)
+  return layers.merged
 }
 
 // 打印降级告警：结构化记录逐个过 warnConfigFallback（含进程级去重），CLI 场景统一从此出口走 stderr
@@ -290,29 +334,50 @@ function readLayer(layer: ConfigLayerName, filePath: string | null, fallbacks: C
   return { layer, file: filePath, hit: true, sections: Object.keys(config), config, legacy }
 }
 
-// 旧段名迁移：新段名不存在时整段搬到新名下继续生效；两者并存时保留新段名
-// 只改内存中的解析结果，不改文件——重写文件由 init 显式执行，避免只读命令产生写入
-// 命中记录结构化返回，由 config status / upgrade / init 展示，加载期不再逐命令告警
+// 旧路径搬迁：新路径优先——新路径未写有效值时整体搬入；两者都是对象时深合并（新路径字段优先），否则保留新路径
+// 搬完删除旧路径（末级变空对象时一并回收）；返回是否与新路径并存过
+function assignLegacyValue(config: Record<string, unknown>, legacy: string, canonical: string): boolean {
+  const legacyValue = getConfigPath(config, legacy)
+  const canonicalValue = getConfigPath(config, canonical)
+  const duplicated = isUsableLeaf(canonicalValue)
+  if (!duplicated) setConfigPath(config, canonical, legacyValue)
+  else if (isPlainObject(legacyValue) && isPlainObject(canonicalValue)) setConfigPath(config, canonical, deepMergeConfig(legacyValue, canonicalValue))
+  deleteConfigPath(config, legacy)
+  return duplicated
+}
+
+// 旧段名迁移：新路径未写有效值时把旧值搬过去继续生效；新旧并存时保留新路径、删除旧路径
+// 只改内存中的解析结果，不改文件——重写文件由 init / upgrade 显式执行，避免只读命令产生写入
+// 键级旧路径不在加载期迁移：改名的键直接报迁移错误（见各域读取实现），这里只登记给 config status
 function normalizeLegacySections(layer: ConfigLayerName, filePath: string, config: Record<string, unknown>): ConfigLegacySection[] {
   const hits: ConfigLegacySection[] = []
   for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) {
-    if (!(legacy in config)) continue
-    const duplicated = canonical in config
-    if (!duplicated) config[canonical] = config[legacy]
-    delete config[legacy]
-    hits.push({ layer, file: filePath, from: legacy, to: canonical, duplicated })
+    if (!isUsableLeaf(getConfigPath(config, legacy))) continue
+    hits.push({ layer, file: filePath, from: legacy, to: canonical, duplicated: assignLegacyValue(config, legacy, canonical), applied: true })
+  }
+  for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_KEYS)) {
+    if (!hasUsablePath(config, legacy)) continue
+    hits.push({ layer, file: filePath, from: legacy, to: canonical, duplicated: hasUsablePath(config, canonical), applied: false })
   }
   return hits
 }
 
-// 旧段名重写结果：renamed 为被改名的段名；invalid 表文件存在但解析失败 / 顶层非对象，调用方应报「未改写」而非「已是当前写法」
+// 按读取期同款规则把配置里的旧段名迁到新形态（原地改写）：供 upgrade 检测在新形态上判误放层与闸门键
+export function migrateLegacySectionsInPlace(config: Record<string, unknown>): void {
+  for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) {
+    if (legacy === canonical || !isUsableLeaf(getConfigPath(config, legacy))) continue
+    assignLegacyValue(config, legacy, canonical)
+  }
+}
+
+// 旧段名 / 旧键路径重写结果：renamed 为被改名的旧路径；invalid 表文件存在但解析失败 / 顶层非对象，调用方应报「未改写」而非「已是当前写法」
 export interface LegacyRewriteResult {
   renamed: string[]
   invalid: boolean
 }
 
-// 重写单个配置文件里的旧段名：文件不存在返回空结果；解析失败标记 invalid，供 init 给出准确报告
-// 供 init 兑现「旧段名自动迁移」，原子写入、写后重置缓存；dryRun 只计算改写结果
+// 重写单个配置文件里的旧段名与旧键路径：文件不存在返回空结果；解析失败标记 invalid，供 init 给出准确报告
+// 供 init / upgrade 兑现「旧写法自动迁移」，原子写入、写后重置缓存；dryRun 只计算改写结果
 export function rewriteLegacySections(file: string, options: { dryRun?: boolean } = {}): LegacyRewriteResult {
   if (!existsSync(file)) return { renamed: [], invalid: false }
   let parsed: unknown
@@ -324,9 +389,13 @@ export function rewriteLegacySections(file: string, options: { dryRun?: boolean 
   if (!isPlainObject(parsed)) return { renamed: [], invalid: true }
   const renamed: string[] = []
   for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) {
-    if (!(legacy in parsed)) continue
-    if (!(canonical in parsed)) parsed[canonical] = parsed[legacy]
-    delete parsed[legacy]
+    if (!isUsableLeaf(getConfigPath(parsed, legacy))) continue
+    assignLegacyValue(parsed, legacy, canonical)
+    renamed.push(legacy)
+  }
+  for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_KEYS)) {
+    if (!hasUsablePath(parsed, legacy)) continue
+    assignLegacyValue(parsed, legacy, canonical)
     renamed.push(legacy)
   }
   if (renamed.length === 0) return { renamed: [], invalid: false }
@@ -348,18 +417,13 @@ export function resetToolkitConfigCache(): void {
   warnedConfigFallbacks.clear()
 }
 
-// 叶子键来源层：按分层覆盖语义判定——本地层段内字段级覆盖、项目层段级整体覆盖全局
-// 本地层写了该段：该字段以本地层有效值命中，否则落团队值（项目层或全局层）
-// 项目层写了该段：整段独占，段内未写的字段不再落全局，返回 null
+// 叶子键来源层：按深合并语义判定——自本地层向上找第一个写了有效值的层
+// 嵌套键按完整路径判定，段内某一字段写了即由该层命中，未写的字段继续向下一层取
 export function resolveLeafSource(layers: ConfigLayers, key: string): ConfigLayerName | null {
-  const dot = key.indexOf(".")
-  const sectionName = key.slice(0, dot)
-  const fieldName = key.slice(dot + 1)
-  if (hasUsableLeaf(layers.local.config, sectionName, fieldName)) return "本地层"
-  if (isPlainObject(layers.project.config?.[sectionName])) {
-    return hasUsableLeaf(layers.project.config, sectionName, fieldName) ? "项目层" : null
-  }
-  return hasUsableLeaf(layers.global.config, sectionName, fieldName) ? "全局层" : null
+  if (hasUsablePath(layers.local.config, key)) return "本地层"
+  if (hasUsablePath(layers.project.config, key)) return "项目层"
+  if (hasUsablePath(layers.global.config, key)) return "全局层"
+  return null
 }
 
 // 本地配置文件定位：自 startDir 向上查找（止于 home），供 tasks check 与 config status 共用同一来源
@@ -392,22 +456,17 @@ export function setHomeDirForTest(dir: string | undefined): void {
   homeOverride = dir
 }
 
-// 展示键类型校验：段非对象则跳过（段级降级已在 validateSections 处理）、字段为 null / undefined 视为未写
-// 类型不符推入结构化降级记录并删除该字段（按未写降级）；字符串类型另将空串一并视为不可采纳，与「须为非空字符串」文案一致
+// 展示键类型校验：路径任一级缺失或非对象视为未写（段级降级已在 validateSections 处理）、叶子为 null / undefined 视为未写
+// 类型不符推入结构化降级记录并删除该叶子（按未写降级）；字符串类型另将空串一并视为不可采纳，与「须为非空字符串」文案一致
 function validateDisplayKeys(filePath: string, config: Record<string, unknown>, fallbacks: ConfigFallback[]): void {
   for (const { key, type } of DISPLAY_KEY_TYPES) {
-    const dot = key.indexOf(".")
-    const sectionName = key.slice(0, dot)
-    const fieldName = key.slice(dot + 1)
-    const section = config[sectionName]
-    if (!isPlainObject(section)) continue
-    const value = section[fieldName]
+    const value = getConfigPath(config, key)
     if (!isUsableLeaf(value)) continue
     if (typeof value === type && !(type === "string" && value === "")) continue
     const expected = type === "string" ? "须为非空字符串" : "须为布尔值"
     const actual = value === "" ? "空字符串" : describeType(value)
     fallbacks.push({ file: filePath, key, detail: `${expected}（实际：${actual}）` })
-    delete section[fieldName]
+    deleteConfigPath(config, key)
   }
 }
 

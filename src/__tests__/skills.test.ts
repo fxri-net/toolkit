@@ -1027,7 +1027,7 @@ describe("autoLinkSkills 链接自愈", () => {
     expect(stateTarget(ghostDir)?.dir).toBe(ghostDir)
   })
 
-  it("配置 skills.autoLink=false 时关闭自愈", () => {
+  it("旧段名 skills 仍可读取：autoLink=false 时关闭自愈", () => {
     mkdirSync(primaryDir(), { recursive: true })
     writeState([{ dir: primaryDir(), links: ["fxri-plan-task"] }])
     writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ skills: { autoLink: false } }), "utf8")
@@ -1062,7 +1062,7 @@ describe("autoLinkSkills 链接自愈", () => {
 })
 
 describe("autoLinkSkills 实体产物开关", () => {
-  // 关闭替换：写入 skills.autoLinkReplaceForeign=false 并清缓存使配置立即生效
+  // 关闭替换：写入旧段名 skills.autoLinkReplaceForeign=false（段级迁移为 skill 后生效）并清缓存
   function disableReplaceForeign(): void {
     writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ skills: { autoLinkReplaceForeign: false } }), "utf8")
     resetToolkitConfigCache()

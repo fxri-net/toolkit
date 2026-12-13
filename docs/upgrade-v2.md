@@ -43,7 +43,7 @@ title: v1 → v2 升级
 | `toolkit conventions` | `toolkit convention` |
 | `toolkit rules` | `toolkit rule` |
 | `toolkit skills` | `toolkit skill` |
-| `toolkit skills gate` | `toolkit config get\|set skillDelivery.default` |
+| `toolkit skills gate` | `toolkit config get\|set skill.delivery.default` |
 | `toolkit skills path` | `toolkit skill status --path` |
 | `toolkit skills sources` | `toolkit skill source` |
 | `toolkit tasks` | `toolkit task` |
@@ -63,16 +63,27 @@ title: v1 → v2 升级
 
 `fxri-plan-review` 与 `fxri-release-changelog` 保留原名；新增 `fxri-test-tty`（test 族）。旧名写入 `metadata.previousNames`，已保存选择集与安装迁移会自动跟随新名。
 
-## 配置段名
+## 配置段名与键名
 
-| 旧段名 | 新段名 |
+| 旧写法 | 新写法 |
 | --- | --- |
-| `skillsInstall` | `skillInstall` |
-| `skillsDelivery` | `skillDelivery` |
-| `projectSkills` | `projectSkill` |
+| `skillsInstall` / `skillInstall` | `skill.install` |
+| `skillsDelivery` / `skillDelivery` | `skill.delivery` |
+| `projectSkills` / `projectSkill` | `skill.install.project` |
+| `skills` | `skill` |
 | `tasks` | `task` |
+| `check.warnings` | `task.checkWarnings` |
+| `check.includeCheckbox` | `task.includeCheckbox` |
+| `check.pendingMarkers` | `task.pendingMarkers` |
+| `skills.autoLink` / `skills.autoLinkReplaceForeign` | `skill.autoLink` / `skill.autoLinkReplaceForeign` |
+| `skillDelivery.default` | `skill.delivery.default` |
+| `docs.nav.dir` | `docs.dir` |
+| `docs.nav.maxPageChars` / `docs.nav.pageSizeExclude` | `docs.pages.maxChars` / `docs.pages.exclude` |
+| `docs.dist.dir` | `docs.dist.outDir` |
 
-三层配置均由 `toolkit upgrade` 就地重写（含全局层 `~/.toolkitrc.json`）；新旧段并存且内容不同、或段写错层时，先按 `toolkit upgrade --check` 的提示确认，再执行 `toolkit upgrade --prune-legacy` 删除已失效的旧段 / 误放段。手工兜底时，项目层与本地层可用 `toolkit task init`，全局层用 `toolkit upgrade --layers global`，2.1.0 起移除兼容。
+旧段名在加载期按新路径读取，命中时只登记迁移提示、不逐命令告警；**改名的键不做兼容读取**，配置文件里仍写旧键名时该键不生效、相关命令直接报迁移错误。
+
+三层配置均由 `toolkit upgrade` 就地重写（含全局层 `~/.toolkitrc.json`）。新旧写法并存且内容不同、或键写错层时，先按 `toolkit upgrade --check` 的提示确认，再执行 `toolkit upgrade --prune-legacy` 删除已失效的旧写法 / 误放键；手工兜底时，项目层与本地层可用 `toolkit task init`，全局层用 `toolkit upgrade --layers global`。
 
 ## JSON 输出
 

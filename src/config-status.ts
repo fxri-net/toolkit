@@ -31,7 +31,7 @@ export interface ConfigStatusLevel {
 }
 
 // 展示键来源：source 为合并结果中该叶子键的来源层（三层均未显式写出该键时为 null，即取默认值）
-// 下沉到叶子键粒度——段内字段级浅合并下同一段的子键可能来源混合，按段标注会失真
+// 下沉到叶子键粒度——深合并下同一段的子键可能来源混合（本地层只写 redact.enabled 时 redact.rules 仍来自项目层），按段标注会失真
 export interface ConfigStatusKeySource {
   key: string
   source: ConfigLayerName | null
@@ -67,6 +67,8 @@ export interface ConfigStatusReport {
 const DISPLAY_KEY_SET = new Set(CONFIG_DISPLAY_KEYS)
 
 // 已知段名清单：与 docs/config.md 的字段总览同源（由单测锁定一致），用于把「本版本未读取的段名」与「有效但非展示键的段」区分开
+// check 三键已迁 task 但键级映射加载期不搬（旧键须报迁移错误），未重写前该段仍在内存，故保留清单避免误报未知段
+// 旧段名（skills / skillInstall 等）属段级映射、加载期即迁走，不进本清单
 export const CONFIG_KNOWN_SECTIONS: readonly string[] = [
   "redact",
   "privacy",
@@ -75,10 +77,7 @@ export const CONFIG_KNOWN_SECTIONS: readonly string[] = [
   "changelog",
   "changelogDoc",
   "updateCheck",
-  "skills",
-  "skillInstall",
-  "skillDelivery",
-  "projectSkill",
+  "skill",
   "workspace",
   "usage",
   "docs",
@@ -135,7 +134,7 @@ function fallbackItems(fallbacks: ConfigFallback[]): ConfigStatusItem[] {
   }))
 }
 
-// 旧段名：加载期已按新段名读取，只在配置体检展示迁移指引，不逐命令告警
+// 旧段名 / 旧键路径：已在加载期生效的只给迁移指引；未生效的键名须先改写才能恢复正常读取
 // 全局层只能由 upgrade 重写；项目层 / 本地层可由 task init 或 upgrade 处理
 function legacySectionItems(legacy: ConfigLegacySection[]): ConfigStatusItem[] {
   return legacy.map((item) => {
@@ -143,6 +142,13 @@ function legacySectionItems(legacy: ConfigLegacySection[]): ConfigStatusItem[] {
       item.layer === "全局层"
         ? "运行 toolkit upgrade --layers global 重写"
         : "运行 toolkit task init 或 toolkit upgrade --prune-legacy 重写"
+    if (!item.applied) {
+      return {
+        level: "warn" as const,
+        scope: "配置",
+        message: `旧配置键「${item.from}」已更名为「${item.to}」，当前不再生效（${item.file}）；${fix}，或手工把键名改为「${item.to}」`,
+      }
+    }
     return {
       level: "info" as const,
       scope: "配置",
@@ -162,7 +168,7 @@ function legacyEnvItems(env: NodeJS.ProcessEnv = process.env): ConfigStatusItem[
 }
 
 
-// 该提示除 --format 非法外恒输出、不受任何配置开关影响，是不被本地层 check.warnings:false 静音的第二条自查通道
+// 该提示除 --format 非法外恒输出、不受任何配置开关影响，是不被本地层 task.checkWarnings:false 静音的第二条自查通道
 function ignoreItem(ignore: LocalConfigIgnore, file: string): ConfigStatusItem {
   switch (ignore.state) {
     case "ignored":

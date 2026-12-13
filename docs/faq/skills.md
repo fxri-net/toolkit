@@ -42,12 +42,12 @@ skills 是给 AI 编程助手看的「岗位说明书」：一份 Markdown 文�
 
 ## 想让技能正文只在激活项目加载，怎么做？
 
-默认全局技能是全文安装，`description` 命中即整篇进入上下文；矩阵策略限制的技能会自动改为入口壳，也可用 `skillDelivery` 规则或 `skill install --gate` 显式指定。闸门形态只保留 `name` / `description` 与一句「先运行 `toolkit scope guard <技能名>`」，正文由 guard 按当前目录判定。激活时输出正文，未激活以未激活退出码结束（stdout 为空，见 [退出码](../cli/exit-codes)）。
+默认全局技能是全文安装，`description` 命中即整篇进入上下文；矩阵策略限制的技能会自动改为入口壳，也可用 `skill.delivery` 规则或 `skill install --gate` 显式指定。闸门形态只保留 `name` / `description` 与一句「先运行 `toolkit scope guard <技能名>`」，正文由 guard 按当前目录判定。激活时输出正文，未激活以未激活退出码结束（stdout 为空，见 [退出码](../cli/exit-codes)）。
 
-`--embed` 可把本次安装回退全文；旧键 `skillInstall.gate` 与技能声明 `metadata.gate: false` 仍读时兼容。契约见 [技能分发](../cli/skill#策略与内容闸门) 与 [作用域 · 内容闸门](../cli/scope#内容闸门-guard)。
+`--embed` 可把本次安装回退全文；旧键 `skill.install.gate` 与技能声明 `metadata.gate: false` 仍读时兼容。契约见 [技能分发](../cli/skill#策略与内容闸门) 与 [作用域 · 内容闸门](../cli/scope#内容闸门-guard)。
 
 ## 某个技能为什么是入口壳 / 不安装？改完配置要不要再手动装？
 
-用 `toolkit skill status --matrix [--at <目录>]` 查看：逐技能列出产物形态、当前目录形态、命中规则的策略 id 与条件，并提示仍在生效的旧 `activation` / `skillDelivery.rules`。用 `scope allow` / `deny` / `remove` / `reset` / `profile` 写配置会自动按矩阵收敛产物（写前预览、写后逐技能报告），不需要再手动装；只有手工改配置或队友 pull 了项目层配置时，才需要跑一次 `toolkit skill reconcile`。
+用 `toolkit skill status --matrix [--at <目录>]` 查看：逐技能列出产物形态、当前目录形态、命中规则的策略 id 与条件，并提示仍在生效的旧 `activation` / `skill.delivery.rules`。用 `scope allow` / `deny` / `remove` / `reset` / `profile` 写配置会自动按矩阵收敛产物（写前预览、写后逐技能报告），不需要再手动装；只有手工改配置或队友 pull 了项目层配置时，才需要跑一次 `toolkit skill reconcile`。
 
 ⚠️ 入口壳只降低正文被读取的概率，不是物理隔离；需要绝对干净用 `toolkit skill mount` 或 `toolkit skill install --scope project`。

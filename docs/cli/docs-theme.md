@@ -10,10 +10,12 @@ title: 文档站主题（docs theme）
 toolkit docs theme check               # 只校验：入口与组件全文一致、custom.css 页头与公共段一致
 toolkit docs theme write               # 写入或刷新模板，保留 brand-start / brand-end 之间的品牌段
 toolkit docs theme write --force       # 既有文件缺少品牌标记时也覆盖
-toolkit docs theme check --dir <path>  # 指定主题目录（缺省 docs/.vitepress/theme）
+toolkit docs theme check --dir <path>  # 指定主题目录（默认 <文档目录>/.vitepress/theme，随 docs.dir）
 ```
 
 裸 `toolkit docs theme` 打印子命令帮助（列出 `check` / `write`）。
+
+主题目录默认取 `<文档目录>/.vitepress/theme`，随 `docs.dir` 生效；`--dir` 显式传参时按项目根解析，不支持 `~` 写法。
 
 | 子命令 | 行为 |
 | --- | --- |

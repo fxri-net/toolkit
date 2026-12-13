@@ -49,6 +49,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/conventions/status.ts": ["src/__tests__/conventions-status.test.ts"],
   "src/conventions/entry.ts": ["src/__tests__/entry-shell.test.ts", "src/__tests__/task-init.test.ts"],
   "src/docs/theme.ts": ["src/__tests__/docs-theme.test.ts"],
+  "src/docs/config.ts": ["src/__tests__/docs-config.test.ts"],
   "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
   "src/gates/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
   "src/tasks/archive-maintain.ts": ["src/__tests__/task-archive-tools.test.ts"],

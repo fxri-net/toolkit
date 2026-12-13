@@ -18,10 +18,10 @@ export function printJson(payload: object): void {
   console.log(toJsonText(payload))
 }
 
-// 读取 .toolkitrc.json 的 check.warnings 开关（软告警配置档）
+// 读取 .toolkitrc.json 的 task.checkWarnings 开关（软告警配置档）
 export function getCheckWarnings(): boolean | undefined {
-  const section = getConfigSection("check")
-  return typeof section?.warnings === "boolean" ? section.warnings : undefined
+  const section = getConfigSection("task")
+  return typeof section?.checkWarnings === "boolean" ? section.checkWarnings : undefined
 }
 
 // 合并 .toolkitrc.json 配置的语言到内置（配置同名 key 覆盖内置，新 key 追加，实现全语言支持）

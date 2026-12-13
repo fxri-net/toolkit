@@ -2,7 +2,17 @@
 // 判定依据取「旧形态是否仍然存在」，不依赖旧补丁版本号
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
-import { CONFIG_LEGACY_SECTIONS, CONFIG_LOCAL_FILE, getHomeDir, isGlobalConfigPath, loadToolkitConfig } from "../config"
+import {
+  CONFIG_LEGACY_KEYS,
+  CONFIG_LEGACY_SECTIONS,
+  CONFIG_LOCAL_FILE,
+  getConfigPath,
+  getHomeDir,
+  hasUsablePath,
+  isGlobalConfigPath,
+  loadToolkitConfig,
+  migrateLegacySectionsInPlace,
+} from "../config"
 import { configFileForLayer } from "../config-edit"
 import { commandMigrationRows } from "../command-registry"
 import { conventionsStatus } from "../conventions/status"
@@ -64,9 +74,9 @@ export function legacyCommandIn(text: string): { from: string; to: string } | nu
   return null
 }
 
-// 配置文件检测：旧段名、旧闸门键与误放层段各记一条，file 为实际命中的配置文件
+// 配置文件检测：旧段名、旧键路径、旧闸门键与误放层键各记一条，file 为实际命中的配置文件
 // 用户主目录不作为项目根；非全局层落点等于全局文件时跳过，避免同一文件被两层各报一条
-// 新旧段内容不同等需用户取舍的情况在检测阶段即判 manual，避免「永远可自动处理」的死循环
+// 新旧路径内容不同等需用户取舍的情况在检测阶段即判 manual，避免「永远可自动处理」的死循环
 function detectConfigLayer(layer: UpgradeLayer, cwd: string, pruneLegacy: boolean): UpgradeItem[] {
   if (layer !== "global" && isHomeDirectory(cwd)) return []
   const file = configFileForLayer(layer, cwd)
@@ -74,33 +84,36 @@ function detectConfigLayer(layer: UpgradeLayer, cwd: string, pruneLegacy: boolea
   const data = readJsonObject(file)
   if (!data) return []
   const legacySections = Object.keys(CONFIG_LEGACY_SECTIONS).filter((key) => key in data)
-  const misplaced = Object.keys(SKILL_SECTION_LAYERS).filter(
-    (name) => name in data && !(SKILL_SECTION_LAYERS[name] as readonly UpgradeLayer[]).includes(layer),
-  )
-  const gateSection = ["skillInstall", "skillsInstall"].find((name) => {
-    const section = data[name]
-    return Boolean(section && typeof section === "object" && !Array.isArray(section) && "gate" in (section as Record<string, unknown>))
-  })
   const actions: string[] = []
   for (const legacy of legacySections) {
     const canonical = CONFIG_LEGACY_SECTIONS[legacy] as string
-    if (canonical in data) {
-      const same = JSON.stringify(data[canonical]) === JSON.stringify(data[legacy])
-      actions.push(same ? `删除同内容的旧段：${legacy}` : `删除已被新段覆盖的旧段：${legacy}（与 ${canonical} 内容不同）`)
+    if (hasUsablePath(data, canonical)) {
+      const same = JSON.stringify(getConfigPath(data, canonical)) === JSON.stringify(data[legacy])
+      actions.push(same ? `删除同内容的旧写法：${legacy}` : `删除已被新写法覆盖的旧写法：${legacy}（与 ${canonical} 内容不同）`)
       continue
     }
     actions.push(`重写旧段名：${legacy} → ${canonical}`)
   }
-  if (misplaced.length > 0) actions.push(`删除误放段：${misplaced.join("、")}（${layerLabel(layer)}不读取）`)
-  if (gateSection) actions.push("把旧键 skillInstall.gate 映射为 skillDelivery")
+  // 迁到新形态后再判键级旧名与误放层：旧段名迁走前谈不上「写错层」，旧键也随段整体搬走
+  migrateLegacySectionsInPlace(data)
+  for (const legacy of Object.keys(CONFIG_LEGACY_KEYS)) {
+    if (!hasUsablePath(data, legacy)) continue
+    actions.push(`重写旧键名：${legacy} → ${CONFIG_LEGACY_KEYS[legacy]}`)
+  }
+  const misplaced = Object.entries(SKILL_SECTION_LAYERS)
+    .filter(([path, owners]) => !owners.includes(layer) && hasUsablePath(data, path))
+    .map(([path]) => path)
+  const gate = getConfigPath(data, "skill.install.gate")
+  if (misplaced.length > 0) actions.push(`删除误放键：${misplaced.join("、")}（${layerLabel(layer)}不读取）`)
+  if (gate !== undefined) actions.push("把旧键 skill.install.gate 映射为 skill.delivery")
   if ("activation" in data) {
     actions.push(isInertActivation(data.activation) ? "删除空名单的旧 activation 段" : "旧 activation 段需人工确认后迁移为策略")
   }
-  const deliverySection = data.skillDelivery
+  const deliverySection = getConfigPath(data, "skill.delivery")
   const deliveryRules = deliverySection && typeof deliverySection === "object" && !Array.isArray(deliverySection)
     ? (deliverySection as Record<string, unknown>).rules
     : undefined
-  if (Array.isArray(deliveryRules) && deliveryRules.length > 0) actions.push("skillDelivery.rules 需人工确认后迁移为策略")
+  if (Array.isArray(deliveryRules) && deliveryRules.length > 0) actions.push("skill.delivery.rules 需人工确认后迁移为策略")
   if (actions.length === 0) return []
   const planned = planConfigContent(file, { pruneLegacy, layer })
   return [

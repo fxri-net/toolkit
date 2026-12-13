@@ -22,23 +22,20 @@
 
 ## 合并语义
 
-- **全局层 → 项目层：段级整体覆盖**——项目配置出现的段**整体覆盖**全局同名段（非字段级深合并：项目写了某段，该段内未写的子字段也不会落到全局），项目未配的段取全局
-- **项目层 → 本地层：段内字段级浅合并**——本地层只覆盖显式写出的子字段，未写的子字段保留团队值
+三层统一**深合并**：对象逐层递归合并，数组与标量整体替换；`null` 与未写等价（视为不覆盖）。
 
 | 层间跳变 | 粒度 | 数组字段行为 |
 | --- | --- | --- |
-| 全局层 → 项目层 | 段级整体覆盖 | 整体替换 |
-| 项目层 → 本地层 | 段内字段级浅合并 | 整体替换（非追加） |
+| 全局层 → 项目层 | 深合并（对象递归） | 整体替换 |
+| 项目层 → 本地层 | 深合并（对象递归） | 整体替换 |
 
-⚠️ 合并深度**严格一层**（段 → 字段）：字段值本身是对象时整体替换、不递归，更深的嵌套子键不会被保留。
-
-⚠️ **`redact` 等数组字段**的本地层覆盖是**整段替换、非追加**：个人想「补一条」脱敏规则，实际会顶掉团队整组规则（安全相关）——要追加规则应改项目层并与团队协商。
+⚠️ **数组字段**的覆盖是**整段替换、非追加**：个人想「补一条」脱敏规则，实际会顶掉团队整组规则（安全相关）——要追加规则应改项目层并与团队协商。
 
 ⚠️ 本地层**不支持删除 / 清空团队键**：字段写 `null` 与未写等价（团队值保留）；将来若需清空能力，会以独立提案引入显式哨兵。
 
 ⚠️ 任一层的**段值为非对象**（如 `"redact": "off"`、`"task": 123`、`"task": null`）时告警 + **整段按未写处理**（不覆盖 / 不顶掉其他层的同类段，安全侧优先）。
 
-**三层取值示例**（同一份配置在全局 / 项目 / 本地各写一段，演示两种粒度）：
+**三层取值示例**（同一份配置在全局 / 项目 / 本地各写一段，演示逐层合并）：
 
 ```json
 // ~/.toolkitrc.json（全局层）
@@ -51,10 +48,12 @@
 { "redact": { "enabled": false }, "task": { "dir": ".tasks-mine" } }
 ```
 
-- `redact`：全局层未配该段，项目层的 `disable` / `rules` 生效；本地层**字段级浅合并**只把 `enabled` 改成 `false`，`disable` / `rules` 仍在（这正是本地层相对段级覆盖的价值）
+- `redact`：全局层未配该段，项目层的 `disable` / `rules` 生效；本地层深合并只把 `enabled` 改成 `false`，`disable` / `rules` 仍在
 - `task.dir`：仅本地层写 → 取本地层的 `.tasks-mine`（个人任务区，团队不受影响）
 - `updateCheck.enabled`：仅全局层写 → `false`
-- 若项目层也写了 `changelog` 段，则**整段覆盖**全局同名段、全局层配置的语言表整体失效——这是「全局层 → 项目层」段级覆盖的体现
+- 若项目层也写了 `changelog` 段，其 `languages` 与全局同名字段**逐键深合并**：项目层写过的键覆盖全局、未写的键仍取全局
+
+⚠️ 深合并是 `skill.install` / `skill.install.project` 这类「同一段内分属不同层」的键能各写各的前提：若仍按段级整体覆盖，项目层写出 `skill.install.project` 会把全局层的 `skill.install.mode` 从合并结果里挤掉，`config get skill.install.mode` 会误报未配置。
 
 ## 配置体检
 
@@ -65,7 +64,7 @@
 - 覆盖链：CLI `--flag` > 环境变量 > 本地层 > 项目层 > 全局层 > 默认值
 - 某级文件存在但非法（JSON 解析失败、或顶层非对象）：跳过该级继续向上，都不合法视为无配置。**降级不静默**：命中时 stderr 告警一次（同一进程内同一「文件 + 键」只提示一次），提示按「未配置」处理
 - 配置段显式写出但类型不符（非对象）同样告警后按未配置处理
-- **字段级类型校验**：`task.dir`（须**非空**字符串）、`redact.enabled` / `updateCheck.enabled` / `check.warnings`（须布尔）类型不符时 stderr 告警并**按未写处理**（回落团队值 / 默认值）；`task.dir` 写空字符串同样告警并按未写处理、回落默认 `.tasks`
+- **字段级类型校验**：`task.dir`（须**非空**字符串）、`redact.enabled` / `updateCheck.enabled` / `task.checkWarnings`（须布尔）类型不符时 stderr 告警并**按未写处理**（回落团队值 / 默认值）；`task.dir` 写空字符串同样告警并按未写处理、回落默认 `.tasks`
 - 降级告警均给出回改路径：已登记的键可直接运行 `toolkit config set <键> <值> --layer <层>` 改写，或 `toolkit config unset <键> --layer <层>` 清除；未登记的键写明应改的配置文件；整文件解析失败则提示修正 JSON 后重试
 - 带 UTF-8 BOM 的配置文件可正常解析（Windows 下 PowerShell 写出场景）
 - 未找到：全部使用默认值
@@ -83,7 +82,7 @@
 2. `toolkit task check` 检测到该文件存在但未被忽略时**软告警**（warn 级，不阻断）；已跟踪态提示 `git rm --cached`（`git check-ignore` 对已跟踪文件恒返回「未忽略」，须先移除跟踪）；非 git 仓库、或文件位于**当前仓库工作树之外**时判定不适用、不告警
 3. `toolkit config status` 只读展示三层生效情况与来源，其「本地配置文件未纳入忽略」提示**不受任何配置开关影响**（除 `--format` 非法外恒输出）
 
-⚠️ **自指关系**：`task check` 的上述软告警受 `check.warnings` 支配，而该开关可被本地层（那个未入库的文件本身）设成 `false` → 告警被同一个文件静音、团队无从察觉。故不以 `task check` 为唯一自查通道，改由 `config status` 的对应提示兜底（它不受开关影响）。命令用法见 [CLI 参考 · 配置体检](./cli/config)。
+⚠️ **自指关系**：`task check` 的上述软告警受 `task.checkWarnings` 支配，而该开关可被本地层（那个未入库的文件本身）设成 `false` → 告警被同一个文件静音、团队无从察觉。故不以 `task check` 为唯一自查通道，改由 `config status` 的对应提示兜底（它不受开关影响）。命令用法见 [CLI 参考 · 配置体检](./cli/config)。
 
 ## 字段总览
 
@@ -91,18 +90,15 @@
 {
   "redact":        { "enabled": true, "disable": [], "rules": [] },
   "privacy":       { "localPaths": "off" },
-  "check":         { "warnings": true, "includeCheckbox": true, "pendingMarkers": true },
-  "task":          { "importColumns": {} },
+  "check":         {},
+  "task":          { "dir": ".tasks", "checkWarnings": true, "includeCheckbox": true, "pendingMarkers": true, "importColumns": {} },
   "changelog":     { "languages": {} },
   "changelogDoc":  { "source": "CHANGELOG.md", "target": "docs/changelog.md" },
   "updateCheck":   { "enabled": true },
-  "skills":        { "autoLink": true, "autoLinkReplaceForeign": true },
-  "skillInstall":  { "mode": "skills" },
-  "skillDelivery": { "default": "full", "rules": [] },
-  "projectSkill":  { "mode": "skills" },
+  "skill":         { "autoLink": true, "autoLinkReplaceForeign": false, "install": { "mode": "skills" }, "delivery": { "default": "full", "rules": [] } },
   "workspace":     { "agent": "trae" },
   "usage":         { "enabled": false, "sources": {}, "skills": {}, "capture": {}, "storage": {}, "upload": {} },
-  "docs":          { "nav": {}, "dist": {}, "rules": {} },
+  "docs":          { "dir": "docs", "nav": {}, "pages": {}, "dist": {}, "titles": {}, "rules": {} },
   "activation":    { "mode": "all", "include": [], "exclude": [], "markers": { "include": [], "exclude": [] }, "gitRemotes": [] },
   "policies":      [],
   "skillProfiles": {}
@@ -115,13 +111,27 @@
 
 ⚠️ `privacy.localPaths` 默认关闭（`off`）：任务写盘与归档都不做路径归一、扫描也不执行；改成告警（`warn`）/ 阻断（`error`）后才把盘符与用户主目录路径归一为 `<本机>/…/末段`、`~/…/末段`，并由 [隐私体检](./cli/privacy) 按档位决定提示或阻断。开源仓库可开启，业务仓库通常保持默认，以便归档保留本地路径。
 
-⚠️ **段名统一为单数**：`skillsInstall → skillInstall`、`skillsDelivery → skillDelivery`、`projectSkills → projectSkill`、`tasks → task`。
+⚠️ `docs.dir` 与 `task.dir` 用同一基准：相对路径以项目根为准，子目录执行不会把文档站落到子目录下；`~` 写法直接报错，改用项目根相对路径或绝对路径。
+
+⚠️ **段名与键名统一为单数能力域**，旧写法按下述迁移：
+
+- 段级：`skillsInstall` / `skillInstall` → `skill.install`，`skillsDelivery` / `skillDelivery` → `skill.delivery`
+- 段级：`projectSkills` / `projectSkill` → `skill.install.project`，`skills` → `skill`，`tasks` → `task`
+- 键级：`check.warnings` → `task.checkWarnings`，`check.includeCheckbox` → `task.includeCheckbox`，`check.pendingMarkers` → `task.pendingMarkers`
+- 键级：`skills.autoLink` / `skills.autoLinkReplaceForeign` → `skill.autoLink` / `skill.autoLinkReplaceForeign`
+- 键级：`skillInstall.mode` / `.targets` → `skill.install.mode` / `.targets`，`projectSkill.mode` / `.targets` → `skill.install.project.mode` / `.targets`
+- 键级：`skillDelivery.default` → `skill.delivery.default`
+- 文档键：`docs.nav.dir` → `docs.dir`，`docs.nav.maxPageChars` / `docs.nav.pageSizeExclude` → `docs.pages.maxChars` / `docs.pages.exclude`，`docs.dist.dir` → `docs.dist.outDir`
 
 旧段名仍可读取，命中时按新段名生效、加载期不再逐命令告警；`toolkit config status` 会列出迁移提示；`toolkit upgrade --prune-legacy` 或 `toolkit task init` 会把**项目层 / 本地层**配置文件里的旧段名重写为新段名（原子写入，不再生成同级 `.bak`），全局层用 `toolkit upgrade --layers global`。新旧段并存且内容不同、或段写错层时，先按 `toolkit upgrade --check` 的提示确认，再加 `--prune-legacy` 删除已失效的旧段 / 误放段。
 
-旧 `activation` 段空名单时由 `toolkit upgrade` 直接删除；含名单、标记或存在 `skillDelivery.rules` 时只列人工项——两者优先级高于 `policies`，自动迁移会改变行为。2.1.0 移除兼容。
+⚠️ **改名的键不做兼容读取**：配置文件里仍写旧键名时该键**不生效**，`docs.*` 旧键由命令直接报迁移错误（如 `docs.nav.dir 已更名为 docs.dir`），其余由 `toolkit config status` 列为待处理项；跑一次 `toolkit upgrade`（或手工把键名改成新键）即可恢复。
 
-写入入口统一为 `toolkit config set`（`list` 查看可写键，`get --explain` 展示来源层与覆盖链）；可写范围仅简单叶子键，字符串数组键如 `docs.nav.helpChildren`、`docs.nav.pageSizeExclude` 可用逗号分隔写入，嵌套简单叶子键如 `changelog.notesFile` 可直接写；`redact.rules`、`changelog.languages` 等对象 / 复杂嵌套字段仍手改文件。
+⚠️ `check` 段的 `warnings` / `includeCheckbox` / `pendingMarkers` 已全部迁到 `task`：段名留在字段总览只为让 `config status` 识别尚未重写的旧配置，写在 `check` 段不生效。
+
+旧 `activation` 段空名单时由 `toolkit upgrade` 直接删除；含名单、标记或存在 `skill.delivery.rules` 时只列人工项——两者优先级高于 `policies`，自动迁移会改变行为。2.1.0 移除兼容。
+
+写入入口统一为 `toolkit config set`（`list` 查看可写键，`get --explain` 展示来源层与覆盖链）；可写范围仅简单叶子键，字符串数组键如 `docs.nav.helpChildren`、`docs.pages.exclude` 可用逗号分隔写入，嵌套简单叶子键如 `changelog.notesFile`、`skill.install.mode` 可直接写；`redact.rules`、`changelog.languages` 等对象 / 复杂嵌套字段仍手改文件。
 
 段名清单（`CONFIG_KNOWN_SECTIONS`）与本段总览由单测锁定一致；`config status` 遇到未知段时会附带列出可用段名。
 
@@ -129,8 +139,8 @@
 
 | 分组 | 内容 |
 | --- | --- |
-| [校验与任务区（check / task）](./config/check-tasks) | 软告警开关、勾选框与词标记扫描、任务目录与导入列映射 |
-| [技能分发偏好（skills）](./config/skill) | 软链自愈、分发形态（全文 / 入口壳 / 不安装）与全局、项目面安装偏好 |
+| [任务校验与任务区（task）](./config/check-tasks) | 软告警开关、勾选框与词标记扫描、任务目录与导入列映射 |
+| [技能分发偏好（skill）](./config/skill) | 软链自愈、分发形态（全文 / 入口壳 / 不安装）与全局、项目面安装偏好 |
 | [作用域配置（activation / policies）](./config/activation) | 按项目 / 目录决定技能是否生效；默认全域生效 |
 | [隐私脱敏（redact）](./config/redact) | 内置规则清单、按名禁用与自定义规则 |
 | [语言与镜像（changelog / changelogDoc）](./config/changelog) | 语言表与文档站更新页镜像 |

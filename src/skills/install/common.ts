@@ -21,7 +21,7 @@ export interface InstallOptions {
   targets?: string[]
   // 是否把本次目标选择写回配置；--no-save-agents 时为 false
   saveTargets?: boolean
-  // 本次临时外部来源（--from）；永久来源从 skillInstall.sources 读取
+  // 本次临时外部来源（--from）；永久来源从 skill.install.sources 读取
   externalSources?: ExternalSourceOption[]
   // 清理未选择且内容一致的本包产物
   prune?: boolean
@@ -258,6 +258,6 @@ export function isConsistentShell(skillDir: string): boolean {
   }
 }
 
-// 链接自愈（skills.autoLink，默认 true）：只对状态文件记载的链接做补链与修链
+// 链接自愈（skill.autoLink，默认 true）：只对状态文件记载的链接做补链与修链
 // 不含首次安装、不含升级副本；CI 环境跳过，任何失败静默（不阻塞用户命令）
-// 现场被替换为实体目录/普通文件时默认清理重建；skills.autoLinkReplaceForeign=false 则一律不动
+// 现场被替换为实体目录/普通文件时默认清理重建；skill.autoLinkReplaceForeign=false 则一律不动

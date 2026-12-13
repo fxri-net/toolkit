@@ -81,7 +81,7 @@ describe("rewriteDeprecatedArgv：旧路径 → 新路径", () => {
     expect(rewriteDeprecatedArgv(["skills", "gate", "--format", "json"]).argv).toEqual([
       "config",
       "get",
-      "skillDelivery.default",
+      "skill.delivery.default",
       "--format",
       "json",
     ])
@@ -89,14 +89,14 @@ describe("rewriteDeprecatedArgv：旧路径 → 新路径", () => {
     expect(rewriteDeprecatedArgv(["skills", "gate", "on"]).argv).toEqual([
       "config",
       "set",
-      "skillDelivery.default",
+      "skill.delivery.default",
       "gated",
       "--yes",
     ])
     expect(rewriteDeprecatedArgv(["skills", "gate", "off", "--format", "json"]).argv).toEqual([
       "config",
       "set",
-      "skillDelivery.default",
+      "skill.delivery.default",
       "full",
       "--format",
       "json",

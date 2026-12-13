@@ -5,7 +5,7 @@ import { basename, join, relative, sep } from "node:path"
 import { walkFiles } from "../fs-scope"
 import { readTextFile } from "../read-text"
 import { skillsPackageDir } from "../skills"
-import { DEFAULT_DOCS_NAV, effectiveLevel, type DocsNavConfig, type RuleSetting } from "./config"
+import { DEFAULT_DOCS_NAV, DEFAULT_DOCS_PAGES, effectiveLevel, type DocsNavConfig, type DocsPagesConfig, type RuleSetting } from "./config"
 import { isCompactSiteNavText } from "./nav-format"
 import type { DocsProblem, ProblemLevel } from "./types"
 
@@ -18,7 +18,8 @@ import type { DocsProblem, ProblemLevel } from "./types"
 // 1.5.0：分组名长度改按显示单位计（CJK 按字、空格分词语言按词），配置键改为 maxGroupUnits
 // 1.5.1：导航站内链接校验存在性与目录页尾斜杠（patch）
 // 1.6.0：新增导航排版规则 nav/item-format（叶子对象一行，项目自有格式化配置时跳过）
-export const NAV_RULES_VERSION = "1.6.0"
+// 1.6.1：单页体量阈值与豁免改由 docs.pages.* 配置承载，豁免提示键名同步（patch）
+export const NAV_RULES_VERSION = "1.6.1"
 
 // 校验结果：navCount / sidebarCount 供人类输出汇总，localeCount 标明语言包数量
 export interface NavCheckResult {
@@ -326,12 +327,13 @@ function sidebarGroups(sidebar: SidebarLike): SidebarGroupLike[] {
 }
 
 // 校验文档站导航：文件缺失与结构不符直接返回，避免基于错误结构产出规则噪音
-// config 未传时取规范默认值；rules 用于按规则 id 覆盖严重度或关闭
+// config 未传时取规范默认值；pages 为单页体量口径；rules 用于按规则 id 覆盖严重度或关闭
 export function checkDocsNav(
   docsDir: string,
-  options: { schemaFile?: string; config?: Partial<DocsNavConfig>; rules?: Record<string, RuleSetting> } = {},
+  options: { schemaFile?: string; config?: Partial<DocsNavConfig>; pages?: Partial<DocsPagesConfig>; rules?: Record<string, RuleSetting> } = {},
 ): NavCheckResult {
   const config: DocsNavConfig = { ...DEFAULT_DOCS_NAV, ...options.config }
+  const pages: DocsPagesConfig = { ...DEFAULT_DOCS_PAGES, ...options.pages }
   const rules = options.rules ?? {}
   const problems: DocsProblem[] = []
   const navFile = siteNavFile(docsDir)
@@ -460,12 +462,12 @@ export function checkDocsNav(
   // 页面体量只告警：拆分判据涉及读者与主题，机器不宜阻断
   // 遍历范围走共用判据（跳过依赖、产物与 gitignore 目录），站点自有的 cache / public 一并排除
   for (const page of walkFiles(docsDir, (name) => name.endsWith(".md"), { exclude: ["cache", "public"] })) {
-    if (isPageSizeExcluded(page, docsDir, config.pageSizeExclude)) continue
+    if (isPageSizeExcluded(page, docsDir, pages.exclude)) continue
     const chars = countProseChars(readTextFile(page))
-    if (chars > config.maxPageChars) {
+    if (chars > pages.maxChars) {
       add(
         "nav/page-size",
-        `页面正文超过 ${config.maxPageChars} 字符（${chars} 字符），考虑拆分（或运行 toolkit config set docs.nav.pageSizeExclude <文件或目录前缀> --layer project 豁免该页）`,
+        `页面正文超过 ${pages.maxChars} 字符（${chars} 字符），考虑拆分（或运行 toolkit config set docs.pages.exclude <文件或目录前缀> --layer project 豁免该页）`,
         "warn",
         displayPath(page),
       )

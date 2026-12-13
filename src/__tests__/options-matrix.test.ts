@@ -518,7 +518,7 @@ describe("顶层命令与外部域", () => {
     const payload = JSON.parse(query.log.join("\n")) as { command: string; code: number; data: { key: string } }
     expect(payload.command).toBe("config get")
     expect(payload.code).toBe(200)
-    expect(payload.data.key).toBe("skillDelivery.default")
+    expect(payload.data.key).toBe("skill.delivery.default")
     // 旧命令提示只走 stderr，stdout 保持机器可读
     expect(query.err.join("\n")).toContain("已弃用")
 
@@ -828,6 +828,29 @@ describe("目标树补全与横切参数", () => {
     const r = await runCli(["docs", "titles", "check", "--dir", join(sandbox, "no-docs")])
     expect(r.code).toBe(0)
     expect(r.log.join("\n")).toContain("跳过")
+  })
+
+  it("docs nav init 未传 --dir 时遵循配置 docs.dir", async () => {
+    const root = join(sandbox, "nav-init")
+    const docsDir = join(root, "handbook")
+    mkdirSync(join(docsDir, ".vitepress"), { recursive: true })
+    writeFileSync(
+      join(docsDir, ".vitepress", "config.mts"),
+      "const config = { themeConfig: { nav: [{ text: '首页', link: '/' }], sidebar: [{ text: '开始', items: [] }] } }\nexport default config\n",
+      "utf8",
+    )
+    writeFileSync(join(root, ".toolkitrc.json"), JSON.stringify({ docs: { dir: "handbook" } }), "utf8")
+    // 配置读取以 process.cwd() 为起点：切到沙箱现场再跑，结束后还原
+    const previous = process.cwd()
+    process.chdir(root)
+    try {
+      const r = await runCli(["docs", "nav", "init"])
+      expect(r.code).toBe(0)
+      expect(r.log.join("\n")).toContain("handbook")
+      expect(existsSync(join(docsDir, "site-nav.json"))).toBe(true)
+    } finally {
+      process.chdir(previous)
+    }
   })
 
   it("skill bump --dry-run --sync-tables：预演不写盘并返回表格同步结果", async () => {

@@ -162,7 +162,7 @@ describe("validateTasks 依赖与命名校验", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("check.pendingMarkers=false 关闭词标记扫描（E8）", () => {
+  it("task.pendingMarkers=false 关闭词标记扫描（E8）", () => {
     const dir = taskDir()
     putFile(dir, "20260903-唐启云-m.md", valid("", "\n待办：收尾项\n"))
     // 默认开：词标记「待办」会告警
@@ -170,7 +170,7 @@ describe("validateTasks 依赖与命名校验", () => {
 
     // 配置关闭：词标记不再告警
     const cfgDir = tempDir("fxts-tk-cfg-pm-")
-    writeFileSync(join(cfgDir, ".toolkitrc.json"), JSON.stringify({ check: { pendingMarkers: false } }), "utf8")
+    writeFileSync(join(cfgDir, ".toolkitrc.json"), JSON.stringify({ task: { pendingMarkers: false } }), "utf8")
     process.chdir(cfgDir)
     resetToolkitConfigCache()
     expect(warnTexts(dir).some((m) => m.includes("未闭合待办标记"))).toBe(false)
@@ -187,7 +187,7 @@ describe("validateTasks 依赖与命名校验", () => {
 
     // 关闭复选框扫描：进入带 .toolkitrc.json 的临时目录再校验
     const cfgDir = tempDir("fxts-tk-cfg-")
-    writeFileSync(join(cfgDir, ".toolkitrc.json"), JSON.stringify({ check: { includeCheckbox: false } }), "utf8")
+    writeFileSync(join(cfgDir, ".toolkitrc.json"), JSON.stringify({ task: { includeCheckbox: false } }), "utf8")
     process.chdir(cfgDir)
     resetToolkitConfigCache()
     expect(warnTexts(dir).some((m) => m.includes("未勾选"))).toBe(false)

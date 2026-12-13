@@ -93,7 +93,7 @@ function printStateHeader(state: ScopeState): void {
   console.log(`名单模式：${modeLabel(state.mode)}　白名单 ${state.include.length}　黑名单 ${state.exclude.length}`)
   console.log(
     line.hint(
-      "内容闸门：toolkit config set skillDelivery.default gated（入口壳）/ full（全文）；单次用 toolkit skill install --gate / --embed；批量挂载用 toolkit skill mount",
+      "内容闸门：toolkit config set skill.delivery.default gated（入口壳）/ full（全文）；单次用 toolkit skill install --gate / --embed；批量挂载用 toolkit skill mount",
     ),
   )
 }

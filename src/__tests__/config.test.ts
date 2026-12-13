@@ -102,7 +102,7 @@ describe("resolveTasksDir 任务目录三档解析", () => {
   })
 })
 
-describe("全局配置段级合并", () => {
+describe("全局配置与项目配置合并", () => {
   it("无全局与项目配置返回 null", () => {
     process.chdir(home)
     resetToolkitConfigCache()
@@ -120,29 +120,30 @@ describe("全局配置段级合并", () => {
   it("项目与全局不同段互补合并", () => {
     writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ updateCheck: { enabled: false } }), "utf8")
     const dir = chdirIntoEmptyProject()
-    writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ check: { warnings: false } }), "utf8")
+    writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { checkWarnings: false } }), "utf8")
     resetToolkitConfigCache()
     expect(getConfigSection("updateCheck")?.enabled).toBe(false)
-    expect(getConfigSection("check")?.warnings).toBe(false)
+    expect(getConfigSection("task")?.checkWarnings).toBe(false)
     cleanupTmpDir(dir)
   })
 
-  it("同名段项目整体覆盖全局（非字段级深合并）", () => {
+  it("同名段深合并：对象逐层合并，数组与标量整体替换", () => {
     writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ redact: { disable: ["phone"] } }), "utf8")
     const dir = chdirIntoEmptyProject()
     writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ redact: { enabled: true } }), "utf8")
     resetToolkitConfigCache()
     expect(getConfigSection("redact")?.enabled).toBe(true)
-    expect(getConfigSection("redact")?.disable).toBeUndefined()
+    // 项目层只写 enabled，全局层的 disable 仍生效（深合并而非段级覆盖）
+    expect(getConfigSection("redact")?.disable).toEqual(["phone"])
     cleanupTmpDir(dir)
   })
 
   it("全局文件非法 JSON 时忽略，仅剩项目配置", () => {
     writeFileSync(join(home, ".toolkitrc.json"), "{ 非法 json", "utf8")
     const dir = chdirIntoEmptyProject()
-    writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ check: { warnings: false } }), "utf8")
+    writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { checkWarnings: false } }), "utf8")
     resetToolkitConfigCache()
-    expect(getConfigSection("check")?.warnings).toBe(false)
+    expect(getConfigSection("task")?.checkWarnings).toBe(false)
     expect(getConfigSection("updateCheck")).toBeUndefined()
     cleanupTmpDir(dir)
   })
@@ -251,7 +252,7 @@ describe("配置降级告警", () => {
   })
 })
 
-// 本地配置层：.toolkitrc.local.json 与 .toolkitrc.json 各自独立向上查找，后者与结果段内字段级浅合并
+// 本地配置层：.toolkitrc.local.json 与 .toolkitrc.json 各自独立向上查找，三层结果统一深合并
 describe("本地配置层", () => {
   // 全部用 startDir 参数注入起点（不 chdir，避开 Windows 目录锁）；本例自建目录自清
   const created: string[] = []
@@ -288,7 +289,7 @@ describe("本地配置层", () => {
     expect(layers.local.hit).toBe(true)
   })
 
-  it("本地层字段级覆盖：只覆盖显式字段，团队未写字段保留", () => {
+  it("本地层深合并：只覆盖显式字段，团队未写字段保留", () => {
     const root = makeTree()
     const sub = join(root, "sub")
     mkdirSync(sub, { recursive: true })
@@ -412,12 +413,12 @@ describe("本地配置层", () => {
     const root = makeTree()
     const sub = join(root, "sub")
     mkdirSync(sub, { recursive: true })
-    writeCfg(root, ".toolkitrc.json", { task: { dir: "team" }, check: { warnings: true } })
+    writeCfg(root, ".toolkitrc.json", { task: { dir: "team", checkWarnings: true } })
     writeCfg(sub, ".toolkitrc.local.json", { task: { dir: "mine" } })
 
     const layers = inspectConfigLayers(sub)
     expect(resolveLeafSource(layers, "task.dir")).toBe("本地层")
-    expect(resolveLeafSource(layers, "check.warnings")).toBe("项目层")
+    expect(resolveLeafSource(layers, "task.checkWarnings")).toBe("项目层")
     expect(resolveLeafSource(layers, "updateCheck.enabled")).toBeNull()
   })
 
@@ -440,7 +441,7 @@ describe("本地配置层", () => {
     }
   })
 
-  it("来源判定与合并结果一致：项目层写了该段则段内未写字段不再落全局", () => {
+  it("来源判定与合并结果一致：深合并后各字段按就近层归属", () => {
     writeFileSync(
       join(home, ".toolkitrc.json"),
       JSON.stringify({ redact: { enabled: true }, updateCheck: { enabled: true } }),
@@ -455,13 +456,13 @@ describe("本地配置层", () => {
     const layers = inspectConfigLayers(sub)
     const merged = layers.merged as Record<string, unknown>
     const redact = merged.redact as Record<string, unknown>
-    // 项目层写了 redact 段即整段覆盖全局，全局的 enabled 不再落入合并结果
-    expect(redact.enabled).toBeUndefined()
+    // 深合并：对象逐层合并，数组整体替换——本地层的 disable 覆盖项目层，全局层的 enabled 仍保留
+    expect(redact.enabled).toBe(true)
     expect(redact.disable).toEqual(["id"])
     expect((merged.updateCheck as Record<string, unknown>).enabled).toBe(true)
 
-    // 来源判定与合并结果一致：段级覆盖后该字段不存在，来源须为 null 而非误报全局层
-    expect(resolveLeafSource(layers, "redact.enabled")).toBeNull()
+    // 来源判定与合并结果一致：各字段按「本地 → 项目 → 全局」就近归属
+    expect(resolveLeafSource(layers, "redact.enabled")).toBe("全局层")
     expect(resolveLeafSource(layers, "redact.disable")).toBe("本地层")
     expect(resolveLeafSource(layers, "updateCheck.enabled")).toBe("全局层")
   })

@@ -33,7 +33,7 @@ import type {
 } from "./types"
 
 const MODES = new Set<ActivationMode>(["all", "allowlist", "denylist"])
-// 策略形态合法取值：与 skillDelivery 三态一致
+// 策略形态合法取值：与 skill.delivery 三态一致
 const DELIVERY_VALUES = new Set<PolicyDelivery>(["full", "gated", "off"])
 
 // 配置层顺序：全局 → 项目 → 本地；策略按该顺序拼接，层优先级由判定内核比较

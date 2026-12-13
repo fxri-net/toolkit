@@ -236,7 +236,7 @@ export async function runCli(version: string): Promise<void> {
       : 0
     // 提示走 stderr：stdout 为机器可读输出（--format json）的专用通道，不得混入诊断信息
     if (repaired > 0) {
-      console.error(`${line.ok(`已自动修复 ${repaired} 个技能链接`)}（${style.hint("如不需要可配置 .toolkitrc.json 的 skills.autoLink: false 关闭")}）`)
+      console.error(`${line.ok(`已自动修复 ${repaired} 个技能链接`)}（${style.hint("如不需要可配置 .toolkitrc.json 的 skill.autoLink: false 关闭")}）`)
     }
     if (foreignSkipped > 0) {
       console.error(style.hint(`检测到 ${foreignSkipped} 个非本包技能条目，未替换（如确需替换可执行 skill install --force）`))
@@ -248,8 +248,8 @@ export async function runCli(version: string): Promise<void> {
   try {
     await program.parseAsync([cliArgv[0]!, cliArgv[1]!, ...cliArgs])
   } catch (err) {
-    // 任务目录配置错误（如 ~ 前缀）：按用户可读提示收口，不打印内部堆栈
-    if (err instanceof Error && err.name === "TasksDirError") {
+    // 目录配置错误（如 ~ 前缀）：按用户可读提示收口，不打印内部堆栈
+    if (err instanceof Error && (err.name === "TasksDirError" || err.name === "DocsDirError")) {
       console.error(`⚠️ ${err.message}`)
       process.exitCode = 1
       return

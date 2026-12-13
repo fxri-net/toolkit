@@ -57,10 +57,10 @@ title: 术语表（glossary）
 | 名单模式 | 作用域的缺省判定：全部生效（all）/ 仅名单内生效（allowlist）/ 全部生效（denylist 兼容读取） | `scope status` / `status --lists` / `default` |
 | 命中策略 | 当前目录最终命中的那条作用域策略；名单配置生成的规则显示中文名，新策略保留 `policy:<id>` | `scope status`、`scope status --policies` |
 | 判定目录 | 判定所依据的目录：优先 git 根，其次含 `.tasks` 的根，都没有则当前目录 | `scope status` |
-| 入口壳 | 内容闸门产物：只保留名称与描述，正文由 `scope guard` 按作用域下发 | `skill status`、`skillDelivery` |
+| 入口壳 | 内容闸门产物：只保留名称与描述，正文由 `scope guard` 按作用域下发 | `skill status`、`skill.delivery` |
 | 项目面薄壳 | 项目面安装时指向真源的别名壳；历史文档中的「入口薄壳」「薄壳」均指它 | `skill install --scope project`、`task init` |
-| 内容闸门 | 按目录控制技能正文是否可读的机制，不是产物名 | `scope guard`、`skillDelivery` |
-| 全文安装 | 技能正文直接落盘，不经过内容闸门 | `skillDelivery.default=full` |
+| 内容闸门 | 按目录控制技能正文是否可读的机制，不是产物名 | `scope guard`、`skill.delivery` |
+| 全文安装 | 技能正文直接落盘，不经过内容闸门 | `skill.delivery.default=full` |
 | 技能统计 | usage 域：采集通道、技能模式、轮转、更新提示频率 | `usage` |
 | 错误级 | 文档中的「error 级」指 JSON `level: error`；文本输出显示为「错误」 | `status --check`、`task check` |
 | 用户主目录 | 当前用户的主目录，命令与文档中以 `~` 表示；不作为项目根 | 全部命令与文档 |

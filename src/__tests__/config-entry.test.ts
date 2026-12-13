@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { inspectConfigLayers, resetToolkitConfigCache, rewriteLegacySections, setHomeDirForTest } from "../config"
+import { getConfigPath, inspectConfigLayers, resetToolkitConfigCache, rewriteLegacySections, setHomeDirForTest } from "../config"
 import { configKeyNames, getConfigKey, isConfigLayer, parseConfigValue, suggestConfigKeys } from "../config-keys"
 import { configFileForLayer, configLayerInRepo, readConfigKey, readConfigKeys, unsetConfigKey, writeConfigKey } from "../config-edit"
 import { writeProjectSkillsConfig, writeUpdateCheckSourceNotify } from "../skills/config"
@@ -42,10 +42,10 @@ describe("配置键元数据", () => {
     }
   })
 
-  it("层级约束：usage 仅全局层、projectSkill 仅项目层、workspace.agent 仅全局 / 本地层", () => {
+  it("层级约束：usage 仅全局层、skill.install.project 仅项目层、workspace.agent 仅全局 / 本地层", () => {
     expect(getConfigKey("usage.enabled")?.writableLayers).toEqual(["global"])
-    expect(getConfigKey("projectSkill.mode")?.writableLayers).toEqual(["project"])
-    expect(getConfigKey("skillInstall.mode")?.writableLayers).toEqual(["global"])
+    expect(getConfigKey("skill.install.project.mode")?.writableLayers).toEqual(["project"])
+    expect(getConfigKey("skill.install.mode")?.writableLayers).toEqual(["global"])
     expect(getConfigKey("workspace.agent")?.writableLayers).toEqual(["global", "local"])
   })
 
@@ -57,28 +57,31 @@ describe("配置键元数据", () => {
   })
 
   it("取值解析：布尔 / 整数 / 枚举 / 字符串数组", () => {
-    expect(parseConfigValue(getConfigKey("check.warnings")!, "false").value).toBe(false)
+    expect(parseConfigValue(getConfigKey("task.checkWarnings")!, "false").value).toBe(false)
     expect(parseConfigValue(getConfigKey("usage.storage.retentionDays")!, "30").value).toBe(30)
     expect(parseConfigValue(getConfigKey("usage.storage.retentionDays")!, "0").error).toContain("不小于")
     expect(parseConfigValue(getConfigKey("usage.storage.retentionDays")!, "0x10").error).toContain("整数")
     expect(parseConfigValue(getConfigKey("usage.storage.retentionDays")!, "1e3").error).toContain("整数")
     expect(parseConfigValue(getConfigKey("usage.storage.retentionDays")!, "1.5").error).toContain("整数")
-    expect(parseConfigValue(getConfigKey("skillDelivery.default")!, "gated").value).toBe("gated")
-    expect(parseConfigValue(getConfigKey("skillDelivery.default")!, "half").error).toContain("full / gated / off")
+    expect(parseConfigValue(getConfigKey("skill.delivery.default")!, "gated").value).toBe("gated")
+    expect(parseConfigValue(getConfigKey("skill.delivery.default")!, "half").error).toContain("full / gated / off")
     expect(parseConfigValue(getConfigKey("redact.disable")!, "手机号，邮箱").value).toEqual(["手机号", "邮箱"])
     expect(parseConfigValue(getConfigKey("redact.disable")!, "").value).toEqual([])
   })
 
   it("默认值元数据与展示口径一致", () => {
     expect(getConfigKey("task.dir")?.default).toBe(".tasks")
-    expect(getConfigKey("check.warnings")?.default).toBe(true)
+    expect(getConfigKey("task.checkWarnings")?.default).toBe(true)
+    // 与 checkWarnings 同族的两个校验开关也须在可写键表内，否则 config set 报未知配置键
+    expect(getConfigKey("task.includeCheckbox")?.default).toBe(true)
+    expect(getConfigKey("task.pendingMarkers")?.default).toBe(true)
     expect(getConfigKey("usage.storage.maxFileBytes")?.default).toBe(8 * 1024 * 1024)
     // 没有简单默认值的键不登记 default，展示回落「未配置」
-    expect(getConfigKey("skillInstall.targets")?.default).toBeUndefined()
+    expect(getConfigKey("skill.install.targets")?.default).toBeUndefined()
   })
 
   it("未知键给最接近的候选", () => {
-    expect(suggestConfigKeys("check.warning")).toContain("check.warnings")
+    expect(suggestConfigKeys("task.checkWarning")).toContain("task.checkWarnings")
     expect(suggestConfigKeys("usage.storage.rotaton")).toContain("usage.storage.rotation")
     expect(suggestConfigKeys("zzz")).toEqual([])
   })
@@ -92,9 +95,9 @@ describe("配置键元数据", () => {
 
 describe("三层写入往返", () => {
   it("set / get / unset：来源层随写入位置变化", () => {
-    writeConfigKey("global", "check.warnings", false)
-    expect(readConfigKey("check.warnings").value).toBe(false)
-    expect(readConfigKey("check.warnings").source).toBe("global")
+    writeConfigKey("global", "task.checkWarnings", false)
+    expect(readConfigKey("task.checkWarnings").value).toBe(false)
+    expect(readConfigKey("task.checkWarnings").source).toBe("global")
 
     writeConfigKey("project", "task.dir", "team-tasks")
     const projectState = readConfigKey("task.dir")
@@ -130,7 +133,7 @@ describe("三层写入往返", () => {
     writeConfigKey("local", "redact.enabled", false)
     expect(existsSync(join(project, ".toolkitrc.json"))).toBe(true)
     expect(existsSync(join(project, ".toolkitrc.local.json"))).toBe(true)
-    writeConfigKey("global", "check.warnings", true)
+    writeConfigKey("global", "task.checkWarnings", true)
     expect(existsSync(join(home, ".toolkitrc.json"))).toBe(true)
   })
 })
@@ -154,9 +157,9 @@ describe("查找起点与批量读取", () => {
       calls += 1
       return inspectConfigLayers(dir)
     }
-    const states = readConfigKeys(["task.dir", "check.warnings"], project, loader)
+    const states = readConfigKeys(["task.dir", "task.checkWarnings"], project, loader)
     expect(calls).toBe(1)
-    expect(Object.keys(states)).toEqual(["task.dir", "check.warnings"])
+    expect(Object.keys(states)).toEqual(["task.dir", "task.checkWarnings"])
   })
 
   it("项目根判定：有项目标志为真，都没有为假", () => {
@@ -176,7 +179,7 @@ describe("旧段名迁移", () => {
     writeFileSync(file, `${JSON.stringify({ tasks: { dir: "legacy-tasks" }, skillsInstall: { mode: "package" } }, null, 2)}\n`, "utf8")
     const layers = inspectConfigLayers(project)
     expect((layers.merged?.task as Record<string, unknown>).dir).toBe("legacy-tasks")
-    expect((layers.merged?.skillInstall as Record<string, unknown>).mode).toBe("package")
+    expect((getConfigPath(layers.merged, "skill.install") as Record<string, unknown>).mode).toBe("package")
     expect(layers.merged?.tasks).toBeUndefined()
 
     expect(rewriteLegacySections(file).renamed.sort()).toEqual(["skillsInstall", "tasks"])
@@ -184,7 +187,7 @@ describe("旧段名迁移", () => {
     expect(raw.tasks).toBeUndefined()
     expect(raw.skillsInstall).toBeUndefined()
     expect((raw.task as Record<string, unknown>).dir).toBe("legacy-tasks")
-    expect((raw.skillInstall as Record<string, unknown>).mode).toBe("package")
+    expect((getConfigPath(raw, "skill.install") as Record<string, unknown>).mode).toBe("package")
     // 原子重写，不再生成同级 .bak
     expect(existsSync(`${file}.bak`)).toBe(false)
   })
@@ -218,7 +221,14 @@ describe("旧段名迁移提示", () => {
     try {
       const layers = inspectConfigLayers(project)
       expect(layers.legacy).toEqual([
-        { layer: "全局层", file: join(home, ".toolkitrc.json"), from: "skillsInstall", to: "skillInstall", duplicated: false },
+        {
+          layer: "全局层",
+          file: join(home, ".toolkitrc.json"),
+          from: "skillsInstall",
+          to: "skill.install",
+          duplicated: false,
+          applied: true,
+        },
       ])
       expect(warn).not.toHaveBeenCalled()
     } finally {
@@ -231,8 +241,33 @@ describe("旧段名迁移提示", () => {
     resetToolkitConfigCache()
     const layers = inspectConfigLayers(project)
     expect(layers.legacy).toEqual([
-      { layer: "项目层", file: join(project, ".toolkitrc.json"), from: "tasks", to: "task", duplicated: false },
+      { layer: "项目层", file: join(project, ".toolkitrc.json"), from: "tasks", to: "task", duplicated: false, applied: true },
     ])
+  })
+
+  it("键级旧名只登记不搬：applied=false，旧键仍在内存而新键未写", () => {
+    writeFileSync(join(project, ".toolkitrc.json"), `${JSON.stringify({ check: { warnings: false } })}\n`, "utf8")
+    resetToolkitConfigCache()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const layers = inspectConfigLayers(project)
+      expect(layers.legacy).toEqual([
+        {
+          layer: "项目层",
+          file: join(project, ".toolkitrc.json"),
+          from: "check.warnings",
+          to: "task.checkWarnings",
+          duplicated: false,
+          applied: false,
+        },
+      ])
+      // 键级旧名不搬：业务读新键取默认值，旧键留待 upgrade 重写
+      expect(getConfigPath(layers.merged, "check.warnings")).toBe(false)
+      expect(getConfigPath(layers.merged, "task.checkWarnings")).toBeUndefined()
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it("同一文件同一旧段名只记录一次", () => {

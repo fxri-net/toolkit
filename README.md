@@ -112,7 +112,7 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
   - `core`：`fxri-plan-task`、`fxri-plan-recap`、`fxri-plan-review`、`fxri-base-safety`，`skills` 模式必装、`package` 模式可选
   - `optional`：`fxri-release-changelog`、`fxri-base-encoding`、`fxri-writing-skill`、`fxri-writing-docs`、`fxri-test-tty`、`fxri-base-adoption`
 - **跳过交互**：`--skills` / `--all` / `--no-optional` / `--agent` / `--all-agents` / `--yes` 首次按模式默认（`skills` 装 `core`、`package` 零装）与全部可用目标，`--no-save-agents` 只影响本次
-- **模式**：`--mode package` 切纯包管理器模式（core 也可不装、允许零选），`--no-skills` 仅本次零装选择集分别写入 `~/.toolkitrc.json` 的 `skillInstall` 与项目层 `.toolkitrc.json` 的 `projectSkill`；旧段名 `skillsInstall` / `projectSkills` 仍可读，`toolkit task init` 会自动重写
+- **模式**：`--mode package` 切纯包管理器模式（core 也可不装、允许零选），`--no-skills` 仅本次零装选择集分别写入 `~/.toolkitrc.json` 的 `skill.install` 与项目层 `.toolkitrc.json` 的 `skill.install.project`；旧段名 `skillsInstall` / `projectSkills` 仍可读，`toolkit task init` 会自动重写
 - **外部来源**：`--source <name|path>` 临时纳入（已登记来源名、目录或 Git 地址；副本、只写本次），加 `--save [name]` 登记为永久来源（默认软链）；`toolkit skill source` 查看 / 注销来源
 - **作用域**：`--scope project` 换到项目面——真源放在 `<仓库根>/.agents/skills/`，其余候选目录各放一份项目面薄壳；随 git 入库后，队友 clone 时由 `toolkit task init` 写入的 `prepare` 钩子自动刷新已有产物（不新增技能）
 

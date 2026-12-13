@@ -89,11 +89,11 @@ describe("环境变量覆盖组：置 env 后目标键解析结果确实改变",
     expect(resolveRedactEnabled(undefined)).toBe(false)
   })
 
-  it("FX_TOOLKIT_CHECK_WARN 覆盖 check.warnings：文件写关闭、env 置 1 则解析为开启", () => {
-    const { env } = overrideOf("check.warnings")
-    useProjectConfig({ check: { warnings: false } })
+  it("FX_TOOLKIT_CHECK_WARN 覆盖 task.checkWarnings：文件写关闭、env 置 1 则解析为开启", () => {
+    const { env } = overrideOf("task.checkWarnings")
+    useProjectConfig({ task: { checkWarnings: false } })
     // 与 cli.ts 同形调用：env 名取自覆盖组，文件值取自配置层
-    const configured = (): boolean | undefined => getConfigSection("check")?.warnings as boolean | undefined
+    const configured = (): boolean | undefined => getConfigSection("task")?.checkWarnings as boolean | undefined
     expect(resolveEnabled(undefined, env, configured(), true)).toBe(false)
     process.env[env] = "1"
     expect(resolveEnabled(undefined, env, configured(), true)).toBe(true)

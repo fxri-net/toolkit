@@ -10,7 +10,7 @@ import { checkDocsTitles, TITLES_RULES_VERSION } from "../docs/titles"
 import { formatSiteNavText, isCompactSiteNavText } from "../docs/nav-format"
 import { migrateSiteNav } from "../docs/migrate"
 import { ensureDocsIgnore } from "../docs/ignore"
-import { overriddenRules, resolveDocsCheckConfig } from "../docs/config"
+import { DEFAULT_DOCS_DIR, overriddenRules, resolveDocsCheckConfig, resolveDocsPath, resolveDocsThemePath } from "../docs/config"
 import type { DocsProblem } from "../docs/types"
 import { assertJsonFormat, jsonEnvelope, type JsonIssue } from "../json-output"
 import { readTextFile } from "../read-text"
@@ -31,7 +31,7 @@ export function registerDocsCommands(program: Command): void {
   function runDocsCheckAll(options: { dir?: string; format?: string }): void {
     if (!assertJsonFormat(options.format)) return
     const config = resolveDocsCheckConfig()
-    const docsDir = resolve(options.dir ?? config.nav.dir)
+    const docsDir = resolveDocsPath(options.dir)
     const site = detectDocsSite(docsDir)
     if (!site.present) {
       const reason = site.reason === "no-dir" ? `未找到文档目录 ${docsDir}` : `未检测到文档站 ${docsDir}（缺少 .vitepress、site-nav.json 或 vitepress 依赖）`
@@ -47,7 +47,7 @@ export function registerDocsCommands(program: Command): void {
     }
     // 接线缺失只提示不阻断：主题文件一致但站点未注册插件时，首帧仍会切换
     const wiring = checkDocsWiring(docsDir)
-    const nav = checkDocsNav(docsDir, { config: config.nav, rules: config.rules })
+    const nav = checkDocsNav(docsDir, { config: config.nav, pages: config.pages, rules: config.rules })
     const dist = checkDocsDist(docsDir, { config: config.dist, rules: config.rules })
     const titles = checkDocsTitles(docsDir, { config: config.titles, rules: config.rules })
     const ok = theme.ok && nav.ok && dist.ok && titles.ok
@@ -80,7 +80,7 @@ export function registerDocsCommands(program: Command): void {
       if (nav.ok) console.log(line.ok(`导航校验通过：顶栏 ${nav.navCount} 项、侧栏 ${nav.sidebarCount} 组`))
       else console.error(`⚠️ 导航校验失败（${nav.problems.filter((problem) => problem.level === "error").length} 项）`)
       printDocsProblems(nav.problems)
-      if (dist.skipped) console.log(line.hint(`跳过产物校验：未找到 ${config.dist.dir}（需先执行文档站构建）`))
+      if (dist.skipped) console.log(line.hint(`跳过产物校验：未找到 ${config.dist.outDir}（需先执行文档站构建）`))
       else if (dist.ok) console.log(line.ok("产物校验通过"))
       else console.error(`⚠️ 产物校验失败（${dist.problems.filter((problem) => problem.level === "error").length} 项）`)
       if (!dist.skipped) printDocsProblems(dist.problems)
@@ -94,8 +94,8 @@ export function registerDocsCommands(program: Command): void {
 
   const docsCmd = program.command("docs").description("文档站工具：默认全量校验（theme / nav / dist / titles），另可按项校验与写入")
 
-  // 默认主题目录：VitePress 约定的 docs/.vitepress/theme
-  const THEME_DIR = "docs/.vitepress/theme"
+  // 默认主题目录随 docs.dir 生效：帮助只写约定形态，实际路径由 resolveDocsThemePath 解析
+  const THEME_DIR_OPTION = "主题目录（默认 <文档目录>/.vitepress/theme，随 docs.dir）"
 
   const themeCmd = docsCmd.command("theme").description("统一文档站主题：校验或写入（公共规则随包分发，品牌段由各站自留）")
   themeCmd.action(() => {
@@ -105,9 +105,9 @@ export function registerDocsCommands(program: Command): void {
   themeCmd
     .command("check")
     .description("校验主题与模板是否一致（默认动作）")
-    .option("--dir <path>", `主题目录（默认 ${THEME_DIR}）`)
+    .option("--dir <path>", THEME_DIR_OPTION)
     .action((options: { dir?: string }) => {
-      const themeDir = resolve(options.dir ?? THEME_DIR)
+      const themeDir = resolveDocsThemePath(options.dir)
       // 主题目录固定为 <文档目录>/.vitepress/theme，两级 dirname 回到文档目录
       const wiring = checkDocsWiring(dirname(dirname(themeDir)))
       try {
@@ -129,10 +129,10 @@ export function registerDocsCommands(program: Command): void {
   themeCmd
     .command("write")
     .description("写入或刷新模板（入口、宽窄切换组件与公共段），保留既有品牌段")
-    .option("--dir <path>", `主题目录（默认 ${THEME_DIR}）`)
+    .option("--dir <path>", THEME_DIR_OPTION)
     .option("--force", "缺少品牌标记也覆盖")
     .action((options: { dir?: string; force?: boolean }) => {
-      const themeDir = resolve(options.dir ?? THEME_DIR)
+      const themeDir = resolveDocsThemePath(options.dir)
       try {
         const result = writeDocsTheme(themeDir, { force: options.force })
         for (const file of result.written) console.log(line.ok(`写入：${style.accent(file)}`))
@@ -151,8 +151,7 @@ export function registerDocsCommands(program: Command): void {
       }
     })
 
-  // 默认文档目录：VitePress 约定的 docs
-  const DOCS_DIR = "docs"
+  // 默认文档目录：VitePress 约定的 docs（实际目录以配置 docs.dir 为准）
 
   // 文档站校验问题输出：warn 用 ⚠️、error 用 ✖，附规则 id 便于对照文档
   function printDocsProblems(problems: DocsProblem[]): void {
@@ -186,11 +185,12 @@ export function registerDocsCommands(program: Command): void {
   navCmd
     .command("init")
     .description("从站点配置抽取 nav / sidebar 生成 docs/site-nav.json（一次性迁移助手）")
-    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
+    .option("--dir <path>", `文档目录（默认 ${DEFAULT_DOCS_DIR}，可用 docs.dir 配置）`)
     .option("--config <path>", "站点配置文件（默认 <文档目录>/.vitepress/config.mts）")
     .option("--force", "已存在 site-nav.json 时覆盖")
     .action((options: { dir?: string; config?: string; force?: boolean }) => {
-      const docsDir = resolve(options.dir ?? DOCS_DIR)
+      // 目录优先级与其他 docs 子命令一致：CLI --dir > 配置 docs.dir > 默认 docs
+      const docsDir = resolveDocsPath(options.dir)
       try {
         const result = migrateSiteNav(docsDir, {
           configFile: options.config ? resolve(options.config) : undefined,
@@ -210,7 +210,7 @@ export function registerDocsCommands(program: Command): void {
   navCmd
     .command("format")
     .description("规范化 docs/site-nav.json 排版：叶子对象一行，分组与数组多行")
-    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
+    .option("--dir <path>", `文档目录（默认 ${DEFAULT_DOCS_DIR}，可用 docs.dir 配置）`)
     .option("--dry-run", "只预览，不写入任何文件")
     .option("--yes", "跳过确认")
     .action(async (options: { dir?: string; dryRun?: boolean; yes?: boolean }) => {
@@ -222,7 +222,7 @@ export function registerDocsCommands(program: Command): void {
         )
         return
       }
-      const file = siteNavFile(resolve(options.dir ?? config.nav.dir))
+      const file = siteNavFile(resolveDocsPath(options.dir))
       if (!existsSync(file)) {
         console.error(`⚠️ 未找到 ${file}`)
         process.exitCode = 1
@@ -267,13 +267,13 @@ export function registerDocsCommands(program: Command): void {
   navCmd
     .command("check")
     .description("校验 docs/site-nav.json 的结构与导航规则（数据单一真源，不解析站点配置）")
-    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
+    .option("--dir <path>", `文档目录（默认 ${DEFAULT_DOCS_DIR}，可用 docs.dir 配置）`)
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: { dir?: string; format?: string }) => {
       if (!assertJsonFormat(options.format)) return
-      // 目录优先级：CLI --dir > 配置 docs.nav.dir > 默认 docs
+      // 目录优先级：CLI --dir > 配置 docs.dir > 默认 docs
       const config = resolveDocsCheckConfig()
-      const result = checkDocsNav(resolve(options.dir ?? config.nav.dir), { config: config.nav, rules: config.rules })
+      const result = checkDocsNav(resolveDocsPath(options.dir), { config: config.nav, pages: config.pages, rules: config.rules })
       if (options.format === "json") {
         printJson(
           jsonEnvelope({
@@ -305,12 +305,12 @@ export function registerDocsCommands(program: Command): void {
   titlesCmd
     .command("check")
     .description("校验页面标题与目录表文案（默认动作）")
-    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
+    .option("--dir <path>", `文档目录（默认 ${DEFAULT_DOCS_DIR}，可用 docs.dir 配置）`)
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: { dir?: string; format?: string }) => {
       if (!assertJsonFormat(options.format)) return
       const config = resolveDocsCheckConfig()
-      const docsDir = resolve(options.dir ?? config.nav.dir)
+      const docsDir = resolveDocsPath(options.dir)
       if (!existsSync(docsDir)) {
         if (options.format === "json") printJson(jsonEnvelope({ command: "docs titles check", data: { skipped: true, reason: `未找到文档目录 ${docsDir}` } }))
         else console.log(line.hint(`未检测到文档站，跳过：${docsDir}`))
@@ -342,13 +342,13 @@ export function registerDocsCommands(program: Command): void {
   docsCmd
     .command("check")
     .description("文档站全量校验：主题 + 导航 + 产物 + 标题与索引（默认动作）")
-    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
+    .option("--dir <path>", `文档目录（默认 ${DEFAULT_DOCS_DIR}，可用 docs.dir 配置）`)
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: { dir?: string; format?: string }) => {
       runDocsCheckAll(options)
     })
   docsCmd
-    .option("--dir <path>", `文档目录（默认 ${DOCS_DIR}）`)
+    .option("--dir <path>", `文档目录（默认 ${DEFAULT_DOCS_DIR}，可用 docs.dir 配置）`)
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: { dir?: string; format?: string }) => {
       runDocsCheckAll(options)

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
+import { readConfigKey } from "../config-edit"
 import {
   explainSkillDelivery,
   installSkills,
@@ -77,7 +78,7 @@ describe("分发形态推导", () => {
       config: { default: "full", rules: [{ match: ["fxri-*"], delivery: "gated" }] },
     })
     expect(decision.mode).toBe("gated")
-    expect(decision.source).toContain("skillDelivery.rules[0]")
+    expect(decision.source).toContain("skill.delivery.rules[0]")
     expect(decision.reason).toContain("入口壳")
   })
 
@@ -110,14 +111,14 @@ describe("分发形态推导", () => {
   })
 
   it("旧键 include / exclude 映射后保持排除优先", () => {
-    writeHomeConfig({ skillInstall: { gate: { include: ["fxri-*"], exclude: ["fxri-base-encoding"] } } })
+    writeHomeConfig({ skill: { install: { gate: { include: ["fxri-*"], exclude: ["fxri-base-encoding"] } } } })
     const config = readSkillsDeliveryConfig("global", project)
     const gated = resolveDelivery({ name: "fxri-plan-task", config })
     const excluded = resolveDelivery({ name: "fxri-base-encoding", config })
     expect(gated.mode).toBe("gated")
-    expect(gated.source).toContain("旧键 skillInstall.gate.include")
+    expect(gated.source).toContain("旧键 skill.install.gate.include")
     expect(excluded.mode).toBe("full")
-    expect(excluded.source).toContain("旧键 skillInstall.gate.exclude")
+    expect(excluded.source).toContain("旧键 skill.install.gate.exclude")
   })
 
   it("技能声明 metadata.gate=false 单点退出，按全文安装", () => {
@@ -222,7 +223,7 @@ describe("分发形态配置读取", () => {
     expect(vi.mocked(console.warn).mock.calls.some((call) => String(call[0]).includes("全局面不读取项目层配置"))).toBe(true)
   })
 
-  it("项目面读全局 + 项目 + 本地，项目层整段覆盖全局、本地层字段覆盖", () => {
+  it("项目面读全局 + 项目 + 本地，按字段覆盖且未写字段保留", () => {
     writeHomeConfig({ skillDelivery: { default: "gated" } })
     writeProjectConfig(".toolkitrc.json", { skillDelivery: { default: "off" } })
     expect(readSkillsDeliveryConfig("project", project).default).toBe("off")
@@ -230,35 +231,48 @@ describe("分发形态配置读取", () => {
     expect(readSkillsDeliveryConfig("project", project).default).toBe("full")
   })
 
+  it("项目层只写 default 时保留全局层 rules，与 config get 取值一致", () => {
+    writeHomeConfig({ skill: { delivery: { default: "gated", rules: [{ match: ["fxri-plan-task"], delivery: "off" }] } } })
+    writeProjectConfig(".toolkitrc.json", { skill: { delivery: { default: "full" } } })
+    const config = readSkillsDeliveryConfig("project", project)
+    expect(config.default).toBe("full")
+    expect(config.rules).toHaveLength(1)
+    // 同一现场下 config get 读三层深合并结果，须与 skill install 读到的结论一致
+    expect(readConfigKey("skill.delivery.rules", project).value).toHaveLength(1)
+    expect(readConfigKey("skill.delivery.default", project).value).toBe("full")
+  })
+
   it("旧键 gate: true 映射为默认入口壳并提示一次", () => {
-    writeHomeConfig({ skillInstall: { gate: true } })
+    writeHomeConfig({ skill: { install: { gate: true } } })
     expect(readSkillsDeliveryConfig("global", project).default).toBe("gated")
-    const hits = () => vi.mocked(console.warn).mock.calls.filter((call) => String(call[0]).includes("skillInstall.gate")).length
+    const hits = () => vi.mocked(console.warn).mock.calls.filter((call) => String(call[0]).includes("skill.install.gate")).length
     expect(hits()).toBe(1)
     readSkillsDeliveryConfig("global", project)
     expect(hits()).toBe(1)
   })
 
-  it("新旧并存以 skillDelivery 为准并告警旧键被忽略", () => {
-    writeHomeConfig({ skillInstall: { gate: true }, skillDelivery: { default: "off" } })
+  it("新旧并存以 skill.delivery 为准并告警旧键被忽略", () => {
+    writeHomeConfig({ skill: { install: { gate: true }, delivery: { default: "off" } } })
     expect(readSkillsDeliveryConfig("global", project).default).toBe("off")
     expect(vi.mocked(console.warn).mock.calls.some((call) => String(call[0]).includes("旧键不再生效"))).toBe(true)
   })
 
   it("非法枚举与非法模式告警剔除", () => {
     writeHomeConfig({
-      skillDelivery: {
-        default: "half",
-        rules: [
-          { match: ["re:("], delivery: "gated" },
-          { match: ["fxri-*"], delivery: "nope" },
-        ],
+      skill: {
+        delivery: {
+          default: "half",
+          rules: [
+            { match: ["re:("], delivery: "gated" },
+            { match: ["fxri-*"], delivery: "nope" },
+          ],
+        },
       },
     })
     const config = readSkillsDeliveryConfig("global", project)
     expect(config.default).toBeUndefined()
     expect(config.rules).toEqual([])
-    expect(vi.mocked(console.warn).mock.calls.some((call) => String(call[0]).includes("skillDelivery.default"))).toBe(true)
+    expect(vi.mocked(console.warn).mock.calls.some((call) => String(call[0]).includes("skill.delivery.default"))).toBe(true)
   })
 })
 
