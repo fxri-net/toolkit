@@ -16,8 +16,8 @@
 | [fxri-plan-task](./fxri-plan-task/SKILL.md) | 1.14.136 | 任务生命周期管理与改动留痕：把方案拆成任务、逐仓建档、流转状态、归档并沉淀规范，任何真实改动都走这条链路 | core |
 | [fxri-release-changelog](./fxri-release-changelog/SKILL.md) | 1.4.62 | 发版链路：从变更集、版本号到更新日志、标签与发布推送的完整流程，也覆盖没有变更集的手工模式 | optional |
 | [fxri-test-tty](./fxri-test-tty/SKILL.md) | 0.2.10 | 交互式 CLI 的真终端验证：用伪终端驱动向导、单选多选与确认取消，断言退出码、落盘产物与沙箱隔离 | optional |
-| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.29 | 文档写作与文档站规范：写给人看的 README、docs 页面、导航与站内链接，结论先行、最短路径 | optional |
-| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.33 | 技能工程：新建、修改、改名或删除技能，调整入口结构、描述、触发词、版本与 references 拆分，并做技能文案评审 | optional |
+| [fxri-writing-docs](./fxri-writing-docs/SKILL.md) | 0.3.30 | 文档写作与文档站规范：写给人看的 README、docs 页面、导航与站内链接，结论先行、最短路径 | optional |
+| [fxri-writing-skill](./fxri-writing-skill/SKILL.md) | 1.1.34 | 技能工程：新建、修改、改名或删除技能，调整入口结构、描述、触发词、版本与 references 拆分，并做技能文案评审 | optional |
 
 表中按名称升序排列，能力族与归属见 [namespaces.json](./namespaces.json)；技能名统一为 `fxri-<族>-<主题>`。
 
