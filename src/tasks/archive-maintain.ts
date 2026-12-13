@@ -178,11 +178,44 @@ export interface ArchiveHistoryCandidate {
   blocks: string[]
 }
 
+// 本机绝对路径归一：只把 toolkit 安装路径统一成占位，便于历史比较忽略路径迁移
+function normalizeLocalPaths(text: string): string {
+  return text
+    .replace(/[A-Za-z]:\\[^\s`]*?\\toolkit\\[^\s`]*/g, (match) =>
+      match.replace(/\\/g, "/").replace(/^[A-Za-z]:\/.*?\/toolkit\//, "<本机>/…/toolkit/"),
+    )
+    .replace(/[A-Za-z]:\/[^\s`]*?\/toolkit\//g, "<本机>/…/toolkit/")
+    .replace(/\/(?:Users|home)\/[^\s`]*?\/toolkit\//g, "<本机>/…/toolkit/")
+}
+
+// 历史比较时忽略受控元数据迁移：开工凭据 → 用户原话 + 意图判定、完成时间补秒；
+// 只处理引用行，正文里出现同名字样仍按正文比较
+function normalizeHistoryMetadata(body: string): string {
+  const lines = normalizeLocalPaths(body.replace(/\r\n/g, "\n")).split("\n")
+  const out: string[] = []
+  for (const line of lines) {
+    if (!line.trimStart().startsWith(">")) {
+      out.push(line)
+      continue
+    }
+    if (/^\s*>\s*(开工凭据|用户原话|意图判定|执行意图)[:：]/.test(line)) continue
+    const normalized = line
+      .replace(/　?开工凭据：[^　\n]*(?:，意图判定[^　\n]*)?/g, "")
+      .replace(/(完成时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2})(?::\d{2})?/g, "$1:00")
+      .replace(/　{2,}/g, "　")
+      .replace(/^(\s*>\s*)　/, "$1")
+      .replace(/　$/, "")
+    if (normalized.trim() === ">") continue
+    out.push(normalized)
+  }
+  return out.join("\n").trim()
+}
+
 // 归档块正文改动是否只是工具生成的合并记录追加；
-// 比较前按渲染规则归一，纯格式调整（标题后补空行等）不算正文改写
+// 比较前按渲染规则归一，纯格式调整（标题后补空行等）与受控元数据迁移不算正文改写
 function isSummaryAppend(before: string, after: string, title?: string): boolean {
-  const b = normalizeBlockBody(before, title)
-  const a = normalizeBlockBody(after, title)
+  const b = normalizeHistoryMetadata(normalizeBlockBody(before, title))
+  const a = normalizeHistoryMetadata(normalizeBlockBody(after, title))
   if (a === b) return true
   if (!a.startsWith(b)) return false
   const rest = a.slice(b.length).trimStart()

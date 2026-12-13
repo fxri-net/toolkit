@@ -234,6 +234,41 @@ describe("历史落位校验", () => {
     expect(issues.some((i) => i.message.includes("被删除"))).toBe(true)
   })
 
+  it("字段与秒位迁移不算既有块正文改写", () => {
+    const old = block(OLD, "2026-11-30 11:00").replace(
+      "> 负责人：甲　状态：已完成　范围：docs　完成时间：2026-11-30 11:00",
+      "> 负责人：甲　状态：已完成　范围：docs　开工凭据：用户原话「原需求」，意图判定「执行」　完成时间：2026-11-30 11:00",
+    )
+    const migrated = block(OLD, "2026-11-30 11:00").replace(
+      "> 负责人：甲　状态：已完成　范围：docs　完成时间：2026-11-30 11:00",
+      "> 负责人：甲　状态：已完成　范围：docs　完成时间：2026-11-30 11:00:00\n>\n> 用户原话：原需求\n> 意图判定：执行",
+    )
+    const dir = repoWith(archive([old]), archive([migrated]), "2026-11-30T12:30:00+08:00")
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
+  it("旧字段分行的迁移也不算出正文改写", () => {
+    const base = "> 负责人：甲　状态：已完成　范围：docs　完成时间：2026-11-30 11:00"
+    const old = block(OLD, "2026-11-30 11:00").replace(base, `${base}\n> 开工凭据：用户原句「原需求」\n> 执行意图：执行`)
+    const migrated = block(OLD, "2026-11-30 11:00").replace(
+      base,
+      "> 负责人：甲　状态：已完成　范围：docs　完成时间：2026-11-30 11:00:00\n>\n> 用户原话：原需求\n> 意图判定：执行",
+    )
+    const dir = repoWith(archive([old]), archive([migrated]), "2026-11-30T12:30:00+08:00")
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
+  it("本机绝对路径归一不算正文改写", () => {
+    const oldPath = "D:\\Work\\Dev-Space\\fxri\\0001.base\\toolkit\\dist\\cli.js"
+    const old = block(OLD, "2026-11-30 11:00").replace(
+      "## 背景",
+      `## 验证方式\n\n\`node ${oldPath}\`\n\n## 背景`,
+    )
+    const migrated = old.split(oldPath).join("<本机>/…/toolkit/dist/cli.js")
+    const dir = repoWith(archive([old]), archive([migrated]), "2026-11-30T12:30:00+08:00")
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
   it("不带过程摘要的既有块改写正文仍报", () => {
     const rewritten = block(OLD, "2026-11-30 11:00").replace("的背景。", "的背景（已改写）。")
     const dir = repoWith(archive([block(OLD, "2026-11-30 11:00")]), archive([rewritten]), "2026-11-30T12:30:00+08:00")
