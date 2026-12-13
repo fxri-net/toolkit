@@ -108,7 +108,7 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     for (const repoLine of workspaceRepoLines(report.project.workspace ?? [], true)) console.log(repoLine)
     if (report.project.workspaceTruncated) console.log(line.hint("项目数量达到发现上限，清单已截断；可进入更小的目录再查看"))
     console.log(line.hint("进入其中一个仓库执行，或加 --project <路径> 指定项目根"))
-    // 结构性隔离：容器会话按只读汇总使用，规范与写入按项目会话生效
+    // 按项目隔离：容器会话按只读汇总使用，规范与写入按项目会话生效
     console.log(line.hint("容器会话按只读汇总使用：规范与写入按项目会话生效，改代码请进入项目单独开会话"))
     return
   }

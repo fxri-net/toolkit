@@ -13,7 +13,7 @@ toolkit task                      # 待完成总览（默认）
 toolkit task --view archived      # 仅已归档
 toolkit task --view all           # 待完成 + 已归档（状态分组，来源可辨）
 toolkit task archive              # 归档已完成任务
-toolkit task archive --task 20261112-唐启云-示例任务 # 只归档指定任务（唯一键）
+toolkit task archive --task 20261112-唐启云-示例任务 # 只归档指定任务（任务键）
 toolkit task archive --dry-run    # 归档预演（只预览，不落盘）
 toolkit task check                # 校验 active、变更集写法与变更集登记
 toolkit task check --staged       # 校验暂存区是否带入 active 任务档（任务区在仓库外时跳过并说明）
@@ -93,7 +93,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 - 条件：`status` 为 `已完成` / `已放弃` 且带 `completed`，按完成日期聚合归档
 - 已完成任务必须带完整 `> 用户原话：…` 与 `> 意图判定：执行 / 讨论 / 无需执行`；缺失、`（待补）` 或只写在代码块里的示例都会被拒绝归档。用 `toolkit task update <键> --user-message "<逐字原话>" --intent 执行` 补齐
 - 归档后提交只带 archive 与代码；`.tasks/active/` 源文件默认不入库（用户明确要求才例外，校验放行 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1`）
-- `--task <唯一键>` 只归档指定任务；键不存在或尚未终结时报错退出（退出码 1），不落到全量
+- `--task <任务键>` 只归档指定任务；键不存在或尚未终结时报错退出（退出码 1），不落到全量
 - 未指定 `--task` 且同时归档多个任务时，stderr 建议逐个归档以匹配逐任务提交（不阻断）
 - 「计划位置」为「待排期」的写「已归档」，保留前置 / 后继；已排期保持原值
 - 归档前自动清除任务模板说明注释；正文仍含模板占位（如 `（补充需求来源与现状）`）时跳过并提示，补齐后再归档

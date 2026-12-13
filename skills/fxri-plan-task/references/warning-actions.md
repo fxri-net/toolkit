@@ -33,7 +33,7 @@
 
 `task archive` / `task check --staged` 报出「未提交归档块」或「单提交多块」时，按下列顺序给出选项，默认推荐合并：
 
-1. **合并同类需求的归档块（推荐）**：运行 `toolkit task archive merge --date <YYYYMMDD> --target <终态> --absorbed <被吸收...> --conclusion <结论>`，合成一条终态记录后再提交一次。
+1. **合并同类需求的归档块（推荐）**：运行 `toolkit task archive merge --date <YYYYMMDD> --target <终态> --absorbed <被吸收...> --conclusion <结论>`，合成一条终态块后再提交一次。
 2. **按任务拆分提交**：每个任务各提交一次，各带一个归档块。
 3. **暂不处理**：保留现状并记录原因。
 

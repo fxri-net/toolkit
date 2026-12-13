@@ -1,5 +1,5 @@
 // 工作区命令：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
-// 结构性隔离的入口：容器会话只做跨项目汇总，规范与写入按项目会话生效
+// 按项目隔离的入口：容器会话只做跨项目汇总，规范与写入按项目会话生效
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import type { Command } from "commander"

@@ -51,6 +51,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/docs/theme.ts": ["src/__tests__/docs-theme.test.ts"],
   "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
   "src/gates/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
+  "src/tasks/archive-maintain.ts": ["src/__tests__/task-archive-tools.test.ts"],
   "src/commands/skill.ts": ["src/__tests__/options-matrix.test.ts"],
   "src/skills/install/common.ts": ["src/__tests__/skills.test.ts"],
   "src/skills/install/autolink.ts": ["src/__tests__/skills.test.ts"],

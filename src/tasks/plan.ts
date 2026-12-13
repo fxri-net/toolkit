@@ -8,6 +8,7 @@ import { artifactDir, entityNameFromKey, entityPath } from "../runtime-artifacts
 import { findProjectRoot } from "../scope/paths"
 import { parseFrontmatter } from "./parse"
 import { listTaskFiles } from "./scan"
+import { ALL_STATUSES } from "./types"
 
 export interface PlanRow {
   order: number
@@ -24,10 +25,10 @@ export const PLAN_COLUMNS = ["顺序", "需求 ID", "工作项", "原始指令",
 
 // 类型闭集：决定该行是否建档、是否执行、是否提交
 export const PLAN_TYPES = ["任务", "仅建档", "过程", "分析"] as const
-// 授权列闭集：只有「已授权」能开工；「单独授权」轮到该行须单独出卡
+// 授权列闭集：只有「已授权」能开工；「单独授权」轮到该行须单独给出闸门
 export const PLAN_AUTHORIZATIONS = ["待授权", "已授权", "单独授权"] as const
-// 状态闭集：只作展示，真源是任务档 frontmatter
-export const PLAN_STATUSES = ["待执行", "进行中", "已完成", "阻塞", "搁置", "已放弃"] as const
+// 状态闭集：只作展示，真源是任务档 frontmatter；词表从状态真源派生，未开工的「待办」在表内写作「待执行」
+export const PLAN_STATUSES = ALL_STATUSES.map((status) => (status === "待办" ? "待执行" : status))
 
 // 需求项行：多需求项计划里，每条任务用「> 需求项：R<n> <用户可见结果>」声明对应的需求项
 export interface RequirementItem {

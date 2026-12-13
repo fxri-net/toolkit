@@ -388,9 +388,9 @@ export function registerTasksCommands(program: Command): void {
     if (!dryRun && !(await precheckPendingArchive(ctx))) return
     try {
       const result = archiveTasks(ctx.dir, ctx.redact, { dryRun, warn: ctx.warn, task: options.task })
-      // 授权行未补记用户原话与意图判定：已完成的档被拒绝归档，按失败退出，避免固化落档时点状态
+      // 用户原话与意图判定未补齐：已完成的档被拒绝归档，按失败退出，避免固化落档时点状态
       if (!dryRun && result.blocked && result.blocked.length > 0) {
-        console.error(`⚠️ ${result.blocked.length} 个任务因授权行未补记用户原话 / 意图判定未归档：${result.blocked.join("、")}`)
+        console.error(`⚠️ ${result.blocked.length} 个任务因用户原话 / 意图判定未补齐未归档：${result.blocked.join("、")}`)
         process.exitCode = 1
       }
       // 软告警：归档了任务但无待发布变更集（仅真实归档时提示，预演不提示）
@@ -607,7 +607,7 @@ export function registerTasksCommands(program: Command): void {
       message: "导入到哪个目标？",
       choices: [
         { name: "待完成任务（active）", value: "active" },
-        { name: "归档记录（archive）", value: "archive" },
+        { name: "归档块（archive）", value: "archive" },
       ],
       default: "active",
     })
@@ -951,7 +951,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--title <text>", "任务标题")
     .option("--owner <name>", "负责人（默认 git user.name / 系统用户名）")
     .option("--scope <scope>", "影响范围（单值，如 cli / docs / skills）")
-    .option("--depends-on <keys...>", "依赖的任务唯一键（可多个）")
+    .option("--depends-on <keys...>", "依赖的任务键（可多个）")
     .option("--plan <text>", "计划位置行文案")
     .option("--plan-hash <hash>", "计划表标识（YYYYMMDD-<hash>；toolkit task plan 输出）")
     .option("--waive <id>", "门禁豁免检查项（可重复，与 --waive-proof 一一对应）", collectValue, [])
@@ -1025,7 +1025,7 @@ export function registerTasksCommands(program: Command): void {
         const matchedPosition = planId ? planPositionFor(process.cwd(), planId, title) ?? undefined : undefined
         const planText = options.plan ?? matchedPosition
         if (planId && !planExternal && !matchedPosition) {
-          console.error("⚠️ 计划表中未唯一定位到任务标题：请让 --title 与计划行任务名一致（忽略空白差异）")
+          console.error("⚠️ 计划表中未唯一定位到任务标题：请让 --title 与计划行工作项名一致（忽略空白差异）")
           process.exitCode = 1
           return
         }
@@ -1232,7 +1232,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--status <status>", `状态：${ALL_STATUSES.join(" / ")}`)
     .option("--owner <name>", "负责人")
     .option("--scope <scope>", "影响范围（单值）")
-    .option("--depends-on <keys...>", "依赖的任务唯一键（可多个；传空清除）")
+    .option("--depends-on <keys...>", "依赖的任务键（可多个；传空清除）")
     .option("--completed <time>", "完成时间 YYYY-MM-DD HH:mm:ss（终态必填；只有时分会被拒绝）")
     .option("--plan-hash <hash>", "计划表标识（YYYYMMDD-<hash>；转进行中必填，须与任务档「> 计划」一致且缓存未过期）")
     .option("--user-message <text>", "用户原话：逐字记录用户消息，不改写；转进行中 / 阻塞 / 已完成时必填")
@@ -1401,7 +1401,7 @@ export function registerTasksCommands(program: Command): void {
 
   const archiveCmd = addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务；子命令 merge / materialize / check 用于归档整理"))
     .option("--dry-run", "预演（只预览，不落盘）")
-    .option("--task <key>", "只归档指定任务（唯一键）")
+    .option("--task <key>", "只归档指定任务（任务键）")
     .action(async (options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
       if (!(await ensureProjectSelected())) return
       await runTasksArchive(options)
@@ -1409,7 +1409,7 @@ export function registerTasksCommands(program: Command): void {
 
   addTasksCommonOptions(archiveCmd.command("merge").description("渲染合并记录：把被吸收任务写成 `## 过程摘要` 追加到终态块"))
     .requiredOption("--date <date>", "归档日期（YYYYMMDD）")
-    .requiredOption("--target <title>", "终态任务标题（完整唯一键）")
+    .requiredOption("--target <title>", "终态任务标题（完整任务键）")
     .option("--absorbed <title>", "被吸收任务标题，可重复传入", collectValue, [])
     .option("--conclusion <text>", "与 --absorbed 一一对应的单句结论", collectValue, [])
     .option("--drop-absorbed", "同时删除被吸收块")

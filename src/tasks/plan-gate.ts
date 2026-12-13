@@ -28,15 +28,15 @@ function planRowsOrThrow(table: string): PlanRow[] {
   return parsed.rows
 }
 
-// 计划表授权列：只有开工闸门确认后才写「已授权」；单独授权行轮到该行须再次出卡
+// 计划表授权列：只有开工闸门确认后才写「已授权」；授权列为「单独授权」的行轮到该行须再次给出闸门
 function assertPlanAuthorized(rows: PlanRow[], content: string): void {
   const title = titleOf(content)
   let matched = title ? rows.find((row) => row.task === title) : undefined
   if (!matched && title) matched = rows.find((row) => row.task.includes(title) || title.includes(row.task))
   if (!matched && !title && rows.length === 1) matched = rows[0]
-  if (!matched) throw new Error("计划表中未找到本任务行；先重出计划表并确认任务名一致")
+  if (!matched) throw new Error("计划表中未找到本任务所在行；先重出计划表并确认任务名一致")
   if (matched.authorization === "单独授权") {
-    throw new Error("本行授权为「单独授权」：轮到该行须先按影响对象单独出卡并取得用户确认，不能沿用整表授权")
+    throw new Error("本行授权为「单独授权」：轮到该行须先按影响对象单独给出闸门并取得用户确认，不能沿用整表授权")
   }
   if (matched.authorization !== "已授权") {
     throw new Error(`计划表授权仍为「${matched.authorization || "待授权"}」：授权到达后先重出并在回复正文展示计划表，再转「进行中」`)
@@ -137,7 +137,7 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
       throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan 重新出表（默认文本输出即展示位）`)
     }
     const rows = planRowsOrThrow(table)
-    // 建档只登记待授权表；转进行中要求该任务行已授权，且整表执行 / 仅建档行已建档；
+    // 建档只登记待授权表；转进行中要求本任务所在行已授权，且整表任务 / 仅建档行已建档；
     // 两种入口都要求计划表已在回复正文确认展示，覆盖全新开始与中断后重启
     if (input.content !== undefined) assertPlanAuthorized(rows, input.content)
     if (!isPlanShown(input.cwd, provided)) {
@@ -223,7 +223,7 @@ export function assertPlanLease(input: { cwd: string; tasksDir: string; content:
   if (!result.ok) throw new Error(result.detail ?? "计划表租约已过期")
 }
 
-// 一致性：列结构、当前任务行唯一；归属按「计划 + 标题」判定，顺序与位置从表派生，不作硬校验
+// 一致性：列结构、本任务所在行唯一；归属按「计划 + 标题」判定，顺序与位置从表派生，不作硬校验
 export function checkPlanConsistency(input: { cwd: string; tasksDir: string; content: string }): { ok: boolean; detail?: string } {
   const hash = parsePlanHash(input.content)
   if (!hash) return { ok: true }

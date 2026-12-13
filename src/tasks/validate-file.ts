@@ -579,7 +579,7 @@ function abandonReasonIssues(name: string, lines: string[], fmEnd: number, statu
 export function validateTaskFile(file: string, endpoints: Set<string> | null = null): CheckIssue[] {
   const issues: CheckIssue[] = []
   const name = basename(file)
-  // 任务唯一键：告警里直接给出 toolkit task update 可复制的命令
+  // 任务键：告警里直接给出 toolkit task update 可复制的命令
   const stem = name.replace(/\.md$/, "")
   // 卫生检查在原始文本上判定（stripBom 后的文本无从发现 BOM），且须早于 frontmatter 早退：无 frontmatter 也要报
   const raw = readFileSync(file, "utf8")

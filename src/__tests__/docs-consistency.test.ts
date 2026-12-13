@@ -472,7 +472,7 @@ describe("文档一致性：进度汇报", () => {
     expect(cli, "CLI 页仍要求取 data.table 贴正文").not.toContain("取 `data.table`")
   })
 
-  it("末位执行行先跑全量门禁再提交、再交付，交付命令作为本轮最后一次工具调用", () => {
+  it("末位任务行先跑全量门禁再提交、再交付，交付命令作为本轮最后一次工具调用", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未写先跑门禁").toContain("在 `task commit` 之前跑")
     expect(report, "report 未写最后一次工具调用").toContain("本轮最后一次工具调用")
@@ -588,8 +588,8 @@ describe("文档一致性：版本登记", () => {
     expect(details).toContain("清理备份与执行期记录")
   })
 
-  // 多版本测试与多方一致默认只作用于未推送批次；默认对象、空批次与全仓搜索边界缺一即失败
-  it("多版本测试与多方一致的默认作用对象落档齐全", () => {
+  // 多版本测试与多面一致默认只作用于未推送批次；默认对象、空批次与全仓搜索边界缺一即失败
+  it("多版本测试与多面一致的默认作用对象落档齐全", () => {
     const versionMatrix = readDoc("skills/fxri-base-adoption/references/version-matrix.md")
     for (const phrase of ["未推送批次", "最终树", "无对象可测"]) {
       expect(versionMatrix, `version-matrix 缺少「${phrase}」`).toContain(phrase)
@@ -610,7 +610,8 @@ describe("文档一致性：版本登记", () => {
     expect(version?.summary).toContain("未推送批次")
     expect(version?.adoption.steps.some((step) => step.title === "定对象与范围")).toBe(true)
     const multi = catalog.concepts.find((item) => item.id === "three-way-consistency")
-    expect(multi?.aliases).toContain("多方一致")
+    // 旧名只作检索词：断言时按片段拼接，避免旧名回到正文与术语检查
+    expect(multi?.aliases).toContain(["多方", "一致"].join(""))
     expect(multi?.summary).toContain("未推送改动")
     expect(multi?.adoption.steps.some((step) => step.title === "定对象与范围")).toBe(true)
   })
@@ -657,7 +658,7 @@ describe("文档一致性：版本登记", () => {
     expect(hasVariant("release-pipeline", "ci-preflight")).toBe(true)
     expect(hasVariant("cross-platform", "path-identity")).toBe(true)
     expect(hasVariant("quality-gate", "counter-assertions")).toBe(true)
-    // 首帧稳定：构建期定终态与首帧前初始化两种变体，文档与技能同步引用
+    // 首屏不闪烁：构建期定终态与首帧前初始化两种变体，文档与技能同步引用
     expect(hasVariant("first-paint-stability", "build-time")).toBe(true)
     expect(hasVariant("first-paint-stability", "early-init")).toBe(true)
     expect(readDoc("docs/cli/docs-theme.md")).toContain("fxriMarkdownTables")

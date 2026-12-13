@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.20"
+  version: "1.8.21"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.20（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.21（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -126,7 +126,7 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 | 新会话仍说「找不到上下文」 | 先查磁盘文件是否存在、是否落在正确月份目录、载体是否同目录；跨环境才需查是否已提交 |
 | 归档未提交，新会话能恢复吗 | 同机同目录**能恢复**（读磁盘，与提交状态无关）；仅跨环境（换机 / checkout、clean）未提交内容会丢 |
 | 多仓会话只在一个仓建档 | 按仓库清单逐仓逐任务补建；任务档只记本仓改动与动机 |
-| 恢复后看不出任务先后 | 有展示表按表；无表按 active 正文「批次 / 计划位置 / 前置」行重建 |
+| 恢复后看不出任务先后 | 有计划表按表；无表按 active 正文「批次 / 计划位置 / 前置」行重建 |
 
 ## 可选加速（不构成依赖）
 

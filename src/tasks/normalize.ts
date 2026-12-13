@@ -195,7 +195,7 @@ export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
         hasDuplicate = true
         issues.push({
           file: display,
-          message: `块「${title}」重复 ${count} 次（同一任务只应保留一份归档记录，确认后手工删除其余块）`,
+          message: `块「${title}」重复 ${count} 次（同一任务只应保留一份归档块，确认后手工删除其余块）`,
           fixable: false,
         })
       }

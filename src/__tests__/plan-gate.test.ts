@@ -283,7 +283,7 @@ describe("计划门禁：错误分支与边界", () => {
   it("计划表中找不到任务行时拒绝转进行中", () => {
     const ctx = twoRowPlan()
     const content = `# 任务丁\n\n> 计划位置：第 1 个（共 2 个）\n> 计划：${ctx.id}`
-    expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content })).toThrow("未找到本任务行")
+    expect(() => assertPlanStart({ cwd: ctx.root, tasksDir: ctx.tasksDir, planId: ctx.id, content })).toThrow("未找到本任务所在行")
   })
 
   it("任务区在项目外时只校验哈希非空", () => {

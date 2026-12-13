@@ -76,6 +76,7 @@
 | C-82 | 兼容标记按发布批次净增 | 递增版本时：两段式兼容标记与包版本按发布基线净增一次，基线不可用须显式告警；三段式内容 / 规则版本逐次递增，见 C-61 | common | [common.md](./common.md)、`scripts/version-baseline.mjs` |
 | C-83 | 维护者发布前核对 | 发布本包前：核对技能元数据、描述口径、版本与用途表、载体联动与门禁；细则见 hygiene 分册 | hygiene | [hygiene.md](./hygiene.md) |
 | C-84 | 全量门禁放行口径 | 历史整理等不可逆流程需全量回归时：用项目既有全量门禁，不借发布前放行参数；本仓原因分类只接受发布前 / 任务级缺口 | common | [common.md](./common.md)、`scripts/verify.mjs` |
+| C-86 | 技能版本变更的触达面 | 改技能内容或 bump 版本后：`skills/README.md` 与 `docs/guide/skills.md` 两张技能表记入文档触达，否则派生自检报未登记 | hygiene | [hygiene.md](./hygiene.md) |
 
 ## 三、用法说明
 

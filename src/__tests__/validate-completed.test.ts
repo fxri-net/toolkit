@@ -66,7 +66,7 @@ describe("completed 未来时间检测", () => {
 })
 
 describe("授权一致性校验", () => {
-  // 建已完成任务：正文可带授权行与用户原话 / 意图判定行
+  // 建已完成任务：正文可带用户原话与意图判定行
   function withAuth(body: string): string {
     const dir = tempDir("fxts-tk-auth-")
     mkdirSync(join(dir, "active", "209901"), { recursive: true })

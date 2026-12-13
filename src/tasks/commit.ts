@@ -38,7 +38,7 @@ export interface TaskCommitResult {
   warnings: string[]
   // 任务区在仓库外：归档不随提交，调用方据此提示而不阻断
   external: boolean
-  // 进度汇报：中间执行行一行简报，末位执行行结束汇报；无计划位置为 null
+  // 进度汇报：中间任务行一行简报，末位任务行结束汇报；无计划位置为 null
   report: ProgressReport | null
   // 汇报文本：供 --format json 与兼容读取；交付走 task report，不再要求人工粘贴
   reportText: string[] | null

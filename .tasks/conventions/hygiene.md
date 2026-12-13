@@ -46,3 +46,11 @@
   - 发布前跑 `node dist/cli.js skill lint` 与 `node dist/cli.js release audit`；变更已跑 `pnpm verify` 全绿，并按 `AGENTS.md` 的 8 面逐面复核。
 - **理由**：维护者流程属本包特有、不随包分发；留在 `AGENTS.md` 会与技能规范重复并漂移（description 三段式条目曾与 `fxri-writing-skill` 冲突）。
 - **配套**：`AGENTS.md`「维护者发布前核对」只留指针；技能写法以 `fxri-writing-skill` 为准。
+
+## C-86. 技能版本变更的触达面
+
+改技能内容或递增技能版本后，影响范围须登记两张技能表。
+
+- **要求**：`toolkit skill bump` 会同步 `skills/README.md` 与 `docs/guide/skills.md`；任何技能内容变更都要把这两个文件写进任务档「文档触达」，否则 `pnpm check:derived` 报未登记触达面。
+- **反例**：只登记 `SKILL.md` 与 references，漏掉两张技能表，归档前才发现派生自检告警。
+- **理由**：版本双写位与技能表同源生成，漏登记会让提交缺文件、派生自检长期告警。

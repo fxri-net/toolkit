@@ -38,7 +38,7 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "doc-loss", label: "文档无损（整句比对）", waivable: true },
   { id: "changelog-mirror", label: "CHANGELOG 镜像一致", waivable: true },
   { id: "release-check", label: "发布门禁（release check）", waivable: true },
-  { id: "derived-sync", label: "派生点同步（生成物）", waivable: true },
+  { id: "derived-sync", label: "派生内容同步（生成物）", waivable: true },
   { id: "exit-codes", label: "退出码单一真源", waivable: true },
   { id: "order", label: "清单顺序", waivable: true },
   { id: "command-docs", label: "命令总览对照", waivable: true },

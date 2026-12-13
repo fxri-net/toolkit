@@ -406,7 +406,7 @@ export function archiveCandidateOptions(candidate: ArchiveHistoryCandidate): Arc
       id: "merge",
       label: "合并同类需求的归档块",
       command: "toolkit task archive merge --date <YYYYMMDD> --target <终态任务> --absorbed <被吸收任务...> --conclusion <结论>",
-      effect: `把 ${blocks} 中同一需求的多次归档合成一条终态记录，再提交一次`,
+      effect: `把 ${blocks} 中同一需求的多次归档合成一条终态块，再提交一次`,
       recommended: true,
     },
     {

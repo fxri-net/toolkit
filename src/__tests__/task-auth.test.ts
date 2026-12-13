@@ -97,7 +97,7 @@ describe("用户原话与意图判定：结构校验", () => {
     expect(updated).toContain("> 用户原话：执行")
   })
 
-  it("提示带任务唯一键与新参数", () => {
+  it("提示带任务键与新参数", () => {
     const hint = startProofHint("20261204-任务")
     expect(hint).toContain("toolkit task update 20261204-任务 --user-message")
     expect(hint).toContain("--intent")
