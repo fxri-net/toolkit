@@ -35,6 +35,10 @@ function assertPlanAuthorized(rows: PlanRow[], content: string): void {
   if (!matched && title) matched = rows.find((row) => row.task.includes(title) || title.includes(row.task))
   if (!matched && !title && rows.length === 1) matched = rows[0]
   if (!matched) throw new Error("计划表中未找到本任务所在行；先重出计划表并确认任务名一致")
+  // 类型一致性：过程 / 分析行不建档、不提交；出现任务档说明出表时类型选错
+  if (matched.type === "过程" || matched.type === "分析") {
+    throw new Error(`计划行类型为「${matched.type}」：该类型不建档、不提交；请把该行改为「任务」，或删掉多余的任务档`)
+  }
   if (matched.authorization === "单独授权") {
     throw new Error("本行授权为「单独授权」：轮到该行须先按影响对象单独给出闸门并取得用户确认，不能沿用整表授权")
   }

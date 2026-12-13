@@ -472,13 +472,34 @@ describe("文档一致性：进度汇报", () => {
     expect(cli, "CLI 页仍要求取 data.table 贴正文").not.toContain("取 `data.table`")
   })
 
-  it("末位任务行先跑全量门禁再提交、再交付，交付命令作为本轮最后一次工具调用", () => {
+  it("结束汇报作为本轮最后一次工具调用，中间简报确认后可继续", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
-    expect(report, "report 未写先跑门禁").toContain("在 `task commit` 之前跑")
-    expect(report, "report 未写最后一次工具调用").toContain("本轮最后一次工具调用")
+    expect(report, "report 未写结束汇报的交付时点").toContain("本轮最后一次工具调用")
+    expect(report, "report 未写中间简报可继续").toContain("继续执行下一个任务")
     for (const file of ["docs/guide/tasks.md", "docs/cli/task.md"]) {
       expect(readDoc(file), `${file} 缺少 task report`).toContain("task report")
     }
+  })
+
+  it("交付时点口径在任务规格与兄弟技能里同源", () => {
+    for (const file of [
+      "skills/fxri-plan-task/references/task-spec.md",
+      "skills/fxri-plan-review/SKILL.md",
+      "skills/fxri-plan-recap/SKILL.md",
+      "skills/fxri-release-changelog/SKILL.md",
+    ]) {
+      const text = readDoc(file)
+      expect(text, `${file} 仍把汇报一律写成最后一次工具调用`).not.toMatch(/`(?:task report|--shown)` 作为本轮最后一次工具调用/)
+      expect(text, `${file} 未区分中间简报与结束汇报`).toContain("结束汇报")
+    }
+    expect(readDoc("docs/concepts.md"), "概念页仍写无条件最后一次").not.toContain("确认命令作为本轮最后一次工具调用")
+  })
+
+  it("全量门禁只在不可逆流程前跑，与末位任务无关", () => {
+    const spec = readDoc("skills/fxri-plan-task/references/task-spec.md")
+    expect(spec, "task-spec 未写明与末位无关").toContain("与是否末位任务无关")
+    expect(readDoc("skills/fxri-plan-task/references/report.md"), "report 仍在绑定末位任务与全量").not.toContain("末位任务行若还要跑全量门禁")
+    expect(readDoc("docs/guide/tasks.md"), "任务指南仍在绑定末位任务与全量").not.toContain("计划行若还要跑全量门禁")
   })
 
   it("CLI 任务页保留交付命令用法与指南指针", () => {

@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.61"
+  version: "1.4.62"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.61（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.62（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -23,7 +23,7 @@ metadata:
 - ⚠️ **git 提交 ≠ 发版**：用户说「提交个版本 / 先提交一版 / 提交一下 / commit 这版」通常指把当前改动 git 提交（涉及任务时先走 fxri-plan-task / fxri-plan-recap 收尾再提交），**不触发本技能**；纯日常对话出现「版本」字样也不触发
 - 拿不准用户意图时向用户确认，不猜；评估 / 整理 / 清理变更集先按 `references/changeset-curation.md` 只读盘点
 
-**何时不使用**：日常 commit message 撰写、git 提交操作、与发版无关的文档修改。日常提交完成后的进度汇报交付见 `fxri-plan-task` 技能参考 `report.md`：`task report` 作为本轮最后一次工具调用（兄弟技能未装时读技能源目录同名文件）。
+**何时不使用**：日常 commit message 撰写、git 提交操作、与发版无关的文档修改。日常提交完成后的进度汇报交付见 `fxri-plan-task` 技能参考 `report.md`：`task report` 在中间简报确认后继续执行，只有结束汇报是周期最后一次工具调用（兄弟技能未装时读技能源目录同名文件）。
 
 ## 读取地图
 

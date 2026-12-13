@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.135"
+  version: "1.14.136"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.135（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.136（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -141,7 +141,7 @@ metadata:
 
 ### 6. 收尾边界
 
-按 `task-spec.md` §6 执行：归档 + 沉淀即终点，逐任务交付。提交成功后 `toolkit task report <任务键>` 打印进度汇报，正文贴入回复后 `--shown` 删除记录，且为本轮最后一次工具调用；未确认前下一条写命令被阻断。状态机见 `references/report.md`；工具探测见 `references/tooling.md`，不可用即按手工继续、不阻塞。
+按 `task-spec.md` §6 执行：归档 + 沉淀即终点，逐任务交付。提交成功后 `toolkit task report <任务键>` 打印进度汇报，正文贴入回复后 `--shown` 删除记录；执行周期与交付时点见 `references/report.md`。未确认前下一条写命令被阻断；工具探测见 `references/tooling.md`，不可用即按手工继续、不阻塞。
 
 **历史整理不是收尾默认步骤**：仅在出现信号（同一计划散成多条提交、连续修复同一问题、用户说提交历史乱）时提一次，说明只处理未推送、先建备份；用户拒绝后本会话不再提。
 

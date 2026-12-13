@@ -168,6 +168,27 @@ function findOverlap(tasksDir: string, selfFile: string, paths: string[]): strin
   return paths.filter((path) => owner.has(path)).map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
 }
 
+// 登记路径里实际有改动的一项：只登记未改动的文件不算本次提交内容
+function changedRegisteredPaths(cwd: string, paths: string[]): string[] {
+  if (paths.length === 0) return []
+  const result = spawnSync("git", ["status", "--porcelain", "--", ...paths], { cwd, encoding: "utf8" })
+  if (result.status !== 0) return []
+  return (result.stdout ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.slice(3).trim())
+    .filter(Boolean)
+}
+
+// 外部交付物登记：任务档「影响范围」里的一行，用于放行只改归档的提交
+const EXTERNAL_DELIVERABLE_RE = /^\s*[-*+]\s*外部交付物\s*[：:]/
+
+function hasExternalDeliverable(content: string): boolean {
+  return content
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .some((line) => EXTERNAL_DELIVERABLE_RE.test(line))
+}
+
 // 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；active 标记供计划租约判断
 export function findTaskContent(tasksDir: string, key: string): { file: string; content: string; active: boolean } {
   try {
@@ -226,21 +247,28 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     if (!display.ok) issues.push(`计划表${display.detail ?? "未确认展示"}`)
   }
   if (!planConsistency.ok) issues.push(`计划表与任务档不一致：${planConsistency.detail ?? "先重算计划表并回写任务档"}`)
-  // 本次提交的归档一致性：含业务面文件时须同时含任务区 archive/ 变更；O(登记路径)，不扫历史。
-  // 绕过 task commit 的手工提交由 CI 的推送范围校验兜底
-  const ARCHIVE_BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "concepts/"]
-  if (!external) {
-    const tasksRel = relative(cwd, input.tasksDir).split(sep).join("/")
-    const hasBusiness = scoped.some((path) => ARCHIVE_BUSINESS_PREFIXES.some((prefix) => path.startsWith(prefix)))
-    const hasArchive = Boolean(tasksRel) && scoped.some((path) => path.startsWith(`${tasksRel}/archive/`))
-    if (hasBusiness && !hasArchive) {
-      issues.push("本次提交含业务面文件但没有归档变更：先运行 toolkit task archive，或确认只改文档 / 变更集")
-    }
-  }
   // 用户授权豁免：非法豁免行本身是问题；合法豁免只放宽对应可豁免项，硬门不受影响
   const { valid: waivers, problems: waiverProblems } = validateGateWaivers(content)
   if (waiverProblems.length > 0) issues.push(...waiverProblems.map((problem) => problem.message))
   const waived = waivedGateIds(content)
+  // 本次提交的归档一致性：含业务面文件时须同时含任务区 archive/ 变更；O(登记路径)，不扫历史。
+  // 绕过 task commit 的手工提交由 CI 的推送范围校验兜底
+  const ARCHIVE_BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "concepts/"]
+  const tasksRel = relative(cwd, input.tasksDir).split(sep).join("/")
+  const isArchivePath = (path: string) => Boolean(tasksRel) && path.startsWith(`${tasksRel}/archive/`)
+  if (!external) {
+    const hasBusiness = scoped.some((path) => ARCHIVE_BUSINESS_PREFIXES.some((prefix) => path.startsWith(prefix)))
+    const hasArchive = scoped.some((path) => isArchivePath(path))
+    if (hasBusiness && !hasArchive) {
+      issues.push("本次提交含业务面文件但没有归档变更：先运行 toolkit task archive，或确认只改文档 / 变更集")
+    }
+    // 仅归档提交：多半是把「过程动作」标成了任务；外部交付物登记后可放行
+    const changed = changedRegisteredPaths(cwd, scoped)
+    if (tasksRel && changed.length > 0 && changed.every((path) => isArchivePath(path)) && !hasExternalDeliverable(content)) {
+      if (waived.has("archive-only-commit")) warnings.push("已按授权豁免：archive-only-commit")
+      else issues.push("本次提交只有归档变更：无可核验交付物的动作请改用计划表的「过程」行（不建档、不提交）；外部交付物请补一行 - 外部交付物：<平台> / <对象> / <回滚>")
+    }
+  }
   // 开工状态：active 任务已有登记文件改动却仍是待办 / 搁置时阻断；从归档块提交（active=false）跳过
   if (active) {
     const startIssue = startStateIssue({

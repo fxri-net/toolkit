@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.21"
+  version: "1.8.22"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.21（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.22（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -62,7 +62,7 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 - 顺序与边界以 `../fxri-plan-task/references/task-spec.md` §6 为准：归档是中间步骤、验收须晚于归档、提交 / 发版 / 推送非必经；建档判定（含动作不算改动）见 `../fxri-plan-task/references/scope.md`；本技能不重复 （兄弟技能路径不存在时，改读 `toolkit skill status` 打印的「技能源」目录下同名文件）
 - **验证闭环**：同一失败先全量检索同类断言 / 比较点，一次修完再重跑；宣称 CI 已修复前核对已推送提交的运行结论，不以本地通过代替
 - **发版时序**：`release bump` 不得早于归档与门禁；发版提交独立于任务收尾提交
-- **汇报交付**：提交后的进度汇报交付见 `fxri-plan-task` 技能参考 `report.md`：`task report` 打印正文，贴入回复后 `--shown` 作为本轮最后一次工具调用；同一汇报只展示一次，未贴不得确认（兄弟技能未装时读技能源目录同名文件）。
+- **汇报交付**：提交后的进度汇报交付见 `fxri-plan-task` 技能参考 `report.md`：`task report` 打印正文，贴入回复后 `--shown`；中间简报确认后继续下一个任务，结束汇报的 `--shown` 才是周期最后一次工具调用。同一汇报只展示一次，未贴不得确认（兄弟技能未装时读技能源目录同名文件）。
 - 会话特有：规范沉淀与会话级提炼同落点、与已有规范合并去重；会话内发现的缺失归档须补档
 - **跨仓库会话各自归档**：各仓在各自仓库建档归档，任务档只记本仓改动与动机；`scope` 只标本仓内的端或面
 - **可自动修复告警**：收尾 / 恢复时 `task check` / `status` 报 Tier 1 告警，按 `../fxri-plan-task/references/warning-actions.md`（兄弟技能路径不存在时读 `toolkit skill status` 的技能源目录）逐命令给「摘要 + 命令 + 影响」，用户确认或拒绝均可（表达不限）；确认后执行，拒绝则记录并继续；非 TTY / CI 只报告。恢复主体仍只读，确认前不写盘

@@ -42,6 +42,18 @@ describe("计划门禁：开始", () => {
     expect(started.planId).toBe(ctx.id)
   })
 
+  it("计划行类型为过程时拒绝建档与转进行中", () => {
+    const root = tempDir("fxts-tk-plan-gate-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(parsePlanRows(["R1|整理任务|原句|过程|已授权|待执行"]))
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    markPlanShown(root, hash)
+    const id = planIdFor(root, hash)
+    expect(() => assertPlanStart({ cwd: root, tasksDir, planId: id, content: `# 整理任务\n\n> 计划：${id}` })).toThrow("过程")
+  })
+
   it("计划表仍为待授权时拒绝转进行中", () => {
     const root = tempDir("fxts-tk-plan-gate-")
     writeFileSync(join(root, "package.json"), "{}\n")

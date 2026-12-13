@@ -96,6 +96,32 @@ describe("任务级提交隔离", () => {
     expect(paths).toEqual(["a.ts", ".tasks/archive/202612/20261201.md"])
   })
 
+  it("提交只有归档变更且未登记外部交付物时拒绝", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeTask(tasksDir, "20261201-测试-任务甲", ["README.md"], "进行中")
+    archiveTask(tasksDir, "20261201-测试-任务甲")
+    expect(() => commitTask({ tasksDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("只有归档变更")
+  })
+
+  it("登记外部交付物后放行仅归档提交", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeTask(tasksDir, "20261201-测试-任务乙", ["README.md"], "进行中")
+    const file = join(tasksDir, "active", "202612", "20261201-测试-任务乙.md")
+    writeFileSync(file, `${readFileSync(file, "utf8")}- 外部交付物：低代码平台 / 审批流甲 / 回滚到上一版本\n`, "utf8")
+    stamp(dir, tasksDir, "任务乙", ["README.md"])
+    archiveTask(tasksDir, "20261201-测试-任务乙")
+    expect(() => commitTask({ tasksDir, key: "任务乙", message: "修改：提交乙", cwd: dir })).not.toThrow()
+  })
+
+  it("有业务面改动时不触发仅归档拦截", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeTask(tasksDir, "20261201-测试-任务丙", ["README.md"], "进行中")
+    writeFileSync(join(dir, "README.md"), "changed\n")
+    stamp(dir, tasksDir, "任务丙", ["README.md"])
+    archiveTask(tasksDir, "20261201-测试-任务丙")
+    expect(() => commitTask({ tasksDir, key: "任务丙", message: "修改：提交丙", cwd: dir })).not.toThrow()
+  })
+
   it("计划表未确认展示时阻断提交", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
