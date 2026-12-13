@@ -475,15 +475,19 @@ describe("文档一致性：进度汇报", () => {
   it("结束汇报作为本轮最后一次工具调用，中间简报确认后可继续", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未写结束汇报的交付时点").toContain("本轮最后一次工具调用")
-    expect(report, "report 未写中间简报可继续").toContain("继续执行下一个任务")
+    expect(report, "report 未写中间简报可继续").toContain("确认后继续下一个任务")
     for (const file of ["docs/guide/tasks.md", "docs/cli/task.md"]) {
       expect(readDoc(file), `${file} 缺少 task report`).toContain("task report")
     }
   })
 
+  it("恢复执行先重印计划表，且恢复重印不算重贴", () => {
+    expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写恢复场景首个动作").toContain("首个动作是用 `task resume <键>`")
+    expect(readDoc("docs/guide/tasks.md"), "任务指南未写恢复重印").toContain("重印并续租")
+  })
+
   it("交付时点口径在任务规格与兄弟技能里同源", () => {
     for (const file of [
-      "skills/fxri-plan-task/references/task-spec.md",
       "skills/fxri-plan-review/SKILL.md",
       "skills/fxri-plan-recap/SKILL.md",
       "skills/fxri-release-changelog/SKILL.md",
@@ -492,6 +496,8 @@ describe("文档一致性：进度汇报", () => {
       expect(text, `${file} 仍把汇报一律写成最后一次工具调用`).not.toMatch(/`(?:task report|--shown)` 作为本轮最后一次工具调用/)
       expect(text, `${file} 未区分中间简报与结束汇报`).toContain("结束汇报")
     }
+    // 任务规格不再复述交付规则，只留指向汇报参考的指针
+    expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 未指向 report.md").toContain("交付时点与形态见 `report.md`")
     expect(readDoc("docs/concepts.md"), "概念页仍写无条件最后一次").not.toContain("确认命令作为本轮最后一次工具调用")
   })
 
