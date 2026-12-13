@@ -101,6 +101,19 @@ export function summaryEntries(body: string): string[] {
   return headingAt >= 0 ? extractEntries(lines.slice(headingAt + 1)) : []
 }
 
+// 块是否带过程摘要：带摘要即视为整理后的终态块，允许按最终产物重写正文
+function hasMergeSummary(body: string): boolean {
+  return body.replace(/\r\n/g, "\n").split("\n").some((line) => line.trim() === SUMMARY_HEADING)
+}
+
+// 汇总保留块过程摘要里记录的条目文本，供判定被删块是否留有合并记录
+function mergeRecordText(blocks: { body: string }[]): string {
+  return blocks
+    .filter((block) => hasMergeSummary(block.body))
+    .map((block) => summaryEntries(block.body).join("\n"))
+    .join("\n")
+}
+
 // 在给定归档文本上执行合并记录渲染，返回新文本与命中的块信息
 export function mergeArchiveContent(
   content: string,
@@ -262,16 +275,19 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".t
         issues.push({ commit: short, file, message: `新增块「${b.title}」完成时间 ${normalizeCompleted(b.completed)} 晚于提交时间 ${delta.when}` })
       }
     }
-    // 既有块只允许追加合并记录，正文其余改动视为手改
+    // 既有块只允许追加合并记录，正文其余改动视为手改；带过程摘要的终态块可按最终产物重写
+    const records = mergeRecordText(after)
     for (const b of after) {
       const old = before.find((o) => o.title === b.title)
       if (!old) continue
+      if (hasMergeSummary(b.body)) continue
       if (!isSummaryAppend(old.body, b.body, b.title)) {
         issues.push({ commit: short, file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
       }
     }
-    // 删除块须由合并流程记录，单独删除视为丢档
+    // 删除块须留合并记录：被删标题须出现在保留块的过程摘要里
     for (const b of delta.removed) {
+      if (records.includes(b.title)) continue
       issues.push({ commit: short, file, message: `块「${b.title}」被删除：删除须经 task archive merge --drop-absorbed 并留合并记录` })
     }
   }
@@ -339,18 +355,21 @@ export function checkWorkingTreeArchive(
       }
     }
 
-    // 既有块只允许追加合并记录或修订记录
+    // 既有块只允许追加合并记录或修订记录；带过程摘要的终态块可按最终产物重写
+    const records = mergeRecordText(after)
     for (const b of after) {
       const old = before.find((o) => o.title === b.title)
-      if (old && !isSummaryAppend(old.body, b.body, b.title)) {
+      if (old && !hasMergeSummary(b.body) && !isSummaryAppend(old.body, b.body, b.title)) {
         issues.push({ commit: "working", file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
       }
     }
 
-    // 删除块须由合并流程记录，单独删除视为丢档
+    // 删除块须留合并记录：被删标题须出现在保留块的过程摘要里
     const newTitles = new Set(after.map((b) => b.title))
     for (const b of before) {
-      if (!newTitles.has(b.title)) issues.push({ commit: "working", file, message: `块「${b.title}」被删除：删除须经 task archive merge --drop-absorbed 并留合并记录` })
+      if (!newTitles.has(b.title) && !records.includes(b.title)) {
+        issues.push({ commit: "working", file, message: `块「${b.title}」被删除：删除须经 task archive merge --drop-absorbed 并留合并记录` })
+      }
     }
   }
   return issues

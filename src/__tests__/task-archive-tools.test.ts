@@ -203,6 +203,54 @@ describe("历史落位校验", () => {
     expect(issues).toEqual([])
   })
 
+  // 终态块带过程摘要：正文按最终产物重写，被吸收块在摘要里留名
+  function mergedBlock(): string {
+    return [
+      block(NEW, "2026-11-30 12:00"),
+      "",
+      "## 过程摘要",
+      "",
+      "本记录由 1 次相邻整合累积而成：",
+      `1. 并入旧任务：${OLD} → ${NEW}`,
+    ].join("\n")
+  }
+
+  it("被删块在终态块过程摘要里留名时，删除与正文重写都放行", () => {
+    const dir = repoWith(
+      archive([block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      archive([mergedBlock()]),
+      "2026-11-30T12:30:00+08:00",
+    )
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
+  it("被删块没有合并记录时仍报丢档", () => {
+    const dir = repoWith(
+      archive([block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      archive([block(NEW, "2026-11-30 12:00")]),
+      "2026-11-30T12:30:00+08:00",
+    )
+    const issues = checkArchiveHistory(dir, "HEAD~1..HEAD")
+    expect(issues.some((i) => i.message.includes("被删除"))).toBe(true)
+  })
+
+  it("不带过程摘要的既有块改写正文仍报", () => {
+    const rewritten = block(OLD, "2026-11-30 11:00").replace("的背景。", "的背景（已改写）。")
+    const dir = repoWith(archive([block(OLD, "2026-11-30 11:00")]), archive([rewritten]), "2026-11-30T12:30:00+08:00")
+    const issues = checkArchiveHistory(dir, "HEAD~1..HEAD")
+    expect(issues.some((i) => i.message.includes("正文被改写"))).toBe(true)
+  })
+
+  it("工作区口径同样认过程摘要作为删除与重写凭据", () => {
+    const dir = repoWith(
+      archive([block(NEW, "2026-11-30 12:00")]),
+      archive([block(NEW, "2026-11-30 12:00"), block(OLD, "2026-11-30 11:00")]),
+      "2026-11-30T12:30:00+08:00",
+    )
+    writeFileSync(join(dir, REL), archive([mergedBlock()]), "utf8")
+    expect(checkWorkingTreeArchive(dir)).toEqual([])
+  })
+
   it("单提交新增多个块时进入整理候选，但不判为落位问题", () => {
     const dir = repoWith(
       archive([block(OLD, "2026-11-30 11:00")]),
