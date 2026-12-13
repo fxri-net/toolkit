@@ -1,7 +1,7 @@
 // 工作区命令：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
 // 按项目隔离的入口：容器会话只做跨项目汇总，规范与写入按项目会话生效
 import { existsSync, readdirSync, statSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { basename, extname, join, resolve } from "node:path"
 import type { Command } from "commander"
 import { foldHome } from "../config-status"
 import { askConfirm } from "../cli-ui"
@@ -19,7 +19,12 @@ import {
   workspaceSkipLines,
   workspaceSkipNotice,
   type ProjectInfo,
+  type WorkspaceRepo,
 } from "../scope/project-root"
+import { readTextFile } from "../read-text"
+import { parseFrontmatter, stripFrontmatter, titleOf } from "../tasks/parse"
+import { IN_FLIGHT_STATUSES } from "../tasks/types"
+import { listTaskFiles } from "../tasks/scan"
 import { line } from "../term-style"
 import { writeFileAtomic } from "../write-atomic"
 import {
@@ -112,6 +117,52 @@ function printWorkspaceSkips(skipped: ProjectInfo["workspaceSkipped"]): void {
   for (const item of workspaceSkipLines(skipped)) console.log(item)
 }
 
+// 概览只认执行态：待办尚未开工、已完成 / 已放弃 / 搁置无需跨仓协调，列出来反而淹没现场
+const OVERVIEW_STATUSES = new Set<string>(IN_FLIGHT_STATUSES)
+
+// 计划标识行：与 task plan 写入正文的格式一致，取不到值说明任务档没登记计划
+const PLAN_MARKER_RE = /^> 计划：(\S+)/m
+
+// 单条概览：项目名取仓库目录名，避免容器内多项目同名任务无法区分
+interface TaskOverviewItem {
+  project: string
+  title: string
+  status: string
+  plan: string
+}
+
+// 读取单个项目的 active 任务：读失败的文件直接跳过，容器视图不因单个任务档损坏而中断
+function collectOverviewItems(projectRoot: string): TaskOverviewItem[] {
+  const project = basename(projectRoot)
+  const items: TaskOverviewItem[] = []
+  // 排序保证输出稳定：readdir 顺序随文件系统而变，跨仓对照时需要可复现的清单
+  for (const file of listTaskFiles(join(tasksDirOf(projectRoot), "active")).sort()) {
+    let content: string
+    try {
+      content = readTextFile(file)
+    } catch {
+      continue
+    }
+    const status = parseFrontmatter(content).status ?? ""
+    if (!OVERVIEW_STATUSES.has(status)) continue
+    // 标题缺失时退回文件名（去掉扩展名），保证每条任务仍能定位到任务档
+    const title = titleOf(stripFrontmatter(content)) || basename(file, extname(file))
+    items.push({ project, title, status, plan: content.match(PLAN_MARKER_RE)?.[1] ?? "无" })
+  }
+  return items
+}
+
+// 任务概览：仅容器视图使用，给出跨项目的进行中 / 阻塞全景；全程只读，不落盘
+function printTaskOverview(repos: WorkspaceRepo[]): void {
+  const items = repos.flatMap((repo) => collectOverviewItems(repo.dir))
+  if (items.length === 0) {
+    console.log("任务概览：无进行中或阻塞任务")
+    return
+  }
+  console.log("任务概览：")
+  for (const item of items) console.log(`  ${item.project} · ${item.title}（${item.status}）· ${item.plan}`)
+}
+
 // 裸命令视图：容器列清单并说明只读口径，项目则打印项目根与来源
 export function runWorkspaceView(): void {
   const info = resolveProject(process.cwd())
@@ -120,6 +171,7 @@ export function runWorkspaceView(): void {
     for (const repoLine of workspaceRepoLines(info.workspace ?? [], false)) console.log(repoLine)
     if (info.workspaceTruncated) console.log(line.hint("项目数量达到发现上限，清单已截断；可进入更小的目录再查看"))
     printWorkspaceSkips(info.workspaceSkipped)
+    printTaskOverview(info.workspace ?? [])
     console.log(line.hint("容器会话只读汇总：规范与写入按项目会话生效；用 toolkit workspace open <项目> 取项目根"))
     return
   }

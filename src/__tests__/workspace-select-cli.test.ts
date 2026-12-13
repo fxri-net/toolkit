@@ -241,6 +241,65 @@ describe("工作区只读命令（CLI 契约）", () => {
   })
 })
 
+describe("工作区任务概览（CLI 契约）", () => {
+  // 写一个 active 任务档：不传 title 时正文无一级标题，用于验证标题回退到文件名
+  function writeTask(repo: string, name: string, options: { status: string; title?: string; plan?: string }): void {
+    const active = join(repo, ".tasks", "active", "202612")
+    mkdirSync(active, { recursive: true })
+    const title = options.title === undefined ? "" : `\n# ${options.title}\n`
+    const plan = options.plan === undefined ? "" : `\n> 计划：${options.plan}\n`
+    writeFileSync(
+      join(active, `${name}.md`),
+      `---\nowner: 唐启云\nstatus: ${options.status}\ncreated: 20261201\nupdated: 20261201\ncompleted: ''\ndepends_on: []\nscope: x\n---\n${title}${plan}`,
+      "utf8",
+    )
+  }
+
+  it("容器视图按项目列出进行中与阻塞任务，缺失计划写「无」", { timeout: 30000 }, async () => {
+    const a = makeRepo("ws", "a")
+    const b = makeRepo("ws", "b")
+    writeTask(a, "20261201-唐启云-甲任务", { status: "进行中", title: "甲任务", plan: "20261201-abcdef123456" })
+    writeTask(a, "20261203-唐启云-无标题任务", { status: "阻塞" })
+    writeTask(b, "20261202-唐启云-乙任务", { status: "阻塞", title: "乙任务" })
+    // 待办不属执行态，不应进入概览
+    writeTask(b, "20261202-唐启云-丙任务", { status: "待办", title: "丙任务", plan: "20261202-abcdef123456" })
+
+    const { code, out } = await runCli(["workspace", "--cwd", ws])
+    const text = out.join("\n")
+    expect(code).toBe(0)
+    expect(text).toContain("任务概览：")
+    expect(text).toContain("  a · 甲任务（进行中）· 20261201-abcdef123456")
+    // 阻塞且未登记计划：计划标识写「无」；无一级标题时回退到文件名去扩展名
+    expect(text).toContain("  a · 20261203-唐启云-无标题任务（阻塞）· 无")
+    expect(text).toContain("  b · 乙任务（阻塞）· 无")
+    expect(text).not.toContain("丙任务")
+    // 只读：概览不得在项目目录下留下缓存或状态文件
+    expect(existsSync(join(a, ".toolkit"))).toBe(false)
+    expect(existsSync(join(b, ".toolkit"))).toBe(false)
+  })
+
+  it("单项目视图不输出任务概览", { timeout: 30000 }, async () => {
+    const repo = makeRepo("repo")
+    writeTask(repo, "20261201-唐启云-单仓任务", { status: "进行中", title: "单仓任务", plan: "20261201-abcdef123456" })
+
+    const { code, out } = await runCli(["workspace", "--cwd", repo])
+    expect(code).toBe(0)
+    expect(out.join("\n")).not.toContain("任务概览")
+  })
+
+  it("容器内无执行态任务时只输出一行提示", { timeout: 30000 }, async () => {
+    const a = makeRepo("ws", "a")
+    const b = makeRepo("ws", "b")
+    writeTask(b, "20261202-唐启云-丙任务", { status: "待办", title: "丙任务" })
+
+    const { code, out } = await runCli(["workspace", "--cwd", ws])
+    expect(code).toBe(0)
+    expect(out.join("\n")).toContain("任务概览：无进行中或阻塞任务")
+    expect(existsSync(join(a, ".toolkit"))).toBe(false)
+    expect(existsSync(join(b, ".toolkit"))).toBe(false)
+  })
+})
+
 describe("工作区根路由壳（CLI 契约）", () => {
   it("--dry-run 输出计划但不写文件", { timeout: 30000 }, async () => {
     makeRepo("ws", "a")
