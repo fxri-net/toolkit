@@ -65,6 +65,14 @@ describe("concept 命令人读口径", () => {
     expect(err.join("\n")).toContain("未找到概念")
   })
 
+  it("参考实现的检查项标注工具集源码不随包", async () => {
+    const { code, log } = await runCli(["concept", "show", "授权豁免"])
+    expect(code).toBe(0)
+    const row = log.find((item) => item.includes("工具集源码"))
+    expect(row).toBeDefined()
+    expect(row).toContain("检查（工具集源码，不随包）：")
+  })
+
   it("route 按口语命中概念", async () => {
     const { code, log } = await runCli(["concept", "route", "帮我把提交历史整理一下"])
     expect(code).toBe(0)

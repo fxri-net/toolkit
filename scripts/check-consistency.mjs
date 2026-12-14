@@ -264,6 +264,71 @@ for (const name of skillNames) {
   }
 }
 
+// 源码内部符号泄漏：随包技能正文只写用户可观察行为，不写源码仓里的内部标识
+function collectRepoIdentifiers() {
+  const ids = new Map()
+  const walk = (dir, out = []) => {
+    for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const next = `${dir}/${entry.name}`
+      if (entry.isDirectory()) {
+        if (entry.name === "__tests__" || entry.name === "node_modules") continue
+        walk(next, out)
+      } else if (/\.(ts|mts|cts|js|mjs|cjs)$/.test(entry.name)) {
+        out.push(next)
+      }
+    }
+    return out
+  }
+  for (const top of ["src", "scripts"].filter((dir) => existsSync(join(root, dir)))) {
+    for (const file of walk(top)) {
+      const text = read(file)
+      for (const matched of text.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)/g)) {
+        if (!ids.has(matched[1])) ids.set(matched[1], file)
+      }
+    }
+  }
+  return ids
+}
+
+// 公开契约面：文档、模板、schema 与概念目录已公开展示的标识不算泄漏
+function collectPublicText() {
+  const parts = []
+  const walkText = (dir, out = []) => {
+    for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const next = `${dir}/${entry.name}`
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name === "dist") continue
+        walkText(next, out)
+      } else if (/\.(md|json|ts|tsx|vue|css|mjs|js)$/.test(entry.name)) {
+        out.push(next)
+      }
+    }
+    return out
+  }
+  for (const top of ["docs", "templates", "schemas", "concepts"].filter((dir) => existsSync(join(root, dir)))) {
+    for (const file of walkText(top)) parts.push(read(file))
+  }
+  for (const file of ["README.md", "SPEC.md"].filter((path) => existsSync(join(root, path)))) parts.push(read(file))
+  return parts.join("\n")
+}
+
+const repoIdentifiers = collectRepoIdentifiers()
+const publicText = collectPublicText()
+for (const name of skillNames) {
+  for (const file of skillMarkdowns(`skills/${name}`)) {
+    if (!file.endsWith(".md")) continue
+    const text = read(file)
+    for (const matched of text.matchAll(/`([^`\n]+)`/g)) {
+      const token = (matched[1] ?? "").trim()
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(token)) continue
+      if (!/^[A-Z][A-Z0-9_]{3,}$/.test(token) && !/^[a-z]+[A-Z][A-Za-z0-9]*$/.test(token)) continue
+      if (!repoIdentifiers.has(token) || publicText.includes(token)) continue
+      const line = text.slice(0, matched.index).split("\n").length
+      errors.push(`${file} L${line} 写了源码内部符号「${token}」：改为用户可观察的行为表述，不引用本仓源码标识`)
+    }
+  }
+}
+
 // 通用技能规范中立性：writing-skill 面向所有技能包，正文不得出现某产品的命令、路径与包内文件名
 // 去 frontmatter（name / source 属本包登记）与版本行（随包分发声明），其余正文按实现中立检查
 function stripFrontmatter(text) {
@@ -787,6 +852,7 @@ function fixHint(error) {
     return "按默认拒绝 + 闸门确认模型改写 skills/fxri-plan-task/references/gate-auth.md"
   }
   if (/通用技能规范出现/.test(error)) return "改为实现中立表述：用所在包 / 技能源目录 / 版本工具等角色词，不写产品名、命令与包内路径"
+  if (/源码内部符号/.test(error)) return "改为用户可观察的行为表述，不引用本仓源码内部标识；确需引用时先在公开文档 / schema / 模板中登记"
   if (/版本双写位不一致|未声明 metadata\.version/.test(error)) return "运行 toolkit skill bump <技能名> patch 同步 frontmatter 与正文两处版本"
   if (/技能表|skills\/README\.md|docs\/guide\.md/.test(error)) {
     return "以 skills/<名>/SKILL.md 为准改该表对应行；版本先跑 toolkit skill bump <名> patch 再同步"

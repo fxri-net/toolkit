@@ -47,7 +47,7 @@ toolkit concept run history-compaction check --range origin/main..HEAD
 - 整句口语用 `route`，`--match` 只做字面辅助。
 - 概念条目只描述可迁移内容：`triggers`（用户口语触发词）、`variants`（变体）、`related`（相关概念）与 `adoption`（前置、步骤、涉及文件）。
 - `triggers` 是示例语料（每个概念必填），不是闭集；匹配以语义与 `signals` 为主，`--match` 只做字面辅助。
-- 命中参考实现时，`show` 末尾单独输出「可选参考实现（需安装 @fxri/toolkit）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查。
+- 命中参考实现时，`show` 末尾单独输出「可选参考实现（需安装 @fxri/toolkit）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查；人读输出中的检查项标注「工具集源码，不随包」。
 - 参考实现是可选的：只有能登记具体命令 / 技能 / 模板 / 检查的概念才登记，其余概念只提供本体与采纳步骤；未登记不影响 `show` 输出概念详情。
 - 概念包（`bundles`）把一组概念按场景组合，与规则预设、技能推荐包分属不同层。
 - `run <id>` 不带 action 时列出该概念的可用动作；未知 id 或 action 报错并提示可用项。

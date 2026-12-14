@@ -294,7 +294,7 @@ describe("文档一致性：规划态与执行态分离", () => {
   // 版本回落漏掉主题 / 契约 / 快照任一类都会让未发布状态失真；交错重叠组不先拆分必然隔离失败
   it("版本重判覆盖全部未发布产物且交错重叠先拆分", () => {
     const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
-    for (const phrase of ["覆盖全部未发布版本产物", "每个终态提交里最多一次增量", "THEME_VERSION", "交错重叠", "拆不开即中止"]) {
+    for (const phrase of ["覆盖全部未发布版本产物", "每个终态提交里最多一次增量", "主题头注释", "交错重叠", "拆不开即中止"]) {
       expect(reference, `history-compaction 缺少「${phrase}」`).toContain(phrase)
     }
   })

@@ -218,6 +218,33 @@ describe("规范一致性：技能离线自包含（C-49）", () => {
   })
 })
 
+// 源码内部符号泄漏：随包技能正文只写行为表述，不引用源码仓内部标识
+describe("规范一致性：随包技能不写源码内部符号", () => {
+  const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }
+
+  it("引用源码声明的内部符号时报 error", () => {
+    const root = createFixture({
+      ...base,
+      "src/demo.ts": "export const DEMO_INTERNAL_LIMIT = 10\n",
+      "skills/fxri-demo/references/task-spec.md": "# 任务规范\n\n上限为 `DEMO_INTERNAL_LIMIT`。\n",
+    })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("源码内部符号")
+  })
+
+  it("公开文档已登记的符号放行", () => {
+    const root = createFixture({
+      ...base,
+      "src/demo.ts": "export const DEMO_PUBLIC_LIMIT = 10\n",
+      "docs/demo.md": "DEMO_PUBLIC_LIMIT 是公开上限。\n",
+      "skills/fxri-demo/references/task-spec.md": "# 任务规范\n\n上限为 `DEMO_PUBLIC_LIMIT`。\n",
+    })
+    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
+    expect(result.status).toBe(0)
+  })
+})
+
 // 站点导航锚点：锚点按标题归一比对，写错即报 error（页面标题见 docs/faq.md 的 H2）
 const faqDoc = ["# 常见问题", "", "## 安装与环境", "", "### 示例问题", "", "略。", ""].join("\n")
 

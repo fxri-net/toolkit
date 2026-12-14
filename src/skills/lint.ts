@@ -454,6 +454,8 @@ function checkSensitive(target: SkillTarget, files: SkillFile[], issues: SkillLi
 
 // 通用技能不写本仓专有实现：入口与 references 同时生效，生成物豁免
 function checkRepoSpecific(files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
+  // 模板文件与包内入口随包分发，用户项目也能拿到；技能引用它们不算本仓源码路径
+  const templateFiles = collectTemplateFiles()
   for (const file of files) {
     const inFace = file.rel === SKILL_ENTRY || file.rel.startsWith(`${REFERENCES_DIR}/`)
     if (!inFace || !file.rel.endsWith(".md") || REPO_SPECIFIC_EXEMPT.has(file.rel)) continue
@@ -470,7 +472,44 @@ function checkRepoSpecific(files: SkillFile[], issues: SkillLintIssue[], overrid
         pushIssue(issues, file.abs, "error", pattern.code, `通用技能不写本仓专有实现：${matched[0]}（改为角色表述或占位符）`, line)
       }
     }
+    // 裸源码文件名：反引号内出现源码类扩展名文件时，只放行随包模板与包内分发路径，其余视为本仓实现
+    for (const matched of text.matchAll(/`([^`\n]+)`/g)) {
+      const token = (matched[1] ?? "").trim()
+      if (!isSourceFileName(token) || isDistributedPathOrTemplate(token, templateFiles)) continue
+      if (token.startsWith("src/") || token.startsWith("scripts/")) continue
+      const line = text.slice(0, matched.index).split("\n").length
+      pushIssue(issues, file.abs, "error", "repo-file", `通用技能不写本仓专有实现：${token}（只引安装后仍存在的文件，或改为角色表述 / 占位符）`, line)
+    }
   }
+}
+
+// 源码类文件名判定：要求文件名主体以字母数字开头，排除 `.ts` 这类纯扩展名清单
+function isSourceFileName(token: string): boolean {
+  const base = token.split("/").pop() ?? ""
+  return /^[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte)$/.test(base)
+}
+
+// 分发面路径或模板文件：包内目录前缀，或与随包模板同后缀 / 同名
+function isDistributedPathOrTemplate(token: string, templateFiles: string[]): boolean {
+  if (/^(dist|templates|concepts|schemas|skills)\//.test(token)) return true
+  const base = token.split("/").pop() ?? ""
+  return templateFiles.some((file) => file.endsWith(`/${token}`) || file.split("/").pop() === base)
+}
+
+// 读取随包模板文件列表：模板会写入用户项目，技能引用它们是合法的；包外或缺失时返回空
+function collectTemplateFiles(): string[] {
+  const templatesDir = join(dirname(skillsSourceDir()), "templates")
+  if (!existsSync(templatesDir)) return []
+  const out: string[] = []
+  const walk = (dir: string, prefix: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+      if (entry.isDirectory()) walk(join(dir, entry.name), rel)
+      else out.push(`templates/${rel}`)
+    }
+  }
+  walk(templatesDir, "")
+  return out
 }
 
 // 任务区路径按角色引用：目录名可经 task.dir 配置，正文写 `.tasks` 字面须同行声明默认值

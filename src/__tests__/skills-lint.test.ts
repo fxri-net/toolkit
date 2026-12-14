@@ -252,6 +252,24 @@ describe("通用技能不写本仓专有实现", () => {
     writeSkill(root, "fxri-alpha", { extraBody: "示例：`demo-cli inspect --dir ./src/api/base`" })
     expect(codes(lintSkills({ dirs: [root] }))).not.toContain("repo-path")
   })
+
+  it("裸源码文件名按分发面白名单判定", () => {
+    const bad = makeRoot()
+    writeSkill(bad, "fxri-alpha", { extraBody: "行为由 `plan.ts` 决定。" })
+    expect(codes(lintSkills({ dirs: [bad] }))).toContain("repo-file")
+
+    const template = makeRoot()
+    writeSkill(template, "fxri-beta", { extraBody: "主题文件 `theme/width-init.ts` 与 `components/WidthToggle.vue` 写入用户站点。" })
+    expect(codes(lintSkills({ dirs: [template] }))).not.toContain("repo-file")
+
+    const entry = makeRoot()
+    writeSkill(entry, "fxri-gamma", { extraBody: "CLI 入口脚本如 `dist/cli.js`。" })
+    expect(codes(lintSkills({ dirs: [entry] }))).not.toContain("repo-file")
+
+    const ext = makeRoot()
+    writeSkill(ext, "fxri-delta", { extraBody: "常规源码与文档扩展名：`.ts` / `.md`。" })
+    expect(codes(lintSkills({ dirs: [ext] }))).not.toContain("repo-file")
+  })
 })
 
 describe("任务区路径按角色引用", () => {

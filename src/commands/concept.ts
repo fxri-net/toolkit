@@ -296,7 +296,7 @@ function printConcept(concept: Concept, reference: ConceptReferenceEntry | null)
   if (reference.commands.length > 0) console.log(line.hint(`    命令：${reference.commands.join("、")}`))
   if (reference.skills.length > 0) console.log(line.hint(`    技能：${reference.skills.join("、")}`))
   if (reference.templates.length > 0) console.log(line.hint(`    模板：${reference.templates.join("、")}`))
-  if (reference.checks.length > 0) console.log(line.hint(`    检查：${reference.checks.join("、")}`))
+  if (reference.checks.length > 0) console.log(line.hint(`    检查（工具集源码，不随包）：${reference.checks.join("、")}`))
 }
 
 // 按扩展名计数摘要：数量降序、同数按扩展名排序，保证输出稳定
