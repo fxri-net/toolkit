@@ -43,6 +43,25 @@ export const PREFLIGHT_FACES = ["deps", "code", "docs", "skills", "templates"]
 // CI 凭证要求的平台：缺一不算通过
 export const CI_PLATFORMS = ["github", "gitlab"]
 
+// CI 凭证提交绑定：空值不匹配；完全一致匹配；短 SHA 至少 7 位才允许前缀匹配
+export function matchesCiCommit(receiptCommit, expectedCommit) {
+  const receipt = String(receiptCommit ?? "").trim().toLowerCase()
+  const expected = String(expectedCommit ?? "").trim().toLowerCase()
+  if (!receipt || !expected) return false
+  if (receipt === expected) return true
+  const prefix = (short, long) => short.length >= 7 && long.startsWith(short)
+  return prefix(receipt, expected) || prefix(expected, receipt)
+}
+
+// 选平台内属于目标提交的最新凭证；无匹配返回 null
+export function selectCiReceipt(receipts, platform, expectedCommit) {
+  return (
+    receipts
+      .filter((entry) => entry.platform === platform && matchesCiCommit(entry.commit, expectedCommit))
+      .sort((a, b) => Date.parse(b.at ?? "") - Date.parse(a.at ?? ""))[0] ?? null
+  )
+}
+
 // 验证惰性面：版本号与更新日志不影响运行时产物与测试结果，差异只落在这里时可继承凭证
 export const LAZY_PATHS = ["package.json", "CHANGELOG.md", "docs/changelog.md"]
 export const LAZY_PREFIXES = [".changeset/"]

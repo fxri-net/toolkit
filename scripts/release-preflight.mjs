@@ -11,12 +11,30 @@ import {
   collectRepoEntries,
   evaluateFaces,
   evaluatePreflight,
+  matchesCiCommit,
   readCiReceipts,
+  selectCiReceipt,
 } from "./verify-receipt.mjs"
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-const flags = new Set(process.argv.slice(2))
-const requireCi = flags.has("--require-ci")
+const argv = process.argv.slice(2)
+const flags = new Set(argv)
+// 默认要求 CI；--no-ci 仅供「先发版后推送」显式放行，--require-ci 保留兼容
+const requireCi = !flags.has("--no-ci")
+
+// 取选项值：缺省返回 undefined，由调用方判定必填
+function option(name) {
+  const index = argv.indexOf(name)
+  return index >= 0 ? argv[index + 1] : undefined
+}
+
+// CI 目标提交：优先 --commit；缺省取当前 HEAD；git 不可用时返回空串由调用方报错
+function resolveCommit() {
+  const fromArg = option("--commit")
+  if (fromArg) return fromArg.trim()
+  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" })
+  return result.status === 0 ? (result.stdout ?? "").trim() : ""
+}
 
 const toolchain = {
   node: process.version.replace(/^v/, ""),
@@ -44,7 +62,12 @@ for (const [id, faces] of Object.entries(STEP_FACES)) {
 }
 
 const faceState = evaluateFaces({ entries, stepsByFace, toolchain, platform, cacheRoot, reuse: true })
-const ci = requireCi ? readCiReceipts(cacheRoot) : null
+const expected = requireCi ? resolveCommit() : ""
+if (requireCi && !expected) {
+  console.error("✖ 无法确定 CI 目标提交：请用 --commit <sha> 指定，或确保 git 可用")
+  process.exit(2)
+}
+const ci = requireCi ? readCiReceipts(cacheRoot).filter((entry) => matchesCiCommit(entry.commit, expected)) : null
 const verdict = evaluatePreflight({ faceState, ci })
 
 console.log("发版预检：")
@@ -60,10 +83,13 @@ for (const face of FACES) {
   }
 }
 if (requireCi) {
+  console.log(`CI 目标提交：${expected.slice(0, 7)}`)
   for (const item of CI_PLATFORMS) {
-    const receipt = ci.find((entry) => entry.platform === item)
-    console.log(`- CI ${item}：${receipt ? receipt.result : "缺失"}`)
+    const receipt = selectCiReceipt(ci, item, expected)
+    console.log(`- CI ${item}：${receipt ? `${receipt.result}（${String(receipt.commit).slice(0, 7)}）` : "缺失"}`)
   }
+} else {
+  console.log("CI：本次不要求（--no-ci）")
 }
 
 if (verdict.ready) {

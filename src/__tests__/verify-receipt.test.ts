@@ -9,10 +9,12 @@ import {
   faceFingerprint,
   faceOf,
   isLazyPath,
+  matchesCiCommit,
   normalizeForFingerprint,
   readCiReceipts,
   receiptUsable,
   recordCiReceipt,
+  selectCiReceipt,
   stepsHash,
   writeReceipt,
 } from "../../scripts/verify-receipt.mjs"
@@ -172,6 +174,48 @@ describe("发版预检判定", () => {
   })
 })
 
+describe("CI 凭证提交绑定", () => {
+  const full = "559ee5ded1552068d4b94764299eeb4c76920374"
+
+  it("同提交或至少 7 位前缀可匹配", () => {
+    expect(matchesCiCommit(full, full)).toBe(true)
+    expect(matchesCiCommit("559ee5d", full)).toBe(true)
+    expect(matchesCiCommit(full, "559ee5d")).toBe(true)
+  })
+
+  it("旧提交不匹配", () => {
+    expect(matchesCiCommit("cd8e63e", full)).toBe(false)
+    expect(matchesCiCommit("cd8e63ea1b0c4d8f9e7a6b5c4d3e2f1a0b9c8d7e", full)).toBe(false)
+  })
+
+  it("缺失或过短前缀不匹配", () => {
+    expect(matchesCiCommit("", full)).toBe(false)
+    expect(matchesCiCommit(undefined, full)).toBe(false)
+    expect(matchesCiCommit("559ee", full)).toBe(false)
+  })
+})
+
+describe("CI 凭证选择", () => {
+  const full = "559ee5ded1552068d4b94764299eeb4c76920374"
+  const receipts = [
+    { platform: "github", commit: full, result: "success", at: "2026-12-14T10:00:00Z" },
+    { platform: "github", commit: full, result: "failed", at: "2026-12-14T12:00:00Z" },
+    { platform: "github", commit: "cd8e63e", result: "success", at: "2026-12-14T13:00:00Z" },
+  ]
+
+  it("同平台多个凭证取匹配目标提交的最新一份", () => {
+    expect(selectCiReceipt(receipts, "github", full)?.result).toBe("failed")
+  })
+
+  it("无匹配返回 null", () => {
+    expect(selectCiReceipt(receipts, "github", "b8ac8d3")).toBeNull()
+  })
+
+  it("平台缺失返回 null", () => {
+    expect(selectCiReceipt(receipts, "gitlab", full)).toBeNull()
+  })
+})
+
 describe("CI 凭证读写", () => {
   it("按平台记录并可读回，同平台新结论覆盖旧结论", () => {
     const root = tempDir()
@@ -180,8 +224,10 @@ describe("CI 凭证读写", () => {
     recordCiReceipt(cacheRoot, { platform: "gitlab", commit: "abc", result: "success", at: "t1" })
     expect(readCiReceipts(cacheRoot).map((entry) => entry.platform).sort()).toEqual(["github", "gitlab"])
 
-    recordCiReceipt(cacheRoot, { platform: "github", commit: "abc", result: "success", at: "t2" })
-    expect(readCiReceipts(cacheRoot).find((entry) => entry.platform === "github")?.result).toBe("success")
+    recordCiReceipt(cacheRoot, { platform: "github", commit: "def", result: "success", at: "t2" })
+    const github = readCiReceipts(cacheRoot).find((entry) => entry.platform === "github")
+    expect(github?.result).toBe("success")
+    expect(github?.commit).toBe("def")
   })
 })
 
