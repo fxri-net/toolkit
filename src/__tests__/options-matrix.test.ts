@@ -1261,6 +1261,10 @@ describe("task 写确认的 TTY 判定", () => {
           "",
           "- 无",
           "",
+          "## 回滚",
+          "",
+          "单提交回退",
+          "",
         ].join("\n"),
       )
       const r = await runCli(["task", "update", file.replace(/\.md$/, ""), "--dir", dir, "--status", "进行中", "--plan-hash", "20261202-abcdef123456", "--user-message", "执行", "--intent", "执行"])

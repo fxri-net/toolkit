@@ -13,6 +13,7 @@ import {
   parsePlanId,
   parsePlanTable,
   planIdFor,
+  planRowBehavior,
   readPlanTable,
   requirementItemOf,
   showPlanTable,
@@ -28,7 +29,7 @@ function planRowsOrThrow(table: string): PlanRow[] {
   return parsed.rows
 }
 
-// 计划表授权列：只有开工闸门确认后才写「已授权」；授权列为「单独授权」的行轮到该行须再次给出闸门
+// 计划表授权列：只有用户确认后才写「已授权」；不可逆风险由表下披露块表达，不占授权列
 function assertPlanAuthorized(rows: PlanRow[], content: string): void {
   const title = titleOf(content)
   let matched = title ? rows.find((row) => row.task === title) : undefined
@@ -36,11 +37,8 @@ function assertPlanAuthorized(rows: PlanRow[], content: string): void {
   if (!matched && !title && rows.length === 1) matched = rows[0]
   if (!matched) throw new Error("计划表中未找到本任务所在行；先重出计划表并确认任务名一致")
   // 类型一致性：过程 / 分析行不建档、不提交；出现任务档说明出表时类型选错
-  if (matched.type === "过程" || matched.type === "分析") {
+  if (!planRowBehavior(matched.type).hasTaskFile) {
     throw new Error(`计划行类型为「${matched.type}」：该类型不建档、不提交；请把该行改为「任务」，或删掉多余的任务档`)
-  }
-  if (matched.authorization === "单独授权") {
-    throw new Error("本行授权为「单独授权」：轮到该行须先按影响对象单独给出闸门并取得用户确认，不能沿用整表授权")
   }
   if (matched.authorization !== "已授权") {
     throw new Error(`计划表授权仍为「${matched.authorization || "待授权"}」：授权到达后先重出并在回复正文展示计划表，再转「进行中」`)
@@ -54,7 +52,7 @@ export function checkPlanPrefiling(rows: PlanRow[], tableHash: string, tasksDir:
   const missing: string[] = []
   const mismatched: string[] = []
   for (const row of rows) {
-    if (row.type !== "任务" && row.type !== "仅建档") continue
+    if (!planRowBehavior(row.type).hasTaskFile) continue
     const entries = filed.filter((entry) => normalizeTaskTitle(entry.title) === normalizeTaskTitle(row.task))
     if (entries.length === 0) {
       missing.push(row.task)
@@ -81,7 +79,7 @@ function assertPlanPrefiled(rows: PlanRow[], tableHash: string, tasksDir: string
 // 需求项门禁：一条用户消息可含多个需求项，各自建任务；多需求项计划里需求 ID 唯一，
 // 任务档用「> 需求项：R<n> <用户可见结果>」声明对应项。单任务计划不要求。
 export function checkPlanRequirements(rows: PlanRow[], content?: string): { ok: boolean; detail?: string } {
-  const executable = rows.filter((row) => row.type === "任务" || row.type === "仅建档")
+  const executable = rows.filter((row) => planRowBehavior(row.type).hasTaskFile)
   if (executable.length <= 1) return { ok: true }
   const ids = executable.map((row) => row.requirement.trim())
   if (ids.some((id) => !/^R\d+$/.test(id))) {
@@ -146,7 +144,7 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
     if (input.content !== undefined) assertPlanAuthorized(rows, input.content)
     if (!isPlanShown(input.cwd, provided)) {
       throw new Error(
-        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)}，再重试`,
+        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)} --pasted "<表格原文>"，再重试`,
       )
     }
     if (input.content !== undefined && titleOf(input.content)) {
@@ -174,7 +172,7 @@ export function checkPlanSerialOrder(input: { cwd: string; tasksDir: string; con
   if (!current) return { ok: true }
   const tasks = collectPlanTasks(input.tasksDir, hash)
   for (const row of parsed.rows) {
-    if (row.type !== "任务" || row.order >= current.order) continue
+    if (!planRowBehavior(row.type).countsProgress || row.order >= current.order) continue
     const task = tasks.find((item) => item.title === row.task)
     if (!task) continue
     if (!isResolved(task)) {
@@ -202,7 +200,7 @@ export function checkPlanDisplayed(input: { cwd: string; tasksDir: string; conte
   if (isPlanShown(input.cwd, hash)) return { ok: true }
   return {
     ok: false,
-    detail: `未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, hash)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, hash)}，再重试`,
+    detail: `未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, hash)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, hash)} --pasted "<表格原文>"，再重试`,
   }
 }
 
@@ -218,7 +216,7 @@ export function checkPlanLease(input: { cwd: string; tasksDir: string; content: 
   if (!hash) return { ok: true }
   if (isExternalTasksDir(input.tasksDir, input.cwd)) return { ok: true }
   if (readPlanTable(input.cwd, hash)) return { ok: true }
-  return { ok: false, detail: `计划表租约已过期或缓存缺失：${hash}；先运行 toolkit task plan --show ${hash} 重印表格并续租` }
+  return { ok: false, detail: `计划表租约已过期或缓存缺失：${hash}；先运行 toolkit task plan --show ${hash} 重印表格并续租，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, hash)} --pasted "<表格原文>"` }
 }
 
 // 租约断言：提交路径用，失败即抛错由调用方统一捕获
@@ -241,6 +239,10 @@ export function checkPlanConsistency(input: { cwd: string; tasksDir: string; con
   if (!title) return { ok: true }
   const matched = parsed.rows.filter((row) => row.task === title)
   if (matched.length !== 1) return { ok: false, detail: `计划表中未唯一定位到任务「${title}」；先重出计划表并核对标题` }
+  const row = matched[0]!
+  if (row.authorization !== "已授权") {
+    return { ok: false, detail: `计划表本行仍为「${row.authorization}」：先完成授权并重出计划表，再验收或提交` }
+  }
   return { ok: true }
 }
 

@@ -1,6 +1,6 @@
 // 任务档写实校验：常规档须有背景 / 实施方案 / 影响范围 / 验证方式，
 // 轻量档须有对象 / 改动 / 时间 / 撤销 / 产物位置；含占位标记即视为未落档。
-const REQUIRED_SECTIONS = ["## 背景", "## 实施方案", "## 影响范围", "## 验证方式"]
+const REQUIRED_SECTIONS = ["## 背景", "## 实施方案", "## 影响范围", "## 验证方式", "## 回滚"]
 const LIGHT_FIELDS = ["- 对象：", "- 改动：", "- 时间：", "- 撤销 / 回滚：", "- 产物位置："]
 
 export interface CompletenessResult {

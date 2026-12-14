@@ -195,7 +195,7 @@ describe("任务级提交隔离", () => {
     expect(existsSync(planFile)).toBe(true)
   })
 
-  it("计划末尾有分析行时，末位任务提交即出结束汇报", () => {
+  it("计划末尾有未收口分析行时保留缓存并补过程行", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeFileSync(join(dir, "b.txt"), "b\n")
@@ -226,7 +226,9 @@ describe("任务级提交隔离", () => {
     expect(result.report?.kind).toBe("final")
     expect(result.reportText?.[0]).toContain("进度：2/2")
     expect(result.reportText?.[0]).toContain("当前：20261201-测试-任务乙（已完成）")
-    expect(result.reportText?.[1]).toBe("计划结束：任务（2） · 已完成（2）")
+    expect(result.reportText?.[1]).toBe("过程行：0/1（未收口 1）")
+    expect(result.reportText?.[2]).toBe("计划结束：任务（2） · 已完成（2）")
+    expect(existsSync(join(planDir, `${plan}.md`))).toBe(true)
   })
 
   it("计划表结构与任务档不一致时阻断提交", () => {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { markPlanShown, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
+import { isPlanShown, markPlanShown, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../tasks/plan"
 import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { validateTasks } from "../tasks/validate"
 import { tempDir, writeActiveTask, writeArchiveFile } from "./helpers"
@@ -319,5 +319,48 @@ describe("计划门禁：错误分支与边界", () => {
     expect(validateTasks(tasksDir, root).issues.filter((issue) => issue.check === "plan-schema")).toHaveLength(0)
     writeActiveTask(tasksDir, "20261203-测试-进行.md", { status: "进行中", title: "进行任务", body: `> 计划：${id}` })
     expect(validateTasks(tasksDir, root).issues.filter((issue) => issue.check === "plan-schema").length).toBeGreaterThan(0)
+  })
+})
+
+describe("计划门禁：重印不自动标记", () => {
+  it("show 与 resume 只重印续租，不自动标记已展示", () => {
+    const root = tempDir("fxts-tk-plan-reprint-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    const id = planIdFor(root, hash)
+    expect(showPlan(root, hash, tasksDir)).toBeTruthy()
+    expect(isPlanShown(root, hash)).toBe(false)
+    const resumed = resumePlan({ cwd: root, tasksDir, content: `# 任务\n\n> 计划：${id}` })
+    expect(resumed.ok).toBe(true)
+    expect(isPlanShown(root, hash)).toBe(false)
+  })
+})
+
+describe("计划门禁：验收/提交一致性", () => {
+  it("本行仍为待授权时一致性失败", () => {
+    const root = tempDir("fxts-tk-plan-consistency-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    const id = planIdFor(root, hash)
+    const result = checkPlanConsistency({ cwd: root, tasksDir, content: `# 任务\n\n> 计划：${id}` })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain("待授权")
+  })
+
+  it("本行已授权时一致性通过", () => {
+    const root = tempDir("fxts-tk-plan-consistency-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const tasksDir = join(root, ".tasks")
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    const id = planIdFor(root, hash)
+    expect(checkPlanConsistency({ cwd: root, tasksDir, content: `# 任务\n\n> 计划：${id}` }).ok).toBe(true)
   })
 })

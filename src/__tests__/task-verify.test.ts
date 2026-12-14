@@ -291,6 +291,10 @@ describe("改动面验收", () => {
       "",
       "- 无",
       "",
+      "## 回滚",
+      "",
+      "单提交回退",
+      "",
     ].join("\n")
     writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
     const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
@@ -334,6 +338,10 @@ describe("改动面验收", () => {
       "",
       "- 无",
       "",
+      "## 回滚",
+      "",
+      "单提交回退",
+      "",
     ].join("\n")
     writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
     const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
@@ -376,6 +384,10 @@ describe("改动面验收", () => {
       "## 验证方式",
       "",
       "- 无",
+      "",
+      "## 回滚",
+      "",
+      "单提交回退",
       "",
     ].join("\n")
     writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)

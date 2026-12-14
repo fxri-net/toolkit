@@ -6,6 +6,7 @@ import { PLAN_RESUME_HEADING, planHeading } from "../commands/task"
 import {
   PLAN_TTL_MS,
   clearPlanCache,
+  hasUnresolvedNonTaskRows,
   isPlanShown,
   markPlanShown,
   mergePlanRows,
@@ -16,6 +17,8 @@ import {
   parsePlanTable,
   planHash,
   planIdFor,
+  planRowBehavior,
+  samePlanPasted,
   planNotePath,
   planTempFile,
   positionFromTasks,
@@ -311,5 +314,49 @@ describe("需求项粒度", () => {
   it("需求 ID 重复或非法时报错", () => {
     expect(checkPlanRequirements(parsePlanRows(["R1|任务甲|原句|任务|已授权|待执行", "R1|任务乙|原句|任务|已授权|待执行"])).ok).toBe(false)
     expect(checkPlanRequirements(parsePlanRows(["A1|任务甲|原句|任务|已授权|待执行", "R2|任务乙|原句|任务|已授权|待执行"])).ok).toBe(false)
+  })
+})
+
+describe("计划表授权闭集", () => {
+  it("旧值「单独授权」给出移除提示，不再静默放行或当成待授权", () => {
+    const legacy = [
+      "| 顺序 | 需求 ID | 工作项 | 原始指令 | 类型 | 授权 | 状态 |",
+      "| --- | --- | --- | --- | --- | --- | --- |",
+      "| 1 | R1 | 任务 | 原句 | 任务 | 单独授权 | 待执行 |",
+    ].join("\n")
+    const parsed = parsePlanTable(legacy)
+    expect(parsed.error).toContain("已移除")
+  })
+})
+
+describe("计划表贴出比对", () => {
+  it("只容忍 CRLF / 行尾空白 / 首尾空行差异，内容不同即拒绝", () => {
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    expect(samePlanPasted(table, `${table.replace(/\n/g, "\r\n")}\r\n`)).toBe(true)
+    expect(samePlanPasted(table, table.replace("任务", "任务甲"))).toBe(false)
+  })
+})
+
+describe("类型行为派生", () => {
+  it("类型只表达交付形态，建档 / 提交 / 进度由派生表决定", () => {
+    expect(planRowBehavior("任务")).toEqual({ hasTaskFile: true, commits: true, countsProgress: true, requiresDeliverable: true })
+    expect(planRowBehavior("仅建档")).toEqual({ hasTaskFile: true, commits: false, countsProgress: false, requiresDeliverable: false })
+    expect(planRowBehavior("过程").hasTaskFile).toBe(false)
+    expect(planRowBehavior("分析").countsProgress).toBe(false)
+  })
+})
+
+describe("计划收口", () => {
+  it("过程 / 分析行未终结时保留缓存，全部收口后允许清理", () => {
+    const open = renderPlanTable(parsePlanRows([
+      "R1|任务|原句|任务|已授权|已完成",
+      "R2|过程|原句|过程|已授权|待执行",
+    ]))
+    expect(hasUnresolvedNonTaskRows(open)).toBe(true)
+    const done = renderPlanTable(parsePlanRows([
+      "R1|任务|原句|任务|已授权|已完成",
+      "R2|过程|原句|过程|已授权|已完成",
+    ]))
+    expect(hasUnresolvedNonTaskRows(done)).toBe(false)
   })
 })

@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo 
 import { externalTasksDirNotice } from "../tasks/external-dir"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
-import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, sweepPlanTemps, writePlanTemp, type PlanRow } from "../tasks/plan"
+import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../tasks/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
 import { formatReportText } from "../tasks/brief"
 import { pairWaiverInputs } from "../tasks/waivers"
@@ -1058,25 +1058,34 @@ export function registerTasksCommands(program: Command): void {
   // 计划表：固定列渲染到 .toolkit/cache/plan，保留 24 小时供校验；--show 重印并续租
   tasksCmd
     .command("plan")
-    .description("渲染计划表并输出哈希与标识；--shown 标记已展示，--show 重印并续租；JSON 含 notePath（便笺）")
+    .description("渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show / resume 只重印不标记已展示；JSON 含 notePath（便笺）")
     .option("--row <row>", "计划行（可重复）：需求ID|工作项|原始指令|类型|授权|状态", collectRow, [])
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
-    .option("--shown <hash>", "标记计划表已贴入回复正文：同一计划再次出表只提示「已展示」")
-    .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用）")
+    .option("--shown <hash>", "标记计划表已贴入回复正文：须同时提供 --pasted <表格原文>，与缓存表逐字一致")
+    .option("--pasted <text>", "确认展示时必填：已贴入回复的完整计划表原文，须与打印表格逐字一致")
+    .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用；不自动标记已展示）")
     .option("--revise <hash>", "修订已有计划：沿用计划标识重写表格；非状态列变化时作废展示标记，仅状态变化保留确认")
     .option("--merge-into <hash>", "合并计划：把 --from 的计划行并入目标计划（标题须唯一）")
     .option("--from <hash>", "被合并的来源计划（可重复，与 --merge-into 配合）", collectValue, [])
     .option("--expect-revision <hash>", "乐观锁：当前修订哈希与传入不一致时拒绝写入")
-    .action(async (options: { row?: string[]; show?: string; shown?: string; revise?: string; mergeInto?: string; from?: string[]; expectRevision?: string; format?: string }) => {
+    .action(async (options: { row?: string[]; show?: string; shown?: string; pasted?: string; revise?: string; mergeInto?: string; from?: string[]; expectRevision?: string; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       if (!assertJsonFormat(options.format)) return
       try {
+        if (!options.shown && options.pasted !== undefined) throw new Error("--pasted 只能与 --shown 一起使用")
         const cwd = process.cwd()
         const dir = resolveTasksPath(undefined)
         if (options.shown) {
           const hash = normalizePlanHash(options.shown)
           if (!hash) throw new Error(`计划标识格式非法：${options.shown}；应为 YYYYMMDD-<hash>`)
-          if (!readPlanTable(cwd, hash)) throw new Error(`计划表缓存不存在：${options.shown}；先出表并贴入回复正文再标记`)
+          const table = readPlanTable(cwd, hash)
+          if (!table) throw new Error(`计划表缓存不存在：${options.shown}；先出表并贴入回复正文再标记`)
+          if (options.pasted === undefined || options.pasted.trim() === "") {
+            throw new Error(`计划表 --shown 须同时提供 --pasted <表格原文>：先贴出完整表格，再原样传入`)
+          }
+          if (!samePlanPasted(table, options.pasted)) {
+            throw new Error(`--pasted 与计划表不一致：先原样贴出完整表格再运行 --shown --pasted，未标记已展示`)
+          }
           markPlanShown(cwd, hash)
           if (options.format === "json") {
             printJson(jsonEnvelope({ command: "task plan", data: { shown: true, hash, id: planIdFor(cwd, hash) } }))
@@ -1089,7 +1098,6 @@ export function registerTasksCommands(program: Command): void {
           const hash = normalizePlanHash(options.show)
           const table = showPlan(cwd, options.show, dir)
           if (!table) throw new Error(`计划表缓存不存在：${options.show}；用 --row 重新出表`)
-          markPlanShown(cwd, hash)
           if (options.format === "json") {
             printJson(
               jsonEnvelope({
@@ -1101,7 +1109,7 @@ export function registerTasksCommands(program: Command): void {
           }
           console.log(planHeading(planIdFor(cwd, hash), planHash(table), true))
           console.log(table)
-          console.log(line.hint("工具输出用户不可见，必须贴入回复正文。"))
+          console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --shown ${planIdFor(cwd, hash)} --pasted "<表格原文>" 解除阻断。`))
           return
         }
         // 合并：把来源计划的行追加到目标计划，标题冲突直接拒绝
@@ -1215,7 +1223,7 @@ export function registerTasksCommands(program: Command): void {
         console.log(result.table)
         console.log(
           line.hint(
-            `工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --shown ${planIdFor(process.cwd(), parsePlanHash(content))} 解除开工阻断。`,
+            `工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --shown ${planIdFor(process.cwd(), parsePlanHash(content))} --pasted "<表格原文>" 解除开工阻断。`,
           ),
         )
       } catch (e) {

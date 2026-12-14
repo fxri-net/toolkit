@@ -50,8 +50,29 @@ describe("进度汇报", () => {
     expect(lines[0]).toBe("进度：2/3 · 提交：abc1234 · 当前：任务乙（阻塞） · 下一步：任务丙")
   })
 
-  it("无提交时提交号写「无」", () => {
+  it("有过程 / 分析行时补一行收口情况", () => {
     const report = buildReport({
+      file: "x.md",
+      content: block(2, 3, "任务丙"),
+      commit: "abc1234",
+      planTable: table([
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 阻塞 |",
+        "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 待执行 |",
+        "| 4 | R4 | 过程甲 | 丁 | 过程 | 已授权 | 待执行 |",
+      ]),
+      planTasks: [
+        { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 3, status: "阻塞", archived: false },
+        { title: "任务丙", current: 3, total: 3, status: "待办", archived: false },
+      ],
+    })
+    const lines = renderReport(report!)
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toBe("过程行：0/1（未收口 1）")
+  })
+
+  it("无提交时提交号写「无」", () => {    const report = buildReport({
       file: "x.md",
       content: block(2, 3, "任务丙"),
       commit: "",
@@ -163,7 +184,8 @@ describe("进度汇报", () => {
     })
     expect(report?.kind).toBe("final")
     expect(renderReport(report!)[0]).toBe("进度：1/1 · 提交：def5678 · 当前：任务甲（已完成） · 下一步：无")
-    expect(renderReport(report!)[1]).toBe("计划结束：任务（1） · 已完成（1）")
+    expect(renderReport(report!)[1]).toBe("过程行：0/1（未收口 1）")
+    expect(renderReport(report!)[2]).toBe("计划结束：任务（1） · 已完成（1）")
   })
 
   it("输出为纯文本：不含代码块、表格与 Markdown 标记", () => {

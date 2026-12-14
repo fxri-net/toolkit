@@ -7,15 +7,16 @@ import { compactDate } from "../date"
 import { artifactDir, entityNameFromKey, entityPath } from "../runtime-artifacts"
 import { findProjectRoot } from "../scope/paths"
 import { parseFrontmatter } from "./parse"
+import { normalizePasted } from "./pasted"
 import { listTaskFiles } from "./scan"
-import { ALL_STATUSES } from "./types"
+import { ALL_STATUSES, DONE_STATUSES, type TaskStatus } from "./types"
 
 export interface PlanRow {
   order: number
   requirement: string
   task: string
   instruction: string
-  type: string
+  type: PlanRowType
   authorization: string
   status: string
 }
@@ -23,10 +24,33 @@ export interface PlanRow {
 // 计划表列名与列序的单一真源：渲染、解析、文档断言与 golden 均以此为准
 export const PLAN_COLUMNS = ["顺序", "需求 ID", "工作项", "原始指令", "类型", "授权", "状态"] as const
 
-// 类型闭集：决定该行是否建档、是否执行、是否提交
+// 类型闭集：只表达交付形态；建档、提交、计进度与交付物要求由此派生，不在各模块内联判断
 export const PLAN_TYPES = ["任务", "仅建档", "过程", "分析"] as const
-// 授权列闭集：只有「已授权」能开工；「单独授权」轮到该行须单独给出闸门
-export const PLAN_AUTHORIZATIONS = ["待授权", "已授权", "单独授权"] as const
+export type PlanRowType = (typeof PLAN_TYPES)[number]
+
+export interface PlanRowBehavior {
+  // 是否需要任务档（任务 / 仅建档）
+  hasTaskFile: boolean
+  // 是否单独提交（仅任务；仅建档与相邻业务提交合并）
+  commits: boolean
+  // 是否计入进度汇报（仅任务）
+  countsProgress: boolean
+  // 是否要求可核验交付物
+  requiresDeliverable: boolean
+}
+
+export const PLAN_ROW_BEHAVIORS: Record<PlanRowType, PlanRowBehavior> = {
+  任务: { hasTaskFile: true, commits: true, countsProgress: true, requiresDeliverable: true },
+  仅建档: { hasTaskFile: true, commits: false, countsProgress: false, requiresDeliverable: false },
+  过程: { hasTaskFile: false, commits: false, countsProgress: false, requiresDeliverable: false },
+  分析: { hasTaskFile: false, commits: false, countsProgress: false, requiresDeliverable: false },
+}
+
+export function planRowBehavior(type: PlanRowType): PlanRowBehavior {
+  return PLAN_ROW_BEHAVIORS[type]
+}
+// 授权列闭集：只表达「用户是否确认」，不承载风险类别；不可逆风险由表下披露块表达
+export const PLAN_AUTHORIZATIONS = ["待授权", "已授权"] as const
 // 状态闭集：只作展示，真源是任务档 frontmatter；词表从状态真源派生，未开工的「待办」在表内写作「待执行」
 export const PLAN_STATUSES = ALL_STATUSES.map((status) => (status === "待办" ? "待执行" : status))
 
@@ -82,6 +106,9 @@ export function parsePlanTable(table: string): { rows: PlanRow[]; error?: string
       return { rows: [], error: `计划表类型非法：${type || "空"}；可选 ${PLAN_TYPES.join(" / ")}` }
     }
     const authorization = cells[5] ?? ""
+    if (authorization === "单独授权") {
+      return { rows: [], error: "计划表授权值「单独授权」已移除：远端/全局或不可恢复动作改为在表下列出风险披露（对象 / 不可恢复 / 回滚），本地可恢复动作先建恢复物后写「已授权」；请重新出表" }
+    }
     if (!PLAN_AUTHORIZATIONS.includes(authorization as (typeof PLAN_AUTHORIZATIONS)[number])) {
       return { rows: [], error: `计划表授权非法：${authorization || "空"}；可选 ${PLAN_AUTHORIZATIONS.join(" / ")}` }
     }
@@ -94,12 +121,26 @@ export function parsePlanTable(table: string): { rows: PlanRow[]; error?: string
       requirement: cells[1] ?? "",
       task: cells[2] ?? "",
       instruction: cells[3] ?? "",
-      type,
+      type: type as PlanRowType,
       authorization,
       status,
     })
   }
   return { rows }
+}
+
+// 计划表正文比对：贴出的表格与缓存表只容忍 CRLF / 行尾空白 / 首尾空行差异
+export function samePlanPasted(table: string, pasted: string): boolean {
+  return normalizePasted(table) === normalizePasted(pasted)
+}
+
+// 计划是否仍有未收口的非任务行：过程 / 分析行没有任务档，缓存需保留到它们终结；解析失败保守保留
+export function hasUnresolvedNonTaskRows(table: string): boolean {
+  const parsed = parsePlanTable(table)
+  if (parsed.error) return true
+  return parsed.rows.some(
+    (row) => !planRowBehavior(row.type).hasTaskFile && !DONE_STATUSES.includes(row.status as TaskStatus),
+  )
 }
 
 // 计划修订比较：去掉「状态」列后逐格一致，视为仅状态推进；结构不合法按实质变更处理
@@ -513,6 +554,6 @@ export function parsePlanRows(values: string[]): PlanRow[] {
     if (!PLAN_STATUSES.includes(status as (typeof PLAN_STATUSES)[number])) {
       throw new Error(`计划行状态非法：${status || "空"}；可选 ${PLAN_STATUSES.join(" / ")}（${value}）`)
     }
-    return { order: index + 1, requirement, task, instruction, type, authorization, status }
+    return { order: index + 1, requirement, task, instruction, type: type as PlanRowType, authorization, status }
   })
 }

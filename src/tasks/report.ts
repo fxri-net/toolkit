@@ -1,6 +1,7 @@
 // 待交付汇报的展示与确认：先打印并标记已打印，贴入回复正文后 --shown 才删除记录
 import { rmSync } from "node:fs"
 import { markPendingReportPrinted, readPendingReports, type PendingReportRecord } from "./commit"
+import { normalizePasted } from "./pasted"
 
 // 选择待交付汇报：给键时按完整键或唯一片段匹配；不给键时只允许唯一一条
 function selectPendingReports(items: PendingReportRecord[], key?: string): PendingReportRecord[] {
@@ -35,17 +36,6 @@ export function presentPendingReport(cwd: string, key?: string): PresentedReport
   const alreadyPrinted = Boolean(target.printedAt)
   if (!alreadyPrinted) markPendingReportPrinted(target)
   return { task: target.task, commit: target.commit, reportText: target.reportText, alreadyPrinted }
-}
-
-// 归一传入正文：CRLF → LF、去行尾空白、去首尾空行；与记录正文比对时只容忍这类排版差异
-function normalizePasted(text: string): string {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+$/, ""))
-    .join("\n")
-    .replace(/^\n+/, "")
-    .replace(/\n+$/, "")
 }
 
 // 确认已贴入回复正文：必须已打印，且 pasted 与记录正文逐字一致；一致才删除记录

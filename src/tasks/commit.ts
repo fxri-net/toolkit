@@ -18,7 +18,7 @@ import { validateGateWaivers, waivedGateIds } from "./waivers"
 import { startStateIssue } from "./start-state"
 import { parseRegisteredPaths } from "./registered-paths"
 import { buildReport, renderReport, type ProgressReport } from "./brief"
-import { clearPlanCache, parsePlanHash, readPlanTable } from "./plan"
+import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { collectPlanTasks } from "./plan-progress"
 import { cacheKeyFor } from "./cache-key"
 
@@ -376,9 +376,13 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
         })
       }
     }
-    // 计划结束即清理：本任务提交后没有其它 active 任务引用该计划时删除缓存，不等 TTL
-    if (hash && !isExternalTasksDir(input.tasksDir, cwd) && !collectReferencedPlanHashes(input.tasksDir).has(hash)) {
-      clearPlanCache(cwd, hash)
+    // 计划结束即清理：没有其它 active 任务引用，且过程 / 分析行全部收口时才删缓存；未收口行需要缓存承载状态
+    if (hash && !isExternalTasksDir(input.tasksDir, cwd)) {
+      const table = readPlanTable(cwd, hash)
+      const keepForOpenRows = table ? hasUnresolvedNonTaskRows(table) : false
+      if (!keepForOpenRows && !collectReferencedPlanHashes(input.tasksDir).has(hash)) {
+        clearPlanCache(cwd, hash)
+      }
     }
     return { task: taskKey, paths: scoped, excluded, commit, warnings, external, report, reportText }
   } finally {
