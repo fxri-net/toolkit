@@ -82,6 +82,7 @@ export const MAX_FULL_RUNS = 2
  * 全量放行判定：用闭集意图与原因判授权，自由文本只作审计，不做关键词匹配。
  * @param {object} input 判定输入
  * @param {boolean} input.allowFull 是否给了 --allow-full
+ * @param {boolean} input.full 是否给了 --full
  * @param {string} input.intent 全量意图（全量 / 任务级）
  * @param {string} input.reason 为什么任务级门禁不够
  * @param {string} input.kind 原因分类（发布前 / 任务级缺口）
@@ -90,9 +91,9 @@ export const MAX_FULL_RUNS = 2
  * @param {number} input.attempts 本批次已尝试次数
  * @return {string|null} 问题说明；null 表示可放行或未申请放行
  */
-export function fullRunIntentProblem({ allowFull, intent, reason, kind, reasonTask, forced = false, attempts = 0 }) {
-  if (!allowFull) return null
-  if (!String(intent ?? "").trim()) return "已给 --allow-full 但缺少 --full-intent <全量|任务级>；任务循环请直接用 task verify"
+export function fullRunIntentProblem({ allowFull, full = false, intent, reason, kind, reasonTask, forced = false, attempts = 0 }) {
+  if (!allowFull && !full) return null
+  if (!String(intent ?? "").trim()) return "已请求全量（--full / --allow-full）但缺少 --full-intent <全量|任务级>；任务循环请直接用 task verify"
   if (!FULL_INTENTS.includes(intent)) return `--full-intent 只接受 ${FULL_INTENTS.join(" / ")}（实际：${intent}）`
   if (intent === "任务级") return "全量意图为任务级：任务循环请直接用 task verify，不要跑全量"
   if (!String(reason ?? "").trim()) return "全量意图须附 --full-reason \"<为什么任务级门禁不够>\"，用于记录跳过任务级的原因"

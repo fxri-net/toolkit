@@ -825,6 +825,7 @@ const fullHead = currentHead()
 if (!isCI && !preflight) {
   const problem = fullRunIntentProblem({
     allowFull,
+    full,
     intent: fullIntent,
     reason: fullReason,
     kind: fullReasonKind,
@@ -851,11 +852,11 @@ if (!isCI && !preflight && !allowFull) {
     console.error(`\n✖ 本地全量门禁被拒绝：存在 ${gate.files.length} 个未提交改动`)
     for (const file of gate.files.slice(0, 10)) console.error(`  - ${file}`)
     if (gate.files.length > 10) console.error(`  …另有 ${gate.files.length - 10} 个`)
-    console.error('  ↳ 任务循环请用 task verify；确需全量（如发版准备）加 --allow-full --full-intent 全量 --full-reason "<为什么任务级门禁不够>"')
+    console.error('  ↳ 任务循环请用 task verify；确需全量（如发版准备）加 --full --full-intent 全量 --full-reason "<为什么任务级门禁不够>" --full-reason-kind 发布前')
     process.exit(1)
   }
 }
-if (allowFull && !isCI && !preflight) {
+if ((allowFull || full) && !isCI && !preflight) {
   const tasksDir = resolveTasksDir()
   const taskKeys = inProgressTaskKeys(tasksDir)
   const missing = missingVerifyStamps(taskKeys)

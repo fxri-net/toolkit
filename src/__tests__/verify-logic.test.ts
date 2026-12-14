@@ -90,10 +90,17 @@ describe("verify 环境抖动判定", () => {  it("文件占用、权限与超�
 })
 
 describe("本地全量授权", () => {
-  const ok = { allowFull: true, intent: "全量", reason: "任务级门禁漏了规则快照", kind: "任务级缺口", reasonTask: "20261203-示例任务", forced: false, attempts: 0 }
+  const ok = { allowFull: true, full: false, intent: "全量", reason: "任务级门禁漏了规则快照", kind: "任务级缺口", reasonTask: "20261203-示例任务", forced: false, attempts: 0 }
 
   it("未申请放行时不限制", () => {
     expect(fullRunIntentProblem({ ...ok, allowFull: false })).toBeNull()
+  })
+
+  it("--full 与 --allow-full 走同一全量意图门", () => {
+    expect(fullRunIntentProblem({ ...ok, allowFull: false, full: true })).toBeNull()
+    expect(fullRunIntentProblem({ ...ok, allowFull: false, full: true, intent: "" })).toContain("--full-intent")
+    expect(fullRunIntentProblem({ ...ok, allowFull: false, full: true, intent: "任务级" })).toContain("task verify")
+    expect(fullRunIntentProblem({ ...ok, allowFull: false, full: true, reason: "" })).toContain("--full-reason")
   })
 
   it("缺意图、非法意图或任务级意图都拒绝", () => {

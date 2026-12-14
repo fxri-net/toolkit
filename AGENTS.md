@@ -19,8 +19,8 @@ conventions 同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步
 
 ## 验收方式
 
-- 全量门禁的真正源是 `pnpm verify --full`，步骤定义、裁剪参数与流水线判别以 `scripts/verify.mjs` 为准；**禁止在本文件或 CI 配置里另写步骤枚举**。
-- 全量门禁只在发版等不可逆流程前跑一次；任务循环只跑 `task verify`，归档前只做秒级自检（`pnpm check:derived` 与 `node dist/cli.js task check`）。有未提交改动时全量门禁会被拒绝（阻塞 / 搁置 / 待办任务档除外），放行参数见脚本帮助。
+- 全量门禁的真正源是 `scripts/verify.mjs`，本地调用为 `pnpm verify --full --full-intent 全量 --full-reason "<为什么任务级门禁不够>" --full-reason-kind 发布前`；步骤定义、裁剪参数与流水线判别以本脚本为准；**禁止在本文件或 CI 配置里另写步骤枚举**。
+- 全量门禁只在发版等不可逆流程前跑一次；本地 `--full` 与 `--allow-full` 同走全量意图门，缺意图 / 原因直接拒绝；任务循环只跑 `task verify`，归档前只做秒级自检（`pnpm check:derived` 与 `node dist/cli.js task check`）。有未提交改动时全量门禁会被拒绝（阻塞 / 搁置 / 待办任务档除外），放行参数见脚本帮助。
 - 业务面提交必须走 `node dist/cli.js task commit`（校验本次提交含归档变更；确需手工提交时写 `Task: <任务键>`）；任务流程适用面以 `skills/fxri-plan-task/references/scope.md` 为唯一判定。
 - 门禁默认阻断：豁免须在任务档用 `task add/update --waive` 写入用户原句与授权，类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项以 `src/gates/registry.ts` 为单一真源。
 - 任一步失败即不得交付；`pnpm lint` 不做类型检查、`pnpm build` 不拦类型错误，均不能替代门禁；类型检查覆盖面见 `tsconfig.typecheck.json`。
@@ -51,7 +51,7 @@ conventions 同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步
 - CI 凭证：流水线把 receipts 与平台结论上传 artifact，本地下载后用 `node scripts/ci-status.mjs` 判定；GitHub 与 GitLab 缺一不通过。
 - 候选审计用 `node dist/cli.js release audit` 与 `release synthesize --draft`，只提示、不自动改写；格式化后用 `release check` 校验版本块体量。
 - 版本、CHANGELOG 与 `docs/changelog.md` 镜像同批提交；发版提交独立于任务收尾提交。
-- ⚠️ `package.json` 的 `release` script 仅含 `build && publish`，禁止直接跑；门禁 `pnpm verify --full` 必须挡在 publish 之前。
+- ⚠️ `package.json` 的 `release` script 仅含 `build && publish`，禁止直接跑；全量门禁必须挡在 publish 之前。
 - 发布与推送等不可逆动作，只有当用户指令明确，并且要发布的版本、目标远端都唯一确定时才可以执行。已授权时直接执行，回显随本轮结果在末尾展示；未授权时回显后结束本轮等待确认。目标远端或对象不唯一时先出确认卡，推送前列出目标远端清单并逐一推送。
 
 ## 本仓库能力自举
