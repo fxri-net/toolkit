@@ -19,8 +19,8 @@ conventions 同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步
 
 ## 验收方式
 
-- 全量门禁的真正源是 `scripts/verify.mjs`，本地调用为 `pnpm verify --full --full-intent 全量 --full-reason "<为什么任务级门禁不够>" --full-reason-kind 发布前`；步骤定义、裁剪参数与流水线判别以本脚本为准；**禁止在本文件或 CI 配置里另写步骤枚举**。
-- 全量门禁只在发版等不可逆流程前跑一次；本地 `--full` 与 `--allow-full` 同走全量意图门，缺意图 / 原因直接拒绝；任务循环只跑 `task verify`，归档前只做秒级自检（`pnpm check:derived` 与 `node dist/cli.js task check`）。有未提交改动时全量门禁会被拒绝（阻塞 / 搁置 / 待办任务档除外），放行参数见脚本帮助。
+- 全量门禁的真正源是 `scripts/verify.mjs`，本地调用为 `pnpm verify --full`，放行参数与缺口说明见脚本帮助；步骤定义、裁剪参数与流水线判别以本脚本为准；**禁止在本文件或 CI 配置里另写步骤枚举**。
+- 全量门禁只在发版等不可逆流程前跑一次；任务循环只跑 `task verify`，归档前只做秒级自检（`pnpm check:derived` 与 `node dist/cli.js task check`）。全量调用缺必要放行参数会被拒绝，参数枚举见脚本帮助；有未提交改动时全量门禁会被拒绝（阻塞 / 搁置 / 待办任务档除外）。
 - 业务面提交必须走 `node dist/cli.js task commit`（校验本次提交含归档变更；确需手工提交时写 `Task: <任务键>`）；任务流程适用面以 `skills/fxri-plan-task/references/scope.md` 为唯一判定。
 - 门禁默认阻断：豁免须在任务档用 `task add/update --waive` 写入用户原句与授权，类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项以 `src/gates/registry.ts` 为单一真源。
 - 任一步失败即不得交付；`pnpm lint` 不做类型检查、`pnpm build` 不拦类型错误，均不能替代门禁；类型检查覆盖面见 `tsconfig.typecheck.json`。

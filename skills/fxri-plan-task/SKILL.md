@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.142"
+  version: "1.14.143"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.142（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.143（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -79,6 +79,7 @@ metadata:
 - **先贴正文**：`--shown` 前正文须已原样包含完整内容；未贴不得确认，不得与打印命令同批调用。
 - **唯一性**：同一计划标识或同一汇报只展示一次；未展示须补一次，已展示不得重贴。
 - **补贴恢复**：先 `--shown` 再补贴属违规；正文未贴时用已打印原文补贴一次，不重新打印、不再确认。
+- **自证边界**：`--shown` 与 `--pasted` 只做流程与正文完整性门禁，不证明正文已贴入回复或用户已读；不得用 shell 传参替代贴出，结束汇报贴完即本轮最后一次工具调用。
 - 细则见 `references/plan-table.md` 与 `references/report.md`。
 
 ### 方案态输出：决策点推荐表
