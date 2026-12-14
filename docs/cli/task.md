@@ -160,7 +160,7 @@ toolkit task report --format json  # 机器可读：data.items（只列出、不
 toolkit task report <键> --shown   # 确认已贴入回复正文并删除记录
 ```
 
-- `task commit` 成功即把简报打到 stdout，提示走 stderr；正文贴一次后运行 `--shown --pasted "<正文>"`；提示不贴，确认后不重复。
+- `task commit` 成功即把简报 / 统计打到 stdout，提示走 stderr；正文贴一次后运行 `--shown --pasted "<正文>"`；提示不贴，确认后不重复。
 - `--pasted` 不一致或缺失即拒绝并保留记录；重复运行只返回「已展示，待确认」，未打印直接 `--shown` 被拒。
 - 多条待交付须指定任务键，命令列出键与提交；未确认前阻断写命令与新建计划，详见 [任务指南](../guide/tasks#计划表与进度汇报)。
 

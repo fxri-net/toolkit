@@ -183,7 +183,7 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(canonical, "plan-table 未写标识不展示").toContain("不展示哈希与标识")
     expect(canonical, "plan-table 未写正常流程一次").toContain("正常流程只展示一次")
     expect(canonical, "plan-table 未标注恢复重印").toContain("恢复重印")
-    expect(readDoc("skills/fxri-plan-task/references/report.md"), "report 未汇总三条单次打印约束").toContain("计划表、简报与结束汇报都只展示一次")
+    expect(readDoc("skills/fxri-plan-task/references/report.md"), "report 未承接三条单次打印约束").toContain("计划表、简报与结束汇报都只展示一次")
     for (const file of ["skills/fxri-plan-task/references/gate-auth.md", "skills/fxri-plan-task/references/instruction-ledger.md"]) {
       expect(readDoc(file), `${file} 未指向展示协议`).toContain("展示协议")
     }
@@ -428,10 +428,15 @@ describe("文档一致性：进度汇报", () => {
     expect(report, "report 未声明唯一展示规则").toContain("唯一展示规则")
   })
 
-  it("简报与汇总要求纯文本输出，不得放进代码块", () => {
+  it("简报与统计行要求纯文本输出，不得放进代码块", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未禁止放进代码块").toContain("不得放进代码块")
     expect(report, "report 未写纯文本行输出").toContain("纯文本")
+    expect(report, "report 未写统计行格式").toContain("计划统计：")
+    expect(report, "report 未写非任务行标签").toContain("非任务行：")
+    expect(report, "report 仍残留旧汇总术语").not.toContain("汇总行")
+    expect(report, "report 仍残留旧计划结束前缀").not.toContain("计划结束：")
+    expect(report, "report 仍残留旧过程行标签").not.toContain("过程行：")
   })
 
   // 旧模型要求人工粘贴 data.reportText；新模型由命令打印、贴正文后标记已展示

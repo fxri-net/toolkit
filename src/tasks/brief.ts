@@ -1,11 +1,11 @@
-// 进度汇报：简报只汇报当前任务阶段结束时的状态；汇总只做计划内状态统计；两者都不参与业务逻辑
+// 进度汇报：简报只汇报当前任务阶段结束时的状态；统计行只做计划内状态统计；两者都不参与业务逻辑
 import { basename } from "node:path"
 import { titleOf } from "./parse"
-import { parsePlanTable, planRowBehavior } from "./plan"
+import { PLAN_TYPES, parsePlanTable, planRowBehavior, type PlanRow, type PlanRowType } from "./plan"
 import type { PlanTask } from "./plan-progress"
 import { DONE_STATUSES, OPEN_STATUSES, STATUS_ORDER, type TaskStatus } from "./types"
 
-// 简报：进度 = 任务结束数量 / 本次授权执行的任务总数；提交号可为空（无提交）
+// 简报：进度 = 任务行结束数量 / 本次授权执行的任务行总数；提交号可为空（无提交）
 export interface BriefReport {
   kind: "brief"
   ended: number
@@ -15,17 +15,18 @@ export interface BriefReport {
   // 当前任务实际状态；读不到时省略
   status?: string
   next: string
-  // 过程 / 分析行收口情况：只作补充展示，不改变任务行进度分母
-  process?: { ended: number; total: number }
+  // 非任务行（仅建档 / 过程 / 分析）收口情况：只作补充展示，不改变任务行进度分母
+  nonTask?: { ended: number; total: number }
 }
 
-// 汇总：在简报后追加一行纯统计，按真实状态计数
-export interface FinalReport extends Omit<BriefReport, "kind"> {
-  kind: "final"
-  counts: Array<{ status: string; count: number }>
+// 统计行：在简报后追加一行纯统计，按全部计划行的类型与真实状态计数
+export interface StatisticsReport extends Omit<BriefReport, "kind"> {
+  kind: "statistics"
+  typeCounts: Array<{ type: PlanRowType; count: number }>
+  statusCounts: Array<{ status: string; count: number }>
 }
 
-export type ProgressReport = BriefReport | FinalReport
+export type ProgressReport = BriefReport | StatisticsReport
 
 export interface ReportInput {
   file: string
@@ -35,7 +36,7 @@ export interface ReportInput {
   commit: string
   // 按计划哈希扫描到的任务块
   planTasks?: PlanTask[] | null
-  // 计划表原文：只取任务行作为本次授权执行的任务
+  // 计划表原文：任务行驱动进度与下一步，全部行进入统计
   planTable?: string | null
 }
 
@@ -45,20 +46,34 @@ export interface PlanPosition {
   next: string
 }
 
-// 汇总展示顺序：已完成、已放弃、阻塞、搁置、进行中、待办；索引取自 STATUS_ORDER，避免内联状态数组
-const SUMMARY_ORDER = [4, 5, 2, 3, 1, 0].map((index) => STATUS_ORDER[index]!)
+// 统计行状态展示顺序：已完成、已放弃、阻塞、搁置、进行中、待办；索引取自 STATUS_ORDER，避免内联状态数组
+const STAT_COUNT_ORDER = [4, 5, 2, 3, 1, 0].map((index) => STATUS_ORDER[index]!)
 
-// 简报口径：待办与进行中视为未结束；阻塞 / 搁置按阶段结束处理
-const ACTIVE_STATUSES = new Set<string>(OPEN_STATUSES.filter((status) => status !== "阻塞"))
+// 任务行简报口径：待办与进行中视为未结束；阻塞 / 搁置按阶段结束处理
+const ACTIVE_TASK_STATUSES = new Set<string>(OPEN_STATUSES.filter((status) => status !== "阻塞"))
 
-// 是否仍处于未结束状态
-function isActive(status: string): boolean {
-  return ACTIVE_STATUSES.has(status)
+// 任务行是否仍处于未结束状态
+function isActiveTask(status: string): boolean {
+  return ACTIVE_TASK_STATUSES.has(status)
 }
 
-// 过程 / 分析行没有任务档：走终结态分类，阻塞 / 搁置仍属未收口
-function isProcessEnded(status: string): boolean {
+// 非任务行收口：只认终态（已完成 / 已放弃），阻塞 / 搁置仍属未收口
+function isNonTaskClosed(status: string): boolean {
   return DONE_STATUSES.includes(status as TaskStatus)
+}
+
+// 计划表「待执行」与任务状态「待办」同义，统计统一使用任务状态闭集
+function normalizeStatus(status: string): string {
+  return status === "待执行" ? "待办" : status || "待办"
+}
+
+// 单行状态：任务 / 仅建档取任务档状态，过程 / 分析取计划表状态
+function rowStatus(row: PlanRow, found: PlanTask[]): string {
+  if (planRowBehavior(row.type).hasTaskFile) {
+    const current = found.find((task) => task.title === row.task)?.status
+    if (current) return normalizeStatus(current)
+  }
+  return normalizeStatus(row.status)
 }
 
 // 从「计划位置：第 N 个（共 M 个）；…后继：X」读出进度；缺失或数值非法返回 null
@@ -75,30 +90,40 @@ export function parsePlanPosition(content: string): PlanPosition | null {
 function countStatuses(statuses: string[]): Array<{ status: string; count: number }> {
   const map = new Map<string, number>()
   for (const status of statuses) map.set(status, (map.get(status) ?? 0) + 1)
-  return SUMMARY_ORDER.filter((status) => (map.get(status) ?? 0) > 0).map((status) => ({
+  return STAT_COUNT_ORDER.filter((status) => (map.get(status) ?? 0) > 0).map((status) => ({
     status,
     count: map.get(status) ?? 0,
   }))
 }
 
-// 生成汇报：有计划表时按任务行统计；缺表时按计划位置与任务块兜底
+// 按计划类型固定顺序统计数量，跳过 0
+function countTypes(rows: PlanRow[]): Array<{ type: PlanRowType; count: number }> {
+  return PLAN_TYPES.map((type) => ({
+    type,
+    count: rows.filter((row) => row.type === type).length,
+  })).filter((item) => item.count > 0)
+}
+
+// 生成汇报：任务行驱动进度与下一步，全部计划行进入统计行
 export function buildReport(input: ReportInput): ProgressReport | null {
   const position = parsePlanPosition(input.content)
   const title = titleOf(input.content) || basename(input.file, ".md")
   const found = input.planTasks ?? []
   const parsedRows = input.planTable ? parsePlanTable(input.planTable).rows : []
-  // 只有「任务」行计入本次授权执行的进度；仅建档 / 过程 / 分析不计
   const execRows = parsedRows.filter((row) => planRowBehavior(row.type).countsProgress)
-  const processRows = parsedRows.filter((row) => !planRowBehavior(row.type).hasTaskFile)
-  const process = processRows.length > 0
-    ? { ended: processRows.filter((row) => isProcessEnded(row.status)).length, total: processRows.length }
+  const nonTaskRows = parsedRows.filter((row) => !planRowBehavior(row.type).countsProgress)
+  const nonTask = nonTaskRows.length > 0
+    ? {
+        ended: nonTaskRows.filter((row) => isNonTaskClosed(rowStatus(row, found))).length,
+        total: nonTaskRows.length,
+      }
     : undefined
   const rowIndex = execRows.findIndex((row) => row.task === title)
   if (execRows.length > 0 && rowIndex >= 0) {
-    const statuses = execRows.map((row) => found.find((task) => task.title === row.task)?.status || row.status || "待办")
+    const statuses = execRows.map((row) => found.find((task) => task.title === row.task)?.status || rowStatus(row, found))
     const total = execRows.length
-    const ended = statuses.filter((status) => !isActive(status)).length
-    const nextIndex = statuses.findIndex((status) => isActive(status))
+    const ended = statuses.filter((status) => !isActiveTask(status)).length
+    const nextIndex = statuses.findIndex((status) => isActiveTask(status))
     const currentTask = found.find((task) => task.title === title)
     const base: Omit<BriefReport, "kind"> = {
       ended,
@@ -107,18 +132,23 @@ export function buildReport(input: ReportInput): ProgressReport | null {
       task: title,
       status: currentTask?.status || execRows[rowIndex]?.status || "待办",
       next: nextIndex >= 0 ? execRows[nextIndex]!.task : "",
-      ...(process ? { process } : {}),
+      ...(nonTask ? { nonTask } : {}),
     }
     return ended === total
-      ? { ...base, kind: "final", counts: countStatuses(statuses) }
+      ? {
+          ...base,
+          kind: "statistics",
+          typeCounts: countTypes(parsedRows),
+          statusCounts: countStatuses(parsedRows.map((row) => rowStatus(row, found))),
+        }
       : { ...base, kind: "brief" }
   }
   // 无计划表或当前任务不在任务行内：沿用计划位置与任务块兜底
   if (!position) return null
   const total = Math.max(position.total, found.length, 1)
-  const statuses = found.map((task) => task.status || "待办")
-  const ended = statuses.filter((status) => !isActive(status)).length
-  const nextTask = found.find((task) => isActive(task.status))
+  const statuses = found.map((task) => normalizeStatus(task.status || "待办"))
+  const ended = statuses.filter((status) => !isActiveTask(status)).length
+  const nextTask = found.find((task) => isActiveTask(task.status))
   const currentTask = found.find((task) => task.title === title)
   const base: Omit<BriefReport, "kind"> = {
     ended,
@@ -127,10 +157,10 @@ export function buildReport(input: ReportInput): ProgressReport | null {
     task: title,
     status: currentTask?.status,
     next: nextTask?.title ?? (position.next === "无" ? "" : position.next),
-    ...(process ? { process } : {}),
+    ...(nonTask ? { nonTask } : {}),
   }
   return ended >= total
-    ? { ...base, kind: "final", counts: countStatuses(statuses) }
+    ? { ...base, kind: "statistics", typeCounts: [{ type: "任务", count: total }], statusCounts: countStatuses(statuses) }
     : { ...base, kind: "brief" }
 }
 
@@ -146,16 +176,21 @@ function briefLine(report: ProgressReport): string {
   return parts.join(" · ")
 }
 
-// 文本输出：简报一行；有过程 / 分析行时补一行收口情况；汇总时追加纯统计
+// 文本输出：简报一行；有非任务行时补一行收口情况；统计时追加纯统计行
 export function renderReport(report: ProgressReport): string[] {
   const line = briefLine(report)
-  const processLine = report.process && report.process.total > 0
-    ? `过程行：${report.process.ended}/${report.process.total}${report.process.ended < report.process.total ? `（未收口 ${report.process.total - report.process.ended}）` : ""}`
+  const nonTaskLine = report.nonTask && report.nonTask.total > 0
+    ? `非任务行：${report.nonTask.ended}/${report.nonTask.total}${report.nonTask.ended < report.nonTask.total ? `（未收口 ${report.nonTask.total - report.nonTask.ended}）` : ""}`
     : null
-  if (report.kind === "brief") return processLine ? [line, processLine] : [line]
-  const parts = [`任务（${report.total}）`, ...report.counts.map((item) => `${item.status}（${item.count}）`)]
-  const summary = `计划结束：${parts.join(" · ")}`
-  return processLine ? [line, processLine, summary] : [line, summary]
+  if (report.kind === "brief") return nonTaskLine ? [line, nonTaskLine] : [line]
+  const typeTotal = report.typeCounts.reduce((sum, item) => sum + item.count, 0)
+  const parts = [
+    `共（${typeTotal}）`,
+    ...report.typeCounts.map((item) => `${item.type}（${item.count}）`),
+    ...report.statusCounts.map((item) => `${item.status}（${item.count}）`),
+  ]
+  const statistics = `计划统计：${parts.join(" · ")}`
+  return nonTaskLine ? [line, nonTaskLine, statistics] : [line, statistics]
 }
 
 // 展示文本：两行之间留空行；纯文本不加列表符

@@ -1,4 +1,4 @@
-// 进度汇报：简报汇报当前任务阶段结束状态；汇总做纯状态统计；两者都不参与业务逻辑
+// 进度汇报：简报汇报当前任务阶段结束状态；统计行做计划内全量状态统计；两者都不参与业务逻辑
 import { describe, expect, it } from "vitest"
 import { buildReport, formatReportText, parsePlanPosition, renderReport } from "../tasks/brief"
 import { planTasks } from "../tasks/plan"
@@ -50,7 +50,7 @@ describe("进度汇报", () => {
     expect(lines[0]).toBe("进度：2/3 · 提交：abc1234 · 当前：任务乙（阻塞） · 下一步：任务丙")
   })
 
-  it("有过程 / 分析行时补一行收口情况", () => {
+  it("有非任务行时补一行收口情况", () => {
     const report = buildReport({
       file: "x.md",
       content: block(2, 3, "任务丙"),
@@ -59,17 +59,20 @@ describe("进度汇报", () => {
         "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
         "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 阻塞 |",
         "| 3 | R3 | 任务丙 | 丙 | 任务 | 已授权 | 待执行 |",
-        "| 4 | R4 | 过程甲 | 丁 | 过程 | 已授权 | 待执行 |",
+        "| 4 | R4 | 仅建档甲 | 戊 | 仅建档 | 已授权 | 待执行 |",
+        "| 5 | R5 | 过程甲 | 丁 | 过程 | 已授权 | 待执行 |",
+        "| 6 | R6 | 分析甲 | 己 | 分析 | 已授权 | 已完成 |",
       ]),
       planTasks: [
         { title: "任务甲", current: 1, total: 3, status: "已完成", archived: true },
         { title: "任务乙", current: 2, total: 3, status: "阻塞", archived: false },
         { title: "任务丙", current: 3, total: 3, status: "待办", archived: false },
+        { title: "仅建档甲", current: 4, total: 6, status: "已完成", archived: false },
       ],
     })
     const lines = renderReport(report!)
     expect(lines).toHaveLength(2)
-    expect(lines[1]).toBe("过程行：0/1（未收口 1）")
+    expect(lines[1]).toBe("非任务行：2/3（未收口 1）")
   })
 
   it("无提交时提交号写「无」", () => {    const report = buildReport({
@@ -90,7 +93,7 @@ describe("进度汇报", () => {
     expect(renderReport(report!)[0]).toBe("进度：2/3 · 提交：无 · 当前：任务乙（搁置） · 下一步：任务丙")
   })
 
-  it("全部任务阶段结束时追加纯统计汇总", () => {
+  it("全部任务阶段结束时追加纯统计行", () => {
     const report = buildReport({
       file: "x.md",
       content: block(3, 3, "无", "任务丙"),
@@ -106,13 +109,13 @@ describe("进度汇报", () => {
         { title: "任务丙", current: 3, total: 3, status: "阻塞", archived: false },
       ],
     })
-    expect(report?.kind).toBe("final")
+    expect(report?.kind).toBe("statistics")
     const lines = renderReport(report!)
     expect(lines[0]).toBe("进度：3/3 · 提交：def5678 · 当前：任务丙（阻塞） · 下一步：无")
-    expect(lines[1]).toBe("计划结束：任务（3） · 已完成（1） · 已放弃（1） · 阻塞（1）")
+    expect(lines[1]).toBe("计划统计：共（3） · 任务（3） · 已完成（1） · 已放弃（1） · 阻塞（1）")
   })
 
-  it("全部放弃时按 2/2 展示，汇总不展示零计数状态", () => {
+  it("全部放弃时按 2/2 展示，统计行不展示零计数状态", () => {
     const report = buildReport({
       file: "x.md",
       content: block(2, 2, "无", "任务乙"),
@@ -126,13 +129,13 @@ describe("进度汇报", () => {
         { title: "任务乙", current: 2, total: 2, status: "已放弃", archived: true },
       ],
     })
-    expect(report?.kind).toBe("final")
+    expect(report?.kind).toBe("statistics")
     const lines = renderReport(report!)
     expect(lines[0]).toBe("进度：2/2 · 提交：b8c9d0e · 当前：任务乙（已放弃） · 下一步：无")
-    expect(lines[1]).toBe("计划结束：任务（2） · 已放弃（2）")
+    expect(lines[1]).toBe("计划统计：共（2） · 任务（2） · 已放弃（2）")
   })
 
-  it("全部完成时汇总只列已完成", () => {
+  it("全部完成时统计行只列已完成", () => {
     const report = buildReport({
       file: "x.md",
       content: block(3, 3, "无", "任务丙"),
@@ -148,11 +151,11 @@ describe("进度汇报", () => {
         { title: "任务丙", current: 3, total: 3, status: "已完成", archived: true },
       ],
     })
-    expect(report?.kind).toBe("final")
-    expect(renderReport(report!)[1]).toBe("计划结束：任务（3） · 已完成（3）")
+    expect(report?.kind).toBe("statistics")
+    expect(renderReport(report!)[1]).toBe("计划统计：共（3） · 任务（3） · 已完成（3）")
   })
 
-  it("进行中与待办都算未结束，不提前出汇总", () => {
+  it("进行中与待办都算未结束，不提前出统计", () => {
     const report = buildReport({
       file: "x.md",
       content: block(2, 2, "无", "任务乙"),
@@ -170,7 +173,7 @@ describe("进度汇报", () => {
     expect(renderReport(report!)[0]).toBe("进度：1/2 · 提交：a1b2c3d · 当前：任务乙（进行中） · 下一步：任务乙")
   })
 
-  it("仅建档 / 分析行不占计划任务总数", () => {
+  it("仅建档 / 分析行不占计划任务总数，但计入统计行", () => {
     const report = buildReport({
       file: "x.md",
       content: block(1, 3, "任务丙", "任务甲"),
@@ -182,10 +185,31 @@ describe("进度汇报", () => {
       ]),
       planTasks: [{ title: "任务甲", current: 1, total: 3, status: "已完成", archived: true }],
     })
-    expect(report?.kind).toBe("final")
+    expect(report?.kind).toBe("statistics")
     expect(renderReport(report!)[0]).toBe("进度：1/1 · 提交：def5678 · 当前：任务甲（已完成） · 下一步：无")
-    expect(renderReport(report!)[1]).toBe("过程行：0/1（未收口 1）")
-    expect(renderReport(report!)[2]).toBe("计划结束：任务（1） · 已完成（1）")
+    expect(renderReport(report!)[1]).toBe("非任务行：1/2（未收口 1）")
+    expect(renderReport(report!)[2]).toBe("计划统计：共（3） · 任务（1） · 仅建档（1） · 分析（1） · 已完成（2） · 待办（1）")
+  })
+
+  it("混合计划统计覆盖全部类型的类型计数与状态计数", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(1, 4, "无", "任务甲"),
+      commit: "abc1234",
+      planTable: table([
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 仅建档乙 | 乙 | 仅建档 | 已授权 | 待执行 |",
+        "| 3 | R3 | 过程丙 | 丙 | 过程 | 已授权 | 进行中 |",
+        "| 4 | R4 | 分析丁 | 丁 | 分析 | 已授权 | 已完成 |",
+      ]),
+      planTasks: [{ title: "任务甲", current: 1, total: 4, status: "已完成", archived: true }],
+    })
+    const lines = renderReport(report!)
+    expect(lines[0]).toBe("进度：1/1 · 提交：abc1234 · 当前：任务甲（已完成） · 下一步：无")
+    expect(lines[1]).toBe("非任务行：1/3（未收口 2）")
+    expect(lines[2]).toBe(
+      "计划统计：共（4） · 任务（1） · 仅建档（1） · 过程（1） · 分析（1） · 已完成（2） · 进行中（1） · 待办（1）",
+    )
   })
 
   it("输出为纯文本：不含代码块、表格与 Markdown 标记", () => {
@@ -225,7 +249,7 @@ describe("进度汇报", () => {
     expect(renderReport(report!)[0]).toBe("进度：1/3 · 提交：abc1234 · 当前：任务乙（进行中） · 下一步：任务乙")
   })
 
-  it("缺计划表且全部终结时出纯统计汇总", () => {
+  it("缺计划表且全部终结时出纯统计行", () => {
     const report = buildReport({
       file: "x.md",
       content: block(2, 2, "无"),
@@ -235,8 +259,8 @@ describe("进度汇报", () => {
         { title: "任务乙", current: 2, total: 2, status: "已放弃", archived: true },
       ],
     })
-    expect(report?.kind).toBe("final")
-    expect(renderReport(report!)[1]).toBe("计划结束：任务（2） · 已完成（1） · 已放弃（1）")
+    expect(report?.kind).toBe("statistics")
+    expect(renderReport(report!)[1]).toBe("计划统计：共（2） · 任务（2） · 已完成（1） · 已放弃（1）")
   })
 
   it("缺计划位置返回 null，存量任务不产出汇报", () => {
@@ -251,7 +275,7 @@ describe("进度汇报", () => {
 
 describe("汇报格式强制模板", () => {
   const BRIEF = /^进度：\d+\/\d+ · 提交：(?:[0-9a-f]+|无) · 当前：.+（[^）]+） · 下一步：.+$/
-  const SUMMARY = /^计划结束：任务（\d+）(?: · [^（）]+（\d+）)+$/
+  const STATISTICS = /^计划统计：共（\d+）(?: · [^（）]+（\d+）)+$/
 
   it("简报为单行且字段顺序固定", () => {
     const report = buildReport({
@@ -275,7 +299,7 @@ describe("汇报格式强制模板", () => {
     expect(formatReportText(lines)).toBe(lines[0])
   })
 
-  it("汇总固定两行、中间空一行、第二行以计划结束开头", () => {
+  it("统计行固定两行、中间空一行、第二行以计划统计开头", () => {
     const report = buildReport({
       file: "x.md",
       content: block(2, 3, "无"),
@@ -294,7 +318,7 @@ describe("汇报格式强制模板", () => {
     const lines = renderReport(report!)
     expect(lines).toHaveLength(2)
     expect(lines[0]).toMatch(BRIEF)
-    expect(lines[1]).toMatch(SUMMARY)
+    expect(lines[1]).toMatch(STATISTICS)
     expect(formatReportText(lines)).toBe(`${lines[0]}\n\n${lines[1]}`)
   })
 })

@@ -75,7 +75,7 @@ describe("待交付汇报交付", () => {
     const dir = tempDir("fxts-tk-report-")
     seed(dir, "20261201-测试-任务甲", "bbbbbbb", [
       "进度：2/2 · 提交：bbbbbbb · 当前：20261201-测试-任务甲（已完成） · 下一步：无",
-      "计划结束：任务（2） · 已完成（2）",
+      "计划统计：共（2） · 任务（2） · 已完成（2）",
     ], "2026-12-01T01:00:00.000Z")
     presentPendingReport(dir)
     expect(() => markReportShown(dir)).toThrow("缺少 --pasted")
@@ -87,7 +87,7 @@ describe("待交付汇报交付", () => {
     const dir = tempDir("fxts-tk-report-")
     const lines = [
       "进度：2/2 · 提交：bbbbbbb · 当前：20261201-测试-任务甲（已完成） · 下一步：无",
-      "计划结束：任务（2） · 已完成（2）",
+      "计划统计：共（2） · 任务（2） · 已完成（2）",
     ]
     seed(dir, "20261201-测试-任务甲", "bbbbbbb", lines, "2026-12-01T01:00:00.000Z")
     presentPendingReport(dir)

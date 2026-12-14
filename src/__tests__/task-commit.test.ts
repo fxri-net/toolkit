@@ -195,7 +195,7 @@ describe("任务级提交隔离", () => {
     expect(existsSync(planFile)).toBe(true)
   })
 
-  it("计划末尾有未收口分析行时保留缓存并补过程行", () => {
+  it("计划末尾有未收口分析行时保留缓存并补非任务行", () => {
     const { dir, tasksDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeFileSync(join(dir, "b.txt"), "b\n")
@@ -223,11 +223,11 @@ describe("任务级提交隔离", () => {
     markPlanShown(dir, plan)
     stamp(dir, tasksDir, "测试-任务乙", ["b.txt"])
     const result = commitTask({ tasksDir, key: "测试-任务乙", message: "修改：提交乙", cwd: dir })
-    expect(result.report?.kind).toBe("final")
+    expect(result.report?.kind).toBe("statistics")
     expect(result.reportText?.[0]).toContain("进度：2/2")
     expect(result.reportText?.[0]).toContain("当前：20261201-测试-任务乙（已完成）")
-    expect(result.reportText?.[1]).toBe("过程行：0/1（未收口 1）")
-    expect(result.reportText?.[2]).toBe("计划结束：任务（2） · 已完成（2）")
+    expect(result.reportText?.[1]).toBe("非任务行：0/1（未收口 1）")
+    expect(result.reportText?.[2]).toBe("计划统计：共（3） · 任务（2） · 分析（1） · 已完成（2） · 待办（1）")
     expect(existsSync(join(planDir, `${plan}.md`))).toBe(true)
   })
 
