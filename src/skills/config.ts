@@ -12,6 +12,7 @@ import {
   hasUsablePath,
   inspectConfigLayers,
   isGlobalConfigPath,
+  isPlainObject,
   resetToolkitConfigCache,
   setConfigPath,
   type ConfigLayerName,
@@ -84,11 +85,6 @@ function warnInvalid(section: string, field: string, file: string | null, detail
   if (warned.has(key)) return
   warned.add(key)
   console.warn(`⚠️ 忽略配置项「${section}.${field}」${file ? `（${file}）` : ""}：${detail}，已按未配置处理`)
-}
-
-// 普通对象判定：null 与数组不算配置段 / 字段对象
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 // 字符串数组解析：非数组整体丢弃；数组内非字符串与空串逐个剔除并告警

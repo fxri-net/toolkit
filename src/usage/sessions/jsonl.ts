@@ -1,13 +1,9 @@
 // 会话 JSONL 解析：兼容 Claude Code 与 dsh 的 tool_use / tool_result 结构
 // 只提取技能名、触发词、参数、结果与耗时；无法识别的记录直接跳过，不抛错
+import { isPlainObject } from "../../config"
 import { extractSkillArgs, extractSkillName } from "../event"
 import type { UsageOutcome } from "../types"
 import type { SessionCall, SessionMessage, SessionTranscript } from "./types"
-
-// 判普通对象
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
 
 // 取纯文本：兼容字符串与 content block 数组
 function extractText(content: unknown): string | undefined {

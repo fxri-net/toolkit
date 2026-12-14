@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { contractVersionState, type ContractVersion } from "../contract-version"
+import { isPlainObject } from "../config"
 import { readTextFile } from "../read-text"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { projectStateFile, skillsStateFile } from "../skills/state"
@@ -34,11 +35,6 @@ interface FileVersionScan {
   file: string
   state: "legacy" | "newer" | "unknown"
   version: string
-}
-
-// 判普通对象：数组与 null 不算
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 // 去掉旧版本字段：其余字段与顺序原样保留，版本由调用方置顶补齐

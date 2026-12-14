@@ -2,15 +2,11 @@
 // 项目存在 Prettier 配置时视为项目自有排版，由调用方跳过强制紧凑，避免与项目格式化工具互相覆盖
 import { existsSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { isPlainObject } from "../config"
 import { readTextFile } from "../read-text"
 
 // 缩进固定两空格：与站点数据、JSON 工具默认口径一致
 const INDENT = "  "
-
-// 普通对象判定：数组与 null 不按对象排版
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
 
 // 叶子对象判定：所有字段都是原始值，可直接压成一行
 function isLeafObject(value: Record<string, unknown>): boolean {

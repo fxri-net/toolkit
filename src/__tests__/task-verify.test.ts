@@ -21,6 +21,88 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("config-plan 按别名映射到 upgrade 测试，不列 unmatched", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "upgrade.test.ts"), "")
+    const plan = planAffected(["src/upgrade/config-plan.ts"], dir)
+    expect(plan.unmatched).toEqual([])
+    expect(plan.tests).toEqual(["src/__tests__/upgrade.test.ts"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("异名源文件按别名映射到各自测试，不列 unmatched", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    // 覆盖全部异名别名涉及的目标测试：缺任一文件即视为映射落空
+    const targets = [
+      "docs-nav.test.ts",
+      "docs-config.test.ts",
+      "skills.test.ts",
+      "version-status.test.ts",
+      "upgrade.test.ts",
+      "usage-hooks.test.ts",
+      "usage-agents.test.ts",
+      "changelog-audit.test.ts",
+      "docs-dist.test.ts",
+      "docs-ignore.test.ts",
+      "docs-migrate.test.ts",
+      "docs-titles.test.ts",
+      "privacy-scan.test.ts",
+      "rules-select.test.ts",
+      "rules-sync.test.ts",
+      "scope-decide.test.ts",
+      "scope-glob.test.ts",
+      "scope-linkage.test.ts",
+      "scope-print.test.ts",
+      "skills-delivery.test.ts",
+      "skills-gate.test.ts",
+      "skills-list.test.ts",
+      "skills-matrix.test.ts",
+      "skills-summary.test.ts",
+      "usage-record.test.ts",
+      "usage-upload.test.ts",
+      "usage-interactive.test.ts",
+      "usage-dsh.test.ts",
+    ]
+    for (const name of targets) writeFileSync(join(dir, "src", "__tests__", name), "")
+    const sources = [
+      "src/docs/nav-format.ts",
+      "src/skills/state.ts",
+      "src/upgrade/data.ts",
+      "src/usage/adapters/standard.ts",
+      "src/usage/transcript.ts",
+      "src/changelog/audit.ts",
+      "src/docs/dist.ts",
+      "src/docs/ignore.ts",
+      "src/docs/migrate.ts",
+      "src/docs/nav.ts",
+      "src/docs/titles.ts",
+      "src/privacy/scan.ts",
+      "src/rules/select.ts",
+      "src/rules/sync.ts",
+      "src/scope/decide.ts",
+      "src/scope/glob.ts",
+      "src/scope/linkage.ts",
+      "src/scope/print.ts",
+      "src/skills/delivery.ts",
+      "src/skills/gate.ts",
+      "src/skills/list.ts",
+      "src/skills/matrix.ts",
+      "src/skills/summary.ts",
+      "src/usage/record.ts",
+      "src/usage/upload.ts",
+      "src/usage/interactive.ts",
+      "src/usage/adapters/dsh.ts",
+    ]
+    for (const source of sources) {
+      const plan = planAffected([source], dir)
+      expect(plan.unmatched, source).toEqual([])
+      expect(plan.tests.length, source).toBeGreaterThan(0)
+    }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("技能触达时补技能 lint、规范一致性与文档一致性测试", () => {
     const dir = tempDir("fxts-tk-affected-")
     const flat: string[] = []

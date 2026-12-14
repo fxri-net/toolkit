@@ -2,7 +2,7 @@
 // 默认全部关闭，配置读写都不触碰其它段，避免克隆仓库后被项目配置被动开启采集
 import { existsSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { getHomeDir, inspectConfigLayers, type ConfigLayerRecord } from "../config"
+import { getHomeDir, inspectConfigLayers, isPlainObject, type ConfigLayerRecord } from "../config"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import { ENV_USAGE_DIR } from "../env"
@@ -48,11 +48,6 @@ function warnLegacyOnce(key: string, message: string): void {
 // 全局配置文件路径：使用情况配置的唯一合法落点
 export function usageConfigPath(): string {
   return join(getHomeDir(), ".toolkitrc.json")
-}
-
-// 判普通对象：数组与 null 不算配置段
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 // 告警非法配置值：按未配置处理并回落到默认值，不静默吞掉

@@ -3,7 +3,7 @@
 import { copyFileSync, existsSync, mkdirSync } from "node:fs"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { isContractVersion } from "../contract-version"
-import { getHomeDir } from "../config"
+import { getHomeDir, isPlainObject } from "../config"
 import { isHomeDirectory } from "../scope/paths"
 import { isProtectedTarget, isSingleSegmentName } from "../safe-remove"
 import { trashAwareRemove } from "../trash/store"
@@ -31,11 +31,6 @@ export function skillsStateFile(): string {
 // 项目态账文件绝对路径：<repo>/.toolkit/state.json
 export function projectStateFile(root: string): string {
   return join(root, PROJECT_STATE_DIR, PROJECT_STATE_FILE)
-}
-
-// 普通对象判定：null 与数组不算
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 // 读取 JSON 对象：文件缺失、读盘失败、JSON 非法、顶层非对象一律返回 null

@@ -1,10 +1,6 @@
 // transcript 补录：从 Claude / 通用 JSONL 中提取 tool_use 块，转为统一 Hook 事件
+import { isPlainObject } from "../config"
 import type { NormalizedHookEvent } from "./types"
-
-// 判普通对象
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
 
 // 字符串字段
 function readString(value: unknown): string | undefined {

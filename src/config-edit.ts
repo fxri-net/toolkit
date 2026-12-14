@@ -9,6 +9,7 @@ import {
   getHomeDir,
   inspectConfigLayers,
   isGlobalConfigPath,
+  isPlainObject,
   resetToolkitConfigCache,
   type ConfigLayers,
 } from "./config"
@@ -33,11 +34,6 @@ export interface ConfigKeyState {
 export interface ConfigWriteResult {
   file: string
   previous: unknown
-}
-
-// 普通对象判定：数组与 null 不算配置段 / 字段对象
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 // 按点分路径读取叶子：路径上出现非对象即视为未写

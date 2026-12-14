@@ -2,6 +2,7 @@
 import { copyFileSync, existsSync, readFileSync } from "node:fs"
 import { isCurrentHookCommand } from "../hook-command"
 import { writeFileAtomic } from "../../write-atomic"
+import { isPlainObject } from "../../config"
 import type { NormalizedHookEvent } from "../types"
 import type { HookInstallResult, HookStatus } from "./types"
 
@@ -10,11 +11,6 @@ interface HookConfig {
   version?: number
   hooks?: Record<string, unknown>
   [key: string]: unknown
-}
-
-// 判普通对象
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 // 读取配置：不存在返回空对象；JSON 非法直接抛错，避免覆盖用户配置
