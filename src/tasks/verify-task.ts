@@ -217,6 +217,25 @@ export const defaultRunner: Runner = (command, args, cwd) => {
 
 const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : name)
 
+// 本地工具探测：只认项目内安装，避免把全局命令当项目能力
+function localBin(cwd: string, name: string): string {
+  return join(cwd, "node_modules", ".bin", process.platform === "win32" ? `${name}.cmd` : name)
+}
+
+function hasLocalBin(cwd: string, name: string): boolean {
+  return existsSync(localBin(cwd, name))
+}
+
+// 文档站标记：存在 VitePress 配置才跑文档校验与构建
+function hasDocsSite(cwd: string): boolean {
+  return ["ts", "mts", "js", "mjs"].some((ext) => existsSync(join(cwd, "docs", ".vitepress", `config.${ext}`)))
+}
+
+// 套件只保留真实存在的测试文件，避免项目没有该测试时 vitest 报「No test files」
+function existingSuites(cwd: string, suites: Iterable<string>): string[] {
+  return [...suites].filter((suite) => existsSync(join(cwd, suite)))
+}
+
 // 按面执行检查；vitest 相关套件合并为一次调用，避免多个测试进程并发争抢；
 // 各步不短路，任一步失败仍继续执行，便于一次列全全部问题
 export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = defaultRunner, options: RunAffectedOptions = {}): CheckStep[] {
@@ -227,51 +246,86 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
     const detail = [result.stderr, result.stdout].map((text) => text.trim()).filter(Boolean).join("\n")
     steps.push({ name, id, ok: result.status === 0, detail: result.status === 0 ? okDetail : detail })
   }
+  let lintRan = false
   if (plan.sources.length > 0) {
-    const result = runner(bin("eslint"), plan.sources, cwd)
-    push("改动文件 lint", result, `${plan.sources.length} 个文件`, "lint")
+    if (hasLocalBin(cwd, "eslint")) {
+      const result = runner(bin("eslint"), plan.sources, cwd)
+      push("改动文件 lint", result, `${plan.sources.length} 个文件`, "lint")
+      lintRan = true
+    } else {
+      steps.push({ name: "改动文件 lint", ok: true, detail: "跳过：未检测到本地 eslint" })
+    }
   }
   if (plan.skills) {
-    const result = runner(process.execPath, [cli, "skill", "lint", "skills"], cwd)
-    push("技能规范 lint", result, "通过", "skill-lint")
+    if (existsSync(join(cwd, "skills"))) {
+      const result = runner(process.execPath, [cli, "skill", "lint", "skills"], cwd)
+      push("技能规范 lint", result, "通过", "skill-lint")
+    } else {
+      steps.push({ name: "技能规范 lint", ok: true, detail: "跳过：未检测到 skills/ 目录" })
+    }
   }
+  let consistencyRan = false
   if (plan.skills || plan.docs || plan.templates) {
-    const result = runner(process.execPath, ["scripts/check-consistency.mjs"], cwd)
-    push("规范一致性", result, "通过", "consistency")
+    if (existsSync(join(cwd, "scripts", "check-consistency.mjs"))) {
+      const result = runner(process.execPath, ["scripts/check-consistency.mjs"], cwd)
+      push("规范一致性", result, "通过", "consistency")
+      consistencyRan = true
+    } else {
+      steps.push({ name: "规范一致性", ok: true, detail: "跳过：未检测到 scripts/check-consistency.mjs" })
+    }
   }
   if (plan.docs || plan.templates) {
-    const result = runner(process.execPath, [cli, "docs", "check"], cwd)
-    push("文档校验", result, "四项通过", "docs-check")
-    // 文档站构建补在任务级：死链与构建失败不再留到全量才暴露
-    const build = runner(bin("vitepress"), ["build", "docs"], cwd)
-    push("文档站构建", build, "通过")
+    if (hasDocsSite(cwd)) {
+      const result = runner(process.execPath, [cli, "docs", "check"], cwd)
+      push("文档校验", result, "四项通过", "docs-check")
+      // 文档站构建补在任务级：死链与构建失败不再留到全量才暴露
+      if (hasLocalBin(cwd, "vitepress")) {
+        const build = runner(bin("vitepress"), ["build", "docs"], cwd)
+        push("文档站构建", build, "通过")
+      } else {
+        steps.push({ name: "文档站构建", ok: true, detail: "跳过：未检测到本地 vitepress" })
+      }
+    } else {
+      steps.push({ name: "文档校验", ok: true, detail: "跳过：未检测到 VitePress 站点" })
+      steps.push({ name: "文档站构建", ok: true, detail: "跳过：未检测到 VitePress 站点" })
+    }
   }
   // 仓库静态自检：复用 pnpm verify 的 preflight 单一步骤清单（类型 / 派生 / 可读性等），脚本不存在时跳过；
   // 已在上面执行的 lint / 规范一致性按 --exclude 跳过，避免同一次验收重复跑
   if (existsSync(join(cwd, "scripts", "verify.mjs"))) {
     const excludes: string[] = []
-    if (plan.sources.length > 0) excludes.push("lint")
-    if (plan.skills || plan.docs || plan.templates) excludes.push("consistency")
+    if (lintRan) excludes.push("lint")
+    if (consistencyRan) excludes.push("consistency")
     const waiveArgs = (options.waive ?? []).flatMap((id) => ["--waive", id])
     const excludeArgs = excludes.length > 0 ? ["--exclude", excludes.join(",")] : []
     const result = runner(process.execPath, ["scripts/verify.mjs", "--preflight", ...excludeArgs, ...waiveArgs], cwd)
     push("仓库静态自检（preflight）", result, "通过")
   }
-  const suites = new Set(plan.tests)
-  if (plan.sources.length > 0) suites.add("src/__tests__/cli-golden.test.ts")
-  if (plan.skills || plan.docs || plan.templates) suites.add("src/__tests__/docs-consistency.test.ts")
-  if (plan.sources.some((p) => p.startsWith("src/skills/"))) suites.add("src/__tests__/skills.test.ts")
+  const suites = new Set(existingSuites(cwd, plan.tests))
+  if (plan.sources.length > 0 && existsSync(join(cwd, "src/__tests__/cli-golden.test.ts"))) suites.add("src/__tests__/cli-golden.test.ts")
+  if ((plan.skills || plan.docs || plan.templates) && existsSync(join(cwd, "src/__tests__/docs-consistency.test.ts"))) suites.add("src/__tests__/docs-consistency.test.ts")
+  if (plan.sources.some((p) => p.startsWith("src/skills/")) && existsSync(join(cwd, "src/__tests__/skills.test.ts"))) suites.add("src/__tests__/skills.test.ts")
   let testsOk = true
-  if (suites.size > 0) {
+  let testsRan = false
+  if (suites.size > 0 && hasLocalBin(cwd, "vitest")) {
     // 源码改动时顺带采集改动文件覆盖率，覆盖率不再只靠全量门禁
     const coverageArgs = plan.sources.length > 0 ? ["--coverage", ...plan.sources.map((source) => `--coverage.include=${source}`)] : []
     const result = runner(bin("vitest"), ["run", ...coverageArgs, ...suites], cwd)
     testsOk = result.status === 0
+    testsRan = true
     push("映射测试", result, [...suites].join("、"), "mapping-tests")
+  } else {
+    steps.push({
+      name: "映射测试",
+      ok: true,
+      detail: suites.size === 0 ? "跳过：未找到可运行的映射测试文件" : "跳过：未检测到本地 vitest",
+    })
   }
   if (plan.sources.length > 0 && existsSync(join(cwd, "scripts", "check-coverage.mjs"))) {
-    // 任务级自足：覆盖率只来自本次映射测试；测试没通过时不补跑全量，也不引导全量命令
-    if (!testsOk) {
+    // 任务级自足：覆盖率只来自本次映射测试；测试没运行或没通过时不补跑全量，也不引导全量命令
+    if (!testsRan) {
+      steps.push({ name: "改动行覆盖率", ok: true, detail: "跳过：映射测试未运行" })
+    } else if (!testsOk) {
       steps.push({ name: "改动行覆盖率", ok: true, detail: "跳过：映射测试未通过" })
     } else {
       const coverage = runner(process.execPath, ["scripts/check-coverage.mjs", "--no-floors", "--task-level"], cwd)

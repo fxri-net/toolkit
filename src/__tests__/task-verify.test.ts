@@ -6,6 +6,13 @@ import { defaultRunner, planAffected, runAffected, verifyTask } from "../tasks/v
 import { markPlanShown } from "../tasks/plan"
 import { tempDir } from "./helpers"
 
+// 临时仓内造一个本地工具入口，命中「项目已安装该工具」的现场
+function createLocalBin(dir: string, name: string): void {
+  const bin = join(dir, "node_modules", ".bin")
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, process.platform === "win32" ? `${name}.cmd` : name), "")
+}
+
 describe("改动面验收", () => {
   it("源码映射到同名测试，文档触达置位", () => {
     const dir = tempDir("fxts-tk-affected-")
@@ -103,8 +110,14 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("技能触达时补技能 lint、规范一致性与文档一致性测试", () => {
+  it("技能触达且项目具备能力时补技能 lint、规范一致性与文档一致性测试", () => {
     const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "skills"), { recursive: true })
+    mkdirSync(join(dir, "scripts"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "scripts", "check-consistency.mjs"), "")
+    writeFileSync(join(dir, "src", "__tests__", "docs-consistency.test.ts"), "")
+    createLocalBin(dir, "vitest")
     const flat: string[] = []
     const runner = (command: string, args: string[]) => {
       flat.push([command, ...args].join(" "))
@@ -114,6 +127,22 @@ describe("改动面验收", () => {
     expect(flat.some((line) => line.includes("skill lint"))).toBe(true)
     expect(flat.some((line) => line.includes("check-consistency.mjs"))).toBe(true)
     expect(flat.some((line) => line.includes("docs-consistency.test.ts"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("技能触达但项目缺少能力时显式跳过，不误报", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const flat: string[] = []
+    const runner = (command: string, args: string[]) => {
+      flat.push([command, ...args].join(" "))
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    const steps = runAffected({ sources: [], tests: [], docs: false, skills: true, templates: false, unmatched: [] }, dir, runner)
+    expect(steps.find((step) => step.name === "技能规范 lint")?.detail).toContain("跳过")
+    expect(steps.find((step) => step.name === "规范一致性")?.detail).toContain("跳过")
+    expect(steps.find((step) => step.name === "映射测试")?.detail).toContain("跳过")
+    expect(flat.some((line) => line.includes("check-consistency.mjs"))).toBe(false)
+    expect(flat.some((line) => line.startsWith("vitest"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -148,8 +177,11 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("文档触达时补文档站构建", () => {
+  it("文档触达且存在文档站时补文档站构建", () => {
     const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "docs", ".vitepress"), { recursive: true })
+    writeFileSync(join(dir, "docs", ".vitepress", "config.ts"), "")
+    createLocalBin(dir, "vitepress")
     const flat: string[] = []
     const runner = (command: string, args: string[]) => {
       flat.push([command, ...args].join(" "))
@@ -160,10 +192,27 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("文档触达但没有文档站时显式跳过文档校验与构建", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const flat: string[] = []
+    const runner = (command: string, args: string[]) => {
+      flat.push([command, ...args].join(" "))
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    const steps = runAffected({ sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] }, dir, runner)
+    expect(steps.find((step) => step.name === "文档校验")?.detail).toContain("跳过")
+    expect(steps.find((step) => step.name === "文档站构建")?.detail).toContain("跳过")
+    expect(flat.some((line) => line.includes("vitepress"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("源码改动时映射测试带覆盖率并跑改动行门禁", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "scripts"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "scripts", "check-coverage.mjs"), "")
+    writeFileSync(join(dir, "src", "__tests__", "a.test.ts"), "")
+    createLocalBin(dir, "vitest")
     const calls: string[] = []
     const runner = (command: string, args: string[]) => {
       calls.push([command, ...args].join(" "))
@@ -237,8 +286,9 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("任一步失败即整体不通过，命令不可用不静默跳过", () => {
+  it("本地 eslint 失败时整体不通过", () => {
     const dir = tempDir("fxts-tk-affected-")
+    createLocalBin(dir, "eslint")
     const calls: string[] = []
     const runner = (command: string) => {
       calls.push(command)
@@ -248,6 +298,19 @@ describe("改动面验收", () => {
     expect(steps.some((step) => step.name === "改动文件 lint" && !step.ok)).toBe(true)
     expect(steps.some((step) => step.name === "任务档体检")).toBe(true)
     expect(calls.length).toBeGreaterThan(0)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("本地 eslint 缺失时显式跳过 lint，不误报", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const steps = runAffected(
+      { sources: ["src/a.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: [] },
+      dir,
+      () => ({ status: 0, stdout: "", stderr: "" }),
+    )
+    const lint = steps.find((step) => step.name === "改动文件 lint")
+    expect(lint?.ok).toBe(true)
+    expect(lint?.detail).toContain("跳过")
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -432,6 +495,18 @@ describe("改动面验收", () => {
 
   it("多个检查同时失败时仍全部输出，不短路", () => {
     const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "skills"), { recursive: true })
+    mkdirSync(join(dir, "scripts"), { recursive: true })
+    mkdirSync(join(dir, "docs", ".vitepress"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "scripts", "check-consistency.mjs"), "")
+    writeFileSync(join(dir, "docs", ".vitepress", "config.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "a.test.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "cli-golden.test.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "docs-consistency.test.ts"), "")
+    createLocalBin(dir, "eslint")
+    createLocalBin(dir, "vitest")
+    createLocalBin(dir, "vitepress")
     const runner = () => ({ status: 1, stdout: "", stderr: "失败" })
     const steps = runAffected(
       { sources: ["src/a.ts"], tests: ["src/__tests__/a.test.ts"], docs: true, skills: true, templates: true, unmatched: [] },
@@ -447,11 +522,14 @@ describe("改动面验收", () => {
   it("映射测试未通过时跳过覆盖率检查，不引导全量命令", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "scripts"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "scripts", "check-coverage.mjs"), "")
+    writeFileSync(join(dir, "src", "__tests__", "a.test.ts"), "")
+    createLocalBin(dir, "vitest")
     const runner = (_command: string, args: string[]) =>
       args[0] === "run" ? { status: 1, stdout: "", stderr: "测试失败" } : { status: 0, stdout: "", stderr: "" }
     const steps = runAffected(
-      { sources: ["src/a.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: [] },
+      { sources: ["src/a.ts"], tests: ["src/__tests__/a.test.ts"], docs: false, skills: false, templates: false, unmatched: [] },
       dir,
       runner,
     )
