@@ -142,6 +142,27 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(light?.summary, "概念 light-pass 未写清可跨任务").toContain("允许跨任务、不要求提交图相邻")
   })
 
+  it("历史整理默认力度统一为中粒度主题块", () => {
+    expect(readDoc("skills/fxri-base-adoption/SKILL.md"), "技能入口未写默认中粒度主题块").toContain("默认中粒度主题块")
+    const reference = readDoc("skills/fxri-base-adoption/references/history-compaction.md")
+    expect(reference, "技能参考未写默认中粒度主题块").toContain("默认中粒度主题块")
+    expect(reference, "技能参考仍把按计划合并标成默认推荐").not.toContain("按计划合并（默认推荐）")
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{
+        id: string
+        summary: string
+        variants: Array<{ id: string; summary: string }>
+        adoption: { steps: Array<{ detail: string }> }
+      }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "history-compaction")
+    expect(concept?.summary, "概念摘要未写默认中粒度主题块").toContain("默认中粒度主题块")
+    const details = (concept?.adoption.steps ?? []).map((step) => step.detail).join("\n")
+    expect(details, "概念步骤未写默认中粒度主题块").toContain("默认中粒度主题块")
+    expect(details, "概念步骤仍以计划标识为默认分组").not.toContain("分组优先按 `> 计划：` 标识")
+    expect(concept?.variants[2]?.id, "默认中粒度主题块应排在按计划合并之前").toBe("theme-block-medium")
+  })
+
   it("计划表行号每次从 R1 起，不跨计划累加", () => {
     expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写计划行号规则").toContain("不跨计划累加")
     expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 未写计划行号规则").toContain("不跨计划累加")
