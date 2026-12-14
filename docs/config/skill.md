@@ -261,8 +261,7 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
   - 软链锚在 pnpm 稳定入口（`<node_modules>/@fxri/toolkit`，升级时由 pnpm 重写），不随版本段失效
   - 链接创建失败**自动降级副本**并在报告里标注 ⚠️，不静默跳过
 - 卸载链接时**只摘链、不碰真源**
-- 软链落点是**写入穿透**形态：在落点目录里编辑文件等于编辑技能真源，且该真源随包升级整体换新
-  - `status` 在存在软链落点时于报告末尾提示「写入将穿透至技能真源目录，改内容请改真源」
+- 软链落点是**写入穿透**形态：改落点文件即改技能真源；`status` 在报告末尾提示同一口径
 - `skill.autoLink` / `autoLinkReplaceForeign` 控制软链自愈（默认开；不含首次安装与副本升级，`CI` 自动跳过），边界见「skill.install：全局技能安装偏好」一节
 - 状态文件为**用户级**（`~/.agents/.toolkit-skills.json`），与上游安装器的 `skills-lock.json` 相互独立
   - 结构为 `format`（`fxri.toolkit.skills-state`）+ `schemaVersion`（`"1.0"`）+ `sources`（来源 → 目标 → 逐技能条目）

@@ -10,7 +10,7 @@ title: AI 技能包与项目级激活
 
 | 技能 | 版本 | 用途 | 层级 |
 | --- | --- | --- | --- |
-| `fxri-base-adoption` | 0.1.75 | 工程做法的采纳与取舍：判断某类做法、工具或规范该不该引入，覆盖工程、交付、安全、协作与分发各域，并给出落地步骤与成本风险 | optional |
+| `fxri-base-adoption` | 0.1.76 | 工程做法的采纳与取舍：判断某类做法、工具或规范该不该引入，覆盖工程、交付、安全、协作与分发各域，并给出落地步骤与成本风险 | optional |
 | `fxri-base-encoding` | 1.3.11 | 文本字节形态：写脚本、配置或数据交换文本，跨进程或跨机器传递前按读取方的解码方式决定 BOM、行尾与非 ASCII 形态 | optional |
 | `fxri-base-safety` | 0.2.17 | 不可逆动作安全：删除、清理、覆盖、迁移与改写历史前确认范围、回滚方式与用户授权，误删后按止损与恢复顺序处理 | core |
 | `fxri-plan-recap` | 1.8.22 | 工作记忆的生命周期管理：会话收尾时补齐未建档与未归档的改动并归档，新会话开场按任务区恢复现场，也可批量修正历史任务时间 | core |
@@ -30,6 +30,43 @@ title: AI 技能包与项目级激活
 **编写技能**：规范真源在 toolkit；加载 `fxri-writing-skill` 按统一骨架编写，门禁与版本递增分别用 `toolkit skill lint` / `toolkit skill bump`，产品仓不维护规范副本。
 
 **安装**：装了 CLI 后一键分发（推荐，技能随包分发、与 CLI 同一发布批次）用 `toolkit skill install`；也可用上游安装器 `pnpm dlx skills add fxri-net/toolkit --global` 从 GitHub 拉取。命令、作用域与全部选项见 [技能分发](../cli/skill)。技能改名后直接重跑 `toolkit skill install` 即可：历史目标目录中的旧名链接会按 `previousNames` 一并清理，无需先 uninstall。
+
+## 选择安装哪些技能
+
+技能按 `SKILL.md` frontmatter 的 `metadata.tier` 分层，缺省按 `optional` 处理。
+
+- `skills` 模式（默认）：`core` 必装、不可取消，`optional` 安装时可选
+- `package` 模式（纯包管理器）：全部技能均可选、允许零选择
+
+当前层级分布：
+
+- `core`：`fxri-plan-task`、`fxri-plan-recap`、`fxri-plan-review`、`fxri-base-safety`
+- `optional`：`fxri-release-changelog`、`fxri-base-encoding`、`fxri-writing-skill`、`fxri-writing-docs`、`fxri-test-tty`、`fxri-base-adoption`
+
+模式优先级：`--mode package|skills` 先切换并持久化，再按新模式重建基线（`package` 为空、`skills` 为 `core`），不沿用旧模式的保存选择。
+
+`--no-skills` 仅本次零装，不改模式与已保存选择，且与 `--skills` / `--all` / `--no-optional` / `--mode` 互斥。
+
+选择优先级（从高到低）：
+
+1. `--skills <names>`：只装指定技能（逗号分隔）；`skills` 模式下 `core` 技能恒装
+   - 包内不存在的名称告警后剔除，全部非法时报错退出（退出码 1）
+2. `--all`：安装全部技能；`--no-optional`：只装 `core` 技能
+3. TTY 交互：未传上述参数且未传 `--yes` 时，以方向键多选列出技能（core 组在前，组内按名称升序）
+   - `skills` 模式下 `core` 已选中且不可取消；`package` 模式下全部默认不选、`core` 可取消
+   - `Enter` 确认；技能选择页按 ESC 取消、以 `0` 结束且不写任何文件
+   - 目标选择页按 ESC 退回技能选择；确认页按 ESC 回目标选择，回答「否」按 `0` 退出
+   - Ctrl+C 才按取消退出码 `130` 中断
+4. 已保存选择：非 TTY 或传入 `--yes` 时按保存的选择回显（非交互不进入任何提示）
+   - 全局层读 `~/.toolkitrc.json` 的 `skill.install.selection`；项目层读 `.toolkitrc.json` 的 `skill.install.project.selection`
+   - 保存名单里的曾用名（来源声明的 `previousNames`）会迁移为现用名后再回显
+   - 某个来源的整份名单都已不存在（来源整体改名 / 重构）时，按默认口径重算：内置源取 `core`、外部来源取全部，并向 stderr 告警一次
+   - 只有部分名字失效时只剔除失效项并告警，新增技能不自动补选（避免来源往用户环境塞技能）
+5. 首次（无保存选择）：`skills` 模式只装 `core` 技能；`package` 模式零装
+
+选择集在安装成功后写回对应层配置（`--dry-run` 不写），项目面与全局面各自独立。某个来源本次零装时不写空数组（空名单会被当成「该来源一个都不选」），改按未保存处理，避免一次性的名单失效被固化成永久排除。
+
+`SKILL.md` frontmatter `metadata.requires` 声明的依赖会自动补全：选择带依赖的技能时一并安装其依赖（可递归）；依赖缺失时告警并跳过该依赖，不阻断其余技能。
 
 矩阵策略限制的技能会自动只发入口壳；也可用 `skill.delivery` 规则或 `skill install --gate` 显式指定，`--embed` 回退全文。
 

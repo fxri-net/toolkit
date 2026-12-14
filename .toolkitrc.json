@@ -3,6 +3,7 @@
   "docs": {
     "nav": { "itemFormat": "compact" },
     "pages": { "exclude": ["changelog.md", "changelog/", "concepts.md"] },
-    "titles": { "extraFiles": ["README.md"] }
+    "titles": { "extraFiles": ["README.md"] },
+    "rules": { "nav/page-size": "error" }
   }
 }

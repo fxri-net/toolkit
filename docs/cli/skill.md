@@ -229,40 +229,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 
 ## 技能选择
 
-技能按 `SKILL.md` frontmatter 的 `metadata.tier` 分层，缺省按 `optional` 处理。
-
-- `skills` 模式（默认）：`core` 必装、不可取消，`optional` 安装时可选
-- `package` 模式（纯包管理器）：全部技能均可选、允许零选择
-
-当前层级分布：
-
-- `core`：`fxri-plan-task`、`fxri-plan-recap`、`fxri-plan-review`、`fxri-base-safety`
-- `optional`：`fxri-release-changelog`、`fxri-base-encoding`、`fxri-writing-skill`、`fxri-writing-docs`、`fxri-test-tty`、`fxri-base-adoption`
-
-模式优先级：`--mode package|skills` 先切换并持久化，再按新模式重建基线（`package` 为空、`skills` 为 `core`），不沿用旧模式的保存选择。
-
-`--no-skills` 仅本次零装，不改模式与已保存选择，且与 `--skills` / `--all` / `--no-optional` / `--mode` 互斥。
-
-选择优先级（从高到低）：
-
-1. `--skills <names>`：只装指定技能（逗号分隔）；`skills` 模式下 `core` 技能恒装
-   - 包内不存在的名称告警后剔除，全部非法时报错退出（退出码 1）
-2. `--all`：安装全部技能；`--no-optional`：只装 `core` 技能
-3. TTY 交互：未传上述参数且未传 `--yes` 时，以方向键多选列出技能（core 组在前，组内按名称升序）
-   - `skills` 模式下 `core` 已选中且不可取消；`package` 模式下全部默认不选、`core` 可取消
-   - `Enter` 确认；技能选择页按 ESC 取消、以 `0` 结束且不写任何文件
-   - 目标选择页按 ESC 退回技能选择；确认页按 ESC 回目标选择，回答「否」按 `0` 退出
-   - Ctrl+C 才按取消退出码 `130` 中断
-4. 已保存选择：非 TTY 或传入 `--yes` 时按保存的选择回显（非交互不进入任何提示）
-   - 全局层读 `~/.toolkitrc.json` 的 `skill.install.selection`；项目层读 `.toolkitrc.json` 的 `skill.install.project.selection`
-   - 保存名单里的曾用名（来源声明的 `previousNames`）会迁移为现用名后再回显
-   - 某个来源的整份名单都已不存在（来源整体改名 / 重构）时，按默认口径重算：内置源取 `core`、外部来源取全部，并向 stderr 告警一次
-   - 只有部分名字失效时只剔除失效项并告警，新增技能不自动补选（避免来源往用户环境塞技能）
-5. 首次（无保存选择）：`skills` 模式只装 `core` 技能；`package` 模式零装
-
-选择集在安装成功后写回对应层配置（`--dry-run` 不写），项目面与全局面各自独立。某个来源本次零装时不写空数组（空名单会被当成「该来源一个都不选」），改按未保存处理，避免一次性的名单失效被固化成永久排除。
-
-`SKILL.md` frontmatter `metadata.requires` 声明的依赖会自动补全：选择带依赖的技能时一并安装其依赖（可递归）；依赖缺失时告警并跳过该依赖，不阻断其余技能。
+技能层级、安装模式、选择优先级与保存名单口径见 [完整攻略 · 选择安装哪些技能](../guide/skills#选择安装哪些技能)。
 
 ## 分发目标与来源
 

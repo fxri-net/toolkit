@@ -3,7 +3,7 @@ name: fxri-base-adoption
 description: 做法取舍：拿不准某类做法、工具或规范该不该引入、有没有更规范的做法时，使用本技能，按概念清单给候选与成本风险；也用于评估尚未落地的本地改动是否值得保留、合并或丢弃。典型信号：选型犹豫、准备按惯例动手但项目没有对应规范、遇到陌生术语、提交历史或文档结构感觉不对劲。不适用于：直接写业务代码与功能实现。
 license: MIT
 metadata:
-  version: "0.1.75"
+  version: "0.1.76"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 概念目录与能力采纳
 
-> 本技能版本 0.1.75（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.1.76（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
