@@ -28,6 +28,22 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("任务登记测试文件时直接纳入映射", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "only.test.ts"), "")
+    const plan = planAffected(["src/__tests__/only.test.ts"], dir)
+    expect(plan.tests).toEqual(["src/__tests__/only.test.ts"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("登记测试文件不存在时不纳入映射", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    const plan = planAffected(["src/__tests__/missing.test.ts"], dir)
+    expect(plan.tests).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("config-plan 按别名映射到 upgrade 测试，不列 unmatched", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })

@@ -180,6 +180,11 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
     }
     for (const test of matched) tests.add(test)
   }
+  // 任务档显式登记的测试文件直接纳入，避免只改测试或脚本时被漏跑
+  for (const path of paths) {
+    const posix = path.replace(/\\/g, "/")
+    if (/^src\/__tests__\/.+\.test\.ts$/.test(posix) && existsSync(`${cwd}/${posix}`)) tests.add(posix)
+  }
   // scripts/ 校验脚本不属于 src 源码，单独按别名带出测试
   for (const [script, test] of Object.entries(SCRIPT_TEST_ALIASES)) {
     if (paths.includes(script) && existsSync(`${cwd}/${test}`)) tests.add(test)
