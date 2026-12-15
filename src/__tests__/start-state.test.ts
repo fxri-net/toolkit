@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { startStateIssue } from "../tasks/start-state"
 import { tempDir } from "./helpers"
 
@@ -27,6 +27,23 @@ function writeTask(tasksDir: string, key: string, status: string, files: string[
     "",
   ].join("\n")
   writeFileSync(join(tasksDir, "active", "202612", `${key}.md`), body)
+}
+
+// 写入一个归档块：块正文登记指定文件，模拟已完成任务冻结的影响范围
+function writeArchive(tasksDir: string, files: string[]): void {
+  const file = join(tasksDir, "archive", "202612", "20261201.md")
+  mkdirSync(dirname(file), { recursive: true })
+  const block = [
+    "## 20261201-测试-历史任务",
+    "",
+    "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00:00",
+    "",
+    "## 影响范围",
+    "",
+    `- 文件：${files.join("、")}`,
+    "",
+  ].join("\n")
+  writeFileSync(file, `# 20261201 归档\n\n${block}`, "utf8")
 }
 
 // 建立真实 git 仓库，登记文件先入库再改动，模拟「已开工但没转状态」
@@ -91,6 +108,20 @@ describe("开工状态闸门", () => {
     const { dir, tasksDir } = makeRepo()
     writeTask(tasksDir, "20261201-测试-任务乙", "已完成", ["a.txt"])
     expect(startStateIssue({ cwd: dir, tasksDir, key: "20261201-测试-任务甲", status: "搁置", paths: ["a.txt"] })).toBeNull()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档块登记过的路径视为历史改动，不再阻断新任务", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeArchive(tasksDir, ["a.txt"])
+    expect(startStateIssue({ cwd: dir, tasksDir, key: "20261201-测试-任务甲", status: "待办", paths: ["a.txt"] })).toBeNull()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档只登记其它路径时仍按本任务先改后建档阻断", () => {
+    const { dir, tasksDir } = makeRepo()
+    writeArchive(tasksDir, ["b.txt"])
+    expect(startStateIssue({ cwd: dir, tasksDir, key: "20261201-测试-任务甲", status: "待办", paths: ["a.txt"] })).toContain("task update")
     rmSync(dir, { recursive: true, force: true })
   })
 

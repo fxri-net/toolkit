@@ -13,6 +13,11 @@ describe("未登记业务改动", () => {
     expect(filterUnregistered(changed, ["src/a.ts"], ".tasks")).toEqual(["docs/b.md", "scripts/c.mjs"])
   })
 
+  it("归档任务登记过的路径不计入本次未登记", () => {
+    const changed = ["docs/b.md", "src/a.ts"]
+    expect(filterUnregistered(changed, [], ".tasks", ["docs/b.md"])).toEqual(["src/a.ts"])
+  })
+
   it("根文件业务面判定", () => {
     for (const path of ["AGENTS.md", "README.md", "SPEC.md"]) expect(isBusinessPath(path)).toBe(true)
     expect(isBusinessPath("package.json")).toBe(false)

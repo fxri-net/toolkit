@@ -2,6 +2,7 @@
 // 用于提示「改了业务文件却漏登记」；git 不可用时返回空，不误报。
 import { spawnSync } from "node:child_process"
 import { relative, sep } from "node:path"
+import { archivedRegisteredPaths } from "./archived-paths"
 
 // 业务面：影响对外能力或仓库规则的目录与根文件；任务区与变更集属登记后随提交的辅助产物
 const BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "docs/", "concepts/", "scripts/"]
@@ -23,12 +24,15 @@ export function parseStatusPaths(stdout: string): string[] {
   return [...paths]
 }
 
-// 纯函数过滤：业务面 ∩ 非任务区 ∩ 未登记；供单测直接验证，不依赖真实 git
-export function filterUnregistered(changed: string[], registered: string[], tasksDirRel: string): string[] {
+// 纯函数过滤：业务面 ∩ 非任务区 ∩ 未被归档任务登记 ∩ 未登记；供单测直接验证，不依赖真实 git
+export function filterUnregistered(changed: string[], registered: string[], tasksDirRel: string, archived: string[] = []): string[] {
   const registeredSet = new Set(registered.map((path) => path.replace(/\\/g, "/")))
+  // 归档块登记过的路径属历史任务留下的改动：不提交的项目里它们会长期留在工作区，不算本次未登记
+  const archivedSet = new Set(archived.map((path) => path.replace(/\\/g, "/")))
   return changed.filter((path) => {
     if (!isBusinessPath(path)) return false
     if (tasksDirRel && (path === tasksDirRel || path.startsWith(`${tasksDirRel}/`))) return false
+    if (archivedSet.has(path)) return false
     return !registeredSet.has(path)
   })
 }
@@ -39,5 +43,5 @@ export function findUnregistered(cwd: string, registered: string[], tasksDir: st
   const result = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd, encoding: "utf8" })
   if (result.status !== 0) return []
   const tasksDirRel = relative(cwd, tasksDir).split(sep).join("/")
-  return filterUnregistered(parseStatusPaths(result.stdout ?? ""), registered, tasksDirRel)
+  return filterUnregistered(parseStatusPaths(result.stdout ?? ""), registered, tasksDirRel, [...archivedRegisteredPaths(tasksDir)])
 }

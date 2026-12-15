@@ -89,6 +89,7 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/tasks/pasted.ts": ["src/__tests__/task-report.test.ts"],
   "src/tasks/list.ts": ["src/__tests__/list-export.test.ts"],
   "src/tasks/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
+  "src/tasks/archived-paths.ts": ["src/__tests__/start-state.test.ts"],
   "src/tasks/cache-key.ts": ["src/__tests__/verify-stamp.test.ts"],
   "src/changelog/audit.ts": ["src/__tests__/changelog-audit.test.ts"],
   "src/changelog/doc.ts": ["src/__tests__/changelog-doc.test.ts"],
