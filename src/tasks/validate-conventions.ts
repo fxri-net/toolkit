@@ -3,10 +3,10 @@ import { existsSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { readTextFile } from "../read-text"
 import { resolveLocalConfigPath } from "../config"
-import { CARRIER_VERSION, CONVENTIONS_DIR, HISTORY_ANCHOR_HEADER, HISTORY_FILE, ID_HEADER, INDEX_FILE, LEGACY_FILE, canonicalId, findTable, isIdCell, isPaddedIdCell, readCarrier, type CarrierState } from "../conventions/format"
+import { CARRIER_VERSION, CONVENTIONS_DIR, HISTORY_ANCHOR_HEADER, HISTORY_FILE, ID_HEADER, INDEX_ANCHOR_HEADER, INDEX_FILE, LEGACY_FILE, canonicalId, findTable, isIdCell, isPaddedIdCell, readCarrier, type CarrierState } from "../conventions/format"
 import { detectShapeDefects } from "../conventions/shape"
 import { findEntryShells, ignoredShellAlert, isCurrentEntryVersion, mismatchedShellAlert, staleShellAlert } from "../conventions/entry"
-import { resolveCarrierRoot } from "../conventions/status"
+import { SEMANTIC_MAX_CHARS, collectIndexFindings, findSemanticOverLimit, resolveCarrierRoot } from "../conventions/status"
 import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
 import { canonicalPath, gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, normalizePathForCompare, probeRepo, trackedSet } from "../git-ignore"
 import { findChildRepos, resolveProject } from "../scope/project-root"
@@ -174,6 +174,8 @@ export function validateConventions(tasksDir: string, cwd: string): CheckIssue[]
     })
   }
   issues.push(...validateTableShape(tasksDir, state))
+  issues.push(...validateIndexSemantics(tasksDir))
+  issues.push(...validateIndexIntegrity(tasksDir))
   // 入口壳按任务目录所属仓库查找，跨仓 --dir 体检与仓内执行结论一致；本地配置仍按调用方 cwd 判定
   const carrierRoot = resolveCarrierRoot(tasksDir, cwd)
   const shells = findEntryShells(carrierRoot)
@@ -191,6 +193,28 @@ export function validateConventions(tasksDir: string, cwd: string): CheckIssue[]
   issues.push(...runtimeIgnoreIssues(cwd))
   issues.push(...projectHygieneIssues(cwd))
   return issues
+}
+
+// 索引「当前语义」超长软告警：与 convention status 共用 findSemanticOverLimit，让日常任务体检也能看见
+// 只提示不阻断：改写措辞（何时适用 + 一句话要求）无法机械化，仍需人工按规范核对
+export function validateIndexSemantics(tasksDir: string): CheckIssue[] {
+  return findSemanticOverLimit(readCarrier(tasksDir)).map((item) => ({
+    level: "warn" as const,
+    file: `conventions/${INDEX_FILE}`,
+    message: `条目 ${item.id} 的「${INDEX_ANCHOR_HEADER}」${item.length} 字符（上限 ${SEMANTIC_MAX_CHARS}）：改写为「何时适用 + 一句话要求」，细节移入归属分册（改写措辞须人工核对）；属语义变更时在 ${HISTORY_FILE} 追加一行`,
+  }))
+}
+
+// 索引完整性软告警：ID 形态 / 重复、归属悬空、分册孤立、退休台账、单一事实源断链
+// 与 convention status 共用 collectIndexFindings 的 integrity 部分；建议性提示（common 提及端名）仍只在 status 输出
+export function validateIndexIntegrity(tasksDir: string): CheckIssue[] {
+  const state = readCarrier(tasksDir)
+  if (!state.hasIndex) return []
+  return collectIndexFindings(state).integrity.map((item) => ({
+    level: "warn" as const,
+    file: `conventions/${INDEX_FILE}`,
+    message: item.message,
+  }))
 }
 
 // 表形态软告警：形态判定只看标记 + history 存在 + 索引表首列，列集合与列数漂移捕获不到，故在此补齐

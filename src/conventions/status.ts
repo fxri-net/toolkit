@@ -99,8 +99,16 @@ function checkForm(state: CarrierState, items: ConventionsStatusItem[]): void {
   }
 }
 
-// 索引块：ID 形态 / ID 重复 / 归属悬空 / common 带端提示 / 分册孤立 / 退休台账
-function checkIndex(state: CarrierState, items: ConventionsStatusItem[]): void {
+// 索引完整性：ID 形态 / 重复、归属悬空、分册孤立、退休台账、单一事实源断链
+// 与任务体检共用：status 全量输出，task check 只取 integrity（建议性提示留在 advisory）
+export interface IndexFindings {
+  integrity: ConventionsStatusItem[]
+  advisory: ConventionsStatusItem[]
+}
+export function collectIndexFindings(state: CarrierState): IndexFindings {
+  const integrity: ConventionsStatusItem[] = []
+  const advisory: ConventionsStatusItem[] = []
+  const items = integrity
   const indexContent = state.hasIndex ? readTextFile(state.indexFile) : ""
   const lines = indexContent.split(/\r?\n/)
   const ids = state.entries.map((e) => e.id).filter((id) => id !== "")
@@ -158,7 +166,7 @@ function checkIndex(state: CarrierState, items: ConventionsStatusItem[]): void {
         const hit = END_QUALIFIER_RE.test(semantic)
           ? [...declared].find((name) => name !== "" && lower.includes(name.toLowerCase()))
           : undefined
-        if (hit) items.push({ level: "warn", scope: "索引", message: `条目 ${entry.id} 归属 common 但语义提及端「${hit}」，确认是否应下沉为端归属（改归属列为 ${hit}，并把条文移入 ${hit}.md）` })
+        if (hit) advisory.push({ level: "warn", scope: "索引", message: `条目 ${entry.id} 归属 common 但语义提及端「${hit}」，确认是否应下沉为端归属（改归属列为 ${hit}，并把条文移入 ${hit}.md）` })
       }
     }
   }
@@ -190,22 +198,40 @@ function checkIndex(state: CarrierState, items: ConventionsStatusItem[]): void {
       }
     }
   }
+  checkSourceLinks(state, items)
+  return { integrity, advisory }
+}
+
+// 索引块包装：status 输出完整结果，任务体检只消费 integrity
+function checkIndex(state: CarrierState, items: ConventionsStatusItem[]): void {
+  const { integrity, advisory } = collectIndexFindings(state)
+  items.push(...integrity, ...advisory)
 }
 
 // 路由质量块：索引「当前语义」是读取侧的唯一判据，写成整段要求会让路由失焦、命中率下降
 // 长度可机器检出，只提示不阻断；改写措辞（何时适用 + 一句话要求）仍需人工按 conventions 文档的归一清单核对
 export const SEMANTIC_MAX_CHARS = 120
-function checkSemanticRouting(state: CarrierState, items: ConventionsStatusItem[]): void {
+
+// 超限条目：convention status 与任务体检共用同一判定，阈值只在此处声明
+export interface SemanticOverLimit {
+  id: string
+  length: number
+}
+
+export function findSemanticOverLimit(state: CarrierState): SemanticOverLimit[] {
   const semanticIdx = columnIndex(state.header, INDEX_ANCHOR_HEADER)
-  if (semanticIdx === -1) return
-  for (const entry of state.entries) {
-    const semantic = entry.cells[semanticIdx] ?? ""
-    const length = [...semantic].length
-    if (length <= SEMANTIC_MAX_CHARS) continue
+  if (semanticIdx === -1) return []
+  return state.entries
+    .map((entry) => ({ id: entry.id, length: [...(entry.cells[semanticIdx] ?? "")].length }))
+    .filter((item) => item.length > SEMANTIC_MAX_CHARS)
+}
+
+function checkSemanticRouting(state: CarrierState, items: ConventionsStatusItem[]): void {
+  for (const entry of findSemanticOverLimit(state)) {
     items.push({
       level: "warn",
       scope: "索引",
-      message: `条目 ${entry.id} 的「${INDEX_ANCHOR_HEADER}」${length} 字符（上限 ${SEMANTIC_MAX_CHARS}）：把 ${INDEX_FILE} 该条改写为路由写法（何时适用 + 一句话要求），条文细节移入归属分册`,
+      message: `条目 ${entry.id} 的「${INDEX_ANCHOR_HEADER}」${entry.length} 字符（上限 ${SEMANTIC_MAX_CHARS}）：把 ${INDEX_FILE} 该条改写为路由写法（何时适用 + 一句话要求），条文细节移入归属分册；改写后确认是否属于语义变更，必要时在 ${HISTORY_FILE} 追加`,
     })
   }
 }

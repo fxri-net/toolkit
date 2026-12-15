@@ -635,3 +635,45 @@ describe("项目产物卫生告警", () => {
     rmSync(repo, { recursive: true, force: true })
   })
 })
+
+// 索引完整性：归属悬空等检查与 convention status 共用，任务体检同样可见
+describe("索引完整性告警", () => {
+  it("归属不在端清单且无同名分册时提示", () => {
+    const dir = makeTmp("fxts-tk-conv-owner-")
+    const cwd = makeTmp("fxts-tk-conv-owner-cwd-")
+    mkdirSync(join(dir, "active"), { recursive: true })
+    mkdirSync(join(dir, "conventions"), { recursive: true })
+    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    const index = `${CARRIER_MARKER}\n# 项目协作规范索引\n\n## 一、端清单\n\n| 端名 | 说明 |\n| --- | --- |\n\n## 二、索引\n\n${INDEX_TABLE_LINES}\n| ${idOf(1)} | 甲 | 写规则时：一句话要求 | web | [common.md](./common.md) |\n`
+    writeFileSync(join(dir, "conventions", "index.md"), index, "utf8")
+
+    const warns = warnTexts(dir, cwd)
+    expect(warns.filter((m) => m.includes("的归属「web」"))).toHaveLength(1)
+
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(cwd, { recursive: true, force: true })
+  })
+})
+describe("索引语义长度告警", () => {
+  const carrier = (semantic: string) =>
+    `${CARRIER_MARKER}\n# 项目协作规范索引\n\n## 二、索引\n\n${INDEX_TABLE_LINES}\n| ${idOf(1)} | 甲 | ${semantic} | common | [common.md](./common.md) |\n`
+
+  it("超 120 字符时告警，改到限内后消失", () => {
+    const dir = makeTmp("fxts-tk-conv-semantic-")
+    const cwd = makeTmp("fxts-tk-conv-semantic-cwd-")
+    mkdirSync(join(dir, "active"), { recursive: true })
+    mkdirSync(join(dir, "conventions"), { recursive: true })
+    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+
+    writeFileSync(join(dir, "conventions", "index.md"), carrier(`写规则时：${"说明".repeat(80)}`), "utf8")
+    const over = warnTexts(dir, cwd).filter((m) => m.includes("字符（上限"))
+    expect(over).toHaveLength(1)
+    expect(over[0]).toContain("C-1")
+
+    writeFileSync(join(dir, "conventions", "index.md"), carrier("写规则时：一句话要求"), "utf8")
+    expect(warnTexts(dir, cwd).filter((m) => m.includes("字符（上限"))).toEqual([])
+
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(cwd, { recursive: true, force: true })
+  })
+})
