@@ -156,6 +156,8 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/usage/upload.ts": ["src/__tests__/usage-upload.test.ts"],
   "src/usage/interactive.ts": ["src/__tests__/usage-interactive.test.ts"],
   "src/usage/adapters/dsh.ts": ["src/__tests__/usage-dsh.test.ts"],
+  // 归档简报的批量输出与待交付写入由 archive-brief 覆盖，task-report 只覆盖单条展示
+  "src/tasks/report.ts": ["src/__tests__/archive-brief.test.ts", "src/__tests__/task-report.test.ts"],
   // 项目根解析与导入上下文按主题命名，不补别名会落成「未映射到测试」
   "src/scope/project-root.ts": ["src/__tests__/multi-project-discovery.test.ts", "src/__tests__/workspace-unreadable.test.ts"],
   "src/usage/cli/context.ts": ["src/__tests__/usage-import.test.ts"],

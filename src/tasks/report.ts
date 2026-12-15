@@ -91,8 +91,8 @@ export function emitArchiveBriefs(
     if (!report) continue
     briefs.push({ task: item.key, order: report.order, text: renderReport(report) })
   }
-  // 批量归档按计划顺序升序输出，与计划表执行顺序一致
-  briefs.sort((a, b) => a.order - b.order || a.task.localeCompare(b.task))
+  // 批量归档按计划顺序升序输出，与计划表执行顺序一致；tie-break 显式中文 locale，避免随环境变化
+  briefs.sort((a, b) => a.order - b.order || a.task.localeCompare(b.task, "zh"))
   const createdAt = new Date().toISOString()
   for (const brief of briefs) {
     // 归档输出即唯一一次打印：记录直接带 printedAt，正文贴出后由 --shown 清除

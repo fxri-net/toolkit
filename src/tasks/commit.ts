@@ -93,7 +93,8 @@ export function readPendingReports(cwd: string): PendingReportRecord[] {
       file,
     })
   }
-  return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.task.localeCompare(b.task))
+  // tie-break 显式指定中文 locale：不带 locale 会随运行环境默认 locale 变化，本地与 CI 排序相反
+  return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.task.localeCompare(b.task, "zh"))
 }
 
 // 提交前的机械门禁：存在待交付汇报时阻断，避免连续提交把上一条简报压掉。

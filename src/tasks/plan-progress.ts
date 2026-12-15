@@ -68,5 +68,6 @@ export function collectPlanTasks(tasksDir: string, planHash: string): PlanTask[]
       add({ title, ...position, status: archivedStatus(block), archived: true })
     }
   }
-  return [...found.values()].sort((a, b) => a.current - b.current || a.title.localeCompare(b.title))
+  // 标题 tie-break 显式中文 locale，避免不同环境默认 locale 下次序反转
+  return [...found.values()].sort((a, b) => a.current - b.current || a.title.localeCompare(b.title, "zh"))
 }
