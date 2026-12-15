@@ -16,6 +16,7 @@ import { line } from "../term-style"
 import { startProofHint, hasValidStartProof } from "./auth"
 import { hasHeldSection } from "./edit"
 import { findTemplatePlaceholders, stripTemplateComments } from "./template-residue"
+import { hashFiles, readVerifyStamp } from "./verify-stamp"
 
 // 删除空目录，并从父目录往上递归清理，直到 stopDir 或遇到非空目录（archive/normalize 共用，供错月迁移后清空目录）
 export function removeEmptyDirs(dir: string, stopDir: string) {
@@ -42,6 +43,15 @@ export function parseArchiveTasks(file: string): ArchiveBlock[] {
   const content = readFileSync(file, "utf8")
   const { blocks } = parseArchiveBlocks(content)
   return blocks.map((b) => ({ block: renderBlock(b), completed: b.completed }))
+}
+
+// 归档前置校验：不重跑检查，只认「当前交付物的验收戳」——归档前必须先过验收且验收后未再改文件
+export function precheckArchiveTask(file: string, tasksDir: string, cwd = process.cwd()): string[] {
+  const key = basename(file, ".md")
+  const stamp = readVerifyStamp(cwd, key)
+  if (!stamp) return [`尚未验收：先运行 toolkit task verify ${key}`]
+  if (hashFiles(stamp.files, cwd) !== stamp.hash) return [`验收后又改了交付文件：重跑 toolkit task verify ${key} 再归档`]
+  return []
 }
 
 // 归档：任务级，将「已完成/已放弃」的任务按完成时间归组排序后写入归档文件
@@ -106,6 +116,13 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       if (options.task === taskName) throw new Error(`任务仍含模板占位：${taskName}（${placeholders.join("、")}）`)
       blocked.push(taskName)
       console.log(line.hint(`跳过 ${taskName}：仍含模板占位 ${placeholders.join("、")}，补齐后再归档`))
+      continue
+    }
+    const precheck = precheckArchiveTask(file, tasksDir)
+    if (precheck.length > 0) {
+      if (options.task === taskName) throw new Error(`归档前置校验未通过：${taskName}\n- ${precheck.join("\n- ")}`)
+      blocked.push(taskName)
+      console.log(line.hint(`跳过 ${taskName}：归档前置校验未通过（${precheck.length} 项），先修复再归档`))
       continue
     }
     doneTasks.push({

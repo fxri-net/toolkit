@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { archiveTasks } from "../tasks/archive"
+import { stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
 
 // 临时任务区
@@ -28,6 +29,8 @@ function putTask(dir: string, name: string, status = "已完成", completed = "2
     body,
   ].join("\n")
   writeFileSync(join(dir, "active", "202611", `${name}.md`), content, "utf8")
+  // 归档契约：归档前须持有验收戳；用例只关心归档行为，按无交付物盖戳
+  if (status !== "待办") stampVerified(process.cwd(), name, [], dir)
 }
 
 const KEY_A = "20261112-唐启云-任务甲"
