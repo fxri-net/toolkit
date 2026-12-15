@@ -29,6 +29,9 @@ describe("模板残留", () => {
     expect(findTemplatePlaceholders("## 背景\n\n（补充需求来源与现状）")).toHaveLength(1)
     expect(findTemplatePlaceholders("模板占位（补充需求来源与现状）在正文里被讨论")).toEqual([])
     expect(findTemplatePlaceholders("> 用户原话：（待补）\n> 意图判定：（待补）")).toHaveLength(2)
+    expect(findTemplatePlaceholders("## 完成情况\n\n- 归档前补完成情况")).toHaveLength(1)
+    expect(findTemplatePlaceholders("## 完成情况\n\n- 待开工后补")).toHaveLength(1)
+    expect(findTemplatePlaceholders("归档前补完成情况是完成情况的填写时点")).toEqual([])
   })
 
   it("建档产物不含模板说明注释", () => {

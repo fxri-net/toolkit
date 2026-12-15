@@ -87,7 +87,7 @@ function readTemplate(): string {
     "",
     "## 完成情况",
     "",
-    "- 待开工后补",
+    "- 归档前补完成情况",
     "",
   ].join("\n")
 }
@@ -196,7 +196,7 @@ export function createTask(input: AddTaskInput): { file: string; content: string
       "",
       "## 完成情况",
       "",
-      "- 待开工后补",
+      "- 归档前补完成情况",
       "",
     ].join("\n"),
   )
