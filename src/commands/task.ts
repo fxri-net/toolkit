@@ -357,17 +357,17 @@ export function registerTasksCommands(program: Command): void {
       renderArchiveCandidateOptions(candidate)
     }
     if (!isInteractive()) {
-      console.log(line.hint("非交互环境：默认推荐合并同类需求的归档块；本次继续归档，请在提交前处理"))
+      console.log(line.hint("非交互环境：本次继续归档，未提交块请在提交前处理"))
       return true
     }
     const choice = await askSelect<"merge" | "split" | "skip">({
       message: "如何处置未提交的归档块？",
       choices: [
-        { name: "合并同类需求的归档块（推荐）", value: "merge" },
+        { name: "合并同类需求的归档块", value: "merge" },
         { name: "按任务拆分提交", value: "split" },
-        { name: "暂不处理，继续归档", value: "skip" },
+        { name: "暂不处理，继续归档（默认）", value: "skip" },
       ],
-      default: "merge",
+      default: "skip",
     })
     if (choice === null) {
       reportCancelled()
@@ -394,7 +394,8 @@ export function registerTasksCommands(program: Command): void {
         process.exitCode = 1
       }
       // 软告警：归档了任务但无待发布变更集（仅真实归档时提示，预演不提示）
-      if (ctx.warn && !dryRun && result.archived > 0 && !hasPendingChangeset()) {
+      // 只在项目确实使用变更集（存在 .changeset 目录）时提示，不用变更集的项目不打扰
+      if (ctx.warn && !dryRun && result.archived > 0 && existsSync(".changeset") && !hasPendingChangeset()) {
         console.warn(`⚠️ ${style.warn("本次归档了任务，但 .changeset 无待发布变更集，")}${style.hint("如需发版请先创建变更集")}`)
       }
     } catch (e) {
