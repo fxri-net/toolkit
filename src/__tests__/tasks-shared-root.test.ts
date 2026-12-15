@@ -9,6 +9,7 @@ import { resolveTasksPath } from "../tasks/paths"
 import { initWorkspace, tasksDirConfigValue } from "../tasks/init"
 import { listTasks } from "../tasks/list"
 import { archiveTasks } from "../tasks/archive"
+import { stampVerified } from "../tasks/verify-stamp"
 import { scanPrivacy, fixPrivacyPaths } from "../privacy/scan"
 import { stagedTasksDirOutsideRepo } from "../tasks/staged"
 import { externalTasksDirNotice } from "../tasks/external-dir"
@@ -70,6 +71,8 @@ describe("共享任务根按项目隔离", () => {
     expect(listTasks(webTasks).map((task) => task.title)).toEqual(["前端任务"])
     expect(listTasks(apiTasks).map((task) => task.title)).toEqual(["后端任务"])
 
+    // 归档契约：归档前须持有验收戳；本用例只关心共享根隔离，按无交付物盖戳
+    stampVerified(process.cwd(), webKey, [], webTasks)
     archiveTasks(webTasks, false)
     expect(listTasks(webTasks)).toHaveLength(0)
     expect(listTasks(apiTasks).map((task) => task.title)).toEqual(["后端任务"])

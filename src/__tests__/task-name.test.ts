@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "../tasks/name"
 import { validateTasks } from "../tasks/validate"
 import { archiveTasks } from "../tasks/archive"
+import { stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
 
 function taskDir(): string {
@@ -123,6 +124,8 @@ describe("archiveTasks 固化前提示", () => {
       "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260903\nupdated: 20260903\ncompleted: '2026-09-03 10:00:00'\ndepends_on: []\nscope: 测\n---\n\n# 修复登录超时\n\n> 用户原话：执行\n> 意图判定：执行\n",
       "utf8",
     )
+    // 归档契约：归档前须持有验收戳；本用例只关心固化前提示，按无交付物盖戳
+    stampVerified(process.cwd(), "20260903-唐启云-fix-login-timeout", [], dir)
     const res = archiveTasks(dir)
     expect(res.archived).toBe(1)
     expect(res.warnings.some((w) => w.includes("不同源") && w.includes("固化"))).toBe(true)

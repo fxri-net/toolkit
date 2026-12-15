@@ -1,12 +1,12 @@
 // 归档前置校验：只认验收戳，不重跑检查；戳缺失或验收后改过文件都拒绝归档
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { precheckArchiveTask, archiveTasks } from "../tasks/archive"
 import { stampVerified } from "../tasks/verify-stamp"
+import { tempDir } from "./helpers"
 
-const root = mkdtempSync(join(tmpdir(), "toolkit-archive-gate-"))
+const root = tempDir("fxts-tk-archive-gate-")
 const tasksDir = join(root, ".tasks")
 mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
 mkdirSync(join(root, "docs"), { recursive: true })
@@ -33,7 +33,7 @@ describe("归档前置校验", () => {
   })
 
   it("点名归档未验收任务时报错，批量归档时计入 blocked", () => {
-    const dir = mkdtempSync(join(tmpdir(), "toolkit-archive-gate-flow-"))
+    const dir = tempDir("fxts-tk-archive-gate-flow-")
     mkdirSync(join(dir, "active", "202612"), { recursive: true })
     const name = "20261215-测试-未验收任务"
     writeFileSync(

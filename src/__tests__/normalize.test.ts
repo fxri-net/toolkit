@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { normalizeCompleted, parseArchiveBlocks, renderBlock, scanOrphanBlocks, normalizeMetadataBlockquote } from "../tasks/archive-block"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { archiveTasks } from "../tasks/archive"
+import { stampVerified } from "../tasks/verify-stamp"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { tempDir } from "./helpers"
 
@@ -449,6 +450,8 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
       "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 用户原话：执行\n> 意图判定：执行\n",
       "utf8",
     )
+    // 归档契约：归档前须持有验收戳；本组用例只关心锁与 header，按无交付物盖戳
+    stampVerified(process.cwd(), "20260904-唐启云-done", [], dir)
     return { dir, date: "2026-09-04" }
   }
 
@@ -628,6 +631,7 @@ describe("未来时间检测", () => {
       "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2099-01-01 00:00:00'\ndepends_on: []\nscope: 测\n---\n\n# future\n\n> 用户原话：执行\n> 意图判定：执行\n",
       "utf8",
     )
+    stampVerified(process.cwd(), "20990101-唐启云-future", [], dir)
     const res = archiveTasks(dir)
     expect(res.archived).toBe(1)
     expect(res.warnings.some((w) => w.includes("晚于当前系统时间"))).toBe(true)
@@ -650,6 +654,7 @@ describe("未来时间检测", () => {
       `---\nowner: 唐启云\nstatus: 已完成\ncreated: ${compact}\nupdated: ${compact}\ncompleted: '${completed}'\ndepends_on: []\nscope: 测\n---\n\n# tolerant\n\n> 用户原话：执行\n> 意图判定：执行\n`,
       "utf8",
     )
+    stampVerified(process.cwd(), `${compact}-唐启云-tolerant`, [], dir)
     const res = archiveTasks(dir)
     expect(res.archived).toBe(1)
     expect(res.warnings.some((w) => w.includes("晚于当前系统时间"))).toBe(false)
@@ -690,6 +695,8 @@ describe("换行风格回归", () => {
     mkdirSync(join(dir, "active", "202609"), { recursive: true })
     const fm = "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 用户原话：执行\n> 意图判定：执行\n\n正文第一行\n\n正文第二行\n"
     writeFileSync(join(dir, "active", "202609", "20260904-唐启云-crlf.md"), fm.replace(/\n/g, "\r\n"), "utf8")
+    // 归档契约：归档前须持有验收戳；本用例只关心行尾归一，按无交付物盖戳
+    stampVerified(process.cwd(), "20260904-唐启云-crlf", [], dir)
     return dir
   }
 

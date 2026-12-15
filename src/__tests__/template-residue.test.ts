@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { archiveTasks } from "../tasks/archive"
+import { stampVerified } from "../tasks/verify-stamp"
 import { createTask } from "../tasks/edit"
 import { checkArchive, fixArchive } from "../tasks/normalize"
 import { findTemplatePlaceholders, stripTemplateComments } from "../tasks/template-residue"
@@ -54,6 +55,8 @@ describe("模板残留", () => {
           ["---", "owner: 测试", "status: 已完成", "created: 20261203", "updated: 20261203", "completed: '2026-12-03 10:00:00'", "depends_on: []", "scope: cli", "---", "", `# ${name}`, body].join("\n"),
           "utf8",
         )
+        // 归档契约：归档前须持有验收戳；本用例只关心注释清理与占位拦截，按无交付物盖戳
+        stampVerified(process.cwd(), name, [], dir)
       }
       write("20261203-测试-带注释", `> 用户原话：执行\n> 意图判定：执行\n\n${COMMENT}\n\n## 背景\n\n说明`)
       const ok = archiveTasks(dir, false)

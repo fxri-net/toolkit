@@ -1,12 +1,12 @@
 // 文档触达路径存在性：归档前就要能报，避免 active 已并入归档后只能改历史
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { parseRegisteredPaths, parseTouchPaths } from "../tasks/registered-paths"
 import { touchRegistrationIssues } from "../tasks/validate-file"
+import { tempDir } from "./helpers"
 
-const root = mkdtempSync(join(tmpdir(), "toolkit-touch-"))
+const root = tempDir("fxts-tk-touch-")
 mkdirSync(join(root, "docs"), { recursive: true })
 writeFileSync(join(root, "docs", "exists.md"), "x", "utf8")
 afterAll(() => rmSync(root, { recursive: true, force: true }))
