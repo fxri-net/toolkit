@@ -88,6 +88,8 @@ export interface ArchiveResult {
   warnings: string[]
   // 因用户原话 / 意图判定未补齐而未归档的任务：调用方据此置失败退出码
   blocked?: string[]
+  // 本次真正写盘成功的任务块（键与渲染后的归档正文）：归档命令据此逐任务产出简报
+  archivedTasks?: Array<{ key: string; block: string }>
 }
 
 // 归档选项

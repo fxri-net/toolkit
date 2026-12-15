@@ -1,6 +1,9 @@
-// 待交付汇报的展示与确认：先打印并标记已打印，贴入回复正文后 --shown 才删除记录
+// 待交付汇报的展示与确认：归档后打印并标记已打印，贴入回复正文后 --shown 才删除记录
 import { rmSync } from "node:fs"
-import { markPendingReportPrinted, readPendingReports, type PendingReportRecord } from "./commit"
+import { markPendingReportPrinted, readPendingReports, writePendingReport, type PendingReportRecord } from "./commit"
+import { buildReport, renderReport } from "./brief"
+import { collectPlanTasks } from "./plan-progress"
+import { parsePlanHash, readPlanTable } from "./plan"
 import { normalizePasted } from "./pasted"
 
 // 选择待交付汇报：给键时按完整键或唯一片段匹配；不给键时只允许唯一一条
@@ -8,7 +11,7 @@ function selectPendingReports(items: PendingReportRecord[], key?: string): Pendi
   const wanted = key?.trim()
   if (!wanted) {
     if (items.length > 1) {
-      const listed = items.map((item) => `${item.task}（${item.commit}）`).join("、")
+      const listed = items.map((item) => item.task).join("、")
       throw new Error(`存在多个待交付汇报：${listed}；请指定任务键：toolkit task report <任务键>`)
     }
     return items
@@ -22,7 +25,6 @@ function selectPendingReports(items: PendingReportRecord[], key?: string): Pendi
 
 export interface PresentedReport {
   task: string
-  commit: string
   reportText: string[]
   // true 表示此前已打印过：本次只提示「已展示，待确认」，不重复输出正文
   alreadyPrinted: boolean
@@ -35,7 +37,7 @@ export function presentPendingReport(cwd: string, key?: string): PresentedReport
   const target = selectPendingReports(items, key)[0]!
   const alreadyPrinted = Boolean(target.printedAt)
   if (!alreadyPrinted) markPendingReportPrinted(target)
-  return { task: target.task, commit: target.commit, reportText: target.reportText, alreadyPrinted }
+  return { task: target.task, reportText: target.reportText, alreadyPrinted }
 }
 
 // 确认已贴入回复正文：必须已打印，且 pasted 与记录正文逐字一致；一致才删除记录
@@ -62,4 +64,39 @@ export function markReportShown(cwd: string, key?: string, pasted?: string): str
   }
   for (const item of targets) rmSync(item.file, { force: true })
   return targets.map((item) => item.task)
+}
+
+export interface ArchivedBrief {
+  task: string
+  // 计划顺序，用于批量归档时升序输出
+  order: number
+  text: string[]
+}
+
+// 归档成功后生成简报：按「计划 + 标题」取计划表顺序，逐任务写入待交付记录
+export function emitArchiveBriefs(
+  cwd: string,
+  tasksDir: string,
+  archived: ReadonlyArray<{ key: string; block: string }>,
+): ArchivedBrief[] {
+  const briefs: ArchivedBrief[] = []
+  for (const item of archived) {
+    const hash = parsePlanHash(item.block)
+    const report = buildReport({
+      file: item.key,
+      content: item.block,
+      planTable: hash ? readPlanTable(cwd, hash) : null,
+      planTasks: hash ? collectPlanTasks(tasksDir, hash) : [],
+    })
+    if (!report) continue
+    briefs.push({ task: item.key, order: report.order, text: renderReport(report) })
+  }
+  // 批量归档按计划顺序升序输出，与计划表执行顺序一致
+  briefs.sort((a, b) => a.order - b.order || a.task.localeCompare(b.task))
+  const createdAt = new Date().toISOString()
+  for (const brief of briefs) {
+    // 归档输出即唯一一次打印：记录直接带 printedAt，正文贴出后由 --shown 清除
+    writePendingReport(cwd, { task: brief.task, reportText: brief.text, createdAt, printedAt: createdAt })
+  }
+  return briefs
 }

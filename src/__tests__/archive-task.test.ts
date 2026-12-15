@@ -1,5 +1,5 @@
 // 归档命令的单任务入口与多任务提示：逐个归档对齐逐任务提交，键非法时不落到全量
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { archiveTasks } from "../tasks/archive"
@@ -37,6 +37,29 @@ const KEY_A = "20261112-唐启云-任务甲"
 const KEY_B = "20261112-唐启云-任务乙"
 
 describe("tasks archive --task", () => {
+  it("真实归档逐条列出任务键，预演只打预演行", () => {
+    const dir = taskDir()
+    const logs: string[] = []
+    const spy = vi.spyOn(console, "log").mockImplementation((text: unknown) => {
+      logs.push(String(text))
+    })
+    try {
+      putTask(dir, KEY_A)
+      putTask(dir, KEY_B)
+      archiveTasks(dir, false, { task: KEY_A })
+      expect(logs).toContain(`  - ${KEY_A}`)
+      expect(logs.some((text) => text.includes(KEY_B))).toBe(false)
+      logs.length = 0
+      putTask(dir, KEY_B)
+      archiveTasks(dir, false, { task: KEY_B, dryRun: true })
+      expect(logs).toContain(`[预演]   - ${KEY_B}`)
+      expect(logs).not.toContain(`  - ${KEY_B}`)
+    } finally {
+      spy.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("只归档指定任务，其余 active 任务与归档内容不受影响", () => {
     const dir = taskDir()
     try {

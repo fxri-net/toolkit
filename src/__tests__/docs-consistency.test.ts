@@ -449,12 +449,16 @@ describe("文档一致性：进度汇报", () => {
     expect(report, "report 未声明唯一展示规则").toContain("唯一展示规则")
   })
 
-  it("简报与统计行要求纯文本输出，不得放进代码块", () => {
+  it("简报与结束汇报要求单行纯文本输出，不得放进代码块", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未禁止放进代码块").toContain("不得放进代码块")
     expect(report, "report 未写纯文本行输出").toContain("纯文本")
-    expect(report, "report 未写统计行格式").toContain("计划统计：")
-    expect(report, "report 未写非任务行标签").toContain("非任务行：")
+    expect(report, "report 未写进度字段").toContain("进度：")
+    expect(report, "report 未写计划顺序口径").toContain("计划行数")
+    expect(report, "report 仍残留收口率口径").not.toContain("已收口计划行")
+    expect(report, "report 仍残留提交号字段").not.toContain("提交：")
+    expect(report, "report 仍残留统计行口径").not.toContain("计划统计：")
+    expect(report, "report 仍残留非任务行口径").not.toContain("非任务行：")
     expect(report, "report 仍残留旧汇总术语").not.toContain("汇总行")
     expect(report, "report 仍残留旧计划结束前缀").not.toContain("计划结束：")
     expect(report, "report 仍残留旧过程行标签").not.toContain("过程行：")

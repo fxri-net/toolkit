@@ -44,8 +44,8 @@ import { findConsolidatedChangesets } from "../changelog/changeset-files"
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, resolveTasksPath } from "../tasks/paths"
-import { assertNoPendingReports, commitReportHint, commitTask, readPendingReports } from "../tasks/commit"
-import { markReportShown, presentPendingReport } from "../tasks/report"
+import { assertNoPendingReports, archiveReportHint, commitTask, readPendingReports } from "../tasks/commit"
+import { emitArchiveBriefs, markReportShown, presentPendingReport } from "../tasks/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
 import { verifyTask } from "../tasks/verify-task"
 import { reviewTasks } from "../tasks/review"
@@ -397,6 +397,19 @@ export function registerTasksCommands(program: Command): void {
       // 只在项目确实使用变更集（存在 .changeset 目录）时提示，不用变更集的项目不打扰
       if (ctx.warn && !dryRun && result.archived > 0 && existsSync(".changeset") && !hasPendingChangeset()) {
         console.warn(`⚠️ ${style.warn("本次归档了任务，但 .changeset 无待发布变更集，")}${style.hint("如需发版请先创建变更集")}`)
+      }
+      // 归档成功即产出简报：逐任务打印正文，确认提示走 stderr；正文贴出后 --shown 清除记录
+      if (!dryRun && result.archived > 0) {
+        try {
+          const briefs = emitArchiveBriefs(process.cwd(), ctx.dir, result.archivedTasks ?? [])
+          for (const brief of briefs) {
+            console.log(formatReportText(brief.text))
+            console.error(archiveReportHint(brief.task))
+          }
+        } catch (e) {
+          console.error(`⚠️ 归档已完成，但简报写入失败：${(e as Error).message}`)
+          process.exitCode = 1
+        }
       }
     } catch (e) {
       console.error(`⚠️ 操作失败：${(e as Error).message}`)
@@ -1505,15 +1518,10 @@ export function registerTasksCommands(program: Command): void {
         const result = commitTask({ tasksDir: dir, key, message: options.message })
         if (options.format === "json") {
           console.log(JSON.stringify({ schemaVersion: "1.0", command: "task commit", code: 200, message: "已提交", data: result }, null, 2))
-        } else if (result.report) {
-          // 提交输出即唯一一次打印：正文在前，确认提示在后
-          if (result.reportText) console.log(formatReportText(result.reportText))
-          console.error(commitReportHint(result.task))
         } else {
-          // 存量任务缺「计划位置」：保留原有提交摘要，不做自由撰写
           console.log(line.ok(`已提交 ${result.commit}：${result.paths.length} 个文件（工作区未参与 ${result.excluded} 项）`))
         }
-        if (result.report && result.excluded > 0) console.warn(`⚠️ 工作区另有 ${result.excluded} 项改动未参与本次提交`)
+        if (result.excluded > 0) console.warn(`⚠️ 工作区另有 ${result.excluded} 项改动未参与本次提交`)
         for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
         // 任务区在仓库外：归档不进项目仓库，只提示边界，不阻断代码提交
         if (result.external) console.warn("⚠️ 任务区在仓库外：归档不随本次提交，留在任务库")
@@ -1555,9 +1563,8 @@ export function registerTasksCommands(program: Command): void {
       }
       // 机器读取：只列出 items，不消耗待交付记录
       if (options.format === "json") {
-        const items = readPendingReports(cwd).map(({ task: key, commit, reportText, createdAt, printedAt }) => ({
+        const items = readPendingReports(cwd).map(({ task: key, reportText, createdAt, printedAt }) => ({
           task: key,
-          commit,
           reportText,
           createdAt,
           printedAt,

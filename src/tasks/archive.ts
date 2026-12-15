@@ -233,6 +233,8 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
   try {
     let archivedOk = 0
     const failures: string[] = []
+    // 本次真正写盘成功的任务块：归档命令据此逐任务产出简报
+    const archivedTasks: Array<{ key: string; block: string }> = []
     for (const [date, newTasks] of Object.entries(byDate)) {
       const monthDir = join(archiveDir, date.slice(0, 6))
       const archiveFile = join(monthDir, `${date}.md`)
@@ -287,6 +289,9 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
         const first = newTasks[0]
         if (first) removeEmptyDirs(dirname(first.file), tasksDir)
         console.log(line.ok(`已归档 ${newTasks.length} 个任务 → ${date}.md`))
+        // 真实执行逐条列出任务键，与 --dry-run 的预演信息对齐
+        for (const task of newTasks) console.log(`  - ${task.name}`)
+        for (const block of newBlocks) archivedTasks.push({ key: block.title, block: renderBlock(block) })
         // 计数口径为「任务数」（一个日期文件可含多个任务块）
         archivedOk += newTasks.length
       } catch (e) {
@@ -304,7 +309,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
     if (dryRun) console.log(`[预演] 共 ${doneTasks.length} 个任务可归档（未落盘）`)
     else if (failures.length > 0) console.log(line.error(`共归档 ${archivedOk} 个任务，失败 ${failures.length} 个`))
     else console.log(line.ok(`共归档 ${archivedOk} 个任务`))
-    return { archived: dryRun ? doneTasks.length : archivedOk, skipped, warnings, blocked }
+    return { archived: dryRun ? doneTasks.length : archivedOk, skipped, warnings, blocked, archivedTasks }
   } finally {
     // 释放归档锁
     if (lockFd !== null) {

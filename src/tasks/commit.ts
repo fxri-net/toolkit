@@ -17,9 +17,7 @@ import { findUnregistered } from "./unregistered"
 import { validateGateWaivers, waivedGateIds } from "./waivers"
 import { startStateIssue } from "./start-state"
 import { parseRegisteredPaths } from "./registered-paths"
-import { buildReport, renderReport, type ProgressReport } from "./brief"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
-import { collectPlanTasks } from "./plan-progress"
 import { cacheKeyFor } from "./cache-key"
 
 export interface TaskCommitInput {
@@ -38,10 +36,6 @@ export interface TaskCommitResult {
   warnings: string[]
   // 任务区在仓库外：归档不随提交，调用方据此提示而不阻断
   external: boolean
-  // 进度汇报：中间任务行一行简报，末位任务行结束汇报；无计划位置为 null
-  report: ProgressReport | null
-  // 汇报文本：供 --format json 与兼容读取；交付走 task report，不再要求人工粘贴
-  reportText: string[] | null
 }
 
 // 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
@@ -50,7 +44,6 @@ export { parseRegisteredPaths } from "./registered-paths"
 // 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并标记已展示
 export interface PendingReport {
   task: string
-  commit: string
   reportText: string[]
   createdAt: string
   // 已打印时间：区分「打印过」与「已贴入回复正文并标记展示」
@@ -61,8 +54,8 @@ export interface PendingReportRecord extends PendingReport {
   file: string
 }
 
-// 提交成功后的汇报提示：只给下一步命令，不输出正文；走 stderr，避免混入可贴正文
-export function commitReportHint(task: string): string {
+// 归档成功后的汇报提示：只给下一步命令，不输出正文；走 stderr，避免混入可贴正文
+export function archiveReportHint(task: string): string {
   return `【提示】task report ${task} --shown --pasted "<正文>"（正文只贴一次）`
 }
 
@@ -89,12 +82,11 @@ export function readPendingReports(cwd: string): PendingReportRecord[] {
     if (!data || typeof data !== "object") throw new Error(`待交付汇报文件格式非法：${file}；删除该文件后重试`)
     const record = data as Partial<PendingReport>
     const validText = Array.isArray(record.reportText) && record.reportText.every((line) => typeof line === "string")
-    if (!record.task || typeof record.task !== "string" || !record.commit || typeof record.commit !== "string" || !validText) {
+    if (!record.task || typeof record.task !== "string" || !validText) {
       throw new Error(`待交付汇报文件缺少必填字段：${file}；删除该文件后重试`)
     }
     items.push({
       task: record.task,
-      commit: record.commit,
       reportText: record.reportText as string[],
       createdAt: typeof record.createdAt === "string" ? record.createdAt : "",
       printedAt: typeof record.printedAt === "string" ? record.printedAt : undefined,
@@ -119,7 +111,6 @@ export function markPendingReportPrinted(record: PendingReportRecord): void {
   const payload = {
     ...artifactMeta("report", "task report"),
     task: record.task,
-    commit: record.commit,
     reportText: record.reportText,
     createdAt: record.createdAt,
     printedAt: new Date().toISOString(),
@@ -361,21 +352,6 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     clearVerifyStamp(cwd, input.key)
     const commit = (head.stdout ?? "").trim()
     const hash = parsePlanHash(content)
-    const planTable = hash ? readPlanTable(cwd, hash) : null
-    const planTasks = hash ? collectPlanTasks(input.tasksDir, hash) : null
-    const report = buildReport({ file, content, commit, planTasks, planTable })
-    const reportText = report ? renderReport(report) : null
-    if (report && reportText) {
-      try {
-        // 提交输出即唯一一次打印：文本模式打印正文，JSON 模式在 data.reportText 中交付
-        const createdAt = new Date().toISOString()
-        writePendingReport(cwd, { task: taskKey, commit, reportText, createdAt, printedAt: createdAt })
-      } catch (error) {
-        throw new Error(`提交已完成（${commit}），但待交付记录写入失败：${(error as Error).message}\n${reportText.join("\n")}`, {
-          cause: error,
-        })
-      }
-    }
     // 计划结束即清理：没有其它 active 任务引用，且过程 / 分析行全部收口时才删缓存；未收口行需要缓存承载状态
     if (hash && !isExternalTasksDir(input.tasksDir, cwd)) {
       const table = readPlanTable(cwd, hash)
@@ -384,7 +360,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
         clearPlanCache(cwd, hash)
       }
     }
-    return { task: taskKey, paths: scoped, excluded, commit, warnings, external, report, reportText }
+    return { task: taskKey, paths: scoped, excluded, commit, warnings, external }
   } finally {
     rmSync(indexFile, { force: true })
   }
