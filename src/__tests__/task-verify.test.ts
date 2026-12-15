@@ -87,6 +87,12 @@ describe("改动面验收", () => {
       "usage-upload.test.ts",
       "usage-interactive.test.ts",
       "usage-dsh.test.ts",
+      "bom-fix.test.ts",
+      "privacy-paths.test.ts",
+      "scope-edit.test.ts",
+      "scope-resolve.test.ts",
+      "scope-plan.test.ts",
+      "skills-project-delivery.test.ts",
     ]
     for (const name of targets) writeFileSync(join(dir, "src", "__tests__", name), "")
     const sources = [
@@ -117,12 +123,36 @@ describe("改动面验收", () => {
       "src/usage/upload.ts",
       "src/usage/interactive.ts",
       "src/usage/adapters/dsh.ts",
+      "src/read-text.ts",
+      "src/skills/source/paths.ts",
+      "src/privacy/paths.ts",
+      "src/scope/edit.ts",
+      "src/scope/paths.ts",
+      "src/scope/plan.ts",
+      "src/skills/plan.ts",
     ]
     for (const source of sources) {
       const plan = planAffected([source], dir)
       expect(plan.unmatched, source).toEqual([])
       expect(plan.tests.length, source).toBeGreaterThan(0)
     }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("task- 前缀候选只在任务域生效：非任务域同名模块不吸附任务区用例", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "task-paths.test.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "task-verify.test.ts"), "")
+
+    // 非任务域：只认同名测试，不得吸附 task- 前缀的任务区用例
+    const foreign = planAffected(["src/skills/source/paths.ts"], dir)
+    expect(foreign.tests).toEqual([])
+    expect(foreign.unmatched).toEqual(["src/skills/source/paths.ts"])
+
+    // 任务域：仍推导 task- 前缀，并覆盖 `x-task.ts → task-x.test.ts` 形态
+    expect(planAffected(["src/tasks/paths.ts"], dir).tests).toEqual(["src/__tests__/task-paths.test.ts"])
+    expect(planAffected(["src/tasks/verify-task.ts"], dir).tests).toEqual(["src/__tests__/task-verify.test.ts"])
     rmSync(dir, { recursive: true, force: true })
   })
 

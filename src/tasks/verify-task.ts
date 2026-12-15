@@ -133,6 +133,16 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/commands/workspace.ts": ["src/__tests__/workspace-select-cli.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/cli-golden.test.ts"],
   "src/commands/docs.ts": ["src/__tests__/cli-golden.test.ts"],
   "src/index.ts": ["src/__tests__/api-exports.test.ts"],
+  // 文本判据模块无同名测试文件，用例集中在 bom-fix（BOM 与文本同一性判据）
+  "src/read-text.ts": ["src/__tests__/bom-fix.test.ts"],
+  // 同名候选 task-paths 是任务区路径用例，与技能目录比对无关，补上真正的覆盖
+  "src/skills/source/paths.ts": ["src/__tests__/skills.test.ts"],
+  // 以下模块的真实用例按主题命名、与源文件名不同，显式登记；否则收窄 task- 前缀推导后会落成「未映射」
+  "src/privacy/paths.ts": ["src/__tests__/privacy-paths.test.ts"],
+  "src/scope/edit.ts": ["src/__tests__/scope-edit.test.ts"],
+  "src/scope/paths.ts": ["src/__tests__/scope-resolve.test.ts"],
+  "src/scope/plan.ts": ["src/__tests__/scope-plan.test.ts"],
+  "src/skills/plan.ts": ["src/__tests__/skills.test.ts", "src/__tests__/skills-project-delivery.test.ts"],
   "src/version/baseline.ts": ["src/__tests__/skills-bump.test.ts"],
   "src/skills/index.ts": ["src/__tests__/skills-list.test.ts"],
   "src/skills/route.ts": ["src/__tests__/skills-list.test.ts"],
@@ -158,12 +168,16 @@ const SCRIPT_TEST_ALIASES: Record<string, string> = {
   "scripts/generate-skill-dirs.mjs": "src/__tests__/generators-self-test.test.ts",
 }
 
-// 测试映射候选：显式别名优先，其次同名测试，再次任务模块的「task-」前缀命名（含 `x-task.ts → task-x.test.ts`）
+// 测试映射候选：显式别名优先，其次同名测试；任务域的模块额外推导 task- 前缀命名（含 `x-task.ts → task-x.test.ts`）
+// `task-` 前缀只对 src/tasks/ 生效：其他目录的同名模块（如 skills/source/paths.ts）不得吸附任务区用例
 function testCandidates(source: string): string[] {
   const key = source.replace(/\\/g, "/")
   const name = basename(key).replace(/\.(ts|tsx)$/, "")
-  const candidates = [`src/__tests__/${name}.test.ts`, `src/__tests__/task-${name}.test.ts`]
-  if (name.endsWith("-task")) candidates.push(`src/__tests__/task-${name.slice(0, -"-task".length)}.test.ts`)
+  const candidates = [`src/__tests__/${name}.test.ts`]
+  if (key.startsWith("src/tasks/")) {
+    candidates.push(`src/__tests__/task-${name}.test.ts`)
+    if (name.endsWith("-task")) candidates.push(`src/__tests__/task-${name.slice(0, -"-task".length)}.test.ts`)
+  }
   return [...(TEST_ALIASES[key] ?? []), ...candidates]
 }
 
