@@ -12,6 +12,7 @@ import type { TaskFrontmatter, TaskStatus } from "./types"
 import type { CheckIssue } from "./validate"
 import { startProofHint, hasValidStartProof, hasExecutionStartProof, userMessageLines, intentLines, intentNoteLines, readStartProof, INTENTS } from "./auth"
 import { normalizeMetadataBlockquote } from "./archive-block"
+import { parseRegisteredPaths, parseTouchPaths, normalizePathToken } from "./registered-paths"
 import { validateGateWaivers } from "./waivers"
 
 
@@ -322,29 +323,14 @@ export function carrierRegistrationIssues(name: string, content: string): CheckI
 export function changesetRegistrationIssues(name: string, content: string): CheckIssue[] {
   const lines = stripBom(content).split(/\r?\n/)
   const fmEnd = FRONTMATTER_RE.exec(content)?.[0].split(/\r?\n/).length ?? 0
-  const registered = new Set<string>()
-  for (const line of lines.slice(fmEnd)) {
-    if (!CARRIER_REGISTER_RE.test(line)) continue
-    for (const item of line.replace(/^.*?[：:]/, "").split(/[、,，]/)) {
-      const path = item
-        .replace(/`/g, "")
-        .replace(/[（(][^）)]*[）)]\s*$/g, "")
-        .replace(/[。；;]+$/g, "")
-        .trim()
-      if (path) registered.add(path)
-    }
-  }
+  const registered = new Set(parseRegisteredPaths(content))
   const issues: CheckIssue[] = []
   lines.forEach((line, index) => {
     if (index < fmEnd) return
     const matched = /^\s*[-*+]\s*变更集\s*[：:]\s*(.*)$/.exec(line)
     if (!matched) return
     for (const raw of (matched[1] ?? "").split(/[、,，]/)) {
-      const path = raw
-        .replace(/`/g, "")
-        .replace(/[（(][^）)]*[）)]\s*$/g, "")
-        .replace(/[。；;]+$/g, "")
-        .trim()
+      const path = normalizePathToken(raw)
       if (!/^\.changeset\/[^/\\\s]+\.md$/.test(path) || registered.has(path)) continue
       issues.push({
         level: "error",
@@ -356,6 +342,18 @@ export function changesetRegistrationIssues(name: string, content: string): Chec
     }
   })
   return issues
+}
+
+// 触达登记：`- 文档触达：` 的路径必须真实存在；归档前即可发现，避免归档后只能改历史
+export function touchRegistrationIssues(name: string, content: string, root: string): CheckIssue[] {
+  return parseTouchPaths(content)
+    .filter((rel) => !existsSync(join(root, rel)))
+    .map((rel) => ({
+      level: "error" as const,
+      file: name,
+      check: "touch-path-missing",
+      message: `文档触达指向不存在的路径：${rel}；修正路径后重跑 task check`,
+    }))
 }
 
 // 阻塞节规范：三行固定（阻塞原因 / 解除条件 / 阻塞日期），解除后保留并追加解除记录

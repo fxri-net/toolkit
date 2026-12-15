@@ -10,7 +10,7 @@ import { parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } f
 import { checkPlanPrefiling, checkPlanRequirements, isExternalTasksDir } from "./plan-gate"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
-import { readDeclaredEndpoints, validateTaskFile } from "./validate-file"
+import { readDeclaredEndpoints, touchRegistrationIssues, validateTaskFile } from "./validate-file"
 import { parseGateWaivers } from "./waivers"
 import { startStateIssue } from "./start-state"
 // 单文件校验是公开 API 的一部分，从本文件统一出口转发
@@ -146,8 +146,10 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
   const endpoints = readDeclaredEndpoints(tasksDir)
   for (const f of files) {
     issues.push(...validateTaskFile(f, endpoints))
-    // 开工状态：登记文件已有改动却仍是待办 / 搁置，说明改动先于开工登记
     const content = readFileSync(f, "utf8")
+    // 触达登记：文档触达路径须真实存在，归档前即报，避免归档后只能改历史
+    issues.push(...touchRegistrationIssues(basename(f), content, cwd))
+    // 开工状态：登记文件已有改动却仍是待办 / 搁置，说明改动先于开工登记
     const startIssue = startStateIssue({
       cwd,
       tasksDir,

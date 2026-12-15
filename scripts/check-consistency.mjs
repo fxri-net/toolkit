@@ -474,10 +474,6 @@ const touchesByPath = new Map()
 for (const file of activeTaskFiles(join(root, ".tasks", "active"))) {
   const label = relative(root, file).split("\\").join("/")
   for (const rel of readTouches(file)) {
-    if (!existsSync(join(root, rel))) {
-      errors.push(`${label} 的文档触达指向不存在的路径：${rel}`)
-      continue
-    }
     const owners = touchesByPath.get(rel) ?? []
     owners.push(label)
     touchesByPath.set(rel, owners)

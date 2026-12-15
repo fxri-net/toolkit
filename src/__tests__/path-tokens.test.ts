@@ -46,4 +46,8 @@ describe("触达路径存在性判定", () => {
     const exists = (path: string) => path === "docs/a.md"
     expect(paths.filter((path) => !exists(path))).toEqual(["skills/x/SKILL.md"])
   })
+
+  it("括注内的分隔符不切项", () => {
+    expect(parseTouchPaths("- 文档触达：docs/a.md、无（见 docs/b.md，说明）")).toEqual(["docs/a.md"])
+  })
 })
