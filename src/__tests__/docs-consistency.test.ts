@@ -187,7 +187,7 @@ describe("文档一致性：规划态与执行态分离", () => {
       expect(readDoc(file), `${file} 仍在按任务总数判定`).not.toContain("按计划任务总数判定")
     }
     expect(readDoc("skills/fxri-plan-task/references/plan-table.md"), "plan-table 未写单任务也出表").toContain("单任务也出一行")
-    expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 收尾顺序缺沉淀").toContain("验收 → 归档 → 沉淀 → 提交")
+    expect(readDoc("skills/fxri-plan-task/references/task-spec.md"), "task-spec 收尾链缺沉淀").toContain("验收 → 归档 → 简报确认 → 沉淀")
   })
 
   // 计划表由 CLI 文本输出承载：展示协议单一真源，其余技能只留指针
@@ -293,7 +293,7 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(skill, "写作规范未写例外面").toContain("CLI 参考页与安装步骤例外")
     expect(readDoc("README.md"), "README 缺少对 AI 说话的入口").toContain("对 AI 说")
     expect(readDoc("docs/scenarios.md"), "场景页未先给对 AI 的指令").toContain("对 AI 说「升级到当前版本」")
-    expect(readDoc("docs/guide/tasks.md"), "任务指南未区分 AI 主路径与手工兜底").toContain("日常由 AI 完成验收、归档与提交")
+    expect(readDoc("docs/guide/tasks.md"), "任务指南未区分 AI 主路径与手工兜底").toContain("日常由 AI 完成验收、归档与沉淀")
   })
 
   // 概念分发本身是一层元概念；R12 / R16 / R17 的概念层补充要有落点，不能只停在文档
@@ -434,6 +434,43 @@ describe("文档一致性：规划态与执行态分离", () => {
       expect(text, `${file} 未写明按意图与最终动作判定`).toContain("意图")
       expect(text, `${file} 未声明示例非穷举`).toContain("非穷举")
     }
+  })
+})
+
+describe("文档一致性：收尾链单一真源", () => {
+  const SPEC = "skills/fxri-plan-task/references/task-spec.md"
+
+  // 违规判据：同一行的箭头链里，提交 / task commit 作为独立一段出现，且链上已有归档或沉淀
+  function chainEndsWithCommit(line: string): boolean {
+    const segments = line.split("→").map((item) => item.trim())
+    if (segments.length < 3) return false
+    const commitIndex = segments.findIndex((item) => /^(`?task commit`?|提交)/.test(item))
+    if (commitIndex <= 0) return false
+    return /归档|沉淀/.test(segments.slice(0, commitIndex).join("→"))
+  }
+
+  it("收尾链只在任务规格定义一次，其他文档不以提交结尾", () => {
+    const spec = readDoc(SPEC)
+    expect(spec, "task-spec 缺少收尾链唯一定义").toContain("验收 → 归档 → 简报确认 → 沉淀")
+    expect(spec, "task-spec 未声明提交不是必经步骤").toContain("不是必经步骤")
+
+    const files = [...collectMarkdown("docs", []), ...collectMarkdown("skills", [])]
+    const offenders: string[] = []
+    for (const file of files) {
+      if (file === SPEC || file.startsWith("docs/changelog")) continue
+      readDoc(file)
+        .split("\n")
+        .forEach((line, index) => {
+          if (chainEndsWithCommit(line)) offenders.push(`${file}:${index + 1}`)
+        })
+    }
+    expect(offenders, `收尾链应指向 ${SPEC}，以下位置仍以提交结尾：${offenders.join("、")}`).toEqual([])
+  })
+
+  it("合规范本保留「提交可选、链止于沉淀」的表述", () => {
+    expect(readDoc("docs/overview.md"), "overview 未写提交可选").toContain("不是必经环节")
+    expect(readDoc("docs/getting-started.md"), "getting-started 未写提交可选").toContain("不是必经步骤")
+    expect(readDoc("docs/index.md"), "index 收尾链未止于沉淀").toContain("验收 → 归档 → 沉淀")
   })
 })
 

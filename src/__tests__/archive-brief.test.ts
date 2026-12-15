@@ -1,9 +1,11 @@
 // 归档简报：归档成功后按计划顺序逐任务生成正文，并写入待交付记录
 import { describe, expect, it } from "vitest"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { archiveTasks } from "../tasks/archive"
 import { emitArchiveBriefs } from "../tasks/report"
 import { readPendingReports } from "../tasks/commit"
+import { stampVerified } from "../tasks/verify-stamp"
 import { tempDir } from "./helpers"
 
 const PLAN = "20261216-abcdef123456"
@@ -31,6 +33,38 @@ function block(title: string, current: number, total: number, next: string, plan
     `# ${title}`,
     "",
   ].join("\n")
+}
+
+// 已完成任务档：归档前置校验要求用户原话、意图判定与带秒完成时间
+function writeDoneTask(tasksDir: string, key: string, title: string, current: number, total: number): void {
+  mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+  writeFileSync(
+    join(tasksDir, "active", "202612", `${key}.md`),
+    [
+      "---",
+      "owner: 测试",
+      "status: 已完成",
+      "created: 20261216",
+      "updated: 20261216",
+      "completed: '2026-12-16 10:00:00'",
+      "depends_on: []",
+      "scope: cli",
+      "---",
+      "",
+      `# ${title}`,
+      "",
+      `> 计划位置：第 ${current} 个（共 ${total} 个）；前置：无；后继：无`,
+      `> 计划：${PLAN}`,
+      "> 需求来源：测试",
+      "> 用户原话：执行",
+      "> 意图判定：执行",
+      "",
+      "## 完成情况",
+      "",
+      "- 测试",
+    ].join("\n"),
+    "utf8",
+  )
 }
 
 describe("归档简报", () => {
@@ -69,5 +103,24 @@ describe("归档简报", () => {
       { key: "20261216-测试-任务乙", block: block("任务乙", 2, 3, "任务丙") },
     ])
     expect(briefs[0]?.text).toEqual(["进度：2/3 · 当前：任务乙（待办） · 下一步：任务丙"])
+  })
+
+  it("真实归档链路：写盘后直接产出简报", () => {
+    const dir = tempDir("fxts-tk-archive-brief-")
+    const tasksDir = join(dir, ".tasks")
+    const key = "20261216-测试-任务甲"
+    try {
+      seedPlan(dir, ["| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |"])
+      writeDoneTask(tasksDir, key, "任务甲", 1, 1)
+      // 归档前置校验读验收戳：与既有用例一致，按无交付物在进程目录盖戳
+      stampVerified(process.cwd(), key, [], tasksDir)
+      const result = archiveTasks(tasksDir, false, { task: key })
+      expect(result.archivedTasks).toHaveLength(1)
+      const briefs = emitArchiveBriefs(dir, tasksDir, result.archivedTasks ?? [])
+      expect(briefs[0]?.text).toEqual(["进度：1/1 · 当前：任务甲（已完成） · 下一步：无"])
+      expect(readPendingReports(dir).map((item) => item.task)).toEqual([key])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

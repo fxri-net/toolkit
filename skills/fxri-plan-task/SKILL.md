@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.154"
+  version: "1.14.155"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.154（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.155（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -28,7 +28,7 @@ metadata:
 
 ## 默认约束
 
-判定唯一来源：本次是否产生真实改动（含平台配置、数据、文档、设计稿等）——产生即出表 → 建档 → 验证 → 归档 → `task commit`，只读与纯对话免流程；判据与覆盖矩阵见 `references/scope.md`。任何真实改动都要留痕：先出方案、披露是否开始与同步建档及归档；有产物默认建档，无产物先询问。五条默认约束、产物定义与三分支见 `references/traceability.md`，可被当次指令覆盖。
+判定唯一来源：本次是否产生真实改动（含平台配置、数据、文档、设计稿等）——产生即出表 → 建档 → 执行 → 任务收尾链（定义见 `references/task-spec.md`），只读与纯对话免流程；判据与覆盖矩阵见 `references/scope.md`。任何真实改动都要留痕：先出方案、披露是否开始与同步建档及归档；有产物默认建档，无产物先询问。五条默认约束、产物定义与三分支见 `references/traceability.md`，可被当次指令覆盖。
 
 ## 读取地图
 

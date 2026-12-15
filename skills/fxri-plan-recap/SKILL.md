@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.22"
+  version: "1.8.23"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.22（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.23（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -56,7 +56,7 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 ### R2 统一收尾链路（能力终点 = 沉淀）
 
 ```
-任务终结 → 归档 → 规范沉淀（硬终点） → 验收 → 提交/发版/推送（默认需确认；已授权时直接执行，回显随本轮结果在末尾展示；未授权时回显后结束本轮等待确认）
+任务终结 → 归档 → 简报确认 → 规范沉淀（硬终点）；提交 / 发版 / 推送属版本动作（默认需确认，已授权时直接执行，回显随本轮结果在末尾展示；未授权时回显后结束本轮等待确认）
 ```
 
 - 顺序与边界以 `../fxri-plan-task/references/task-spec.md` §6 为准：归档是中间步骤、验收须晚于归档、提交 / 发版 / 推送非必经；建档判定（含动作不算改动）见 `../fxri-plan-task/references/scope.md`；本技能不重复 （兄弟技能路径不存在时，改读 `toolkit skill status` 打印的「技能源」目录下同名文件）

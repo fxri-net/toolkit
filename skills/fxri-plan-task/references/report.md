@@ -32,6 +32,7 @@
 - `--shown` 只证明已按流程贴入正文，不能证明用户已阅读；文档不得写成「已确认用户看到」。`--pasted` 是正文完整性门禁，只证明传入文本与归档输出逐字一致，不证明正文已贴入回复或用户已读；它拦住缺字与改字，拦不住不贴只传参，贴出动作仍须由执行者自己完成。
 - 未确认时，下一条会推进任务的写命令被阻断：`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix`；`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。
 - 只有一条待交付时可省略任务键；多条时命令列出任务键并要求指定，不删除任何记录。
+- 正文丢失（输出被截断、上下文已结束）时用 `task report --format json` 取回 `data.items` 里的 `reportText`，贴出后再 `--shown --pasted`。
 
 ## 一行简报
 

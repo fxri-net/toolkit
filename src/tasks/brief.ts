@@ -37,10 +37,11 @@ function normalizeStatus(status: string): string {
   return status === "待执行" ? "待办" : status || "待办"
 }
 
-// 单行状态：任务 / 仅建档取任务档状态，过程 / 分析取计划表状态
+// 单行状态：任务 / 仅建档取任务档状态，过程 / 分析取计划表状态；标题比较与计划定位同一口径
 function rowStatus(row: PlanRow, found: PlanTask[]): string {
   if (planRowBehavior(row.type).hasTaskFile) {
-    const current = found.find((task) => task.title === row.task)?.status
+    const target = normalizeTaskTitle(row.task)
+    const current = found.find((task) => normalizeTaskTitle(task.title) === target)?.status
     if (current) return normalizeStatus(current)
   }
   return normalizeStatus(row.status)
@@ -82,7 +83,7 @@ export function buildReport(input: ReportInput): BriefReport | null {
     order: position.current,
     total: position.total,
     task: title,
-    status: normalizeStatus(found.find((item) => item.title === title)?.status ?? "待办"),
+    status: normalizeStatus(found.find((item) => normalizeTaskTitle(item.title) === normalizeTaskTitle(title))?.status ?? "待办"),
     next: position.next === "无" ? "" : position.next,
   }
 }

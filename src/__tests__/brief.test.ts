@@ -93,6 +93,16 @@ describe("进度汇报", () => {
     expect(renderReport(report!)[0]).toBe("进度：1/2 · 当前：任务甲（阻塞） · 下一步：任务乙")
   })
 
+  it("标题空白差异时仍按任务档取状态", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(1, 1, "无", "任务乙"),
+      planTable: table(["| 1 | R1 | 任务乙 | 甲 | 任务 | 已授权 | 待执行 |"]),
+      planTasks: [{ title: "任务 乙", current: 1, total: 1, status: "已完成", archived: true }],
+    })
+    expect(renderReport(report!)[0]).toBe("进度：1/1 · 当前：任务乙（已完成） · 下一步：无")
+  })
+
   it("既无计划表也无计划位置时不产出", () => {
     expect(buildReport({ file: "x.md", content: "# 任务甲\n\n## 背景\n" })).toBeNull()
   })
