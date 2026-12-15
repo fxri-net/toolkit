@@ -500,8 +500,14 @@ export function checkStagedArchiveCandidates(cwd: string, archiveDir = ".tasks/a
 }
 
 // 整理候选：工作区里尚未提交的归档块，须先决定逐任务提交还是排除，再进入历史重写
+// 非 git 仓库或 git 不可用时没有「未提交」概念：按无候选处理，不阻断归档
 export function checkPendingArchiveCandidates(cwd: string, archiveDir = ".tasks/archive"): ArchiveHistoryCandidate[] {
-  const status = execFileSync("git", ["status", "--porcelain=v1", "-z", "--", archiveDir], { cwd, encoding: "utf8" })
+  let status = ""
+  try {
+    status = execFileSync("git", ["status", "--porcelain=v1", "-z", "--", archiveDir], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  } catch {
+    return []
+  }
   const entries = status.split("\0").filter(Boolean)
   const candidates: ArchiveHistoryCandidate[] = []
   for (let i = 0; i < entries.length; i++) {

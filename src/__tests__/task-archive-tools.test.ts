@@ -323,6 +323,13 @@ describe("历史落位校验", () => {
     expect(candidates[0]).toMatchObject({ kind: "multi-block", commit: "staged", blocks: [NEWEST, NEWER] })
   })
 
+  it("非 git 目录没有未提交概念：返回空候选且不抛", () => {
+    const dir = tempDir()
+    mkdirSync(join(dir, ".tasks", "archive", "202612"), { recursive: true })
+    writeFileSync(join(dir, ".tasks", "archive", "202612", "20261215.md"), archive([block(OLD, "2026-12-15 10:00")]), "utf8")
+    expect(checkPendingArchiveCandidates(dir)).toEqual([])
+  })
+
   it("工作区未提交的新块进入整理候选", () => {
     const dir = repoWith(
       archive([block(OLD, "2026-11-30 11:00")]),
