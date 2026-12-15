@@ -25,7 +25,7 @@
 | C-15 | 规则层更新锚点 | 改规则层：同步锚点、同批同时间、发版不抬；发布规范正文不设维护锚点 | common | `templates/rules/*.md`、`docs/rules/*.md`、[AGENTS.md](../../AGENTS.md) 门 6 |
 | C-16 | 提交规则单一真源 | 改提交信息规则时：真源为 `templates/rules/commit.md`，两处投影逐字同步 | common | [commit.md](../../templates/rules/commit.md) 及两处投影 |
 | C-17 | 测试不复刻实现 | 写派生 / 镜像逻辑测试时：期望直接调用真实实现，不在测试内重写 | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
-| C-22 | 门禁单源与时点 | 改验收或发版：任务级只跑改动面、检查一次列全，全量只在不可逆流程前跑一次；细则见技能 fxri-plan-task | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、`scripts/verify.mjs` |
+| C-22 | 门禁单源与时点 | 改验收或发版：任务级只跑改动面、检查一次列全、失败只复测失败项，全量只在不可逆流程前跑一次；细则见技能 fxri-plan-task | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、`scripts/verify.mjs` |
 | C-23 | 测试现场形态 | 写模拟现场的测试时：每种真实现场形态都要有用例，不得只造一种（路径写法含真实路径与链接别名）；实现返回真实形态时期望值同归一 | testing | [testing.md](./testing.md) |
 | C-25 | 版本括注 | 写文档时：本仓采用「版本括注只标单一能力点首次引入且紧邻对象」，项目自有习惯优先；细则见技能 fxri-writing-docs | docs | [docs.md](./docs.md)、[fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md) |
 | C-26 | 降级不静默 | 处理用户显式传值时：无法采纳须 stderr 告警并说明回落，否则非 0 退出 | common | [common.md](./common.md) |
