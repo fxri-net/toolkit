@@ -437,6 +437,97 @@ function checkUnusedReferences(target: SkillTarget, files: SkillFile[], issues: 
   }
 }
 
+// 离线自包含（C-49）适用面：随包正文只含 SKILL.md 与 references / assets 下的 markdown
+const OFFLINE_FACE = /(^|\/)(SKILL\.md|references\/.+\.md|assets\/.+\.md)$/
+// 明确标注可选的外链行：规范允许远端链接作可选补充
+const OPTIONAL_LINK = /可选|在线|网络可用时/
+// 兄弟技能引用的兜底句：指出改读位置即可（技能源目录 / 包内真源 / 兄弟路径不存在）
+const SIBLING_FALLBACK = /技能源|包内真源|兄弟路径不存在|兄弟技能/
+
+// 技能所属包的随包声明：从检查根向上找最近的 package.json，files 即白名单
+interface PackageFiles {
+  root: string
+  entries: string[]
+}
+
+function packageFilesOf(start: string): PackageFiles | null {
+  let dir = start
+  for (let depth = 0; depth < 4; depth++) {
+    const file = join(dir, "package.json")
+    if (existsSync(file)) {
+      try {
+        const parsed = JSON.parse(readTextFile(file)) as { files?: unknown }
+        const entries = Array.isArray(parsed.files) ? parsed.files.filter((item): item is string => typeof item === "string") : []
+        return { root: dir, entries }
+      } catch {
+        return null
+      }
+    }
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return null
+}
+
+// 随包判定：检查根内恒算随包；检查根外须命中所在包 files 的条目本身或其下级
+function isPackaged(target: SkillTarget, abs: string, pkg: PackageFiles | null): boolean {
+  if (abs === target.root || isInside(abs, target.root)) return true
+  if (!pkg) return false
+  const rel = relative(pkg.root, abs).split(sep).join("/")
+  if (rel.startsWith("..")) return false
+  return pkg.entries.some((entry) => rel === entry || rel.startsWith(`${entry}/`))
+}
+
+// 去围栏代码块与行内代码：示例写法不是真实链接，避免文档里的示例被误判
+function stripCode(text: string): string {
+  return text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "")
+}
+
+// 行号：按匹配位置之前的换行计数
+function lineOf(text: string, index: number | undefined): number {
+  return text.slice(0, index ?? 0).split("\n").length
+}
+
+// 离线自包含（C-49）：远端链接只作可选补充、相对链接只指向随包文件、兄弟技能引用须有兜底
+// references/ 引用的可达与越界归 checkReferences，本检查不重复判同一件事
+function checkOfflineSelfContained(target: SkillTarget, files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
+  const pkg = packageFilesOf(target.root)
+  for (const file of files) {
+    if (!file.rel.endsWith(".md") || !OFFLINE_FACE.test(file.rel)) continue
+    const text = contentOf(file.abs, overrides).replace(/\r\n/g, "\n")
+    // 版本行自带「技能源」声明，不能替代正文引用的兜底句：判兜底前先剔除
+    const textWithoutVersion = text.replace(/^> 本技能版本[^\n]*$/m, "")
+    const body = stripCode(text)
+    body.split("\n").forEach((line, index) => {
+      if (/^\s*source\s*:/.test(line) || OPTIONAL_LINK.test(line)) return
+      const matched = /https?:\/\/\S+/.exec(line)
+      if (matched) pushIssue(issues, file.abs, "error", "offline-remote-link", `出现未标注可选的远端链接：${matched[0]}`, index + 1)
+    })
+    const fileDir = dirname(file.abs)
+    for (const matched of body.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)) {
+      const ref = matched[1] ?? ""
+      if (/^[a-z]+:/i.test(ref) || ref.startsWith("#") || ref.includes("<")) continue
+      const abs = resolve(fileDir, ref)
+      if (!existsSync(abs)) {
+        // references/ 引用的可达性已由 checkReferences 报出，不重复
+        if (ref.includes(`${REFERENCES_DIR}/`)) continue
+        pushIssue(issues, file.abs, "error", "offline-link-missing", `链接目标不存在：${ref}`, lineOf(body, matched.index))
+        continue
+      }
+      if (!ref.includes(`${REFERENCES_DIR}/`) && !isPackaged(target, abs, pkg)) {
+        pushIssue(issues, file.abs, "error", "offline-link-unpackaged", `链接指向未随包分发的 ${ref}`, lineOf(body, matched.index))
+      }
+    }
+    // 兄弟技能引用：跨出检查根的写法须给兜底句；同根内裸写法可直接解析，不要求兜底
+    const inlineSiblings = [...text.matchAll(/`((?:\.\.\/)*fxri-[a-z][a-z0-9-]*\/[^`]+\.md)`/g)].map((item) => item[1] ?? "")
+    const needFallback = inlineSiblings.filter((ref) => ref.startsWith("..") || !existsSync(resolve(target.root, ref)))
+    if (needFallback.length > 0 && !SIBLING_FALLBACK.test(textWithoutVersion)) {
+      pushIssue(issues, file.abs, "error", "offline-sibling-fallback", `兄弟技能引用 ${needFallback[0]} 缺少「技能源 / 包内真源」兜底`)
+    }
+  }
+}
+
 // 敏感信息扫描：入口与 references 内容同时生效，命中即错误
 function checkSensitive(target: SkillTarget, files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
   for (const file of files) {
@@ -731,6 +822,7 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   checkBudget(entry, issues, options, overrides)
   checkReferences(target, files, issues, overrides)
   checkUnusedReferences(target, files, issues, overrides)
+  checkOfflineSelfContained(target, files, issues, overrides)
   checkSensitive(target, files, issues, overrides)
   checkRepoSpecific(files, issues, overrides)
   checkTaskDirLiteral(files, issues, overrides)

@@ -454,3 +454,53 @@ describe("版本递增（--base）", () => {
     expect(report.summary.baseSkipped).toContain("浅克隆")
   })
 })
+
+// 离线自包含（C-49）：远端链接须标注可选、相对链接须随包、兄弟引用须有兜底
+describe("离线自包含", () => {
+  it("未标注可选的远端链接报错，标注可选或 frontmatter source 行放行", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", { extraBody: "攻略见 https://example.com/guide。" })
+    expect(codes(lintSkills({ dirs: [root] }))).toContain("offline-remote-link")
+
+    const optional = makeRoot()
+    writeSkill(optional, "fxri-alpha", { extraBody: "攻略见 [FAQ](https://example.com/faq)，在线说明为可选补充。" })
+    expect(codes(lintSkills({ dirs: [optional] }))).not.toContain("offline-remote-link")
+  })
+
+  it("相对链接指向包外未随包分发的文件时报错，写入 files 白名单后放行", () => {
+    const skills = makeRepo()
+    const repo = dirname(skills)
+    mkdirSync(join(repo, "docs"), { recursive: true })
+    writeFileSync(join(repo, "docs", "extra.md"), "# 额外\n", "utf8")
+    writeSkill(skills, "fxri-beta", { extraBody: "细则见 [extra](../../docs/extra.md)。" })
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ files: ["skills"] }), "utf8")
+    expect(codes(lintSkills({ dirs: [skills] }))).toContain("offline-link-unpackaged")
+
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ files: ["skills", "docs"] }), "utf8")
+    expect(codes(lintSkills({ dirs: [skills] }))).not.toContain("offline-link-unpackaged")
+  })
+
+  it("检查根内的相对链接放行，目标不存在时报缺失", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha")
+    writeSkill(root, "fxri-beta", { extraBody: "同类技能见 [alpha](../fxri-alpha/SKILL.md)。" })
+    expect(codes(lintSkills({ dirs: [root] }))).not.toContain("offline-link-missing")
+
+    const missing = makeRoot()
+    writeSkill(missing, "fxri-alpha", { extraBody: "示例见 [gone](./assets/gone.md)。" })
+    expect(codes(lintSkills({ dirs: [missing] }))).toContain("offline-link-missing")
+  })
+
+  it("兄弟技能引用缺兜底时报错，补兜底后不再报该码", () => {
+    const bare = makeRoot()
+    writeSkill(bare, "fxri-alpha", { extraBody: "口径见 `../fxri-other/references/spec.md`。" })
+    expect(codes(lintSkills({ dirs: [bare] }))).toContain("offline-sibling-fallback")
+
+    // 目标不存在本身归 references 可达性，本检查只判兜底句
+    const fallback = makeRoot()
+    writeSkill(fallback, "fxri-alpha", {
+      extraBody: "口径见 `../fxri-other/references/spec.md`；兄弟路径不存在时读技能源目录。",
+    })
+    expect(codes(lintSkills({ dirs: [fallback] }))).not.toContain("offline-sibling-fallback")
+  })
+})
