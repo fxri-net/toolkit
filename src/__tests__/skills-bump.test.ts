@@ -1,8 +1,10 @@
-// 技能版本递增：两处版本声明同源改写、多根目录、两处不一致的显式取舍、写回前 lint 校验
+// 技能版本递增：两处版本声明同源改写、多根目录、两处不一致的显式取舍、写回前 lint 校验、命令层表同步
 import { execFileSync } from "node:child_process"
-import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
+import { Command } from "commander"
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { registerSkillsCommands } from "../commands/skill"
 import { bumpSkillVersions, syncSkillTables } from "../skills/bump"
 import { bumpVersion, isValidVersion } from "../skills/versioning"
 import { resolveReleaseBaseline } from "../version/baseline"
@@ -298,5 +300,88 @@ describe("syncSkillTables", () => {
     const [result] = syncSkillTables([file], [{ name: "fxri-alpha", version: "1.0.1" }])
     expect(result?.updated).toEqual(["fxri-alpha"])
     expect(readFileSync(file, "utf8")).toContain("| `fxri-alpha` | 示例 | 1.0.1 |")
+  })
+})
+
+// 命令级用例：真实注册 skill 命令后按 argv 执行，验证「跳过分支也同步技能表」只在命令层成立
+async function runBump(args: string[]): Promise<void> {
+  const program = new Command()
+  registerSkillsCommands(program)
+  await program.parseAsync(["node", "toolkit", "skill", ...args])
+}
+
+// 在工作区里静默执行命令：只断言落盘产物，屏蔽正常输出
+async function runBumpQuiet(ws: string, args: string[]): Promise<void> {
+  const prev = process.cwd()
+  const log = vi.spyOn(console, "log").mockImplementation(() => {})
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  process.exitCode = 0
+  process.chdir(ws)
+  try {
+    await runBump(args)
+  } finally {
+    process.chdir(prev)
+    log.mockRestore()
+    warn.mockRestore()
+  }
+}
+
+// 工作区里的两张默认技能表：缺省同步路径为 skills/README.md 与 docs/guide/skills.md
+function writeWorkspaceTables(ws: string, row: string): void {
+  for (const rel of ["skills/README.md", "docs/guide/skills.md"]) {
+    const file = join(ws, rel)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, ["| 技能 | 版本 | 用途 |", "| --- | --- | --- |", row, ""].join("\n"), "utf8")
+  }
+}
+
+// 读技能表里某技能行的版本单元格
+function tableVersion(ws: string, rel = "skills/README.md"): string {
+  return /\|\s*`fxri-alpha`\s*\|\s*([^|]+?)\s*\|/.exec(readFileSync(join(ws, rel), "utf8"))?.[1] ?? ""
+}
+
+describe("skill bump 命令：表同步覆盖跳过分支", () => {
+  it("--set 与当前版本相同时不动版本行，仍把技能表收敛到当前版本", async () => {
+    const ws = tempDir("fxts-tk-bump-cli-set-")
+    try {
+      writeSkill(join(ws, "skills"), "fxri-alpha", { version: "1.0.0" })
+      writeWorkspaceTables(ws, "| `fxri-alpha` | 0.9.0 | 示例 |")
+      await runBumpQuiet(ws, ["bump", "fxri-alpha", "--set", "1.0.0"])
+      expect(process.exitCode).toBe(0)
+      expect(versions("fxri-alpha", join(ws, "skills"))).toEqual({ frontmatter: "1.0.0", body: "1.0.0" })
+      expect(tableVersion(ws)).toBe("1.0.0")
+      expect(tableVersion(ws, "docs/guide/skills.md")).toBe("1.0.0")
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
+  it("内容未变被跳过时仍校准技能表", async () => {
+    const ws = tempDir("fxts-tk-bump-cli-stale-")
+    try {
+      writeSkill(join(ws, "skills"), "fxri-alpha", { version: "1.0.0" })
+      writeWorkspaceTables(ws, "| `fxri-alpha` | 0.9.0 | 示例 |")
+      commitAll(ws, "init")
+      await runBumpQuiet(ws, ["bump", "fxri-alpha"])
+      expect(process.exitCode).toBe(0)
+      expect(versions("fxri-alpha", join(ws, "skills"))).toEqual({ frontmatter: "1.0.0", body: "1.0.0" })
+      expect(tableVersion(ws)).toBe("1.0.0")
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
+  it("正常递增时版本行与技能表同时改写", async () => {
+    const ws = tempDir("fxts-tk-bump-cli-normal-")
+    try {
+      writeSkill(join(ws, "skills"), "fxri-alpha", { version: "1.0.0" })
+      writeWorkspaceTables(ws, "| `fxri-alpha` | 1.0.0 | 示例 |")
+      await runBumpQuiet(ws, ["bump", "fxri-alpha"])
+      expect(process.exitCode).toBe(0)
+      expect(versions("fxri-alpha", join(ws, "skills"))).toEqual({ frontmatter: "1.0.1", body: "1.0.1" })
+      expect(tableVersion(ws)).toBe("1.0.1")
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
   })
 })

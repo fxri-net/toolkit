@@ -30,7 +30,7 @@ toolkit skill bump --dir skills --all patch --sync-tables skills/README.md docs/
 - **确认**：`--all` 在交互态需确认；非交互环境须显式 `--yes`
 - **幂等**：缺省以 HEAD 为基线；内容未变或已相对该基线递增过时跳过并提示，不重复累加。三段式内容版本按每次变更递增，批次内连跳用历史整理收敛
 - **强制与设值**：`--force` 跳过幂等判断强制递增；`--set` 与当前版本相同时跳过
-- **技能表同步**：缺省同步 `skills/README.md` 与 `docs/guide/skills.md` 的版本列；`--sync-tables [files...]` 指定其他表，`--no-sync-tables` 关闭；`--dir` 外部目录须显式传文件，否则只提示不同步
+- **技能表同步**：缺省同步 `skills/README.md` 与 `docs/guide/skills.md` 的版本列，跳过项也参与（写入幂等，版本行已对而表格不对时一条命令即可收敛）；`--sync-tables [files...]` 指定其他表，`--no-sync-tables` 关闭；`--dir` 外部目录须显式传文件，否则只提示不同步
 - **缺失处置**：文件或行缺失只告警不阻断，`--dry-run` 不写盘
 - **输出**：stdout 为数据（文本或 `--format json` / `--json`），诊断写 stderr；JSON 的 `data` 含 `skills`（跳过项带 `skipped`）与 `tables`
 

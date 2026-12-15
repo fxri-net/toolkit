@@ -1789,9 +1789,9 @@ export function registerSkillsCommands(program: Command): void {
         } else {
           tableFiles = [join(process.cwd(), "skills/README.md"), join(process.cwd(), "docs/guide/skills.md")]
         }
-        // 跳过的技能没有版本变化，不参与技能表同步
-        const applied = results.filter((item) => !item.skipped)
-        const tables = tableFiles.length > 0 && applied.length > 0 ? syncSkillTables(tableFiles, applied.map((item) => ({ name: item.name, version: item.to })), { dryRun: options.dryRun }) : []
+        // 技能表同步覆盖全部结果：跳过项的 to 等于当前版本，写入幂等；
+        // 「版本行已对、表格没对」的现场也只有这一条命令能收敛，不再要求先降版本再递增
+        const tables = tableFiles.length > 0 && results.length > 0 ? syncSkillTables(tableFiles, results.map((item) => ({ name: item.name, version: item.to })), { dryRun: options.dryRun }) : []
         if (options.json || options.format === "json") printJson(jsonEnvelope({ command: "skill bump", data: { dryRun: Boolean(options.dryRun), skills: results, tables, tableSkipReason } }))
         else {
           for (const item of results) {
