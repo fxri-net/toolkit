@@ -53,6 +53,28 @@ describe("createTask：按模板建档", () => {
     expect(content).toContain("## 完成情况")
   })
 
+  it("--plan 纯文案自动补计划位置前缀，计划哈希可正常写入", () => {
+    const now = new Date("2026-11-21T10:00:00")
+    const result = createTask({
+      dir,
+      title: "带计划的任务",
+      owner: "测试员",
+      scope: "cli",
+      plan: "第 1 个（共 2 个）；前置：无；后继：无",
+      planId: "20261121-abcdef123456",
+      now,
+    })
+    const content = readFileSync(result.file, "utf8")
+    expect(content).toContain("> 计划位置：第 1 个（共 2 个）；前置：无；后继：无")
+    expect(content).toContain("> 计划：20261121-abcdef123456")
+
+    // 已带「> 计划位置：」前缀原样保留；只带「计划位置：」时补引用符
+    const kept = createTask({ dir, title: "带前缀计划", owner: "测试员", scope: "cli", plan: "> 计划位置：第 3 个（共 3 个）；前置：无；后继：无", now })
+    expect(readFileSync(kept.file, "utf8")).toContain("> 计划位置：第 3 个（共 3 个）；前置：无；后继：无")
+    const prefixed = createTask({ dir, title: "缺引用符计划", owner: "测试员", scope: "cli", plan: "计划位置：第 4 个（共 4 个）；前置：无；后继：无", now })
+    expect(readFileSync(prefixed.file, "utf8")).toContain("> 计划位置：第 4 个（共 4 个）；前置：无；后继：无")
+  })
+
   it("同名任务已存在时报错，--dry-run 不落盘", () => {
     createTask({ dir, title: "重复任务", owner: "测试员", scope: "cli" })
     expect(() => createTask({ dir, title: "重复任务", owner: "测试员", scope: "cli" })).toThrow("已存在")

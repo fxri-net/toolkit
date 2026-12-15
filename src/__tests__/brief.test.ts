@@ -93,6 +93,24 @@ describe("进度汇报", () => {
     expect(renderReport(report!)[0]).toBe("进度：2/3 · 提交：无 · 当前：任务乙（搁置） · 下一步：任务丙")
   })
 
+  it("中间任务完成时只出简报，不追加统计行", () => {
+    const report = buildReport({
+      file: "x.md",
+      content: block(1, 2, "任务乙", "任务甲"),
+      commit: "107a9be0",
+      planTable: table([
+        "| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |",
+        "| 2 | R2 | 任务乙 | 乙 | 任务 | 已授权 | 待执行 |",
+      ]),
+      planTasks: [
+        { title: "任务甲", current: 1, total: 2, status: "已完成", archived: true },
+        { title: "任务乙", current: 2, total: 2, status: "待办", archived: false },
+      ],
+    })
+    expect(report?.kind).toBe("brief")
+    expect(renderReport(report!).some((line) => line.startsWith("计划统计："))).toBe(false)
+  })
+
   it("全部任务阶段结束时追加纯统计行", () => {
     const report = buildReport({
       file: "x.md",

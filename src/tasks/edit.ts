@@ -53,6 +53,15 @@ export function taskSlug(title: string): string {
     .slice(0, 24)
 }
 
+// 计划位置行：纯文案自动补「> 计划位置：」前缀，已带前缀的原样保留，空值回落待排期
+function formatPlanPosition(raw?: string): string {
+  const text = (raw ?? "").trim()
+  if (!text) return "> 计划位置：待排期；前置：无；后继：无"
+  if (text.startsWith("> 计划位置：")) return text
+  if (text.startsWith("计划位置：")) return `> ${text}`
+  return `> 计划位置：${text}`
+}
+
 // 模板读取：优先包内技能资产，缺失时用内置最小骨架
 function readTemplate(): string {
   const file = join(skillsPackageDir(), "skills", "fxri-plan-task", "assets", "active-task-template.md")
@@ -159,7 +168,7 @@ export function createTask(input: AddTaskInput): { file: string; content: string
     .replace("<影响范围>", input.scope)
     .replace("# 任务标题", `# ${input.title}`)
   // 计划位置行：显式给出时原样写入，否则标注待排期
-  content = content.replace(/> 计划位置：.*$/m, input.plan?.trim() || "> 计划位置：待排期；前置：无；后继：无")
+  content = content.replace(/> 计划位置：.*$/m, formatPlanPosition(input.plan))
   // 计划标识：只接受 `YYYYMMDD-<hash>`
   const planValue = input.planId?.trim()
   if (planValue) {
