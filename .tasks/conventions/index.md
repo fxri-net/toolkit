@@ -65,7 +65,7 @@
 | C-70 | 清单排序 | 写清单或新增条目时：参考面按稳定键升序、发现面按任务分组、主题面组序声明、相关度面按声明维度、生成物交生成器；同一对象跨面同序，命令域序取 `DOMAIN_ORDER`，豁免登记台账 | common | 概念「清单排序」（`concepts/catalog.json`）、`scripts/order-policy.mjs`、`scripts/check-order.mjs` |
 | C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判三问，替代物须可被任务触发加载，概念不算载体，索引保留路由句 | common | [common.md](./common.md) |
 | C-72 | 规则通用性与可选标注 | 写全局规则或规则模块时：只写跨项目通用纪律；仅部分项目成立的步骤（发布、CI、变更集、特定工具）用「【可选】」标注适用条件；必然事件（流水线自动执行、工具默认行为）不复述 | common | [AGENTS.md](../../AGENTS.md) 质量门 5、[docs/rules/ai.md](../../docs/rules/ai.md)「怎么改这份规则」 |
-| C-73 | 分发技能实现中立 | 写随包技能时：入口与 references 只写角色、判据与占位符，只引安装后仍存在的文件，不写本仓源码的文件名、模块名、函数名、常量名与内部标识；任务区可经 `task.dir` 配置，正文写 `.tasks` 字面须同行声明默认（机检 `task-dir-literal`）；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skills/lint.ts` |
+| C-73 | 分发技能实现中立 | 写随包技能时：入口与 references 只写角色、判据与占位符，只引安装后仍存在的文件，不写本仓源码的文件名、模块名、函数名、常量名与内部标识；命令行参数、开关与环境变量同属内部标识（人工自评）；任务区可经 `task.dir` 配置，正文写 `.tasks` 字面须同行声明默认（机检 `task-dir-literal`）；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skills/lint.ts` |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
 | C-75 | 本仓技能使用 | 维护本仓技能安装或执行命令时：以 skills/ 为唯一真源，全局安装，本仓内用 node dist/cli.js 执行；细则见 AGENTS.md | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
 | C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/tasks/types.ts`、`src/__tests__/status-classification.test.ts` |
