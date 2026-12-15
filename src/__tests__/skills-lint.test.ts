@@ -111,6 +111,20 @@ describe("结构与字段", () => {
     expect(codes(lintSkills({ dirs: [missing] }))).toContain("description-boundary")
   })
 
+  it("description 边界写法不统一时只提示", () => {
+    const noColon = makeRoot()
+    writeSkill(noColon, "fxri-alpha", { description: "测试技能：覆盖技能校验夹具，供断言使用。不适用于普通只读查询。" })
+    const noColonReport = lintSkills({ dirs: [noColon] })
+    expect(codes(noColonReport)).toContain("description-boundary-style")
+    expect(noColonReport.summary.errors).toBe(0)
+    const misplaced = makeRoot()
+    writeSkill(misplaced, "fxri-beta", { description: "测试技能：覆盖技能校验夹具。不适用于：无。补充一句收尾说明。" })
+    expect(codes(lintSkills({ dirs: [misplaced] }))).toContain("description-boundary-style")
+    const sentence = makeRoot()
+    writeSkill(sentence, "fxri-gamma", { description: "测试技能：覆盖技能校验夹具。本技能不适用于真实路由。" })
+    expect(codes(lintSkills({ dirs: [sentence] }))).not.toContain("description-boundary-style")
+  })
+
   it("description 引用其它技能、依赖全局索引或非第三人称按错误处理", () => {
     const cross = makeRoot()
     writeSkill(cross, "fxri-alpha", { description: "测试技能：覆盖技能校验夹具。参考 fxri-plan-task 的做法。不适用于：无。" })

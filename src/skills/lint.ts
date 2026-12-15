@@ -670,7 +670,24 @@ function checkDescription(entry: string, content: string, issues: SkillLintIssue
   if (!BOUNDARY_PHRASES.some((phrase) => plain.includes(phrase))) {
     pushIssue(issues, entry, "error", "description-boundary", "description 缺少边界：写清哪些通用情形不适用")
   }
+  checkBoundaryStyle(plain, entry, issues)
   if (plain.includes("你")) pushIssue(issues, entry, "error", "description-person", "description 用第三人称：引号外不出现「你」")
+}
+
+// 边界写法：列表式在末尾用全角冒号，成句式写「本技能不适用于…」；两种形态跨仓复制最易漂移，只提示不阻断
+function checkBoundaryStyle(plain: string, entry: string, issues: SkillLintIssue[]): void {
+  const phrase = BOUNDARY_PHRASES.find((item) => plain.includes(item))
+  if (!phrase) return
+  const at = plain.lastIndexOf(phrase)
+  const tail = plain.slice(at + phrase.length)
+  const subjectForm = /(本技能|本工具|本包)$/.test(plain.slice(0, at))
+  if (!subjectForm && !tail.startsWith("：")) {
+    pushIssue(issues, entry, "warn", "description-boundary-style", `description 边界写法建议统一：列表式用「${phrase}：」，成句式写「本技能${phrase}…」`)
+  }
+  // 边界短语后仍有整句：边界不在末尾，触发判据与排除条件会混在一起
+  if (tail.replace(/^：/, "").replace(/。\s*$/, "").includes("。")) {
+    pushIssue(issues, entry, "warn", "description-boundary-style", "description 边界建议放在末尾：边界后再出现整句会与排除条件混在一起")
+  }
 }
 
 // 单个技能的结构与规范检查
