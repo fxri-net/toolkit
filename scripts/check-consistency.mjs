@@ -1,4 +1,5 @@
-// 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、SKILL 引用的 references 存在、active 任务登记的触达路径真实存在
+// 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务登记的触达路径真实存在
+// 技能篇幅与 references 可达性归 toolkit skill lint（src/skills/lint.ts）单源校验，本脚本不重复判定
 // 只服务本仓库（不属产品能力）：用 node 直跑，由 scripts/verify.mjs 统一挂载
 // 另提供 --diff [base]：归档前比对「登记了触达却没改 / 改了触达面却没登记」，仅告警不阻断
 import { spawnSync } from "node:child_process"
@@ -89,15 +90,6 @@ function checkSkillBump() {
   }
 }
 
-// 技能体量：入口超过上限说明细节未下沉；阈值只在此处维护，task verify 与 CI 共用同一判据
-const SKILL_BUDGET = 8000
-for (const name of skillNames) {
-  const chars = read(`skills/${name}/SKILL.md`).length
-  if (chars > SKILL_BUDGET) {
-    errors.push(`skills/${name}/SKILL.md 达 ${chars} 字符，超过 ${SKILL_BUDGET}：把细节下沉 references/`)
-  }
-}
-
 // 解析技能表：表头以「技能」开头，跳过隔离行，读到非表格行为止
 function skillTableRows(file) {
   const lines = read(file).split("\n")
@@ -153,8 +145,7 @@ for (const file of tableFiles) {
   }
 }
 
-// 技能内 references 引用：SKILL.md 与 references 里指向 `references/xxx.md` 的写法必须可解析，
-// 防止拆档、改名后引用悬空；用户项目文件名（index.md / common.md 等）与兄弟技能的裸文件名不在检查面内
+// 技能目录下的全部 markdown（递归）：C-49 远端链接与内部符号检查按文件展开
 function skillMarkdowns(dir) {
   const files = []
   for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
@@ -163,32 +154,6 @@ function skillMarkdowns(dir) {
     else if (entry.name.endsWith(".md")) files.push(rel)
   }
   return files
-}
-
-// 提取 .md 引用：内联代码与相对链接两种写法
-function markdownRefs(text) {
-  const refs = new Set()
-  for (const matched of text.matchAll(/`([^`\n]+?\.md)`/g)) refs.add(matched[1])
-  for (const matched of text.matchAll(/\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g)) refs.add(matched[1])
-  return refs
-}
-
-for (const name of skillNames) {
-  const skillRoot = `skills/${name}`
-  for (const file of skillMarkdowns(skillRoot)) {
-    const fileDir = file.slice(0, file.lastIndexOf("/"))
-    for (const ref of markdownRefs(read(file))) {
-      const base = ref.split("#")[0]
-      // 只看 references 目录：外链、占位符、用户项目文件与兄弟技能裸名均不参与解析
-      if (!/(^|\/)references\//.test(base) || /^[a-z]+:\/\//i.test(base) || base.includes("<")) continue
-      // 依次按「引用所在文件目录」「skills/ 根（兄弟技能路径）」「技能根」解析
-      const candidates = [join(fileDir, base), join("skills", base), join(skillRoot, base)]
-      // 兄弟技能引用解析不到时不在此处报错：允许改读包内真源，兜底要求由 C-49 检查
-      if (!candidates.some((candidate) => existsSync(join(root, candidate))) && !base.includes("../fxri-")) {
-        errors.push(`${file} 引用的 ${ref} 不存在`)
-      }
-    }
-  }
 }
 
 // C-49 离线自包含：技能正文不得依赖远端页面，越界相对链接与无兜底的兄弟技能引用均阻断
@@ -845,7 +810,7 @@ function fixHint(error) {
   if (/技能表|skills\/README\.md|docs\/guide\.md/.test(error)) {
     return "以 skills/<名>/SKILL.md 为准改该表对应行；版本先跑 toolkit skill bump <名> patch 再同步"
   }
-  if (/references\/|引用的 .* 不存在|链接目标不存在/.test(error)) return "补建该文件，或把引用改为存在的相对路径"
+  if (/链接目标不存在/.test(error)) return "补建该文件，或把引用改为存在的相对路径"
   if (/docs\/cli\.md/.test(error)) return "按 src/command-registry.ts 与 docs/cli/exit-codes.md 补齐该小节"
   if (/site-nav\.json/.test(error)) return "改 docs/site-nav.json 的 link，或补目标页标题 / 锚点"
   if (/文档索引|能力矩阵/.test(error)) return "让 README.md 与 docs/index.md 的索引集合一致；能力矩阵文案改为目标页标题"
@@ -870,5 +835,5 @@ if (errors.length > 0) {
   process.exit(1)
 }
 console.log(
-  `规范一致性检查：${skillNames.length} 个技能版本与用途列一致，references 引用可解析，active 任务触达路径均存在${diffRan ? "；改动比对已执行" : ""}`,
+  `规范一致性检查：${skillNames.length} 个技能版本与用途列一致，active 任务触达路径均存在${diffRan ? "；改动比对已执行" : ""}`,
 )

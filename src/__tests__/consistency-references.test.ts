@@ -53,23 +53,6 @@ afterEach(() => {
   for (const dir of fixtures.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe("规范一致性：技能 references 引用", () => {
-  it("SKILL 指向的 references 文件缺失时报 error", () => {
-    const root = createFixture({})
-    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain("引用的 references/task-spec.md 不存在")
-    expect(result.stderr).toContain("修复提示：补建该文件")
-  })
-
-  it("references 文件存在时通过", () => {
-    const root = createFixture({ "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" })
-    const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
-    expect(result.status).toBe(0)
-    expect(result.stdout).toContain("references 引用可解析")
-  })
-})
-
 // 技能版本递增：内容改动须同步抬版本，避免只改正文、版本停在旧值
 describe("规范一致性：技能版本递增", () => {
   const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }

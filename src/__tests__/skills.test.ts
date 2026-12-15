@@ -287,7 +287,7 @@ describe("技能作者侧核对清单项门禁", () => {
     }
   })
 
-  // 技能体量检查已并入 scripts/check-consistency.mjs（单一真源，task verify 与 CI 共用）
+  // 技能体量检查归 src/skills/lint.ts（12000 硬上限 / 8000 告警线），不在此重复
 
   it("技能文档引用的 references / assets 相对路径均指向真实文件", () => {
     for (const skill of listPackageSkills()) {
