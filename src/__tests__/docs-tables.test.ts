@@ -1,4 +1,4 @@
-﻿// 表格构建期增强：静态表格在首帧即输出移动端终态，避免挂载后再改写
+// 表格构建期增强：静态表格在首帧即输出移动端终态，避免挂载后再改写
 import { beforeAll, describe, expect, it } from "vitest"
 import { createMarkdownRenderer } from "vitepress"
 import { classifyTable, fxriMarkdownTables } from "../../docs/.vitepress/theme/markdown-tables"

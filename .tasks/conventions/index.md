@@ -84,5 +84,3 @@
 - **本项目**：单端 `toolkit`；条文按主题分册承载（见索引归属列），`common` 只放跨面原则。
 - **读写与维护**：读取与写入判定见 `skills/fxri-plan-task/references/conventions-spec.md`；退休条目看 `retired.md`，常规不读。
 - **技能已承载的条目不入索引**：规则全文已在随包 `skills/` 内的，直接按对应 SKILL.md 执行。
-
-

@@ -1,4 +1,4 @@
-﻿// UTF-8 BOM 兼容：Windows PowerShell Set-Content 默认写 BOM，任务文件与归档文件解析不应被 BOM 干扰
+// UTF-8 BOM 兼容：Windows PowerShell Set-Content 默认写 BOM，任务文件与归档文件解析不应被 BOM 干扰
 import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"

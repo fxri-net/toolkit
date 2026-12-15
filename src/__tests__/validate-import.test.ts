@@ -1,4 +1,4 @@
-﻿// active 校验与导入单测：依赖引用归一、元数据/命名软告警、复选框开关、冲突序号与截断告警、自定义列映射、扩展字段透传
+// active 校验与导入单测：依赖引用归一、元数据/命名软告警、复选框开关、冲突序号与截断告警、自定义列映射、扩展字段透传
 import { describe, it, expect, afterEach } from "vitest"
 import { writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from "node:fs"
 import { join } from "node:path"

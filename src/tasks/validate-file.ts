@@ -831,4 +831,3 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
 
   return issues
 }
-

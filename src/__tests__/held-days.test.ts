@@ -1,4 +1,4 @@
-﻿// 搁置档规范：节位置、四行形态与日期口径的软告警；以及搁置天数在查询、看板与导出中的呈现
+// 搁置档规范：节位置、四行形态与日期口径的软告警；以及搁置天数在查询、看板与导出中的呈现
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"

@@ -156,6 +156,9 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/usage/upload.ts": ["src/__tests__/usage-upload.test.ts"],
   "src/usage/interactive.ts": ["src/__tests__/usage-interactive.test.ts"],
   "src/usage/adapters/dsh.ts": ["src/__tests__/usage-dsh.test.ts"],
+  // 项目根解析与导入上下文按主题命名，不补别名会落成「未映射到测试」
+  "src/scope/project-root.ts": ["src/__tests__/multi-project-discovery.test.ts", "src/__tests__/workspace-unreadable.test.ts"],
+  "src/usage/cli/context.ts": ["src/__tests__/usage-import.test.ts"],
 }
 
 // 脚本别名：scripts/ 下的校验脚本改动时一并带出对应测试，避免只能手工补跑
@@ -166,6 +169,7 @@ const SCRIPT_TEST_ALIASES: Record<string, string> = {
   "scripts/check-version-deltas.mjs": "src/__tests__/version-deltas.test.ts",
   "scripts/check-version-markers.mjs": "src/__tests__/version-markers.test.ts",
   "scripts/generate-skill-dirs.mjs": "src/__tests__/generators-self-test.test.ts",
+  "scripts/check-text-form.mjs": "src/__tests__/generators-self-test.test.ts",
 }
 
 // 测试映射候选：显式别名优先，其次同名测试；任务域的模块额外推导 task- 前缀命名（含 `x-task.ts → task-x.test.ts`）

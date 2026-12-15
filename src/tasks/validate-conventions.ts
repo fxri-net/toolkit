@@ -280,4 +280,3 @@ export function validateHistoryIdColumn(tasksDir: string): CheckIssue[] {
   }
   return issues
 }
-

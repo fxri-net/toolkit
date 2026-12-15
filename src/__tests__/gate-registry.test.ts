@@ -23,6 +23,7 @@ const NO_FACE = new Set([
   "plan-schema",
   "privacy",
   "task-structure",
+  "text-form",
   "version-deltas",
   "version-markers",
 ])

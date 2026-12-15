@@ -1,4 +1,4 @@
-﻿// 放弃理由：已放弃须在正文写非空「> 放弃原因：」，其它状态不得残留该行
+// 放弃理由：已放弃须在正文写非空「> 放弃原因：」，其它状态不得残留该行
 import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"

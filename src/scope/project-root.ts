@@ -316,5 +316,3 @@ export function selectWritableProject(cwd = process.cwd()): { info: ProjectInfo;
   setProjectOverride(choice.root)
   return { info: { root: choice.root, source: "override", gitRoot: choice.root }, basis: choice.basis }
 }
-
-

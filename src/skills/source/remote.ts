@@ -266,4 +266,3 @@ export function expandSkillRequires(items: SkillItem[], names: string[]): { name
   for (const name of names) visit(name)
   return { names: [...result], missing: [...missing] }
 }
-

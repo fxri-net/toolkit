@@ -251,4 +251,3 @@ export function classifyTargetKind(dir: string): TargetKind {
 export function targetId(dir: string, kind: TargetKind): string {
   return kind === "primary" ? "primary" : `${kind}:${resolve(dir)}`
 }
-

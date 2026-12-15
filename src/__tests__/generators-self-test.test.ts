@@ -9,6 +9,7 @@ const scripts = [
   "scripts/generate-upgrade-table.mjs",
   "scripts/generate-skill-dirs.mjs",
   "scripts/generate-env-table.mjs",
+  "scripts/check-text-form.mjs",
 ]
 
 describe("脚本自检可执行", () => {

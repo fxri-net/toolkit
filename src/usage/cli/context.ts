@@ -306,4 +306,3 @@ export function parseImportFile(file: string, format: string): SkillUsageEvent[]
   }
   return parseImportContent(readFileSync(file, "utf8"), format)
 }
-

@@ -416,6 +416,8 @@ const parallelSteps = [
   { id: "docs-typecheck", label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip || (touched(["docs/"], ["README.md"]) ? undefined : "未触及 docs / README") },
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
   { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
+  // 仓库自检：文本落盘形态（无 BOM、LF 行尾、末尾恰好一个换行）；不按改动面裁剪，逐文件读盘开销为毫秒级
+  { id: "text-form", label: "文本形态（BOM / 行尾 / 末尾换行）", args: ["scripts/check-text-form.mjs"] },
   { id: "version-markers", label: "版本标记统一两段式", args: ["scripts/check-version-markers.mjs"] },
   // 版本增量：跳级 / 发布批次净增 / 内容与版本不联动 / 镜像不一致；基线取发布标签
   { id: "version-deltas", label: "版本增量（跳级 / 重复递增）", args: ["scripts/check-version-deltas.mjs", ...(full ? ["--last-tag"] : [])] },

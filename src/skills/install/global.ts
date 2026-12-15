@@ -1,4 +1,4 @@
-﻿// 技能安装与卸载（global）：自 install.ts 按面拆分，逻辑逐字未改
+// 技能安装与卸载（global）：自 install.ts 按面拆分，逻辑逐字未改
 import { existsSync, lstatSync, mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { getHomeDir } from "../../config"
@@ -667,4 +667,3 @@ export function removeSkills(options: RemoveSkillsOptions = {}): SkillsRemoveRep
 }
 
 // ===== 项目侧分发：仓库内唯一真源副本 + 各候选目录薄壳 =====
-

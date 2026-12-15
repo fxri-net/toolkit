@@ -1,4 +1,4 @@
-﻿// 时间过滤单测（T-8）：since/until 区间与单日、已归档按完成时间匹配（夹具复用公共 helpers）
+// 时间过滤单测（T-8）：since/until 区间与单日、已归档按完成时间匹配（夹具复用公共 helpers）
 import { describe, it, expect } from "vitest"
 import { rmSync } from "node:fs"
 import { makeTasksDir, writeActiveTask, writeArchiveFile } from "./helpers"
