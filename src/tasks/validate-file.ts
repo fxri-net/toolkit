@@ -289,6 +289,46 @@ export function specFaceIssues(name: string, lines: string[], fmEnd: number): Ch
   return issues
 }
 
+// 变更集面结论（硬错误）：规范面必须对「变更集」下结论，避免用户可感知的交付默认跳过变更集
+// 结论闭集：已同步（须给存在且已登记的 .changeset/*.md）/ 不建（理由）/ 无触达（理由）
+// 变更集是待发布记账条目，主日志由发版合成，不属任务阶段产物，故只认 .changeset 路径
+export function changesetFaceIssues(name: string, content: string, root: string): CheckIssue[] {
+  const lines = stripBom(content).split(/\r?\n/)
+  const fmEnd = FRONTMATTER_RE.exec(content)?.[0].split(/\r?\n/).length ?? 0
+  const index = lines.slice(fmEnd).findIndex((line) => SPEC_FACE_RE.test(line))
+  if (index < 0) return []
+  const lineNo = fmEnd + index + 1
+  const face = (lines[fmEnd + index] ?? "")
+    .replace(/^.*?规范面\s*[：:]/, "")
+    .split(/[；;]/)
+    .find((part) => part.includes("变更集"))
+  const hint = "改法：变更集 已同步：.changeset/<文件>.md（并登记到「- 文件：」）或 变更集 不建（理由）/ 无触达（理由）"
+  if (!face) {
+    return [{ level: "error", file: name, line: lineNo, check: "changeset-face", message: `规范面缺少「变更集」面结论；${hint}` }]
+  }
+  if (face.includes("已同步")) {
+    const path = /\.changeset\/[^/\\\s]+\.[A-Za-z0-9]+/.exec(face)?.[0] ?? ""
+    if (!path) {
+      return [{ level: "error", file: name, line: lineNo, check: "changeset-face", message: `变更集面写「已同步」但未给出 .changeset 文件路径；${hint}` }]
+    }
+    if (!existsSync(join(root, path))) {
+      return [{ level: "error", file: name, line: lineNo, check: "changeset-face", message: `变更集面指向的文件不存在：${path}` }]
+    }
+    if (!parseRegisteredPaths(content).includes(path)) {
+      return [{ level: "error", file: name, line: lineNo, check: "changeset-face", message: `变更集「${path}」未登记到「- 文件：」；task commit 只暂存登记路径，漏登记会静默漏提交` }]
+    }
+    return []
+  }
+  if (/不建|无触达/.test(face)) {
+    if (!/（[^）]+）/.test(face)) {
+      return [{ level: "error", file: name, line: lineNo, check: "changeset-face", message: `变更集面写「${face.includes("不建") ? "不建" : "无触达"}」但理由为空：括号内写明为什么不建` }]
+    }
+    return []
+  }
+  return [{ level: "error", file: name, line: lineNo, check: "changeset-face", message: `变更集面结论不在闭集内；${hint}` }]
+}
+
+
 // 载体登记：规范面声明「载体已同步」时，影响范围须登记任务区 `conventions/` 下的载体文件，
 // 防止只写结论、漏登记路径而上游提交漏文件；validate 与 commit 共用这一份判断
 export function carrierRegistrationIssues(name: string, content: string): CheckIssue[] {

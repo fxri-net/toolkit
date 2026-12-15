@@ -1,8 +1,9 @@
 // 任务取证模块测试：四类证据的结构化输出与只读边界
 import { describe, it, expect } from "vitest"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { reviewTasks } from "../tasks/review"
+import { validateTasks } from "../tasks/validate"
 import { makeTasksDir, writeActiveTask, writeArchiveFile } from "./helpers"
 
 describe("task review 取证", () => {
@@ -67,6 +68,28 @@ describe("task review 取证", () => {
     expect(r.issues.some((i) => i.message.includes("规范面"))).toBe(true)
     // 取证只读：文件内容不得被改写
     expect(readFileSync(file, "utf8")).toContain("缺规范面")
+  })
+
+  it("变更集面结论按闭集校验：缺面、缺路径、未登记、理由为空均报 changeset-face", () => {
+    const dir = makeTasksDir()
+    mkdirSync(join(dir, ".changeset"), { recursive: true })
+    writeFileSync(join(dir, ".changeset", "a.md"), '---\n"@fxri/toolkit": patch\n---\n\n- 修改：示例\n', "utf8")
+    const faces = (line: string) => `## 影响范围\n\n- 文件：src/a.ts\n- 规范面：${line}`
+    writeActiveTask(dir, "20260903-唐启云-缺变更集.md", { title: "缺变更集", body: faces("能力自身 已同步") })
+    writeActiveTask(dir, "20260903-唐启云-缺路径.md", { title: "缺路径", body: faces("能力自身 已同步；变更集 已同步") })
+    writeActiveTask(dir, "20260903-唐启云-未登记.md", { title: "未登记", body: faces("能力自身 已同步；变更集 已同步：.changeset/a.md") })
+    writeActiveTask(dir, "20260903-唐启云-无理由.md", { title: "无理由", body: faces("能力自身 已同步；变更集 不建") })
+    writeActiveTask(dir, "20260903-唐启云-合规.md", {
+      title: "合规",
+      body: "## 影响范围\n\n- 文件：src/a.ts、.changeset/a.md\n- 规范面：能力自身 已同步；变更集 已同步：.changeset/a.md",
+    })
+    const hits = (name: string) => validateTasks(dir, dir).issues.filter((i) => i.check === "changeset-face" && i.file.includes(name))
+    expect(hits("缺变更集")).toHaveLength(1)
+    expect(hits("缺变更集")[0]?.message).toContain("缺少「变更集」面结论")
+    expect(hits("缺路径")[0]?.message).toContain("未给出 .changeset 文件路径")
+    expect(hits("未登记")[0]?.message).toContain("未登记到「- 文件：」")
+    expect(hits("无理由")[0]?.message).toContain("理由为空")
+    expect(hits("合规")).toHaveLength(0)
   })
 
   it("取证全程不写盘：目录内文件集合前后一致", () => {
