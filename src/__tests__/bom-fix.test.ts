@@ -3,7 +3,23 @@ import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, readFileSync, statSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { fixArchive, checkArchive } from "../tasks/normalize"
+import { eolOf, isBinary, normalizeLineEndings, sameText, toEol } from "../read-text"
 import { tempDir } from "./helpers"
+
+// 文本同一性判据：生成物比对与写入行尾策略共用，行尾/末尾空白属表示层噪声，正文与字节差异必须仍可区分
+describe("文本同一性判据", () => {
+  it("忽略行尾与末尾空白，正文改动和二进制差异仍判不同", () => {
+    expect(normalizeLineEndings("a\r\nb\rc\n")).toBe("a\nb\nc\n")
+    expect(sameText("a\r\nb\r\n", "a\nb")).toBe(true)
+    expect(sameText("a\nb\n\n", "a\nb\n")).toBe(true)
+    expect(sameText("a\nb", "a\nc")).toBe(false)
+    expect(eolOf("a\r\nb")).toBe("\r\n")
+    expect(eolOf("a\nb")).toBe("\n")
+    expect(toEol("a\nb\n", "\r\n")).toBe("a\r\nb\r\n")
+    expect(isBinary(Buffer.from([0x61, 0x00]))).toBe(true)
+    expect(isBinary(Buffer.from("文本", "utf8"))).toBe(false)
+  })
+})
 
 const taskDir = () => tempDir("fxts-tk-bom-")
 // 模拟 PowerShell 5 `Set-Content -Encoding UTF8` 产生的 UTF-8 BOM

@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { isPlainObject } from "../config"
-import { readTextFile } from "../read-text"
+import { normalizeLineEndings, readTextFile } from "../read-text"
 
 // 缩进固定两空格：与站点数据、JSON 工具默认口径一致
 const INDENT = "  "
@@ -45,11 +45,6 @@ function formatValue(value: unknown, depth: number): string {
   if (Array.isArray(value)) return formatArray(value, depth)
   if (isPlainObject(value)) return formatObject(value, depth)
   return formatScalar(value)
-}
-
-// 换行归一：比较排版时忽略 CRLF 与 LF 差异，避免 Windows 换行误报
-export function normalizeLineEndings(text: string): string {
-  return text.replace(/\r\n?/g, "\n")
 }
 
 // 规范化文本：整篇数据排版后补文件末尾换行

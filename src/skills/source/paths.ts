@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpat
 import type { Dirent } from "node:fs"
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path"
 import { normalizePathForCompare } from "../../git-ignore"
+import { isBinary, sameText } from "../../read-text"
 
 
 export function pathKey(p: string): string {
@@ -90,7 +91,11 @@ export function isSameDir(a: string, b: string): boolean {
       if (!isSameDir(pa, pb)) return false
     } else {
       try {
-        if (!readFileSync(pa).equals(readFileSync(pb))) return false
+        const a = readFileSync(pa)
+        const b = readFileSync(pb)
+        // 两侧都是文本时按文本同一性比较，行尾差异不算内容差异；任一为二进制则回到逐字节
+        const equal = isBinary(a) || isBinary(b) ? a.equals(b) : sameText(a.toString("utf8"), b.toString("utf8"))
+        if (!equal) return false
       } catch {
         return false
       }

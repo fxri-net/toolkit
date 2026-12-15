@@ -2,7 +2,7 @@
 // 只读现场，不写任何文件；真正落盘仍由 installSkills 按同一 resolveDelivery 结论执行
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { readTextFile } from "../read-text"
+import { readTextFile, sameText } from "../read-text"
 import { readProjectSkillsConfig, readSkillsDeliveryConfig, readSkillsInstallConfig } from "./config"
 import { gateRulesToDeliveryRules, resolveDelivery, type DeliveryDecision, type DeliveryMode } from "./delivery"
 import { derivePolicyDelivery, loadPolicyDeliveryContext } from "./policy-delivery"
@@ -75,7 +75,7 @@ function currentForm(dest: string, item: { name: string; dir: string; linkTarget
     content = null
   }
   if (content !== null && isSkillGateShell(content)) {
-    return content === buildSkillGateShell(item.name, readSkillDescription(item.dir)) ? "gated" : "drift"
+    return sameText(content, buildSkillGateShell(item.name, readSkillDescription(item.dir))) ? "gated" : "drift"
   }
   return isSameDir(item.dir, dest) ? "full" : "drift"
 }
@@ -238,11 +238,11 @@ function projectCurrent(absDir: string, item: { name: string; dir: string }, tar
   const content = readTextFile(file)
   if (target === "gated") {
     if (!isSkillGateShell(content)) return "drift"
-    return content === buildSkillGateShell(item.name, readSkillDescription(item.dir)) ? "gated" : "drift"
+    return sameText(content, buildSkillGateShell(item.name, readSkillDescription(item.dir))) ? "gated" : "drift"
   }
   const version = readSkillShellVersion(content)
   if (version === null) return "drift"
-  return content === buildSkillShell(item.name, PROJECT_SOURCE_DIR, readSkillDescription(item.dir)) ? "full" : "drift"
+  return sameText(content, buildSkillShell(item.name, PROJECT_SOURCE_DIR, readSkillDescription(item.dir))) ? "full" : "drift"
 }
 
 // 项目面动作：真源副本恒为全文；薄壳目录按目标形态建壳或换全文；off 的残留标记清理

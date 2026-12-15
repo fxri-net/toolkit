@@ -11,7 +11,7 @@ import { todayCompact } from "../date"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { skillsStateFile } from "../skills"
 import { CARRIER_MARKER, ENTRY_MARKER, ENTRY_VERSION, HISTORY_TABLE_HEADER, HISTORY_TITLE, INDEX_TABLE_LINES, entryVersionText } from "../conventions/format"
-import { AGENTS_POINTER_END, AGENTS_POINTER_START, ENTRY_SHELL_NAME, FALLBACK_SKILL_DIR, PROJECT_SKILL_DIRS, SKILL_ENTRY } from "../conventions/entry"
+import { AGENTS_POINTER_END, AGENTS_POINTER_START, ENTRY_SHELL_NAME, FALLBACK_SKILL_DIR, PROJECT_SKILL_DIRS, SKILL_ENTRY, buildEntryShell } from "../conventions/entry"
 import { tempDir } from "./helpers"
 
 // 临时目录中执行 init 并清理
@@ -283,6 +283,27 @@ describe("initWorkspace 技能入口层", () => {
     expect(ahead?.action).toBe("kept")
     expect(ahead?.detail).toContain("不降级覆盖")
     expect(readFileSync(shellFile, "utf8")).toContain("v9.9")
+  })
+
+  it("入口壳正文同一性忽略行尾：CRLF 壳体判为一致，需重写时保持 CRLF", () => {
+    const { cwd } = track(runInDir("fxts-tk-init-shelleol-"))
+    const rel = `${FALLBACK_SKILL_DIR}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`
+    const shellFile = join(cwd, rel)
+    mkdirSync(join(cwd, FALLBACK_SKILL_DIR, ENTRY_SHELL_NAME), { recursive: true })
+
+    // Windows 检出形态：正文与模板逐字相同，仅行尾为 CRLF——不得判为正文漂移
+    writeFileSync(shellFile, buildEntryShell().replace(/\n/g, "\r\n"), "utf8")
+    const kept = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
+    expect(kept?.action).toBe("kept")
+    expect(readFileSync(shellFile, "utf8")).toContain("\r\n")
+
+    // 标记落后触发重写：写入沿用文件既有 CRLF，不许混入 LF 行
+    writeFileSync(shellFile, `---\r\nname: ${ENTRY_SHELL_NAME}\r\n---\r\n\r\n<!-- toolkit-conventions-entry: v1.0 -->\r\n`, "utf8")
+    const updated = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
+    expect(updated?.action).toBe("updated")
+    const after = readFileSync(shellFile, "utf8")
+    expect(after).toContain(ENTRY_MARKER)
+    expect(/[^\r]\n/.test(after)).toBe(false)
   })
 
   it("AGENTS.md 不存在时不新建，指针块记为跳过并提示全局技能仍可触达", () => {

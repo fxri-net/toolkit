@@ -164,6 +164,25 @@ describe("入口壳告警", () => {
     rmSync(cwd, { recursive: true, force: true })
   })
 
+  it("正文与模板同一时，CRLF 行尾或末尾多空行不报正文漂移；正文真改动仍报", () => {
+    const dir = makeTmp("fxts-tk-conv-shelleol-")
+    const cwd = makeTmp("fxts-tk-conv-shelleol-cwd-")
+    mkdirSync(join(dir, "active"), { recursive: true })
+    const target = join(cwd, ".agents", "skills", ENTRY_SHELL_NAME)
+    mkdirSync(target, { recursive: true })
+    const shellFile = join(target, SKILL_ENTRY)
+
+    // Windows 检出形态 + 末尾多余空行：模板正文未变，不得报「正文与当前模板不一致」
+    writeFileSync(shellFile, `${buildEntryShell().replace(/\n/g, "\r\n")}\r\n`, "utf8")
+    expect(warnTexts(dir, cwd).filter((m) => m.includes("正文与当前模板不一致"))).toHaveLength(0)
+
+    // 正文真被改过：仍须报出，避免归一化把真实漂移一起吞掉
+    writeFileSync(shellFile, `${buildEntryShell()}\n人工补的一行\n`, "utf8")
+    expect(warnTexts(dir, cwd).filter((m) => m.includes("正文与当前模板不一致"))).toHaveLength(1)
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
   it("--dir 指向其他仓库时按任务目录所属仓库查找入口壳，不受 cwd 影响", () => {
     const repo = makeTmp("fxts-tk-conv-shellrepo-")
     const otherCwd = makeTmp("fxts-tk-conv-shellrepo-cwd-")

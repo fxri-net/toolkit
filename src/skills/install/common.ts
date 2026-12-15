@@ -2,7 +2,7 @@
 import { existsSync, lstatSync, mkdirSync, readlinkSync } from "node:fs"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { writeFileAtomic } from "../../write-atomic"
-import { readTextFile } from "../../read-text"
+import { readTextFile, sameText, eolOf, toEol } from "../../read-text"
 import { compareContractVersion } from "../../contract-version"
 import { assertUniqueSkillNames, classifyExisting, copyArtifact, currentSkillShellVersion, isSameDir, expandSkillRequires, isInside, isSkillGateShell, isToolkitArtifactLink, pathKey, readSkillShellVersion, removeArtifact, resolveBuiltinSource, resolveLocalSource, resolveSource, sourceSkillItems, stripTailSep, type SkillSource } from "../source"
 import { isSingleSegmentName } from "../../safe-remove"
@@ -205,7 +205,8 @@ export function applySourceCopy(source: string, dest: string, recorded: boolean,
   return "updated"
 }
 
-// 薄壳写入：缺则建；内容全等跳过；标记超前不降级覆盖；无标记视为他人产物（非 --force 不改）；否则就地重写
+// 薄壳写入：缺则建；文本同一则跳过（行尾与末尾空白不算差异）；标记超前不降级覆盖；无标记视为他人产物（非 --force 不改）；否则就地重写
+// 重写沿用目标文件既有行尾，新建文件走 LF
 export function applyShell(file: string, expected: string, force: boolean, dryRun: boolean): "created" | "updated" | "skipped" | "conflict" {
   const exists = existsSync(file)
   const actual = exists ? readTextFile(file) : ""
@@ -213,30 +214,30 @@ export function applyShell(file: string, expected: string, force: boolean, dryRu
   let action: "created" | "updated" | "skipped" | "conflict"
   if (!exists) action = "created"
   else if (version !== null && compareContractVersion(version, currentSkillShellVersion()) > 0) action = "skipped"
-  else if (actual === expected) action = "skipped"
+  else if (sameText(actual, expected)) action = "skipped"
   else if (version === null && !force) action = "conflict"
   else action = "updated"
   if (!dryRun && (action === "created" || action === "updated")) {
     mkdirSync(dirname(file), { recursive: true })
-    writeFileAtomic(file, expected)
+    writeFileAtomic(file, exists ? toEol(expected, eolOf(actual)) : toEol(expected, "\n"))
   }
   return action
 }
 
-// 内容闸门入口壳写入：缺则建；内容全等跳过；带本包闸门标记则就地重写；无标记视为他人产物（非 --force 不改）
+// 内容闸门入口壳写入：缺则建；文本同一则跳过；带本包闸门标记则就地重写；无标记视为他人产物（非 --force 不改）
 export function applyGateShell(file: string, expected: string, force: boolean, dryRun: boolean): "created" | "updated" | "skipped" | "conflict" {
   const exists = existsSync(file)
   const actual = exists ? readTextFile(file) : ""
   const action: "created" | "updated" | "skipped" | "conflict" = !exists
     ? "created"
-    : actual === expected
+    : sameText(actual, expected)
       ? "skipped"
       : isSkillGateShell(actual) || force
         ? "updated"
         : "conflict"
   if (!dryRun && (action === "created" || action === "updated")) {
     mkdirSync(dirname(file), { recursive: true })
-    writeFileAtomic(file, expected)
+    writeFileAtomic(file, exists ? toEol(expected, eolOf(actual)) : toEol(expected, "\n"))
   }
   return action
 }

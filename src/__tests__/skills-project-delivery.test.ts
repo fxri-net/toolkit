@@ -89,6 +89,19 @@ describe("项目面分发形态", () => {
     expect(plan.targets.flatMap((target) => target.items).every((item) => item.action === "keep")).toBe(true)
   })
 
+  it("薄壳行尾为 CRLF 时仍判零动作，重装不重写也不改行尾", () => {
+    installPair()
+    const shellFile = join(project, SHELL_DIR, "fxri-plan-task", "SKILL.md")
+    const crlf = readFileSync(shellFile, "utf8").replace(/\n/g, "\r\n")
+    writeFileSync(shellFile, crlf, "utf8")
+
+    const plan = planProjectSkills({ cwd: project, skills: ["fxri-plan-task", "fxri-base-encoding"] })
+    expect(plan.pending).toBe(0)
+
+    installProjectSkills({ cwd: project, skills: ["fxri-plan-task", "fxri-base-encoding"] })
+    expect(readFileSync(shellFile, "utf8")).toBe(crlf)
+  })
+
   it("项目层规则指定 gated 时只写入口壳，真源副本保留", () => {
     writeProjectConfig({ skillsDelivery: { rules: [{ match: ["fxri-plan-task"], delivery: "gated" }] } })
     const report = installPair()

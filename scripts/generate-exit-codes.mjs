@@ -85,6 +85,17 @@ function selfTest() {
     console.error("⚠️ 退出码生成器自检失败：结构变化未被解析不变量拦截")
     process.exit(1)
   }
+  // 行尾形态：CRLF 文档里插块须保持 CRLF，且重复应用幂等——否则 Windows 检出下 --check 永远报漂移
+  const crlfFixture = fixture.replace(/\n/g, "\r\n")
+  const crlfApplied = applyBlock(crlfFixture, START, END, body)
+  if (crlfApplied === null || !crlfApplied.includes("\r\n") || /[^\r]\n/.test(crlfApplied)) {
+    console.error("⚠️ 退出码生成器自检失败：CRLF 文档插块后出现混合行尾")
+    process.exit(1)
+  }
+  if (applyBlock(crlfApplied, START, END, body) !== crlfApplied) {
+    console.error("⚠️ 退出码生成器自检失败：CRLF 文档重复应用生成块不幂等")
+    process.exit(1)
+  }
   console.log("退出码生成器自检通过：渲染、替换、漂移判定与解析不变量正常")
 }
 

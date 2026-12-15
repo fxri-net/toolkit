@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 import { getHomeDir } from "../../config"
 import { parentOf, safeRemoveEmptyDir } from "../../safe-remove"
 import { trashAwareRemove } from "../../trash/store"
-import { readTextFile } from "../../read-text"
+import { readTextFile, sameText } from "../../read-text"
 import { writeFileAtomic } from "../../write-atomic"
 import { assertUniqueSkillNames, buildSkillGateShell, classifyExisting, isSameDir, isEmptyDir, isSkillGateShell, pathKey, isPathPresent, readSkillDescription, removeArtifact, resolveSkillTargets, resolveTargetsByName, skillTargetLabel, skillsSourceDir, sourceSkillItems, targetId, writeArtifact, writeGateArtifact, type SkillSource } from "../source"
 import { acquireSkillsLock, skillsLockFile } from "../lock"
@@ -155,7 +155,7 @@ export function installSkills(options: InstallOptions = {}): InstallReport {
           const gateFile = join(dest, SKILL_ENTRY)
           const current = kind === "dir" && existsSync(gateFile) ? readTextFile(gateFile) : null
           const ownGate = current !== null && isSkillGateShell(current)
-          if (ownGate && current === expected) {
+          if (ownGate && sameText(current, expected)) {
             result.skipped.push(item.name)
             result.gates.push(item.name)
             entriesBySource.set(item.source, [...(entriesBySource.get(item.source) ?? []), stateEntry(item, "gate")])

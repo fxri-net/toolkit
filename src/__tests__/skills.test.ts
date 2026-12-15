@@ -47,6 +47,28 @@ import {
   writeSkillsInstallConfig,
 } from "../skills"
 import { tempDir } from "./helpers"
+import { isSameDir } from "../skills/source/paths"
+
+// 目录内容比对：文本按同一性、二进制按字节；用于技能副本的幂等判断
+describe("目录内容比对", () => {
+  it("文本仅行尾不同视为一致，正文改动与二进制差异仍判不一致", () => {
+    const a = tempDir("fxts-tk-samedir-a-")
+    const b = tempDir("fxts-tk-samedir-b-")
+    writeFileSync(join(a, "SKILL.md"), "# 标题\n正文\n", "utf8")
+    writeFileSync(join(b, "SKILL.md"), "# 标题\r\n正文\r\n", "utf8")
+    expect(isSameDir(a, b)).toBe(true)
+
+    // 正文真改动不得被行尾归一吞掉
+    writeFileSync(join(b, "SKILL.md"), "# 标题\r\n改过的正文\r\n", "utf8")
+    expect(isSameDir(a, b)).toBe(false)
+
+    // 二进制哪怕只差一字节也必须判不一致（含 NUL 即按字节比较）
+    writeFileSync(join(b, "SKILL.md"), "# 标题\n正文\n", "utf8")
+    writeFileSync(join(a, "logo.bin"), Buffer.from([0, 1, 2]))
+    writeFileSync(join(b, "logo.bin"), Buffer.from([0, 1, 3]))
+    expect(isSameDir(a, b)).toBe(false)
+  })
+})
 
 // 软链类型：Windows 必须用 junction（免管理员、免开发者模式）
 const LINK_TYPE = process.platform === "win32" ? "junction" : "dir"

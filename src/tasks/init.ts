@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, statSync } from "node:fs"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { writeFileAtomic } from "../write-atomic"
-import { readTextFile } from "../read-text"
+import { readTextFile, sameText, eolOf, toEol } from "../read-text"
 import {
   CARRIER_MARKER,
   CONVENTIONS_DIR,
@@ -482,8 +482,8 @@ function scaffoldEntryLayer(cwd: string, dryRun: boolean, agentsPointer: boolean
       const content = readTextFile(file)
       const version = readEntryVersion(content)
       const cmp = version === null ? -1 : compareEntryVersion(version, ENTRY_VERSION)
-      // 标记更新说明壳由更新版 toolkit 生成，本版不降级覆盖；同版本但正文与模板不一致（文案改过未抬版本）则就地重写
-      if (cmp > 0 || (cmp === 0 && content === buildEntryShell())) {
+      // 标记更新说明壳由更新版 toolkit 生成，本版不降级覆盖；同版本按文本同一性判定，行尾与末尾空白差异不算正文漂移
+      if (cmp > 0 || (cmp === 0 && sameText(content, buildEntryShell()))) {
         const product: InitProduct = {
           target: rel,
           action: "kept",
@@ -497,9 +497,10 @@ function scaffoldEntryLayer(cwd: string, dryRun: boolean, agentsPointer: boolean
         continue
       }
       // 标记缺失、落后或正文漂移：就地重写为当前版本壳，兑现「重跑 toolkit task init 即可补齐」
+      // 写入沿用目标文件既有行尾，避免在 CRLF 仓库里制造单文件行尾漂移
       if (!dryRun) {
         mkdirSync(dir, { recursive: true })
-        writeFileAtomic(file, buildEntryShell())
+        writeFileAtomic(file, toEol(buildEntryShell(), eolOf(content)))
       }
       const product: InitProduct = {
         target: rel,

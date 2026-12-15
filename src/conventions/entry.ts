@@ -5,7 +5,7 @@ import { join } from "node:path"
 import agentsRegistry from "../../schemas/agents.json"
 import { inspectConfigLayers } from "../config"
 import { ENV_AGENT, ENV_USAGE_AGENT } from "../env"
-import { readTextFile } from "../read-text"
+import { readTextFile, sameText } from "../read-text"
 import { compareEntryVersion, ENTRY_MARKER, ENTRY_VERSION, entryVersionText, readEntryVersion, type EntryVersion } from "./format"
 
 // 入口壳名：与目录名同名（Agent Skills 标准要求 frontmatter 的 name 与父目录一致），带 toolkit 前缀以区分来源
@@ -168,7 +168,8 @@ export function findEntryShells(cwd: string): EntryShell[] {
     const file = `${dir}/${SKILL_ENTRY}`
     if (!existsSync(join(cwd, file))) continue
     const content = readTextFile(join(cwd, file))
-    shells.push({ dir, file, version: readEntryVersion(content), textStale: content !== buildEntryShell() })
+    // 正文漂移按文本同一性判定：行尾形态与文件末尾空白属表示层噪声，不算正文改动
+    shells.push({ dir, file, version: readEntryVersion(content), textStale: !sameText(content, buildEntryShell()) })
   }
   return shells
 }
