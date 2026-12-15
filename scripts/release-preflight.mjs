@@ -11,9 +11,10 @@ import {
   collectRepoEntries,
   evaluateFaces,
   evaluatePreflight,
-  matchesCiCommit,
+  isLazyPath,
   readCiReceipts,
   selectCiReceipt,
+  selectCiReceiptsByCandidates,
 } from "./verify-receipt.mjs"
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -34,6 +35,31 @@ function resolveCommit() {
   if (fromArg) return fromArg.trim()
   const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" })
   return result.status === 0 ? (result.stdout ?? "").trim() : ""
+}
+
+// 只读 git 查询：失败返回 null
+function gitQuiet(args) {
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  return result.status === 0 ? (result.stdout ?? "").trim() : null
+}
+
+// CI 候选提交：显式 --commit 只认该提交；否则 HEAD 及其仅差惰性面的祖先，供本地 bump 后的版本提交继承凭证
+function ciCandidates(head) {
+  const explicit = option("--commit")
+  if (explicit) return [explicit.trim()]
+  const commits = [head]
+  let current = head
+  for (;;) {
+    const parent = gitQuiet(["rev-parse", "--verify", "--quiet", `${current}^`])
+    if (!parent) break
+    const names = gitQuiet(["diff", "--name-only", parent, head])
+    if (names === null) break
+    const paths = names.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    if (paths.length === 0 || !paths.every(isLazyPath)) break
+    commits.push(parent)
+    current = parent
+  }
+  return commits
 }
 
 const toolchain = {
@@ -67,7 +93,9 @@ if (requireCi && !expected) {
   console.error("✖ 无法确定 CI 目标提交：请用 --commit <sha> 指定，或确保 git 可用")
   process.exit(2)
 }
-const ci = requireCi ? readCiReceipts(cacheRoot).filter((entry) => matchesCiCommit(entry.commit, expected)) : null
+const picked = requireCi ? selectCiReceiptsByCandidates(readCiReceipts(cacheRoot), ciCandidates(expected)) : null
+const ci = requireCi ? picked.receipts : null
+const ciCommit = requireCi ? picked.commit : ""
 const verdict = evaluatePreflight({ faceState, ci })
 
 console.log("发版预检：")
@@ -83,9 +111,10 @@ for (const face of FACES) {
   }
 }
 if (requireCi) {
-  console.log(`CI 目标提交：${expected.slice(0, 7)}`)
+  const inherited = ciCommit && ciCommit !== expected ? "（继承仅差惰性面的代码提交凭证）" : ""
+  console.log(`CI 目标提交：${ciCommit.slice(0, 7)}${inherited}`)
   for (const item of CI_PLATFORMS) {
-    const receipt = selectCiReceipt(ci, item, expected)
+    const receipt = selectCiReceipt(ci, item, ciCommit)
     console.log(`- CI ${item}：${receipt ? `${receipt.result}（${String(receipt.commit).slice(0, 7)}）` : "缺失"}`)
   }
 } else {

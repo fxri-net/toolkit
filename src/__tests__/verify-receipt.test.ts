@@ -15,6 +15,7 @@ import {
   receiptUsable,
   recordCiReceipt,
   selectCiReceipt,
+  selectCiReceiptsByCandidates,
   stepsHash,
   writeReceipt,
 } from "../../scripts/verify-receipt.mjs"
@@ -32,6 +33,9 @@ describe("验证凭证面归属", () => {
     expect(faceOf("templates/rules/core.md")).toBe("templates")
     expect(faceOf("package.json")).toBe("deps")
     expect(faceOf(".changeset/a.md")).toBe("release")
+    // 更新日志属版本产物（惰性面），不参与 docs 面指纹
+    expect(faceOf("CHANGELOG.md")).toBe("release")
+    expect(faceOf("docs/changelog.md")).toBe("release")
     expect(faceOf("src/__tests__/a.test.ts")).toBe("code")
   })
 
@@ -213,6 +217,22 @@ describe("CI 凭证选择", () => {
 
   it("平台缺失返回 null", () => {
     expect(selectCiReceipt(receipts, "gitlab", full)).toBeNull()
+  })
+})
+
+describe("CI 凭证候选提交继承", () => {
+  const head = "b8ac8d3a1b0c4d8f9e7a6b5c4d3e2f1a0b9c8d7e"
+  const code = "559ee5ded1552068d4b94764299eeb4c76920374"
+
+  it("HEAD 有凭证时优先 HEAD，HEAD 无凭证时回退到仅差惰性面的代码提交", () => {
+    const baseReceipts = [{ platform: "github", commit: code, result: "success", at: "t1" }]
+    expect(selectCiReceiptsByCandidates(baseReceipts, [head, code]).commit).toBe(code)
+    const headReceipts = [{ platform: "github", commit: head, result: "success", at: "t2" }]
+    expect(selectCiReceiptsByCandidates(headReceipts, [head, code]).commit).toBe(head)
+  })
+
+  it("全部候选无凭证时返回首个候选与空凭证", () => {
+    expect(selectCiReceiptsByCandidates([], [head, code])).toEqual({ commit: head, receipts: [] })
   })
 })
 

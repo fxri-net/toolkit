@@ -11,7 +11,7 @@ export const FACES = [
   { id: "docs", prefixes: ["docs/"], files: ["README.md", "AGENTS.md"] },
   { id: "skills", prefixes: ["skills/"] },
   { id: "templates", prefixes: ["templates/"] },
-  { id: "release", prefixes: [".changeset/"], files: ["CHANGELOG.md"] },
+  { id: "release", prefixes: [".changeset/"], files: ["CHANGELOG.md", "docs/changelog.md"] },
 ]
 
 // 面归属：只给纯面步骤打标，跨面与秒级检查保持每次执行；步骤受多面影响时列出全部面，全部可复用才跳过
@@ -62,22 +62,46 @@ export function selectCiReceipt(receipts, platform, expectedCommit) {
   )
 }
 
+/**
+ * 按候选提交（新→旧）取首个有凭证的提交，并返回匹配该提交的全部凭证。
+ * 用途：本地 bump 后的版本提交与待发布代码提交只差惰性面时继承代码提交的 CI 凭证。
+ * @param {Array<object>} receipts CI 凭证
+ * @param {string[]} candidates 候选提交，按新到旧排列
+ * @return {{commit: string, receipts: Array<object>}} 命中的提交与凭证；全缺时返回首个候选与空数组
+ */
+export function selectCiReceiptsByCandidates(receipts, candidates) {
+  for (const commit of candidates) {
+    const matched = receipts.filter((entry) => matchesCiCommit(entry.commit, commit))
+    if (matched.length > 0) return { commit, receipts: matched }
+  }
+  return { commit: candidates[0] ?? "", receipts: [] }
+}
+
 // 验证惰性面：版本号与更新日志不影响运行时产物与测试结果，差异只落在这里时可继承凭证
-export const LAZY_PATHS = ["package.json", "CHANGELOG.md", "docs/changelog.md"]
-export const LAZY_PREFIXES = [".changeset/"]
+// release 面的精确文件与前缀是更新日志类惰性路径的唯一声明，faceOf 与 LAZY_* 都从它派生
+export const LAZY_PATHS = ["package.json", ...(FACES.find((face) => face.id === "release")?.files ?? [])]
+export const LAZY_PREFIXES = FACES.find((face) => face.id === "release")?.prefixes ?? []
 
 // 凭证默认有效期：超过后重跑，兜住不可见输入（外部服务、环境变量）带来的漂移
 export const DEFAULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
+// 路径是否命中某个面的声明
+function matchesFace(face, posix) {
+  return (face.files ?? []).includes(posix) || face.prefixes.some((prefix) => posix.startsWith(prefix))
+}
+
 /**
- * 判断路径属于哪个面：同时命中多个面时按 FACES 顺序取第一个。
+ * 判断路径属于哪个面：release 面先判，其余按 FACES 顺序取第一个。
+ * release 先判让更新日志镜像归版本惰性面，不参与 docs 指纹，版本提交才能继承文档凭证。
  * @param {string} path 仓库根相对路径
  * @return {string|null} 面 id；不属于任何面返回 null
  */
 export function faceOf(path) {
   const posix = path.replace(/\\/g, "/")
+  const release = FACES.find((face) => face.id === "release")
+  if (release && matchesFace(release, posix)) return "release"
   for (const face of FACES) {
-    if ((face.files ?? []).includes(posix) || face.prefixes.some((prefix) => posix.startsWith(prefix))) return face.id
+    if (face.id !== "release" && matchesFace(face, posix)) return face.id
   }
   return null
 }

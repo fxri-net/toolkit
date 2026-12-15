@@ -47,7 +47,7 @@ conventions 同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步
 
 流程细节以 `skills/fxri-release-changelog/` 为准。本仓特有约束：
 
-- 发布前跑 `node scripts/release-preflight.mjs`：五面凭证覆盖当前内容则跳过全量，缺口才补跑。编排由用户选定——先推送后发版要求 GitHub 与 GitLab 双平台 CI 均绿。
+- 发布前跑 `node scripts/release-preflight.mjs`：五面凭证覆盖当前内容则跳过全量，缺口才补跑。编排由用户选定，顺序与等待位置见 `skills/fxri-release-changelog/references/release-synthesis.md`「发布与推送编排」；本仓要求 GitHub 与 GitLab 双平台 CI 均绿。
 - CI 凭证：流水线把 receipts 与平台结论上传 artifact，本地下载后用 `node scripts/ci-status.mjs` 判定；GitHub 与 GitLab 缺一不通过。
 - 候选审计用 `node dist/cli.js release audit` 与 `release synthesize --draft`，只提示、不自动改写；格式化后用 `release check` 校验版本块体量。
 - 版本、CHANGELOG 与 `docs/changelog.md` 镜像同批提交；发版提交独立于任务收尾提交。
