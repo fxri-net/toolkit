@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { TOUCH_FILES, TOUCH_PREFIXES } from "./touch-surface.mjs"
+import { parseTouchPaths } from "./path-tokens.mjs"
 
 const root = process.cwd()
 const errors = []
@@ -465,16 +466,7 @@ function activeTaskFiles(dir) {
 
 // 读取单个任务文件里的触达登记
 function readTouches(file) {
-  const paths = []
-  for (const line of readFileSync(file, "utf8").replace(/\r\n/g, "\n").split("\n")) {
-    const matched = /^\s*-\s*文档触达：(.+)$/.exec(line)
-    if (!matched) continue
-    for (const item of matched[1].split(/[、,，]/)) {
-      const rel = item.trim()
-      if (rel) paths.push(rel)
-    }
-  }
-  return paths
+  return parseTouchPaths(readFileSync(file, "utf8"))
 }
 
 // 登记路径 → 登记它的任务文件（多人共用任务档时同一路径可能出现多次，只用于告警定位）
