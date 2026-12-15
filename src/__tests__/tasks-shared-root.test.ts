@@ -1,4 +1,4 @@
-﻿// 共享任务根：各项目按自己的配置解析任务区，列表与归档互不串；外置任务区在隐私扫描与暂存检查中的行为
+// 共享任务根：各项目按自己的配置解析任务区，列表与归档互不串；外置任务区在隐私扫描与暂存检查中的行为
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { execSync } from "node:child_process"
@@ -72,8 +72,8 @@ describe("共享任务根按项目隔离", () => {
     expect(listTasks(apiTasks).map((task) => task.title)).toEqual(["后端任务"])
 
     // 归档契约：归档前须持有验收戳；本用例只关心共享根隔离，按无交付物盖戳
-    stampVerified(process.cwd(), webKey, [], webTasks)
-    archiveTasks(webTasks, false)
+    stampVerified(webTasks, webKey, [], webTasks)
+    archiveTasks(webTasks, false, { cwd: webTasks })
     expect(listTasks(webTasks)).toHaveLength(0)
     expect(listTasks(apiTasks).map((task) => task.title)).toEqual(["后端任务"])
     expect(existsSync(join(webTasks, "archive", "202612", "20261201.md"))).toBe(true)

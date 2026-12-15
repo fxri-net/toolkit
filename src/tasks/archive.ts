@@ -118,7 +118,7 @@ export function archiveTasks(tasksDir = ".tasks", redact = true, options: Archiv
       console.log(line.hint(`跳过 ${taskName}：仍含模板占位 ${placeholders.join("、")}，补齐后再归档`))
       continue
     }
-    const precheck = precheckArchiveTask(file, tasksDir)
+    const precheck = precheckArchiveTask(file, tasksDir, options.cwd ?? process.cwd())
     if (precheck.length > 0) {
       if (options.task === taskName) throw new Error(`归档前置校验未通过：${taskName}\n- ${precheck.join("\n- ")}`)
       blocked.push(taskName)

@@ -465,6 +465,22 @@ describe("文档一致性：收尾链单一真源", () => {
         })
     }
     expect(offenders, `收尾链应指向 ${SPEC}，以下位置仍以提交结尾：${offenders.join("、")}`).toEqual([])
+
+    // 定义文件自身也不得以提交结尾：允许描述版本动作，不允许把它接进箭头链
+    const specOffenders = spec.split("\n").filter((line) => chainEndsWithCommit(line))
+    expect(specOffenders, "任务规格的定义句不应以提交结尾").toEqual([])
+
+    // 散文变体：不允许把沉淀写成提交之前的步骤
+    const prose: string[] = []
+    for (const file of files) {
+      if (file.startsWith("docs/changelog")) continue
+      readDoc(file)
+        .split("\n")
+        .forEach((line, index) => {
+          if (/沉淀[^\n。]{0,12}提交前/.test(line)) prose.push(`${file}:${index + 1}`)
+        })
+    }
+    expect(prose, `以下位置把沉淀写在提交之前：${prose.join("、")}`).toEqual([])
   })
 
   it("合规范本保留「提交可选、链止于沉淀」的表述", () => {

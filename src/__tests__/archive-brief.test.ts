@@ -112,9 +112,9 @@ describe("归档简报", () => {
     try {
       seedPlan(dir, ["| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |"])
       writeDoneTask(tasksDir, key, "任务甲", 1, 1)
-      // 归档前置校验读验收戳：与既有用例一致，按无交付物在进程目录盖戳
-      stampVerified(process.cwd(), key, [], tasksDir)
-      const result = archiveTasks(tasksDir, false, { task: key })
+      // 归档前置校验读验收戳：在临时目录盖戳并通过 cwd 传入，避免写仓库缓存
+      stampVerified(dir, key, [], tasksDir)
+      const result = archiveTasks(tasksDir, false, { task: key, cwd: dir })
       expect(result.archivedTasks).toHaveLength(1)
       const briefs = emitArchiveBriefs(dir, tasksDir, result.archivedTasks ?? [])
       expect(briefs[0]?.text).toEqual(["进度：1/1 · 当前：任务甲（已完成） · 下一步：无"])

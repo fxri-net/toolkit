@@ -61,8 +61,8 @@ describe("归档前置校验", () => {
       ].join("\n"),
       "utf8",
     )
-    expect(() => archiveTasks(dir, false, { task: name })).toThrow(/尚未验收/)
-    expect(archiveTasks(dir, false).blocked).toContain(name)
+    expect(() => archiveTasks(dir, false, { task: name, cwd: dir })).toThrow(/尚未验收/)
+    expect(archiveTasks(dir, false, { cwd: dir }).blocked).toContain(name)
     rmSync(dir, { recursive: true, force: true })
   })
 })

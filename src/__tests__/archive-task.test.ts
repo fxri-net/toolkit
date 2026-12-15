@@ -30,7 +30,7 @@ function putTask(dir: string, name: string, status = "已完成", completed = "2
   ].join("\n")
   writeFileSync(join(dir, "active", "202611", `${name}.md`), content, "utf8")
   // 归档契约：归档前须持有验收戳；用例只关心归档行为，按无交付物盖戳
-  if (status !== "待办") stampVerified(process.cwd(), name, [], dir)
+  if (status !== "待办") stampVerified(dir, name, [], dir)
 }
 
 const KEY_A = "20261112-唐启云-任务甲"
@@ -46,12 +46,12 @@ describe("tasks archive --task", () => {
     try {
       putTask(dir, KEY_A)
       putTask(dir, KEY_B)
-      archiveTasks(dir, false, { task: KEY_A })
+      archiveTasks(dir, false, { task: KEY_A, cwd: dir })
       expect(logs).toContain(`  - ${KEY_A}`)
       expect(logs.some((text) => text.includes(KEY_B))).toBe(false)
       logs.length = 0
       putTask(dir, KEY_B)
-      archiveTasks(dir, false, { task: KEY_B, dryRun: true })
+      archiveTasks(dir, false, { task: KEY_B, dryRun: true, cwd: dir })
       expect(logs).toContain(`[预演]   - ${KEY_B}`)
       expect(logs).not.toContain(`  - ${KEY_B}`)
     } finally {
@@ -65,7 +65,7 @@ describe("tasks archive --task", () => {
     try {
       putTask(dir, KEY_A)
       putTask(dir, KEY_B)
-      const result = archiveTasks(dir, false, { task: KEY_A })
+      const result = archiveTasks(dir, false, { task: KEY_A, cwd: dir })
       expect(result.archived).toBe(1)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(false)
       expect(existsSync(join(dir, "active", "202611", `${KEY_B}.md`))).toBe(true)
@@ -81,7 +81,7 @@ describe("tasks archive --task", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A)
-      expect(() => archiveTasks(dir, false, { task: "20261112-唐启云-不存在" })).toThrow(/未找到任务/)
+      expect(() => archiveTasks(dir, false, { task: "20261112-唐启云-不存在", cwd: dir })).toThrow(/未找到任务/)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -98,7 +98,7 @@ describe("tasks archive --task", () => {
         "2026-11-12 10:00:00",
         "> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n\n> 用户原话：执行\n> 意图判定：执行\n\n<!-- 模板说明：\n## 搁置\n\n- 搁置原因：……\n-->\n\n## 背景\n\n说明",
       )
-      const result = archiveTasks(dir, false, { task: KEY_A })
+      const result = archiveTasks(dir, false, { task: KEY_A, cwd: dir })
       expect(result.warnings.join("\n")).not.toContain("残留「## 搁置」")
       const archived = readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")
       expect(archived).not.toContain("status 为搁置时")
@@ -118,7 +118,7 @@ describe("tasks archive --task", () => {
         "2026-11-12 10:00:00",
         "> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n\n> 用户原话：执行\n> 意图判定：执行\n\n## 搁置\n\n- 搁置原因：等契约\n\n## 背景\n\n说明",
       )
-      const result = archiveTasks(dir, false, { task: KEY_A })
+      const result = archiveTasks(dir, false, { task: KEY_A, cwd: dir })
       expect(result.warnings.join("\n")).toContain("残留「## 搁置」")
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -129,7 +129,7 @@ describe("tasks archive --task", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
-      const result = archiveTasks(dir, false)
+      const result = archiveTasks(dir, false, { cwd: dir })
       expect(result.blocked).toContain(KEY_A)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
       expect(existsSync(join(dir, "archive", "202611", "20261112.md"))).toBe(false)
@@ -148,7 +148,7 @@ describe("tasks archive --task", () => {
         "2026-11-12 10:00:00",
         "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行\n> 用户原话：执行\n> 意图判定：执行",
       )
-      const result = archiveTasks(dir, false)
+      const result = archiveTasks(dir, false, { cwd: dir })
       expect(result.blocked).toEqual([])
       expect(result.archived).toBe(1)
       expect(existsSync(join(dir, "archive", "202611", "20261112.md"))).toBe(true)
@@ -161,7 +161,7 @@ describe("tasks archive --task", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 需求来源：用户原句「方案可以」——仅落档与复核，未进入执行")
-      expect(() => archiveTasks(dir, false, { task: KEY_A })).toThrow(/用户原话与意图判定/)
+      expect(() => archiveTasks(dir, false, { task: KEY_A, cwd: dir })).toThrow(/用户原话与意图判定/)
       expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -178,7 +178,7 @@ describe("tasks archive --task", () => {
       const dir = taskDir()
       try {
         putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", body)
-        const result = archiveTasks(dir, false)
+        const result = archiveTasks(dir, false, { cwd: dir })
         expect(result.blocked).toContain(KEY_A)
         expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
       } finally {
@@ -191,7 +191,7 @@ describe("tasks archive --task", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 需求来源：用户原句「方案可以」\n> 用户原话：无需执行（仅评估/记录）\n> 意图判定：无需执行")
-      const result = archiveTasks(dir, false)
+      const result = archiveTasks(dir, false, { cwd: dir })
       expect(result.archived).toBe(1)
       expect(result.blocked).toEqual([])
     } finally {
@@ -203,7 +203,7 @@ describe("tasks archive --task", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", "> 计划位置：待排期；前置：无；后继：无\n> 用户原话：执行\n> 意图判定：执行")
-      archiveTasks(dir, false, { task: KEY_A })
+      archiveTasks(dir, false, { task: KEY_A, cwd: dir })
       const archived = readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")
       expect(archived).toContain("计划位置：已归档；前置：无；后继：无")
       expect(archived).not.toContain("待排期")
@@ -216,7 +216,7 @@ describe("tasks archive --task", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "待办")
-      expect(() => archiveTasks(dir, false, { task: KEY_A })).toThrow(/未处于已完成/)
+      expect(() => archiveTasks(dir, false, { task: KEY_A, cwd: dir })).toThrow(/未处于已完成/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -227,14 +227,14 @@ describe("tasks archive --task", () => {
     try {
       putTask(dir, KEY_A)
       putTask(dir, KEY_B)
-      expect(archiveTasks(dir, false).warnings.some((item) => item.includes("逐个归档"))).toBe(true)
+      expect(archiveTasks(dir, false, { cwd: dir }).warnings.some((item) => item.includes("逐个归档"))).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
     const single = taskDir()
     try {
       putTask(single, KEY_A)
-      expect(archiveTasks(single, false).warnings.some((item) => item.includes("逐个归档"))).toBe(false)
+      expect(archiveTasks(single, false, { cwd: single }).warnings.some((item) => item.includes("逐个归档"))).toBe(false)
     } finally {
       rmSync(single, { recursive: true, force: true })
     }
@@ -245,7 +245,7 @@ describe("tasks archive --task", () => {
     try {
       putTask(dir, KEY_A)
       putTask(dir, KEY_B)
-      const result = archiveTasks(dir, false, { task: KEY_B, dryRun: true })
+      const result = archiveTasks(dir, false, { task: KEY_B, dryRun: true, cwd: dir })
       expect(result.archived).toBe(1)
       expect(existsSync(join(dir, "active", "202611", `${KEY_B}.md`))).toBe(true)
       expect(existsSync(join(dir, "archive"))).toBe(false)
@@ -260,7 +260,7 @@ describe("归档软告警：已放弃缺放弃原因", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00", "方案正文")
-      const result = archiveTasks(dir, false)
+      const result = archiveTasks(dir, false, { cwd: dir })
       expect(result.archived).toBe(1)
       expect(result.warnings.some((w) => w.includes("放弃原因"))).toBe(true)
     } finally {
@@ -272,7 +272,7 @@ describe("归档软告警：已放弃缺放弃原因", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00", "> 放弃原因：成本高于收益")
-      const result = archiveTasks(dir, false)
+      const result = archiveTasks(dir, false, { cwd: dir })
       expect(result.warnings.some((w) => w.includes("放弃原因"))).toBe(false)
       expect(readFileSync(join(dir, "archive", "202611", "20261112.md"), "utf8")).toContain("> 放弃原因：成本高于收益")
     } finally {
@@ -284,8 +284,8 @@ describe("归档软告警：已放弃缺放弃原因", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00")
-      expect(archiveTasks(dir, false, { dryRun: true }).warnings.some((w) => w.includes("放弃原因"))).toBe(true)
-      expect(archiveTasks(dir, false, { warn: false }).warnings.some((w) => w.includes("放弃原因"))).toBe(false)
+      expect(archiveTasks(dir, false, { dryRun: true, cwd: dir }).warnings.some((w) => w.includes("放弃原因"))).toBe(true)
+      expect(archiveTasks(dir, false, { warn: false, cwd: dir }).warnings.some((w) => w.includes("放弃原因"))).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -299,7 +299,7 @@ describe("归档软告警：残留搁置节", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", HELD_BODY)
-      const result = archiveTasks(dir, false)
+      const result = archiveTasks(dir, false, { cwd: dir })
       expect(result.archived).toBe(1)
       expect(result.warnings.some((w) => w.includes("## 搁置"))).toBe(true)
     } finally {
@@ -311,7 +311,7 @@ describe("归档软告警：残留搁置节", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已放弃", "2026-11-12 10:00:00", `> 放弃原因：成本高于收益${HELD_BODY}`)
-      expect(archiveTasks(dir, false).warnings.some((w) => w.includes("## 搁置"))).toBe(false)
+      expect(archiveTasks(dir, false, { cwd: dir }).warnings.some((w) => w.includes("## 搁置"))).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -321,7 +321,7 @@ describe("归档软告警：残留搁置节", () => {
     const dir = taskDir()
     try {
       putTask(dir, KEY_A, "已完成", "2026-11-12 10:00:00", HELD_BODY)
-      expect(archiveTasks(dir, false, { warn: false }).warnings.some((w) => w.includes("## 搁置"))).toBe(false)
+      expect(archiveTasks(dir, false, { warn: false, cwd: dir }).warnings.some((w) => w.includes("## 搁置"))).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

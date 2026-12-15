@@ -100,6 +100,8 @@ export interface ArchiveOptions {
   warn?: boolean
   // 只归档指定任务（唯一键）；缺省归档全部终结态任务
   task?: string
+  // 验收戳读取目录：默认 process.cwd()，测试传临时目录以隔离仓库缓存
+  cwd?: string
 }
 
 // ---- 任务查询 / 导入导出（1.4.0）----

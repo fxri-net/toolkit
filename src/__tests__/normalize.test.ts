@@ -1,4 +1,4 @@
-﻿// 归档块解析与归一化单测：normalizeCompleted 补位、分隔符清理、孤儿块扫描、漂移迁移与排序
+// 归档块解析与归一化单测：normalizeCompleted 补位、分隔符清理、孤儿块扫描、漂移迁移与排序
 import { describe, it, expect } from "vitest"
 import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync, readdirSync, utimesSync } from "node:fs"
 import { join } from "node:path"
@@ -451,7 +451,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
       "utf8",
     )
     // 归档契约：归档前须持有验收戳；本组用例只关心锁与 header，按无交付物盖戳
-    stampVerified(process.cwd(), "20260904-唐启云-done", [], dir)
+    stampVerified(dir, "20260904-唐启云-done", [], dir)
     return { dir, date: "2026-09-04" }
   }
 
@@ -464,7 +464,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
       "# custom 头部\n\n> 手工引言，归档时不可覆盖。\n\n## 20260904-唐启云-old\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-04 08:00:00\n\nold\n",
       "utf8",
     )
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(1)
     const text = readFileSync(join(month, "20260904.md"), "utf8")
     expect(text.startsWith("# custom 头部")).toBe(true)
@@ -483,7 +483,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
       "## 20260904-唐启云-done\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-04 08:00:00\n\n旧内容\n",
       "utf8",
     )
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     // 软告警不阻断，仍完成归档
     expect(res.archived).toBe(1)
     const dups = res.warnings.filter((w) => w.includes("归档文件已存在同名任务"))
@@ -498,7 +498,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     writeFileSync(lock, "stale", "utf8")
     const old = new Date(Date.now() - 11 * 60 * 1000)
     utimesSync(lock, old, old)
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(1)
     expect(existsSync(lock)).toBe(false)
     rmSync(dir, { recursive: true, force: true })
@@ -507,7 +507,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
   it("并发新鲜锁仍跳过（E2）", () => {
     const { dir } = withDone()
     writeFileSync(join(dir, ".archive.lock"), "fresh", "utf8")
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(0)
     expect(res.warnings.some((w) => w.includes("归档锁"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
@@ -520,7 +520,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     writeFileSync(lock, JSON.stringify({ pid: process.pid, startedAt: Date.now() - 11 * 60 * 1000 }), "utf8")
     const old = new Date(Date.now() - 11 * 60 * 1000)
     utimesSync(lock, old, old)
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(0)
     expect(existsSync(lock)).toBe(true)
     rmSync(dir, { recursive: true, force: true })
@@ -533,7 +533,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     writeFileSync(lock, JSON.stringify({ pid: process.pid, startedAt: Date.now() - 60 * 60 * 1000 }), "utf8")
     const old = new Date(Date.now() - 60 * 60 * 1000)
     utimesSync(lock, old, old)
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(1)
     expect(existsSync(lock)).toBe(false)
     rmSync(dir, { recursive: true, force: true })
@@ -543,7 +543,7 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     const { dir } = withDone()
     // 取一个必然不存在的 pid，模拟上次进程异常退出的残留锁
     writeFileSync(join(dir, ".archive.lock"), JSON.stringify({ pid: 999999999, startedAt: Date.now() }), "utf8")
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(1)
     expect(existsSync(join(dir, ".archive.lock"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
@@ -631,8 +631,8 @@ describe("未来时间检测", () => {
       "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20990101\nupdated: 20990101\ncompleted: '2099-01-01 00:00:00'\ndepends_on: []\nscope: 测\n---\n\n# future\n\n> 用户原话：执行\n> 意图判定：执行\n",
       "utf8",
     )
-    stampVerified(process.cwd(), "20990101-唐启云-future", [], dir)
-    const res = archiveTasks(dir)
+    stampVerified(dir, "20990101-唐启云-future", [], dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(1)
     expect(res.warnings.some((w) => w.includes("晚于当前系统时间"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
@@ -654,8 +654,8 @@ describe("未来时间检测", () => {
       `---\nowner: 唐启云\nstatus: 已完成\ncreated: ${compact}\nupdated: ${compact}\ncompleted: '${completed}'\ndepends_on: []\nscope: 测\n---\n\n# tolerant\n\n> 用户原话：执行\n> 意图判定：执行\n`,
       "utf8",
     )
-    stampVerified(process.cwd(), `${compact}-唐启云-tolerant`, [], dir)
-    const res = archiveTasks(dir)
+    stampVerified(dir, `${compact}-唐启云-tolerant`, [], dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(1)
     expect(res.warnings.some((w) => w.includes("晚于当前系统时间"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
@@ -696,13 +696,13 @@ describe("换行风格回归", () => {
     const fm = "---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00:00'\ndepends_on: []\nscope: 测\n---\n\n# done\n\n> 用户原话：执行\n> 意图判定：执行\n\n正文第一行\n\n正文第二行\n"
     writeFileSync(join(dir, "active", "202609", "20260904-唐启云-crlf.md"), fm.replace(/\n/g, "\r\n"), "utf8")
     // 归档契约：归档前须持有验收戳；本用例只关心行尾归一，按无交付物盖戳
-    stampVerified(process.cwd(), "20260904-唐启云-crlf", [], dir)
+    stampVerified(dir, "20260904-唐启云-crlf", [], dir)
     return dir
   }
 
   it("归档 CRLF 源文件不产生双重 CR（写入 LF 风格归档）", () => {
     const dir = withCrlfBody()
-    const res = archiveTasks(dir)
+    const res = archiveTasks(dir, true, { cwd: dir })
     expect(res.archived).toBe(1)
     const text = readFileSync(join(dir, "archive", "202609", "20260904.md"), "utf8")
     // LF 风格归档文件中不允许出现任何 CR（正文 CRLF 已被归一，写盘仅按 eol 转换一次）
