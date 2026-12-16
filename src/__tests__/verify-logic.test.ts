@@ -1,6 +1,49 @@
 // 构建触发面：测试文件不触发构建，源码、构建配置与 tsconfig 仍触发
 import { describe, expect, it } from "vitest"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { blockingWorkingTreeChanges, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+import { localNodeToolEntry, runAffected, type Runner } from "../task/verify-task"
+
+describe("task verify 映射测试调用", () => {
+  it("存在本地 vitest 入口时以 node 直启并保留覆盖率与套件参数", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fxts-verify-runner-"))
+    try {
+      mkdirSync(join(dir, "node_modules", "vitest"), { recursive: true })
+      mkdirSync(join(dir, "node_modules", ".bin"), { recursive: true })
+      mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+      writeFileSync(join(dir, "node_modules", "vitest", "vitest.mjs"), "// fixture\n", "utf8")
+      writeFileSync(join(dir, "node_modules", ".bin", process.platform === "win32" ? "vitest.cmd" : "vitest"), "", "utf8")
+      writeFileSync(join(dir, "src", "__tests__", "sample.test.ts"), "", "utf8")
+      const calls: Array<{ command: string; args: string[] }> = []
+      const runner: Runner = (command, args) => {
+        calls.push({ command, args })
+        return { status: 0, stdout: "", stderr: "" }
+      }
+      runAffected(
+        { sources: ["src/a.ts"], tests: ["src/__tests__/sample.test.ts"], docs: false, skills: false, templates: false, unmatched: [] },
+        dir,
+        runner,
+      )
+      const call = calls.find((item) => item.command === process.execPath && item.args[0]?.endsWith("vitest.mjs"))
+      expect(call).toBeTruthy()
+      expect(call?.args).toContain("--coverage.include=src/a.ts")
+      expect(call?.args).toContain("src/__tests__/sample.test.ts")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("缺少本地 vitest 入口时回退命令名", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fxts-verify-runner-fallback-"))
+    try {
+      expect(localNodeToolEntry(dir, "vitest")).toBeNull()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
 
 describe("verify 工作区路径解析", () => {
   it("中文名未跟踪任务档解析为原路径并按状态豁免", () => {

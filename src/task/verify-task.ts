@@ -256,6 +256,17 @@ export const defaultRunner: Runner = (command, args, cwd) => {
 
 const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : name)
 
+// 本地工具优先直接以 Node 启动：Windows 下参数较多时绕过 cmd.exe 命令行长度限制
+export function localNodeToolEntry(cwd: string, name: string): string | null {
+  const entries: Record<string, string> = {
+    vitest: join("node_modules", "vitest", "vitest.mjs"),
+  }
+  const rel = entries[name]
+  if (!rel) return null
+  const entry = join(cwd, rel)
+  return existsSync(entry) ? entry : null
+}
+
 // 本地工具探测：只认项目内安装，避免把全局命令当项目能力
 function localBin(cwd: string, name: string): string {
   return join(cwd, "node_modules", ".bin", process.platform === "win32" ? `${name}.cmd` : name)
@@ -349,7 +360,10 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   if (suites.size > 0 && hasLocalBin(cwd, "vitest")) {
     // 源码改动时顺带采集改动文件覆盖率，覆盖率不再只靠全量门禁
     const coverageArgs = plan.sources.length > 0 ? ["--coverage", ...plan.sources.map((source) => `--coverage.include=${source}`)] : []
-    const result = runner(bin("vitest"), ["run", ...coverageArgs, ...suites], cwd)
+    const vitestEntry = localNodeToolEntry(cwd, "vitest")
+    const result = vitestEntry
+      ? runner(process.execPath, [vitestEntry, "run", ...coverageArgs, ...suites], cwd)
+      : runner(bin("vitest"), ["run", ...coverageArgs, ...suites], cwd)
     testsOk = result.status === 0
     testsRan = true
     push("映射测试", result, [...suites].join("、"), "mapping-tests")
