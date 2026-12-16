@@ -11,9 +11,6 @@ import {
   setStyleEnabled,
   style,
   termText,
-  usageChannelText,
-  usageRotationText,
-  usageSkillsModeText,
 } from "../term-style"
 
 // 仿 TTY：分别控制 stdout / stderr，还原时删掉自建属性
@@ -207,10 +204,7 @@ describe("术语映射", () => {
     expect(scopeModeText.allowlist).not.toBe("allowlist")
   })
 
-  it("技能统计的通道、模式、轮转与频率都有中文文案", () => {
-    expect(termText(usageChannelText, "hook")).toContain("Agent Hook")
-    expect(termText(usageSkillsModeText, "none")).toBe("不采集（none）")
-    expect(termText(usageRotationText, "monthly")).toBe("按月（monthly）")
+  it("提示频率有中文文案", () => {
     expect(termText(notifyFrequencyText, "off")).toBe("关闭（off）")
   })
 })

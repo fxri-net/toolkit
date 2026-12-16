@@ -1,11 +1,20 @@
 // 使用情况 CLI（context）：上下文、格式与解析助手，自 commands.ts 原样搬移
 import { existsSync, readFileSync } from "node:fs"
 import { jsonEnvelope, toJsonText } from "../../json-output"
-import { line, termText, usageChannelText, usageRotationText, usageSkillsModeText } from "../../term-style"
+import { line } from "../../term-style"
 import { redactText, resolveRedactEnabled } from "../../privacy/redact"
 import { uploadStatus } from "../upload"
 import { resolveSkillMeta } from "../event"
-import { USAGE_EVENT_VERSION } from "../types"
+import { USAGE_EVENT_VERSION, USAGE_SKILL_SOURCES } from "../types"
+import {
+  USAGE_CHANNEL_OPTIONS,
+  USAGE_ROTATION_OPTIONS,
+  USAGE_SKILL_MODE_OPTIONS,
+  USAGE_SOURCE_OPTIONS,
+  optionChoicesText,
+  optionLabel,
+  optionText,
+} from "../options"
 import { AGENT_ADAPTERS } from "../adapters"
 import { queueCount } from "../queue"
 import { loadUsageConfig, resolveUsageDir, usageConfigPath } from "../config"
@@ -15,17 +24,6 @@ import { stripBom } from "../../read-text"
 import { readLastHookError } from "../ingest"
 import type { SkillUsageEvent, UsageConfig, UsageSkillSource } from "../types"
 
-
-// 合法来源枚举：CLI 过滤与导入校验共用
-export const SOURCE_VALUES: UsageSkillSource[] = ["toolkit-first-party", "toolkit-third-party", "unmanaged", "unknown"]
-
-// 来源人读标签：文本输出与提示统一显示中文，机器键保持原枚举
-export const SOURCE_LABELS: Record<UsageSkillSource, string> = {
-  "toolkit-first-party": "一方",
-  "toolkit-third-party": "第三方",
-  unmanaged: "未托管",
-  unknown: "未知",
-}
 
 // 运行时上下文：配置、数据目录与路径集合一次算好，避免各命令重复解析
 export interface UsageContext {
@@ -65,16 +63,11 @@ export function parseOlderThanDays(value: string): number | null {
   return ms / 86_400_000
 }
 
-// 来源可选值提示：帮助与报错共用「中文（原值）」写法
-export function sourceChoicesText(): string {
-  return SOURCE_VALUES.map((value) => `${SOURCE_LABELS[value]}（${value}）`).join(" / ")
-}
-
 // 解析来源过滤：非法取值置退出码并返回 null
 export function parseSource(value: string | undefined): UsageSkillSource | null {
   if (value === undefined) return null
-  if ((SOURCE_VALUES as string[]).includes(value)) return value as UsageSkillSource
-  console.error(`⚠️ --source 取值须为 ${sourceChoicesText()}`)
+  if ((USAGE_SKILL_SOURCES as readonly string[]).includes(value)) return value as UsageSkillSource
+  console.error(`⚠️ --source 取值须为 ${optionChoicesText(USAGE_SOURCE_OPTIONS)}`)
   process.exitCode = 1
   return null
 }
@@ -109,19 +102,22 @@ export function buildSegmentReport(config: UsageConfig, segment: ConfigSegment):
     return { payload: { enabled: config.enabled }, lines: [`技能使用情况：${config.enabled ? "已开启" : "已关闭"}`] }
   }
   if (segment === "channel") {
-    const label = termText(usageChannelText, config.channel)
+    const label = optionText(USAGE_CHANNEL_OPTIONS, config.channel)
     return { payload: { channel: config.channel }, lines: [`采集通道：${label}`] }
   }
   if (segment === "sources") {
     const { firstParty, thirdParty, unmanaged } = config.sources
+    const first = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-first-party")
+    const third = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-third-party")
+    const unmanagedLabel = optionLabel(USAGE_SOURCE_OPTIONS, "unmanaged")
     return {
       payload: { sources: config.sources },
-      lines: [`来源：一方 ${firstParty ? "开" : "关"} / 第三方 ${thirdParty ? "开" : "关"} / 未托管 ${unmanaged ? "开" : "关"}`],
+      lines: [`来源：${first} ${firstParty ? "开" : "关"} / ${third} ${thirdParty ? "开" : "关"} / ${unmanagedLabel} ${unmanaged ? "开" : "关"}`],
     }
   }
   if (segment === "skill") {
     const names = config.skill.mode === "exclude" ? config.skill.exclude : config.skill.include
-    const label = termText(usageSkillsModeText, config.skill.mode)
+    const label = optionText(USAGE_SKILL_MODE_OPTIONS, config.skill.mode)
     return { payload: { skill: config.skill }, lines: [`技能模式：${label}；名单：${names.join("、") || "空"}`] }
   }
   if (segment === "capture") {
@@ -134,7 +130,7 @@ export function buildSegmentReport(config: UsageConfig, segment: ConfigSegment):
   const { rotation, retentionDays, maxFileBytes } = config.storage
   return {
     payload: { storage: config.storage },
-    lines: [`存储：${termText(usageRotationText, rotation)} / 保留 ${retentionDays} 天 / 单文件 ${maxFileBytes} 字节`],
+    lines: [`存储：${optionText(USAGE_ROTATION_OPTIONS, rotation)} / 保留 ${retentionDays} 天 / 单文件 ${maxFileBytes} 字节`],
   }
 }
 
@@ -204,7 +200,7 @@ export function printSkillSummary(events: SkillUsageEvent[], limit = 20): void {
     return
   }
   for (const item of summary.bySkill.slice(0, limit)) {
-    console.log(`  ${item.skill}  ${item.count} 次 / ${item.sessions} 会话  ${SOURCE_LABELS[item.source]}`)
+    console.log(`  ${item.skill}  ${item.count} 次 / ${item.sessions} 会话  ${optionLabel(USAGE_SOURCE_OPTIONS, item.source)}`)
   }
 }
 
@@ -229,7 +225,7 @@ export function normalizeImportedEvent(raw: unknown): SkillUsageEvent | null {
   if (typeof item.eventId !== "string" || typeof item.skill !== "string" || typeof item.agent !== "string") return null
   if (typeof item.sessionId !== "string" || typeof item.occurredAt !== "string") return null
   const meta = resolveSkillMeta(item.skill)
-  const source = SOURCE_VALUES.includes(item.skillSource as UsageSkillSource)
+  const source = (USAGE_SKILL_SOURCES as readonly string[]).includes(item.skillSource as string)
     ? (item.skillSource as UsageSkillSource)
     : meta.source
   const event: SkillUsageEvent = {

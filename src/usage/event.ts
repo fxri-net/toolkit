@@ -75,7 +75,7 @@ function pickString(payload: Record<string, unknown>, keys: string[]): string | 
   return undefined
 }
 
-// 托管技能名集合：包内一方 + 状态文件登记的第三方来源，不按前缀猜
+// 托管技能名集合：包内内置 + 状态文件登记的第三方来源，不按前缀猜
 function knownSkillNames(): Set<string> {
   const names = new Set<string>()
   try {
@@ -139,7 +139,7 @@ export function extractSkillArgs(toolInput: unknown): string | undefined {
   }
 }
 
-// 解析技能元数据：包内清单判一方，状态文件中的非内置来源判第三方，其余为未托管
+// 解析技能元数据：包内清单判内置，状态文件中的非内置来源判第三方，其余为未托管
 export function resolveSkillMeta(skill: string): UsageSkillMeta {
   try {
     const pkgSkill = listPackageSkills().find((item) => item.name === skill)

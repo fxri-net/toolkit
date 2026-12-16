@@ -241,7 +241,7 @@ describe("usage config channel 与 setup init（沿用上一版语义）", () =>
 
     errors = []
     await run(["config", "channel", "bad"])
-    expect(errors.join("\n")).toContain("rule / hook")
+    expect(errors.join("\n")).toContain("全局规则上报（rule） / Agent Hook（hook）")
     expect(process.exitCode).toBe(1)
     process.exitCode = 0
   })

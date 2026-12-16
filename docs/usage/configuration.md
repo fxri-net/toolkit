@@ -46,14 +46,12 @@ title: 使用情况配置
 | `enabled` | boolean | `false` | 总开关；关闭时 Hook 与规则上报都不写入 |
 | `channel` | string | `hook` | 采集通道：`rule`（全局规则上报）/ `hook`（Agent Hook）；只认一条，配置缺省 `hook`（兼容存量），`usage setup` 向导默认写 `rule` |
 | `agents` | object | `{}` | Agent 开关，键为适配器 id（`trae` / `claude` / `cursor` / `codex` / `copilot`），未出现即关闭 |
-| `sources.firstParty` | boolean | `false` | toolkit 一方技能（`fxri-*`） |
+| `sources.firstParty` | boolean | `false` | toolkit 内置技能（`fxri-*`） |
 | `sources.thirdParty` | boolean | `false` | toolkit 分发的第三方技能 |
 | `sources.unmanaged` | boolean | `false` | Agent 目录里存在、但不由 toolkit 管理的技能 |
 | `skill.mode` | string | `none` | `none` / `all` / `include` / `exclude`；`include` 空列表等同 `none` |
 | `skill.include` | string[] | `[]` | `include` 模式的白名单 |
 | `skill.exclude` | string[] | `[]` | `exclude` 模式的黑名单 |
-
-> 旧键 `usage.skills.mode` / `include` / `exclude` 仍兼容读取并提示一次迁移；运行 `toolkit upgrade --layers global` 可自动改写为 `usage.skill.*`，2.1 起移除旧键兼容。
 | `capture.triggerPrompt` | boolean | `false` | 采集触发词；开启后截断 200 字并脱敏 |
 | `capture.skillArgs` | boolean | `false` | 采集技能参数；开启后截断 500 字并脱敏 |
 | `capture.outcome` | boolean | `false` | 采集执行结果与耗时 |
@@ -67,6 +65,8 @@ title: 使用情况配置
 | `upload.headers` | object | `{}` | 附加请求头 |
 | `upload.allowInsecure` | boolean | `false` | 允许非 localhost 的 HTTP 端点 |
 | `upload.batchSize` | number | `100` | 单批事件数 |
+
+> 旧键 `usage.skills.mode` / `include` / `exclude` 仍兼容读取并提示一次迁移；运行 `toolkit upgrade --layers global` 可自动改写为 `usage.skill.*`，2.1 起移除旧键兼容。
 
 ## 数据目录优先级
 

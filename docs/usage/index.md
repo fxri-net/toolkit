@@ -19,7 +19,7 @@ title: 技能使用情况概览
 | 总开关 | 关闭 |
 | 采集通道 | 配置缺省 `hook`（兼容存量）；`usage setup` 向导默认规则通道 |
 | Agent 采集 | 全部关闭 |
-| 技能来源 | 一方 / 第三方 / 未托管全部关闭 |
+| 技能来源 | 内置 / 第三方 / 未托管全部关闭 |
 | 技能范围 | `none` |
 | 触发词 / 参数 / 结果 | 全部不采集 |
 | 网络与上传 | 不联网、不上传 |
@@ -38,7 +38,7 @@ toolkit usage config scope --mode all
 toolkit usage show stats               # 查看统计
 ```
 
-首次使用建议直接跑 `toolkit usage setup init`：向导已默认启用，一路回车即按「一方 + 第三方技能、数据只留本机、规则通道、不采集明细字段」完成配置 （配置文件未写 `channel` 时仍按 `hook` 兼容存量）；需要收窄来源或打开触发词与参数时，再逐项调整。
+首次使用建议直接跑 `toolkit usage setup init`：向导已默认启用，一路回车即按「内置 + 第三方技能、数据只留本机、规则通道、不采集明细字段」完成配置 （配置文件未写 `channel` 时仍按 `hook` 兼容存量）；需要收窄来源或打开触发词与参数时，再逐项调整。
 
 ## 命令总览
 
@@ -50,7 +50,7 @@ toolkit usage show stats               # 查看统计
 | `config channel` | 采集通道：`rule`（全局规则上报）/ `hook`（Agent Hook） |
 | `record` | 规则通道批量上报一批技能调用（入队即返回，按次计数，失败不阻断任务） |
 | `config set usage.enabled true|false` | 打开 / 关闭总开关 |
-| `config origins` | 一方 / 第三方 / 未托管来源开关 |
+| `config origins` | 内置 / 第三方 / 未托管来源开关 |
 | `config scope` | `none` / `all` / `include` / `exclude` 技能范围 |
 | `config capture` | 触发词 / 参数 / 结果字段开关 |
 | `config storage` | 数据目录、轮转、保留期、单文件上限 |

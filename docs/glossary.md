@@ -45,7 +45,8 @@ title: 术语表（glossary）
 | 概念目录 | 可迁移的工程概念清单，含变体、成本与采纳步骤，概念本体不绑定具体工具；与「项目公约」不是一回事 | `toolkit concept` |
 | 概念包 | 一组概念的预设组合（bundle），与规则「预设」、技能「推荐包」区分 | `toolkit concept list --format json` |
 | 确认 | 写前展示预览并交互确认；`--yes` 跳过确认 | `usage` / `skill` / `config` 写命令；`scope` 写命令在非 TTY 带显式参数直接执行 |
-| 来源 | 技能来源：内置 `toolkit` 源与 `--source` 外部来源 | `skill`、`skill source` |
+| 来源 | 技能安装来源：内置 `toolkit` 源与 `--source` 外部来源 | `skill`、`skill source` |
+| 技能来源类别 | usage 统计的技能归属：内置（`toolkit-first-party`）/ 第三方（`toolkit-third-party`）/ 未托管（`unmanaged`）/ 未知（`unknown`）；人读文案只显示中文标签 | `usage show stats`、`usage config origins` |
 | 目标 | 技能安装目标：agent 全局目录 / 项目薄壳目录；不用于指规则落点 | `skill install`、`skill status` |
 | 真源 | 全局规则的唯一正文文件 `~/.agents/rules/toolkit-global-rules.md`，各 Agent 落点指向它 | `rule apply`、`rule compose` |
 | 落点 | 某 Agent 的全局规则入口文件及形态（link / import / render / copy / manual） | `rule apply`、`rule remove`、`rule list` |

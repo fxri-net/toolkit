@@ -4,6 +4,7 @@ import type { ConfigLayerName } from "./config"
 // 默认值单源：域模块持有默认值，本表只做展示镜像（F-2 / F-16 / F-17）
 import { DEFAULT_DOCS_DIR, DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_PAGES, DEFAULT_DOCS_TITLES } from "./docs/config"
 import { DEFAULT_USAGE_CONFIG, DEFAULT_USAGE_DIR_LABEL } from "./usage/config"
+import { USAGE_SOURCE_OPTIONS, optionLabel } from "./usage/options"
 // 枚举取值单源：分发形态由技能域模块持有
 import { DELIVERY_MODES } from "./skill/delivery"
 // 枚举取值单源：本机路径档位由隐私域模块持有
@@ -207,9 +208,9 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     defaultLayer: "global",
     writableLayers: GLOBAL_ONLY,
   },
-  { key: "usage.sources.firstParty", type: "boolean", summary: "统计一方技能", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
-  { key: "usage.sources.thirdParty", type: "boolean", summary: "统计第三方技能", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
-  { key: "usage.sources.unmanaged", type: "boolean", summary: "统计未托管技能", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
+  { key: "usage.sources.firstParty", type: "boolean", summary: `统计${optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-first-party")}技能`, defaultLayer: "global", writableLayers: GLOBAL_ONLY },
+  { key: "usage.sources.thirdParty", type: "boolean", summary: `统计${optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-third-party")}技能`, defaultLayer: "global", writableLayers: GLOBAL_ONLY },
+  { key: "usage.sources.unmanaged", type: "boolean", summary: `统计${optionLabel(USAGE_SOURCE_OPTIONS, "unmanaged")}技能`, defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   { key: "usage.storage.dir", type: "string", summary: "事件数据目录", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   { key: "usage.storage.maxFileBytes", type: "number", min: 1, summary: "单文件大小上限（字节）", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   { key: "usage.storage.retentionDays", type: "number", min: 1, summary: "事件保留天数", defaultLayer: "global", writableLayers: GLOBAL_ONLY },

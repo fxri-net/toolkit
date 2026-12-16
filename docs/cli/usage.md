@@ -11,7 +11,7 @@ title: 技能使用情况（usage）
 ```bash
 toolkit usage show                     # 查看开关、通道、配置路径、数据目录、队列与计数（默认）
 toolkit usage show stats --since 30d --limit 10 # 统计视图
-toolkit usage setup init               # 初始化向导，回车即按默认启用（一方 + 第三方技能）
+toolkit usage setup init               # 初始化向导，回车即按默认启用（内置 + 第三方技能）
 toolkit usage setup                    # 交互菜单：状态、统计、开关、Hook、上传、导出与清理
 toolkit usage config channel rule      # 采集通道：rule（全局规则上报）/ hook（Agent Hook）
 toolkit rule compose --module usage --no-cache # 输出可复制进全局规则的文案（等价于原 usage rule；一次性输出不改默认组合；把 usage 加进已同步规则请用 rule compose 重新组合并同步）
@@ -34,7 +34,7 @@ toolkit usage data doctor
 | `show` | 开关、通道、配置路径、数据目录、Hook、上传、队列与计数（默认命令） | `--dir`、`--format json` |
 | `show stats` | 按技能 / 会话 / 触发词聚合 | `--by skill|session|trigger`、`--limit`、`--since`、`--agent`、`--source`、`--skill`、`--unused`、`--dir`、`--format json` |
 
-`show stats` 的文本输出把来源显示为「一方 / 第三方 / 未托管 / 未知」；`--source` 参数与 JSON 输出仍使用机器原值 `toolkit-first-party`、`toolkit-third-party`、`unmanaged`、`unknown`。
+`show stats` 的文本输出把来源显示为「内置 / 第三方 / 未托管 / 未知」；`--source` 参数与 JSON 输出仍使用机器原值 `toolkit-first-party`、`toolkit-third-party`、`unmanaged`、`unknown`。
 
 ### 事件数据（data）
 
@@ -68,7 +68,7 @@ toolkit usage data doctor
 
 | 子命令 | 说明 | 主要选项 |
 | --- | --- | --- |
-| `setup init` | 初始化向导：预设、通道、Agent（仅 hook）、来源、字段与存储；首次执行即启用（默认预设「一方 + 第三方技能（数据只留本机，不上传）」，采集字段仍默认关闭），重复执行沿用历史选择、已配置时默认「保持当前配置」并只重装 Hook | `--yes`、`--preset off|recommended|third-party`、`--channel rule|hook`、`--agent`、`--dry-run`；非 TTY 按无交互退出码结束 |
+| `setup init` | 初始化向导：预设、通道、Agent（仅 hook）、来源、字段与存储；首次执行即启用（默认预设「内置 + 第三方技能（数据只留本机，不上传）」，采集字段仍默认关闭），重复执行沿用历史选择、已配置时默认「保持当前配置」并只重装 Hook | `--yes`、`--preset off|recommended|third-party`、`--channel rule|hook`、`--agent`、`--dry-run`；非 TTY 按无交互退出码结束 |
 | `setup` | 裸命令进交互菜单：状态、统计、开关、Hook 管理、上传、导出与清理；子页 ESC 返回、顶层退出、Ctrl+C 按取消退出码结束；非 TTY 打印子命令列表 | `--interactive`（无终端也强制进入） |
 | `setup uninstall` | 停用采集并卸载 Hook，默认保留数据；写前预览，取消即不写 | `--yes`、`--agent`、`--purge`、`--dry-run` |
 | `setup hooks install` | 只写 Hook 配置，不开启采集；写前预览并确认，通道为 rule 时提示不生效 | `--agent`、`--yes`、`--dry-run` |
@@ -104,7 +104,7 @@ toolkit usage data doctor
 - 非交互初始化用 `toolkit usage setup init --yes --preset recommended --channel rule`（默认 `rule`）；`--channel hook` 时会安装 Hook 并需要检测到 Agent，`--preset off` 与 `--channel` 同时出现时 `off` 优先；`custom` / `advanced` 预设仍需交互。
 - 默认总开关、Agent、来源、技能范围、字段全部关闭；只开总开关不会产生记录。
 - `usage show` 汇总通道、已安装 Hook、上传开关与最近 Hook 错误；`usage setup hooks status` 以本地时间显示各 Agent 最近触发记录，`--all` 可一并列出本机未安装的 Agent（查残留配置）。
-- `record` 只统计 toolkit 管理的技能（包内一方与 toolkit 登记来源），且必须命中 `usage` 配置（总开关、来源、技能范围）；未托管技能与未命中配置的技能静默忽略。规则路径不产生触发词与参数，这两类字段由后台反查会话记录补齐。
+- `record` 只统计 toolkit 管理的技能（包内内置与 toolkit 登记来源），且必须命中 `usage` 配置（总开关、来源、技能范围）；未托管技能与未命中配置的技能静默忽略。规则路径不产生触发词与参数，这两类字段由后台反查会话记录补齐。
 - **异步消费**：`record` 只入队，随后由派生的后台 worker 或下一次 `usage` 命令处理；`usage show stats` 可能有数秒到一条命令的延迟，`usage show` 的「队列」行显示积压条数。反查失败只丢明细字段，技能名与次数照常落盘。
 - **明细缺失的三个原因**：该 Agent 会话记录不可读（Trae 不落可读文件）、会话格式尚未适配（dsh 为 v4 事件流）、或记录已过期 / 被清理。补救见 [Agent 接入 · 拿不到明细时的补救](../usage/agent-integration#拿不到明细时的补救)：`usage log` 手工补录、改用 Hook 通道。
 - 原 `usage rule` 的「当前配置不会统计任何技能」空转提示随命令移除；改用 `toolkit rule compose --module usage --no-cache` 时不再做该检查。

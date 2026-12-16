@@ -6,7 +6,15 @@ import { DEFAULT_USAGE_CONFIG, loadUsageConfig, resolveUsageDir, usageConfigPath
 import { purgeEvents, usagePaths } from "./store"
 import { runUploadSetup } from "./upload"
 import { readHookActivity, readLastHookError } from "./ingest"
-import { line, style, termText, usageChannelText, usageRotationText, usageSkillsModeText } from "../term-style"
+import { line, style } from "../term-style"
+import {
+  USAGE_CHANNEL_OPTIONS,
+  USAGE_ROTATION_OPTIONS,
+  USAGE_SKILL_MODE_OPTIONS,
+  USAGE_SOURCE_OPTIONS,
+  optionLabel,
+  optionText,
+} from "./options"
 import { formatChoiceLine } from "../prompt-line"
 import { LIST_PAGE_SIZE, ask, exitWithCancel, isPromptCancel, loadPrompts, reportCancelled, requireInteractive } from "../prompts"
 import { askCheckbox, askConfirm, askInput, askSelectBack, askSelectOrExit, confirmWrite, runMenu } from "../cli-ui"
@@ -15,17 +23,21 @@ import { exportUsageEvents, purgeUsageEvents } from "./cli/data"
 import { SKILL_PREFIX } from "../skill/prefix"
 import type { UsageChannel, UsageConfig, UsageRotation, UsageSkillMode } from "./types"
 
-// 预设：已配置时沿用当前配置，首次默认覆盖一方与第三方技能
+// 预设：已配置时沿用当前配置，首次默认覆盖内置与第三方技能
 export type Preset = "keep" | "off" | "recommended" | "third-party" | "custom" | "advanced"
+
+// 预设文案引用的来源标签：从选项元数据派生，避免与 options.ts 漂移
+const firstSourceLabel = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-first-party")
+const thirdSourceLabel = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-third-party")
 
 // 预设显示名与单行说明：name 为选项名，summary 写清采集范围与是否上传，避免与「本地来源 / 本地目录」混淆
 export const PRESET_LABELS: Record<Preset, { name: string; summary: string }> = {
   keep: { name: "保持当前配置", summary: "按现有选择重装 Hook，不改来源与范围" },
   off: { name: "保持关闭", summary: "不安装 Hook、不采集任何数据" },
-  recommended: { name: "推荐（仅一方技能）", summary: "只统计 toolkit 一方技能；数据只留本机，不上传" },
-  "third-party": { name: "一方 + 第三方技能", summary: "统计一方与 toolkit 分发的第三方技能；数据只留本机，不上传" },
+  recommended: { name: `推荐（仅${firstSourceLabel}技能）`, summary: `只统计 toolkit ${firstSourceLabel}技能；数据只留本机，不上传` },
+  "third-party": { name: `${firstSourceLabel} + ${thirdSourceLabel}技能`, summary: `统计${firstSourceLabel}与 toolkit 分发的${thirdSourceLabel}技能；数据只留本机，不上传` },
   custom: { name: "自定义", summary: "沿用并修改当前的来源、技能范围与存储" },
-  advanced: { name: "高级（含上传）", summary: "一方 + 第三方技能，并配置上传地址与鉴权" },
+  advanced: { name: "高级（含上传）", summary: `${firstSourceLabel} + ${thirdSourceLabel}技能，并配置上传地址与鉴权` },
 }
 
 // 首次初始化的默认预设：显式执行 init 即启用意图，默认一并统计第三方技能
@@ -150,11 +162,14 @@ function printConfigSummary(
 ): void {
   console.log("")
   console.log("即将应用：")
-  console.log(`  通道：${termText(usageChannelText, channel)}`)
+  console.log(`  通道：${optionText(USAGE_CHANNEL_OPTIONS, channel)}`)
   console.log(`  Agent：${channel === "rule" ? "不适用（规则通道）" : agents.length > 0 ? agents.join("、") : "无"}`)
-  console.log(`  来源：一方 ${firstParty ? "开" : "关"} / 第三方 ${thirdParty ? "开" : "关"} / 未托管 关`)
-  console.log(`  技能模式：${termText(usageSkillsModeText, mode)}`)
-  console.log(`  存储：${dir}（${termText(usageRotationText, rotation)}，保留 ${retention} 天）`)
+  const first = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-first-party")
+  const third = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-third-party")
+  const unmanaged = optionLabel(USAGE_SOURCE_OPTIONS, "unmanaged")
+  console.log(`  来源：${first} ${firstParty ? "开" : "关"} / ${third} ${thirdParty ? "开" : "关"} / ${unmanaged} 关`)
+  console.log(`  技能模式：${optionText(USAGE_SKILL_MODE_OPTIONS, mode)}`)
+  console.log(`  存储：${dir}（${optionText(USAGE_ROTATION_OPTIONS, rotation)}，保留 ${retention} 天）`)
   console.log("  上传：关闭")
 }
 
@@ -229,7 +244,7 @@ export async function runUsageInitInteractive(options: InitInteractiveOptions = 
     if (detected.length === 0) console.log(line.hint("未检测到可接入的 Agent：本向导将只能使用规则通道（toolkit rule compose --module usage）"))
     const existingConfig = loadUsageConfig()
     const defaults = resolveInitDefaults(existingConfig)
-    // 默认预设：已配置时沿用当前配置，首次默认「一方与第三方」，显式 init 即启用
+    // 默认预设：已配置时沿用当前配置，首次默认「内置与第三方」，显式 init 即启用
     const defaultPreset: Preset = defaults.configured ? "keep" : DEFAULT_INIT_PRESET
     const presetOrder: Preset[] = [
       ...(defaults.configured ? (["keep"] as Preset[]) : []),
@@ -341,16 +356,10 @@ export async function runUsageInitInteractive(options: InitInteractiveOptions = 
         const channel = await askSelectOrExit<UsageChannel>({
           message: "采集通道",
           default: state.channel,
-          choices: [
-            {
-              name: formatChoiceLine({ name: "全局规则上报", description: "不依赖 Agent 配置，需把规则复制进全局规则" }),
-              value: "rule",
-            },
-            {
-              name: formatChoiceLine({ name: "Agent Hook", description: "自动触发，写入各 Agent 的配置文件" }),
-              value: "hook",
-            },
-          ],
+          choices: USAGE_CHANNEL_OPTIONS.map((item) => ({
+            name: formatChoiceLine({ name: item.label, description: item.description }),
+            value: item.value,
+          })),
         })
         if (channel === null) {
           abortInteractive()
@@ -385,7 +394,8 @@ export async function runUsageInitInteractive(options: InitInteractiveOptions = 
         continue
       }
       if (step === "firstParty") {
-        const answer = await ask(() => confirm({ message: `统计 toolkit 一方技能（${SKILL_PREFIX}*）？（ESC 返回上一步）`, default: state.firstParty }), { back: true })
+        const label = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-first-party")
+        const answer = await ask(() => confirm({ message: `统计 toolkit ${label}技能（${SKILL_PREFIX}*）？（ESC 返回上一步）`, default: state.firstParty }), { back: true })
         if ("back" in answer) {
           index -= 1
           continue
@@ -401,7 +411,8 @@ export async function runUsageInitInteractive(options: InitInteractiveOptions = 
           index += 1
           continue
         }
-        const answer = await ask(() => confirm({ message: "统计 toolkit 分发的第三方技能？（ESC 返回上一步）", default: state.thirdParty }), { back: true })
+        const label = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-third-party")
+        const answer = await ask(() => confirm({ message: `统计 toolkit 分发的${label}技能？（ESC 返回上一步）`, default: state.thirdParty }), { back: true })
         if ("back" in answer) {
           index -= 1
           continue
@@ -414,12 +425,10 @@ export async function runUsageInitInteractive(options: InitInteractiveOptions = 
         const mode = await askSelectBack<UsageSkillMode>({
           message: "技能统计范围",
           default: state.mode,
-          choices: [
-            { name: formatChoiceLine({ name: "全部已开启来源", description: "记录所有启用来源的技能事件" }), value: "all" },
-            { name: formatChoiceLine({ name: "只统计指定技能", description: "仅记录名单内的技能，其余忽略" }), value: "include" },
-            { name: formatChoiceLine({ name: "排除指定技能", description: "记录名单外的技能，用于屏蔽噪声" }), value: "exclude" },
-            { name: formatChoiceLine({ name: "不统计任何技能", description: "只记录开关状态，不写技能名与参数" }), value: "none" },
-          ],
+          choices: USAGE_SKILL_MODE_OPTIONS.map((item) => ({
+            name: formatChoiceLine({ name: item.label, description: item.description }),
+            value: item.value,
+          })),
         })
         if (mode === null) {
           index -= 1
@@ -491,11 +500,10 @@ export async function runUsageInitInteractive(options: InitInteractiveOptions = 
         const rotation = await askSelectBack<UsageRotation>({
           message: "事件文件轮转",
           default: state.rotation,
-          choices: [
-            { name: formatChoiceLine({ name: "按月轮转", description: "每月新建事件文件，便于归档" }), value: "monthly" },
-            { name: formatChoiceLine({ name: "按文件大小轮转", description: "单文件超过上限即切分，适合高频使用" }), value: "size" },
-            { name: formatChoiceLine({ name: "不轮转", description: "全部写入同一文件，便于整体导出" }), value: "none" },
-          ],
+          choices: USAGE_ROTATION_OPTIONS.map((item) => ({
+            name: formatChoiceLine({ name: item.label, description: item.description }),
+            value: item.value,
+          })),
         })
         if (rotation === null) {
           index -= 1
@@ -687,10 +695,10 @@ export function printHooksStatus(options: { agent?: string; all?: boolean; dir?:
     else if (status.installed) console.log("  最近触发：暂无记录（Hook 已配置，但 Agent 尚未执行过）")
   }
   if (config.channel === "rule" && installed.length > 0) {
-    console.warn(`⚠️ 采集通道为 rule（全局规则上报），但仍有 Hook：${installed.join("、")}；建议执行 toolkit usage setup hooks remove 清理，避免重复采集`)
+    console.warn(`⚠️ 采集通道为 rule（${optionLabel(USAGE_CHANNEL_OPTIONS, "rule")}），但仍有 Hook：${installed.join("、")}；建议执行 toolkit usage setup hooks remove 清理，避免重复采集`)
   }
   if (config.channel === "hook" && installed.length === 0) {
-    console.warn("⚠️ 采集通道为 hook，但未安装任何 Hook；执行 toolkit usage setup hooks install，或切换为 rule（toolkit usage config channel rule）")
+    console.warn(`⚠️ 采集通道为 ${optionText(USAGE_CHANNEL_OPTIONS, "hook")}，但未安装任何 Hook；执行 toolkit usage setup hooks install，或切换为${optionLabel(USAGE_CHANNEL_OPTIONS, "rule")}（toolkit usage config channel rule）`)
   }
   if (lastError) console.log(`最近 Hook 错误：${lastError}`)
 }
@@ -724,7 +732,7 @@ export async function installUsageHooks(options: { agent?: string; dryRun?: bool
   installHooks(adapters)
   // 通道不自动切换：只提示冲突，由用户决定改用哪条通道
   if (loadUsageConfig().channel === "rule") {
-    console.warn("⚠️ 当前采集通道为 rule（全局规则上报）：Hook 已安装但不会写入，需先执行 toolkit usage config channel hook")
+    console.warn(`⚠️ 当前采集通道为 rule（${optionLabel(USAGE_CHANNEL_OPTIONS, "rule")}）：Hook 已安装但不会写入，需先执行 toolkit usage config channel hook`)
   }
   console.log(line.hint("Hook 安装不等于开启采集；用 toolkit config set usage.enabled true 打开总开关"))
 }

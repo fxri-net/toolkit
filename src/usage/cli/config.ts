@@ -2,8 +2,17 @@
 import { resolve } from "node:path"
 import type { Command } from "commander"
 import { assertJsonFormat } from "../../json-output"
-import { line, termText, usageChannelText } from "../../term-style"
+import { line } from "../../term-style"
 import { loadUsageConfig, updateUsageConfig } from "../config"
+import {
+  USAGE_CHANNEL_OPTIONS,
+  USAGE_ROTATION_OPTIONS,
+  USAGE_SKILL_MODE_OPTIONS,
+  USAGE_SOURCE_OPTIONS,
+  optionChoicesText,
+  optionLabel,
+  optionText,
+} from "../options"
 import { printSegment, splitNames } from "./context"
 
 
@@ -11,7 +20,7 @@ export function registerUsageConfigCommands(usage: Command): void {
     // 采集通道：rule 与 hook 二选一，两侧写入各自守门
     usage
       .command("channel [mode]")
-      .description("查看或切换采集通道：rule（全局规则上报）/ hook（Agent Hook）")
+      .description(`查看或切换采集通道：${optionChoicesText(USAGE_CHANNEL_OPTIONS)}`)
       .option("--format <format>", "输出格式（json，输出到 stdout）")
       .action((mode: string | undefined, options: { format?: string }) => {
         if (!assertJsonFormat(options.format)) return
@@ -21,7 +30,7 @@ export function registerUsageConfigCommands(usage: Command): void {
           return
         }
         if (mode !== "rule" && mode !== "hook") {
-          console.error("⚠️ 通道取值须为 rule / hook")
+          console.error(`⚠️ 通道取值须为 ${optionChoicesText(USAGE_CHANNEL_OPTIONS)}`)
           process.exitCode = 1
           return
         }
@@ -30,7 +39,7 @@ export function registerUsageConfigCommands(usage: Command): void {
           printSegment(loadUsageConfig(), "channel", options.format, "usage config channel")
           return
         }
-        console.log(line.ok(`采集通道已切换为 ${termText(usageChannelText, String(mode))}`))
+        console.log(line.ok(`采集通道已切换为 ${optionText(USAGE_CHANNEL_OPTIONS, String(mode))}`))
         if (mode === "rule") {
           console.log(line.hint("规则通道不依赖 Hook：把 toolkit rule compose --module usage 的输出复制进 Agent 全局规则"))
           console.log(line.hint("已安装的 Hook 需自行清理：toolkit usage setup hooks remove"))
@@ -40,16 +49,19 @@ export function registerUsageConfigCommands(usage: Command): void {
         }
       })
 
-    // 来源开关：一方 / 第三方 / 未托管分别独立
+    // 来源开关：内置 / 第三方 / 未托管分别独立
+    const firstLabel = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-first-party")
+    const thirdLabel = optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-third-party")
+    const unmanagedLabel = optionLabel(USAGE_SOURCE_OPTIONS, "unmanaged")
     usage
       .command("origins")
-      .description("查看或设置来源开关（first-party / third-party / unmanaged）")
-      .option("--first-party", "开启一方技能")
-      .option("--no-first-party", "关闭一方技能")
-      .option("--third-party", "开启第三方技能")
-      .option("--no-third-party", "关闭第三方技能")
-      .option("--unmanaged", "开启未托管技能")
-      .option("--no-unmanaged", "关闭未托管技能")
+      .description(`查看或设置来源开关（${firstLabel} / ${thirdLabel} / ${unmanagedLabel}）`)
+      .option("--first-party", `开启${firstLabel}技能`)
+      .option("--no-first-party", `关闭${firstLabel}技能`)
+      .option("--third-party", `开启${thirdLabel}技能`)
+      .option("--no-third-party", `关闭${thirdLabel}技能`)
+      .option("--unmanaged", `开启${unmanagedLabel}技能`)
+      .option("--no-unmanaged", `关闭${unmanagedLabel}技能`)
       .option("--format <format>", "输出格式（json，输出到 stdout）")
       .action((options: { firstParty?: boolean; thirdParty?: boolean; unmanaged?: boolean; format?: string }) => {
         if (!assertJsonFormat(options.format)) return
@@ -61,11 +73,11 @@ export function registerUsageConfigCommands(usage: Command): void {
         printSegment(loadUsageConfig(), "sources", options.format, "usage config origins")
       })
 
-    // 技能范围：none / all / include / exclude
+    // 技能范围：不采集 / 全部采集 / 仅名单 / 排除名单
     usage
       .command("scope")
-      .description("查看或设置技能统计范围（none / all / include / exclude）")
-      .option("--mode <mode>", "统计模式：none / all / include / exclude")
+      .description(`查看或设置技能统计范围（${optionChoicesText(USAGE_SKILL_MODE_OPTIONS)}）`)
+      .option("--mode <mode>", `统计模式：${optionChoicesText(USAGE_SKILL_MODE_OPTIONS)}`)
       .option("--add <names>", "加入 include / exclude 名单（逗号分隔）")
       .option("--remove <names>", "从 include / exclude 名单移除（逗号分隔）")
       .option("--format <format>", "输出格式（json，输出到 stdout）")
@@ -74,7 +86,7 @@ export function registerUsageConfigCommands(usage: Command): void {
         const config = loadUsageConfig()
         const mode = options.mode ?? config.skill.mode
         if (!["none", "all", "include", "exclude"].includes(mode)) {
-          console.error("⚠️ --mode 取值须为 none / all / include / exclude")
+          console.error(`⚠️ --mode 取值须为 ${optionChoicesText(USAGE_SKILL_MODE_OPTIONS)}`)
           process.exitCode = 1
           return
         }
@@ -114,7 +126,7 @@ export function registerUsageConfigCommands(usage: Command): void {
       .command("storage")
       .description("查看或设置本地存储（目录 / 轮转 / 保留期 / 单文件上限）")
       .option("--dir <path>", "数据目录（默认 ~/.toolkit/usage）")
-      .option("--rotation <mode>", "轮转：按月（monthly）/ 按大小（size）/ 不轮转（none）")
+      .option("--rotation <mode>", `轮转：${optionChoicesText(USAGE_ROTATION_OPTIONS)}`)
       .option("--retention <days>", "保留天数")
       .option("--max-size <bytes>", "单文件大小上限（字节）")
       .option("--format <format>", "输出格式（json，输出到 stdout）")
@@ -124,7 +136,7 @@ export function registerUsageConfigCommands(usage: Command): void {
         if (options.dir !== undefined) patch.dir = resolve(options.dir)
         if (options.rotation !== undefined) {
           if (!["monthly", "size", "none"].includes(options.rotation)) {
-            console.error("⚠️ --rotation 取值须为 monthly / size / none")
+            console.error(`⚠️ --rotation 取值须为 ${optionChoicesText(USAGE_ROTATION_OPTIONS)}`)
             process.exitCode = 1
             return
           }

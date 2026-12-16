@@ -161,7 +161,7 @@ describe("usage CLI", () => {
     logs = []
     await run(["show", "stats"])
     const statsText = logs.join("\n")
-    for (const label of ["一方", "第三方", "未托管", "未知"]) expect(statsText).toContain(label)
+    for (const label of ["内置", "第三方", "未托管", "未知"]) expect(statsText).toContain(label)
     expect(statsText).not.toContain("toolkit-first-party")
     expect(statsText).not.toContain("toolkit-third-party")
 
@@ -172,12 +172,12 @@ describe("usage CLI", () => {
 
     logs = []
     await run(["show", "stats", "--source", "toolkit-first-party"])
-    expect(logs.join("\n")).toContain("一方")
+    expect(logs.join("\n")).toContain("内置")
     expect(logs.join("\n")).not.toContain("第三方")
 
     errors = []
     await run(["show", "stats", "--source", "bad"])
-    expect(errors.join("\n")).toContain("一方（toolkit-first-party）")
+    expect(errors.join("\n")).toContain("内置（toolkit-first-party）")
     expect(errors.join("\n")).toContain("第三方（toolkit-third-party）")
     expect(process.exitCode).toBe(1)
     process.exitCode = 0

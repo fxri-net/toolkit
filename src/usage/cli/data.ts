@@ -17,7 +17,8 @@ import { flushQueue } from "../flush"
 import { recordSkills } from "../record"
 import { eventsToCsv, eventsToJsonl, filterEvents, summarize, unusedSkills } from "../stats"
 import { appendEvent, dedupeStore, purgeEvents, readAllEvents, readIndex, rebuildIndex } from "../store"
-import { createContext, parseImportContent, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, resolveImportFormat, sourceChoicesText, splitNames } from "./context"
+import { createContext, parseImportContent, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, resolveImportFormat, splitNames } from "./context"
+import { USAGE_CHANNEL_OPTIONS, USAGE_SOURCE_OPTIONS, optionChoicesText, optionLabel, optionText } from "../options"
 
 
 // 导出事件：csv / json / jsonl，缺省打印到 stdout；菜单与 export 子命令共用
@@ -154,7 +155,7 @@ export function registerUsageStatsCommands(show: Command): void {
       .option("--limit <count>", "显示条数（默认 20）")
       .option("--since <value>", "起始时间：30d / 24h / 60m / YYYY-MM-DD")
       .option("--agent <name>", "按 Agent 过滤")
-      .option("--source <source>", `按来源过滤：${sourceChoicesText()}`)
+      .option("--source <source>", `按来源过滤：${optionChoicesText(USAGE_SOURCE_OPTIONS)}`)
       .option("--skill <name>", "按技能过滤")
       .option("--unused", "列出零使用技能（仅 --by skill 有效）")
       .option("--dir <path>", "本次使用的数据目录")
@@ -372,7 +373,7 @@ export function registerUsageDataCommands(data: Command, usage: Command): void {
     // 规则上报：由全局规则在每批工具调用后合并调用；入队即返回，成功静默、失败也只走 stderr
     usage
       .command("record")
-      .description("按全局规则上报一批技能调用（入队即返回，静默执行，失败不阻断任务）")
+      .description(`按${optionLabel(USAGE_CHANNEL_OPTIONS, "rule")}一批技能调用（入队即返回，静默执行，失败不阻断任务）`)
       .option(
         "--skill <names>",
         "技能名，可重复或用逗号分隔",
@@ -520,10 +521,10 @@ export function registerUsageDataCommands(data: Command, usage: Command): void {
           }
         }
         if (config.channel === "rule" && installedHooks.length > 0) {
-          add("rule-channel-with-hooks", "warn", `采集通道为全局规则上报（rule），但本机仍有 Hook（${installedHooks.join("、")}）：执行 toolkit usage setup hooks remove 清理，避免重复采集`)
+          add("rule-channel-with-hooks", "warn", `采集通道为${optionText(USAGE_CHANNEL_OPTIONS, "rule")}，但本机仍有 Hook（${installedHooks.join("、")}）：执行 toolkit usage setup hooks remove 清理，避免重复采集`)
         }
         if (config.channel === "hook" && installedHooks.length === 0) {
-          add("hook-channel-without-hooks", "warn", "采集通道为 Agent Hook（hook），但未安装任何 Hook：执行 toolkit usage setup hooks install，或切换为全局规则上报（toolkit usage config channel rule）")
+          add("hook-channel-without-hooks", "warn", `采集通道为 ${optionText(USAGE_CHANNEL_OPTIONS, "hook")}，但未安装任何 Hook：执行 toolkit usage setup hooks install，或切换为${optionLabel(USAGE_CHANNEL_OPTIONS, "rule")}（toolkit usage config channel rule）`)
         }
         const report = { dataDir: dir, events: events.length, unique: unique.size, indexed: index.eventIds.length, crossAdapters, items }
         if (options.format === "json") {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { rmSync } from "node:fs"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { DEFAULT_USAGE_CONFIG, loadUsageConfig, resetUsageConfigWarnings } from "../usage/config"
-import { DEFAULT_INIT_PRESET, PRESET_LABELS, resolveInitDefaults, runUsageInitInteractive } from "../usage/interactive"
+import { DEFAULT_INIT_PRESET, PRESET_LABELS, printHooksStatus, resolveInitDefaults, runUsageInitInteractive } from "../usage/interactive"
 import type { UsageConfig } from "../usage/types"
 import { tempDir } from "./helpers"
 
@@ -25,13 +25,13 @@ function makeConfig(patch: Partial<UsageConfig> = {}): UsageConfig {
 }
 
 describe("usage 向导默认值", () => {
-  it("未配置过：默认预设覆盖一方与第三方技能", () => {
+  it("未配置过：默认预设覆盖内置与第三方技能", () => {
     // 默认预设是产品决定：显式执行 init 即启用，并一并统计第三方技能
     expect(DEFAULT_INIT_PRESET).toBe("third-party")
     const defaults = resolveInitDefaults(makeConfig())
     expect(defaults.configured).toBe(false)
     expect(defaults.agents).toEqual([])
-    // 回填值只反映现有配置（未配置视为一方开、第三方关），第三方由预设分支强制打开
+    // 回填值只反映现有配置（未配置视为内置开、第三方关），第三方由预设分支强制打开
     expect(defaults.firstParty).toBe(true)
     expect(defaults.thirdParty).toBe(false)
     expect(defaults.mode).toBe("none")
@@ -80,6 +80,22 @@ describe("usage 向导默认值", () => {
       expect(text, `预设 ${key} 仍含「本地 +」`).not.toContain("本地 +")
       expect(text, `预设 ${key} 仍含「本地统计」`).not.toContain("本地统计")
     }
+  })
+
+  it("hook 通道未安装 Hook 时告警使用中文标签", () => {
+    home = tempDir("fxts-tk-usage-hook-warn-")
+    setHomeDirForTest(home)
+    resetToolkitConfigCache()
+    const warns: string[] = []
+    vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+      warns.push(args.map(String).join(" "))
+    })
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    printHooksStatus({ all: true, agent: "trae" })
+    const text = warns.join("\n")
+    expect(text).toContain("采集通道为 Agent Hook（hook）")
+    expect(text).toContain("切换为全局规则上报")
+    expect(text).not.toContain("采集通道为 hook")
   })
 
   it("--yes --dry-run 只预览计划，不写配置", async () => {

@@ -10,6 +10,7 @@ import { usageConfigPath } from "../config"
 import { queueCount } from "../queue"
 import { listEventFiles, readAllEvents, readIndex } from "../store"
 import { createContext, printJson, printUsageInfo } from "./context"
+import { USAGE_CHANNEL_OPTIONS, USAGE_SOURCE_OPTIONS, optionLabel } from "../options"
 
 // show 组：裸 show 与旧 info 等价；统计视图由 data 模块追加为二级子命令
 export function registerUsageShowCommands(show: Command): void {
@@ -60,10 +61,10 @@ export function registerUsageSetupCommands(setup: Command, usage: Command): void
   // 初始化向导：执行即启用，所有选择都有默认值；--yes 走非交互预设且须显式给 --preset
   setup
     .command("init")
-    .description("初始化技能使用情况：选择 Agent、来源、字段与存储（执行即启用，默认统计一方与第三方技能）")
+    .description(`初始化技能使用情况：选择 Agent、来源、字段与存储（执行即启用，默认统计${optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-first-party")}与${optionLabel(USAGE_SOURCE_OPTIONS, "toolkit-third-party")}技能）`)
     .option("--yes", "非交互执行，需配合 --preset 使用")
     .option("--preset <name>", "非交互预设：不启用（off）/ 推荐（recommended）/ 第三方（third-party）")
-    .option("--channel <mode>", "采集通道：rule（默认，全局规则上报）/ hook（Agent Hook）")
+    .option("--channel <mode>", `采集通道：rule（默认，${optionLabel(USAGE_CHANNEL_OPTIONS, "rule")}）/ hook（${optionLabel(USAGE_CHANNEL_OPTIONS, "hook")}）`)
     .option("--agent <names>", "非交互模式指定 Agent（逗号分隔，仅 hook 通道需要）")
     .option("--dry-run", "只预览将写入的配置与 Hook 动作，不写盘")
     .action(async (options: { yes?: boolean; preset?: string; agent?: string; channel?: string; dryRun?: boolean }) => {
@@ -84,7 +85,7 @@ export function registerUsageSetupCommands(setup: Command, usage: Command): void
 
   // 交互向导：状态、统计、开关、Hook、上传、导出与清理（入口为裸 usage / 裸 usage setup）
   // Hook 管理：安装 / 状态 / 卸载
-  const hooks = setup.command("hooks").description("管理 Agent Hook（安装 / 状态 / 卸载）")
+  const hooks = setup.command("hooks").description(`管理 ${optionLabel(USAGE_CHANNEL_OPTIONS, "hook")}（安装 / 状态 / 卸载）`)
 
   hooks
     .command("install")

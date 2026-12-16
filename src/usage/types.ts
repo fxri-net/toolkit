@@ -1,21 +1,37 @@
 // 使用情况公共类型：配置、事件、统计与 Hook 归一化事件集中定义，避免各模块重复声明导致口径漂移
 import type { ContractVersion } from "../contract-version"
+import {
+  USAGE_CHANNEL_OPTIONS,
+  USAGE_ROTATION_OPTIONS,
+  USAGE_SKILL_MODE_OPTIONS,
+  USAGE_SOURCE_OPTIONS,
+  optionValues,
+  type UsageChannel,
+  type UsageRotation,
+  type UsageSkillMode,
+  type UsageSkillSource,
+} from "./options"
+
+// 选项类型与枚举值从 options.ts 派生，避免类型与元数据两处维护
+export type { UsageChannel, UsageRotation, UsageSkillMode, UsageSkillSource }
 
 // 技能使用事件契约版本：独立升版，与 JSON 信封 / 任务导出等契约互不联动
 export const USAGE_EVENT_VERSION: ContractVersion = "1.0"
 
-// 事件文件轮转方式：按月（默认）/ 按文件大小 / 不轮转
-export type UsageRotation = "monthly" | "size" | "none"
-
-// 技能统计范围：none 不统计 / all 全部已开启来源 / include 仅列表内 / exclude 列表外
-export type UsageSkillMode = "none" | "all" | "include" | "exclude"
-
 // 事件 agent 枚举：内置适配器 id + 手工导入；与 schemas/ 下事件 schema 的一致性由单测锁定
 export const USAGE_EVENT_AGENTS = ["trae", "dsh", "claude", "cursor", "codex", "copilot", "manual"] as const
 
-// 技能来源枚举：toolkit 一方、toolkit 分发的第三方、未托管、未知
-export const USAGE_SKILL_SOURCES = ["toolkit-first-party", "toolkit-third-party", "unmanaged", "unknown"] as const
-export type UsageSkillSource = (typeof USAGE_SKILL_SOURCES)[number]
+// 技能来源枚举：内置、第三方、未托管、未知（值取自选项元数据）
+export const USAGE_SKILL_SOURCES: readonly UsageSkillSource[] = optionValues(USAGE_SOURCE_OPTIONS)
+
+// 采集通道枚举：rule 由全局规则显式上报 / hook 由 Agent Hook 自动触发
+export const USAGE_CHANNELS: readonly UsageChannel[] = optionValues(USAGE_CHANNEL_OPTIONS)
+
+// 技能统计范围枚举：none 不统计 / all 全部已开启来源 / include 仅列表内 / exclude 列表外
+export const USAGE_SKILL_MODES: readonly UsageSkillMode[] = optionValues(USAGE_SKILL_MODE_OPTIONS)
+
+// 事件文件轮转方式枚举：按月（默认）/ 按文件大小 / 不轮转
+export const USAGE_ROTATIONS: readonly UsageRotation[] = optionValues(USAGE_ROTATION_OPTIONS)
 
 // 托管归属枚举：事件 schema 的 managedBy 取值与类型共用一份
 export const USAGE_MANAGED_BY = ["toolkit", "external", "unknown"] as const
@@ -23,9 +39,6 @@ export type UsageManagedBy = (typeof USAGE_MANAGED_BY)[number]
 
 // 上传协议：Webhook / OTLP HTTP / 本地文件导出
 export type UsageUploadProtocol = "webhook" | "otlp-http" | "file"
-
-// 采集通道：rule 由全局规则显式上报 / hook 由 Agent Hook 自动触发；二选一，避免同一调用被记两次
-export type UsageChannel = "rule" | "hook"
 
 // 采集结果枚举：来自 Hook 载荷的可见结果，未知时不伪造
 export const USAGE_OUTCOMES = ["success", "failure", "unknown"] as const
