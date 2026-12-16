@@ -30,6 +30,12 @@ export interface CheckStep {
   id?: string
 }
 
+// 文本验收汇总行：流式模式失败步骤的完整日志已实时输出，不再重复整段打印；JSON 仍保留完整 detail
+export function formatVerifySummaryLine(step: CheckStep, streamed: boolean): string {
+  if (!step.ok && streamed) return `✖ ${step.name}：失败详情见上方实时输出`
+  return `${step.ok ? "✔" : "✖"} ${step.name}：${step.detail}`
+}
+
 export interface RunnerResult {
   status: number | null
   stdout: string

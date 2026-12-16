@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createDefaultRunner, defaultRunner, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../task/verify-task"
+import { createDefaultRunner, defaultRunner, formatVerifySummaryLine, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../task/verify-task"
 import { markPlanShown } from "../task/plan"
 import { tempDir } from "./helpers"
 
@@ -358,6 +358,18 @@ describe("改动面验收", () => {
     expect(lint?.ok).toBe(true)
     expect(lint?.detail).toContain("跳过")
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("流式模式失败汇总不重复完整日志，JSON 数据保持完整 detail", () => {
+    const longDetail = `完整错误日志 ${"x".repeat(200)}`
+    const failed = { name: "映射测试", ok: false, detail: longDetail }
+    const line = formatVerifySummaryLine(failed, true)
+    expect(line).toBe("✖ 映射测试：失败详情见上方实时输出")
+    expect(line).not.toContain("完整错误日志")
+    expect(formatVerifySummaryLine(failed, false)).toContain(longDetail)
+    // 仅影响文本汇总展示，步骤对象的 detail 保持完整供 --format json 消费
+    expect(failed.detail).toBe(longDetail)
+    expect(formatVerifySummaryLine({ name: "任务档体检", ok: true, detail: "无问题" }, true)).toBe("✔ 任务档体检：无问题")
   })
 
   it("默认执行器能启动 node 入口并回传退出码", async () => {

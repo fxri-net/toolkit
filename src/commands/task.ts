@@ -47,7 +47,7 @@ import { displayRel, displayTaskReadDir, legacyActiveTaskFiles, resolveTaskPath,
 import { assertNoPendingReports, archiveReportHint, commitTask, readPendingReports } from "../task/commit"
 import { emitArchiveBriefs, markReportShown, presentPendingReport } from "../task/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../task/lock"
-import { verifyTask } from "../task/verify-task"
+import { formatVerifySummaryLine, verifyTask } from "../task/verify-task"
 import { reviewTasks } from "../task/review"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
@@ -1475,6 +1475,7 @@ export function registerTasksCommands(program: Command): void {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       // 文本模式实时转发验收步骤日志到 stderr；JSON 模式只捕获，stdout 仅输出 JSON
       const streaming = options.format !== "json"
+      const streamedSteps = new Set<string>()
       const result = await verifyTask({
         taskDir: resolveTaskPath(options.dir),
         key,
@@ -1482,15 +1483,19 @@ export function registerTasksCommands(program: Command): void {
         stream: streaming,
         onStep: streaming
           ? (event) => {
-              if (event.type === "start") process.stderr.write(`\n▶ ${event.name} 开始（实时输出）\n`)
-              else process.stderr.write(`${event.ok ? "✔" : "✖"} ${event.name}（${(event.seconds ?? 0).toFixed(1)}s）\n`)
+              if (event.type === "start") {
+                streamedSteps.add(event.name)
+                process.stderr.write(`\n▶ ${event.name} 开始（实时输出）\n`)
+              } else {
+                process.stderr.write(`${event.ok ? "✔" : "✖"} ${event.name}（${(event.seconds ?? 0).toFixed(1)}s）\n`)
+              }
             }
           : undefined,
       })
       if (options.format === "json") {
         console.log(JSON.stringify({ schemaVersion: "1.0", command: "task verify", code: result.ok ? 200 : 500, message: result.ok ? "通过" : "失败", data: result }, null, 2))
       } else {
-        for (const step of result.steps) console.log(`${step.ok ? "✔" : "✖"} ${step.name}：${step.detail}`)
+        for (const step of result.steps) console.log(formatVerifySummaryLine(step, streamedSteps.has(step.name)))
         for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
         if (result.plan.unmatched.length > 0) console.log(`⚠️ 未映射到测试：${result.plan.unmatched.join("、")}（如有测试，请同步补登记）`)
         console.log("未覆盖：全量测试回归、全局覆盖率下限与发布构建，由发布前全量门禁校验")
