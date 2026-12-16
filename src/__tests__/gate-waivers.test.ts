@@ -180,7 +180,7 @@ describe("豁免写盘与透传", () => {
   it("预检把豁免标识透传给仓库自检脚本", async () => {
     const dir = tempDir("fxts-tk-waiver-preflight-")
     mkdirSync(join(dir, "scripts"), { recursive: true })
-    writeFileSync(join(dir, "scripts", "task-verify.json"), JSON.stringify({ checks: { selfCheck: ["node", "scripts/verify.mjs", "--preflight"] } }), "utf8")
+    writeFileSync(join(dir, "scripts", "task-verify.json"), JSON.stringify({ checks: { selfCheck: ["node", "scripts/verify.mjs", "--preflight"] }, passWaivers: true }), "utf8")
     const calls: string[][] = []
     await runAffected(
       { sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] },

@@ -690,6 +690,68 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("未声明 passWaivers 时静态自检不追加豁免参数", async () => {
+    const dir = tempDir("fxts-tk-pass-waivers-")
+    const calls: string[] = []
+    writeDeclaration(dir, { checks: { selfCheck: ["node", "scripts/verify.mjs", "--preflight"] } })
+    const runner = (command: string, args: string[]) => {
+      calls.push([command, ...args].join(" "))
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    await runAffected(
+      { sources: ["src/a.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: [] },
+      dir,
+      runner,
+      { waive: ["docs-readability"] },
+    )
+    const plain = calls.find((line) => line.includes("verify.mjs")) ?? ""
+    expect(plain).not.toContain("--waive")
+    expect(plain).not.toContain("--exclude")
+    writeDeclaration(dir, { checks: { selfCheck: ["node", "scripts/verify.mjs", "--preflight"] }, passWaivers: true })
+    calls.length = 0
+    await runAffected(
+      { sources: ["src/a.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: [] },
+      dir,
+      runner,
+      { waive: ["docs-readability"] },
+    )
+    const withWaiver = calls.find((line) => line.includes("verify.mjs")) ?? ""
+    expect(withWaiver).toContain("--waive")
+    expect(withWaiver).toContain("docs-readability")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("consistencyOn 含 sources 时纯源码改动也跑一致性", async () => {
+    const dir = tempDir("fxts-tk-consistency-on-")
+    const calls: string[] = []
+    writeDeclaration(dir, { checks: { consistency: ["node", "scripts/check-consistency.mjs"] } })
+    const runner = (command: string, args: string[]) => {
+      calls.push([command, ...args].join(" "))
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    const plan = { sources: ["src/a.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: [] }
+    await runAffected(plan, dir, runner)
+    expect(calls.some((line) => line.includes("check-consistency.mjs"))).toBe(false)
+    writeDeclaration(dir, { checks: { consistency: ["node", "scripts/check-consistency.mjs"] }, consistencyOn: ["sources"] })
+    calls.length = 0
+    await runAffected(plan, dir, runner)
+    expect(calls.some((line) => line.includes("check-consistency.mjs"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("非法 passWaivers 与 consistencyOn 报错并指出字段", async () => {
+    const dir = tempDir("fxts-tk-decl-invalid-")
+    const noop = () => ({ status: 0, stdout: "", stderr: "" })
+    const plan = { sources: [], tests: [], docs: false, skills: false, templates: false, unmatched: [] }
+    writeDeclaration(dir, { passWaivers: "yes" })
+    const badWaivers = await runAffected(plan, dir, noop)
+    expect(badWaivers.find((step) => step.name === "验收声明")?.detail).toContain("passWaivers")
+    writeDeclaration(dir, { consistencyOn: ["unknown"] })
+    const badFace = await runAffected(plan, dir, noop)
+    expect(badFace.find((step) => step.name === "验收声明")?.detail).toContain("consistencyOn")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("本仓声明的补充测试路径全部真实存在", () => {
     const raw = JSON.parse(readFileSync("scripts/task-verify.json", "utf8")) as {
       testAliases: Record<string, string[]>

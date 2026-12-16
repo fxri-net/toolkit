@@ -4,6 +4,7 @@
     "selfCheck": ["node", "scripts/verify.mjs", "--preflight"],
     "coverage": ["node", "scripts/check-coverage.mjs", "--no-floors", "--task-level"]
   },
+  "passWaivers": true,
   "testAliases": {
     "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
     "src/charter/shape.ts": ["src/__tests__/conventions-status.test.ts"],

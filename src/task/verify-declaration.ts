@@ -21,6 +21,10 @@ export interface VerifyDeclaration {
     selfCheck?: string[]
     coverage?: string[]
   }
+  // 为真时才向 checks.selfCheck 追加 --exclude / --waive；默认不追加，避免外部自检命令因未知参数失败
+  passWaivers: boolean
+  // checks.consistency 的触达面：默认技能 / 文档 / 模板，可含 sources
+  consistencyOn: VerifyTriggerOn[]
   testAliases: Record<string, string[]>
   testTriggers: VerifyTrigger[]
 }
@@ -30,9 +34,10 @@ export interface VerifyDeclarationResult {
   error: string | null
 }
 
-const TOP_KEYS = ["checks", "testAliases", "testTriggers"]
+const TOP_KEYS = ["checks", "passWaivers", "consistencyOn", "testAliases", "testTriggers"]
 const CHECK_KEYS = ["consistency", "selfCheck", "coverage"]
 const TRIGGER_ON: VerifyTriggerOn[] = ["sources", "docs", "skills", "templates"]
+const DEFAULT_CONSISTENCY_ON: VerifyTriggerOn[] = ["skills", "docs", "templates"]
 
 function fail(message: string): VerifyDeclarationResult {
   return { declaration: null, error: `${VERIFY_DECLARATION_FILE} ${message}` }
@@ -100,7 +105,20 @@ export function validateVerifyDeclaration(raw: unknown): VerifyDeclarationResult
     testTriggers.push(trigger)
   }
 
-  return { declaration: { checks, testAliases, testTriggers }, error: null }
+  const passWaiversRaw = raw.passWaivers
+  if (passWaiversRaw !== undefined && typeof passWaiversRaw !== "boolean") return fail("passWaivers 须为布尔值")
+  const passWaivers = passWaiversRaw === true
+
+  const consistencyOnRaw = raw.consistencyOn
+  let consistencyOn: VerifyTriggerOn[] = [...DEFAULT_CONSISTENCY_ON]
+  if (consistencyOnRaw !== undefined) {
+    if (!Array.isArray(consistencyOnRaw) || !consistencyOnRaw.every((item) => TRIGGER_ON.includes(item as VerifyTriggerOn))) {
+      return fail(`consistencyOn 须为 ${TRIGGER_ON.join(" / ")} 的子集`)
+    }
+    consistencyOn = consistencyOnRaw as VerifyTriggerOn[]
+  }
+
+  return { declaration: { checks, passWaivers, consistencyOn, testAliases, testTriggers }, error: null }
 }
 
 // 读取项目声明：文件不存在视为「未声明」（各声明步骤跳过），存在则必须可解析且结构合规

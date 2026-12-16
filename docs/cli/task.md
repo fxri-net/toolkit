@@ -119,14 +119,15 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 - 读任务「影响范围」登记路径：源码有本地 eslint 时跑 eslint，未安装时跳过并说明原因。
 - 通用能力探测：技能有 `skills/` → `skill lint`，有 VitePress 站点 → `docs check` 与构建，有本地 vitest 与可映射测试文件 → 映射测试，缺失跳过；始终跑任务档体检。
-- 仓库补充项来自项目声明 `scripts/task-verify.json`：`checks.consistency` / `checks.selfCheck` / `checks.coverage` 声明命令与参数（`selfCheck` 追加 `--exclude` 与 `--waive`），`testAliases` 登记路径到测试的别名，`testTriggers` 按改动面（`on`）、路径前缀或单文件补跑套件；未声明时对应步骤跳过，声明结构非法时验收失败并指出字段。
+- 仓库补充项来自项目声明 `scripts/task-verify.json`：`checks.consistency` / `checks.selfCheck` / `checks.coverage` 声明命令与参数，`passWaivers` 为真时向 `selfCheck` 追加 `--exclude` 与 `--waive`（默认不追加），`consistencyOn` 声明一致性触达面（默认 `skills` / `docs` / `templates`，可加 `sources`）。
+- 声明还可登记 `testAliases`（路径到测试的别名）与 `testTriggers`（按改动面 `on`、路径前缀或单文件补跑套件）；未声明时对应步骤跳过，声明结构非法时验收失败并指出字段。按能力启用写法与最小示例见 [任务指南 · 按需启用验收检查](../guide/tasks#按需启用验收检查)。
 - 覆盖率仅按实际运行判定：映射测试未运行或未通过时不补跑。
 - 未登记业务改动：业务面改动减去登记路径与任务区后一次列全；默认仅提示，`--strict` 阻断。
 - 开工状态：登记文件已有改动而任务仍为待办 / 搁置时判为不通过，提示先转进行中；仓库外或无 git 时跳过。
 - 各步不短路：任一步失败仍继续执行，一次列全问题。
 - 任务档登记 `> 门禁豁免：<id>（用户原句「…」）` 时，对应策略门只提醒并标注「已按授权豁免」；类型、测试、覆盖率、隐私、破坏性删除等硬门不可豁免。
 - 全部通过后写验收戳，失败即清戳（哈希不含任务区文件）。
-- 不含全量类型检查、覆盖率与全量测试；输出会写明由全量门禁兜底，推导不到测试时提示补登记。
+- 不含全量类型检查、覆盖率与全量测试；存在全量门禁时输出会写明由全量门禁兜底，本地有 vitest 时推导不到测试会提示补登记。
 - 文本模式实时输出进度日志到 stderr；`--format json` 只输出 JSON。
 
 ### 提交任务（commit）

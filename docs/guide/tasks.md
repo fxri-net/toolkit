@@ -200,3 +200,32 @@ toolkit task commit <键> -m "类型：描述"
 - 提交只输出提交摘要，不再生成简报；简报由归档产出，见上一节。
 - 未确认前重复运行 `task report` 只返回「已展示，待确认」，不重复打印；未打印直接 `--shown` 被拒。`--pasted` 只校验正文逐字一致，不证明已贴或已读；结束汇报贴完即本轮最后一次工具调用。只有一条待交付记录时可省略任务键；多条时命令列出任务键并要求指定，不删除。
 - 存在待交付汇报时，`add / update / archive`（写操作）/ `verify / commit / import`、新建 `plan` 与 `normalize --fix` 会被阻断，`report / check / list / stats / export / resume / plan --show` 与只读的 `archive check` 放行。待交付文件存于 `.toolkit/cache/report/`，文件损坏时报错并给出路径。
+
+### 按需启用验收检查
+
+`task verify` 的能力检查按项目现状自动探测，没配就跳过并说明原因；需要哪项就按下表开启：
+
+| 检查 | 何时开启 | 怎么开 |
+| --- | --- | --- |
+| 改动文件 lint | 源码改动 | 项目本地安装 eslint |
+| 映射测试与改动行覆盖率 | 源码或测试改动 | 本地安装 vitest，在声明 `testAliases` / `testTriggers` 登记映射，`checks.coverage` 声明覆盖率命令 |
+| 文档校验与文档站构建 | 文档 / 模板改动 | 项目有 VitePress 站点（`docs/.vitepress/config.*`） |
+| 技能规范 lint | 技能改动 | 项目有 `skills/` 目录 |
+| 规范一致性与仓库静态自检 | 按声明触达面 | 在声明 `checks.consistency` / `checks.selfCheck` 登记命令 |
+
+项目声明放在 `scripts/task-verify.json`，最小示例：
+
+```json
+{
+  "checks": {
+    "consistency": ["node", "scripts/check-repo.mjs"],
+    "selfCheck": ["node", "scripts/verify-repo.mjs", "--preflight"],
+    "coverage": ["node", "scripts/coverage-repo.mjs", "--task-level"]
+  },
+  "passWaivers": true,
+  "testAliases": { "src/a.ts": ["src/__tests__/a.test.ts"] },
+  "testTriggers": [{ "prefix": "docs/", "tests": ["src/__tests__/docs.test.ts"] }]
+}
+```
+
+字段含义见 [CLI 参考 · 任务验收](../cli/task#任务验收-verify)；`passWaivers` 默认关闭，只有自检命令支持 `--exclude` 与 `--waive` 时再打开。

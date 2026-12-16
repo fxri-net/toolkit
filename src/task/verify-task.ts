@@ -13,7 +13,7 @@ import { inspectTaskCompleteness } from "./completeness"
 import { waivedGateIds } from "./waivers"
 import { startStateIssue } from "./start-state"
 import { parseFrontmatter } from "./parse"
-import { loadVerifyDeclaration } from "./verify-declaration"
+import { loadVerifyDeclaration, type VerifyTriggerOn } from "./verify-declaration"
 
 export interface AffectedPlan {
   sources: string[]
@@ -247,7 +247,14 @@ export async function runAffected(
     }
   }
   let consistencyRan = false
-  if (plan.skills || plan.docs || plan.templates) {
+  // 一致性的触发面由声明控制：默认技能 / 文档 / 模板，声明 consistencyOn 可含 sources
+  const consistencyFaces: VerifyTriggerOn[] = declaration ? declaration.consistencyOn : ["skills", "docs", "templates"]
+  const consistencyHit =
+    (consistencyFaces.includes("sources") && plan.sources.length > 0) ||
+    (consistencyFaces.includes("docs") && plan.docs) ||
+    (consistencyFaces.includes("skills") && plan.skills) ||
+    (consistencyFaces.includes("templates") && plan.templates)
+  if (consistencyHit) {
     const argv = checks.consistency
     if (!argv) {
       steps.push({ name: "规范一致性", ok: true, detail: declaredSkip("checks.consistency") })
@@ -275,16 +282,21 @@ export async function runAffected(
     }
   }
   // 仓库静态自检：命令与参数来自项目声明，复用全量门禁的 preflight 单一步骤清单；
-  // 已在上面执行的 lint / 规范一致性按 --exclude 跳过，避免同一次验收重复跑
+  // 已在上面执行的 lint / 规范一致性按 --exclude 跳过，避免同一次验收重复跑；
+  // 只有声明 passWaivers 为真时才追加 --exclude / --waive，未声明的外部自检命令不被塞未知参数
   const selfCheckArgv = checks.selfCheck
   if (selfCheckArgv) {
-    const excludes: string[] = []
-    if (lintRan) excludes.push("lint")
-    if (consistencyRan) excludes.push("consistency")
-    const waiveArgs = (options.waive ?? []).flatMap((id) => ["--waive", id])
-    const excludeArgs = excludes.length > 0 ? ["--exclude", excludes.join(",")] : []
+    const extras: string[] = []
+    if (declaration?.passWaivers) {
+      const excludes: string[] = []
+      if (lintRan) excludes.push("lint")
+      if (consistencyRan) excludes.push("consistency")
+      const waiveArgs = (options.waive ?? []).flatMap((id) => ["--waive", id])
+      const excludeArgs = excludes.length > 0 ? ["--exclude", excludes.join(",")] : []
+      extras.push(...excludeArgs, ...waiveArgs)
+    }
     const { command, args } = resolveDeclaredCommand(selfCheckArgv)
-    const result = await execute("仓库静态自检（preflight）", command, [...args, ...excludeArgs, ...waiveArgs])
+    const result = await execute("仓库静态自检（preflight）", command, [...args, ...extras])
     push("仓库静态自检（preflight）", result, "通过")
   } else {
     steps.push({ name: "仓库静态自检（preflight）", ok: true, detail: declaredSkip("checks.selfCheck") })
