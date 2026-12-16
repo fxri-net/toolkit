@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, runProcessCaptured, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../task/verify-task"
 import { tempDir } from "./helpers"
 
@@ -129,6 +129,69 @@ describe("verify 环境抖动判定", () => {  it("文件占用、权限与超�
     ]) {
       expect(isTransientFailure(text), text).toBe(false)
     }
+  })
+})
+
+describe("verify 子进程输出转发", () => {
+  it("live 时 stdout / stderr 首块在进程结束前到达，且完整文本仍被收集", async () => {
+    let resolved = false
+    let markStdout!: () => void
+    let markStderr!: () => void
+    const stdoutFirst = new Promise<void>((resolve) => (markStdout = resolve))
+    const stderrFirst = new Promise<void>((resolve) => (markStderr = resolve))
+    const outChunks: string[] = []
+    const errChunks: string[] = []
+    const script = [
+      "process.stdout.write('first-out\\n')",
+      "process.stderr.write('first-err\\n')",
+      "setTimeout(() => { process.stdout.write('second-out\\n'); process.stderr.write('second-err\\n') }, 120)",
+    ].join(";")
+    const pending = runProcessCaptured(process.execPath, ["-e", script], {
+      live: true,
+      stdoutSink: {
+        write(chunk: string) {
+          outChunks.push(chunk)
+          if (chunk.includes("first-out")) markStdout()
+        },
+      },
+      stderrSink: {
+        write(chunk: string) {
+          errChunks.push(chunk)
+          if (chunk.includes("first-err")) markStderr()
+        },
+      },
+    }).then((result) => {
+      resolved = true
+      return result
+    })
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("超时：首块未在进程结束前转发")), 2000))
+    await Promise.race([Promise.all([stdoutFirst, stderrFirst]), timeout])
+    expect(resolved).toBe(false)
+    const result = await pending
+    expect(resolved).toBe(true)
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain("first-out")
+    expect(result.stdout).toContain("second-out")
+    expect(result.stderr).toContain("first-err")
+    expect(result.stderr).toContain("second-err")
+    expect(outChunks.join("")).toContain("first-out")
+    expect(errChunks.join("")).toContain("first-err")
+  })
+
+  it("非 live 只收集输出，不向目标流写入", async () => {
+    const outChunks: string[] = []
+    const errChunks: string[] = []
+    const script = "process.stdout.write('quiet-out'); process.stderr.write('quiet-err')"
+    const result = await runProcessCaptured(process.execPath, ["-e", script], {
+      live: false,
+      stdoutSink: { write(chunk: string) { outChunks.push(chunk) } },
+      stderrSink: { write(chunk: string) { errChunks.push(chunk) } },
+    })
+    expect(result.code).toBe(0)
+    expect(result.stdout).toBe("quiet-out")
+    expect(result.stderr).toBe("quiet-err")
+    expect(outChunks).toHaveLength(0)
+    expect(errChunks).toHaveLength(0)
   })
 })
 

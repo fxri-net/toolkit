@@ -1,11 +1,11 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, existsSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
-import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, runProcessCaptured, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
@@ -343,35 +343,34 @@ function commandOf(step) {
 }
 
 /**
- * 运行单个步骤并捕获输出，用于并行组（并发时继承 stdio 会互相穿插，故先缓存再按步骤顺序回放）。
+ * 运行单个步骤并捕获输出：始终收集完整文本供重试判定；live 为真时子进程输出实时转发。
  * @param {object} step 步骤定义
+ * @param {{live?: boolean}} [options] 运行选项
  * @return {Promise<{step: object, code: number, stdout: string, stderr: string, seconds: number}>} 步骤与退出码、输出、耗时
  */
-function runCaptured(step) {
-  return new Promise((resolve) => {
-    const { command, args, shell, env } = commandOf(step)
-    const started = Date.now()
-    const child = spawn(command, args, { cwd: root, shell, env: { ...process.env, ...env } })
-    let stdout = ""
-    let stderr = ""
-    child.stdout.on("data", (chunk) => (stdout += chunk))
-    child.stderr.on("data", (chunk) => (stderr += chunk))
-    child.on("error", (err) => resolve({ step, code: 1, stdout, stderr: `${stderr}${err}`, seconds: (Date.now() - started) / 1000 }))
-    child.on("close", (code) => resolve({ step, code: code ?? 1, stdout, stderr, seconds: (Date.now() - started) / 1000 }))
+async function runCaptured(step, options = {}) {
+  const { command, args, shell, env } = commandOf(step)
+  const result = await runProcessCaptured(command, args, {
+    cwd: root,
+    shell,
+    env: { ...process.env, ...env },
+    live: options.live,
   })
+  return { step, ...result }
 }
 
 /**
  * 带一次环境抖动重试地运行步骤：只在失败且命中系统级特征时重试，且必定打印提示。
  * @param {object} step 步骤定义
+ * @param {{live?: boolean}} [options] 运行选项
  * @return {Promise<{result: object, retried: boolean}>} 最终结果与是否重试过
  */
-async function runWithRetry(step) {
-  const first = await runCaptured(step)
+async function runWithRetry(step, options = {}) {
+  const first = await runCaptured(step, options)
   if (first.code === 0) return { result: first, retried: false }
   if (!isTransientFailure(`${first.stdout}\n${first.stderr}`)) return { result: first, retried: false }
   console.log(`\n⚠️ ${step.label} 命中环境抖动特征（文件占用 / 超时），重试一次`)
-  const second = await runCaptured(step)
+  const second = await runCaptured(step, options)
   return { result: second, retried: true }
 }
 
@@ -543,7 +542,25 @@ const tailSteps = [
 ]
 
 /**
- * 执行一个并行阶段：先打印跳过项，再并发运行，最后按定义顺序回放输出与耗时。
+ * 输出单个步骤的结果块：实时模式下子进程输出已转发，只补耗时与失败结论，避免重复回放。
+ * @param {{result: object, retried: boolean}} outcome 步骤结果
+ * @param {{live?: boolean}} [options] 输出选项
+ */
+function reportOutcome({ result, retried }, options = {}) {
+  const { step, code, stdout, stderr, seconds } = result
+  console.log(`\n—— ${step.label} ——（${seconds.toFixed(1)}s${retried ? "，重试一次" : ""}）`)
+  if (!options.live) {
+    if (stdout) process.stdout.write(stdout)
+    if (stderr) process.stderr.write(stderr)
+  }
+  if (code !== 0) {
+    if (isWaived(step)) console.log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
+    else console.log(`✖ ${step.label} 失败`)
+  }
+}
+
+/**
+ * 执行一个并行阶段：单步独占时实时转发输出；多步并行时各自完成即输出完整结果块，避免互相穿插与等待最慢步骤。
  * @param {string} label 阶段名
  * @param {object[]} steps 步骤定义
  * @return {Promise<string[]>} 失败步骤标签
@@ -556,17 +573,16 @@ async function runPhase(label, steps) {
   if (active.length === 0) return []
   console.log(`\n▶ ${label}（${active.length} 项：${active.map((step) => step.label).join(" / ")}）`)
   const started = Date.now()
-  const outcomes = await Promise.all(active.map((step) => runWithRetry(step)))
-  for (const { result, retried } of outcomes) {
-    const { step, code, stdout, stderr, seconds } = result
-    console.log(`\n—— ${step.label} ——（${seconds.toFixed(1)}s${retried ? "，重试一次" : ""}）`)
-    if (stdout) process.stdout.write(stdout)
-    if (stderr) process.stderr.write(stderr)
-    if (code !== 0) {
-      if (isWaived(step)) console.log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
-      else console.log(`✖ ${step.label} 失败`)
-    }
-  }
+  const live = active.length === 1
+  if (live) console.log(`\n▶ ${active[0].label} 开始（实时输出）`)
+  const outcomes = await Promise.all(
+    active.map(async (step) => {
+      const outcome = await runWithRetry(step, { live })
+      if (!live) reportOutcome(outcome)
+      return outcome
+    }),
+  )
+  if (live) reportOutcome(outcomes[0], { live: true })
   console.log(`◀ ${label} 完成（${((Date.now() - started) / 1000).toFixed(1)}s）`)
   return outcomes.filter(({ result }) => result.code !== 0 && !isWaived(result.step)).map(({ result }) => result.step.label)
 }
@@ -602,7 +618,7 @@ async function runTestsPhase(label, steps) {
 }
 
 /**
- * 串行执行收尾步骤：捕获输出后回放，失败命中环境抖动特征时重试一次。
+ * 串行执行收尾步骤：输出实时转发，失败命中环境抖动特征时重试一次。
  * @param {object[]} steps 步骤定义
  * @return {Promise<string[]>} 失败步骤标签
  */
@@ -613,10 +629,8 @@ async function runSerial(steps) {
       console.log(`\n⊘ ${step.label}（${step.skip}，跳过）`)
       continue
     }
-    console.log(`\n▶ ${step.label}`)
-    const { result, retried } = await runWithRetry(step)
-    if (result.stdout) process.stdout.write(result.stdout)
-    if (result.stderr) process.stderr.write(result.stderr)
+    console.log(`\n▶ ${step.label} 开始（实时输出）`)
+    const { result, retried } = await runWithRetry(step, { live: true })
     console.log(`  ⏱ ${result.seconds.toFixed(1)}s${retried ? "（重试一次）" : ""}`)
     if (result.code !== 0) {
       if (isWaived(step)) console.log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)

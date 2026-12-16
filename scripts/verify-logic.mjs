@@ -1,5 +1,7 @@
 // 构建触发面纯函数：只有会影响 dist 的文件才算构建改动，供 verify.mjs 与单测共用
 // 测试文件不参与 tsup 入口，改测试不重建；源码、构建配置与 tsconfig 仍触发
+import { spawn } from "node:child_process"
+
 export const BUILD_TOUCH_FILES = new Set(["package.json", "pnpm-lock.yaml", "tsup.config.ts", "tsup.dev.config.ts"])
 
 // 测试路径：任意层级的 __tests__ 目录，或 *.test.ts 文件
@@ -154,4 +156,39 @@ export function shouldBlockFullRun(input) {
   if (input.entries === null) return { block: false, files: [] }
   const blocking = blockingWorkingTreeChanges(input.entries, input.tasksRel, input.statusByPath)
   return { block: blocking.length > 0, files: blocking.map((entry) => entry.path) }
+}
+
+/**
+ * 运行子进程并捕获完整输出：始终累积 stdout / stderr 供重试判定与失败诊断；
+ * live 为真时在每个 chunk 到达即转发到目标流，避免子进程结束前日志整段空白。
+ * @param {string} command 可执行文件
+ * @param {string[]} args 参数列表
+ * @param {{cwd?: string, shell?: boolean, env?: NodeJS.ProcessEnv, live?: boolean, stdoutSink?: {write(chunk: string): unknown}, stderrSink?: {write(chunk: string): unknown}}} [options] 运行选项
+ * @return {Promise<{code: number, stdout: string, stderr: string, seconds: number}>} 退出码、完整输出与耗时
+ */
+export function runProcessCaptured(command, args, options = {}) {
+  const started = Date.now()
+  const live = Boolean(options.live)
+  const stdoutSink = options.stdoutSink ?? process.stdout
+  const stderrSink = options.stderrSink ?? process.stderr
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { cwd: options.cwd, shell: options.shell, env: options.env })
+    let stdout = ""
+    let stderr = ""
+    child.stdout.setEncoding("utf8")
+    child.stderr.setEncoding("utf8")
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk
+      if (live) stdoutSink.write(chunk)
+    })
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk
+      if (live) stderrSink.write(chunk)
+    })
+    child.on("error", (err) => {
+      if (live) stderrSink.write(`${err}\n`)
+      resolve({ code: 1, stdout, stderr: `${stderr}${err}`, seconds: (Date.now() - started) / 1000 })
+    })
+    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr, seconds: (Date.now() - started) / 1000 }))
+  })
 }
