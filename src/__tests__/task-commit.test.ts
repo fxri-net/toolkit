@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { assertNoPendingReports, commitTask, parseRegisteredPaths, readPendingReports, writePendingReport } from "../task/commit"
+import { advanceBase, assertParentUnchanged } from "../task/commit-guard"
 import { markReportShown, presentPendingReport } from "../task/report"
 import { markPlanShown } from "../task/plan"
 import { cacheKeyFor } from "../task/cache-key"
@@ -494,6 +495,42 @@ describe("任务级提交隔离", () => {
     expect((await verifyTask({ taskDir, key: "任务丁", cwd: dir })).ok).toBe(true)
     const result = commitTask({ taskDir, key: "任务丁", message: "修改：提交丁", cwd: dir })
     expect(result.task).toBe("20261201-测试-任务丁")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("并发推进时首次切基线、二次明确报错", () => {
+    expect(advanceBase("aaaa1111", "bbbb2222", 0)).toBe("bbbb2222")
+    expect(advanceBase("aaaa1111", "", 0)).toBeNull()
+    expect(() => advanceBase("aaaa1111", "bbbb2222", 1)).toThrow("被其他会话推进")
+    expect(() => assertParentUnchanged("aaaa1111", "bbbb2222")).toThrow("提交基线已变化")
+    expect(() => assertParentUnchanged("aaaa1111", "aaaa1111")).not.toThrow()
+  })
+
+  it("空仓库首次提交以空树为基线完成", () => {
+    const dir = tempDir("fxts-tk-commit-empty-")
+    const git = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" })
+    git(["init", "-q"])
+    git(["config", "user.name", "测试"])
+    git(["config", "user.email", "test@example.com"])
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务己", ["a.txt"])
+    stamp(dir, taskDir, "任务己", ["a.txt"])
+    const result = commitTask({ taskDir, key: "任务己", message: "新增：首次提交", cwd: dir })
+    expect(result.commit).toBeTruthy()
+    expect(git(["log", "--oneline"]).trim().split("\n")).toHaveLength(1)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("非 git 项目给出明确的不支持提示", () => {
+    const dir = tempDir("fxts-tk-commit-nogit-")
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务庚", ["a.txt"])
+    stamp(dir, taskDir, "任务庚", ["a.txt"])
+    expect(() => commitTask({ taskDir, key: "任务庚", message: "新增：非 git", cwd: dir })).toThrow("不是 git 仓库")
     rmSync(dir, { recursive: true, force: true })
   })
 

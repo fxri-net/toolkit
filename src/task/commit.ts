@@ -19,6 +19,7 @@ import { startStateIssue } from "./start-state"
 import { parseRegisteredPaths } from "./registered-paths"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { cacheKeyFor } from "./cache-key"
+import { advanceBase, assertParentUnchanged } from "./commit-guard"
 
 export interface TaskCommitInput {
   taskDir: string
@@ -306,6 +307,12 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const trailers = [`Task: ${taskKey}`, ...waivers.map((waiver) => `Gate-Waiver: ${waiver.id}`)]
   const message = `${input.message.trimEnd()}\n\n${trailers.join("\n")}`
 
+  // 非 git 项目无法按登记路径切分提交：先给明确结论，不回落到 git 的用法输出
+  const insideWorkTree = git(cwd, ["rev-parse", "--is-inside-work-tree"])
+  if (insideWorkTree.status !== 0 || (insideWorkTree.stdout ?? "").trim() !== "true") {
+    throw new Error("当前目录不是 git 仓库：task commit 不可用，请改用 git 手工提交，或先初始化仓库")
+  }
+
   const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
   if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
   if (!(changed.stdout ?? "").trim()) throw new Error("登记的文件没有改动，无需提交")
@@ -315,28 +322,39 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   try {
     // 并发守卫：临时索引必须基于当前 HEAD。其他会话在准备提交期间推进 HEAD 时，
     // 用旧树提交会把对方已提交的改动静默回退，因此每次基于最新 HEAD 重建索引，最多重试一次。
-    let base = (git(cwd, ["rev-parse", "HEAD"]).stdout ?? "").trim()
+    // 空仓库没有 HEAD：以空索引为基线（null 表示还没有基线），保证首次提交可用。
+    // rev-parse 在未出生分支上会把 "HEAD" 原样写到 stdout，必须用 --verify + 退出码判有效性。
+    const headResult = git(cwd, ["rev-parse", "--verify", "HEAD"])
+    let headAtStart = headResult.status === 0 ? (headResult.stdout ?? "").trim() : ""
+    let base: string | null = headAtStart !== "" ? headAtStart : null
     for (let attempt = 0; ; attempt++) {
-      const read = git(cwd, ["read-tree", base], env)
+      // 还没有基线时用 --empty 建空索引，再由 write-tree 生成真实基线对象（不写死空树哈希）
+      const read = git(cwd, ["read-tree", base === null ? "--empty" : base], env)
       if (read.status !== 0) throw new Error(read.stderr.trim() || "读取 HEAD 索引失败")
+      if (base === null) {
+        const written = git(cwd, ["write-tree"], env)
+        if (written.status !== 0) throw new Error(written.stderr.trim() || "生成空树基线失败")
+        base = (written.stdout ?? "").trim()
+      }
       const add = git(cwd, ["add", "--", ...scoped], env)
       if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
-      const diff = git(cwd, ["diff", "--cached", "--quiet"], env)
+      const diff = git(cwd, ["diff", "--cached", "--quiet", base], env)
       if (diff.status === 0) throw new Error("登记文件与 HEAD 无差异，无需提交")
-      const current = (git(cwd, ["rev-parse", "HEAD"]).stdout ?? "").trim()
-      if (current !== base) {
-        if (attempt >= 1) {
-          throw new Error(`HEAD 在准备提交期间被其他会话推进（${base.slice(0, 8)} → ${current.slice(0, 8)}）：本次未提交，请重试`)
-        }
-        base = current
+      const currentResult = git(cwd, ["rev-parse", "--verify", "HEAD"])
+      const current = currentResult.status === 0 ? (currentResult.stdout ?? "").trim() : ""
+      if (current !== headAtStart) {
+        const next = advanceBase(headAtStart, current, attempt)
+        headAtStart = current
+        base = next
         continue
       }
       const commit = git(cwd, ["commit", "-m", message], env)
       if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
       // 提交后复核父提交：git 以提交时刻的 HEAD 为父，若期间又被推进即说明本次提交基于旧树，明确报错不静默
-      const parent = (git(cwd, ["rev-parse", "HEAD^"]).stdout ?? "").trim()
-      if (parent !== base) {
-        throw new Error(`提交基线已变化（期望 ${base.slice(0, 8)}、实际父提交 ${parent.slice(0, 8)}）：可能有并发提交，请核对后重新提交`)
+      // 首次提交没有父提交，跳过该复核
+      if (headAtStart !== "") {
+        const parent = (git(cwd, ["rev-parse", "HEAD^"]).stdout ?? "").trim()
+        assertParentUnchanged(headAtStart, parent)
       }
       break
     }
