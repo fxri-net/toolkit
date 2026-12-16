@@ -118,7 +118,7 @@ describe("validateTasks 三段真源校验", () => {
   it("纯英文项目不误报", () => {
     const dir = taskDir()
     putTask(dir, "20260903-唐启云-fix-login-timeout.md", "Fix login timeout")
-    expect(validateTasks(dir).issues).toHaveLength(0)
+    expect(validateTasks(dir, dir).issues).toHaveLength(0)
     rmSync(dir, { recursive: true, force: true })
   })
 

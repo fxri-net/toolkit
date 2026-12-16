@@ -23,7 +23,7 @@ describe("文件卫生软告警", () => {
   it("含 UTF-8 BOM：告警但不阻断（errorCount 仍为 0）", () => {
     const dir = makeTaskDir("fxts-tk-hyg-")
     writeRaw(dir, "20260903-唐启云-BOM.md", "\uFEFF" + taskRaw("\n"))
-    const result = validateTasks(dir)
+    const result = validateTasks(dir, dir)
     expect(result.errorCount).toBe(0)
     const hit = result.issues.find((i) => i.message.includes("BOM"))
     expect(hit?.level).toBe("warn")

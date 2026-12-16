@@ -15,7 +15,7 @@ describe("UTF-8 BOM 兼容", () => {
     mkdirSync(join(dir, "active", "202609"), { recursive: true })
     // "\uFEFF" 前缀写盘即产生 EF BB BF 字节序（模拟 PowerShell utf8 写出）
     writeFileSync(join(dir, "active", "202609", "20260905-唐启云-BOM任务.md"), "\uFEFF" + TASK, "utf8")
-    const result = validateTasks(dir)
+    const result = validateTasks(dir, dir)
     expect(result.errorCount).toBe(0)
     rmSync(dir, { recursive: true, force: true })
   })
