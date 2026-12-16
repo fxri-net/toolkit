@@ -1,14 +1,14 @@
 // 构建触发面：测试文件不触发构建，源码、构建配置与 tsconfig 仍触发
 import { describe, expect, it } from "vitest"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { blockingWorkingTreeChanges, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../task/verify-task"
+import { tempDir } from "./helpers"
 
 describe("task verify 映射测试调用", () => {
   it("存在本地 vitest 入口时以 node 直启并保留覆盖率与套件参数", () => {
-    const dir = mkdtempSync(join(tmpdir(), "fxts-verify-runner-"))
+    const dir = tempDir("fxts-tk-verify-runner-")
     try {
       mkdirSync(join(dir, "node_modules", "vitest"), { recursive: true })
       mkdirSync(join(dir, "node_modules", ".bin"), { recursive: true })
@@ -36,7 +36,7 @@ describe("task verify 映射测试调用", () => {
   })
 
   it("缺少本地 vitest 入口时回退命令名", () => {
-    const dir = mkdtempSync(join(tmpdir(), "fxts-verify-runner-fallback-"))
+    const dir = tempDir("fxts-tk-verify-runner-fallback-")
     try {
       expect(localNodeToolEntry(dir, "vitest")).toBeNull()
     } finally {
