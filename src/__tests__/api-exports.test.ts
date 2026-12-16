@@ -21,6 +21,10 @@ describe("Node API 导出面与文档一致", () => {
     expect(typeof api.findLeakCandidates).toBe("function")
   })
 
+  it("导出 runChild 供外部脚本复用", () => {
+    expect(typeof api.runChild).toBe("function")
+  })
+
   it("configStatus 返回三层报告结构", () => {
     const dir = tempDir("fxts-tk-api-exports-")
     try {

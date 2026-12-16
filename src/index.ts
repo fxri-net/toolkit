@@ -33,6 +33,10 @@ export type {
 // privacy 域
 export { redactText } from "./privacy/redact"
 
+// 子进程执行域
+export { runChild } from "./child-process"
+export type { ChildHeartbeat, ChildOutputMode, ChildRunOptions, ChildRunResult, OutputSink } from "./child-process"
+
 // 开关与配置域
 export { parseBool, resolveEnabled } from "./switch"
 export { loadToolkitConfig, getConfigSection, resetToolkitConfigCache, resolveTaskDir } from "./config"

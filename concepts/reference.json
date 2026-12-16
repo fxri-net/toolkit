@@ -47,6 +47,7 @@
     "side-effect-isolation": { "commands": ["toolkit skill"], "skills": [], "templates": [], "checks": ["src/command-registry.ts", "src/__tests__/command-registry.test.ts"] },
     "single-source": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/check-consistency.mjs", "scripts/version-surfaces.mjs"] },
     "skill-distribution": { "commands": ["toolkit skill"], "skills": ["fxri-writing-skill"], "templates": [], "checks": [] },
+    "streaming-child-output": { "commands": ["toolkit task"], "skills": [], "templates": [], "checks": ["src/child-process.ts", "src/__tests__/child-process.test.ts"] },
     "structural-isolation": { "commands": ["toolkit workspace", "toolkit status"], "skills": ["fxri-plan-task"], "templates": [], "checks": [] },
     "task-lifecycle": { "commands": ["toolkit task"], "skills": ["fxri-plan-task", "fxri-plan-recap"], "templates": [], "checks": [] },
     "test-tiers": { "commands": [], "skills": ["fxri-test-tty"], "templates": [], "checks": [] },

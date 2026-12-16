@@ -59,7 +59,8 @@
     { "text": "为什么只检查部分文件", "expect": "history-integrity-check" },
     { "text": "整体重命名要改哪些地方", "expect": "holistic-rename" },
     { "text": "从根源上修复，不要补丁式处理", "expect": "root-cause-fix" },
-    { "text": "判不准意图时直接开工还是先问", "expect": "intent-judgment" }
+    { "text": "判不准意图时直接开工还是先问", "expect": "intent-judgment" },
+    { "text": "CI 单测日志跑完才输出", "expect": "streaming-child-output" }
   ],
   "paraphrases": [
     { "text": "帮我把提交历史整理一下", "expect": "history-compaction" },
@@ -71,7 +72,8 @@
     { "text": "配置总是被静默忽略", "expect": "fail-loud" },
     { "text": "删除前先预览一下", "expect": "safe-delete" },
     { "text": "想让技能只对公司项目生效", "expect": "scope" },
-    { "text": "升级后配置丢了", "expect": "migration-backup" }
+    { "text": "升级后配置丢了", "expect": "migration-backup" },
+    { "text": "长耗时命令看起来像卡死", "expect": "streaming-child-output" }
   ],
   "negatives": ["今天天气怎么样", "帮我买杯咖啡", "把颜色改成蓝色", "随便聊聊"]
 }

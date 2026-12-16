@@ -114,6 +114,27 @@ languages.en = {
 | `parseBool(value, fallback)` | 布尔解析（认 `0/1`、`true/false`、`on/off`、`yes/no`） |
 | `resolveEnabled(cli, envKey, config, fallback)` | 三档开关合并：CLI 参数 > 环境变量 > 配置 > 默认 |
 
+## 子进程执行
+
+| 函数 / 类型 | 说明 |
+| --- | --- |
+| `runChild(options)` | 运行子进程并按 `mode` 处理输出，返回 `ChildRunResult`；模式取 `live` / `prefix` / `capture` / `inherit` |
+| `ChildRunOptions` / `ChildOutputMode` | 命令、参数、工作目录、环境变量、shell、输出模式、输出目标与心跳配置 |
+| `OutputSink` / `ChildHeartbeat` / `ChildRunResult` | 输出目标最小接口、静默心跳配置与统一返回结构（`code` / `signal` / `stdout` / `stderr` / `seconds` / `error?`） |
+
+四个模式分别为：`live` 实时转发并捕获完整输出，`prefix` 按行加前缀转发，`capture` 只捕获不回显，`inherit` 直接继承 stdio。
+
+```typescript
+import { runChild } from "@fxri/toolkit"
+
+const result = await runChild({
+  command: "pnpm",
+  args: ["test"],
+  mode: "live",
+  heartbeat: { intervalMs: 60000, label: "单测" },
+})
+```
+
 ## 会话反查（审计用）
 
 | 函数 | 说明 |

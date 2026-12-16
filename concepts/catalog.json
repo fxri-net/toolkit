@@ -1680,6 +1680,38 @@
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
       "examples": ["PowerShell 重定向写 UTF-16 导致下游乱码，改用 UTF-8"]
+    },
+    {
+      "id": "streaming-child-output",
+      "name": "子进程流式输出",
+      "aliases": ["子进程进度", "日志流式", "长耗时命令输出"],
+      "category": "platform",
+      "summary": "长耗时子进程边执行边转发输出，需要诊断时同时捕获，避免日志结束后才整段出现。",
+      "problem": "长耗时命令的日志被整段缓存，运行期间没有输出，使用者误判卡死，流水线也无法显示真实进度。",
+      "value": ["运行进度可见", "重试与失败诊断仍可保留", "并行日志不互相穿插"],
+      "adoptionLevel": "tooling",
+      "triggers": ["日志跑完才输出", "单测日志不实时", "长耗时命令没有进度", "子进程输出整段延迟", "实时转发子进程日志", "看起来像卡死"],
+      "signals": ["长耗时步骤长时间无输出", "日志在进程结束才整段出现", "并行子进程输出互相穿插", "JSON 输出混入进度日志"],
+      "variants": [
+        { "id": "live-stream", "name": "实时转发", "summary": "边执行边转发输出，同时捕获完整文本供重试与失败诊断。" },
+        { "id": "line-prefix", "name": "行前缀隔离", "summary": "并行步骤按行加统一前缀输出，避免日志互相穿插。" },
+        { "id": "quiet-capture", "name": "静默捕获", "summary": "短查询与机器消费只收集输出，不向终端转发。" },
+        { "id": "inherit-stdio", "name": "继承终端", "summary": "无需解析且依赖终端交互的命令直接继承标准输入输出。" },
+        { "id": "idle-heartbeat", "name": "静默心跳", "summary": "长任务无输出超过阈值时写一条仍在运行与已用时的提示行。" }
+      ],
+      "related": ["output-contract", "fail-loud", "cross-platform"],
+      "adoption": {
+        "prerequisites": ["识别哪些命令可能长时间运行", "明确哪些场景需要捕获输出做判定或诊断"],
+        "steps": [
+          { "title": "统一执行器", "detail": "封装一个子进程执行器，提供实时转发、行前缀、静默捕获、继承终端四种模式与统一返回结构。" },
+          { "title": "输出分流", "detail": "进度、生命周期与心跳走 stderr；机器可读结果走 stdout，JSON 模式只捕获不转发。" },
+          { "title": "并发与心跳", "detail": "串行与单步实时转发；并行步骤按行前缀或完成整块输出；静默超过阈值输出换行心跳，流水线日志不用回车覆盖。" },
+          { "title": "重试与收尾", "detail": "始终捕获完整输出供重试判定；实时展示后不重复回放，子进程启动错误与信号退出保留可见错误与退出码。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["长耗时单测边跑边输出每个用例进度，结束后给出汇总", "JSON 模式只输出结构化结果，进度日志全部走 stderr"]
     }
   ],
   "bundles": [

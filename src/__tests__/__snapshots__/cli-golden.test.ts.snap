@@ -44,7 +44,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 7、技能 11、概念 57、命令组 18
+能力简报：规则模块 7、技能 11、概念 58、命令组 18
 
 规则模块（7）：
   role｜角色定位
@@ -68,7 +68,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   fxri-writing-docs <version>
   fxri-writing-skill <version>
 
-概念（57）：
+概念（58）：
   test-tiers｜测试分层
   single-source｜单一真源
   coverage-tiers｜覆盖率分层
@@ -126,6 +126,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   config-layers｜配置分层
   output-contract｜输出契约
   encoding-eol｜文本编码与行尾
+  streaming-child-output｜子进程流式输出
 
 命令组（18）：
   setup
