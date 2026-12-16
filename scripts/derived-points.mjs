@@ -30,8 +30,12 @@ export const HINTS = [
   },
 ]
 
-// 对外行为所在面：这些路径发生改动时，应同时附带一条变更说明
-const BEHAVIOR_PREFIXES = ["src/", "templates/", "skills/", "concepts/"]
+// 对外可见面：这些路径发生改动时，应同时附带一条变更说明
+const BEHAVIOR_PREFIXES = ["src/", "templates/", "skills/", "concepts/", "docs/"]
+const BEHAVIOR_FILES = ["README.md", "SPEC.md"]
+// 生成物与测试不参与：测试在下方按 __tests__ 排除，变更日志由发版生成
+const BEHAVIOR_EXEMPT_FILES = ["docs/changelog.md"]
+const BEHAVIOR_EXEMPT_PREFIXES = ["docs/changelog/"]
 
 /**
  * 按改动面收集人工确认项。
@@ -63,7 +67,9 @@ export function collectHints(changed, added) {
  */
 export function missingChangeNote(changed) {
   if (changed.some((path) => /^\.changeset\/.+\.md$/.test(path))) return false
-  return changed.some(
-    (path) => BEHAVIOR_PREFIXES.some((prefix) => path.startsWith(prefix)) && !path.includes("__tests__/"),
-  )
+  return changed.some((path) => {
+    if (path.includes("__tests__/")) return false
+    if (BEHAVIOR_EXEMPT_FILES.includes(path) || BEHAVIOR_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix))) return false
+    return BEHAVIOR_FILES.includes(path) || BEHAVIOR_PREFIXES.some((prefix) => path.startsWith(prefix))
+  })
 }

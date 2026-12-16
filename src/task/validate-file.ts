@@ -289,10 +289,16 @@ export function specFaceIssues(name: string, lines: string[], fmEnd: number): Ch
   return issues
 }
 
-// 变更集面结论（硬错误）：规范面必须对「变更集」下结论，避免用户可感知的交付默认跳过变更集
+// 项目是否使用 changesets：根目录存在 .changeset/ 目录时才启用变更集面约束
+export function projectUsesChangesets(root: string): boolean {
+  return existsSync(join(root, ".changeset"))
+}
+
+// 变更集面结论（硬错误）：项目使用 changesets 时，规范面必须对「变更集」下结论，避免用户可感知的交付默认跳过变更集
 // 结论闭集：已同步（须给存在且已登记的 .changeset/*.md）/ 不建（理由）/ 无触达（理由）
-// 变更集是待发布记账条目，主日志由发版合成，不属任务阶段产物，故只认 .changeset 路径
+// 未使用 changesets 的项目不要求变更集面；变更集是待发布记账条目，主日志由发版合成，不属任务阶段产物，故只认 .changeset 路径
 export function changesetFaceIssues(name: string, content: string, root: string): CheckIssue[] {
+  if (!projectUsesChangesets(root)) return []
   const lines = stripBom(content).split(/\r?\n/)
   const fmEnd = FRONTMATTER_RE.exec(content)?.[0].split(/\r?\n/).length ?? 0
   const index = lines.slice(fmEnd).findIndex((line) => SPEC_FACE_RE.test(line))

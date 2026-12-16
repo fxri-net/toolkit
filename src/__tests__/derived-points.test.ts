@@ -97,12 +97,39 @@ describe("派生点清单：人工确认项", () => {
     expect(hints.filter((hint) => hint.id === "skill-version")).toHaveLength(1)
   })
 
-  it("触及对外行为面且无变更说明时判定缺失", () => {
+  it("触及用户可见面且无变更说明时判定缺失", () => {
     expect(missingChangeNote(["src/commands/docs.ts"])).toBe(true)
     expect(missingChangeNote(["src/commands/docs.ts", ".changeset/demo.md"])).toBe(false)
+    expect(missingChangeNote(["README.md"])).toBe(true)
+    expect(missingChangeNote(["SPEC.md"])).toBe(true)
+    expect(missingChangeNote(["docs/guide/tasks.md"])).toBe(true)
   })
 
-  it("仅文档改动不要求变更说明", () => {
-    expect(missingChangeNote(["docs/guide/tasks.md"])).toBe(false)
+  it("仅测试、仓库脚本与生成日志不要求变更说明", () => {
+    expect(missingChangeNote(["src/__tests__/a.test.ts"])).toBe(false)
+    expect(missingChangeNote(["scripts/verify.mjs"])).toBe(false)
+    expect(missingChangeNote(["docs/changelog.md"])).toBe(false)
+    expect(missingChangeNote(["docs/changelog/1.x.md"])).toBe(false)
+  })
+
+  it("使用 changesets 的自检现场触及用户可见面无变更说明时退出 1", () => {
+    const { root } = createFixture("ok")
+    spawnSync("git", ["init"], { cwd: root, encoding: "utf8" })
+    mkdirSync(join(root, ".changeset"), { recursive: true })
+    writeFileSync(join(root, ".changeset", "config.json"), "{}\n", "utf8")
+    mkdirSync(join(root, "docs"), { recursive: true })
+    writeFileSync(join(root, "docs", "index.md"), "示例\n", "utf8")
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("未附变更说明")
+  })
+
+  it("未使用 changesets 的自检现场不因缺变更说明阻断", () => {
+    const { root } = createFixture("ok")
+    spawnSync("git", ["init"], { cwd: root, encoding: "utf8" })
+    mkdirSync(join(root, "docs"), { recursive: true })
+    writeFileSync(join(root, "docs", "index.md"), "示例\n", "utf8")
+    const result = run(root)
+    expect(result.status).toBe(0)
   })
 })

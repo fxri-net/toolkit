@@ -124,12 +124,15 @@ if (!quiet && gitReady && hasActiveTasks()) {
   if (warns.length > 0) console.log(`触达登记比对（不阻断）：\n${warns.join("\n")}`)
 }
 
+// 变更说明硬门：项目使用 changesets 且触及用户可见面时，必须同时修改或新增 .changeset/*.md
+if (gitReady && existsSync(join(root, ".changeset")) && missingChangeNote(changed)) {
+  console.error("✖ 触及用户可见面但未附变更说明：请新增或更新 .changeset/*.md，并登记到任务档")
+  process.exit(1)
+}
+
 // 人工确认项：门禁内静默，避免每次全量门禁重复打印同样的提醒
 if (!quiet && gitReady) {
   const hints = collectHints(changed, added)
-  if (missingChangeNote(changed)) {
-    hints.push({ id: "change-note", message: "触及对外行为面但未附变更说明", command: "在 .changeset/ 新增一条（patch）" })
-  }
   if (hints.length > 0) {
     console.log("派生点提示（不阻断）：")
     for (const hint of hints) console.log(`  - ${hint.message}；${hint.command}`)

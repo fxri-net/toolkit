@@ -92,6 +92,13 @@ describe("task review 取证", () => {
     expect(hits("合规")).toHaveLength(0)
   })
 
+  it("未使用 changesets 的项目不要求变更集面结论", () => {
+    const dir = makeTaskDir()
+    const faces = "## 影响范围\n\n- 文件：src/a.ts\n- 规范面：能力自身 已同步；文档 无触达"
+    writeActiveTask(dir, "20260903-唐启云-未用变更集.md", { title: "未用变更集", body: faces })
+    expect(validateTasks(dir, dir).issues.filter((i) => i.check === "changeset-face")).toHaveLength(0)
+  })
+
   it("取证全程不写盘：目录内文件集合前后一致", () => {
     const dir = makeTaskDir()
     writeActiveTask(dir, "20260903-唐启云-甲.md", { title: "甲" })
