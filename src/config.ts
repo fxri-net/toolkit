@@ -53,6 +53,13 @@ export const CONFIG_LEGACY_KEYS: Readonly<Record<string, string>> = {
   "usage.skills.mode": "usage.skill.mode",
 }
 
+// 读取兼容的键级旧键：业务读取实现会兼容旧键，config status 须与行为一致地显示“读取兼容生效”
+export const CONFIG_READ_COMPAT_KEYS: ReadonlySet<string> = new Set([
+  "usage.skills.exclude",
+  "usage.skills.include",
+  "usage.skills.mode",
+])
+
 // 旧段名命中记录：结构化返回给 config status，加载期不逐命令告警
 
 // 展示键清单（钉死四项）与其期望类型：类型非法的键按未写处理；该清单 ⊇ 环境变量覆盖组目标键（不变式）
@@ -77,7 +84,7 @@ export interface ConfigFallback {
 }
 
 // 旧段名 / 旧键路径命中记录：只作诊断展示（config status），加载期不再打印，避免每条命令重复提示
-// applied 为 true 表加载期已按新路径生效（旧段名自动迁移）；false 表不生效、须迁移（旧键路径直接报错）
+// applied 为 true 表加载期已按新路径生效（旧段名自动迁移或读取兼容旧键）；false 表不生效、须迁移（旧键路径直接报错）
 export interface ConfigLegacySection {
   layer: ConfigLayerName
   file: string
@@ -361,7 +368,7 @@ function normalizeLegacySections(layer: ConfigLayerName, filePath: string, confi
   }
   for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_KEYS)) {
     if (!hasUsablePath(config, legacy)) continue
-    hits.push({ layer, file: filePath, from: legacy, to: canonical, duplicated: hasUsablePath(config, canonical), applied: false })
+    hits.push({ layer, file: filePath, from: legacy, to: canonical, duplicated: hasUsablePath(config, canonical), applied: CONFIG_READ_COMPAT_KEYS.has(legacy) })
   }
   return hits
 }

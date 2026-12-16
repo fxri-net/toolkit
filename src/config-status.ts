@@ -149,6 +149,13 @@ function legacySectionItems(legacy: ConfigLegacySection[]): ConfigStatusItem[] {
         message: `旧配置键「${item.from}」已更名为「${item.to}」，当前不再生效（${item.file}）；${fix}，或手工把键名改为「${item.to}」`,
       }
     }
+    if (item.from.includes(".")) {
+      return {
+        level: "info" as const,
+        scope: "配置",
+        message: `旧配置键「${item.from}」已更名为「${item.to}」，当前读取兼容生效（${item.file}）${item.duplicated ? "；同名新键已存在，以新键为准" : ""}；${fix}，或手工把键名改为「${item.to}」`,
+      }
+    }
     return {
       level: "info" as const,
       scope: "配置",

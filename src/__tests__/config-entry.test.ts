@@ -270,7 +270,7 @@ describe("旧段名迁移提示", () => {
     }
   })
 
-  it("usage.skills 旧键登记为待迁移但不生效", () => {
+  it("usage.skills 旧键登记为读取兼容待迁移", () => {
     writeFileSync(join(project, ".toolkitrc.json"), `${JSON.stringify({ usage: { skills: { mode: "all" } } })}\n`, "utf8")
     resetToolkitConfigCache()
     expect(inspectConfigLayers(project).legacy).toEqual([
@@ -280,7 +280,7 @@ describe("旧段名迁移提示", () => {
         from: "usage.skills.mode",
         to: "usage.skill.mode",
         duplicated: false,
-        applied: false,
+        applied: true,
       },
     ])
   })

@@ -68,6 +68,18 @@ describe("旧段名迁移提示按层给命令", () => {
   })
 })
 
+describe("configStatus 读取兼容旧键提示", () => {
+  it("usage.skills 旧键显示读取兼容生效而非不再生效", () => {
+    writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ usage: { skills: { mode: "all" } } }), "utf8")
+    const start = makeDir("fxts-tk-cfgst-usage-")
+    const report = configStatus(start)
+    const item = report.items.find((entry) => entry.message.includes("usage.skills.mode"))
+    expect(item?.level).toBe("info")
+    expect(item?.message).toContain("读取兼容")
+    expect(item?.message).not.toContain("不再生效")
+  })
+})
+
 describe("configStatus 三层现场", () => {
   it("三层全空：给正结论、来源全默认、无待处理项", () => {
     const start = makeDir("fxts-tk-cfgst-empty-")
