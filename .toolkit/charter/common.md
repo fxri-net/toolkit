@@ -48,10 +48,11 @@
   - 谓词：返回 boolean 一律 `is` / `has` / `can` / `should` 开头，匹配类可用 `matches*`；禁止负向命名（`lacksX` 改为 `hasX` 并在调用处取反）。
   - 参数：配置对象用 `options`、已加载配置用 `config`、路径用 `dir` / `file` / `path`；不用 `opts`、`cfg` 一类简写。
   - 文件：kebab-case；角色后缀主体在前（`cli-main.ts`、`cli-guard.ts`），不新增 `-cmd` 一类后缀。
-  - 前缀：当前源码不使用 `fx` 前缀；新增前缀须先立目录与白名单（如跨模块基础封装层），通用能力（文件、路径、时间、版本）与业务域（scope / skills / tasks / usage / changelog）一律不加前缀；包名 `@fxri/toolkit`、技能名 `fxri-*` 保持既有。
+  - 前缀：当前源码不使用 `fx` 前缀；新增前缀须先立目录与白名单（如跨模块基础封装层），通用能力（文件、路径、时间、版本）与业务域（scope / skill / task / usage / changelog）一律不加前缀；包名 `@fxri/toolkit`、技能名 `fxri-*` 保持既有。
+  - 目录与命名分层：源码能力实现模块用单数（如 `task`、`skill`、`rule`、`concept`、`gate`）；层级 / 注册 / 集合目录、内容集合与语义集合保留复数（如 `commands`、`docs`、顶层 `skills/` / `concepts/` / `templates/rules/`、数组与多值参数）；JSON / 配置字段数组属性用复数、非数组对象属性用单数。
   - 全局命名空间：环境变量一律 `FX_TOOLKIT_<用途>`，不写 `FX_<用途>`（多产品并存会串）；文件与目录优先放进 `.toolkit/`、`~/.toolkit/`、`.toolkitrc*.json` 等产品目录，必须落在通用目录时文件名带 `toolkit`；生成文件的标记键同样带 `toolkit`（如 `toolkit-usage-hooks`）。例外：任务目录下的 `.archive.lock` 位于共享任务目录，文件名不随默认目录迁移改名，维持不改。
   - 封装优先：文件读写与主目录解析只走 `readTextFile` / `writeFileAtomic` / `getHomeDir`；终端样式等跨命令的展示能力收敛到单一模块（如 `src/term-style.ts`）并落 lint 门禁，禁止在各命令内联 ANSI 转义。
-  - 存量策略：未发布与内部实现一律整体改名，不留双读双写、回退分支或相对 / 绝对双形态；仅已发布且被外部消费的面保留只读兼容，并写明移除版本与告警文案，不无限期保留。运行时产物命名以 `docs/guide/git.md` 与 `src/runtime-artifacts.ts` 为单源，新增产物先登记 kind。
+  - 存量策略：未发布与内部实现一律整体改名，不留双读双写、回退分支或相对 / 绝对双形态；纯参数、导出与机器输出字段不保留旧名 / 别名；用户电脑上已落盘的配置 / 状态字段改名须保留兼容读取或明确迁移提示，接入 `config status` 与 `toolkit upgrade` / `task init` 重写并写明移除版本；可重建缓存不迁移，历史归档与历史修订不改，已有迁移面保留并回归。运行时产物命名以 `docs/guide/git.md` 与 `src/runtime-artifacts.ts` 为单源，新增产物先登记 kind。
 - **反例**：同一读取动作在不同模块分别叫 `readX` / `loadX` / `getX`；布尔函数叫 `pathPresent` / `dirsEqual`；配置对象参数写 `cfg` / `opts`；环境变量只写 `FX_USAGE_DIR`，与同组其它产品撞名；改名后旧名静默失效，用户升级即断。
 - **理由**：命名是检索面与调用面的共同契约；动词、谓词与命名空间不统一时，同一能力会出现多套入口，文档与测试也得各自记住，长期维护成本随模块数增长。
 - **配套**：与 `C-7`「触达核对前置」配套（改名须过文档与门禁触达面）、`C-28`「规则落门禁」配套（可自动检出的命名约束优先落门禁）。

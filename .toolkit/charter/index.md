@@ -40,7 +40,7 @@
 | C-42 | 多系统与多 Shell | 写命令或平台分支时：平台差异只进适配层，两平台各有单测，文档给多平台写法 | platform | [platform.md](./platform.md) |
 | C-43 | 段落级可读性 | 写正文段落时：一段一行、渲染段与逻辑句分号上限指向 `scripts/check-docs-readability.mjs` 常量、中文排版不留多余空格且链接与中英边界留空格、并列 ≥5 改列表 | docs | [docs.md](./docs.md) |
 | C-44 | 自检脚本配假现场 | 改 `scripts/check-*.mjs` 时：每个新增或修改的校验都要有假现场用例（合规通过 / 违规报出），容错分支同样要锁 | testing | [testing.md](./testing.md) |
-| C-45 | 命名与封装统一 | 写代码或命名时：动词族与谓词形态固定、参数用 options/config；未发布与内部实现整体改名不留兼容层，仅已发布且被外部消费的面保留只读兼容；细则见 common.md | common | [common.md](./common.md) |
+| C-45 | 命名与封装统一 | 写代码或命名时：能力模块单数、层 / 集合与语义复数，JSON 数组复数非数组对象单数；内部改名不留旧名，用户配置改名须兼容迁移；细则见 common.md | common | [common.md](./common.md) |
 | C-46 | 运行时版本基线 | 写代码时：以 engines 为唯一基线、只用基线已稳定 API、最低版本须有 CI 回归入口、类型声明与基线一致 | platform | [platform.md](./platform.md) |
 | C-47 | 交互与入口统一 | 新增或改命令入口 / 交互时：交互走 `cli-ui` 基座，写操作预览 + 确认 + `--yes`，裸命令按域类型给视图，强制交互用 `--interactive`，入口矩阵以 `docs/cli.md` 为准 | common | [common.md](./common.md)、[cli.md](../../docs/cli.md) |
 | C-48 | 单一真源与事实注册表 | 改代码、文档或技能前：同一事实只留一个 owner，按派生 > 指针 > 生成 > 校验选手段，用户可见事实不得只放本仓，新增事实先登记 `F-<n>`；发版入口与派生同步以项目声明为单源 | common | [common.md](./common.md) |
@@ -77,6 +77,7 @@
 | C-83 | 维护者发布前核对 | 发布本包前：核对技能元数据、描述口径、版本与用途表、载体联动与门禁；细则见 hygiene 分册 | hygiene | [hygiene.md](./hygiene.md) |
 | C-84 | 全量门禁放行口径 | 历史整理等不可逆流程需全量回归时：用项目既有全量门禁，不借发布前放行参数；本仓原因分类只接受发布前 / 任务级缺口 | common | [common.md](./common.md)、`scripts/verify.mjs` |
 | C-86 | 技能版本变更的触达面 | 改技能内容或 bump 版本后：`skills/README.md` 与 `docs/guide/skills.md` 两张技能表记入文档触达，否则派生自检报未登记 | hygiene | [hygiene.md](./hygiene.md) |
+| C-87 | 交付资产命名与体量治理 | 处理任务文件名或技能入口时：任务名按码点截断 24 字符并告警，技能入口超 8000 字符须整节下沉 references 不压缩词句并递增版本 | hygiene | [hygiene.md](./hygiene.md) |
 
 ## 三、用法说明
 
