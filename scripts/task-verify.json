@@ -133,6 +133,7 @@
     "src/commands/charter.ts": ["src/__tests__/charter.test.ts"],
     "src/task/report.ts": ["src/__tests__/archive-brief.test.ts", "src/__tests__/task-report.test.ts"],
     "src/scope/project-root.ts": ["src/__tests__/multi-project-discovery.test.ts", "src/__tests__/workspace-unreadable.test.ts"],
+    "src/usage/cli/data.ts": ["src/__tests__/usage-cli.test.ts", "src/__tests__/cli-golden.test.ts"],
     "src/usage/cli/context.ts": ["src/__tests__/usage-import.test.ts"],
     "scripts/check-coverage.mjs": ["src/__tests__/coverage-gate.test.ts"],
     "scripts/verify.mjs": ["src/__tests__/verify-logic.test.ts"],

@@ -17,7 +17,7 @@ import { flushQueue } from "../flush"
 import { recordSkills } from "../record"
 import { eventsToCsv, eventsToJsonl, filterEvents, summarize, unusedSkills } from "../stats"
 import { appendEvent, dedupeStore, purgeEvents, readAllEvents, readIndex, rebuildIndex } from "../store"
-import { createContext, parseImportContent, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, resolveImportFormat, splitNames } from "./context"
+import { createContext, parseImportContent, parseImportFile, parseOlderThanDays, parseSinceOption, parseSource, printJson, printSkillSummary, printTriggers, resolveImportFormat, sourceChoicesText, splitNames } from "./context"
 
 
 // 导出事件：csv / json / jsonl，缺省打印到 stdout；菜单与 export 子命令共用
@@ -154,7 +154,7 @@ export function registerUsageStatsCommands(show: Command): void {
       .option("--limit <count>", "显示条数（默认 20）")
       .option("--since <value>", "起始时间：30d / 24h / 60m / YYYY-MM-DD")
       .option("--agent <name>", "按 Agent 过滤")
-      .option("--source <source>", "按来源过滤：toolkit-first-party / toolkit-third-party / unmanaged / unknown")
+      .option("--source <source>", `按来源过滤：${sourceChoicesText()}`)
       .option("--skill <name>", "按技能过滤")
       .option("--unused", "列出零使用技能（仅 --by skill 有效）")
       .option("--dir <path>", "本次使用的数据目录")

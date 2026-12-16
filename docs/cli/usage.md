@@ -34,6 +34,8 @@ toolkit usage data doctor
 | `show` | 开关、通道、配置路径、数据目录、Hook、上传、队列与计数（默认命令） | `--dir`、`--format json` |
 | `show stats` | 按技能 / 会话 / 触发词聚合 | `--by skill|session|trigger`、`--limit`、`--since`、`--agent`、`--source`、`--skill`、`--unused`、`--dir`、`--format json` |
 
+`show stats` 的文本输出把来源显示为「一方 / 第三方 / 未托管 / 未知」；`--source` 参数与 JSON 输出仍使用机器原值 `toolkit-first-party`、`toolkit-third-party`、`unmanaged`、`unknown`。
+
 ### 事件数据（data）
 
 | 子命令 | 说明 | 主要选项 |

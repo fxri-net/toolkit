@@ -143,6 +143,46 @@ describe("usage CLI", () => {
     expect(readAllEvents(usagePaths(dataDir))).toHaveLength(0)
   })
 
+  it("统计文本与 --source 提示显示中文标签，机器枚举保留在 JSON 与过滤参数", async () => {
+    const input = join(dataDir, "sources.jsonl")
+    const rows: Array<[string, SkillUsageEvent["skillSource"], string]> = [
+      ["fxri-plan-task", "toolkit-first-party", "e-first"],
+      ["fxri-third", "toolkit-third-party", "e-third"],
+      ["other-skill", "unmanaged", "e-unmanaged"],
+      ["mystery-skill", "unknown", "e-unknown"],
+    ]
+    writeFileSync(
+      input,
+      rows.map(([skill, skillSource, eventId]) => JSON.stringify(event({ eventId, skill, skillSource }))).join("\n") + "\n",
+      "utf8",
+    )
+    await run(["data", "import", "--type", "jsonl", "--file", input])
+
+    logs = []
+    await run(["show", "stats"])
+    const statsText = logs.join("\n")
+    for (const label of ["一方", "第三方", "未托管", "未知"]) expect(statsText).toContain(label)
+    expect(statsText).not.toContain("toolkit-first-party")
+    expect(statsText).not.toContain("toolkit-third-party")
+
+    logs = []
+    await run(["show", "stats", "--format", "json"])
+    const payload = JSON.parse(logs.join("\n")) as { data: { bySkill: Array<{ skill: string; source: string }> } }
+    expect(payload.data.bySkill.find((item) => item.skill === "fxri-plan-task")?.source).toBe("toolkit-first-party")
+
+    logs = []
+    await run(["show", "stats", "--source", "toolkit-first-party"])
+    expect(logs.join("\n")).toContain("一方")
+    expect(logs.join("\n")).not.toContain("第三方")
+
+    errors = []
+    await run(["show", "stats", "--source", "bad"])
+    expect(errors.join("\n")).toContain("一方（toolkit-first-party）")
+    expect(errors.join("\n")).toContain("第三方（toolkit-third-party）")
+    expect(process.exitCode).toBe(1)
+    process.exitCode = 0
+  })
+
   it("doctor 输出结构化诊断项，rule 通道下不误报 dsh 桥接条目", async () => {
     const profile = join(home, ".dsh", "profiles", "desktop")
     mkdirSync(profile, { recursive: true })

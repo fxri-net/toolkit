@@ -19,6 +19,14 @@ import type { SkillUsageEvent, UsageConfig, UsageSkillSource } from "../types"
 // 合法来源枚举：CLI 过滤与导入校验共用
 export const SOURCE_VALUES: UsageSkillSource[] = ["toolkit-first-party", "toolkit-third-party", "unmanaged", "unknown"]
 
+// 来源人读标签：文本输出与提示统一显示中文，机器键保持原枚举
+export const SOURCE_LABELS: Record<UsageSkillSource, string> = {
+  "toolkit-first-party": "一方",
+  "toolkit-third-party": "第三方",
+  unmanaged: "未托管",
+  unknown: "未知",
+}
+
 // 运行时上下文：配置、数据目录与路径集合一次算好，避免各命令重复解析
 export interface UsageContext {
   config: UsageConfig
@@ -57,11 +65,16 @@ export function parseOlderThanDays(value: string): number | null {
   return ms / 86_400_000
 }
 
+// 来源可选值提示：帮助与报错共用「中文（原值）」写法
+export function sourceChoicesText(): string {
+  return SOURCE_VALUES.map((value) => `${SOURCE_LABELS[value]}（${value}）`).join(" / ")
+}
+
 // 解析来源过滤：非法取值置退出码并返回 null
 export function parseSource(value: string | undefined): UsageSkillSource | null {
   if (value === undefined) return null
   if ((SOURCE_VALUES as string[]).includes(value)) return value as UsageSkillSource
-  console.error(`⚠️ --source 取值须为 ${SOURCE_VALUES.join(" / ")}`)
+  console.error(`⚠️ --source 取值须为 ${sourceChoicesText()}`)
   process.exitCode = 1
   return null
 }
@@ -191,7 +204,7 @@ export function printSkillSummary(events: SkillUsageEvent[], limit = 20): void {
     return
   }
   for (const item of summary.bySkill.slice(0, limit)) {
-    console.log(`  ${item.skill}  ${item.count} 次 / ${item.sessions} 会话  ${item.source}`)
+    console.log(`  ${item.skill}  ${item.count} 次 / ${item.sessions} 会话  ${SOURCE_LABELS[item.source]}`)
   }
 }
 
