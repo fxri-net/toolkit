@@ -22,6 +22,23 @@ title: Git 纳管范围
 | `.workbuddy/memory/` | ❌ 忽略 | 第三方工具的本机运行态目录（缓存、记忆等）：仅本机有效、不入库；目录存在才体检，可用 `!` 否定，已入库需 `git rm --cached` |
 | 导出产物（`tasks.csv` 等） | 按需 | 一般为临时分析产物，默认忽略 |
 
+## 命名分层
+
+工具写入的路径、文件、标记与环境变量按所在命名空间分层；不同层各取各的前缀，不把 `fxri-` 与 `toolkit` 叠在同一处，也不统一改成 `fxri-toolkit`。判据以工具源码与仓库规范为准，本表只作速查。
+
+| 命名空间 | 写法 | 示例 |
+| --- | --- | --- |
+| 包与命令 | 包名带 `@fxri` 作用域；命令名为 `toolkit` | `@fxri/toolkit`、`toolkit task init` |
+| 项目 / 用户目录与配置 | 优先放进产品目录 | `.toolkit/`、`~/.toolkit/`、`.toolkitrc.json`、`.toolkitrc.local.json` |
+| 环境变量 | 厂商 + 产品两层前缀 | `FX_TOOLKIT_*`（如 `FX_TOOLKIT_REDACT`） |
+| 通用目录可见文件与标记 | 独立可见文件加 `toolkit-` 前缀 | `toolkit-global-rules.md`、`toolkit-workspace.md` |
+| 用户主目录隐藏状态与锁 | 隐藏文件加 `.toolkit-` 前缀 | `.toolkit-rules.json`、`.toolkit-skills.lock` |
+| `.toolkit/` 内产物 | 由目录承担归属，不再重复 `toolkit-` 或 `.toolkit-` 前缀 | `.toolkit/state.json`、`.toolkit/cache/` |
+| 技能名 | 厂商前缀加技能族 | `fxri-plan-task`、`fxri-base-charter` |
+| Agent 固定入口 | 沿用平台固定文件名，只在其中写指向真源的引用 | `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` |
+| 内部机器键 | 新增键用 `fxri.toolkit.<域>`；已发布的旧键与枚举保持兼容不改 | 已有 `fxri.toolkit.skills-state`、`toolkit-first-party` |
+| 测试临时目录 | 仅内部测试与临时文件使用 | `fxts-tk-*` |
+
 ## 运行时产物命名契约
 
 `.toolkit/cache/` 与 `.toolkit/backup/` 下的文件由工具生成，一律遵守同一套命名契约；新增产物必须先在 `src/runtime-artifacts.ts` 登记 kind，并同步本文清单与测试，调用方不得自行拼接路径（单测会扫描并拦截）。
