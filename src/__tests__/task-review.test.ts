@@ -92,6 +92,23 @@ describe("task review 取证", () => {
     expect(hits("合规")).toHaveLength(0)
   })
 
+  it("项目存在公约时要求影响范围记录项目公约留痕，无公约项目跳过", () => {
+    const dir = makeTaskDir()
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    const face = "## 影响范围\n\n- 文件：src/a.ts\n- 规范面：能力自身 已同步；文档 无触达（不改）；技能 无触达（不改）；变更集 无触达（不改）；规则锚点 无触达；概念 无触达；载体 无触达"
+    writeActiveTask(dir, "20260903-唐启云-缺公约留痕.md", { title: "缺公约留痕", body: face })
+    writeActiveTask(dir, "20260903-唐启云-有公约留痕.md", {
+      title: "有公约留痕",
+      body: `${face}\n- 项目公约：已读 .toolkit/charter 生效链；无命中（仅测试）`,
+    })
+    const hits = (name: string) => validateTasks(dir, dir).issues.filter((i) => i.check === "charter-trace" && i.file.includes(name))
+    expect(hits("缺公约留痕")).toHaveLength(1)
+    expect(hits("有公约留痕")).toHaveLength(0)
+    const noCharter = makeTaskDir()
+    writeActiveTask(noCharter, "20260903-唐启云-无公约.md", { title: "无公约", body: face })
+    expect(validateTasks(noCharter, noCharter).issues.filter((i) => i.check === "charter-trace")).toHaveLength(0)
+  })
+
   it("未使用 changesets 的项目不要求变更集面结论", () => {
     const dir = makeTaskDir()
     const faces = "## 影响范围\n\n- 文件：src/a.ts\n- 规范面：能力自身 已同步；文档 无触达"

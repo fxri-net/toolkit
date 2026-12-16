@@ -335,6 +335,32 @@ export function changesetFaceIssues(name: string, content: string, root: string)
 }
 
 
+// 项目公约留痕（硬错误）：项目根存在 .toolkit/charter/ 时，任务档影响范围须记录已读层与命中条目
+export function charterTraceIssues(name: string, content: string, root: string): CheckIssue[] {
+  if (!existsSync(join(root, ".toolkit", "charter"))) return []
+  const lines = stripBom(content).split(/\r?\n/)
+  const fmEnd = FRONTMATTER_RE.exec(content)?.[0].split(/\r?\n/).length ?? 0
+  const head = lines.slice(fmEnd).findIndex((line) => SCOPE_HEADING_RE.test(line))
+  const hint = "先按 fxri-base-charter 路由读取，再在影响范围写一行 `- 项目公约：<已读层与命中条目 / 无命中（理由）>`"
+  if (head < 0) {
+    return [{ level: "error", file: name, line: fmEnd + 1, check: "charter-trace", message: `缺少影响范围与「项目公约」留痕：${hint}` }]
+  }
+  const start = fmEnd + head
+  let end = lines.length
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (H2_RE.test(lines[i] ?? "")) {
+      end = i
+      break
+    }
+  }
+  const trace = lines
+    .slice(start + 1, end)
+    .map((line) => /^\s*[-*+]\s*项目公约\s*[：:]\s*(.*)$/.exec(line)?.[1]?.trim() ?? "")
+    .find(Boolean)
+  if (trace) return []
+  return [{ level: "error", file: name, line: start + 1, check: "charter-trace", message: `影响范围缺少「项目公约」留痕：${hint}` }]
+}
+
 // 载体登记：规范面声明「载体已同步」时，影响范围须登记 `.toolkit/charter/` 下的公约文件，
 // 防止只写结论、漏登记路径而上游提交漏文件；validate 与 commit 共用这一份判断
 export function carrierRegistrationIssues(name: string, content: string): CheckIssue[] {

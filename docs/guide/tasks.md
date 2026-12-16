@@ -63,6 +63,7 @@ title: 任务文件与方案落盘
 - `task update` 转 `进行中` 须带与任务档 `> 计划` 一致的 `--plan-hash`（执行期内有效，超 24 小时需重印续租）；任务已进行中时，任何开工指令都算恢复，先 `task resume <键>` 重印并按任务档刷新状态列。
 - 任务循环用 `toolkit task verify <键>`；发版前跑项目全量验收，工作区有未提交改动（阻塞 / 搁置 / 待办任务档除外）时会被拒绝。`--user-message` 与 `--intent` 成对写入；`task check` 对无效结构记 error。
 - 项目存在 `.changeset/` 目录时，任务档规范面须给出「变更集」结论并登记对应变更集；未使用 changesets 的项目不要求该项。
+- 项目存在 `.toolkit/charter/` 时，任务档影响范围须写一行 `- 项目公约：<已读层与命中条目 / 无命中（理由）>`；读取前先按 `fxri-base-charter` 路由执行，缺行由 `task check` 报错。
 
 ### 门禁豁免
 

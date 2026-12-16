@@ -10,7 +10,7 @@ import { parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } f
 import { checkPlanPrefiling, checkPlanRequirements, isExternalTaskDir } from "./plan-gate"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
-import { changesetFaceIssues, readDeclaredEndpoints, touchRegistrationIssues, validateTaskFile } from "./validate-file"
+import { changesetFaceIssues, charterTraceIssues, readDeclaredEndpoints, touchRegistrationIssues, validateTaskFile } from "./validate-file"
 import { parseGateWaivers } from "./waivers"
 import { startStateIssue } from "./start-state"
 // 单文件校验是公开 API 的一部分，从本文件统一出口转发
@@ -154,6 +154,8 @@ function validateTaskDir(taskDir: string, cwd: string, skipGlobalChecks: boolean
     issues.push(...touchRegistrationIssues(basename(f), content, cwd))
     // 变更集面结论：规范面必须对变更集下结论（已同步 / 不建（理由）/ 无触达（理由）），避免默认跳过
     issues.push(...changesetFaceIssues(basename(f), content, cwd))
+    // 项目公约读取留痕：项目存在公约为必填，避免直接动手才发现规范未加载
+    issues.push(...charterTraceIssues(basename(f), content, cwd))
     // 开工状态：登记文件已有改动却仍是待办 / 搁置，说明改动先于开工登记
     const startIssue = startStateIssue({
       cwd,
