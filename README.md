@@ -52,14 +52,14 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | --- | --- | --- |
 | 本机接入（setup） | 一条命令完成技能安装、全局规则配置与生效范围设置（交互向导，不初始化任务区） | [CLI 参考](./docs/cli/setup.md) |
 | 任务管理（task） | 把方案落盘、过滤总览、校验归档，并支持导入导出 CSV / XLSX / JSON | [CLI 参考](./docs/cli/task.md) · [任务文件规范](./docs/guide/tasks.md#任务文件规范) |
-| 整体状态（status） | 一条命令汇总任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项；多仓工作区按改动自动选仓；`--check` 存在错误级问题时退出 1，可作自查门禁 | [CLI 参考](./docs/cli/status.md) |
+| 整体状态（status） | 一条命令汇总任务区、项目公约、技能现场、配置层、文档站、版本与弃用项；多仓工作区按改动自动选仓，可作自查门禁 | [CLI 参考](./docs/cli/status.md) |
 | 工作区（workspace） | 按会话查看项目清单、项目根与项目上下文；`init` 可按当前 agent 生成根路由壳，容器会话只读汇总，规范与写入按目标项目适用 | [CLI 参考](./docs/cli/workspace.md) |
-| 能力复读（capability） | 分组列出规则模块、技能、概念与命令组，新会话与上下文压缩后快速校准可用能力；支持 `--brief` 与 JSON | [CLI 参考](./docs/cli/capability.md) |
+| 能力复读（capability） | 分组列出规则模块、技能、概念与命令组，新会话与上下文压缩后快速校准可用能力；支持精简摘要与 JSON 输出 | [CLI 参考](./docs/cli/capability.md) |
 | 全局规则（rule） | 按模块组合、排序与复制 AI 全局规则（含提交信息、技能使用情况等模块），预设与缓存随包分发 | [CLI 参考](./docs/cli/rule.md) |
-| 作用域（scope） | 按项目 / 目录决定技能是否生效：策略规则、白名单 / 黑名单、标记与 git 远端；默认全域；技能矩阵与内容闸门联动 | [CLI 参考](./docs/cli/scope.md) · [配置参考](./docs/config/activation.md) |
-| 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
+| 作用域（scope） | 按项目 / 目录决定技能是否生效：可按目录、项目特征或仓库来源收窄范围；默认全域；技能矩阵与内容闸门联动 | [CLI 参考](./docs/cli/scope.md) · [配置参考](./docs/config/activation.md) |
+| 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（项目面分发可随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
 | 技能使用情况（usage） | 统计技能调用次数、触发词与结果；默认关闭、不联网、数据只留本机 | [CLI 参考](./docs/cli/usage.md) · [技能使用情况概览](./docs/usage/index.md) |
-| 项目公约（charter） | 把任务里提炼的规范收进 `.toolkit/charter/`，成为可检索、可校验的项目公约源；支持按路径分层读取、显式初始化、表格归一、只读体检与旧数据迁移 | [CLI 参考](./docs/cli/charter.md) |
+| 项目公约（charter） | 把任务里提炼的规范收进项目公约，成为可检索、可校验的项目公约源；支持按路径分层读取、显式初始化、表格归一、只读体检与旧数据迁移 | [CLI 参考](./docs/cli/charter.md) |
 | 发版与更新日志（release） | 封装 changesets 发版、分组标题本地化 | [CLI 参考](./docs/cli/release.md) |
 | 升级迁移（upgrade） | 旧工程与本机契约数据一键迁移，涵盖三层配置、工程脚本、技能旧名、项目公约，以及状态与事件的版本；支持预演、复检与备份恢复 | [升级迁移](./docs/cli/upgrade.md) |
 | 回收站（trash） | 用户可见删除先入项目内回收站，可列出、恢复、按策略清理与统计 | [CLI 参考](./docs/cli/trash.md) |
