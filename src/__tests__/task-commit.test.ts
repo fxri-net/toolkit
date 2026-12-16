@@ -476,7 +476,7 @@ describe("任务级提交隔离", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("归档块登记路径修正后可重跑验收并提交", () => {
+  it("归档块登记路径修正后可重跑验收并提交", async () => {
     const { dir, taskDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     mkdirSync(join(taskDir, "archive", "202612"), { recursive: true })
@@ -491,7 +491,7 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ taskDir, key: "任务丁", message: "修改：提交丁", cwd: dir })).toThrow("验收后登记文件有改动")
 
     // 归档任务可重新验收并按当前登记刷新戳，随后放行提交
-    expect(verifyTask({ taskDir, key: "任务丁", cwd: dir }).ok).toBe(true)
+    expect((await verifyTask({ taskDir, key: "任务丁", cwd: dir })).ok).toBe(true)
     const result = commitTask({ taskDir, key: "任务丁", message: "修改：提交丁", cwd: dir })
     expect(result.task).toBe("20261201-测试-任务丁")
     rmSync(dir, { recursive: true, force: true })

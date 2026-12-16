@@ -2,7 +2,7 @@
 // 全部通过后写验收戳；task commit 据此拒绝「验收后又改文件」的提交。
 import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
-import { spawnSync } from "node:child_process"
+import { runChild, type OutputSink } from "../child-process"
 import { findActiveTask } from "./edit"
 import { findTaskContent, parseRegisteredPaths } from "./commit"
 import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
@@ -30,8 +30,32 @@ export interface CheckStep {
   id?: string
 }
 
+export interface RunnerResult {
+  status: number | null
+  stdout: string
+  stderr: string
+}
+
+export interface RunnerMeta {
+  label?: string
+}
+
 export interface Runner {
-  (command: string, args: string[], cwd: string): { status: number | null; stdout: string; stderr: string }
+  (command: string, args: string[], cwd: string, meta?: RunnerMeta): RunnerResult | Promise<RunnerResult>
+}
+
+export interface StepProgressEvent {
+  type: "start" | "end"
+  name: string
+  ok?: boolean
+  detail?: string
+  seconds?: number
+}
+
+export interface VerifyStreamOptions {
+  stdoutSink?: OutputSink
+  stderrSink?: OutputSink
+  heartbeatMs?: number
 }
 
 export interface RunAffectedOptions {
@@ -40,6 +64,8 @@ export interface RunAffectedOptions {
   unregistered?: string[]
   // 已登记的用户授权豁免：透传给仓库静态自检，命中项只提醒
   waive?: string[]
+  // 文本模式步骤进度回调；JSON 模式不传
+  onStep?: (event: StepProgressEvent) => void
 }
 
 // 显式测试别名：源码文件名与实际覆盖测试不同名时登记，先于同名候选
@@ -180,6 +206,8 @@ const TEST_ALIASES: Record<string, string[]> = {
 const SCRIPT_TEST_ALIASES: Record<string, string> = {
   "scripts/check-coverage.mjs": "src/__tests__/coverage-gate.test.ts",
   "scripts/verify.mjs": "src/__tests__/verify-logic.test.ts",
+  "scripts/child-process.mjs": "src/__tests__/child-process.test.ts",
+  "scripts/smoke-versions.mjs": "src/__tests__/smoke-versions.test.ts",
   "scripts/version-surfaces.mjs": "src/__tests__/version-deltas.test.ts",
   "scripts/check-version-deltas.mjs": "src/__tests__/version-deltas.test.ts",
   "scripts/check-version-markers.mjs": "src/__tests__/version-markers.test.ts",
@@ -244,15 +272,29 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
   return { sources, tests: [...tests], docs, skills, templates, unmatched }
 }
 
-export const defaultRunner: Runner = (command, args, cwd) => {
-  const bare = !/[/\\]/.test(command)
-  const name = command.replace(/\.(cmd|bat)$/i, "")
-  const local = process.platform === "win32" ? join(cwd, "node_modules", ".bin", `${name}.cmd`) : join(cwd, "node_modules", ".bin", name)
-  const finalCommand = bare && existsSync(local) ? local : command
-  const needsShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(finalCommand)
-  const result = spawnSync(finalCommand, args, { cwd, encoding: "utf8", shell: needsShell })
-  return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" }
+// 默认执行器工厂：stream 为真时实时转发并带心跳，否则只捕获，供 JSON 模式与测试使用
+export function createDefaultRunner(options: VerifyStreamOptions = {}, stream = false): Runner {
+  return async (command, args, cwd, meta) => {
+    const bare = !/[/\\]/.test(command)
+    const name = command.replace(/\.(cmd|bat)$/i, "")
+    const local = process.platform === "win32" ? join(cwd, "node_modules", ".bin", `${name}.cmd`) : join(cwd, "node_modules", ".bin", name)
+    const finalCommand = bare && existsSync(local) ? local : command
+    const needsShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(finalCommand)
+    const result = await runChild({
+      command: finalCommand,
+      args,
+      cwd,
+      shell: needsShell,
+      mode: stream ? "live" : "capture",
+      stdoutSink: options.stdoutSink,
+      stderrSink: options.stderrSink,
+      heartbeat: stream ? { intervalMs: options.heartbeatMs ?? 60_000, label: meta?.label ?? "验收步骤" } : undefined,
+    })
+    return { status: result.code, stdout: result.stdout, stderr: result.stderr }
+  }
 }
+
+export const defaultRunner: Runner = createDefaultRunner()
 
 const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : name)
 
@@ -288,18 +330,36 @@ function existingSuites(cwd: string, suites: Iterable<string>): string[] {
 
 // 按面执行检查；vitest 相关套件合并为一次调用，避免多个测试进程并发争抢；
 // 各步不短路，任一步失败仍继续执行，便于一次列全全部问题
-export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = defaultRunner, options: RunAffectedOptions = {}): CheckStep[] {
+export async function runAffected(
+  plan: AffectedPlan,
+  cwd: string,
+  runner: Runner = defaultRunner,
+  options: RunAffectedOptions = {},
+): Promise<CheckStep[]> {
   const steps: CheckStep[] = []
   const cli = process.argv[1] ?? "dist/cli.js"
-  const push = (name: string, result: { status: number | null; stderr: string; stdout: string }, okDetail: string, id?: string) => {
+  const onStep = options.onStep
+  const stepStartedAt = new Map<string, number>()
+  const execute = async (name: string, command: string, args: string[]): Promise<RunnerResult> => {
+    onStep?.({ type: "start", name })
+    stepStartedAt.set(name, Date.now())
+    return await runner(command, args, cwd, { label: name })
+  }
+  const push = (name: string, result: RunnerResult, okDetail: string, id?: string) => {
     // 两路输出都保留：只取非空的一路会丢掉另一路里的诊断信息
     const detail = [result.stderr, result.stdout].map((text) => text.trim()).filter(Boolean).join("\n")
-    steps.push({ name, id, ok: result.status === 0, detail: result.status === 0 ? okDetail : detail })
+    const ok = result.status === 0
+    steps.push({ name, id, ok, detail: ok ? okDetail : detail })
+    const startedAt = stepStartedAt.get(name)
+    if (startedAt !== undefined) {
+      stepStartedAt.delete(name)
+      onStep?.({ type: "end", name, ok, detail: ok ? okDetail : detail, seconds: (Date.now() - startedAt) / 1000 })
+    }
   }
   let lintRan = false
   if (plan.sources.length > 0) {
     if (hasLocalBin(cwd, "eslint")) {
-      const result = runner(bin("eslint"), plan.sources, cwd)
+      const result = await execute("改动文件 lint", bin("eslint"), plan.sources)
       push("改动文件 lint", result, `${plan.sources.length} 个文件`, "lint")
       lintRan = true
     } else {
@@ -308,7 +368,7 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   }
   if (plan.skills) {
     if (existsSync(join(cwd, "skills"))) {
-      const result = runner(process.execPath, [cli, "skill", "lint", "skills"], cwd)
+      const result = await execute("技能规范 lint", process.execPath, [cli, "skill", "lint", "skills"])
       push("技能规范 lint", result, "通过", "skill-lint")
     } else {
       steps.push({ name: "技能规范 lint", ok: true, detail: "跳过：未检测到 skills/ 目录" })
@@ -317,7 +377,7 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   let consistencyRan = false
   if (plan.skills || plan.docs || plan.templates) {
     if (existsSync(join(cwd, "scripts", "check-consistency.mjs"))) {
-      const result = runner(process.execPath, ["scripts/check-consistency.mjs"], cwd)
+      const result = await execute("规范一致性", process.execPath, ["scripts/check-consistency.mjs"])
       push("规范一致性", result, "通过", "consistency")
       consistencyRan = true
     } else {
@@ -326,11 +386,11 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
   }
   if (plan.docs || plan.templates) {
     if (hasDocsSite(cwd)) {
-      const result = runner(process.execPath, [cli, "docs", "check"], cwd)
+      const result = await execute("文档校验", process.execPath, [cli, "docs", "check"])
       push("文档校验", result, "四项通过", "docs-check")
       // 文档站构建补在任务级：死链与构建失败不再留到全量才暴露
       if (hasLocalBin(cwd, "vitepress")) {
-        const build = runner(bin("vitepress"), ["build", "docs"], cwd)
+        const build = await execute("文档站构建", bin("vitepress"), ["build", "docs"])
         push("文档站构建", build, "通过")
       } else {
         steps.push({ name: "文档站构建", ok: true, detail: "跳过：未检测到本地 vitepress" })
@@ -348,7 +408,7 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
     if (consistencyRan) excludes.push("consistency")
     const waiveArgs = (options.waive ?? []).flatMap((id) => ["--waive", id])
     const excludeArgs = excludes.length > 0 ? ["--exclude", excludes.join(",")] : []
-    const result = runner(process.execPath, ["scripts/verify.mjs", "--preflight", ...excludeArgs, ...waiveArgs], cwd)
+    const result = await execute("仓库静态自检（preflight）", process.execPath, ["scripts/verify.mjs", "--preflight", ...excludeArgs, ...waiveArgs])
     push("仓库静态自检（preflight）", result, "通过")
   }
   const suites = new Set(existingSuites(cwd, plan.tests))
@@ -362,8 +422,8 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
     const coverageArgs = plan.sources.length > 0 ? ["--coverage", ...plan.sources.map((source) => `--coverage.include=${source}`)] : []
     const vitestEntry = localNodeToolEntry(cwd, "vitest")
     const result = vitestEntry
-      ? runner(process.execPath, [vitestEntry, "run", ...coverageArgs, ...suites], cwd)
-      : runner(bin("vitest"), ["run", ...coverageArgs, ...suites], cwd)
+      ? await execute("映射测试", process.execPath, [vitestEntry, "run", ...coverageArgs, ...suites])
+      : await execute("映射测试", bin("vitest"), ["run", ...coverageArgs, ...suites])
     testsOk = result.status === 0
     testsRan = true
     push("映射测试", result, [...suites].join("、"), "mapping-tests")
@@ -381,11 +441,11 @@ export function runAffected(plan: AffectedPlan, cwd: string, runner: Runner = de
     } else if (!testsOk) {
       steps.push({ name: "改动行覆盖率", ok: true, detail: "跳过：映射测试未通过" })
     } else {
-      const coverage = runner(process.execPath, ["scripts/check-coverage.mjs", "--no-floors", "--task-level"], cwd)
+      const coverage = await execute("改动行覆盖率", process.execPath, ["scripts/check-coverage.mjs", "--no-floors", "--task-level"])
       push("改动行覆盖率", coverage, "通过", "coverage")
     }
   }
-  const check = runner(process.execPath, [cli, "task", "check"], cwd)
+  const check = await execute("任务档体检", process.execPath, [cli, "task", "check"])
   push("任务档体检", check, "无问题")
   const unregistered = options.unregistered ?? []
   steps.push({
@@ -409,6 +469,10 @@ export interface TaskVerifyInput {
   runner?: Runner
   // 未登记业务改动是否阻断；默认仅提示
   strict?: boolean
+  // 文本模式实时输出（true 或自定义输出目标）；不传 / false 时只捕获，保护 JSON 输出
+  stream?: boolean | VerifyStreamOptions
+  // 文本模式步骤生命周期回调；JSON 模式不传
+  onStep?: (event: StepProgressEvent) => void
 }
 
 export interface TaskVerifyResult {
@@ -433,8 +497,10 @@ export function applyGateWaivers(steps: CheckStep[], content: string): string[] 
 }
 
 // 验收：所有检查项互不短路，一次列全；全部通过后写戳，失败则清掉旧戳
-export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
+export async function verifyTask(input: TaskVerifyInput): Promise<TaskVerifyResult> {
   const cwd = input.cwd ?? process.cwd()
+  const streamOptions: VerifyStreamOptions = typeof input.stream === "object" ? input.stream : {}
+  const runner = input.runner ?? (input.stream ? createDefaultRunner(streamOptions, true) : defaultRunner)
   let file: string
   let content: string
   let archived = false
@@ -506,7 +572,12 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   ]
   const unregistered = findUnregistered(cwd, paths, input.taskDir)
   steps.push(
-    ...runAffected(plan, cwd, input.runner, { strict: input.strict, unregistered, waive: [...waivedGateIds(content)] }),
+    ...(await runAffected(plan, cwd, runner, {
+      strict: input.strict,
+      unregistered,
+      waive: [...waivedGateIds(content)],
+      onStep: input.onStep,
+    })),
   )
   applyGateWaivers(steps, content)
   const ok = steps.every((step) => step.ok)

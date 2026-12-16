@@ -177,12 +177,12 @@ describe("豁免写盘与透传", () => {
     )
   })
 
-  it("预检把豁免标识透传给仓库自检脚本", () => {
+  it("预检把豁免标识透传给仓库自检脚本", async () => {
     const dir = tempDir("fxts-tk-waiver-preflight-")
     mkdirSync(join(dir, "scripts"), { recursive: true })
     writeFileSync(join(dir, "scripts", "verify.mjs"), "// 占位\n")
     const calls: string[][] = []
-    runAffected(
+    await runAffected(
       { sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] },
       dir,
       (_command, args) => {

@@ -1473,7 +1473,20 @@ export function registerTasksCommands(program: Command): void {
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action(async (key: string, options: TasksCommonOptions & { strict?: boolean; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
-      const result = verifyTask({ taskDir: resolveTaskPath(options.dir), key, strict: options.strict })
+      // 文本模式实时转发验收步骤日志到 stderr；JSON 模式只捕获，stdout 仅输出 JSON
+      const streaming = options.format !== "json"
+      const result = await verifyTask({
+        taskDir: resolveTaskPath(options.dir),
+        key,
+        strict: options.strict,
+        stream: streaming,
+        onStep: streaming
+          ? (event) => {
+              if (event.type === "start") process.stderr.write(`\n▶ ${event.name} 开始（实时输出）\n`)
+              else process.stderr.write(`${event.ok ? "✔" : "✖"} ${event.name}（${(event.seconds ?? 0).toFixed(1)}s）\n`)
+            }
+          : undefined,
+      })
       if (options.format === "json") {
         console.log(JSON.stringify({ schemaVersion: "1.0", command: "task verify", code: result.ok ? 200 : 500, message: result.ok ? "通过" : "失败", data: result }, null, 2))
       } else {

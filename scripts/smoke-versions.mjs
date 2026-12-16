@@ -1,11 +1,11 @@
 // 本地多版本矩阵冒烟：对 engines 承诺支持的每个已装 Node 大版本，用打包制品 + 生产依赖跑 CLI 冒烟
 // 只读取本机已安装版本（依次尝试 fnm / nvm / volta / asdf，再回退常见安装目录），绝不调用安装命令下载 Node
 // 轻量模式只跑当前运行版本与 engines 下限，全量模式跑清单内全部已装版本
-import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { runChild } from "./child-process.mjs"
 import { compareVersions, discoverNodeVersions, findNodeBinary, NO_MANAGER_MESSAGE, versionParts } from "./version-discovery.mjs"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -23,21 +23,21 @@ function fail(label, detail) {
   process.exit(1)
 }
 
-// 运行命令并收集输出：冒烟默认安静，失败时才把首条错误带进结果
-function run(command, args, options = {}) {
-  const result = spawnSync(command, args, {
-    encoding: "utf8",
+// 运行命令并收集输出：冒烟默认安静，长命令可传 mode=live 与心跳；失败时才把首条错误带进结果
+async function run(command, args, options = {}) {
+  const result = await runChild({
+    command,
+    args,
     shell: options.shell ?? false,
     cwd: options.cwd ?? root,
     env: options.env ?? process.env,
-    input: "",
-    timeout: options.timeout ?? 120000,
-    stdio: ["pipe", "pipe", "pipe"],
+    mode: options.mode ?? "capture",
+    heartbeat: options.heartbeat,
   })
   return {
-    ok: result.status === 0,
-    code: result.status,
-    output: `${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim(),
+    ok: result.code === 0,
+    code: result.code,
+    output: `${result.stdout}\n${result.stderr}`.trim(),
     command: [command, ...args].join(" "),
   }
 }
@@ -168,14 +168,17 @@ export function formatPlan(plan, source) {
 }
 
 // 构建一次：后续所有版本复用同一份构建产物
-function build() {
-  const result = spawnSync("pnpm", ["build"], { cwd: root, stdio: "inherit", shell: isWindows })
-  if (result.status !== 0) fail("pnpm build 失败", `退出码 ${result.status}`)
+async function build() {
+  const result = await runChild({ command: "pnpm", args: ["build"], cwd: root, shell: isWindows, mode: "inherit" })
+  if (result.code !== 0) fail("pnpm build 失败", `退出码 ${result.code}`)
 }
 
 // 打包一次：矩阵结果全部对应同一份发布形态制品
-function pack(work) {
-  const result = run("npm", ["pack", "--json", "--pack-destination", work], { shell: isWindows, timeout: 300000 })
+async function pack(work) {
+  const result = await run("npm", ["pack", "--json", "--pack-destination", work], {
+    shell: isWindows,
+    heartbeat: { intervalMs: 60_000, label: "npm pack" },
+  })
   if (!result.ok) fail("npm pack 失败", errorSummary(result))
   let filename = ""
   const json = /\[[\s\S]*\]/.exec(result.output)
@@ -194,7 +197,7 @@ function pack(work) {
 }
 
 // 单版本冒烟：干净临时目录只装生产依赖，用该版本运行打包后的 CLI
-function smoke(version, tarball) {
+async function smoke(version, tarball) {
   const node = findNodeBinary(version)
   if (!node) return { ok: false, error: `未找到 Node ${version} 可执行文件（检查各版本管理器安装目录）` }
   const dir = mkdtempSync(join(tmpdir(), `fxts-matrix-${version}-`))
@@ -205,10 +208,11 @@ function smoke(version, tarball) {
     mkdirSync(home)
     const env = { ...process.env, HOME: home, USERPROFILE: home, FX_TOOLKIT_NO_UPDATE_CHECK: "1" }
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "smoke-matrix", version: "1.0.0" }, null, 2))
-    const install = run("npm", ["install", tarball, "--omit=dev", "--no-audit", "--no-fund"], {
+    const install = await run("npm", ["install", tarball, "--omit=dev", "--no-audit", "--no-fund"], {
       cwd: dir,
       shell: isWindows,
-      timeout: 300000,
+      mode: "live",
+      heartbeat: { intervalMs: 60_000, label: `Node ${version} 安装` },
     })
     if (!install.ok) return { ok: false, error: `生产依赖安装失败：${errorSummary(install)}` }
 
@@ -216,7 +220,7 @@ function smoke(version, tarball) {
     if (!existsSync(cli)) return { ok: false, error: `打包制品缺少 ${cli}` }
 
     // 交互组件加载：历史故障形态就是加载期抛 ESM 导出错误
-    const probe = run(node, ["--input-type=module", "-e", "await import('@inquirer/prompts')"], { cwd: dir, env })
+    const probe = await run(node, ["--input-type=module", "-e", "await import('@inquirer/prompts')"], { cwd: dir, env })
     if (!probe.ok) return { ok: false, error: `交互组件加载失败：${errorSummary(probe)}` }
 
     // 冒烟工作目录独立于安装目录且在临时 HOME 之内：避免任务区解析误命中 node_modules，
@@ -234,7 +238,7 @@ function smoke(version, tarball) {
       ["release", "changeset", "init"],
     ]
     for (const args of checks) {
-      const result = run(node, [cli, ...args], { cwd: work, env })
+      const result = await run(node, [cli, ...args], { cwd: work, env })
       if (!result.ok) return { ok: false, error: `CLI ${args.join(" ")} 失败：${errorSummary(result)}` }
     }
     return { ok: true }
@@ -243,7 +247,16 @@ function smoke(version, tarball) {
   }
 }
 
-function main() {
+// 版本生命周期文本：开始行与结束行统一由主流程输出，便于观察长时间矩阵进度
+export function formatVersionStart(version) {
+  return `▶ Node ${version} 开始`
+}
+
+export function formatVersionEnd(version, result, seconds) {
+  return result.ok ? `✔ Node ${version} 通过（${seconds.toFixed(1)}s）` : `✖ Node ${version} 失败（${seconds.toFixed(1)}s）：${result.error}`
+}
+
+async function main() {
   const options = parseArgs(process.argv.slice(2))
   if (options.errors.length > 0) {
     for (const error of options.errors) console.error(`⚠️ ${error}`)
@@ -277,15 +290,17 @@ function main() {
   }
 
   console.log("构建中…")
-  build()
+  await build()
   const packDir = mkdtempSync(join(tmpdir(), "fxts-matrix-pack-"))
   const failures = []
   try {
-    const tarball = pack(packDir)
+    const tarball = await pack(packDir)
     console.log(`制品：${tarball}`)
     for (const version of plan.targets) {
-      const result = smoke(version, tarball)
-      console.log(result.ok ? `Node ${version} 通过` : `Node ${version} 失败：${result.error}`)
+      console.log(formatVersionStart(version))
+      const started = Date.now()
+      const result = await smoke(version, tarball)
+      console.log(formatVersionEnd(version, result, (Date.now() - started) / 1000))
       if (!result.ok) failures.push(version)
     }
   } finally {
@@ -303,4 +318,4 @@ function main() {
 const self = fileURLToPath(import.meta.url)
 const entry = process.argv[1] ? resolve(process.argv[1]) : ""
 const isMain = isWindows ? entry.toLowerCase() === self.toLowerCase() : entry === self
-if (isMain) main()
+if (isMain) await main()

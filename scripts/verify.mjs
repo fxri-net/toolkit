@@ -5,7 +5,8 @@ import { createRequire } from "node:module"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
-import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, runProcessCaptured, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { runChild } from "./child-process.mjs"
+import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
@@ -342,19 +343,26 @@ function commandOf(step) {
   return { command: process.execPath, args: step.args, shell: false, env: step.env }
 }
 
+// 长耗时步骤无输出超过该间隔时写心跳提示，CI 日志不再长时间静默
+const STEP_HEARTBEAT_MS = 60_000
+
 /**
  * 运行单个步骤并捕获输出：始终收集完整文本供重试判定；live 为真时子进程输出实时转发。
  * @param {object} step 步骤定义
  * @param {{live?: boolean}} [options] 运行选项
- * @return {Promise<{step: object, code: number, stdout: string, stderr: string, seconds: number}>} 步骤与退出码、输出、耗时
+ * @return {Promise<{step: object, code: number, signal: NodeJS.Signals|null, stdout: string, stderr: string, seconds: number}>} 步骤与退出码、输出、耗时
  */
 async function runCaptured(step, options = {}) {
   const { command, args, shell, env } = commandOf(step)
-  const result = await runProcessCaptured(command, args, {
+  const live = Boolean(options.live)
+  const result = await runChild({
+    command,
+    args,
     cwd: root,
     shell,
     env: { ...process.env, ...env },
-    live: options.live,
+    mode: live ? "live" : "capture",
+    heartbeat: live ? { intervalMs: STEP_HEARTBEAT_MS, label: step.label } : undefined,
   })
   return { step, ...result }
 }

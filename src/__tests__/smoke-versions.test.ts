@@ -3,6 +3,8 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
   formatPlan,
+  formatVersionEnd,
+  formatVersionStart,
   matrixMajorsFor,
   parseArgs,
   parseEngineFloor,
@@ -26,6 +28,17 @@ function missingDirs() {
     throw new Error("ENOENT")
   }
 }
+
+describe("版本生命周期文本", () => {
+  it("开始行与通过结束行包含版本与耗时", () => {
+    expect(formatVersionStart("20.20.2")).toBe("▶ Node 20.20.2 开始")
+    expect(formatVersionEnd("20.20.2", { ok: true }, 1.234)).toBe("✔ Node 20.20.2 通过（1.2s）")
+  })
+
+  it("失败结束行包含错误摘要", () => {
+    expect(formatVersionEnd("18.17.0", { ok: false, error: "安装失败" }, 3)).toBe("✖ Node 18.17.0 失败（3.0s）：安装失败")
+  })
+})
 
 describe("parseNodeVersions", () => {
   it("兼容 v 前缀、裸版本号、空行与重复项", () => {
