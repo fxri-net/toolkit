@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createDefaultRunner, defaultRunner, formatVerifySummaryLine, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../task/verify-task"
+import { createDefaultRunner, defaultRunner, formatVerifySummaryLine, hasLocalBin, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../task/verify-task"
 import { verifyNoticeLines } from "../task/verify-notice"
 import { markPlanShown } from "../task/plan"
 import { tempDir } from "./helpers"
@@ -750,6 +750,23 @@ describe("改动面验收", () => {
     const badFace = await runAffected(plan, dir, noop)
     expect(badFace.find((step) => step.name === "验收声明")?.detail).toContain("consistencyOn")
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("本地工具探测止于工作区根，无工作区标记时不向上跨目录", () => {
+    const root = tempDir("fxts-tk-workspace-")
+    mkdirSync(join(root, ".git"), { recursive: true })
+    createLocalBin(root, "vitest")
+    const pkg = join(root, "packages", "app")
+    mkdirSync(pkg, { recursive: true })
+    expect(hasLocalBin(pkg, "vitest")).toBe(true)
+    const loose = tempDir("fxts-tk-noworkspace-")
+    createLocalBin(loose, "vitest")
+    const child = join(loose, "sub")
+    mkdirSync(child, { recursive: true })
+    expect(hasLocalBin(child, "vitest")).toBe(false)
+    expect(hasLocalBin(loose, "vitest")).toBe(true)
+    rmSync(root, { recursive: true, force: true })
+    rmSync(loose, { recursive: true, force: true })
   })
 
   it("本仓声明的补充测试路径全部真实存在", () => {

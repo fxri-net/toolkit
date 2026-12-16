@@ -2,7 +2,7 @@
 // 全部通过后写验收戳；task commit 据此拒绝「验收后又改文件」的提交。
 // 仓库扩展（补充命令与测试映射）来自项目声明 scripts/task-verify.json，未声明时只跑通用能力探测。
 import { existsSync, readFileSync } from "node:fs"
-import { basename, join } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { runChild, type OutputSink } from "../child-process"
 import { findActiveTask } from "./edit"
 import { findTaskContent, parseRegisteredPaths } from "./commit"
@@ -157,12 +157,51 @@ export function createDefaultRunner(options: VerifyStreamOptions = {}, stream = 
 
 export const defaultRunner: Runner = createDefaultRunner()
 
-const bin = (name: string) => (process.platform === "win32" ? `${name}.cmd` : name)
-
 // 声明中的命令：首项为可执行名；node 按当前进程入口解析，不依赖 PATH 与 shell
 function resolveDeclaredCommand(argv: string[]): { command: string; args: string[] } {
   const [command = "", ...args] = argv
   return { command: command === "node" ? process.execPath : command, args }
+}
+
+// 工作区边界：pnpm-workspace.yaml、package.json 含 workspaces 字段、或 .git 所在目录
+function isWorkspaceBoundary(dir: string): boolean {
+  if (existsSync(join(dir, "pnpm-workspace.yaml"))) return true
+  if (existsSync(join(dir, ".git"))) return true
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { workspaces?: unknown }
+    return Boolean(pkg && typeof pkg === "object" && pkg.workspaces)
+  } catch {
+    return false
+  }
+}
+
+// 本地工具候选目录：当前目录；向上查到工作区根（含根）为止；找不到工作区边界时只看当前目录，避免误命中上级无关目录
+function localToolDirs(cwd: string): string[] {
+  const start = resolve(cwd)
+  const chain: string[] = []
+  let cur = start
+  let boundary = false
+  for (;;) {
+    chain.push(cur)
+    if (isWorkspaceBoundary(cur)) {
+      boundary = true
+      break
+    }
+    const parent = dirname(cur)
+    if (parent === cur) break
+    cur = parent
+  }
+  return boundary ? chain : [start]
+}
+
+// 定位本地工具入口：只认本地安装（含工作区根），全局安装不参与
+function localBinPath(cwd: string, name: string): string | null {
+  const file = process.platform === "win32" ? `${name}.cmd` : name
+  for (const dir of localToolDirs(cwd)) {
+    const candidate = join(dir, "node_modules", ".bin", file)
+    if (existsSync(candidate)) return candidate
+  }
+  return null
 }
 
 // 本地工具优先直接以 Node 启动：Windows 下参数较多时绕过 cmd.exe 命令行长度限制
@@ -172,17 +211,15 @@ export function localNodeToolEntry(cwd: string, name: string): string | null {
   }
   const rel = entries[name]
   if (!rel) return null
-  const entry = join(cwd, rel)
-  return existsSync(entry) ? entry : null
-}
-
-// 本地工具探测：只认项目内安装，避免把全局命令当项目能力
-function localBin(cwd: string, name: string): string {
-  return join(cwd, "node_modules", ".bin", process.platform === "win32" ? `${name}.cmd` : name)
+  for (const dir of localToolDirs(cwd)) {
+    const entry = join(dir, rel)
+    if (existsSync(entry)) return entry
+  }
+  return null
 }
 
 export function hasLocalBin(cwd: string, name: string): boolean {
-  return existsSync(localBin(cwd, name))
+  return localBinPath(cwd, name) !== null
 }
 
 // 文档站标记：存在 VitePress 配置才跑文档校验与构建
@@ -230,12 +267,13 @@ export async function runAffected(
   }
   let lintRan = false
   if (plan.sources.length > 0) {
-    if (hasLocalBin(cwd, "eslint")) {
-      const result = await execute("改动文件 lint", bin("eslint"), plan.sources)
+    const eslint = localBinPath(cwd, "eslint")
+    if (eslint) {
+      const result = await execute("改动文件 lint", eslint, plan.sources)
       push("改动文件 lint", result, `${plan.sources.length} 个文件`, "lint")
       lintRan = true
     } else {
-      steps.push({ name: "改动文件 lint", ok: true, detail: "跳过：未检测到本地 eslint" })
+      steps.push({ name: "改动文件 lint", ok: true, detail: "跳过：未检测到本地 eslint（只认本地安装，含工作区根）" })
     }
   }
   if (plan.skills) {
@@ -270,11 +308,12 @@ export async function runAffected(
       const result = await execute("文档校验", process.execPath, [cli, "docs", "check"])
       push("文档校验", result, "四项通过", "docs-check")
       // 文档站构建补在任务级：死链与构建失败不再留到全量才暴露
-      if (hasLocalBin(cwd, "vitepress")) {
-        const build = await execute("文档站构建", bin("vitepress"), ["build", "docs"])
+      const vitepress = localBinPath(cwd, "vitepress")
+      if (vitepress) {
+        const build = await execute("文档站构建", vitepress, ["build", "docs"])
         push("文档站构建", build, "通过")
       } else {
-        steps.push({ name: "文档站构建", ok: true, detail: "跳过：未检测到本地 vitepress" })
+        steps.push({ name: "文档站构建", ok: true, detail: "跳过：未检测到本地 vitepress（只认本地安装，含工作区根）" })
       }
     } else {
       steps.push({ name: "文档校验", ok: true, detail: "跳过：未检测到 VitePress 站点" })
@@ -304,13 +343,14 @@ export async function runAffected(
   const suites = new Set(existingSuites(cwd, plan.tests))
   let testsOk = true
   let testsRan = false
-  if (suites.size > 0 && hasLocalBin(cwd, "vitest")) {
+  const vitestBin = localBinPath(cwd, "vitest")
+  if (suites.size > 0 && vitestBin) {
     // 源码改动时顺带采集改动文件覆盖率，覆盖率不再只靠全量门禁
     const coverageArgs = plan.sources.length > 0 ? ["--coverage", ...plan.sources.map((source) => `--coverage.include=${source}`)] : []
     const vitestEntry = localNodeToolEntry(cwd, "vitest")
     const result = vitestEntry
       ? await execute("映射测试", process.execPath, [vitestEntry, "run", ...coverageArgs, ...suites])
-      : await execute("映射测试", bin("vitest"), ["run", ...coverageArgs, ...suites])
+      : await execute("映射测试", vitestBin, ["run", ...coverageArgs, ...suites])
     testsOk = result.status === 0
     testsRan = true
     push("映射测试", result, [...suites].join("、"), "mapping-tests")
@@ -318,7 +358,7 @@ export async function runAffected(
     steps.push({
       name: "映射测试",
       ok: true,
-      detail: suites.size === 0 ? "跳过：未找到可运行的映射测试文件" : "跳过：未检测到本地 vitest",
+      detail: suites.size === 0 ? "跳过：未找到可运行的映射测试文件" : "跳过：未检测到本地 vitest（只认本地安装，含工作区根）",
     })
   }
   if (plan.sources.length > 0) {
