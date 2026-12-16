@@ -214,11 +214,48 @@ describe("references", () => {
     expect(report.summary.errors).toBeGreaterThan(0)
   })
 
-  it("同一检查根内的跨技能引用可达", () => {
+  it("同一检查根内的跨技能引用可达，且仍须未安装兜底", () => {
     const root = makeRoot()
-    writeSkill(root, "fxri-alpha", { extraBody: "- 细则：`fxri-beta/references/guide.md`" })
+    writeSkill(root, "fxri-alpha", {
+      extraBody: "- 细则：`fxri-beta/references/guide.md`（兄弟路径不存在时读技能源目录）",
+    })
     writeSkill(root, "fxri-beta")
     expect(codes(lintSkills({ dirs: [root] }))).toEqual([])
+  })
+
+  it("裸技能名引用缺兜底报错，通用兜底句覆盖全部兄弟技能", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", { extraBody: "先加载 `fxri-beta` 路由。" })
+    expect(codes(lintSkills({ dirs: [root] }))).toContain("offline-sibling-fallback")
+
+    const generic = makeRoot()
+    writeSkill(generic, "fxri-alpha", {
+      extraBody: "文中引用的兄弟技能未安装时，读技能源目录下同名文件。\n\n先加载 `fxri-beta` 路由，再按 `fxri-gamma` 复核。",
+    })
+    expect(codes(lintSkills({ dirs: [generic] }))).not.toContain("offline-sibling-fallback")
+  })
+
+  it("多个兄弟技能只兜底其中一个仍报缺失", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", {
+      extraBody: "见 `fxri-beta`（未安装时读技能源目录）；另见 `fxri-gamma`。",
+    })
+    const report = lintSkills({ dirs: [root] })
+    const issue = report.issues.find((item) => item.code === "offline-sibling-fallback")
+    expect(issue?.message).toContain("fxri-gamma")
+  })
+
+  it("CSS 自定义属性不误判为兄弟技能引用", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", { extraBody: "样式变量 `--fxri-shell` 与 `--fxri-frame`。" })
+    expect(codes(lintSkills({ dirs: [root] }))).not.toContain("offline-sibling-fallback")
+  })
+
+  it("有族表时未登记族名不误判为兄弟技能引用", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", { extraBody: "偏好写入 `fxri-site-width`。" })
+    writeFileSync(join(root, "namespaces.json"), JSON.stringify({ families: { alpha: { skills: ["fxri-alpha"] } } }), "utf8")
+    expect(codes(lintSkills({ dirs: [root] }))).not.toContain("offline-sibling-fallback")
   })
 })
 

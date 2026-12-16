@@ -441,8 +441,10 @@ function checkUnusedReferences(target: SkillTarget, files: SkillFile[], issues: 
 const OFFLINE_FACE = /(^|\/)(SKILL\.md|references\/.+\.md|assets\/.+\.md)$/
 // 明确标注可选的外链行：规范允许远端链接作可选补充
 const OPTIONAL_LINK = /可选|在线|网络可用时/
-// 兄弟技能引用的兜底句：指出改读位置即可（技能源目录 / 包内真源 / 兄弟路径不存在）
-const SIBLING_FALLBACK = /技能源|包内真源|兄弟路径不存在|兄弟技能/
+// 兄弟技能引用的兜底提示：未安装时的降级位置（技能源目录 / 包内真源 / 安装清单）
+const SIBLING_FALLBACK_CUE = /未安装|未单独安装|未装|技能源|包内真源|安装清单|兄弟路径不存在/
+// 通用兜底句主语：覆盖文件内全部兄弟技能引用（如「文中引用的兄弟技能未安装时……」）
+const SIBLING_FALLBACK_SUBJECT = /兄弟技能|文中引用|本文引用|本文件引用/
 
 // 技能所属包的随包声明：从检查根向上找最近的 package.json，files 即白名单
 interface PackageFiles {
@@ -491,7 +493,14 @@ function lineOf(text: string, index: number | undefined): number {
 
 // 离线自包含（C-49）：远端链接只作可选补充、相对链接只指向随包文件、兄弟技能引用须有兜底
 // references/ 引用的可达与越界归 checkReferences，本检查不重复判同一件事
-function checkOfflineSelfContained(target: SkillTarget, files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
+function checkOfflineSelfContained(
+  target: SkillTarget,
+  files: SkillFile[],
+  issues: SkillLintIssue[],
+  overrides: ContentOverrides,
+  prefix: string,
+  namespace?: NamespaceTable,
+): void {
   const pkg = packageFilesOf(target.root)
   for (const file of files) {
     if (!file.rel.endsWith(".md") || !OFFLINE_FACE.test(file.rel)) continue
@@ -519,11 +528,38 @@ function checkOfflineSelfContained(target: SkillTarget, files: SkillFile[], issu
         pushIssue(issues, file.abs, "error", "offline-link-unpackaged", `链接指向未随包分发的 ${ref}`, lineOf(body, matched.index))
       }
     }
-    // 兄弟技能引用：跨出检查根的写法须给兜底句；同根内裸写法可直接解析，不要求兜底
-    const inlineSiblings = [...text.matchAll(/`((?:\.\.\/)*fxri-[a-z][a-z0-9-]*\/[^`]+\.md)`/g)].map((item) => item[1] ?? "")
-    const needFallback = inlineSiblings.filter((ref) => ref.startsWith("..") || !existsSync(resolve(target.root, ref)))
-    if (needFallback.length > 0 && !SIBLING_FALLBACK.test(textWithoutVersion)) {
-      pushIssue(issues, file.abs, "error", "offline-sibling-fallback", `兄弟技能引用 ${needFallback[0]} 缺少「技能源 / 包内真源」兜底`)
+    // 兄弟技能引用：任意技能均可单独安装，按技能名逐个核对未安装降级；
+    // 同一行给出该技能名与降级提示，或文件中存在覆盖全部兄弟技能的通用降级句，均视为已兜底
+    const noFrontmatter = textWithoutVersion.replace(/^---\n[\s\S]*?\n---\n?/, "")
+    const lines = noFrontmatter.split("\n")
+    const siblingNames = new Set<string>()
+    // 前导不接字母、数字或连字符：避免把 CSS 自定义属性 `--fxri-shell` 当成兄弟技能名；
+    // 存在族表时只把已登记族的名称当兄弟技能，避免把本地存储键等普通标识误判为技能
+    for (const matched of noFrontmatter.matchAll(/(^|[^a-z0-9-])(fxri-[a-z][a-z0-9-]*)\b/g)) {
+      const name = matched[2] ?? ""
+      if (name === target.name || name === "fxri-net") continue
+      if (namespace) {
+        const rest = name.startsWith(prefix) ? name.slice(prefix.length) : ""
+        const knownFamily = [...namespace.families.keys()].some((family) => rest === family || rest.startsWith(`${family}-`))
+        if (!knownFamily) continue
+      }
+      siblingNames.add(name)
+    }
+    const genericFallback = lines.some((line) => SIBLING_FALLBACK_SUBJECT.test(line) && SIBLING_FALLBACK_CUE.test(line))
+    if (!genericFallback) {
+      // 逐个引用判断后续同行是否带降级提示，避免同一行前一个引用的兜底被后续引用借用
+      const missing = [...siblingNames].filter((name) => {
+        const namePattern = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g")
+        return !lines.some((line) => {
+          for (const matched of line.matchAll(namePattern)) {
+            if (SIBLING_FALLBACK_CUE.test(line.slice(matched.index ?? 0))) return true
+          }
+          return false
+        })
+      })
+      if (missing.length > 0) {
+        pushIssue(issues, file.abs, "error", "offline-sibling-fallback", `兄弟技能引用 ${missing[0]} 缺少未安装时的降级说明（技能源目录 / 包内真源 / 安装清单）`)
+      }
     }
   }
 }
@@ -822,7 +858,7 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   checkBudget(entry, issues, options, overrides)
   checkReferences(target, files, issues, overrides)
   checkUnusedReferences(target, files, issues, overrides)
-  checkOfflineSelfContained(target, files, issues, overrides)
+  checkOfflineSelfContained(target, files, issues, overrides, options.prefix, namespace)
   checkSensitive(target, files, issues, overrides)
   checkRepoSpecific(files, issues, overrides)
   checkTaskDirLiteral(files, issues, overrides)
