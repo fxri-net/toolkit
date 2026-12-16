@@ -44,7 +44,7 @@ import { findConsolidatedChangesets } from "../changelog/changeset-files"
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
 import { displayRel, displayTaskReadDir, legacyActiveTaskFiles, resolveTaskPath, resolveTaskReadDirs } from "../task/paths"
-import { assertNoPendingReports, archiveReportHint, commitTask, readPendingReports } from "../task/commit"
+import { assertNoPendingReports, archiveReportHint, commitTask, joinMessages, readPendingReports } from "../task/commit"
 import { emitArchiveBriefs, markReportShown, presentPendingReport } from "../task/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../task/lock"
 import { formatVerifySummaryLine, verifyTask } from "../task/verify-task"
@@ -1504,9 +1504,14 @@ export function registerTasksCommands(program: Command): void {
     })
 
   addTasksCommonOptions(tasksCmd.command("commit <key>").description("按任务登记文件提交：临时索引，工作区其余改动不参与"))
-    .requiredOption("-m, --message <text>", "提交信息（类型：描述）")
+    .requiredOption(
+      "-m, --message <text>",
+      "提交信息（类型：描述，可重复，首条作标题）",
+      (value: string, previous: string[]) => [...previous, value],
+      [] as string[],
+    )
     .option("--format <format>", "输出格式（json，输出到 stdout）")
-    .action(async (key: string, options: TasksCommonOptions & { message: string; format?: string }) => {
+    .action(async (key: string, options: TasksCommonOptions & { message: string[]; format?: string }) => {
       if (!(await ensureProjectSelected())) return
       const dir = resolveTaskPath(options.dir)
       // 提交前提示暂存区多块候选：TTY 让用户选择，选合并 / 拆分则停下执行命令，不自动改写
@@ -1541,7 +1546,7 @@ export function registerTasksCommands(program: Command): void {
         }
       }
       try {
-        const result = commitTask({ taskDir: dir, key, message: options.message })
+        const result = commitTask({ taskDir: dir, key, message: joinMessages(options.message) })
         if (options.format === "json") {
           console.log(JSON.stringify({ schemaVersion: "1.0", command: "task commit", code: 200, message: "已提交", data: result }, null, 2))
         } else {

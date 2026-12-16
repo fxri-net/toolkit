@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { assertNoPendingReports, commitTask, parseRegisteredPaths, readPendingReports, writePendingReport } from "../task/commit"
+import { assertNoPendingReports, commitTask, joinMessages, parseRegisteredPaths, readPendingReports, writePendingReport } from "../task/commit"
 import { advanceBase, assertParentUnchanged } from "../task/commit-guard"
 import { markReportShown, presentPendingReport } from "../task/report"
 import { markPlanShown } from "../task/plan"
@@ -496,6 +496,12 @@ describe("任务级提交隔离", () => {
     const result = commitTask({ taskDir, key: "任务丁", message: "修改：提交丁", cwd: dir })
     expect(result.task).toBe("20261201-测试-任务丁")
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("多条提交信息按顺序拼成标题与正文", () => {
+    expect(joinMessages(["修改：调整流程", "- 第一步", "- 第二步"])).toBe("修改：调整流程\n\n- 第一步\n\n- 第二步")
+    expect(joinMessages(["修改：单条"])).toBe("修改：单条")
+    expect(joinMessages(["修改：含空串", " ", ""])).toBe("修改：含空串")
   })
 
   it("并发推进时首次切基线、二次明确报错", () => {

@@ -42,6 +42,14 @@ export interface TaskCommitResult {
 // 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
 export { parseRegisteredPaths } from "./registered-paths"
 
+// 多条 -m 按出现顺序拼接：首条作标题，其余作正文，空行分隔；空串忽略
+export function joinMessages(messages: string[]): string {
+  return messages
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join("\n\n")
+}
+
 // 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并标记已展示
 export interface PendingReport {
   task: string
