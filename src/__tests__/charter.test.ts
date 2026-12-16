@@ -16,6 +16,7 @@ import {
   upgradeCharter,
 } from "../charter/core"
 import { LEGACY_MARKER_NAME } from "../charter/format"
+import { resetToolkitConfigCache } from "../config"
 import { cleanToolkit } from "../clean/clean"
 import { tempDir } from "./helpers"
 
@@ -88,6 +89,20 @@ describe("项目公约路由与初始化", () => {
     const final = resolveCharterLayers(root)
     expect(final[0]?.dir).toBe(join(root, ".toolkit", "charter"))
     expect(final[0]?.legacy).toBe(false)
+  })
+
+  it("自定义 task.dir 下的旧载体也纳入路由候选", () => {
+    const root = tempDir("fxts-tk-charter-custom-dir-")
+    writeFileSync(join(root, ".toolkitrc.json"), JSON.stringify({ task: { dir: "custom/tasks" } }), "utf8")
+    resetToolkitConfigCache()
+    const legacy = join(root, "custom", "tasks", LEGACY_CONVENTIONS_DIR)
+    mkdirSync(legacy, { recursive: true })
+    writeFileSync(join(legacy, "index.md"), `${LEGACY_MARKER}\n\n${[...TABLE_HEADER, "| C-7 | 自定义目录旧条目 | 旧语义 | common | - |"].join("\n")}\n`, "utf8")
+    const layers = resolveCharterLayers(root)
+    expect(layers[0]?.dir).toBe(legacy)
+    expect(layers[0]?.legacy).toBe(true)
+    expect(charterStatus(root).items.some((item) => item.message.includes("2.1 移除"))).toBe(true)
+    resetToolkitConfigCache()
   })
 })
 

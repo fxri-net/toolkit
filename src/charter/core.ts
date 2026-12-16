@@ -21,6 +21,7 @@ import { normalizeIndexCells } from "./cells"
 import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { resolveCarrierRoot } from "./status"
 import { resolveTaskDirInfo, resolveTaskPath } from "../task/paths"
+import { isProjectRoot } from "../scope/project-root"
 import { DEFAULT_TASK_DIR, LEGACY_TASK_DIR, LEGACY_TASK_REMOVE_RELEASE } from "../task/defaults"
 import { safeRemoveArtifact } from "../safe-remove"
 
@@ -116,9 +117,17 @@ function makeSingleFileLayer(file: string): CharterLayer {
   }
 }
 
-// 兼容期旧载体候选：项目根旧默认 .tasks 与新默认 .toolkit/task 下的 conventions 目录/单文件
+// 兼容期旧载体候选：项目根旧默认 .tasks、新默认 .toolkit/task 与配置的 task.dir 下的 conventions 目录/单文件
 function legacyCharterCarriers(cur: string): { dir: string | null; file: string | null } {
-  const bases = [join(cur, LEGACY_TASK_DIR), join(cur, DEFAULT_TASK_DIR)]
+  const bases = new Set([join(cur, LEGACY_TASK_DIR), join(cur, DEFAULT_TASK_DIR)])
+  // 只在带项目标志的目录读取 task.dir，避免无标志祖先触发项目根的递归扫描
+  if (isProjectRoot(cur)) {
+    try {
+      bases.add(resolveTaskDirInfo(undefined, cur).dir)
+    } catch {
+      // 配置不可读时只用默认候选
+    }
+  }
   for (const base of bases) {
     const dir = join(base, LEGACY_CONVENTIONS_DIR)
     if (existsSync(join(dir, "index.md"))) return { dir, file: null }
