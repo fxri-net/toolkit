@@ -13,7 +13,7 @@
 6. **规范核对与提炼**：读项目公约（存在时）纳入现场
    - 优先 `toolkit charter context --path <目标> --format json` 获取生效链与索引条目（多层从目标路径祖先链叠加，外层→内层，冲突取最内层）
    - 需要条文时加 `--topic <主题>` 读各层命中分册原文全文，标注层归属、不合并
-   - 无 CLI 时按 `../../fxri-base-charter/references/routing.md` 手工回退
+   - 无 CLI 时按 `../../fxri-base-charter/references/routing.md` 手工回退（该兄弟路径不存在时读 `toolkit skill status` 打印的「技能源」目录下同名文件）
    - 常驻只读 `index.md`（`history.md` / `retired.md` 与各分册按需读），再按任务 `scope` 命中加载 `common.md` 与端分册。
    - `check` / `toolkit charter status` 报旧版任务区载体残留或形态告警时提示用户可运行 `toolkit charter upgrade` 迁移（旧载体只读兼容将在 2.1 移除，新旧并存时 `.toolkit/charter/` 优先、旧载体只告警且不自动合并；迁移链路见 `../../fxri-plan-task/references/charter-migration.md`；该兄弟路径不存在时改读包内真源——`toolkit skill status` 打印的「技能源」目录下同名文件）。
 7. 对照近期任务按主文件「规范提炼子流程」提议增改——⚠️ 恢复主体只读，写项目公约是用户确认后的独立动作

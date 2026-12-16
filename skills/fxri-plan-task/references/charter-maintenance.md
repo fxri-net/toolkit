@@ -13,7 +13,7 @@
 
 ## 5. 读取判定（索引路由）
 
-先用 `fxri-base-charter` 解析目标路径的生效链（从目标路径起向上遍历祖先目录的 `.toolkit/charter/index.md`，外层→内层，到用户主目录或盘根停止，与会话根无关），再在每层按三步读取，**不读未命中的分册、不做全量兜底**：
+先用 `fxri-base-charter` 解析目标路径的生效链（未安装时按 `../../fxri-base-charter/references/routing.md` 手工回退，该兄弟路径不存在时读 `toolkit skill status` 打印的「技能源」目录下同名文件；从目标路径起向上遍历祖先目录的 `.toolkit/charter/index.md`，外层→内层，到用户主目录或盘根停止，与会话根无关），再在每层按三步读取，**不读未命中的分册、不做全量兜底**：
 
 1. **只读索引**：优先 `toolkit charter context --path <目标> --format json` 一次取得各层索引条目与层信息；手工时读各层 `index.md`（端清单 + 活跃索引），成本与条数成线性、不随分册增大。`history.md` / `retired.md` 属 Z3 归档，**不进常驻读面**，仅审计 / 恢复时按需查阅
 2. **按归属路由**：逐行看索引的「当前语义」判断本轮任务是否适用；命中则读该行的「归属」分册；该行无分册（单一事实源在公约外）时读「单一事实源」指向的文件。需要条文原文时用 `toolkit charter context --path <目标> --topic <主题> --format json` 取各层命中分册原文全文（标注层归属、不合并），或按外层→内层手工读取
