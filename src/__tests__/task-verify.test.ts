@@ -1,6 +1,6 @@
 // 改动面验收：测试映射与检查编排（用假 runner，不实际跑 eslint / vitest）
 import { describe, expect, it } from "vitest"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createDefaultRunner, defaultRunner, formatVerifySummaryLine, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../task/verify-task"
 import { markPlanShown } from "../task/plan"
@@ -11,6 +11,12 @@ function createLocalBin(dir: string, name: string): void {
   const bin = join(dir, "node_modules", ".bin")
   mkdirSync(bin, { recursive: true })
   writeFileSync(join(bin, process.platform === "win32" ? `${name}.cmd` : name), "")
+}
+
+// 写项目声明：task verify 的仓库扩展（命令与补充测试映射）
+function writeDeclaration(dir: string, declaration: unknown): void {
+  mkdirSync(join(dir, "scripts"), { recursive: true })
+  writeFileSync(join(dir, "scripts", "task-verify.json"), JSON.stringify(declaration), "utf8")
 }
 
 describe("改动面验收", () => {
@@ -48,94 +54,31 @@ describe("改动面验收", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "__tests__", "upgrade.test.ts"), "")
+    writeDeclaration(dir, { testAliases: { "src/upgrade/config-plan.ts": ["src/__tests__/upgrade.test.ts"] } })
     const plan = planAffected(["src/upgrade/config-plan.ts"], dir)
     expect(plan.unmatched).toEqual([])
     expect(plan.tests).toEqual(["src/__tests__/upgrade.test.ts"])
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("异名源文件按别名映射到各自测试，不列 unmatched", () => {
+  it("异名源文件按声明别名映射到各自测试，不列 unmatched", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
-    // 覆盖全部异名别名涉及的目标测试：缺任一文件即视为映射落空
-    const targets = [
-      "docs-nav.test.ts",
-      "docs-config.test.ts",
-      "skills.test.ts",
-      "version-status.test.ts",
-      "upgrade.test.ts",
-      "usage-hooks.test.ts",
-      "usage-agents.test.ts",
-      "changelog-audit.test.ts",
-      "docs-dist.test.ts",
-      "docs-ignore.test.ts",
-      "docs-migrate.test.ts",
-      "docs-titles.test.ts",
-      "privacy-scan.test.ts",
-      "rules-select.test.ts",
-      "rules-sync.test.ts",
-      "scope-decide.test.ts",
-      "scope-glob.test.ts",
-      "scope-linkage.test.ts",
-      "scope-print.test.ts",
-      "skills-delivery.test.ts",
-      "skills-gate.test.ts",
-      "skills-list.test.ts",
-      "skills-matrix.test.ts",
-      "skills-summary.test.ts",
-      "usage-record.test.ts",
-      "usage-upload.test.ts",
-      "usage-interactive.test.ts",
-      "usage-dsh.test.ts",
-      "bom-fix.test.ts",
-      "privacy-paths.test.ts",
-      "scope-edit.test.ts",
-      "scope-resolve.test.ts",
-      "scope-plan.test.ts",
-      "skills-project-delivery.test.ts",
-    ]
-    for (const name of targets) writeFileSync(join(dir, "src", "__tests__", name), "")
-    const sources = [
-      "src/docs/nav-format.ts",
-      "src/skill/state.ts",
-      "src/upgrade/data.ts",
-      "src/usage/adapters/standard.ts",
-      "src/usage/transcript.ts",
-      "src/changelog/audit.ts",
-      "src/docs/dist.ts",
-      "src/docs/ignore.ts",
-      "src/docs/migrate.ts",
-      "src/docs/nav.ts",
-      "src/docs/titles.ts",
-      "src/privacy/scan.ts",
-      "src/rule/select.ts",
-      "src/rule/sync.ts",
-      "src/scope/decide.ts",
-      "src/scope/glob.ts",
-      "src/scope/linkage.ts",
-      "src/scope/print.ts",
-      "src/skill/delivery.ts",
-      "src/skill/gate.ts",
-      "src/skill/list.ts",
-      "src/skill/matrix.ts",
-      "src/skill/summary.ts",
-      "src/usage/record.ts",
-      "src/usage/upload.ts",
-      "src/usage/interactive.ts",
-      "src/usage/adapters/dsh.ts",
-      "src/read-text.ts",
-      "src/skill/source/paths.ts",
-      "src/privacy/paths.ts",
-      "src/scope/edit.ts",
-      "src/scope/paths.ts",
-      "src/scope/plan.ts",
-      "src/skill/plan.ts",
-    ]
-    for (const source of sources) {
-      const plan = planAffected([source], dir)
-      expect(plan.unmatched, source).toEqual([])
-      expect(plan.tests.length, source).toBeGreaterThan(0)
+    for (const name of ["docs-nav.test.ts", "docs-config.test.ts", "usage-hooks.test.ts", "bom-fix.test.ts"]) {
+      writeFileSync(join(dir, "src", "__tests__", name), "")
     }
+    writeDeclaration(dir, {
+      testAliases: {
+        "src/docs/nav-format.ts": ["src/__tests__/docs-nav.test.ts", "src/__tests__/docs-config.test.ts"],
+        "src/usage/adapters/standard.ts": ["src/__tests__/usage-hooks.test.ts"],
+        "src/read-text.ts": ["src/__tests__/bom-fix.test.ts"],
+      },
+    })
+    const multi = planAffected(["src/docs/nav-format.ts"], dir)
+    expect(multi.unmatched).toEqual([])
+    expect(multi.tests).toEqual(["src/__tests__/docs-nav.test.ts", "src/__tests__/docs-config.test.ts"])
+    expect(planAffected(["src/usage/adapters/standard.ts"], dir).tests).toEqual(["src/__tests__/usage-hooks.test.ts"])
+    expect(planAffected(["src/read-text.ts"], dir).tests).toEqual(["src/__tests__/bom-fix.test.ts"])
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -156,20 +99,23 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("技能触达且项目具备能力时补技能 lint、规范一致性与文档一致性测试", async () => {
+  it("技能触达且项目具备声明能力时补技能 lint、规范一致性与文档一致性测试", async () => {
     const dir = tempDir("fxts-tk-affected-")
-    mkdirSync(join(dir, "skills"), { recursive: true })
-    mkdirSync(join(dir, "scripts"), { recursive: true })
+    mkdirSync(join(dir, "skills", "alpha"), { recursive: true })
+    writeFileSync(join(dir, "skills", "alpha", "SKILL.md"), "")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
-    writeFileSync(join(dir, "scripts", "check-consistency.mjs"), "")
     writeFileSync(join(dir, "src", "__tests__", "docs-consistency.test.ts"), "")
+    writeDeclaration(dir, {
+      checks: { consistency: ["node", "scripts/check-consistency.mjs"] },
+      testTriggers: [{ on: "skills", tests: ["src/__tests__/docs-consistency.test.ts"] }],
+    })
     createLocalBin(dir, "vitest")
     const flat: string[] = []
     const runner = (command: string, args: string[]) => {
       flat.push([command, ...args].join(" "))
       return { status: 0, stdout: "", stderr: "" }
     }
-    await runAffected({ sources: [], tests: [], docs: false, skills: true, templates: false, unmatched: [] }, dir, runner)
+    await runAffected(planAffected(["skills/alpha/SKILL.md"], dir), dir, runner)
     expect(flat.some((line) => line.includes("skill lint"))).toBe(true)
     expect(flat.some((line) => line.includes("check-consistency.mjs"))).toBe(true)
     expect(flat.some((line) => line.includes("docs-consistency.test.ts"))).toBe(true)
@@ -185,7 +131,7 @@ describe("改动面验收", () => {
     }
     const steps = await runAffected({ sources: [], tests: [], docs: false, skills: true, templates: false, unmatched: [] }, dir, runner)
     expect(steps.find((step) => step.name === "技能规范 lint")?.detail).toContain("跳过")
-    expect(steps.find((step) => step.name === "规范一致性")?.detail).toContain("跳过")
+    expect(steps.find((step) => step.name === "规范一致性")?.detail).toContain("未声明")
     expect(steps.find((step) => step.name === "映射测试")?.detail).toContain("跳过")
     expect(flat.some((line) => line.includes("check-consistency.mjs"))).toBe(false)
     expect(flat.some((line) => line.startsWith("vitest"))).toBe(false)
@@ -196,6 +142,7 @@ describe("改动面验收", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "__tests__", "rules-sync.test.ts"), "")
+    writeDeclaration(dir, { testTriggers: [{ prefix: ".trae/rules/", tests: ["src/__tests__/rules-sync.test.ts"] }] })
     const plan = planAffected([".trae/rules/agents.md"], dir)
     expect(plan.tests).toEqual(["src/__tests__/rules-sync.test.ts"])
     rmSync(dir, { recursive: true, force: true })
@@ -205,6 +152,12 @@ describe("改动面验收", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "__tests__", "cli-golden.test.ts"), "")
+    writeDeclaration(dir, {
+      testTriggers: [
+        { prefix: "templates/rules/", tests: ["src/__tests__/cli-golden.test.ts"] },
+        { prefix: "docs/rules/", tests: ["src/__tests__/cli-golden.test.ts"] },
+      ],
+    })
     for (const path of ["templates/rules/core.md", "docs/rules/ai.md"]) {
       const plan = planAffected([path], dir)
       expect(plan.tests, path).toEqual(["src/__tests__/cli-golden.test.ts"])
@@ -216,6 +169,12 @@ describe("改动面验收", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "__tests__", "options-matrix.test.ts"), "")
+    writeDeclaration(dir, {
+      testTriggers: [
+        { prefix: "src/commands/", tests: ["src/__tests__/options-matrix.test.ts"] },
+        { file: "src/cli-main.ts", tests: ["src/__tests__/options-matrix.test.ts"] },
+      ],
+    })
     for (const path of ["src/commands/task.ts", "src/cli-main.ts"]) {
       const plan = planAffected([path], dir)
       expect(plan.tests, path).toContain("src/__tests__/options-matrix.test.ts")
@@ -254,9 +213,8 @@ describe("改动面验收", () => {
 
   it("源码改动时映射测试带覆盖率并跑改动行门禁", async () => {
     const dir = tempDir("fxts-tk-affected-")
-    mkdirSync(join(dir, "scripts"), { recursive: true })
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
-    writeFileSync(join(dir, "scripts", "check-coverage.mjs"), "")
+    writeDeclaration(dir, { checks: { coverage: ["node", "scripts/check-coverage.mjs", "--no-floors"] } })
     writeFileSync(join(dir, "src", "__tests__", "a.test.ts"), "")
     createLocalBin(dir, "vitest")
     const calls: string[] = []
@@ -290,16 +248,18 @@ describe("改动面验收", () => {
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "tasks", "archive.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "archive-task.test.ts"), "")
+    writeDeclaration(dir, { testAliases: { "src/task/archive.ts": ["src/__tests__/archive-task.test.ts"] } })
     const plan = planAffected(["src/task/archive.ts"], dir)
     expect(plan.tests).toEqual(["src/__tests__/archive-task.test.ts"])
     expect(plan.unmatched).toEqual([])
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("scripts 校验脚本映射到对应测试", () => {
+  it("scripts 校验脚本按声明别名映射到对应测试", () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "__tests__", "coverage-gate.test.ts"), "")
+    writeDeclaration(dir, { testAliases: { "scripts/check-coverage.mjs": ["src/__tests__/coverage-gate.test.ts"] } })
     const plan = planAffected(["scripts/check-coverage.mjs"], dir)
     expect(plan.tests).toEqual(["src/__tests__/coverage-gate.test.ts"])
     rmSync(dir, { recursive: true, force: true })
@@ -313,6 +273,12 @@ describe("改动面验收", () => {
     writeFileSync(join(dir, "src", "scope", "config-file.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "config-entry.test.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "scope-edit.test.ts"), "")
+    writeDeclaration(dir, {
+      testAliases: {
+        "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
+        "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
+      },
+    })
     const plan = planAffected(["src/config-edit.ts", "src/scope/config-file.ts"], dir)
     expect(plan.tests).toEqual(["src/__tests__/config-entry.test.ts", "src/__tests__/scope-edit.test.ts"])
     expect(plan.unmatched).toEqual([])
@@ -326,6 +292,11 @@ describe("改动面验收", () => {
     writeFileSync(join(dir, "src", "changelog", "synthesize.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "changelog-audit.test.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "changelog.test.ts"), "")
+    writeDeclaration(dir, {
+      testAliases: {
+        "src/changelog/synthesize.ts": ["src/__tests__/changelog-audit.test.ts", "src/__tests__/changelog.test.ts"],
+      },
+    })
     const plan = planAffected(["src/changelog/synthesize.ts"], dir)
     expect(plan.tests).toEqual(["src/__tests__/changelog-audit.test.ts", "src/__tests__/changelog.test.ts"])
     expect(plan.unmatched).toEqual([])
@@ -608,10 +579,9 @@ describe("改动面验收", () => {
   it("多个检查同时失败时仍全部输出，不短路", async () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "skills"), { recursive: true })
-    mkdirSync(join(dir, "scripts"), { recursive: true })
     mkdirSync(join(dir, "docs", ".vitepress"), { recursive: true })
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
-    writeFileSync(join(dir, "scripts", "check-consistency.mjs"), "")
+    writeDeclaration(dir, { checks: { consistency: ["node", "scripts/check-consistency.mjs"] } })
     writeFileSync(join(dir, "docs", ".vitepress", "config.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "a.test.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "cli-golden.test.ts"), "")
@@ -633,9 +603,8 @@ describe("改动面验收", () => {
 
   it("映射测试未通过时跳过覆盖率检查，不引导全量命令", async () => {
     const dir = tempDir("fxts-tk-affected-")
-    mkdirSync(join(dir, "scripts"), { recursive: true })
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
-    writeFileSync(join(dir, "scripts", "check-coverage.mjs"), "")
+    writeDeclaration(dir, { checks: { coverage: ["node", "scripts/check-coverage.mjs", "--no-floors"] } })
     writeFileSync(join(dir, "src", "__tests__", "a.test.ts"), "")
     createLocalBin(dir, "vitest")
     const runner = (_command: string, args: string[]) =>
@@ -664,5 +633,49 @@ describe("改动面验收", () => {
     const strict = await runAffected(plan, dir, noop, { strict: true, unregistered: ["src/a.ts"] })
     expect(strict.find((item) => item.name === "未登记业务改动")?.ok).toBe(false)
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("未声明时声明步骤跳过，别名不生效", async () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "upgrade.test.ts"), "")
+    const plan = planAffected(["src/upgrade/config-plan.ts"], dir)
+    expect(plan.tests).toEqual([])
+    expect(plan.unmatched).toEqual(["src/upgrade/config-plan.ts"])
+    const steps = await runAffected(
+      { sources: ["src/a.ts"], tests: [], docs: true, skills: false, templates: false, unmatched: [] },
+      dir,
+      () => ({ status: 0, stdout: "", stderr: "" }),
+    )
+    expect(steps.find((step) => step.name === "规范一致性")?.detail).toContain("未声明")
+    expect(steps.find((step) => step.name === "仓库静态自检（preflight）")?.detail).toContain("未声明")
+    expect(steps.find((step) => step.name === "改动行覆盖率")?.detail).toContain("未声明")
+    expect(steps.some((step) => step.name === "验收声明")).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("声明结构非法时验收失败并指出字段", async () => {
+    const dir = tempDir("fxts-tk-affected-")
+    writeDeclaration(dir, { checks: { selfCheck: [] } })
+    const steps = await runAffected(
+      { sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] },
+      dir,
+      () => ({ status: 0, stdout: "", stderr: "" }),
+    )
+    const declaration = steps.find((step) => step.name === "验收声明")
+    expect(declaration?.ok).toBe(false)
+    expect(declaration?.detail).toContain("checks.selfCheck")
+    expect(steps.find((step) => step.name === "规范一致性")?.detail).toContain("声明无效")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("本仓声明的补充测试路径全部真实存在", () => {
+    const raw = JSON.parse(readFileSync("scripts/task-verify.json", "utf8")) as {
+      testAliases: Record<string, string[]>
+      testTriggers: Array<{ tests: string[] }>
+    }
+    const targets = new Set<string>([...Object.values(raw.testAliases).flat(), ...raw.testTriggers.flatMap((item) => item.tests)])
+    expect(targets.size).toBeGreaterThan(0)
+    for (const target of targets) expect(existsSync(target), target).toBe(true)
   })
 })

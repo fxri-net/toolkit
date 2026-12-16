@@ -118,7 +118,9 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 ### 任务验收（verify）
 
 - 读任务「影响范围」登记路径：源码有本地 eslint 时跑 eslint，未安装时跳过并说明原因。
-- 按触达面与项目能力补齐：技能有 `skills/` → `skill lint`，有规范一致性脚本 → 规范一致性，有 VitePress 站点 → `docs check` 与构建，有本地 vitest 与测试文件 → 映射测试，缺失跳过；覆盖率仅按实际运行判定；始终跑任务档体检。
+- 通用能力探测：技能有 `skills/` → `skill lint`，有 VitePress 站点 → `docs check` 与构建，有本地 vitest 与可映射测试文件 → 映射测试，缺失跳过；始终跑任务档体检。
+- 仓库补充项来自项目声明 `scripts/task-verify.json`：`checks.consistency` / `checks.selfCheck` / `checks.coverage` 声明命令与参数（`selfCheck` 追加 `--exclude` 与 `--waive`），`testAliases` 登记路径到测试的别名，`testTriggers` 按改动面（`on`）、路径前缀或单文件补跑套件；未声明时对应步骤跳过，声明结构非法时验收失败并指出字段。
+- 覆盖率仅按实际运行判定：映射测试未运行或未通过时不补跑。
 - 未登记业务改动：业务面改动减去登记路径与任务区后一次列全；默认仅提示，`--strict` 阻断。
 - 开工状态：登记文件已有改动而任务仍为待办 / 搁置时判为不通过，提示先转进行中；仓库外或无 git 时跳过。
 - 各步不短路：任一步失败仍继续执行，一次列全问题。
