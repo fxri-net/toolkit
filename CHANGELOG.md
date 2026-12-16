@@ -1,5 +1,32 @@
 # 方弦工具集
 
+## 2.0.27
+
+> 2026-12-16 发布
+
+本次发布：项目公约与任务区默认目录迁移落地，统一任务命名、体检与收尾口径，并完善升级迁移、技能分发、实时输出与跨平台验收。
+
+### 🚨 升级必读
+
+- 旧公约命令 `toolkit convention` 与 `conventions` 别名移除 → 改用 `toolkit charter`（`context` / `init` / `format` / `status` / `upgrade`）；迁移：旧项目运行 `toolkit charter upgrade` 将 `.tasks/conventions/` 或 `conventions.md` 迁到 `.toolkit/charter/`
+- `toolkit task init` 不再自动创建 `.toolkit/charter/`、旧规范入口壳与 `AGENTS.md` 指针块 → 需要项目公约时显式运行 `toolkit charter init --dir <目录>`；迁移：已有旧规范入口壳或指针块运行 `toolkit charter upgrade` 清理
+- 任务区默认目录由 `.tasks/` 改为 `.toolkit/task/` → 未配置 `task.dir` 时旧目录只读兼容合并，写入只落新目录；迁移：运行 `toolkit upgrade` 合并旧任务与归档，并改写 `task.dir: .tasks` 与 `.prettierignore` 旧排除行
+- 配置键 `usage.skills.*` 更名为 `usage.skill.*` → 旧键兼容读取并提示一次；迁移：运行 `toolkit upgrade --layers global` 自动重写并清理空旧对象
+- 进度简报改由 `task archive` 成功时输出，`task commit` 不再输出简报；`TaskCommitResult` 的 `report` / `reportText` 与 `task report --format json` 的 `commit` 字段移除 → 迁移：调用方改读归档输出与 `archivedTasks`，按 `x/y` 当完成数的脚本改按计划顺序读取
+- CLI JSON 输出字段 `tasksDir` 更名为 `taskDir`，源码域目录与导出标识统一单数 → 迁移：调用方按新字段与新导出名更新脚本
+- 项目存在 `.toolkit/charter/` 时，任务体检要求任务档影响范围新增 `- 项目公约：…` 留痕 → 迁移：为进行中的任务档补写已读层与命中条目（或无命中理由）
+- 使用 changesets 的项目要求任务档规范面对「变更集」给出结论并登记对应路径 → 迁移：在任务档影响范围补写 `- 规范面：…` 的变更集结论；未使用 changesets 的项目不要求该项
+
+### ✨ 本次亮点
+
+- 项目公约：新增 `fxri-base-charter` 路由技能，按目标路径祖先链读取 `.toolkit/charter/`，支持分层叠加、显式初始化、形态归一与旧载体迁移
+- 任务区：默认目录迁至 `.toolkit/task/`，未配置 `task.dir` 时只读合并旧 `.tasks/`，`toolkit upgrade` 可合并任务归档并迁移配置与忽略行
+- 升级与兼容：旧 `convention` 命令与旧规范入口壳移除并提供迁移提示，`usage.skills.*` 旧键兼容读取并自动重写
+- 任务命名与体检：任务简述按码点截断 24 字符，负责人含连字符可精确解析；任务档新增项目公约留痕与变更集面校验
+- 收尾与实时输出：进度按计划顺序由归档生成，收尾链收敛为单一定义；任务验收实时输出并带心跳，`runChild` 公开 API 与流式输出概念随包分发
+- 技能分发与检查：兄弟技能未安装时给出读取降级，技能检查逐项校验兜底，版本递增后提示当前会话重读正文
+- 跨平台运行：Windows 任务验收避开命令行长度限制，文本比对忽略行尾与末尾空白差异，消除换行环境下的假漂移
+
 ## 2.0.26
 
 > 2026-12-15 发布
