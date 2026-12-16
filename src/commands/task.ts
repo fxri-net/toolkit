@@ -1064,6 +1064,7 @@ export function registerTasksCommands(program: Command): void {
           waivers: pairWaiverInputs(options.waive, options.waiveProof),
           dryRun: options.dryRun,
         })
+        if (result.warning) console.warn(`⚠️ ${result.warning}`)
         if (options.dryRun) console.log(line.hint(`[预演] 将创建任务档：${result.file}`))
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))

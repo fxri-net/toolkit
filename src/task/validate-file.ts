@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join, basename } from "node:path"
 import { readTextFile, stripBom } from "../read-text"
 import { parseFrontmatterRaw, titleOf, FRONTMATTER_RE } from "./parse"
-import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "./name"
+import { briefMatchesTitle, briefNameIssues, ownerNameIssues, parseTaskName, taskBrief } from "./name"
 import { getConfigSection } from "../config"
 import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS, todayDash } from "../date"
 import { CHARTER_DIR, ENDPOINT_ANCHOR_HEADER, INDEX_FILE, findTable } from "../charter/format"
@@ -718,7 +718,7 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
 
   // 文件名三段各对真源负责：日期↔created（上一条）、用户名↔owner、简述↔正文标题；
   // 判据只看是否源出标题，不限制语种——中文项目自然得中文名，英文项目自然得英文名
-  const parsedName = parseTaskName(name)
+  const parsedName = parseTaskName(name, fm.owner?.trim())
   if (parsedName) {
     if (title && !briefMatchesTitle(parsedName.brief, title)) {
       const target = `${parsedName.date}-${parsedName.owner}-${taskBrief(title).brief}.md`
@@ -731,6 +731,12 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
     const formIssues = briefNameIssues(parsedName.brief)
     if (formIssues.length > 0) {
       issues.push({ level: "warn", file: name, message: `文件名简述存在跨平台问题：${formIssues.join("；")}（按提示修正文件名简述后重命名）` })
+    }
+    if (fm.owner) {
+      const ownerIssues = ownerNameIssues(fm.owner.trim())
+      if (ownerIssues.length > 0) {
+        issues.push({ level: "warn", file: name, line: fmKeyLine(lines, fmEnd, "owner"), message: `owner 文件名段存在跨平台问题：${ownerIssues.join("；")}（按提示修正 owner 后重命名）` })
+      }
     }
     if (fm.owner && parsedName.owner.trim() !== fm.owner.trim()) {
       issues.push({

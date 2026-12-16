@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest"
 import { mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "../task/name"
+import { briefMatchesTitle, briefNameIssues, ownerNameIssues, parseTaskName, taskBrief } from "../task/name"
 import { validateTasks } from "../task/validate"
 import { archiveTasks } from "../task/archive"
 import { stampVerified } from "../task/verify-stamp"
@@ -50,9 +50,25 @@ describe("taskBrief 派生规则", () => {
     expect(truncated).toBe(true)
   })
 
-  it("三段解析：结构不符返回 null，结构问题交既有命名告警", () => {
+  it("按码点截断，不拆代理对", () => {
+    const title = `${"a".repeat(23)}😀尾部`
+    const { brief, truncated } = taskBrief(title)
+    expect([...brief]).toHaveLength(24)
+    expect(truncated).toBe(true)
+    expect(brief.endsWith("😀")).toBe(true)
+    expect(/[\uD800-\uDFFF]/u.test(brief.replace(/😀/gu, ""))).toBe(false)
+  })
+
+  it("三段解析：结构不符返回 null；已知 owner 时兼容连字符", () => {
     expect(parseTaskName("20260903-唐启云-修复登录.md")).toEqual({ date: "20260903", owner: "唐启云", brief: "修复登录" })
+    expect(parseTaskName("20260903-zhang-san-修复登录.md", "zhang-san")).toEqual({ date: "20260903", owner: "zhang-san", brief: "修复登录" })
     expect(parseTaskName("zz-任务.md")).toBeNull()
+  })
+
+  it("owner 文件名段跨平台问题检测", () => {
+    expect(ownerNameIssues("zhang-san")).toEqual([])
+    expect(ownerNameIssues("zhang.").join()).toContain("以点或空格结尾")
+    expect(ownerNameIssues("zhang\nsan").join()).toContain("非法字符")
   })
 })
 
@@ -110,6 +126,20 @@ describe("validateTasks 三段真源校验", () => {
     const dir = taskDir()
     putTask(dir, "20260903-张三-修复登录.md", "修复登录", "唐启云")
     expect(warnTexts(dir).some((m) => m.includes("与 owner") && m.includes("张三"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("owner 含连字符时精确解析，不误报用户名或简述不同源", () => {
+    const dir = taskDir()
+    putTask(dir, "20260903-zhang-san-修复登录.md", "修复登录", "zhang-san")
+    expect(warnTexts(dir)).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("owner 文件名段存在跨平台问题时报软告警", () => {
+    const dir = taskDir()
+    putTask(dir, "20260903-zhang.-修复登录.md", "修复登录", "zhang.")
+    expect(warnTexts(dir).some((m) => m.includes("owner 文件名段"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 })

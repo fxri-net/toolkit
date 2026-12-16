@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.159"
+  version: "1.14.160"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.159（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.160（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -115,7 +115,7 @@ metadata:
 ### 2. 建档
 
 - 整段复制 `assets/active-task-template.md` 再填空（不凭记忆组装 frontmatter），放入 `active/{YYYYMM}/`；`created` 等于文件名日期前缀，`updated` 随修改同步
-- 文件名简述取自正文 `# 标题`（NFC 归一、去跨平台非法字符、空白折叠为 `-`、截断 24 字符），不翻译 / 不音译 / 不缩写；用户名段与 `owner` 一致
+- 文件名简述取自正文 `# 标题`（NFC 归一、去跨平台非法字符、空白折叠为 `-`、按码点截断 24 字符并告警），不翻译 / 不音译 / 不缩写；用户名段与 `owner` 一致，含连字符时按 owner 精确解析
 
 ### 3. 过程更新
 

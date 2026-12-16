@@ -173,7 +173,7 @@ export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options:
         drift.push(`${t.name}（完成时间 ${t.completed}，创建日 ${createdDate}）`)
       }
       // 固化前提示：归档块标题直接取自文件名，简述与标题不同源的错误一旦归档即成冻结记录
-      const parsed = parseTaskName(t.name)
+      const parsed = parseTaskName(t.name, t.owner)
       if (parsed && t.title && !briefMatchesTitle(parsed.brief, t.title)) {
         mismatched.push(`${t.name}（简述「${parsed.brief}」≠ 标题「${t.title}」）`)
       }

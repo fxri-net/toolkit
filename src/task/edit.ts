@@ -13,6 +13,7 @@ import { stripTemplateComments } from "./template-residue"
 import { normalizeMetadataBlockquote } from "./archive-block"
 import { assertGateWaivers, renderGateWaiver } from "./waivers"
 import { legacyTaskConflictHint } from "./paths"
+import { cleanTaskTitle, ownerNameIssues, taskBrief } from "./name"
 
 // 完成时间必须精确到秒：分钟精度或自由文本一律报错，由调用方改为实际时间后重试
 function assertCompletedSeconds(value: string): string {
@@ -42,16 +43,9 @@ export function todayStamp(now: Date = new Date()): string {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
 }
 
-// 任务简述：NFC、去跨平台非法字符与控制字符、空白折叠为短横线、截断 24 字符
+// 任务简述：统一委托 taskBrief，保留导出供内部调用与测试兼容
 export function taskSlug(title: string): string {
-  return [...title.normalize("NFC").replace(/[\\/:*?"<>|]/g, " ")]
-    .filter((char) => (char.codePointAt(0) ?? 0) >= 32)
-    .join("")
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[.\s-]+|[.\s-]+$/g, "")
-    .slice(0, 24)
+  return taskBrief(title).brief
 }
 
 // 计划位置行：纯文案自动补「> 计划位置：」前缀，已带前缀的原样保留，空值回落待排期
@@ -148,14 +142,18 @@ export interface AddTaskInput {
 }
 
 // 新建任务档：返回目标路径与内容；同名已存在时抛错
-export function createTask(input: AddTaskInput): { file: string; content: string } {
+export function createTask(input: AddTaskInput): { file: string; content: string; warning?: string } {
   const now = input.now ?? new Date()
   const stamp = todayStamp(now)
   const owner = input.owner?.trim() || defaultOwner()
-  // 负责人会拼进任务文件名：必须是单段名，避免 --owner ../x 把文件写到任务目录之外
-  if (!isSingleSegmentName(owner)) throw new Error(`负责人名非法：${owner}（不能含路径分隔符或 * ? " < > | 等字符）`)
-  const slug = taskSlug(input.title)
-  if (!slug) throw new Error("任务标题无法生成合法简述")
+  // 负责人会拼进任务文件名：必须是单段名并满足跨平台文件名段约束，避免越界路径或不可移植名称
+  const ownerIssues = ownerNameIssues(owner)
+  if (!isSingleSegmentName(owner) || ownerIssues.length > 0) {
+    const detail = ownerIssues.length > 0 ? ownerIssues.join("；") : "不能含路径分隔符或 * ? \" < > | 等字符"
+    throw new Error(`负责人名非法：${owner}（${detail}）`)
+  }
+  if (!cleanTaskTitle(input.title)) throw new Error("任务标题无法生成合法简述")
+  const { brief: slug, truncated } = taskBrief(input.title)
   const monthDir = join(input.dir, "active", stamp.slice(0, 6))
   const file = join(monthDir, `${stamp}-${owner}-${slug}.md`)
   if (existsSync(file)) throw new Error(`任务档已存在：${file}`)
@@ -215,7 +213,8 @@ export function createTask(input: AddTaskInput): { file: string; content: string
     mkdirSync(monthDir, { recursive: true })
     writeFile(file, content)
   }
-  return { file, content }
+  const warning = truncated ? `任务「${input.title}」标题过长，文件名已截断为「${slug}」` : undefined
+  return { file, content, ...(warning ? { warning } : {}) }
 }
 
 export interface UpdateTaskInput {

@@ -18,7 +18,7 @@ import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
 import { DEFAULT_TASK_DIR } from "./defaults"
 import { displayRel } from "./paths"
-import { taskBrief } from "./name"
+import { ownerNameIssues, taskBrief } from "./name"
 import { hasValidStartProof } from "./auth"
 import { stripTemplateComments } from "./template-residue"
 
@@ -275,8 +275,8 @@ function normalizeRecord(rec: Record<string, string>, options: ImportOptions, wa
   let owner = (rec.owner || "").trim() || options.owner || ""
   owner = owner.replace(/\s+/g, "")
   // 负责人会拼进任务文件名：非法取值告警并回落为未标注，不静默写入越界路径
-  if (owner && !isSingleSegmentName(owner)) {
-    warnings.push(`任务「${title}」负责人「${owner}」含路径分隔符或非法字符，已记为未标注`)
+  if (owner && (!isSingleSegmentName(owner) || ownerNameIssues(owner).length > 0)) {
+    warnings.push(`任务「${title}」负责人「${owner}」含路径分隔符或非法文件名段字符，已记为未标注`)
     owner = ""
   }
   const scope = (rec.scope || "").trim() || options.scope || "-"

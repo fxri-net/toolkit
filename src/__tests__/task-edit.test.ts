@@ -92,6 +92,21 @@ describe("createTask：按模板建档", () => {
     expect(taskSlug("  A/B: C  ")).toBe("A-B-C")
     expect(taskSlug("一二三四五六七八九十一二三四五六七八九十一二三四五")).toHaveLength(24)
   })
+
+  it("超长标题建档时返回截断告警，空或全非法标题仍拒绝", () => {
+    const now = new Date("2026-11-21T10:00:00")
+    const result = createTask({ dir, title: "一二三四五六七八九十一二三四五六七八九十一二三四五", owner: "测试员", scope: "cli", now })
+    expect(result.warning).toContain("已截断")
+    expect(result.file.endsWith("20261121-测试员-一二三四五六七八九十一二三四五六七八九十一二三四.md")).toBe(true)
+    expect(() => createTask({ dir, title: "///", owner: "测试员", scope: "cli", now })).toThrow(/无法生成合法简述/)
+  })
+
+  it("owner 含连字符可建档，尾点 owner 被拒绝", () => {
+    const now = new Date("2026-11-21T10:00:00")
+    const result = createTask({ dir, title: "连字符负责人", owner: "zhang-san", scope: "cli", now })
+    expect(result.file.endsWith("20261121-zhang-san-连字符负责人.md")).toBe(true)
+    expect(() => createTask({ dir, title: "非法负责人尾点", owner: "zhang.", scope: "cli", now })).toThrow(/负责人名非法/)
+  })
 })
 
 describe("updateTask：改字段与状态约束", () => {

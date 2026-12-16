@@ -17,12 +17,28 @@ const BRIEF_WARN_MAX = 60
 // 同源判据的字符覆盖率兜底阈值：允许人工从标题里挑关键词压缩，但不允许整体改写
 const COVERAGE_MIN = 0.8
 
-// 由标题派生文件名简述：去非法字符 → 空白折叠为 `-` → 截断；标题全被过滤时回退「任务」
+// 标题清洗：NFC 归一、非法字符按空白替换、连续空白折叠并去首尾空白
+export function cleanTaskTitle(title: string): string {
+  return title.normalize("NFC").replace(ILLEGAL_CHARS_RE, " ").replace(/\s+/g, " ").trim()
+}
+
+// 由标题派生文件名简述：去非法字符 → 空白折叠为 `-` → 按码点截断；标题全被过滤时回退「任务」
 export function taskBrief(title: string): { brief: string; truncated: boolean } {
-  const clean = title.normalize("NFC").replace(ILLEGAL_CHARS_RE, " ").replace(/\s+/g, " ").trim()
-  const truncated = clean.length > BRIEF_MAX
-  const brief = clean.slice(0, BRIEF_MAX).trim().replace(/\s+/g, "-").replace(/[.\s]+$/, "")
+  const clean = cleanTaskTitle(title)
+  const chars = [...clean]
+  const truncated = chars.length > BRIEF_MAX
+  const brief = chars.slice(0, BRIEF_MAX).join("").trim().replace(/\s+/g, "-").replace(/[.\s]+$/, "")
   return { brief: brief || "任务", truncated }
+}
+
+// 负责人作为文件名段的跨平台问题：复用与简述相同的非法字符 / NFC / 尾点尾空格判定
+export function ownerNameIssues(owner: string): string[] {
+  const issues: string[] = []
+  const illegal = [...new Set(owner.match(ILLEGAL_CHARS_RE) ?? [])]
+  if (illegal.length > 0) issues.push(`含文件名非法字符 ${illegal.map((c) => `「${c}」`).join("")}`)
+  if (owner !== owner.normalize("NFC")) issues.push("未做 NFC 归一（部分系统会视为不同文件名）")
+  if (/[.\s]$/.test(owner)) issues.push("以点或空格结尾（Windows 会自动截断）")
+  return issues
 }
 
 // 比对用归一：NFC + 小写折叠 + 去掉标点 / 符号 / 空白，只保留文字与数字
@@ -64,9 +80,20 @@ export function briefNameIssues(brief: string): string[] {
   return issues
 }
 
-// 文件名三段解析（入参可带 .md）：结构不符返回 null，结构问题交由既有命名告警负责
-export function parseTaskName(fileStem: string): { date: string; owner: string; brief: string } | null {
+// 文件名三段解析（入参可带 .md）：已知 owner 时按 date-owner- 精确切分，兼容 owner 含连字符
+export function parseTaskName(fileStem: string, owner?: string): { date: string; owner: string; brief: string } | null {
   const stem = fileStem.endsWith(".md") ? fileStem.slice(0, -3) : fileStem
+  const dateMatched = /^(\d{8})-/.exec(stem)
+  if (!dateMatched) return null
+  const date = dateMatched[1] ?? ""
+  const knownOwner = owner?.trim()
+  if (knownOwner) {
+    const prefix = `${date}-${knownOwner}-`
+    if (stem.startsWith(prefix)) {
+      const brief = stem.slice(prefix.length)
+      return brief ? { date, owner: knownOwner, brief } : null
+    }
+  }
   const matched = /^(\d{8})-([^-]+)-(.+)$/.exec(stem)
   if (!matched) return null
   return { date: matched[1] ?? "", owner: matched[2] ?? "", brief: matched[3] ?? "" }
