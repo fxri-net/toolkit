@@ -12,9 +12,9 @@ toolkit charter context --path src/app.ts --topic docs # 只读：返回各层�
 toolkit charter init --dir ./repo     # 显式初始化：在指定项目目录建 .toolkit/charter/index.md 骨架
 toolkit charter format --check        # 只读校验形态与单元格；需归一时退出码 1
 toolkit charter format --dry-run      # 预演：只报告将归一的文件与行数
-toolkit charter status --path ./repo  # 只读体检：公约层、旧任务区公约残留、旧入口壳与忽略规则
+toolkit charter status --path ./repo  # 只读体检：公约层、旧任务区公约残留、旧版规范入口壳与忽略规则
 toolkit charter status --format json  # JSON 输出：层、条目、主题分册、体检项与结论
-toolkit charter upgrade --dry-run     # 预演：旧任务区公约迁移到 .toolkit/charter/ 并清理旧入口壳
+toolkit charter upgrade --dry-run     # 预演：旧任务区公约迁移到 .toolkit/charter/ 并清理旧版规范入口壳
 toolkit charter upgrade               # 执行旧数据迁移（保留条目、历史与退休记录）
 ```
 
@@ -25,8 +25,8 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 | `context` | 按目标路径解析生效链与索引条目，`--topic` 返回各层命中分册原文；默认只读 |
 | `init` | 显式初始化 `.toolkit/charter/index.md` 骨架；必须用 `--dir` 指定目标目录 |
 | `format` | 归一公约表格紧凑形态与索引表可确定单元格（链接化 / 去包裹 / 去引号）；`--check` 只读校验，`--dry-run` 只报告不写盘 |
-| `status` | 只读体检：公约层、旧任务区公约残留、旧入口壳、AGENTS 指针块与 gitignore 覆盖 |
-| `upgrade` | 把旧任务区公约迁移到 `.toolkit/charter/` 并清理旧入口壳；`--check` 与 `--dry-run` 只读 |
+| `status` | 只读体检：公约层、旧任务区公约残留、旧版规范入口壳、AGENTS 指针块与 gitignore 覆盖 |
+| `upgrade` | 把旧任务区公约迁移到 `.toolkit/charter/` 并清理旧版规范入口壳；`--check` 与 `--dry-run` 只读 |
 
 ## 数据模型
 
@@ -34,7 +34,7 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 - **入口文件**：`index.md` 是唯一入口与权威，首行形态标记为 `<!-- toolkit-charter: v1.0 -->`。只凭索引表判断适用哪些条文，再按归属读分册。
 - **分册**：`common.md` 承载跨主题通用原则，其余按主题命名的 `.md` 为分册；分册名即归属名。索引表列固定为 `ID`、`规则`、`当前语义`、`归属`、`单一事实源`。
 - **归档面**：`history.md` 记录语义演进，只追加、不改旧行。`retired.md` 是退休台账，冻结已作废条文退休时的语义与去向。
-- **不自动生成**：`toolkit task init` 与 `toolkit init` 只建任务区，不创建项目公约，也不生成项目内入口壳或 AGENTS.md 指针块。公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建。
+- **不自动生成**：`toolkit task init` 与 `toolkit init` 只建任务区，不创建项目公约，也不生成旧版规范入口壳或 AGENTS.md 指针块。公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建。
 
 ## 祖先链与分层继承
 
@@ -70,7 +70,7 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 ### 只读体检（status）
 
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--format json` 输出统一信封。
-- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版项目入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；新旧载体并存时提示旧载体待清理。
+- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；新旧载体并存时提示旧载体待清理。
 - `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings` 与 `summary`。
 - 文本首行给一句话结论，再列生效链与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约时只回单条结论。
 
@@ -78,7 +78,7 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 
 - 把旧版任务区公约迁移到项目根 `.toolkit/charter/`：支持 v1 单文件（任务目录下的 `conventions.md`）与 v2 / v3 目录（任务目录下的 `conventions` 目录），也支持自定义任务目录（`--dir`）。兼容期无参运行会定位旧默认 `.tasks/` 与新默认 `.toolkit/task/` 下的旧载体；旧载体只读兼容将在 2.1 移除。
 - 保留条目、`history.md`、`retired.md` 与分册原文，只改路径与首行标记为 `<!-- toolkit-charter: v1.0 -->`；不按内容语义合并或重写条文。
-- 同时清理旧入口壳（项目级技能目录下的旧入口壳目录）与 `AGENTS.md` 旧指针块，并清理旧任务区公约目录或单文件。
+- 同时清理旧版规范入口壳（项目级技能目录下的旧版规范入口壳目录）与 `AGENTS.md` 旧指针块，并清理旧任务区公约目录或单文件。
 - 参数：`--dir <path>` 指定任务目录（默认按项目配置），`--check` 只读检查，`--dry-run` 预演，`--format json` 输出统一信封。
 - `data` 含 `status`（`none` / `migrated` / `would-migrate`）、`taskDir`、`legacyDir`、`legacyFile`、`targetDir`、`actions[]` 与 `cleaned[]`。
 - 找不到旧任务区公约时返回 `none` 并提示无需迁移；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并并报错退出，需人工确认（项目公约不自动合并，不因任务区默认迁移允许合并而改变）。
@@ -86,7 +86,7 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 ## 只读边界
 
 - 只读操作：`context`、`status`、`format --check`、`format --dry-run`、`upgrade --check`、`upgrade --dry-run` 均不写盘。
-- 写操作只在显式 `init`、未带 `--check` / `--dry-run` 的 `format` 与 `upgrade` 时发生，且仅作用于上述公约路径与旧入口壳清理。
+- 写操作只在显式 `init`、未带 `--check` / `--dry-run` 的 `format` 与 `upgrade` 时发生，且仅作用于上述公约路径与旧版规范入口壳清理。
 - 扁平文本输出走 stdout，告警与失败提示走 stderr；`--format json` 走统一信封（字段见 [输出约定](../cli#输出约定)）。
 
 ## 相关页面

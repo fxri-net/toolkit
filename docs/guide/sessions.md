@@ -47,12 +47,12 @@ title: 会话沉淀、恢复与历史修正
 
 **表格形态**：项目公约表格以**紧凑形态**（`| a | b |`）为规范形态；prettier 等格式化器填充出的列对齐空白属偏离。`toolkit task check` 对任务区表格填充态软告警；`toolkit charter format` 把公约层表格压回紧凑形态（跳过 fenced code block、幂等），并归一索引表可确定单元格（可解析 `.md` 转链接、归属去包裹、规则去引号；语义列缺全角冒号只告警），`--check` 只读校验需归一项并退出 1。
 
-公约生效链、条目与旧入口壳残留可用 `toolkit charter status` 只读体检；按目标路径读取生效链与分册原文用 `toolkit charter context --path <目标>`；命令契约见 [项目公约](../cli/charter)。
+公约生效链、条目与旧版规范入口壳残留可用 `toolkit charter status` 只读体检；按目标路径读取生效链与分册原文用 `toolkit charter context --path <目标>`；命令契约见 [项目公约](../cli/charter)。
 
 ## 存量项目公约迁移
 
 旧任务区公约说一句「把项目里的旧公约迁到新形态」即可：运行 `toolkit charter upgrade`（`--dry-run` 预演、`--check` 只读、幂等、异常形态拒绝写盘）。它把旧任务区 v1 单文件（`conventions.md`）与 v2 / v3 目录（`conventions/`）迁到项目根 `.toolkit/charter/`；任务区默认切到 `.toolkit/task/` 后，兼容期内仍会定位旧 `.tasks/conventions/`、`.tasks/conventions.md` 以及新默认任务区下的同名旧载体。
 
-迁移保留条目、`history.md`、`retired.md` 与分册原文，首行标记改为 `<!-- toolkit-charter: v1.0 -->`，同时清理旧任务区公约、旧入口壳与 `AGENTS.md` 旧指针块；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并，需人工确认（项目公约不做自动合并，不因任务区允许合并而改变）。
+迁移保留条目、`history.md`、`retired.md` 与分册原文，首行标记改为 `<!-- toolkit-charter: v1.0 -->`，同时清理旧任务区公约、旧版规范入口壳与 `AGENTS.md` 旧指针块；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并，需人工确认（项目公约不做自动合并，不因任务区允许合并而改变）。
 
 迁移期间旧载体只读兼容（`context` 标记为旧版并提示迁移，`status` 告警并提示 `toolkit charter upgrade`），新写入一律落 `.toolkit/charter/`；新旧载体并存时以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链。旧载体只读兼容将在 2.1 移除。结构与写入细则见全局技能 `fxri-base-charter` 与 `fxri-plan-task` 的公约参考。

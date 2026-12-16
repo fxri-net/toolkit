@@ -121,6 +121,7 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
 - [fxri-plan-recap](./skills/fxri-plan-recap/SKILL.md)：会话收尾全量沉淀、新会话三层恢复、历史任务时间批量修正（1.7.0 新增技能）
 - [fxri-plan-review](./skills/fxri-plan-review/SKILL.md)：复核已落档任务拆分，输出新增疏漏与建议，按后续是否落档标记
 - [fxri-base-safety](./skills/fxri-base-safety/SKILL.md)：不可逆动作安全（删除、清理、覆盖、迁移、卸载、改写历史等动作的影响披露、授权边界与恢复路径）
+- [fxri-base-charter](./skills/fxri-base-charter/SKILL.md)：项目公约路由（按目标路径祖先链读取 `.toolkit/charter/`，支持分层叠加、最内层优先与只读不自动初始化）
 - [fxri-base-encoding](./skills/fxri-base-encoding/SKILL.md)：文本字节形态基线（文件、管道、命令行、API 请求体，含临时脚本与一次性命令），非 ASCII 文本丢失 / 乱码与首行报错的定位与修复
 - [fxri-writing-docs](./skills/fxri-writing-docs/SKILL.md)：文档站写作规范（分类骨架、页面标题「显示名（标识）」、索引与引用口径、文案可读性、收件人与委托语、导航短别名、顶栏与 404、代码块注释对齐）
 - [fxri-writing-skill](./skills/fxri-writing-skill/SKILL.md)：技能编写规范（新建与修改既有技能、references 拆分、风格统一与触发评测，校验交给 lint 与 bump）

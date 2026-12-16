@@ -46,7 +46,7 @@ title: 任务与流程
 
 ## 项目里已有历史的旧任务区单文件公约，怎么升级到新形态？
 
-说一句「把项目里的旧公约迁到新形态」即可，或手工运行 `toolkit charter upgrade`：把旧任务区 v1 单文件与 v2 / v3 目录迁到项目根 `.toolkit/charter/`，保留条目、历史与退休记录，并清理旧入口壳与 `AGENTS.md` 旧指针块。`--dry-run` 预演、`--check` 只读、幂等，目标已存在时拒绝自动合并并转人工确认；新旧载体并存时以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链，旧载体只读兼容将在 2.1 移除。步骤见 [操作手册 · 项目公约迁移](../handbook#四、项目公约迁移)。
+说一句「把项目里的旧公约迁到新形态」即可，或手工运行 `toolkit charter upgrade`：把旧任务区 v1 单文件与 v2 / v3 目录迁到项目根 `.toolkit/charter/`，保留条目、历史与退休记录，并清理旧版规范入口壳与 `AGENTS.md` 旧指针块。`--dry-run` 预演、`--check` 只读、幂等，目标已存在时拒绝自动合并并转人工确认；新旧载体并存时以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链，旧载体只读兼容将在 2.1 移除。[操作手册 · 项目公约迁移](../handbook#四、项目公约迁移)。
 
 ## 旧任务区公约已经是目录了，还要升级什么？
 
@@ -56,9 +56,9 @@ title: 任务与流程
 
 那是宿主格式化器（prettier）对 GFM 表格做**列对齐填充**的结果，预览不显示、纯文本阅读时干扰。两种处置：`toolkit task init` 在检测到 prettier 时幂等托管 `.prettierignore` 把任务区排除；公约层的填充用 `toolkit charter format` 归一回紧凑形态，并同步归一索引表可确定单元格（幂等、跳过 fenced code block，`--check` 只读校验）。见 [完整攻略 · 项目公约沉淀地](../guide/sessions#项目公约沉淀地)。
 
-## `toolkit task init` 会生成项目公约或入口壳吗？
+## `toolkit task init` 会生成项目公约或旧版规范入口壳吗？
 
-不会。`toolkit task init` 只建任务区骨架、忽略片段与 prepare 钩子；它不创建 `.toolkit/charter/`，也不生成项目内入口壳或 `AGENTS.md` 指针块。项目公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建，读取由全局技能 `fxri-base-charter` 按目标路径祖先链路由；旧项目残留的入口壳可用 `toolkit charter status` 发现、用 `toolkit charter upgrade` 清理。
+不会。`toolkit task init` 只建任务区骨架、忽略片段与 prepare 钩子；它不创建 `.toolkit/charter/`，也不生成旧版规范入口壳或 `AGENTS.md` 指针块。项目公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建，读取由全局技能 `fxri-base-charter` 按目标路径祖先链路由；旧项目残留的旧版规范入口壳可用 `toolkit charter status` 发现、用 `toolkit charter upgrade` 清理。
 
 ⚠️ 若只是某条旧规范过时（不换形态），走内容修订而非迁移：语义变更先在 `history.md` 留痕、再更新索引行；作废则迁入 `retired.md` 并删分册条文。口径见 [完整攻略 · 项目公约沉淀地](../guide/sessions#项目公约沉淀地)，场景说法见 [操作手册 · 项目公约迁移](../handbook#四、项目公约迁移)。
 

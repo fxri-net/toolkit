@@ -59,8 +59,9 @@ export const JOURNEY_LINKS: DiagramLink[] = [
 
 // 五类资产：写下什么 → 提炼什么 → 怎么让 AI 照做 → 在哪生效
 export const MODEL_LINKS: DiagramLink[] = [
-  { id: "task", label: "任务文件", to: "/cli/task", note: "写下决策与交付" },
+  { id: "task", label: "任务档", to: "/cli/task", note: "写下决策与交付" },
   { id: "charter", label: "项目公约", to: "/cli/charter", note: "从任务提炼规范" },
-  { id: "delivery", label: "技能与规则", to: "/cli/skill", note: "AI 技能 + 全局规则" },
+  { id: "skills", label: "AI 技能", to: "/cli/skill", note: "按同一套流程干活" },
+  { id: "rules", label: "全局规则", to: "/cli/rule", note: "组合同步到各 agent" },
   { id: "scope", label: "配置与作用域", to: "/cli/scope", note: "决定在哪生效" }
 ]

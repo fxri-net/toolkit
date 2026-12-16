@@ -64,7 +64,7 @@
 | 场景 | 你该说 | 会发生什么 |
 | --- | --- | --- |
 | 新建项目公约 | 「给这个项目建项目公约」 | 显式运行 `toolkit charter init --dir <项目目录>` 建 `.toolkit/charter/index.md` 与五列索引表；不在任意目录自动创建 |
-| 旧数据迁移（v1 单文件 / v2-v3 目录） | 「把项目里的旧公约迁到新形态」 | 运行 `toolkit charter upgrade`：迁到 `.toolkit/charter/`，保留条目、历史与退休记录，清理旧入口壳与 AGENTS 指针块；`--dry-run` 预演、幂等、异常拒绝写盘 |
+| 旧数据迁移（v1 单文件 / v2-v3 目录） | 「把项目里的旧公约迁到新形态」 | 运行 `toolkit charter upgrade`：迁到 `.toolkit/charter/`，保留条目、历史与退休记录，清理旧版规范入口壳与 AGENTS 指针块；`--dry-run` 预演、幂等、异常拒绝写盘 |
 | 只修订内容（不换形态） | 「第 3 条规范改成 …」 | 语义变更：`history.md` 追加留痕、更新 `index.md`「当前语义」；规则作废走迁出 + 三层清理：索引行迁入 `retired.md`，删分册小节与外部单一事实源 |
 
 规则作废时 `retired.md` 冻结退休时语义并记后继与条文去向，旧留痕只追加、不改旧行。

@@ -21,7 +21,7 @@ import DiagramNode from "../../.vitepress/theme/components/diagrams/DiagramNode.
 /* 五类资产固定列数：宽屏一行等分，窄屏两列，避免按最小宽度折行后末张被拉满 */
 .fx-model {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 

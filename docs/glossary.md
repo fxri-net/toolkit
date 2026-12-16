@@ -57,7 +57,8 @@ title: 术语表（glossary）
 | 名单模式 | 作用域的缺省判定：全部生效（all）/ 仅名单内生效（allowlist）/ 全部生效（denylist 兼容读取） | `scope status` / `status --lists` / `default` |
 | 命中策略 | 当前目录最终命中的那条作用域策略；名单配置生成的规则显示中文名，新策略保留 `policy:<id>` | `scope status`、`scope status --policies` |
 | 判定目录 | 判定所依据的目录：优先 git 根，其次最近的项目标志目录，都没有则当前目录 | `scope status` |
-| 入口壳 | 内容闸门产物：只保留名称与描述，正文由 `scope guard` 按作用域下发 | `skill status`、`skill.delivery` |
+| 技能入口壳 | 技能分发内容闸门的产物：只保留名称与描述，正文由 `scope guard` 按作用域下发；与已移除的旧版规范入口壳不是同一对象 | `skill status`、`skill.delivery` |
+| 旧版规范入口壳 | 旧版任务区公约的入口壳，已移除；仅保留迁移识别与清理 | `toolkit charter status` / `toolkit charter upgrade` |
 | 项目面薄壳 | 项目面安装时指向真源的别名壳；历史文档中的「入口薄壳」「薄壳」均指它 | `skill install --scope project`、`task init` |
 | 内容闸门 | 按目录控制技能正文是否可读的机制，不是产物名 | `scope guard`、`skill.delivery` |
 | 全文安装 | 技能正文直接落盘，不经过内容闸门 | `skill.delivery.default=full` |
@@ -68,7 +69,7 @@ title: 术语表（glossary）
 
 ## 判断边界
 
-- 同一对象只用一个词：作用域里「策略」指 `policy`，「规则」只指全局 `rule`；入口壳是内容闸门产物，项目面薄壳是安装别名。
+- 同一对象只用一个词：作用域里「策略」指 `policy`，「规则」只指全局 `rule`；技能入口壳是内容闸门产物，项目面薄壳是安装别名。
 - 质量门、门禁、验收不是同义词：质量门是概念，门禁是机制，验收是动作。
 - 落档、建档、登记不是同义词：落档是任务档维护，建档是新建任务档，登记是写入条目。
 - 「多面一致」是正文用词；「多方一致」「三方一致」只作概念别名，不用于正文。

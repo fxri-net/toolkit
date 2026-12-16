@@ -12,12 +12,12 @@
 
 ### AI 协作工作流（本仓内置）
 
-- **定位**：方案落盘、会话沉淀、方案复核、发版 CHANGELOG、文本编码
+- **定位**：方案落盘、会话沉淀、方案复核、项目公约路由、不可逆动作安全、发版 CHANGELOG、文本编码
 - **适用**：使用 AI 协作开发的项目
 - **安装**：
 
 ```bash
-toolkit skill install --skills fxri-plan-task,fxri-plan-recap,fxri-plan-review,fxri-release-changelog,fxri-base-encoding
+toolkit skill install --skills fxri-plan-task,fxri-plan-recap,fxri-plan-review,fxri-base-safety,fxri-base-charter,fxri-release-changelog,fxri-base-encoding
 ```
 
 ### 通用开发规范（playbook）
