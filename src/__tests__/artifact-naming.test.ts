@@ -96,7 +96,7 @@ describe("运行时产物命名契约", () => {
   it("禁止绕过模块直拼缓存 / 备份路径", () => {
     const offenders: string[] = []
     // init.ts 的 `.toolkit/cache/` 是 .gitignore 忽略片段，不是文件路径拼接
-    const allowlist = ["runtime-artifacts.ts", "tasks/init.ts"]
+    const allowlist = ["runtime-artifacts.ts", "task/init.ts"]
     for (const file of sourceFiles(srcRoot)) {
       const rel = file.slice(srcRoot.length).replace(/\\/g, "/").replace(/^\//, "")
       if (allowlist.includes(rel)) continue
