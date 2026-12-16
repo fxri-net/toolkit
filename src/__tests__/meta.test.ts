@@ -1,6 +1,6 @@
 // meta 元数据段解析（L4）：全角/半角间隔与冒号、乱序兼容
 import { describe, it, expect } from "vitest"
-import { parseMetaSegments } from "../tasks/meta"
+import { parseMetaSegments } from "../task/meta"
 
 describe("parseMetaSegments", () => {
   it("标准全角间隔行", () => {

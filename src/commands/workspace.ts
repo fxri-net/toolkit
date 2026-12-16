@@ -6,7 +6,7 @@ import type { Command } from "commander"
 import { foldHome } from "../config-status"
 import { askConfirm } from "../cli-ui"
 import { writeConfigKey } from "../config-edit"
-import { PROJECT_SKILL_DIRS, currentAgentProjectDir, projectSkillDirStates, type ProjectSkillDirState } from "../skills/project-dirs"
+import { PROJECT_SKILL_DIRS, currentAgentProjectDir, projectSkillDirStates, type ProjectSkillDirState } from "../skill/project-dirs"
 import { EXIT } from "../exit-codes"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import {
@@ -22,11 +22,11 @@ import {
   type WorkspaceRepo,
 } from "../scope/project-root"
 import { readTextFile } from "../read-text"
-import { parseFrontmatter, stripFrontmatter, titleOf } from "../tasks/parse"
-import { IN_FLIGHT_STATUSES } from "../tasks/types"
-import { listTaskFiles } from "../tasks/scan"
+import { parseFrontmatter, stripFrontmatter, titleOf } from "../task/parse"
+import { IN_FLIGHT_STATUSES } from "../task/types"
+import { listTaskFiles } from "../task/scan"
 import { line } from "../term-style"
-import { resolveTasksReadDirs } from "../tasks/paths"
+import { resolveTaskReadDirs } from "../task/paths"
 import { writeFileAtomic } from "../write-atomic"
 import {
   WORKSPACE_AGENT_VALUES,
@@ -34,7 +34,7 @@ import {
   applyWorkspaceInitPlan,
   inspectWorkspaceShell,
   planWorkspaceInit,
-  tasksDirOf,
+  taskDirOf,
 } from "../workspace/shell"
 import { WORKSPACE_MARKER_FILE, isWorkspaceContainer, renderWorkspaceMarker } from "../workspace/marker"
 import { printJson } from "./shared"
@@ -51,7 +51,7 @@ interface ProjectContext {
   root: string
   source: ProjectInfo["source"]
   gitRoot: string | null
-  tasksDir: string
+  taskDir: string
   initialized: boolean
   charter: { dir: string; index: string; exists: boolean }
   rules: Array<{ path: string; kind: string }>
@@ -64,7 +64,7 @@ interface ProjectContext {
 
 // 收集项目上下文：只读文件存在性，不解析正文，避免把公约内容带进容器会话
 function collectContext(root: string, source: ProjectInfo["source"], gitRoot: string | null): ProjectContext {
-  const tasksDir = tasksDirOf(root)
+  const taskDir = taskDirOf(root)
   const charterDir = join(root, ".toolkit", "charter")
   const indexFile = join(charterDir, "index.md")
   const rules = ROOT_RULE_FILES.filter((item) => existsSync(join(root, item.file))).map((item) => ({
@@ -82,8 +82,8 @@ function collectContext(root: string, source: ProjectInfo["source"], gitRoot: st
     root,
     source,
     gitRoot,
-    tasksDir,
-    initialized: existsSync(tasksDir) || existsSync(join(root, ".toolkit", "state.json")),
+    taskDir,
+    initialized: existsSync(taskDir) || existsSync(join(root, ".toolkit", "state.json")),
     charter: { dir: charterDir, index: indexFile, exists: existsSync(indexFile) },
     rules,
     skillDirs: PROJECT_SKILL_DIRS.filter((dir) => existsSync(join(root, dir))),
@@ -96,7 +96,7 @@ function collectContext(root: string, source: ProjectInfo["source"], gitRoot: st
 // 文本上下文块：路径折叠 home 前缀，避免共享截图泄露本机目录结构
 function printContext(context: ProjectContext): void {
   console.log(`项目根：${foldHome(context.root)}（依据：${PROJECT_SOURCE_LABELS[context.source]}）`)
-  console.log(`任务区：${foldHome(context.tasksDir)}（${context.initialized ? "已初始化" : "未初始化"}）`)
+  console.log(`任务区：${foldHome(context.taskDir)}（${context.initialized ? "已初始化" : "未初始化"}）`)
   console.log(`项目公约：${foldHome(context.charter.index)}（${context.charter.exists ? "存在" : "缺失"}）`)
   console.log(`规则：${context.rules.length > 0 ? context.rules.map((item) => item.path).join("、") : "无"}`)
   console.log(`项目面技能：${context.skillDirs.length > 0 ? context.skillDirs.join("、") : "无"}`)
@@ -138,7 +138,7 @@ function collectOverviewItems(projectRoot: string): TaskOverviewItem[] {
   const project = basename(projectRoot)
   const items: TaskOverviewItem[] = []
   const seen = new Set<string>()
-  const dirs = resolveTasksReadDirs(undefined, projectRoot)
+  const dirs = resolveTaskReadDirs(undefined, projectRoot)
   for (const dir of dirs) {
     // 排序保证输出稳定：readdir 顺序随文件系统而变，跨仓对照时需要可复现的清单
     for (const file of listTaskFiles(join(dir, "active")).sort()) {

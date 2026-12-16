@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { CACHE_TTL, discoverSkillDirs, loadDiscoveredDirs, readDiscoveredScannedAt, scanDiscoveredDirs } from "../skills/source/discover"
+import { CACHE_TTL, discoverSkillDirs, loadDiscoveredDirs, readDiscoveredScannedAt, scanDiscoveredDirs } from "../skill/source/discover"
 import { tempDir } from "./helpers"
 
 let home = ""

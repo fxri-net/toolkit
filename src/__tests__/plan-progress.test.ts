@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { collectPlanTasks } from "../tasks/plan-progress"
+import { collectPlanTasks } from "../task/plan-progress"
 import { tempDir } from "./helpers"
 
 const hash = "20261202-aaaaaaaaaaaa"

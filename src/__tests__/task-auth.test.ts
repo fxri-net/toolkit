@@ -12,7 +12,7 @@ import {
   renderIntent,
   renderIntentNote,
   setStartProofInBody,
-} from "../tasks/auth"
+} from "../task/auth"
 
 describe("用户原话与意图判定：结构校验", () => {
   it("用户原话接受任意语言与长度，只拒绝空值、占位与纯标点", () => {

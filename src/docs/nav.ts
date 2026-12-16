@@ -4,7 +4,7 @@ import { existsSync } from "node:fs"
 import { basename, join, relative, sep } from "node:path"
 import { walkFiles } from "../fs-scope"
 import { readTextFile } from "../read-text"
-import { skillsPackageDir } from "../skills"
+import { skillPackageDir } from "../skill"
 import { DEFAULT_DOCS_NAV, DEFAULT_DOCS_PAGES, effectiveLevel, type DocsNavConfig, type DocsPagesConfig, type RuleSetting } from "./config"
 import { isCompactSiteNavText } from "./nav-format"
 import type { DocsProblem, ProblemLevel } from "./types"
@@ -19,7 +19,8 @@ import type { DocsProblem, ProblemLevel } from "./types"
 // 1.5.1：导航站内链接校验存在性与目录页尾斜杠（patch）
 // 1.6.0：新增导航排版规则 nav/item-format（叶子对象一行，项目自有格式化配置时跳过）
 // 1.6.1：单页体量阈值与豁免改由 docs.pages.* 配置承载，豁免提示键名同步（patch）
-export const NAV_RULES_VERSION = "1.6.1"
+// 1.6.2：源码能力域目录与包路径辅助标识改名同步（行为不变）
+export const NAV_RULES_VERSION = "1.6.2"
 
 // 校验结果：navCount / sidebarCount 供人类输出汇总，localeCount 标明语言包数量
 export interface NavCheckResult {
@@ -37,7 +38,7 @@ export function siteNavFile(docsDir: string): string {
 
 // schema 随包分发：编辑器据此补全，命令运行时按同一份定义校验结构
 export function siteNavSchemaFile(): string {
-  return join(skillsPackageDir(), "schemas", "site-nav.schema.json")
+  return join(skillPackageDir(), "schemas", "site-nav.schema.json")
 }
 
 // JSON Schema 子集：只覆盖 site-nav.schema.json 用到的关键字，不为校验引入运行时依赖

@@ -16,7 +16,7 @@ import {
   resolveDelivery,
   setPackageRootForTest,
   skillsStatus,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
 
 // 临时 home 与项目目录：产物与配置都只落在临时路径

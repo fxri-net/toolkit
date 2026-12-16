@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { readTextFile } from "../read-text"
 import { join } from "node:path"
-import { SKILL_PREFIX } from "../skills/prefix"
+import { SKILL_PREFIX } from "../skill/prefix"
 import { assertNoConsolidatedChangesets } from "./changeset-files"
 
 // 参与净变更合并的类型：文档、清理、依赖与重大变更不参与

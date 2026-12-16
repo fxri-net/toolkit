@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { validateTasks } from "../tasks/validate"
+import { validateTasks } from "../task/validate"
 import { tempDir } from "./helpers"
 
 // 造单任务档：默认阻塞态、无完成时间

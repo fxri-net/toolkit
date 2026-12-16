@@ -1,9 +1,9 @@
 // 作用域写入后的产物联动：写前预演形态变化、写后按矩阵收敛；不改选择集、不新增技能
 import { isInteractive } from "../prompts"
-import { readProjectSkillsConfig, readSkillsDeliveryConfig, readSkillsInstallConfig } from "../skills/config"
-import { deliveryModeLabel, resolveDelivery, type DeliveryMode } from "../skills/delivery"
-import { derivePolicyDelivery } from "../skills/policy-delivery"
-import { reconcileSkills, type ReconcileResult } from "../skills/reconcile"
+import { readProjectSkillsConfig, readSkillsDeliveryConfig, readSkillsInstallConfig } from "../skill/config"
+import { deliveryModeLabel, resolveDelivery, type DeliveryMode } from "../skill/delivery"
+import { derivePolicyDelivery } from "../skill/policy-delivery"
+import { reconcileSkills, type ReconcileResult } from "../skill/reconcile"
 import { listInstalledSkillNames } from "./linkage"
 import { resolveScope, resolveScopeProjected, type ScopeReport } from "./load"
 import type { PolicyLayer } from "./types"

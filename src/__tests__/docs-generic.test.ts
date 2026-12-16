@@ -99,12 +99,12 @@ describe("对外文档可执行性", () => {
   })
 
   it("源码路径只拦本仓真实存在的文件，风格示例目录不误报", () => {
-    const root = createRunnableFixture({ "docs/guide/code.md": "# 示例\n\n查看 src/api/base/index.ts；实现见 src/tasks/parse.ts。\n" })
-    mkdirSync(join(root, "src", "tasks"), { recursive: true })
-    writeFileSync(join(root, "src", "tasks", "parse.ts"), "export {}\n", "utf8")
+    const root = createRunnableFixture({ "docs/guide/code.md": "# 示例\n\n查看 src/api/base/index.ts；实现见 src/task/parse.ts。\n" })
+    mkdirSync(join(root, "src", "task"), { recursive: true })
+    writeFileSync(join(root, "src", "task", "parse.ts"), "export {}\n", "utf8")
     const result = runRunnable(root)
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain("src/tasks/parse.ts")
+    expect(result.stderr).toContain("src/task/parse.ts")
     expect(result.stderr).not.toContain("src/api/base/index.ts")
   })
 })

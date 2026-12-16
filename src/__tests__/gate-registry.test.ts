@@ -1,7 +1,7 @@
 // 门禁登记与验证步骤的一致性：新增步骤漏登记、登记项失效或归面缺失时直接失败
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { GATE_CHECKS } from "../gates/registry"
+import { GATE_CHECKS } from "../gate/registry"
 import { STEP_FACES } from "../../scripts/verify-receipt.mjs"
 
 // verify.mjs 是执行入口不导出步骤清单，按步骤定义形态解析 id

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createTask, defaultOwner, findActiveTask, taskSlug, updateTask } from "../tasks/edit"
+import { createTask, defaultOwner, findActiveTask, taskSlug, updateTask } from "../task/edit"
 import { resetToolkitConfigCache } from "../config"
 import { tempDir } from "./helpers"
 

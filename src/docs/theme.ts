@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
-import { skillsPackageDir } from "../skills"
+import { skillPackageDir } from "../skill"
 
 // 模板版本：公共规则变更时递增（视觉调整升次版本，标记格式或品牌段语义变更升主版本）
 export const THEME_VERSION = "2.7"
@@ -122,7 +122,7 @@ function normalize(text: string): string {
 
 // 模板目录：默认取包内 templates/docs-theme，测试可注入
 export function defaultThemeTemplateDir(): string {
-  return join(skillsPackageDir(), "templates", "docs-theme")
+  return join(skillPackageDir(), "templates", "docs-theme")
 }
 
 // 拆解 custom.css：页头、品牌段、公共段；标记缺失或格式不合法返回 null

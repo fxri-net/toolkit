@@ -6,8 +6,8 @@ import { contractVersionState, type ContractVersion } from "../contract-version"
 import { isPlainObject } from "../config"
 import { readTextFile } from "../read-text"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
-import { projectStateFile, skillsStateFile } from "../skills/state"
-import { STATE_FORMAT, STATE_SCHEMA_VERSION } from "../skills/types"
+import { projectStateFile, skillStateFile } from "../skill/state"
+import { STATE_FORMAT, STATE_SCHEMA_VERSION } from "../skill/types"
 import { listTrashManifests, TRASH_MANIFEST_VERSION } from "../trash/store"
 import { resolveUsageDir } from "../usage/config"
 import { listQueueFiles, USAGE_QUEUE_VERSION } from "../usage/queue"
@@ -221,7 +221,7 @@ export function detectDataItems(
   const enabled = new Set(layers)
   const items: UpgradeItem[] = []
   if (enabled.has("global")) {
-    const globalState = scanJsonFile(skillsStateFile(), STATE_SCHEMA_VERSION, true)
+    const globalState = scanJsonFile(skillStateFile(), STATE_SCHEMA_VERSION, true)
     const stateItem = dataItem("data:skills-state-global", ["global"], globalState ? [globalState] : [], "全局技能状态")
     if (stateItem) items.push(stateItem)
   }

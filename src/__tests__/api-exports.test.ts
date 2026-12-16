@@ -5,13 +5,13 @@ import * as api from "../index"
 import { tempDir } from "./helpers"
 
 describe("Node API 导出面与文档一致", () => {
-  it("导出 resolveTasksDir 与 configStatus", () => {
-    expect(typeof api.resolveTasksDir).toBe("function")
+  it("导出 resolveTaskDir 与 configStatus", () => {
+    expect(typeof api.resolveTaskDir).toBe("function")
     expect(typeof api.configStatus).toBe("function")
   })
 
-  it("resolveTasksDir 无参回落默认 .toolkit/task", () => {
-    expect(api.resolveTasksDir()).toBe(".toolkit/task")
+  it("resolveTaskDir 无参回落默认 .toolkit/task", () => {
+    expect(api.resolveTaskDir()).toBe(".toolkit/task")
   })
 
   it("导出会话反查函数供只读审计复用", () => {

@@ -1,7 +1,7 @@
 // 事件构造：把 Hook 载荷归一为固定 schema，并解析技能来源、生成稳定 eventId
 import { createHash } from "node:crypto"
 import { USAGE_EVENT_VERSION } from "./types"
-import { listPackageSkills, readSkillsState } from "../skills"
+import { listPackageSkills, readSkillsState } from "../skill"
 import { redactText, resolveRedactEnabled } from "../privacy/redact"
 import type {
   SkillUsageEvent,

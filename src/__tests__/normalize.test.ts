@@ -2,11 +2,11 @@
 import { describe, it, expect } from "vitest"
 import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync, readdirSync, utimesSync } from "node:fs"
 import { join } from "node:path"
-import { normalizeCompleted, parseArchiveBlocks, renderBlock, scanOrphanBlocks, normalizeMetadataBlockquote } from "../tasks/archive-block"
-import { checkArchive, fixArchive } from "../tasks/normalize"
-import { archiveTasks } from "../tasks/archive"
-import { stampVerified } from "../tasks/verify-stamp"
-import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
+import { normalizeCompleted, parseArchiveBlocks, renderBlock, scanOrphanBlocks, normalizeMetadataBlockquote } from "../task/archive-block"
+import { checkArchive, fixArchive } from "../task/normalize"
+import { archiveTasks } from "../task/archive"
+import { stampVerified } from "../task/verify-stamp"
+import { acquireArchiveLock, releaseArchiveLock } from "../task/lock"
 import { tempDir } from "./helpers"
 
 // 建临时任务目录

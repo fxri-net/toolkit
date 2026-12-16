@@ -1,0 +1,368 @@
+// 任务级提交隔离：只把任务登记的文件写入临时索引并提交，工作区其余改动不参与
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { basename, join, relative, resolve, sep } from "node:path"
+import { tmpdir } from "node:os"
+import { spawnSync } from "node:child_process"
+import { findActiveTask } from "./edit"
+import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, collectReferencedPlanHashes, isExternalTaskDir } from "./plan-gate"
+import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
+import { listTaskFiles } from "./scan"
+import { parseFrontmatter } from "./parse"
+import { DIRTY_OWNER_STATUSES } from "./types"
+import { artifactDir, artifactMeta, entityNameFromKey, tempPath } from "../runtime-artifacts"
+import { findGitRoot, findProjectRoot } from "../scope/paths"
+import { isInside } from "../skill/source/paths"
+import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "./verify-stamp"
+import { findUnregistered } from "./unregistered"
+import { validateGateWaivers, waivedGateIds } from "./waivers"
+import { startStateIssue } from "./start-state"
+import { parseRegisteredPaths } from "./registered-paths"
+import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
+import { cacheKeyFor } from "./cache-key"
+
+export interface TaskCommitInput {
+  taskDir: string
+  key: string
+  message: string
+  cwd?: string
+}
+
+export interface TaskCommitResult {
+  task: string
+  paths: string[]
+  excluded: number
+  commit: string
+  // 不阻断提交的提醒（如计划表漏出）
+  warnings: string[]
+  // 任务区在仓库外：归档不随提交，调用方据此提示而不阻断
+  external: boolean
+}
+
+// 登记路径解析的单一实现已拆到 registered-paths；此处保留出口供既有调用方继续从 commit 导入
+export { parseRegisteredPaths } from "./registered-paths"
+
+// 待交付汇报：提交产生简报 / 总结后落盘，下一条写命令前必须经 task report 打印并标记已展示
+export interface PendingReport {
+  task: string
+  reportText: string[]
+  createdAt: string
+  // 已打印时间：区分「打印过」与「已贴入回复正文并标记展示」
+  printedAt?: string
+}
+
+export interface PendingReportRecord extends PendingReport {
+  file: string
+}
+
+// 归档成功后的汇报提示：只给下一步命令，不输出正文；走 stderr，避免混入可贴正文
+export function archiveReportHint(task: string): string {
+  return `【提示】task report ${task} --shown --pasted "<正文>"（正文只贴一次）`
+}
+
+function pendingReportDir(cwd: string): string {
+  return artifactDir(findProjectRoot(cwd), "report")
+}
+
+// 读取全部待交付；损坏文件直接报错并给出恢复路径，不静默忽略
+export function readPendingReports(cwd: string): PendingReportRecord[] {
+  const dir = pendingReportDir(cwd)
+  if (!existsSync(dir)) return []
+  const items: PendingReportRecord[] = []
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith(".json")) continue
+    const file = join(dir, name)
+    let data: unknown
+    try {
+      data = JSON.parse(readFileSync(file, "utf8"))
+    } catch (error) {
+      throw new Error(`待交付汇报文件损坏：${file}（${(error as Error).message}）；修复该 JSON 或删除后重试`, {
+        cause: error,
+      })
+    }
+    if (!data || typeof data !== "object") throw new Error(`待交付汇报文件格式非法：${file}；删除该文件后重试`)
+    const record = data as Partial<PendingReport>
+    const validText = Array.isArray(record.reportText) && record.reportText.every((line) => typeof line === "string")
+    if (!record.task || typeof record.task !== "string" || !validText) {
+      throw new Error(`待交付汇报文件缺少必填字段：${file}；删除该文件后重试`)
+    }
+    items.push({
+      task: record.task,
+      reportText: record.reportText as string[],
+      createdAt: typeof record.createdAt === "string" ? record.createdAt : "",
+      printedAt: typeof record.printedAt === "string" ? record.printedAt : undefined,
+      file,
+    })
+  }
+  // tie-break 显式指定中文 locale：不带 locale 会随运行环境默认 locale 变化，本地与 CI 排序相反
+  return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.task.localeCompare(b.task, "zh"))
+}
+
+// 提交前的机械门禁：存在待交付汇报时阻断，避免连续提交把上一条简报压掉。
+// 显式 --dir 指向独立任务目录时按该目录判定，仓库根的报告不阻断其它项目 / 测试沙箱。
+export function assertNoPendingReports(cwd: string, dir?: string): void {
+  const scope = typeof dir === "string" && dir.trim() ? resolve(cwd, dir) : cwd
+  const items = readPendingReports(scope)
+  if (items.length === 0) return
+  const tasks = items.map((item) => item.task).join("、")
+  throw new Error(`存在待交付简报：${tasks}；运行 toolkit task report <任务键> --shown --pasted "<正文>" 确认后再继续`)
+}
+
+// 标记已打印：只写 printedAt，不删除记录；展示与正文是否贴入由下一命令确认
+export function markPendingReportPrinted(record: PendingReportRecord): void {
+  const payload = {
+    ...artifactMeta("report", "task report"),
+    task: record.task,
+    reportText: record.reportText,
+    createdAt: record.createdAt,
+    printedAt: new Date().toISOString(),
+  }
+  writeFileSync(record.file, `${JSON.stringify(payload, null, 2)}\n`, "utf8")
+}
+
+// 原子写待交付：同任务稳定落同一个键，重复写覆盖而不是堆多份
+export function writePendingReport(cwd: string, payload: PendingReport): string {
+  const dir = pendingReportDir(cwd)
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, entityNameFromKey(cacheKeyFor(payload.task), "json"))
+  const temp = tempPath(dir, "report")
+  writeFileSync(temp, `${JSON.stringify({ ...artifactMeta("report", "task commit"), ...payload }, null, 2)}\n`, "utf8")
+  renameSync(temp, file)
+  return file
+}
+
+const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
+  spawnSync("git", args, { cwd, encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] })
+
+// 已登记但工作区不存在的路径：只有 git 确认是删除（暂存或未暂存）才放行，避免把漏建文件当成删除
+function isDeleted(cwd: string, path: string): boolean {
+  const result = git(cwd, ["status", "--porcelain", "--", path])
+  if (result.status !== 0) return false
+  return (result.stdout ?? "")
+    .split("\n")
+    .some((line) => line.length > 2 && (line[0] === "D" || line[1] === "D"))
+}
+
+// 拥有未提交改动的任务：进行中 / 阻塞 / 已完成尚未提交；待办 / 搁置尚未动文件，不算冲突
+// 同一路径被两个及以上这类任务登记时冲突：临时索引按文件取内容，无法切分同一文件内的两方改动；
+// 返回全部冲突，由调用方与其它预检问题一起抛出
+function findOverlap(taskDir: string, selfFile: string, paths: string[]): string[] {
+  const activeDir = join(taskDir, "active")
+  if (!existsSync(activeDir)) return []
+  const owner = new Map<string, string[]>()
+  for (const file of listTaskFiles(activeDir)) {
+    if (file === selfFile) continue
+    const content = readFileSync(file, "utf8")
+    if (!(DIRTY_OWNER_STATUSES as readonly string[]).includes((parseFrontmatter(content).status ?? "").trim())) continue
+    for (const path of parseRegisteredPaths(content)) {
+      owner.set(path, [...(owner.get(path) ?? []), basename(file)])
+    }
+  }
+  return paths.filter((path) => owner.has(path)).map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
+}
+
+// 登记路径里实际有改动的一项：只登记未改动的文件不算本次提交内容
+function changedRegisteredPaths(cwd: string, paths: string[]): string[] {
+  if (paths.length === 0) return []
+  const result = spawnSync("git", ["status", "--porcelain", "--", ...paths], { cwd, encoding: "utf8" })
+  if (result.status !== 0) return []
+  return (result.stdout ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.slice(3).trim())
+    .filter(Boolean)
+}
+
+// 外部交付物登记：任务档「影响范围」里的一行，用于放行只改归档的提交
+const EXTERNAL_DELIVERABLE_RE = /^\s*[-*+]\s*外部交付物\s*[：:]/
+
+function hasExternalDeliverable(content: string): boolean {
+  return content
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .some((line) => EXTERNAL_DELIVERABLE_RE.test(line))
+}
+
+// 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；active 标记供计划租约判断
+export function findTaskContent(taskDir: string, key: string): { file: string; content: string; active: boolean } {
+  try {
+    const file = findActiveTask(taskDir, key)
+    return { file, content: readFileSync(file, "utf8"), active: true }
+  } catch {
+    for (const file of listTaskFiles(join(taskDir, "archive"))) {
+      const content = readFileSync(file, "utf8")
+      // 归档块标题形如 `## {YYYYMMDD}-{负责人}-{简述}`：只按任务块标题切段，避免把正文小节当块边界
+      const sections = content.split(/\n(?=## \d{8}-)/)
+      const hit = sections.find((section) => (section.split("\n")[0] ?? "").includes(key))
+      if (hit) return { file, content: hit, active: false }
+    }
+    throw new Error(`未找到任务：${key}（active 与归档均无）`)
+  }
+}
+
+// 按任务登记文件提交：临时索引只装登记路径，其余改动留在工作区
+export function commitTask(input: TaskCommitInput): TaskCommitResult {
+  const cwd = input.cwd ?? process.cwd()
+  if (!input.message.trim()) throw new Error("缺少提交信息：用 -m \"类型：描述\" 提供")
+  assertNoPendingReports(cwd)
+  const { file, content, active } = findTaskContent(input.taskDir, input.key)
+  // 任务键：active 取文件名；归档取块首 `## {唯一键}`，避免把归档日期文件名当成任务键
+  const taskKey = active ? basename(file, ".md") : /^## (.+)$/m.exec(content)?.[1]?.trim() || basename(file, ".md")
+  // 计划租约只作提醒：收尾阶段再阻断没有意义；其余预检仍一次性聚合后统一抛出
+  const warnings: string[] = []
+  let planConsistency: { ok: boolean; detail?: string } = { ok: true }
+  if (active) {
+    const lease = checkPlanLease({ cwd, taskDir: input.taskDir, content })
+    if (!lease.ok) warnings.push(lease.detail ?? "计划表租约已过期")
+    planConsistency = checkPlanConsistency({ cwd, taskDir: input.taskDir, content })
+  }
+  const paths = parseRegisteredPaths(content)
+  const gitRoot = findGitRoot(cwd) ?? cwd
+  // 从归档块提交时自动带上归档文件本身：作者可能忘记登记，归档必须与代码同提交；
+  // 任务区在仓库外时归档留在任务库，不加入本次提交范围
+  if (isInside(resolve(file), resolve(input.taskDir, "archive")) && isInside(resolve(file), gitRoot)) {
+    const archiveRel = relative(cwd, file).split(sep).join("/")
+    if (archiveRel && !paths.includes(archiveRel)) paths.push(archiveRel)
+  }
+  if (paths.length === 0) throw new Error("任务「影响范围」未登记任何文件路径：先补 - 文件：… 或 - 文档触达：…")
+
+  // 任务区在仓库外：归档留在任务库，本次只提交仓库内文件；跨库路径无法进临时索引
+  const external = !isInside(resolve(input.taskDir), gitRoot)
+  const scoped = external ? paths.filter((path) => isInside(resolve(cwd, path), gitRoot)) : paths
+  if (scoped.length === 0) throw new Error("任务区在仓库外，登记的文件均不在当前仓库内：没有可提交的内容")
+
+  // 预检一次收集全部可并行判定的问题，避免修一项才发现下一项；
+  // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
+  // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
+  const issues: string[] = []
+  // 计划展示是硬门：未确认展示的计划表不得进入提交，覆盖中断后直接继续的场景
+  if (active) {
+    const display = checkPlanDisplayed({ cwd, taskDir: input.taskDir, content })
+    if (!display.ok) issues.push(`计划表${display.detail ?? "未确认展示"}`)
+  }
+  if (!planConsistency.ok) issues.push(`计划表与任务档不一致：${planConsistency.detail ?? "先重算计划表并回写任务档"}`)
+  // 用户授权豁免：非法豁免行本身是问题；合法豁免只放宽对应可豁免项，硬门不受影响
+  const { valid: waivers, problems: waiverProblems } = validateGateWaivers(content)
+  if (waiverProblems.length > 0) issues.push(...waiverProblems.map((problem) => problem.message))
+  const waived = waivedGateIds(content)
+  // 本次提交的归档一致性：含业务面文件时须同时含任务区 archive/ 变更；O(登记路径)，不扫历史。
+  // 绕过 task commit 的手工提交由 CI 的推送范围校验兜底
+  const ARCHIVE_BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "concepts/"]
+  const tasksRel = relative(cwd, input.taskDir).split(sep).join("/")
+  const isArchivePath = (path: string) => Boolean(tasksRel) && path.startsWith(`${tasksRel}/archive/`)
+  if (!external) {
+    const hasBusiness = scoped.some((path) => ARCHIVE_BUSINESS_PREFIXES.some((prefix) => path.startsWith(prefix)))
+    const hasArchive = scoped.some((path) => isArchivePath(path))
+    if (hasBusiness && !hasArchive) {
+      issues.push("本次提交含业务面文件但没有归档变更：先运行 toolkit task archive，或确认只改文档 / 变更集")
+    }
+    // 仅归档提交：多半是把「过程动作」标成了任务；外部交付物登记后可放行
+    const changed = changedRegisteredPaths(cwd, scoped)
+    if (tasksRel && changed.length > 0 && changed.every((path) => isArchivePath(path)) && !hasExternalDeliverable(content)) {
+      if (waived.has("archive-only-commit")) warnings.push("已按授权豁免：archive-only-commit")
+      else issues.push("本次提交只有归档变更：无可核验交付物的动作请改用计划表的「过程」行（不建档、不提交）；外部交付物请补一行 - 外部交付物：<平台> / <对象> / <回滚>")
+    }
+  }
+  // 开工状态：active 任务已有登记文件改动却仍是待办 / 搁置时阻断；从归档块提交（active=false）跳过
+  if (active) {
+    const startIssue = startStateIssue({
+      cwd,
+      taskDir: input.taskDir,
+      key: input.key,
+      status: parseFrontmatter(content).status ?? "",
+      paths,
+    })
+    if (startIssue) issues.push(startIssue)
+  }
+  // 载体登记与 task check 共用同一判断：规范面说「载体已同步」却漏登记路径时一并拦下
+  const carrierIssues = carrierRegistrationIssues(basename(file), content)
+  if (carrierIssues.length > 0) {
+    if (waived.has("carrier-registration")) warnings.push("已按授权豁免：carrier-registration")
+    else issues.push(...carrierIssues.map((issue) => issue.message))
+  }
+  // 变更集登记：`- 变更集：` 的路径须同时写进 `- 文件：`，只跑 commit 时也拦下
+  const changesetIssues = changesetRegistrationIssues(basename(file), content)
+  if (changesetIssues.length > 0) issues.push(...changesetIssues.map((issue) => issue.message))
+  const missing = scoped.filter((path) => !existsSync(join(cwd, path)) && !isDeleted(cwd, path))
+  if (missing.length > 0) issues.push(`登记的文件不存在：${missing.join("、")}`)
+
+  const overlap = findOverlap(input.taskDir, file, paths)
+  if (overlap.length > 0) {
+    issues.push(`以下文件同时被其它在途任务登记，无法按文件切分提交：${overlap.join("；")}；请先协调或改用独立工作树`)
+  }
+
+  const deliverable = deliverableFiles(scoped, input.taskDir, cwd)
+  if (deliverable.length > 0) {
+    const stamp = readVerifyStamp(cwd, input.key)
+    if (!stamp) issues.push(`登记文件尚未验收：先运行 task verify ${input.key}`)
+    else if (stamp.hash !== hashFiles(deliverable, cwd)) issues.push(`验收后登记文件有改动：先重跑 task verify ${input.key}`)
+    const unregistered = findUnregistered(cwd, scoped, input.taskDir)
+    if (unregistered.length > 0) {
+      if (waived.has("unregistered-changes")) warnings.push("已按授权豁免：unregistered-changes")
+      else issues.push(`存在未登记的业务改动：${unregistered.join("、")}；确认属本任务请补进「影响范围」`)
+    }
+  }
+  if (issues.length > 0) throw new Error(issues.join("\n"))
+
+  // 提交尾注：任务键用于追溯与归档一致性识别；授权豁免写入后流水线按提交范围读取命中项只提醒
+  const trailers = [`Task: ${taskKey}`, ...waivers.map((waiver) => `Gate-Waiver: ${waiver.id}`)]
+  const message = `${input.message.trimEnd()}\n\n${trailers.join("\n")}`
+
+  const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
+  if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
+  if (!(changed.stdout ?? "").trim()) throw new Error("登记的文件没有改动，无需提交")
+
+  const indexFile = join(tmpdir(), `fxts-tk-index-${process.pid}-${Date.now().toString(36)}`)
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: indexFile }
+  try {
+    // 并发守卫：临时索引必须基于当前 HEAD。其他会话在准备提交期间推进 HEAD 时，
+    // 用旧树提交会把对方已提交的改动静默回退，因此每次基于最新 HEAD 重建索引，最多重试一次。
+    let base = (git(cwd, ["rev-parse", "HEAD"]).stdout ?? "").trim()
+    for (let attempt = 0; ; attempt++) {
+      const read = git(cwd, ["read-tree", base], env)
+      if (read.status !== 0) throw new Error(read.stderr.trim() || "读取 HEAD 索引失败")
+      const add = git(cwd, ["add", "--", ...scoped], env)
+      if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
+      const diff = git(cwd, ["diff", "--cached", "--quiet"], env)
+      if (diff.status === 0) throw new Error("登记文件与 HEAD 无差异，无需提交")
+      const current = (git(cwd, ["rev-parse", "HEAD"]).stdout ?? "").trim()
+      if (current !== base) {
+        if (attempt >= 1) {
+          throw new Error(`HEAD 在准备提交期间被其他会话推进（${base.slice(0, 8)} → ${current.slice(0, 8)}）：本次未提交，请重试`)
+        }
+        base = current
+        continue
+      }
+      const commit = git(cwd, ["commit", "-m", message], env)
+      if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
+      // 提交后复核父提交：git 以提交时刻的 HEAD 为父，若期间又被推进即说明本次提交基于旧树，明确报错不静默
+      const parent = (git(cwd, ["rev-parse", "HEAD^"]).stdout ?? "").trim()
+      if (parent !== base) {
+        throw new Error(`提交基线已变化（期望 ${base.slice(0, 8)}、实际父提交 ${parent.slice(0, 8)}）：可能有并发提交，请核对后重新提交`)
+      }
+      break
+    }
+    // 临时索引提交后，真实索引仍停在新提交之前：按登记路径刷到新 HEAD，避免工作区出现假删除 / 假修改；
+    // 只动本任务登记路径，其他已暂存内容不受影响
+    git(cwd, ["reset", "-q", "HEAD", "--", ...scoped])
+    const head = git(cwd, ["rev-parse", "--short", "HEAD"], env)
+    const all = git(cwd, ["status", "--porcelain"])
+    const excluded = (all.stdout ?? "")
+      .split("\n")
+      .map((line) => line.slice(3).trim())
+      .filter((path) => path && !scoped.includes(path.replace(/\\/g, "/"))).length
+    // 提交成功即删戳，避免旧验收被后续提交复用
+    clearVerifyStamp(cwd, input.key)
+    const commit = (head.stdout ?? "").trim()
+    const hash = parsePlanHash(content)
+    // 计划结束即清理：没有其它 active 任务引用，且过程 / 分析行全部收口时才删缓存；未收口行需要缓存承载状态
+    if (hash && !isExternalTaskDir(input.taskDir, cwd)) {
+      const table = readPlanTable(cwd, hash)
+      const keepForOpenRows = table ? hasUnresolvedNonTaskRows(table) : false
+      if (!keepForOpenRows && !collectReferencedPlanHashes(input.taskDir).has(hash)) {
+        clearPlanCache(cwd, hash)
+      }
+    }
+    return { task: taskKey, paths: scoped, excluded, commit, warnings, external }
+  } finally {
+    rmSync(indexFile, { force: true })
+  }
+}

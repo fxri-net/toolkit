@@ -1,7 +1,7 @@
 // 纯包管理器模式：零选择合法、core 不再强制、交互默认全不选
 import { describe, it, expect } from "vitest"
-import { buildSkillChoices, planSkillSelection } from "../skills/prompt"
-import type { PackageSkill } from "../skills/types"
+import { buildSkillChoices, planSkillSelection } from "../skill/prompt"
+import type { PackageSkill } from "../skill/types"
 
 const skills: PackageSkill[] = [
   { name: "core-a", dir: "/a", version: "1.0.0", tier: "core", requires: [], previousNames: [] },

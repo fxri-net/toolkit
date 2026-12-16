@@ -5,14 +5,14 @@ import { execSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { applyUpgrade, rewriteConfigFile, rewritePackage } from "../upgrade/apply"
 import type { UpgradeItem } from "../upgrade/types"
-import { isInertActivation } from "../upgrade/config-plan"
+import { isInertActivation, planConfigContent } from "../upgrade/config-plan"
 import { buildUpgradePlan, checkVersionGate, runUpgrade, verifyUpgrade } from "../upgrade"
 import { detectUpgradeItems } from "../upgrade/detect"
 import { latestBackup, pruneBackups, pruneLayersFor, restoreBackup, upgradeRoots } from "../upgrade/backup"
 import { planUpgradeDiffs } from "../upgrade/diff"
 import { getConfigPath, setHomeDirForTest, rewriteLegacySections } from "../config"
 import { writeConfigKey } from "../config-edit"
-import { writeSkillsDeliveryDefault } from "../skills/config"
+import { writeSkillsDeliveryDefault } from "../skill/config"
 import { tempDir } from "./helpers"
 
 const fixtures: string[] = []
@@ -216,6 +216,16 @@ describe("升级迁移：计划与复检", () => {
     expect(existsSync(join(root, ".toolkitrc.json.bak"))).toBe(false)
     expect(result.backups).toHaveLength(1)
     expect(verifyUpgrade(root, ["project"]).filter((item) => item.status === "planned")).toEqual([])
+  })
+
+  it("usage.skills 旧键迁移为 usage.skill 并清理空旧对象", () => {
+    const file = join(makeProject({}), ".toolkitrc.json")
+    writeFileSync(file, JSON.stringify({ usage: { skills: { mode: "include", include: ["a"], exclude: [] } } }, null, 2), "utf8")
+    const plan = planConfigContent(file)
+    expect(plan.changed).toBe(true)
+    const parsed = JSON.parse(plan.content ?? "{}") as Record<string, unknown>
+    expect(getConfigPath(parsed, "usage.skill")).toEqual({ mode: "include", include: ["a"], exclude: [] })
+    expect(getConfigPath(parsed, "usage.skills")).toBeUndefined()
   })
 
   it("CI 文件里的旧命令只列为人工项，不计入自动残留", () => {
@@ -787,7 +797,7 @@ describe("upgrade 失败续跑", () => {
   it("默认继续执行独立项并汇总失败", () => {
     const root = makeProject({})
     const items = makeItems()
-    const result = applyUpgrade(items, { cwd: root, tasksDir: join(root, ".tasks"), apply })
+    const result = applyUpgrade(items, { cwd: root, taskDir: join(root, ".tasks"), apply })
     expect(result.failed).toEqual(["bad"])
     expect(result.applied).toEqual(["good"])
     expect(items[1]?.status).toBe("applied")
@@ -796,7 +806,7 @@ describe("upgrade 失败续跑", () => {
   it("fail-fast 时首个失败后中止，后续项标 blocked", () => {
     const root = makeProject({})
     const items = makeItems()
-    const result = applyUpgrade(items, { cwd: root, tasksDir: join(root, ".tasks"), apply, failFast: true })
+    const result = applyUpgrade(items, { cwd: root, taskDir: join(root, ".tasks"), apply, failFast: true })
     expect(result.failed).toEqual(["bad"])
     expect(result.applied).toEqual([])
     expect(items[1]?.status).toBe("blocked")

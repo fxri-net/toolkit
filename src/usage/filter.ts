@@ -9,7 +9,7 @@ export function isAgentEnabled(config: UsageConfig, agent: string): boolean {
 
 // 技能是否在统计范围内：include 空列表等同 none
 export function isSkillInScope(config: UsageConfig, skill: string): boolean {
-  const { mode, include, exclude } = config.skills
+  const { mode, include, exclude } = config.skill
   if (mode === "none") return false
   if (mode === "all") return true
   if (mode === "include") return include.includes(skill)

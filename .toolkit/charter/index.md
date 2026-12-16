@@ -65,10 +65,10 @@
 | C-70 | 清单排序 | 写清单或新增条目时：参考面按稳定键升序、发现面按任务分组、主题面组序声明、相关度面按声明维度、生成物交生成器；同一对象跨面同序，命令域序取 `DOMAIN_ORDER`，豁免登记台账 | common | 概念「清单排序」（`concepts/catalog.json`）、`scripts/order-policy.mjs`、`scripts/check-order.mjs` |
 | C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判三问，替代物须可被任务触发加载，概念不算载体，索引保留路由句 | common | [common.md](./common.md) |
 | C-72 | 规则通用性与可选标注 | 写全局规则或规则模块时：只写跨项目通用纪律；仅部分项目成立的步骤（发布、CI、变更集、特定工具）用「【可选】」标注适用条件；必然事件（流水线自动执行、工具默认行为）不复述 | common | [AGENTS.md](../../AGENTS.md) 质量门 5、[docs/rules/ai.md](../../docs/rules/ai.md)「怎么改这份规则」 |
-| C-73 | 分发技能实现中立 | 写随包技能时：入口与 references 只写角色、判据与占位符，不写本仓源码标识与参数开关；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skills/lint.ts` |
+| C-73 | 分发技能实现中立 | 写随包技能时：入口与 references 只写角色、判据与占位符，不写本仓源码标识与参数开关；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skill/lint.ts` |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [AGENTS.md](../../AGENTS.md) 协作流程约束 |
 | C-75 | 本仓技能使用 | 维护本仓技能安装或执行命令时：以 skills/ 为唯一真源，全局安装，本仓内用 node dist/cli.js 执行；细则见 AGENTS.md | common | [AGENTS.md](../../AGENTS.md) 本仓库能力自举 |
-| C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/tasks/types.ts`、`src/__tests__/status-classification.test.ts` |
+| C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/task/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/task/types.ts`、`src/__tests__/status-classification.test.ts` |
 | C-77 | 只读与副作用隔离 | 设计命令或启动期副作用时：只读 / 诊断命令不得触发写盘副作用（含技能链接自愈）；副作用能力只挂显式白名单，白名单默认空、新增命令默认不触发，登记项须可解析 | common | [common.md](./common.md) |
 | C-79 | 需求项粒度与纵向切片 | 拆任务或出计划表时：任务按可独立交付的需求项切，一条消息可含多个需求项并各建任务；一个需求项不得按代码 / 文档 / 测试 / 规范 / 变更集拆成多条；多需求项计划须写 `> 需求项：`，与需求 ID 一致 | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、[plan-table.md](../../skills/fxri-plan-task/references/plan-table.md) |
 | C-80 | 工具产物前缀与命名分层 | 新增工具产物时：可见文件 / 标记用 `toolkit-`，隐藏状态 / 锁用 `.toolkit-`，`.toolkit/` 内不重复；技能保持 `fxri-`，Agent 固定入口豁免 | hygiene | [hygiene.md](./hygiene.md) |

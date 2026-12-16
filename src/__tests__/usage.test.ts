@@ -18,7 +18,7 @@ function enabledConfig(patch: Partial<UsageConfig> = {}): UsageConfig {
     enabled: true,
     agents: { trae: true },
     sources: { firstParty: true, thirdParty: true, unmanaged: true },
-    skills: { mode: "all", include: [], exclude: [] },
+    skill: { mode: "all", include: [], exclude: [] },
     capture: { triggerPrompt: true, skillArgs: true, outcome: true },
     ...patch,
   }
@@ -52,7 +52,7 @@ describe("使用情况配置", () => {
   it("默认全部关闭，非法值回落默认", () => {
     const defaults = normalizeUsageConfig(undefined)
     expect(defaults.enabled).toBe(false)
-    expect(defaults.skills.mode).toBe("none")
+    expect(defaults.skill.mode).toBe("none")
     expect(defaults.sources).toEqual({ firstParty: false, thirdParty: false, unmanaged: false })
 
     vi.spyOn(console, "warn").mockImplementation(() => {})
@@ -60,14 +60,14 @@ describe("使用情况配置", () => {
       enabled: "yes",
       agents: { trae: true, claude: "on" },
       sources: { firstParty: true },
-      skills: { mode: "bad", include: ["a", 1] },
+      skill: { mode: "bad", include: ["a", 1] },
       storage: { rotation: "bad", retentionDays: -1 },
     })
     expect(parsed.enabled).toBe(false)
     expect(parsed.agents).toEqual({ trae: true })
     expect(parsed.sources.firstParty).toBe(true)
-    expect(parsed.skills.mode).toBe("none")
-    expect(parsed.skills.include).toEqual(["a"])
+    expect(parsed.skill.mode).toBe("none")
+    expect(parsed.skill.include).toEqual(["a"])
     expect(parsed.storage.rotation).toBe("monthly")
     expect(parsed.storage.retentionDays).toBe(180)
   })
@@ -107,6 +107,25 @@ describe("使用情况配置", () => {
     }
   })
 
+  it("旧键 usage.skills 兼容读取并告警，新键优先", () => {
+    const warns: string[] = []
+    vi.spyOn(console, "warn").mockImplementation((message: unknown) => {
+      warns.push(String(message))
+    })
+    const legacy = normalizeUsageConfig({ skills: { mode: "include", include: ["a"], exclude: ["b"] } })
+    expect(legacy.skill).toEqual({ mode: "include", include: ["a"], exclude: ["b"] })
+    expect(warns.join("\n")).toContain("usage.skills")
+    resetUsageConfigWarnings()
+    warns.length = 0
+    const both = normalizeUsageConfig({
+      skill: { mode: "all", include: [], exclude: [] },
+      skills: { mode: "include", include: ["old"], exclude: [] },
+    })
+    expect(both.skill.mode).toBe("all")
+    expect(both.skill.include).toEqual([])
+    expect(warns).toEqual([])
+  })
+
   it("旧版 telemetry 段与数据目录只提示不生效", () => {
     const home = tempDir("fxts-tk-usage-legacy-")
     setHomeDirForTest(home)
@@ -131,9 +150,9 @@ describe("过滤链", () => {
     expect(shouldRecord(DEFAULT_USAGE_CONFIG, "trae", meta)).toBe(false)
     expect(shouldRecord(enabledConfig(), "cursor", meta)).toBe(false)
     expect(shouldRecord(enabledConfig({ sources: { firstParty: false, thirdParty: true, unmanaged: true } }), "trae", meta)).toBe(false)
-    expect(shouldRecord(enabledConfig({ skills: { mode: "include", include: [], exclude: [] } }), "trae", meta)).toBe(false)
-    expect(shouldRecord(enabledConfig({ skills: { mode: "include", include: [meta.name], exclude: [] } }), "trae", meta)).toBe(true)
-    expect(shouldRecord(enabledConfig({ skills: { mode: "exclude", include: [], exclude: [meta.name] } }), "trae", meta)).toBe(false)
+    expect(shouldRecord(enabledConfig({ skill: { mode: "include", include: [], exclude: [] } }), "trae", meta)).toBe(false)
+    expect(shouldRecord(enabledConfig({ skill: { mode: "include", include: [meta.name], exclude: [] } }), "trae", meta)).toBe(true)
+    expect(shouldRecord(enabledConfig({ skill: { mode: "exclude", include: [], exclude: [meta.name] } }), "trae", meta)).toBe(false)
   })
 })
 

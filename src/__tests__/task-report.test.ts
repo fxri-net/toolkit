@@ -1,7 +1,7 @@
 // 待交付汇报：先打印并标记已打印，贴入回复正文后 --shown 才删除；重复打印不输出正文
 import { describe, expect, it } from "vitest"
-import { readPendingReports, writePendingReport } from "../tasks/commit"
-import { markReportShown, presentPendingReport } from "../tasks/report"
+import { readPendingReports, writePendingReport } from "../task/commit"
+import { markReportShown, presentPendingReport } from "../task/report"
 import { tempDir } from "./helpers"
 
 // 造一条待交付记录：键与创建时间固定，便于断言排序与筛选

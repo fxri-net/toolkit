@@ -66,7 +66,7 @@ export interface UsageConfig {
     thirdParty: boolean
     unmanaged: boolean
   }
-  skills: {
+  skill: {
     mode: UsageSkillMode
     include: string[]
     exclude: string[]

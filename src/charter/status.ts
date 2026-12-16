@@ -182,8 +182,8 @@ function checkSourceLinks(state: CarrierState, items: ConventionsStatusItem[]): 
 }
 
 // 项目根解析：按任务目录推导所属项目根；任务区独立存放在无标志目录时，沿用「任务目录的父目录 → 任务目录自身」的旧口径
-export function resolveCarrierRoot(tasksDir: string, fallback = process.cwd()): string {
-  const abs = isAbsolute(tasksDir) ? tasksDir : resolve(fallback, tasksDir)
+export function resolveCarrierRoot(taskDir: string, fallback = process.cwd()): string {
+  const abs = isAbsolute(taskDir) ? taskDir : resolve(fallback, taskDir)
   const info = resolveProject(abs)
   if (info.source !== "cwd") return info.root
   // 任务区可为 .tasks / .toolkit/task / 自定义路径：候选覆盖上级与更上级目录，便于无项目标志目录时仍能定位项目根

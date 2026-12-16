@@ -12,10 +12,10 @@ import {
   resetSkillGateWarnings,
   resetSkillsRootCache,
   skillSummary,
-  skillsStateFile,
+  skillStateFile,
   STATE_FORMAT,
   STATE_SCHEMA_VERSION,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
 
 // 临时 home：产物只落临时目录，不触碰真实用户全局技能目录
@@ -28,7 +28,7 @@ function primaryDir(): string {
 
 // 写入手造状态文件：模拟来源不可解析与旧账缺 summary 两类现场
 function writeLegacyState(entries: Array<{ name: string; version: string; summary?: string }>): void {
-  const file = skillsStateFile()
+  const file = skillStateFile()
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(
     file,

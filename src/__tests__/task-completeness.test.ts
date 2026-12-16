@@ -1,6 +1,6 @@
 // 任务档写实校验：常规档五节、轻量档五字段，占位标记即不合格
 import { describe, expect, it } from "vitest"
-import { inspectTaskCompleteness } from "../tasks/completeness"
+import { inspectTaskCompleteness } from "../task/completeness"
 
 const wrap = (body: string): string => ["---", "owner: 甲", "status: 进行中", "---", "", "# 任务", "", body].join("\n")
 

@@ -98,7 +98,7 @@
   "updateCheck":   { "enabled": true },
   "skill":         { "autoLink": true, "autoLinkReplaceForeign": false, "install": { "mode": "skills" }, "delivery": { "default": "full", "rules": [] } },
   "workspace":     { "agent": "trae" },
-  "usage":         { "enabled": false, "sources": {}, "skills": {}, "capture": {}, "storage": {}, "upload": {} },
+  "usage":         { "enabled": false, "sources": {}, "skill": {}, "capture": {}, "storage": {}, "upload": {} },
   "docs":          { "dir": "docs", "nav": {}, "pages": {}, "dist": {}, "titles": {}, "rules": {} },
   "activation":    { "mode": "all", "include": [], "exclude": [], "markers": { "include": [], "exclude": [] }, "gitRemotes": [] },
   "policies":      [],
@@ -123,10 +123,11 @@
 - 键级：`skillInstall.mode` / `.targets` → `skill.install.mode` / `.targets`，`projectSkill.mode` / `.targets` → `skill.install.project.mode` / `.targets`
 - 键级：`skillDelivery.default` → `skill.delivery.default`
 - 文档键：`docs.nav.dir` → `docs.dir`，`docs.nav.maxPageChars` / `docs.nav.pageSizeExclude` → `docs.pages.maxChars` / `docs.pages.exclude`，`docs.dist.dir` → `docs.dist.outDir`
+- 使用情况键：`usage.skills.mode` / `usage.skills.include` / `usage.skills.exclude` → `usage.skill.mode` / `usage.skill.include` / `usage.skill.exclude`（旧键读时兼容并提示，`upgrade --layers global` 重写）
 
 旧段名仍可读取，命中时按新段名生效、加载期不再逐命令告警；`toolkit config status` 会列出迁移提示；`toolkit upgrade --prune-legacy` 或 `toolkit task init` 会把**项目层 / 本地层**配置文件里的旧段名重写为新段名（原子写入，不再生成同级 `.bak`），全局层用 `toolkit upgrade --layers global`。新旧段并存且内容不同、或段写错层时，先按 `toolkit upgrade --check` 的提示确认，再加 `--prune-legacy` 删除已失效的旧段 / 误放段。
 
-⚠️ **改名的键不做兼容读取**：配置文件里仍写旧键名时该键**不生效**，`docs.*` 旧键由命令直接报迁移错误（如 `docs.nav.dir 已更名为 docs.dir`），其余由 `toolkit config status` 列为待处理项；跑一次 `toolkit upgrade`（或手工把键名改成新键）即可恢复。
+⚠️ **改名的键默认不做兼容读取**：配置文件里仍写旧键名时该键**不生效**，`docs.*` 旧键由命令直接报迁移错误（如 `docs.nav.dir 已更名为 docs.dir`），其余由 `toolkit config status` 列为待处理项；跑一次 `toolkit upgrade`（或手工把键名改成新键）即可恢复。例外：`usage.skills.*` 读取时兼容旧键并提示一次，`toolkit upgrade --layers global` 可自动重写为 `usage.skill.*`，2.1 起移除旧键兼容。
 
 ⚠️ `check` 段的 `warnings` / `includeCheckbox` / `pendingMarkers` 已全部迁到 `task`：段名留在字段总览只为让 `config status` 识别尚未重写的旧配置，写在 `check` 段不生效。
 

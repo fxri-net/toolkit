@@ -3,12 +3,12 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { setHomeDirForTest } from "../config"
-import { composeRules, listRules, loadRuleModules, loadRuleset } from "../rules"
-import { CLIP_FILE_ENV, clipboardCommands, copyToClipboard } from "../rules/clipboard"
-import { clearRulesSelection, readRulesSelection, rulesSelectionPath, writeRulesSelection } from "../rules/cache"
-import { CUSTOM_PRESET, defaultPreset } from "../rules/select"
-import { RULES_LOCK_FILE, RULES_SOURCE_FILE, RULES_STATE_FILE } from "../rules/source"
-import { loadRuleTargetDefs } from "../rules/targets"
+import { composeRules, listRules, loadRuleModules, loadRuleset } from "../rule"
+import { CLIP_FILE_ENV, clipboardCommands, copyToClipboard } from "../rule/clipboard"
+import { clearRulesSelection, readRulesSelection, rulesSelectionPath, writeRulesSelection } from "../rule/cache"
+import { CUSTOM_PRESET, defaultPreset } from "../rule/select"
+import { RULE_LOCK_FILE, RULES_SOURCE_FILE, RULE_STATE_FILE } from "../rule/source"
+import { loadRuleTargetDefs } from "../rule/targets"
 import { tempDir } from "./helpers"
 
 let home = ""
@@ -33,8 +33,8 @@ describe("规则落点注册表", () => {
       }
     }
     expect(RULES_SOURCE_FILE.startsWith("toolkit-")).toBe(true)
-    expect(RULES_STATE_FILE.startsWith(".toolkit-")).toBe(true)
-    expect(RULES_LOCK_FILE.startsWith(".toolkit-")).toBe(true)
+    expect(RULE_STATE_FILE.startsWith(".toolkit-")).toBe(true)
+    expect(RULE_LOCK_FILE.startsWith(".toolkit-")).toBe(true)
     expect(defs.some((def) => def.agent === "codebuddy")).toBe(true)
     expect(defs.some((def) => def.agent === "workbuddy")).toBe(false)
   })

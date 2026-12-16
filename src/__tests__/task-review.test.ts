@@ -2,13 +2,13 @@
 import { describe, it, expect } from "vitest"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { reviewTasks } from "../tasks/review"
-import { validateTasks } from "../tasks/validate"
-import { makeTasksDir, writeActiveTask, writeArchiveFile } from "./helpers"
+import { reviewTasks } from "../task/review"
+import { validateTasks } from "../task/validate"
+import { makeTaskDir, writeActiveTask, writeArchiveFile } from "./helpers"
 
 describe("task review 取证", () => {
   it("空任务区返回四类空证据", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     const r = reviewTasks(dir, dir)
     expect(r.duplicates).toEqual([])
     expect(r.issues).toEqual([])
@@ -17,7 +17,7 @@ describe("task review 取证", () => {
   })
 
   it("active 与 archive 标题归一相同给重复候选，不重复提示同一组", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     writeActiveTask(dir, "20260903-唐启云-取证下沉-CLI.md", { title: "取证下沉 CLI" })
     writeArchiveFile(dir, "2026-08-31", [{ title: "20260830-唐启云-取证下沉-CLI", completed: "2026-08-31 10:00:00" }])
     const r = reviewTasks(dir, dir)
@@ -27,14 +27,14 @@ describe("task review 取证", () => {
   })
 
   it("不同标题不产生重复候选", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     writeActiveTask(dir, "20260903-唐启云-甲.md", { title: "甲任务" })
     writeArchiveFile(dir, "2026-08-31", [{ title: "20260830-唐启云-乙", completed: "2026-08-31 10:00:00" }])
     expect(reviewTasks(dir, dir).duplicates).toEqual([])
   })
 
   it("触达面按关键词命中 active 正文，路径相对任务目录，且按稳定键排序", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     writeActiveTask(dir, "20260903-唐启云-乙.md", { title: "乙", body: "关键词：规范面" })
     writeActiveTask(dir, "20260903-唐启云-甲.md", { title: "甲", body: "关键词：规范面" })
     writeActiveTask(dir, "20260903-唐启云-丙.md", { title: "丙", body: "无关内容" })
@@ -46,7 +46,7 @@ describe("task review 取证", () => {
   })
 
   it("计划取证：登记了未知哈希标 known=false，未登记的计划标识为空", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     writeActiveTask(dir, "20260903-唐启云-有计划.md", { title: "有计划", body: "> 计划：20260903-abcdef" })
     writeActiveTask(dir, "20260903-唐启云-无计划.md", { title: "无计划" })
     const r = reviewTasks(dir, dir)
@@ -58,7 +58,7 @@ describe("task review 取证", () => {
   })
 
   it("校验证据复用 validateTasks：缺规范面行产生 warn，不重复实现判定", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     const file = writeActiveTask(dir, "20260903-唐启云-缺规范面.md", {
       title: "缺规范面",
       status: "进行中",
@@ -71,7 +71,7 @@ describe("task review 取证", () => {
   })
 
   it("变更集面结论按闭集校验：缺面、缺路径、未登记、理由为空均报 changeset-face", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     mkdirSync(join(dir, ".changeset"), { recursive: true })
     writeFileSync(join(dir, ".changeset", "a.md"), '---\n"@fxri/toolkit": patch\n---\n\n- 修改：示例\n', "utf8")
     const faces = (line: string) => `## 影响范围\n\n- 文件：src/a.ts\n- 规范面：${line}`
@@ -93,7 +93,7 @@ describe("task review 取证", () => {
   })
 
   it("取证全程不写盘：目录内文件集合前后一致", () => {
-    const dir = makeTasksDir()
+    const dir = makeTaskDir()
     writeActiveTask(dir, "20260903-唐启云-甲.md", { title: "甲" })
     const before = readFileSync(join(dir, "active", "202609", "20260903-唐启云-甲.md"), "utf8")
     reviewTasks(dir, dir, ["甲"])

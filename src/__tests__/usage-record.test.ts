@@ -24,7 +24,7 @@ function writeUsageConfig(patch: Record<string, unknown> = {}): void {
     channel: "rule",
     agents: {},
     sources: { firstParty: true, thirdParty: false, unmanaged: false },
-    skills: { mode: "all", include: [], exclude: [] },
+    skill: { mode: "all", include: [], exclude: [] },
     capture: { triggerPrompt: true, skillArgs: true, outcome: true },
     storage: { dir: dataDir, rotation: "monthly", retentionDays: 180 },
     ...patch,
@@ -184,12 +184,12 @@ describe("usage flush：配置过滤", () => {
     flushQueue({ lookup: () => null })
     expect(events()).toHaveLength(0)
 
-    writeUsageConfig({ skills: { mode: "include", include: ["fxri-plan-review"], exclude: [] } })
+    writeUsageConfig({ skill: { mode: "include", include: ["fxri-plan-review"], exclude: [] } })
     await run(["record", "--skill", "fxri-plan-task", "--skill", "some-unmanaged-skill"])
     flushQueue({ lookup: () => null })
     expect(events()).toHaveLength(0)
 
-    writeUsageConfig({ skills: { mode: "exclude", include: [], exclude: ["fxri-plan-task"] } })
+    writeUsageConfig({ skill: { mode: "exclude", include: [], exclude: ["fxri-plan-task"] } })
     await run(["record", "--skill", "fxri-plan-task", "--skill", "fxri-plan-review"])
     flushQueue({ lookup: () => null })
     expect(events().map((event) => event.skill)).toEqual(["fxri-plan-review"])

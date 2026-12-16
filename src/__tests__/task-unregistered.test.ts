@@ -1,6 +1,6 @@
 // 未登记业务改动：git 状态路径解析与业务面过滤
 import { describe, expect, it } from "vitest"
-import { filterUnregistered, isBusinessPath, parseStatusPaths } from "../tasks/unregistered"
+import { filterUnregistered, isBusinessPath, parseStatusPaths } from "../task/unregistered"
 
 describe("未登记业务改动", () => {
   it("解析 git status --porcelain：普通改动、新增与重命名取新路径", () => {

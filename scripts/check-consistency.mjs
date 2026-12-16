@@ -1,5 +1,5 @@
 // 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务登记的触达路径真实存在
-// 技能篇幅与 references 可达性归 toolkit skill lint（src/skills/lint.ts）单源校验，本脚本不重复判定
+// 技能篇幅与 references 可达性归 toolkit skill lint（src/skill/lint.ts）单源校验，本脚本不重复判定
 // 只服务本仓库（不属产品能力）：用 node 直跑，由 scripts/verify.mjs 统一挂载
 // 另提供 --diff [base]：归档前比对「登记了触达却没改 / 改了触达面却没登记」，仅告警不阻断
 import { spawnSync } from "node:child_process"

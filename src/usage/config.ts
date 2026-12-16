@@ -23,7 +23,7 @@ export const DEFAULT_USAGE_CONFIG: UsageConfig = {
   channel: "hook",
   agents: {},
   sources: { firstParty: false, thirdParty: false, unmanaged: false },
-  skills: { mode: "none", include: [], exclude: [] },
+  skill: { mode: "none", include: [], exclude: [] },
   capture: { triggerPrompt: false, skillArgs: false, outcome: false },
   storage: { dir: "", rotation: "monthly", retentionDays: 180, maxFileBytes: 8 * 1024 * 1024 },
   upload: { enabled: false, protocol: "webhook", endpoint: "", headers: {}, allowInsecure: false, batchSize: 100 },
@@ -120,7 +120,7 @@ function readRotation(value: unknown, fallback: UsageRotation): UsageRotation {
 function readSkillMode(value: unknown, fallback: UsageSkillMode): UsageSkillMode {
   if (value === undefined || value === null) return fallback
   if (value === "none" || value === "all" || value === "include" || value === "exclude") return value
-  warnInvalid("usage.skills.mode", "none / all / include / exclude", value)
+  warnInvalid("usage.skill.mode", "none / all / include / exclude", value)
   return fallback
 }
 
@@ -149,6 +149,20 @@ function readSection(section: Record<string, unknown>, name: string): Record<str
   return {}
 }
 
+// 技能统计配置段读取：新键 usage.skill 缺失时兼容旧键 usage.skills，并提示一次性迁移
+function readUsageSkillSection(raw: Record<string, unknown>, warnings: Set<string>): Record<string, unknown> {
+  if (raw.skill !== undefined && raw.skill !== null) return readSection(raw, "skill")
+  if (isPlainObject(raw.skills)) {
+    const key = "usage.skills"
+    if (!warnings.has(key)) {
+      warnings.add(key)
+      console.warn("⚠️ 配置项「usage.skills」已更名为「usage.skill」，旧键仍可读取；请运行 toolkit upgrade --layers global 自动改写或手工改键名")
+    }
+    return raw.skills
+  }
+  return {}
+}
+
 // 归一化 usage 段：所有非法值回落默认，合法值原样采纳
 export function normalizeUsageConfig(raw: unknown): UsageConfig {
   const defaults = DEFAULT_USAGE_CONFIG
@@ -163,7 +177,7 @@ export function normalizeUsageConfig(raw: unknown): UsageConfig {
     if (typeof value === "boolean") agents[name] = value
   }
   const sourcesRaw = readSection(raw, "sources")
-  const skillsRaw = readSection(raw, "skills")
+  const skillRaw = readUsageSkillSection(raw, warnedLegacyValues)
   const captureRaw = readSection(raw, "capture")
   const storageRaw = readSection(raw, "storage")
   const uploadRaw = readSection(raw, "upload")
@@ -176,10 +190,10 @@ export function normalizeUsageConfig(raw: unknown): UsageConfig {
       thirdParty: readBoolean(sourcesRaw.thirdParty, defaults.sources.thirdParty, "usage.sources.thirdParty"),
       unmanaged: readBoolean(sourcesRaw.unmanaged, defaults.sources.unmanaged, "usage.sources.unmanaged"),
     },
-    skills: {
-      mode: readSkillMode(skillsRaw.mode, defaults.skills.mode),
-      include: readStringArray(skillsRaw.include, defaults.skills.include, "usage.skills.include"),
-      exclude: readStringArray(skillsRaw.exclude, defaults.skills.exclude, "usage.skills.exclude"),
+    skill: {
+      mode: readSkillMode(skillRaw.mode, defaults.skill.mode),
+      include: readStringArray(skillRaw.include, defaults.skill.include, "usage.skill.include"),
+      exclude: readStringArray(skillRaw.exclude, defaults.skill.exclude, "usage.skill.exclude"),
     },
     capture: {
       triggerPrompt: readBoolean(captureRaw.triggerPrompt, defaults.capture.triggerPrompt, "usage.capture.triggerPrompt"),

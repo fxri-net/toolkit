@@ -3,16 +3,16 @@ import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { AGENTS_POINTER_START, LEGACY_SHELL_NAME, upgradeCharter } from "../charter/core"
 import { readTextFile } from "../read-text"
-import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
+import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { writeFileAtomic } from "../write-atomic"
 import { BackupSession } from "./backup"
-import { LEGACY_PREPARE_SCRIPTS } from "../tasks/init"
+import { LEGACY_PREPARE_SCRIPTS } from "../task/init"
 import { commandMigrationRows } from "../command-registry"
 import { findProjectRoot } from "../scope/paths"
-import { removeSkills } from "../skills/install/global"
-import { removeProjectSkills } from "../skills/install/project"
-import { migrateLegacyTaskFields } from "../tasks/legacy-fields"
-import { fixArchiveCompletedPrecision } from "../tasks/archive-seconds"
+import { removeSkills } from "../skill/install/global"
+import { removeProjectSkills } from "../skill/install/project"
+import { migrateLegacyTaskFields } from "../task/legacy-fields"
+import { fixArchiveCompletedPrecision } from "../task/archive-seconds"
 import { planConfigContent, type ConfigPlanOptions } from "./config-plan"
 import { applyDataItem } from "./data"
 import { legacySkillNames } from "./detect"
@@ -20,9 +20,9 @@ import type { UpgradeApplyResult, UpgradeItem } from "./types"
 import { configFileForLayer } from "../config-edit"
 import { resetToolkitConfigCache } from "../config"
 import { formatJsonText } from "../json-format"
-import { DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR } from "../tasks/defaults"
-import { cleanupMigratedLegacyDir, mergeLegacyTasksDir, planPrettierIgnoreRewrite } from "../tasks/migrate"
-import { resetTasksDirProbeCache } from "../tasks/paths"
+import { DEFAULT_TASK_DIR, LEGACY_TASK_DIR } from "../task/defaults"
+import { cleanupMigratedLegacyDir, mergeLegacyTaskDir, planPrettierIgnoreRewrite } from "../task/migrate"
+import { resetTaskDirProbeCache } from "../task/paths"
 
 // prepare 钩子目标写法：与 init 同源，避免两处各写一份
 const PREPARE_SCRIPT = "toolkit skill install --scope project --refresh"
@@ -56,9 +56,9 @@ function rewriteLegacyTaskDirConfig(file: string, root: string, session: BackupS
   if (!task || typeof task !== "object" || Array.isArray(task)) return false
   const dir = (task as Record<string, unknown>).dir
   if (typeof dir !== "string" || !dir.trim()) return false
-  if (resolve(root, dir) !== resolve(root, LEGACY_TASKS_DIR)) return false
+  if (resolve(root, dir) !== resolve(root, LEGACY_TASK_DIR)) return false
   session.capture([file])
-  ;(task as Record<string, unknown>).dir = DEFAULT_TASKS_DIR
+  ;(task as Record<string, unknown>).dir = DEFAULT_TASK_DIR
   writeFileAtomic(file, formatJsonText(data))
   return true
 }
@@ -133,11 +133,11 @@ function charterFiles(dir: string): string[] {
 }
 
 // 旧版任务区公约载体与旧入口壳文件清单：迁移前纳入备份
-function legacyCharterFiles(tasksDir: string, root: string): string[] {
+function legacyCharterFiles(taskDir: string, root: string): string[] {
   const files: string[] = []
-  const legacyDir = join(tasksDir, "conventions")
+  const legacyDir = join(taskDir, "conventions")
   if (existsSync(legacyDir)) files.push(...charterFiles(legacyDir))
-  const legacySingle = join(tasksDir, "conventions.md")
+  const legacySingle = join(taskDir, "conventions.md")
   if (existsSync(legacySingle)) files.push(legacySingle)
   for (const rel of PROJECT_SKILL_DIRS) {
     const shellFile = join(root, rel, LEGACY_SHELL_NAME, "SKILL.md")
@@ -152,7 +152,7 @@ function legacyCharterFiles(tasksDir: string, root: string): string[] {
 function applyItem(
   item: UpgradeItem,
   cwd: string,
-  tasksDir: string,
+  taskDir: string,
   session: BackupSession,
   globalSession: BackupSession,
   options: { pruneLegacy?: boolean },
@@ -170,8 +170,8 @@ function applyItem(
   if (item.id === "project:task-dir-legacy") {
     const root = findProjectRoot(cwd)
     const manual: string[] = []
-    if (existsSync(join(root, LEGACY_TASKS_DIR))) {
-      const merged = mergeLegacyTasksDir(root, { beforeWrite: (file) => session.capture([file]) })
+    if (existsSync(join(root, LEGACY_TASK_DIR))) {
+      const merged = mergeLegacyTaskDir(root, { beforeWrite: (file) => session.capture([file]) })
       if (merged.absorbed.length > 0) session.absorb(merged.absorbed)
       if (merged.created.length > 0) session.trackCreated(merged.created)
       cleanupMigratedLegacyDir(root)
@@ -188,14 +188,14 @@ function applyItem(
       session.capture([prettier.file])
       writeFileAtomic(prettier.file, prettier.content)
     }
-    resetTasksDirProbeCache()
+    resetTaskDirProbeCache()
     resetToolkitConfigCache()
     return { manual }
   }
   if (item.id === "project:task-field-legacy") {
     // 旧字段名迁移：先探测已由检测层完成，这里只在命中项上写盘并纳入备份
     session.capture(item.files)
-    migrateLegacyTaskFields(tasksDir)
+    migrateLegacyTaskFields(taskDir)
     return { manual: [] }
   }
   if (item.id === "project:package") {
@@ -210,8 +210,8 @@ function applyItem(
   if (item.surface === "charter") {
     const root = findProjectRoot(cwd)
     const before = charterFiles(join(root, ".toolkit", "charter"))
-    session.capture(legacyCharterFiles(tasksDir, root))
-    const report = upgradeCharter({ dir: tasksDir, cwd })
+    session.capture(legacyCharterFiles(taskDir, root))
+    const report = upgradeCharter({ dir: taskDir, cwd })
     const after = charterFiles(report.targetDir)
     session.trackCreated(after.filter((file) => !before.includes(file)))
     return { manual: [] }
@@ -238,7 +238,7 @@ function applyItem(
   if (item.id === "project:archive-completed-precision") {
     // 归档补秒：先纳入备份，再按真实秒（可查时）或 :00 归一，仅在显式升级时执行一次
     session.capture(item.files)
-    fixArchiveCompletedPrecision(tasksDir, cwd)
+    fixArchiveCompletedPrecision(taskDir, cwd)
     return { manual: [] }
   }
   if (item.surface === "data") {
@@ -255,7 +255,7 @@ export function applyUpgrade(
   items: UpgradeItem[],
   options: {
     cwd: string
-    tasksDir: string
+    taskDir: string
     scope?: "project" | "global"
     pruneLegacy?: boolean
     failFast?: boolean
@@ -268,7 +268,7 @@ export function applyUpgrade(
   const globalSession = options.scope === "global" ? session : new BackupSession(options.cwd, "global")
   const result: UpgradeApplyResult = { applied: [], failed: [], backups: [] }
   const runItem =
-    options.apply ?? ((item: UpgradeItem) => applyItem(item, options.cwd, options.tasksDir, session, globalSession, { pruneLegacy: options.pruneLegacy }))
+    options.apply ?? ((item: UpgradeItem) => applyItem(item, options.cwd, options.taskDir, session, globalSession, { pruneLegacy: options.pruneLegacy }))
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index]!
     if (item.status === "manual") continue

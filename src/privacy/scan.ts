@@ -2,9 +2,9 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { findLocalPaths, normalizeLocalPaths, resolveLocalPathLevel, type LocalPathLevel } from "./paths"
-import { DEFAULT_TASKS_DIR } from "../tasks/defaults"
+import { DEFAULT_TASK_DIR } from "../task/defaults"
 
-// 扫描范围：目录递归 + 单文件；任务区单独由 tasksDir 指定（可外置或改名），项目公约固定 `.toolkit/charter/`
+// 扫描范围：目录递归 + 单文件；任务区单独由 taskDir 指定（可外置或改名），项目公约固定 `.toolkit/charter/`
 const SCAN_DIRS = [".changeset", "docs", "skills", "templates/rules", ".toolkit/charter"]
 const SCAN_FILES = ["README.md", "SPEC.md", "AGENTS.md"]
 // 只扫文本文件，避免把二进制当路径源
@@ -68,20 +68,20 @@ function displayPath(root: string, abs: string): string {
 }
 
 // 任务区根：相对值按仓库根解析，绝对值原样使用
-function resolveTasksRoot(root: string, tasksDir?: string): string {
-  const dir = tasksDir ?? DEFAULT_TASKS_DIR
+function resolveTasksRoot(root: string, taskDir?: string): string {
+  const dir = taskDir ?? DEFAULT_TASK_DIR
   return isAbsolute(dir) ? dir : resolve(root, dir)
 }
 
 // 扫描指定根（缺省为仓库根）：档位 off 时跳过全部检查
 export function scanPrivacy(
   root = process.cwd(),
-  options: { roots?: string[]; tasksDir?: string; tasksDirs?: readonly string[] } = {},
+  options: { roots?: string[]; taskDir?: string; taskDirs?: readonly string[] } = {},
 ): PrivacyScanReport {
   const level = resolveLocalPathLevel()
   if (level === "off") return { level, skipped: true, scannedFiles: 0, hits: [], errors: 0, warnings: 0 }
   const files: string[] = []
-  const taskRoots = options.tasksDirs ? options.tasksDirs.map((dir) => resolveTasksRoot(root, dir)) : [resolveTasksRoot(root, options.tasksDir)]
+  const taskRoots = options.taskDirs ? options.taskDirs.map((dir) => resolveTasksRoot(root, dir)) : [resolveTasksRoot(root, options.taskDir)]
   const roots = options.roots ?? [...taskRoots, ...SCAN_DIRS, ...SCAN_FILES]
   for (const rel of roots) collectFiles(isAbsolute(rel) ? rel : join(root, rel.split(sep).join("/")), files)
   const hits: PrivacyHit[] = []
@@ -117,9 +117,9 @@ export interface PrivacyFixResult {
 
 // 自动归一：只改任务区（含归档）与项目公约，文档与技能只报告不擅改；dryRun 只统计不改写
 // 任务区根按配置解析（可外置或改名），不再写死 .tasks；项目公约固定项目根 `.toolkit/charter/`
-export function fixPrivacyPaths(root = process.cwd(), options: { dryRun?: boolean; tasksDir?: string } = {}): PrivacyFixResult {
+export function fixPrivacyPaths(root = process.cwd(), options: { dryRun?: boolean; taskDir?: string } = {}): PrivacyFixResult {
   const files: string[] = []
-  const tasksRoot = resolveTasksRoot(root, options.tasksDir)
+  const tasksRoot = resolveTasksRoot(root, options.taskDir)
   const targets = [...["active", "archive"].map((name) => join(tasksRoot, name)), join(root, ".toolkit", "charter")]
   const collected: string[] = []
   for (const abs of targets) collectFiles(abs, collected)

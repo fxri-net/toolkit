@@ -265,7 +265,7 @@ function assertNoTilde(dir: string, label: string): void {
   }
 }
 
-// 文档目录绝对路径：与 resolveTasksPath 同口径——CLI --dir > 配置 docs.dir > 默认 docs；
+// 文档目录绝对路径：与 resolveTaskPath 同口径——CLI --dir > 配置 docs.dir > 默认 docs；
 // 相对路径以项目根为基准（子目录执行不再把文档站落到子目录下），绝对路径原样使用
 export function resolveDocsPath(cliValue?: string, cwd = process.cwd()): string {
   const start = resolve(cwd)

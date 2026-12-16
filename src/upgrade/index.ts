@@ -2,8 +2,8 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { readTextFile } from "../read-text"
-import { packageVersion } from "../skills/source"
-import { detectUpgradeItems, countAutoResidue, ALL_LAYERS, tasksDirFor } from "./detect"
+import { packageVersion } from "../skill/source"
+import { detectUpgradeItems, countAutoResidue, ALL_LAYERS, taskDirFor } from "./detect"
 import { applyUpgrade } from "./apply"
 import type { UpgradeApplyResult, UpgradeItem, UpgradeLayer, UpgradePlan } from "./types"
 
@@ -76,7 +76,7 @@ export function checkVersionGate(cwd: string, items: readonly UpgradeItem[] = []
 // 执行迁移：应用选中项并复检，返回结果与剩余残留
 export interface UpgradeRunResult extends UpgradeApplyResult {
   residue: UpgradeItem[]
-  tasksDir: string
+  taskDir: string
 }
 
 export function runUpgrade(
@@ -84,11 +84,11 @@ export function runUpgrade(
   items: UpgradeItem[],
   options: { layers?: readonly UpgradeLayer[]; pruneLegacy?: boolean; skipEvents?: boolean; failFast?: boolean } = {},
 ): UpgradeRunResult {
-  const tasksDir = tasksDirFor(cwd)
+  const taskDir = taskDirFor(cwd)
   const scope = options.layers && options.layers.length === 1 && options.layers[0] === "global" ? "global" : "project"
-  const applied = applyUpgrade(items, { cwd, tasksDir, scope, pruneLegacy: options.pruneLegacy, failFast: options.failFast })
+  const applied = applyUpgrade(items, { cwd, taskDir, scope, pruneLegacy: options.pruneLegacy, failFast: options.failFast })
   const residue = verifyUpgrade(cwd, options.layers, { pruneLegacy: options.pruneLegacy, skipEvents: options.skipEvents }).filter(
     (item) => item.status === "planned",
   )
-  return { ...applied, residue, tasksDir }
+  return { ...applied, residue, taskDir }
 }

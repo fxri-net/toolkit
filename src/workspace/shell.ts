@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
 import { inspectConfigLayers } from "../config"
-import { resolveTasksPath } from "../tasks/paths"
+import { resolveTaskPath } from "../task/paths"
 import { contractVersionState, type ContractVersion } from "../contract-version"
 import { ENV_AGENT } from "../env"
 import { readTextFile } from "../read-text"
@@ -70,8 +70,8 @@ function displayPath(root: string, file: string): string {
 }
 
 // 按项目根读取配置：复用任务目录解析的单一入口，避免批量命令与单仓命令各读一套配置
-export function tasksDirOf(root: string): string {
-  return resolveTasksPath(undefined, root)
+export function taskDirOf(root: string): string {
+  return resolveTaskPath(undefined, root)
 }
 
 // 发现项目并计算每个项目的公约入口：项目根 `.toolkit/charter/index.md` 优先，其次项目根 AGENTS.md

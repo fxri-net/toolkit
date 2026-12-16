@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { parseGateWaivers, pairWaiverInputs, renderGateWaiver, validateGateWaivers, waivedGateIds } from "../tasks/waivers"
-import { applyGateWaivers, runAffected, type CheckStep } from "../tasks/verify-task"
-import { createTask, updateTask } from "../tasks/edit"
-import { filterUnregistered } from "../tasks/unregistered"
-import { validateTaskFile, validateTasks } from "../tasks/validate"
-import { GATE_CHECKS } from "../gates/registry"
-import { commitTask } from "../tasks/commit"
-import { stampVerified } from "../tasks/verify-stamp"
-import { markPlanShown } from "../tasks/plan"
+import { parseGateWaivers, pairWaiverInputs, renderGateWaiver, validateGateWaivers, waivedGateIds } from "../task/waivers"
+import { applyGateWaivers, runAffected, type CheckStep } from "../task/verify-task"
+import { createTask, updateTask } from "../task/edit"
+import { filterUnregistered } from "../task/unregistered"
+import { validateTaskFile, validateTasks } from "../task/validate"
+import { GATE_CHECKS } from "../gate/registry"
+import { commitTask } from "../task/commit"
+import { stampVerified } from "../task/verify-stamp"
+import { markPlanShown } from "../task/plan"
 import { tempDir } from "./helpers"
 
 const PLAN = "> 计划：20261202-abcdef123456"
@@ -98,9 +98,9 @@ describe("豁免生效", () => {
 
   it("任务体检把载体登记 error 降为 warn，非法豁免行报 error", () => {
     const dir = tempDir("fxts-tk-waiver-")
-    const tasksDir = join(dir, ".tasks")
-    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
-    const file = join(tasksDir, "active", "202612", "20261201-测试-豁免.md")
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
+    const file = join(taskDir, "active", "202612", "20261201-测试-豁免.md")
     writeFileSync(
       file,
       taskBody([renderGateWaiver("carrier-registration", "允许先不登记载体")]).replace(
@@ -108,12 +108,12 @@ describe("豁免生效", () => {
         "- 文件：a.txt\n- 规范面：能力自身已改；文档已同步；技能无触达；概念无触达；变更集 patch；规则锚点无触达；载体已同步",
       ),
     )
-    const result = validateTasks(tasksDir, dir)
+    const result = validateTasks(taskDir, dir)
     const carrier = result.issues.find((issue) => issue.message.includes("载体已同步"))
     expect(carrier?.level).toBe("warn")
     expect(carrier?.message).toContain("已按授权豁免：carrier-registration")
 
-    const hard = join(tasksDir, "active", "202612", "20261201-测试-硬门.md")
+    const hard = join(taskDir, "active", "202612", "20261201-测试-硬门.md")
     writeFileSync(hard, taskBody([renderGateWaiver("unit-tests", "允许测试失败")]))
     expect(validateTaskFile(hard).some((issue) => issue.level === "error" && issue.message.includes("属硬门"))).toBe(true)
   })
@@ -127,16 +127,16 @@ describe("豁免生效", () => {
     writeFileSync(join(dir, "README.md"), "base\n")
     git(["add", "."])
     git(["commit", "-q", "-m", "初始"])
-    const tasksDir = join(dir, ".tasks")
-    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
     writeFileSync(
-      join(tasksDir, "active", "202612", "20261201-测试-豁免提交.md"),
+      join(taskDir, "active", "202612", "20261201-测试-豁免提交.md"),
       taskBody([renderGateWaiver("docs-readability", "允许超长")]).replace("status: 进行中", "status: 已完成"),
     )
     writeFileSync(join(dir, "a.txt"), "a\n")
     markPlanShown(dir, "20261202-abcdef123456")
-    stampVerified(dir, "豁免提交", ["a.txt"], tasksDir)
-    commitTask({ tasksDir, key: "豁免提交", message: "修改：提交豁免", cwd: dir })
+    stampVerified(dir, "豁免提交", ["a.txt"], taskDir)
+    commitTask({ taskDir, key: "豁免提交", message: "修改：提交豁免", cwd: dir })
     expect(git(["log", "-1", "--format=%B"])).toContain("Gate-Waiver: docs-readability")
   })
 })
@@ -197,13 +197,13 @@ describe("豁免写盘与透传", () => {
   })
 
   it("未跟踪目录按文件展开后能识别已登记与未登记", () => {
-    expect(filterUnregistered(["src/gates/registry.ts", "src/other.ts"], ["src/gates/registry.ts"], ".tasks")).toEqual(["src/other.ts"])
+    expect(filterUnregistered(["src/gate/registry.ts", "src/other.ts"], ["src/gate/registry.ts"], ".tasks")).toEqual(["src/other.ts"])
     expect(filterUnregistered([".tasks/active/202612/a.md"], [], ".tasks")).toEqual([])
   })
 })
 
 describe("提交豁免分支", () => {
-  function repoWithTask(body: string): { dir: string; tasksDir: string; key: string } {
+  function repoWithTask(body: string): { dir: string; taskDir: string; key: string } {
     const dir = tempDir("fxts-tk-waiver-commit-")
     const git = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" })
     git(["init", "-q"])
@@ -212,18 +212,18 @@ describe("提交豁免分支", () => {
     writeFileSync(join(dir, "README.md"), "base\n")
     git(["add", "."])
     git(["commit", "-q", "-m", "初始"])
-    const tasksDir = join(dir, ".tasks")
-    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
-    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-豁免提交.md"), body)
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
+    writeFileSync(join(taskDir, "active", "202612", "20261201-测试-豁免提交.md"), body)
     writeFileSync(join(dir, "a.txt"), "a\n")
     markPlanShown(dir, "20261202-abcdef123456")
-    stampVerified(dir, "豁免提交", ["a.txt"], tasksDir)
-    return { dir, tasksDir, key: "豁免提交" }
+    stampVerified(dir, "豁免提交", ["a.txt"], taskDir)
+    return { dir, taskDir, key: "豁免提交" }
   }
 
   it("非法豁免行阻止提交", () => {
     const ctx = repoWithTask(taskBody([renderGateWaiver("not-a-check", "随便")]).replace("status: 进行中", "status: 已完成"))
-    expect(() => commitTask({ tasksDir: ctx.tasksDir, key: ctx.key, message: "修改：提交", cwd: ctx.dir })).toThrow("未知检查项")
+    expect(() => commitTask({ taskDir: ctx.taskDir, key: ctx.key, message: "修改：提交", cwd: ctx.dir })).toThrow("未知检查项")
   })
 
   it("载体登记豁免后提交并给出提醒", () => {
@@ -232,7 +232,7 @@ describe("提交豁免分支", () => {
         .replace("status: 进行中", "status: 已完成")
         .replace("- 文件：a.txt", "- 文件：a.txt\n- 规范面：能力自身已改；文档已同步；技能无触达；概念无触达；变更集 patch；规则锚点无触达；载体已同步"),
     )
-    const result = commitTask({ tasksDir: ctx.tasksDir, key: ctx.key, message: "修改：提交", cwd: ctx.dir })
+    const result = commitTask({ taskDir: ctx.taskDir, key: ctx.key, message: "修改：提交", cwd: ctx.dir })
     expect(result.warnings.join("\n")).toContain("已按授权豁免：carrier-registration")
   })
 
@@ -240,7 +240,7 @@ describe("提交豁免分支", () => {
     const ctx = repoWithTask(taskBody([renderGateWaiver("unregistered-changes", "允许临时改动")]).replace("status: 进行中", "status: 已完成"))
     mkdirSync(join(ctx.dir, "src"), { recursive: true })
     writeFileSync(join(ctx.dir, "src", "extra.ts"), "export const x = 1\n")
-    const result = commitTask({ tasksDir: ctx.tasksDir, key: ctx.key, message: "修改：提交", cwd: ctx.dir })
+    const result = commitTask({ taskDir: ctx.taskDir, key: ctx.key, message: "修改：提交", cwd: ctx.dir })
     expect(result.warnings.join("\n")).toContain("已按授权豁免：unregistered-changes")
   })
 })

@@ -80,7 +80,7 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 - 保留条目、`history.md`、`retired.md` 与分册原文，只改路径与首行标记为 `<!-- toolkit-charter: v1.0 -->`；不按内容语义合并或重写条文。
 - 同时清理旧入口壳（项目级技能目录下的旧入口壳目录）与 `AGENTS.md` 旧指针块，并清理旧任务区公约目录或单文件。
 - 参数：`--dir <path>` 指定任务目录（默认按项目配置），`--check` 只读检查，`--dry-run` 预演，`--format json` 输出统一信封。
-- `data` 含 `status`（`none` / `migrated` / `would-migrate`）、`tasksDir`、`legacyDir`、`legacyFile`、`targetDir`、`actions[]` 与 `cleaned[]`。
+- `data` 含 `status`（`none` / `migrated` / `would-migrate`）、`taskDir`、`legacyDir`、`legacyFile`、`targetDir`、`actions[]` 与 `cleaned[]`。
 - 找不到旧任务区公约时返回 `none` 并提示无需迁移；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并并报错退出，需人工确认（项目公约不自动合并，不因任务区默认迁移允许合并而改变）。
 
 ## 只读边界

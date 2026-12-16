@@ -21,7 +21,7 @@ describe("verify 工作区路径解析", () => {
 
 describe("verify 构建触发面", () => {
   it("测试文件不触发构建", () => {
-    for (const name of ["src/__tests__/trash.test.ts", "src/skills/__tests__/helper.ts", "src/foo.test.ts"]) {
+    for (const name of ["src/__tests__/trash.test.ts", "src/skill/__tests__/helper.ts", "src/foo.test.ts"]) {
       expect(touchesBuild(name), name).toBe(false)
     }
   })

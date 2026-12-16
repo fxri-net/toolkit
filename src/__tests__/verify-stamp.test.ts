@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp, stampVerified } from "../tasks/verify-stamp"
-import { cacheKeyFor } from "../tasks/cache-key"
+import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp, stampVerified } from "../task/verify-stamp"
+import { cacheKeyFor } from "../task/cache-key"
 import { tempDir } from "./helpers"
 
 describe("验收戳", () => {

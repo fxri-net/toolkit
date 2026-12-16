@@ -1,5 +1,5 @@
 // 统计聚合：从事件列表计算技能、Agent、来源、会话与触发词汇总，并支持 CSV / JSONL 导出
-import { listPackageSkills } from "../skills"
+import { listPackageSkills } from "../skill"
 import type {
   SessionUsageSummary,
   SkillUsageEvent,

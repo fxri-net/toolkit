@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, wr
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { getHomeDir, setHomeDirForTest } from "../config"
-import { removeArtifact } from "../skills/source"
+import { removeArtifact } from "../skill/source"
 import {
   listTrash,
   pruneTrash,

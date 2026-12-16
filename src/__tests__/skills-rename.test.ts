@@ -21,7 +21,7 @@ import {
   skillsStatus,
   writeSkillsInstallConfig,
   type SelectionSkill,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
 
 // 临时 home（全局状态与配置落点）

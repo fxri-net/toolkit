@@ -19,7 +19,7 @@ title: 使用情况配置
     "channel": "hook",
     "agents": { "trae": false, "claude": false },
     "sources": { "firstParty": false, "thirdParty": false, "unmanaged": false },
-    "skills": { "mode": "none", "include": [], "exclude": [] },
+    "skill": { "mode": "none", "include": [], "exclude": [] },
     "capture": { "triggerPrompt": false, "skillArgs": false, "outcome": false },
     "storage": {
       "dir": "",
@@ -49,9 +49,11 @@ title: 使用情况配置
 | `sources.firstParty` | boolean | `false` | toolkit 一方技能（`fxri-*`） |
 | `sources.thirdParty` | boolean | `false` | toolkit 分发的第三方技能 |
 | `sources.unmanaged` | boolean | `false` | Agent 目录里存在、但不由 toolkit 管理的技能 |
-| `skills.mode` | string | `none` | `none` / `all` / `include` / `exclude`；`include` 空列表等同 `none` |
-| `skills.include` | string[] | `[]` | `include` 模式的白名单 |
-| `skills.exclude` | string[] | `[]` | `exclude` 模式的黑名单 |
+| `skill.mode` | string | `none` | `none` / `all` / `include` / `exclude`；`include` 空列表等同 `none` |
+| `skill.include` | string[] | `[]` | `include` 模式的白名单 |
+| `skill.exclude` | string[] | `[]` | `exclude` 模式的黑名单 |
+
+> 旧键 `usage.skills.mode` / `include` / `exclude` 仍兼容读取并提示一次迁移；运行 `toolkit upgrade --layers global` 可自动改写为 `usage.skill.*`，2.1 起移除旧键兼容。
 | `capture.triggerPrompt` | boolean | `false` | 采集触发词；开启后截断 200 字并脱敏 |
 | `capture.skillArgs` | boolean | `false` | 采集技能参数；开启后截断 500 字并脱敏 |
 | `capture.outcome` | boolean | `false` | 采集执行结果与耗时 |

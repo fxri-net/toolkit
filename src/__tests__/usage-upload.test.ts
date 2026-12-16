@@ -37,7 +37,7 @@ function writeConfig(upload: Record<string, unknown>): void {
         enabled: true,
         agents: { trae: true },
         sources: { firstParty: true, thirdParty: false, unmanaged: false },
-        skills: { mode: "all", include: [], exclude: [] },
+        skill: { mode: "all", include: [], exclude: [] },
         capture: { triggerPrompt: false, skillArgs: false, outcome: false },
         storage: { dir: dataDir, rotation: "monthly", retentionDays: 180 },
         upload: { enabled: true, protocol: "file", endpoint: "", headers: {}, allowInsecure: false, batchSize: 100, ...upload },

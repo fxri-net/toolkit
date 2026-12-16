@@ -6,7 +6,7 @@ import { setHomeDirForTest } from "../config"
 import { assertConfigLayerWritable, configFileForLayer } from "../config-edit"
 import { canonicalPath } from "../git-ignore"
 import { projectOverrideError, setProjectOverride } from "../scope/project-root"
-import { resolveProjectTargets } from "../skills/source/targets"
+import { resolveProjectTargets } from "../skill/source/targets"
 import { tempDir } from "./helpers"
 
 let home = ""

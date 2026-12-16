@@ -1,6 +1,6 @@
 // 规则组合交互计划：预设选项与自定义选择的归一
 import { describe, expect, it } from "vitest"
-import { buildPresetChoices, CUSTOM_PRESET, normalizePickedModules } from "../rules/select"
+import { buildPresetChoices, CUSTOM_PRESET, normalizePickedModules } from "../rule/select"
 
 describe("buildPresetChoices", () => {
   it("每个预设一项且末尾为自定义", () => {

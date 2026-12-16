@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { applyArtifactLinkage, previewShapeChanges } from "../scope/artifact-linkage"
 import { resetScopeCache } from "../scope/load"
-import { isSkillGateShell, reconcileSkills, resetDeliveryWarnings, resetSkillsConfigWarnings, resetSkillsRootCache } from "../skills"
+import { isSkillGateShell, reconcileSkills, resetDeliveryWarnings, resetSkillsConfigWarnings, resetSkillsRootCache } from "../skill"
 import { tempDir } from "./helpers"
 
 let home = ""

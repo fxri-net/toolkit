@@ -1,7 +1,7 @@
 // 接入向导的步骤适配：复用现有命令注册执行，不复制各域内部逻辑
 import { Command } from "commander"
-import { hasGlobalSkillsInstalled } from "../skills"
-import { hasRuleTargets } from "../rules/apply"
+import { hasGlobalSkillsInstalled } from "../skill"
+import { hasRuleTargets } from "../rule/apply"
 
 export type StepId = "skills" | "rules" | "scope" | "usage"
 

@@ -27,7 +27,7 @@ function enabledConfig(): UsageConfig {
     enabled: true,
     agents: { trae: true, claude: true },
     sources: { firstParty: true, thirdParty: true, unmanaged: true },
-    skills: { mode: "all", include: [], exclude: [] },
+    skill: { mode: "all", include: [], exclude: [] },
     capture: { triggerPrompt: true, skillArgs: true, outcome: true },
   }
 }

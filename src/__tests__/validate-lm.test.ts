@@ -2,8 +2,8 @@
 import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, rmSync, existsSync, utimesSync } from "node:fs"
 import { join } from "node:path"
-import { validateTasks } from "../tasks/validate"
-import { importTasks } from "../tasks/import"
+import { validateTasks } from "../task/validate"
+import { importTasks } from "../task/import"
 import { tempDir } from "./helpers"
 
 const warnTexts = (dir: string) => validateTasks(dir).issues.filter((i) => i.level === "warn").map((i) => i.message)

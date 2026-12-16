@@ -1,7 +1,7 @@
 // 技能简介摘要：首句 + 显示宽度截断；行格式供选择列表与 list 复用
 import { describe, expect, it } from "vitest"
-import { formatSkillChoice, formatSkillLine } from "../skills/format"
-import { displayWidth, skillSummary } from "../skills/summary"
+import { formatSkillChoice, formatSkillLine } from "../skill/format"
+import { displayWidth, skillSummary } from "../skill/summary"
 
 describe("技能简介摘要", () => {
   it("取首句并去掉行内 Markdown", () => {

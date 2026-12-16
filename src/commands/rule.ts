@@ -2,15 +2,15 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { Command } from "commander"
-import { composeRules, listRules, loadRuleset, type Ruleset } from "../rules"
-import { applyRules, listRuleStatus, planRuleApply, ruleApplyPreviewLines, type RuleApplyOptions, type RuleApplyResult, type RuleTargetStatus } from "../rules/apply"
-import { clearRulesSelection, readRulesSelection, writeRulesSelection, type RulesSelection } from "../rules/cache"
-import { copyToClipboard } from "../rules/clipboard"
-import { removeRules, type RuleRemoveOptions, type RuleRemoveResult } from "../rules/remove"
-import { readRulesSource, rulesSourceFile, sourceHash } from "../rules/source"
-import { readRulesState } from "../rules/state"
-import { buildPresetChoices, CUSTOM_PRESET, defaultPreset, normalizePickedModules } from "../rules/select"
-import { inspectRuleSync, writeRuleSync } from "../rules/sync"
+import { composeRules, listRules, loadRuleset, type Ruleset } from "../rule"
+import { applyRules, listRuleStatus, planRuleApply, ruleApplyPreviewLines, type RuleApplyOptions, type RuleApplyResult, type RuleTargetStatus } from "../rule/apply"
+import { clearRulesSelection, readRulesSelection, writeRulesSelection, type RulesSelection } from "../rule/cache"
+import { copyToClipboard } from "../rule/clipboard"
+import { removeRules, type RuleRemoveOptions, type RuleRemoveResult } from "../rule/remove"
+import { readRulesSource, ruleSourceFile, sourceHash } from "../rule/source"
+import { readRulesState } from "../rule/state"
+import { buildPresetChoices, CUSTOM_PRESET, defaultPreset, normalizePickedModules } from "../rule/select"
+import { inspectRuleSync, writeRuleSync } from "../rule/sync"
 import { INTERACTIVE_EXIT, exitOnPromptCancel, isInteractive, reportCancelled } from "../prompts"
 import { askCheckbox, askConfirm, askSelectOrExit, confirmWrite, fail, reportWrite } from "../cli-ui"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -315,7 +315,7 @@ export function registerRulesCommands(program: Command): void {
                 selection: selection?.modules ?? null,
                 selectionPreset: selection?.preset ?? null,
                 source: {
-                  path: rulesSourceFile(),
+                  path: ruleSourceFile(),
                   exists: sourceText !== null,
                   hash: sourceText ? sourceHash(sourceText).slice(0, 12) : null,
                   modules: state?.source.modules ?? null,
@@ -337,7 +337,7 @@ export function registerRulesCommands(program: Command): void {
           ? `${selection.preset ? `预设 ${selection.preset}` : "自定义"}（${selection.modules.join(" → ")}）`
           : "无（默认推荐组合 recommended）"
         console.log(`当前缓存：${cachedLabel}`)
-        console.log(`真源：${rulesSourceFile()}${sourceText ? `（${state?.source.modules.length ?? 0} 模块，${sourceHash(sourceText).slice(0, 12)}）` : "（尚未生成）"}`)
+        console.log(`真源：${ruleSourceFile()}${sourceText ? `（${state?.source.modules.length ?? 0} 模块，${sourceHash(sourceText).slice(0, 12)}）` : "（尚未生成）"}`)
         if (targetStatuses.length > 0) {
           console.log("Agent 全局规则：")
           for (const item of targetStatuses) {

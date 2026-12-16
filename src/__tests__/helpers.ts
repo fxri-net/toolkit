@@ -31,7 +31,7 @@ export function tempPath(prefix = TEMP_PREFIX): string {
 }
 
 // 建含 active/ + archive/ 骨架的 .tasks 目录
-export function makeTasksDir(prefix = "fxts-tk-tasks-"): string {
+export function makeTaskDir(prefix = "fxts-tk-tasks-"): string {
   const dir = tempDir(prefix)
   mkdirSync(join(dir, "active"), { recursive: true })
   mkdirSync(join(dir, "archive"), { recursive: true })

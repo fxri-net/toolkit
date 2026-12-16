@@ -1,7 +1,7 @@
 // skills 命令：技能分发、状态、卸载与来源管理的注册入口与报告打印
 import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
+import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { Option, type Command } from "commander"
 import { getHomeDir } from "../config"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -11,9 +11,9 @@ import { assertChoice } from "../cli-ui"
 import { runScopeMount } from "../scope/interactive"
 import { analyzeSkillLinkage, formatLinkageHints, type SkillLinkageReport } from "../scope/linkage"
 import { isHomeDirectory } from "../scope/paths"
-import { buildSessionPreflight, collectSkillVersionUpdates, type SkillVersionReport } from "../skills/version-status"
-import { DEFAULT_MAX_CHARS } from "../skills/lint"
-import { SKILL_PREFIX } from "../skills/prefix"
+import { buildSessionPreflight, collectSkillVersionUpdates, type SkillVersionReport } from "../skill/version-status"
+import { DEFAULT_MAX_CHARS } from "../skill/lint"
+import { SKILL_PREFIX } from "../skill/prefix"
 import { versionGt } from "../version"
 import {
   availableTargetNames,
@@ -60,8 +60,8 @@ import {
   writeUpdateCheckSourceNotify,
   removeUpdateCheckSource,
   writeSkillsState,
-  skillsPackageDir,
-  skillsSourceDir,
+  skillPackageDir,
+  skillSourceDir,
   skillsStatus,
   writeSkillsInstallConfig,
   bumpSkillVersions,
@@ -97,7 +97,7 @@ import {
   type SkillsStatusReport,
   type SkillLintReport,
   type UninstallChoice,
-} from "../skills"
+} from "../skill"
 import {
   readCachedLatest,
   resolveRegistry,
@@ -1383,9 +1383,9 @@ export function registerSkillsCommands(program: Command): void {
         // 包根定位：从 status 下沉而来，原样保留旧的文本 / JSON 两种输出
         if (options.path) {
           if (options.format === "json") {
-            printJson(jsonEnvelope({ command: "skill status", data: { package: skillsPackageDir(), source: skillsSourceDir(), skills: listPackageSkills().map((s) => s.name) } }))
+            printJson(jsonEnvelope({ command: "skill status", data: { package: skillPackageDir(), source: skillSourceDir(), skills: listPackageSkills().map((s) => s.name) } }))
           } else {
-            console.log(skillsPackageDir())
+            console.log(skillPackageDir())
           }
           return
         }

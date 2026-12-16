@@ -51,9 +51,9 @@ export async function runCli(version: string): Promise<void> {
     import("commander"),
     import("./links"),
     import("./usage"),
-    import("./skills"),
+    import("./skill"),
     import("./update-check"),
-    import("./skills/version-status"),
+    import("./skill/version-status"),
     import("./help"),
     import("./errors"),
     import("./about"),
@@ -249,7 +249,7 @@ export async function runCli(version: string): Promise<void> {
     await program.parseAsync([cliArgv[0]!, cliArgv[1]!, ...cliArgs])
   } catch (err) {
     // 目录配置错误（如 ~ 前缀）：按用户可读提示收口，不打印内部堆栈
-    if (err instanceof Error && (err.name === "TasksDirError" || err.name === "DocsDirError")) {
+    if (err instanceof Error && (err.name === "TaskDirError" || err.name === "DocsDirError")) {
       console.error(`⚠️ ${err.message}`)
       process.exitCode = 1
       return

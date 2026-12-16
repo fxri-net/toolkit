@@ -14,8 +14,8 @@ import { checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAf
 import { childExitCode, EXIT } from "../exit-codes"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { resolveEnabled } from "../switch"
-import { listTaskFiles } from "../tasks/scan"
-import { resolveTasksReadDirs } from "../tasks/paths"
+import { listTaskFiles } from "../task/scan"
+import { resolveTaskReadDirs } from "../task/paths"
 import { getCheckWarnings, printJson, resolveLanguages } from "./shared"
 import { ensureProjectSelected } from "./workspace-project"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -39,7 +39,7 @@ const runChangeset = (cmd: string[]) => {
 }
 
 // 检测 active 是否有未归档任务：任务区可外置或改名，按配置解析；未迁移旧目录同样计入
-function hasActiveTasks(dirs = resolveTasksReadDirs()): boolean {
+function hasActiveTasks(dirs = resolveTaskReadDirs()): boolean {
   return dirs.some((dir) => listTaskFiles(join(dir, "active")).length > 0)
 }
 

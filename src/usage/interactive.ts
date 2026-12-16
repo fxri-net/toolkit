@@ -12,7 +12,7 @@ import { LIST_PAGE_SIZE, ask, exitWithCancel, isPromptCancel, loadPrompts, repor
 import { askCheckbox, askConfirm, askInput, askSelectBack, askSelectOrExit, confirmWrite, runMenu } from "../cli-ui"
 import { createContext, formatLocalTime, printDefaultStats, printUsageInfo } from "./cli/context"
 import { exportUsageEvents, purgeUsageEvents } from "./cli/data"
-import { SKILL_PREFIX } from "../skills/prefix"
+import { SKILL_PREFIX } from "../skill/prefix"
 import type { UsageChannel, UsageConfig, UsageRotation, UsageSkillMode } from "./types"
 
 // 预设：已配置时沿用当前配置，首次默认覆盖一方与第三方技能
@@ -86,7 +86,7 @@ function runNonInteractiveInit(options: InitInteractiveOptions): void {
     enabled: true,
     channel,
     sources: { firstParty: true, thirdParty: preset === "third-party", unmanaged: false },
-    skills: { mode: "all" as UsageSkillMode, include: [], exclude: [] },
+    skill: { mode: "all" as UsageSkillMode, include: [], exclude: [] },
     capture: { triggerPrompt: false, skillArgs: false, outcome: false },
     storage: { dir, rotation: DEFAULT_USAGE_CONFIG.storage.rotation as UsageRotation, retentionDays: DEFAULT_USAGE_CONFIG.storage.retentionDays },
   }
@@ -94,7 +94,7 @@ function runNonInteractiveInit(options: InitInteractiveOptions): void {
   if (channel === "rule") {
     if (options.dryRun) {
       console.log(`[预演] 写入本机层：${usageConfigPath()}`)
-      printConfigSummary([], base.sources.firstParty, base.sources.thirdParty, base.skills.mode, dir, base.storage.rotation, base.storage.retentionDays, "rule")
+      printConfigSummary([], base.sources.firstParty, base.sources.thirdParty, base.skill.mode, dir, base.storage.rotation, base.storage.retentionDays, "rule")
       console.log(line.hint("[预演] 未写入任何文件；确认无误后去掉 --dry-run 执行"))
       return
     }
@@ -121,7 +121,7 @@ function runNonInteractiveInit(options: InitInteractiveOptions): void {
       adapters.map((adapter) => adapter.displayName),
       base.sources.firstParty,
       base.sources.thirdParty,
-      base.skills.mode,
+      base.skill.mode,
       dir,
       base.storage.rotation,
       base.storage.retentionDays,
@@ -195,7 +195,7 @@ export function resolveInitDefaults(config: UsageConfig): InitDefaults {
   const configured =
     config.enabled ||
     agents.length > 0 ||
-    config.skills.mode !== "none" ||
+    config.skill.mode !== "none" ||
     config.capture.triggerPrompt ||
     config.capture.skillArgs ||
     config.capture.outcome
@@ -204,9 +204,9 @@ export function resolveInitDefaults(config: UsageConfig): InitDefaults {
     agents,
     firstParty: configured ? config.sources.firstParty : true,
     thirdParty: configured ? config.sources.thirdParty : false,
-    mode: config.skills.mode,
-    include: config.skills.include,
-    exclude: config.skills.exclude,
+    mode: config.skill.mode,
+    include: config.skill.include,
+    exclude: config.skill.exclude,
     triggerPrompt: config.capture.triggerPrompt,
     skillArgs: config.capture.skillArgs,
     outcome: config.capture.outcome,
@@ -564,7 +564,7 @@ export async function runUsageInitInteractive(options: InitInteractiveOptions = 
       channel: state.channel,
       agents: state.channel === "hook" ? Object.fromEntries(state.agents.map((adapter) => [adapter.id, true])) : {},
       sources: { firstParty: state.firstParty, thirdParty: state.thirdParty, unmanaged: false },
-      skills: {
+      skill: {
         mode: state.mode,
         include: state.mode === "include" ? state.include : [],
         exclude: state.mode === "exclude" ? state.include : [],

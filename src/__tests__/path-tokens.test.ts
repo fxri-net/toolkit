@@ -1,7 +1,7 @@
 // 登记路径解析口径：检查脚本与提交侧必须一致，防止行尾括注在一处被剥、另一处被当路径
 import { describe, expect, it } from "vitest"
 import { isPathToken, normalizePathToken, parseTouchPaths } from "../../scripts/path-tokens.mjs"
-import { parseRegisteredPaths } from "../tasks/registered-paths"
+import { parseRegisteredPaths } from "../task/registered-paths"
 
 const TOUCH_LINE = "- 文档触达：docs/a.md、skills/x/SKILL.md（仅版本行）、docs/b.md（生成）"
 

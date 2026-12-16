@@ -1,10 +1,10 @@
 // 技能矩阵与内容闸门联动：矩阵已配置但闸门未接管、策略失效与死技能提示
-import { readSkillsDeliveryConfig, readSkillsInstallConfig } from "../skills/config"
-import { resolveDelivery } from "../skills/delivery"
-import { derivePolicyDelivery } from "../skills/policy-delivery"
-import { resolveGateSetting } from "../skills/gate"
-import { listPackageSkills } from "../skills/source"
-import { readProjectState, readSkillsState } from "../skills/state"
+import { readSkillsDeliveryConfig, readSkillsInstallConfig } from "../skill/config"
+import { resolveDelivery } from "../skill/delivery"
+import { derivePolicyDelivery } from "../skill/policy-delivery"
+import { resolveGateSetting } from "../skill/gate"
+import { listPackageSkills } from "../skill/source"
+import { readProjectState, readSkillsState } from "../skill/state"
 import { resolveScope } from "./load"
 import { findProjectRoot } from "./paths"
 

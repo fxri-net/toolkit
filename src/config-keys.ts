@@ -5,13 +5,13 @@ import type { ConfigLayerName } from "./config"
 import { DEFAULT_DOCS_DIR, DEFAULT_DOCS_DIST, DEFAULT_DOCS_NAV, DEFAULT_DOCS_PAGES, DEFAULT_DOCS_TITLES } from "./docs/config"
 import { DEFAULT_USAGE_CONFIG, DEFAULT_USAGE_DIR_LABEL } from "./usage/config"
 // 枚举取值单源：分发形态由技能域模块持有
-import { DELIVERY_MODES } from "./skills/delivery"
+import { DELIVERY_MODES } from "./skill/delivery"
 // 枚举取值单源：本机路径档位由隐私域模块持有
 import { LOCAL_PATH_LEVELS } from "./privacy/paths"
 // 枚举取值单源：工作区 agent 由工作区域模块持有
 import { WORKSPACE_AGENT_VALUES } from "./workspace/agents"
 import { RELEASE_NOTES_DEFAULT } from "./runtime-artifacts"
-import { DEFAULT_TASKS_DIR } from "./tasks/defaults"
+import { DEFAULT_TASK_DIR } from "./task/defaults"
 
 // 写入层标识：与 scope/config-file.ts 的三层命名一致
 export type ConfigKeyLayer = "global" | "project" | "local"
@@ -197,10 +197,10 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
   { key: "usage.capture.triggerPrompt", type: "boolean", summary: "采集触发词", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   { key: "usage.channel", type: "enum", values: ["rule", "hook"], summary: "采集通道", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   { key: "usage.enabled", type: "boolean", summary: "技能使用情况总开关", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
-  { key: "usage.skills.exclude", type: "stringList", summary: "技能统计黑名单（逗号分隔）", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
-  { key: "usage.skills.include", type: "stringList", summary: "技能统计白名单（逗号分隔）", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
+  { key: "usage.skill.exclude", type: "stringList", summary: "技能统计黑名单（逗号分隔）", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
+  { key: "usage.skill.include", type: "stringList", summary: "技能统计白名单（逗号分隔）", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   {
-    key: "usage.skills.mode",
+    key: "usage.skill.mode",
     type: "enum",
     values: ["none", "all", "include", "exclude"],
     summary: "技能统计范围模式",
@@ -236,7 +236,7 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
 
 // 默认值：与各域读取实现的缺省口径一致，只用于展示；未登记的键按「无默认值」处理
 const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = {
-  "task.dir": DEFAULT_TASKS_DIR,
+  "task.dir": DEFAULT_TASK_DIR,
   "redact.disable": [],
   "redact.enabled": true,
   "privacy.localPaths": "off",
@@ -274,9 +274,9 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
   "usage.capture.triggerPrompt": DEFAULT_USAGE_CONFIG.capture.triggerPrompt,
   "usage.channel": DEFAULT_USAGE_CONFIG.channel,
   "usage.enabled": DEFAULT_USAGE_CONFIG.enabled,
-  "usage.skills.exclude": [...DEFAULT_USAGE_CONFIG.skills.exclude],
-  "usage.skills.include": [...DEFAULT_USAGE_CONFIG.skills.include],
-  "usage.skills.mode": DEFAULT_USAGE_CONFIG.skills.mode,
+  "usage.skill.exclude": [...DEFAULT_USAGE_CONFIG.skill.exclude],
+  "usage.skill.include": [...DEFAULT_USAGE_CONFIG.skill.include],
+  "usage.skill.mode": DEFAULT_USAGE_CONFIG.skill.mode,
   "usage.sources.firstParty": DEFAULT_USAGE_CONFIG.sources.firstParty,
   "usage.sources.thirdParty": DEFAULT_USAGE_CONFIG.sources.thirdParty,
   "usage.sources.unmanaged": DEFAULT_USAGE_CONFIG.sources.unmanaged,

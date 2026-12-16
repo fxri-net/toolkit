@@ -3,12 +3,12 @@
 import { existsSync, statSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import { readTextFile } from "../read-text"
-import { skillsSourceDir } from "../skills/source/package"
-import { readSkillsState } from "../skills/state"
-import { PROJECT_SOURCE_DIR, SKILL_ENTRY } from "../skills/types"
+import { skillSourceDir } from "../skill/source/package"
+import { readSkillsState } from "../skill/state"
+import { PROJECT_SOURCE_DIR, SKILL_ENTRY } from "../skill/types"
 import { resolveScope, type ScopeReport } from "./load"
 import { findProjectRoot } from "./paths"
-import { isToolkitSourceRepo } from "../skills/project-dirs"
+import { isToolkitSourceRepo } from "../skill/project-dirs"
 
 // 技能名约束：单段名字，禁止路径分隔符与点段，避免借技能名穿越到包外
 const SKILL_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -48,7 +48,7 @@ function externalSkillDir(name: string): string | null {
 // 按名字直取目录，不扫描全部技能，保证 guard 的启动成本只与单个技能相关
 export function packageSkillDir(name: string): string {
   if (!SKILL_NAME_RE.test(name)) throw new Error(`技能名非法：${name}（只允许单段名字，不含路径分隔符）`)
-  const builtin = join(skillsSourceDir(), name)
+  const builtin = join(skillSourceDir(), name)
   if (existsSync(join(builtin, SKILL_ENTRY))) return builtin
   const external = externalSkillDir(name)
   if (external) return external

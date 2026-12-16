@@ -6,9 +6,9 @@ import { createMarkdownRenderer } from "vitepress"
 import { listBuiltinRuleNames } from "../privacy/redact"
 import { DESCRIPTION } from "../about"
 import { buildDocPages } from "../changelog/doc"
-import { composeRules, loadRuleset } from "../rules"
+import { composeRules, loadRuleset } from "../rule"
 import { isDirectoryLinkWithoutSlash } from "../docs/nav"
-import { PLAN_COLUMNS } from "../tasks/plan"
+import { PLAN_COLUMNS } from "../task/plan"
 
 // 提取文档「内置规则：」起的规则名清单（名称以反引号包裹，括号内为补充说明）
 // 清单可写成导语行 + 紧随的列表项，读到首个空行即止；单行清单同样适用
@@ -675,7 +675,7 @@ describe("文档一致性：版本登记", () => {
     expect(pick("docs/.vitepress/theme/custom.css", /fxri-docs-theme: ([0-9.]+)/)).toBe(theme)
     expect(readDoc("docs/cli/docs-theme.md")).toContain(`/* fxri-docs-theme: ${theme} */`)
 
-    const contract = pick("src/skills/types.ts", /STATE_SCHEMA_VERSION[^=]*= "([^"]+)"/)
+    const contract = pick("src/skill/types.ts", /STATE_SCHEMA_VERSION[^=]*= "([^"]+)"/)
     expect(contract, "契约版本格式非法").toMatch(/^\d+\.\d+$/)
     expect(readDoc("docs/config/skill.md"), "契约版本未在配置参考登记").toContain(`"${contract}"`)
     expect(readDoc("docs/cli.md"), "契约版本未在 CLI 参考登记").toContain(`"${contract}"`)

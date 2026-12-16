@@ -61,18 +61,18 @@ export const STATIC_VERSION_SURFACES = [
   batch("charter", "项目公约", "src/charter/format.ts", "CHARTER_MARKER_VERSION", {
     content: ["src/charter/format.ts"],
   }),
-  batch("skill-shell", "技能薄壳", "src/skills/source/artifact.ts", "SKILL_SHELL_VERSION", {
-    content: ["src/skills/source/artifact.ts"],
+  batch("skill-shell", "技能薄壳", "src/skill/source/artifact.ts", "SKILL_SHELL_VERSION", {
+    content: ["src/skill/source/artifact.ts"],
   }),
-  batch("ruleset", "规则清单", "src/rules/index.ts", "RULESET_VERSION", {
-    content: ["src/rules/index.ts", "templates/rules/ruleset.json"],
+  batch("ruleset", "规则清单", "src/rule/index.ts", "RULESET_VERSION", {
+    content: ["src/rule/index.ts", "templates/rules/ruleset.json"],
     mirrors: [{ kind: "json", file: "templates/rules/ruleset.json", field: "schemaVersion" }],
   }),
-  batch("rules-state", "规则状态", "src/rules/state.ts", "RULES_STATE_VERSION", {
-    content: ["src/rules/state.ts"],
+  batch("rules-state", "规则状态", "src/rule/state.ts", "RULE_STATE_VERSION", {
+    content: ["src/rule/state.ts"],
   }),
-  batch("rule-targets", "规则落点注册表", "src/rules/targets.ts", "RULE_TARGETS_VERSION", {
-    content: ["src/rules/targets.ts", "schemas/rule-targets.json"],
+  batch("rule-targets", "规则落点注册表", "src/rule/targets.ts", "RULE_TARGETS_VERSION", {
+    content: ["src/rule/targets.ts", "schemas/rule-targets.json"],
     mirrors: [{ kind: "json", file: "schemas/rule-targets.json", field: "schemaVersion" }],
   }),
   batch("concept-catalog", "概念目录", "src/commands/concept.ts", "CONCEPT_CATALOG_VERSION", {
@@ -89,13 +89,13 @@ export const STATIC_VERSION_SURFACES = [
     mirrors: [{ kind: "contains", file: "docs/cli/workspace.md", text: (version) => `schemaVersion: ${version}` }],
   }),
   batch("workspace-marker", "工作区标记", "src/workspace/marker.ts", "WORKSPACE_MARKER_SCHEMA_VERSION"),
-  batch("skill-state", "技能状态", "src/skills/types.ts", "STATE_SCHEMA_VERSION", {
+  batch("skill-state", "技能状态", "src/skill/types.ts", "STATE_SCHEMA_VERSION", {
     mirrors: [
       { kind: "contains", file: "docs/config/skill.md", text: (version) => `"${version}"` },
       { kind: "contains", file: "docs/cli.md", text: (version) => `"${version}"` },
     ],
   }),
-  batch("tasks-export", "任务导出", "src/tasks/export.ts", "TASKS_EXPORT_VERSION", {
+  batch("tasks-export", "任务导出", "src/task/export.ts", "TASK_EXPORT_VERSION", {
     mirrors: [
       { kind: "contains", file: "docs/cli/task.md", text: (version) => `schemaVersion: "${version}"` },
       { kind: "contains", file: "docs/api.md", text: (version) => `schemaVersion: "${version}"` },
@@ -113,9 +113,9 @@ export const STATIC_VERSION_SURFACES = [
   batch("usage-queue", "上报队列", "src/usage/queue.ts", "USAGE_QUEUE_VERSION"),
   batch("usage-upload", "上传账本", "src/usage/upload.ts", "USAGE_UPLOAD_VERSION"),
   batch("trash-manifest", "回收站清单", "src/trash/store.ts", "TRASH_MANIFEST_VERSION"),
-  batch("skill-manifest", "技能清单格式", "src/skills/source/metadata.ts", "MANIFEST_FORMAT_VERSION"),
+  batch("skill-manifest", "技能清单格式", "src/skill/source/metadata.ts", "MANIFEST_FORMAT_VERSION"),
   batch("setup-selection", "接入选择", "src/setup/selection.ts", "SETUP_SELECTION_VERSION"),
-  batch("rules-selection", "规则选择", "src/rules/cache.ts", "RULES_SELECTION_VERSION"),
+  batch("rules-selection", "规则选择", "src/rule/cache.ts", "RULES_SELECTION_VERSION"),
   batch("docs-storage", "文档站本地记忆", "docs/components/RuleComposer.vue", "STORAGE_VERSION", {
     extract: stringConstant("STORAGE_VERSION"),
     content: ["docs/components/RuleComposer.vue"],

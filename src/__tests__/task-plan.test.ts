@@ -31,8 +31,8 @@ import {
   showPlanTable,
   sweepPlanTemps,
   writePlanTemp,
-} from "../tasks/plan"
-import { checkPlanRequirements } from "../tasks/plan-gate"
+} from "../task/plan"
+import { checkPlanRequirements } from "../task/plan-gate"
 import { tempDir } from "./helpers"
 
 describe("计划位置匹配", () => {

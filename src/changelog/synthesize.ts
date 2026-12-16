@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
-import { SKILL_PREFIX } from "../skills/prefix"
+import { SKILL_PREFIX } from "../skill/prefix"
 import { singletonPath } from "../runtime-artifacts"
 import { assertNoConsolidatedChangesets } from "./changeset-files"
 import { readChangesetSummaries } from "./audit"

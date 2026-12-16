@@ -4,7 +4,7 @@
 // 常规「单元测试」「覆盖率门槛」两步钉 TZ=UTC 跑合成数据，已用 --exclude 排除本文件。不改用户侧 CLI 语义
 import { describe, it, expect } from "vitest"
 import { existsSync } from "node:fs"
-import { validateTasks } from "../tasks/validate"
+import { validateTasks } from "../task/validate"
 import { findUntypedChangesetEntries } from "../changelog/format"
 import { languages } from "../changelog/languages"
 

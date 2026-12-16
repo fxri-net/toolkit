@@ -94,8 +94,8 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 
 ```text
 src/commands/    各命令注册与输出
-src/tasks/       任务区读写、校验与归档
-src/skills/      技能分发与来源解析
+src/task/       任务区读写、校验与归档
+src/skill/      技能分发与来源解析
 src/charter/     项目公约路径解析、形态归一、体检与迁移
 skills/          随包分发的 AI 技能
 templates/rules/ 全局规则模块与预设

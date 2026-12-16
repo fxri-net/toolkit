@@ -6,9 +6,9 @@ import { existsSync, readdirSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { CONFIG_LOCAL_FILE, CONFIG_PROJECT_FILE, getHomeDir } from "../config"
-import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
+import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { canonicalPath, normalizePathForCompare, probeRepo } from "../git-ignore"
-import { PROJECT_STATE_DIR, PROJECT_STATE_FILE } from "../skills/types"
+import { PROJECT_STATE_DIR, PROJECT_STATE_FILE } from "../skill/types"
 import { isWorkspaceContainer } from "../workspace/marker"
 
 // 项目标志：与语言、任务区位置无关。`.tasks` 是任务区路径（可配置到项目外），`package.json` 只证明 Node 项目，二者都不参与项目身份

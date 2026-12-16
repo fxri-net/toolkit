@@ -8,7 +8,7 @@ import { trashAwareRemove } from "../trash/store"
 import { readTextFile } from "../read-text"
 import { artifactDir, entityDirPath, hash12, legacyBackupRoot } from "../runtime-artifacts"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
-import { PROJECT_STATE_DIR, PROJECT_STATE_FILE, SKILLS_STATE_FILE } from "../skills/types"
+import { PROJECT_STATE_DIR, PROJECT_STATE_FILE, SKILL_STATE_FILE } from "../skill/types"
 import { writeFileAtomic } from "../write-atomic"
 import type { BackupEntry, BackupManifest, UpgradeLayer } from "./types"
 
@@ -218,7 +218,7 @@ export function pruneBackups(options: { cwd: string; layers: readonly UpgradeLay
   const baks: string[] = []
   if (options.layers.includes("global")) {
     const home = getHomeDir()
-    baks.push(join(home, ".toolkitrc.json.bak"), join(home, ".agents", `${SKILLS_STATE_FILE}.bak`))
+    baks.push(join(home, ".toolkitrc.json.bak"), join(home, ".agents", `${SKILL_STATE_FILE}.bak`))
   }
   if (options.layers.includes("project") || options.layers.includes("local")) {
     baks.push(

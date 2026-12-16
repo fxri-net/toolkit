@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { defaultRunner, planAffected, runAffected, verifyTask } from "../tasks/verify-task"
-import { markPlanShown } from "../tasks/plan"
+import { defaultRunner, planAffected, runAffected, verifyTask } from "../task/verify-task"
+import { markPlanShown } from "../task/plan"
 import { tempDir } from "./helpers"
 
 // 临时仓内造一个本地工具入口，命中「项目已安装该工具」的现场
@@ -97,7 +97,7 @@ describe("改动面验收", () => {
     for (const name of targets) writeFileSync(join(dir, "src", "__tests__", name), "")
     const sources = [
       "src/docs/nav-format.ts",
-      "src/skills/state.ts",
+      "src/skill/state.ts",
       "src/upgrade/data.ts",
       "src/usage/adapters/standard.ts",
       "src/usage/transcript.ts",
@@ -108,28 +108,28 @@ describe("改动面验收", () => {
       "src/docs/nav.ts",
       "src/docs/titles.ts",
       "src/privacy/scan.ts",
-      "src/rules/select.ts",
-      "src/rules/sync.ts",
+      "src/rule/select.ts",
+      "src/rule/sync.ts",
       "src/scope/decide.ts",
       "src/scope/glob.ts",
       "src/scope/linkage.ts",
       "src/scope/print.ts",
-      "src/skills/delivery.ts",
-      "src/skills/gate.ts",
-      "src/skills/list.ts",
-      "src/skills/matrix.ts",
-      "src/skills/summary.ts",
+      "src/skill/delivery.ts",
+      "src/skill/gate.ts",
+      "src/skill/list.ts",
+      "src/skill/matrix.ts",
+      "src/skill/summary.ts",
       "src/usage/record.ts",
       "src/usage/upload.ts",
       "src/usage/interactive.ts",
       "src/usage/adapters/dsh.ts",
       "src/read-text.ts",
-      "src/skills/source/paths.ts",
+      "src/skill/source/paths.ts",
       "src/privacy/paths.ts",
       "src/scope/edit.ts",
       "src/scope/paths.ts",
       "src/scope/plan.ts",
-      "src/skills/plan.ts",
+      "src/skill/plan.ts",
     ]
     for (const source of sources) {
       const plan = planAffected([source], dir)
@@ -146,13 +146,13 @@ describe("改动面验收", () => {
     writeFileSync(join(dir, "src", "__tests__", "task-verify.test.ts"), "")
 
     // 非任务域：只认同名测试，不得吸附 task- 前缀的任务区用例
-    const foreign = planAffected(["src/skills/source/paths.ts"], dir)
+    const foreign = planAffected(["src/skill/source/paths.ts"], dir)
     expect(foreign.tests).toEqual([])
-    expect(foreign.unmatched).toEqual(["src/skills/source/paths.ts"])
+    expect(foreign.unmatched).toEqual(["src/skill/source/paths.ts"])
 
     // 任务域：仍推导 task- 前缀，并覆盖 `x-task.ts → task-x.test.ts` 形态
-    expect(planAffected(["src/tasks/paths.ts"], dir).tests).toEqual(["src/__tests__/task-paths.test.ts"])
-    expect(planAffected(["src/tasks/verify-task.ts"], dir).tests).toEqual(["src/__tests__/task-verify.test.ts"])
+    expect(planAffected(["src/task/paths.ts"], dir).tests).toEqual(["src/__tests__/task-paths.test.ts"])
+    expect(planAffected(["src/task/verify-task.ts"], dir).tests).toEqual(["src/__tests__/task-verify.test.ts"])
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -278,7 +278,7 @@ describe("改动面验收", () => {
     writeFileSync(join(dir, "src", "tasks", "beta-task.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "task-alpha.test.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "task-beta.test.ts"), "")
-    const plan = planAffected(["src/tasks/alpha.ts", "src/tasks/beta-task.ts"], dir)
+    const plan = planAffected(["src/task/alpha.ts", "src/task/beta-task.ts"], dir)
     expect(plan.tests).toEqual(["src/__tests__/task-alpha.test.ts", "src/__tests__/task-beta.test.ts"])
     expect(plan.unmatched).toEqual([])
     rmSync(dir, { recursive: true, force: true })
@@ -290,7 +290,7 @@ describe("改动面验收", () => {
     mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "tasks", "archive.ts"), "")
     writeFileSync(join(dir, "src", "__tests__", "archive-task.test.ts"), "")
-    const plan = planAffected(["src/tasks/archive.ts"], dir)
+    const plan = planAffected(["src/task/archive.ts"], dir)
     expect(plan.tests).toEqual(["src/__tests__/archive-task.test.ts"])
     expect(plan.unmatched).toEqual([])
     rmSync(dir, { recursive: true, force: true })
@@ -367,8 +367,8 @@ describe("改动面验收", () => {
 
   it("按任务档登记执行检查编排", () => {
     const dir = tempDir("fxts-tk-affected-")
-    const tasksDir = join(dir, ".tasks")
-    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
     mkdirSync(join(dir, "src"), { recursive: true })
     writeFileSync(join(dir, "src", "alpha.ts"), "")
     const body = [
@@ -405,8 +405,8 @@ describe("改动面验收", () => {
       "单提交回退",
       "",
     ].join("\n")
-    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
-    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    writeFileSync(join(taskDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    const result = verifyTask({ taskDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
     expect(result.ok).toBe(true)
     expect(result.steps.map((step) => step.name)).toContain("改动文件 lint")
     rmSync(dir, { recursive: true, force: true })
@@ -414,8 +414,8 @@ describe("改动面验收", () => {
 
   it("计划表未确认展示时不通过验收", () => {
     const dir = tempDir("fxts-tk-affected-")
-    const tasksDir = join(dir, ".tasks")
-    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
     const body = [
       "---",
       "owner: 测试",
@@ -452,8 +452,8 @@ describe("改动面验收", () => {
       "单提交回退",
       "",
     ].join("\n")
-    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
-    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    writeFileSync(join(taskDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    const result = verifyTask({ taskDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
     expect(result.ok).toBe(false)
     expect(result.steps.find((step) => step.name === "计划表展示")?.detail).toContain("未确认展示")
     rmSync(dir, { recursive: true, force: true })
@@ -461,8 +461,8 @@ describe("改动面验收", () => {
 
   it("计划已展示但租约缺失时只提示，不阻断验收", () => {
     const dir = tempDir("fxts-tk-affected-")
-    const tasksDir = join(dir, ".tasks")
-    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
     const body = [
       "---",
       "owner: 测试",
@@ -499,9 +499,9 @@ describe("改动面验收", () => {
       "单提交回退",
       "",
     ].join("\n")
-    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    writeFileSync(join(taskDir, "active", "202612", "20261201-测试-任务甲.md"), body)
     markPlanShown(dir, "20261201-abcdef123456")
-    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    const result = verifyTask({ taskDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
     expect(result.warnings.join("\n")).toContain("task plan --show")
     expect(result.ok).toBe(true)
     rmSync(dir, { recursive: true, force: true })
@@ -509,8 +509,8 @@ describe("改动面验收", () => {
 
   it("任务档未写实时不短路，继续列出其余检查项", () => {
     const dir = tempDir("fxts-tk-affected-")
-    const tasksDir = join(dir, ".tasks")
-    mkdirSync(join(tasksDir, "active", "202612"), { recursive: true })
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
     const body = [
       "---",
       "owner: 测试",
@@ -529,8 +529,8 @@ describe("改动面验收", () => {
       "（待补）",
       "",
     ].join("\n")
-    writeFileSync(join(tasksDir, "active", "202612", "20261201-测试-任务甲.md"), body)
-    const result = verifyTask({ tasksDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
+    writeFileSync(join(taskDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    const result = verifyTask({ taskDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
     expect(result.steps[0]?.name).toBe("任务档写实")
     expect(result.steps[0]?.ok).toBe(false)
     // 其余检查仍执行，不只返回写实一项

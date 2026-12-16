@@ -172,6 +172,7 @@ toolkit docs nav init --config <path>  # 指定站点配置文件
 | `docs nav check` | 1.5.1 | 校验站内链接存在性与目录页尾斜杠 | 2.0.13 |
 | `docs nav check` | 1.6.0 | 新增导航排版规则 `nav/item-format`（叶子对象一行，项目自有格式化配置时跳过） | 2.0.15 |
 | `docs nav check` | 1.6.1 | 单页体量阈值与豁免改由 `docs.pages.*` 承载，豁免提示键名同步 | 2.0.22 |
+| `docs nav check` | 1.6.2 | 源码能力域目录与包路径辅助标识改名同步（行为不变） | 2.0.27 |
 | `docs check` | 1.0.0 | 初版规则 | 1.16.11 |
 | `docs check` | 1.1.0 | sitemap 可降级；产物目录与搜索实现可配 | 1.16.12 |
 | `docs check` | 1.1.1 | 产物目录配置键改名 `docs.dist.outDir` | 2.0.22 |

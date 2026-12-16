@@ -2,11 +2,11 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import type { Command } from "commander"
-import { renderSummaryLines, renderTaskBoard } from "../tasks/list"
-import { buildSummary, orderRows, queryTasks } from "../tasks/query"
-import { exportTasks, toJSONData } from "../tasks/export"
-import { importTasks } from "../tasks/import"
-import { archiveTasks } from "../tasks/archive"
+import { renderSummaryLines, renderTaskBoard } from "../task/list"
+import { buildSummary, orderRows, queryTasks } from "../task/query"
+import { exportTasks, toJSONData } from "../task/export"
+import { importTasks } from "../task/import"
+import { archiveTasks } from "../task/archive"
 import {
   archiveCandidateOptions,
   archiveFilePath,
@@ -20,35 +20,35 @@ import {
   mergeArchiveContent,
   readArchiveFile,
   type ArchiveHistoryCandidate,
-} from "../tasks/archive-maintain"
-import { computeStats, computeStatsFromRows, renderStats } from "../tasks/stats"
-import { validateTasks, type CheckIssue } from "../tasks/validate"
-import { checkStagedActiveTasks, stagedTasksDirOutsideRepo, tasksDirOutsideRepo } from "../tasks/staged"
-import { externalTasksDirNotice } from "../tasks/external-dir"
-import { checkArchive, fixArchive } from "../tasks/normalize"
-import { createTask, defaultOwner, findActiveTask, updateTask } from "../tasks/edit"
-import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../tasks/plan"
-import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../tasks/plan-gate"
-import { formatReportText } from "../tasks/brief"
-import { pairWaiverInputs } from "../tasks/waivers"
-import { planPayload } from "../tasks/plan-json"
-import { inferScopeDefault } from "../tasks/scope-default"
+} from "../task/archive-maintain"
+import { computeStats, computeStatsFromRows, renderStats } from "../task/stats"
+import { validateTasks, type CheckIssue } from "../task/validate"
+import { checkStagedActiveTasks, stagedTaskDirOutsideRepo, taskDirOutsideRepo } from "../task/staged"
+import { externalTaskDirNotice } from "../task/external-dir"
+import { checkArchive, fixArchive } from "../task/normalize"
+import { createTask, defaultOwner, findActiveTask, updateTask } from "../task/edit"
+import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
+import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../task/plan-gate"
+import { formatReportText } from "../task/brief"
+import { pairWaiverInputs } from "../task/waivers"
+import { planPayload } from "../task/plan-json"
+import { inferScopeDefault } from "../task/scope-default"
 import { isInteractive, reportCancelled, runInteractive, exitOnPromptCancel, INTERACTIVE_EXIT } from "../prompts"
 import { askConfirm, askInput, askSelect } from "../cli-ui"
 import { todayCompact } from "../date"
 import { EXIT } from "../exit-codes"
-import type { TaskRow, TaskSummary, TaskView, TaskFilter, ImportTarget } from "../tasks/types"
-import { ALL_STATUSES } from "../tasks/types"
+import type { TaskRow, TaskSummary, TaskView, TaskFilter, ImportTarget } from "../task/types"
+import { ALL_STATUSES } from "../task/types"
 import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../changelog/format"
 import { findConsolidatedChangesets } from "../changelog/changeset-files"
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
-import { displayRel, displayTasksReadDir, legacyActiveTaskFiles, resolveTasksPath, resolveTasksReadDirs } from "../tasks/paths"
-import { assertNoPendingReports, archiveReportHint, commitTask, readPendingReports } from "../tasks/commit"
-import { emitArchiveBriefs, markReportShown, presentPendingReport } from "../tasks/report"
-import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
-import { verifyTask } from "../tasks/verify-task"
-import { reviewTasks } from "../tasks/review"
+import { displayRel, displayTaskReadDir, legacyActiveTaskFiles, resolveTaskPath, resolveTaskReadDirs } from "../task/paths"
+import { assertNoPendingReports, archiveReportHint, commitTask, readPendingReports } from "../task/commit"
+import { emitArchiveBriefs, markReportShown, presentPendingReport } from "../task/report"
+import { acquireArchiveLock, releaseArchiveLock } from "../task/lock"
+import { verifyTask } from "../task/verify-task"
+import { reviewTasks } from "../task/review"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
 import { resolveRedactEnabled } from "../privacy/redact"
@@ -56,7 +56,7 @@ import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { getCheckWarnings, printJson, resolveLanguages, splitMulti } from "./shared"
 import { line, style } from "../term-style"
 import { ENV_CHECK_WARN } from "../env"
-import { initWorkspace, tasksDirConfigValue, assertWorkspaceInitDir, type InitAction, type InitReport } from "../tasks/init"
+import { initWorkspace, taskDirConfigValue, assertWorkspaceInitDir, type InitAction, type InitReport } from "../task/init"
 import { writeConfigKey } from "../config-edit"
 import { applyWorkspaceInitPlan, planWorkspaceInit } from "../workspace/shell"
 import { INIT_LINKS } from "../links"
@@ -192,8 +192,8 @@ export function registerTasksCommands(program: Command): void {
 
   // 解析任务上下文：dir 为写入与默认解析位置，readDirs 为只读合并视图目录列表（新目录优先）
   function resolveTasksContext(options: TasksCommonOptions): { redact: boolean; warn: boolean; dir: string; readDirs: string[] } | null {
-    const dir = resolveTasksPath(options.dir)
-    const readDirs = resolveTasksReadDirs(options.dir)
+    const dir = resolveTaskPath(options.dir)
+    const readDirs = resolveTaskReadDirs(options.dir)
     if (options.strict && readDirs.every((item) => !existsSync(item))) {
       console.error(`⚠️ 任务目录不存在：${dir}`)
       process.exitCode = 1
@@ -283,8 +283,8 @@ export function registerTasksCommands(program: Command): void {
     if (!filter) return
     const redact = resolveRedactEnabled(options.redact)
     const boards: Array<{ project: string; dir: string; rows: TaskRow[]; summary: TaskSummary }> = repos.map((repo) => {
-      const dirs = resolveTasksReadDirs(undefined, repo)
-      const dir = displayTasksReadDir(dirs)
+      const dirs = resolveTaskReadDirs(undefined, repo)
+      const dir = displayTaskReadDir(dirs)
       const { rows, summary } = queryTasks(dirs, view, filter)
       return { project: basename(repo), dir: displayRel(process.cwd(), dir), rows, summary }
     })
@@ -295,7 +295,7 @@ export function registerTasksCommands(program: Command): void {
       printJson(
         jsonEnvelope({
           command,
-          data: { summary, projects: boards.map((board) => ({ project: board.project, tasksDir: board.dir, summary: board.summary })), items },
+          data: { summary, projects: boards.map((board) => ({ project: board.project, taskDir: board.dir, summary: board.summary })), items },
         }),
       )
       return
@@ -320,12 +320,12 @@ export function registerTasksCommands(program: Command): void {
     const filter = buildTaskFilter(options)
     if (!filter) return
     const boards = repos.map((repo) => {
-      const dirs = resolveTasksReadDirs(undefined, repo)
-      const dir = displayTasksReadDir(dirs)
+      const dirs = resolveTaskReadDirs(undefined, repo)
+      const dir = displayTaskReadDir(dirs)
       const { rows } = queryTasks(dirs, view, filter)
       return { project: basename(repo), dir: displayRel(process.cwd(), dir), rows }
     })
-    const projects = boards.map((board) => ({ project: board.project, tasksDir: board.dir, stats: computeStatsFromRows(board.rows, view) }))
+    const projects = boards.map((board) => ({ project: board.project, taskDir: board.dir, stats: computeStatsFromRows(board.rows, view) }))
     const combined = computeStatsFromRows(boards.flatMap((board) => board.rows), view)
     if (options.format === "json") {
       printJson(jsonEnvelope({ command: "task stats", data: { stats: combined, projects } }))
@@ -334,7 +334,7 @@ export function registerTasksCommands(program: Command): void {
     console.log("任务统计（工作区聚合；口径：完成日 − 创建日，仅含已完成）")
     console.log(`统计口径：${view === "all" ? "含归档" : view === "active" ? "仅未完成" : "仅已归档"}`)
     for (const project of projects) {
-      console.log(`▶ ${project.project}（${project.tasksDir}）`)
+      console.log(`▶ ${project.project}（${project.taskDir}）`)
       for (const text of renderStats(project.stats, { heading: false })) console.log(text)
     }
     console.log(`▶ 合计（${projects.length} 个项目）`)
@@ -441,10 +441,10 @@ export function registerTasksCommands(program: Command): void {
           : all
       // 任务区在仓库外时，暂存检查与多块候选只认仓库内路径：提示边界并跳过，避免误报或假绿
       const staged = Boolean(options.staged) && !options.planOnly
-      const outsideRepo = staged ? tasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir }) : null
+      const outsideRepo = staged ? taskDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir }) : null
       if (staged) {
         if (outsideRepo) {
-          const notice = stagedTasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
+          const notice = stagedTaskDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
           if (notice) issues.push({ level: "warn", file: ctx.dir, message: notice })
         } else {
           issues.push(
@@ -766,7 +766,7 @@ export function registerTasksCommands(program: Command): void {
   // 打印 init 报告：动作前一行写清作用层，逐项列出实际动作与原因，动作后汇总并给下一步
   function printInitReport(report: InitReport, dryRun: boolean): void {
     const tag = dryRun ? "[预演] " : ""
-    console.log(`${tag}写入项目层：${report.tasksDir}`)
+    console.log(`${tag}写入项目层：${report.taskDir}`)
     for (const p of report.products) {
       console.log(`  ${tag}${INIT_ACTION_LABEL[p.action]} ${p.target}${p.detail ? `（${p.detail}）` : ""}`)
       if (p.hint) console.log(line.hint(`    提示：${p.hint}`))
@@ -814,7 +814,7 @@ export function registerTasksCommands(program: Command): void {
   // 把显式 --dir 持久化为项目层 task.dir：相对路径以项目根为基准保存，跨盘时保留绝对路径
   // 值相同不重写；dryRun 只打印将写入的值
   function persistInitDir(projectRoot: string, raw: string, dryRun: boolean): string {
-    const value = tasksDirConfigValue(projectRoot, raw)
+    const value = taskDirConfigValue(projectRoot, raw)
     if (dryRun) {
       console.log(line.hint(`[预演] 将写入项目配置 task.dir = ${value}`))
       return value
@@ -840,7 +840,7 @@ export function registerTasksCommands(program: Command): void {
       console.log(line.hint(`▶ ${repo}`))
       try {
         // 逐仓读取该仓自己的 task.dir；显式 --dir 仍按各仓项目根解析
-        const report = initWorkspace(resolveTasksPath(options.dir, repo), repo, {
+        const report = initWorkspace(resolveTaskPath(options.dir, repo), repo, {
           hooks: options.hooks,
           dryRun: options.dryRun,
         })
@@ -882,7 +882,7 @@ export function registerTasksCommands(program: Command): void {
     let errors = 0
     let warns = 0
     for (const repo of repos) {
-      const result = validateTasks(resolveTasksReadDirs(undefined, repo), repo)
+      const result = validateTasks(resolveTaskReadDirs(undefined, repo), repo)
       errors += result.errorCount
       warns += result.warnCount
       const mark = result.errorCount > 0 ? "✖" : result.warnCount > 0 ? "⚠️" : "✔"
@@ -912,8 +912,8 @@ export function registerTasksCommands(program: Command): void {
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
         // 任务区相对路径以项目根为基准；落地位置（.gitignore 等）同样以项目根为准
         const projectRoot = resolveProject(process.cwd()).root
-        const tasksDir = resolveTasksPath(options.dir)
-        const report = initWorkspace(tasksDir, projectRoot, {
+        const taskDir = resolveTaskPath(options.dir)
+        const report = initWorkspace(taskDir, projectRoot, {
           hooks: options.hooks,
           dryRun: options.dryRun,
         })
@@ -927,7 +927,7 @@ export function registerTasksCommands(program: Command): void {
             process.exitCode = 1
           }
         }
-        const notice = externalTasksDirNotice(tasksDir, process.cwd())
+        const notice = externalTaskDirNotice(taskDir, process.cwd())
         if (notice) console.log(line.hint(notice))
       } catch (e) {
         console.error(`⚠️ 初始化失败：${(e as Error).message}`)
@@ -982,7 +982,7 @@ export function registerTasksCommands(program: Command): void {
     .action(async (options: { dir?: string; title?: string; owner?: string; scope?: string; dependsOn?: string[]; plan?: string; planHash?: string; waive?: string[]; waiveProof?: string[]; dryRun?: boolean; yes?: boolean }) => {
       // 写命令前置守卫：多仓工作区按唯一信号推断，推断不出再交互 / 报错
       if (!(await ensureProjectSelected())) return
-      const dir = resolveTasksPath(options.dir)
+      const dir = resolveTaskPath(options.dir)
       let title = options.title?.trim()
       let owner = options.owner?.trim()
       let scope = options.scope?.trim()
@@ -1029,7 +1029,7 @@ export function registerTasksCommands(program: Command): void {
       let planExternal = false
       if (!options.dryRun) {
         try {
-          const started = assertPlanStart({ cwd: process.cwd(), tasksDir: dir, planId: options.planHash })
+          const started = assertPlanStart({ cwd: process.cwd(), taskDir: dir, planId: options.planHash })
           planId = started.planId
           planExternal = started.external
           if (started.external) console.warn("⚠️ 跨目录建档未找到计划缓存：仅校验哈希非空；建议先在目标任务项目内运行 task plan")
@@ -1095,7 +1095,7 @@ export function registerTasksCommands(program: Command): void {
       try {
         if (!options.shown && options.pasted !== undefined) throw new Error("--pasted 只能与 --shown 一起使用")
         const cwd = process.cwd()
-        const dir = resolveTasksPath(undefined)
+        const dir = resolveTaskPath(undefined)
         if (options.shown) {
           const hash = normalizePlanHash(options.shown)
           if (!hash) throw new Error(`计划标识格式非法：${options.shown}；应为 YYYYMMDD-<hash>`)
@@ -1221,11 +1221,11 @@ export function registerTasksCommands(program: Command): void {
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
     .action((key: string, options: TasksCommonOptions & { format?: string }) => {
       if (!assertJsonFormat(options.format)) return
-      const dir = resolveTasksPath(options.dir)
+      const dir = resolveTaskPath(options.dir)
       try {
         const file = findActiveTask(dir, key)
         const content = readFileSync(file, "utf8")
-        const result = resumePlan({ cwd: process.cwd(), tasksDir: dir, content })
+        const result = resumePlan({ cwd: process.cwd(), taskDir: dir, content })
         if (!result.ok) {
           console.error(`⚠️ ${result.detail}`)
           process.exitCode = 1
@@ -1273,7 +1273,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--yes", "非交互确认写入")
     .action(async (key: string, options: { dir?: string; status?: string; owner?: string; scope?: string; dependsOn?: string[]; completed?: string; planHash?: string; userMessage?: string; intent?: string; intentNote?: string; waive?: string[]; waiveProof?: string[]; dryRun?: boolean; yes?: boolean }) => {
       if (!(await ensureProjectSelected())) return
-      const dir = resolveTasksPath(options.dir)
+      const dir = resolveTaskPath(options.dir)
       // 非交互环境才要求 --yes：TTY 下直接按显式参数写入
       if (!options.dryRun && !options.yes && !isInteractive()) {
         console.error("⚠️ 非交互环境写入任务档须显式加 --yes")
@@ -1379,9 +1379,9 @@ export function registerTasksCommands(program: Command): void {
     if (!ctx) return
     if (!assertJsonFormat(options.format)) return
     // 任务区在仓库外：归档文件不进仓库，提交范围与工作区扫描都覆盖不到，显式跳过而非报错
-    const outsideRepo = tasksDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
+    const outsideRepo = taskDirOutsideRepo({ cwd: process.cwd(), taskDir: ctx.dir })
     if (outsideRepo) {
-      console.log(`归档落位检查：跳过（任务区在仓库外：${outsideRepo.tasksDir}；git 提交范围校验只覆盖仓库内文件）`)
+      console.log(`归档落位检查：跳过（任务区在仓库外：${outsideRepo.taskDir}；git 提交范围校验只覆盖仓库内文件）`)
       return
     }
     try {
@@ -1472,7 +1472,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action(async (key: string, options: TasksCommonOptions & { strict?: boolean; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
-      const result = verifyTask({ tasksDir: resolveTasksPath(options.dir), key, strict: options.strict })
+      const result = verifyTask({ taskDir: resolveTaskPath(options.dir), key, strict: options.strict })
       if (options.format === "json") {
         console.log(JSON.stringify({ schemaVersion: "1.0", command: "task verify", code: result.ok ? 200 : 500, message: result.ok ? "通过" : "失败", data: result }, null, 2))
       } else {
@@ -1489,7 +1489,7 @@ export function registerTasksCommands(program: Command): void {
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action(async (key: string, options: TasksCommonOptions & { message: string; format?: string }) => {
       if (!(await ensureProjectSelected())) return
-      const dir = resolveTasksPath(options.dir)
+      const dir = resolveTaskPath(options.dir)
       // 提交前提示暂存区多块候选：TTY 让用户选择，选合并 / 拆分则停下执行命令，不自动改写
       const archiveDir = join(dir, "archive").replace(/\\/g, "/")
       const candidates = checkStagedArchiveCandidates(process.cwd(), archiveDir)
@@ -1522,7 +1522,7 @@ export function registerTasksCommands(program: Command): void {
         }
       }
       try {
-        const result = commitTask({ tasksDir: dir, key, message: options.message })
+        const result = commitTask({ taskDir: dir, key, message: options.message })
         if (options.format === "json") {
           console.log(JSON.stringify({ schemaVersion: "1.0", command: "task commit", code: 200, message: "已提交", data: result }, null, 2))
         } else {

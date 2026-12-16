@@ -72,7 +72,7 @@ export function registerUsageConfigCommands(usage: Command): void {
       .action((options: { mode?: string; add?: string; remove?: string; format?: string }) => {
         if (!assertJsonFormat(options.format)) return
         const config = loadUsageConfig()
-        const mode = options.mode ?? config.skills.mode
+        const mode = options.mode ?? config.skill.mode
         if (!["none", "all", "include", "exclude"].includes(mode)) {
           console.error("⚠️ --mode 取值须为 none / all / include / exclude")
           process.exitCode = 1
@@ -80,12 +80,12 @@ export function registerUsageConfigCommands(usage: Command): void {
         }
         const add = splitNames(options.add)
         const remove = new Set(splitNames(options.remove))
-        const base = mode === "exclude" ? config.skills.exclude : config.skills.include
+        const base = mode === "exclude" ? config.skill.exclude : config.skill.include
         const list = [...new Set([...base.filter((name) => !remove.has(name)), ...add])].sort()
         if (options.mode !== undefined || options.add !== undefined || options.remove !== undefined) {
-          updateUsageConfig({ skills: mode === "exclude" ? { mode, exclude: list } : { mode, include: list } })
+          updateUsageConfig({ skill: mode === "exclude" ? { mode, exclude: list } : { mode, include: list } })
         }
-        printSegment(loadUsageConfig(), "skills", options.format, "usage config scope")
+        printSegment(loadUsageConfig(), "skill", options.format, "usage config scope")
       })
 
     // 字段开关：触发词 / 参数 / 结果默认全部关闭

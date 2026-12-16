@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
 import { rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { listConceptActions, runConceptTool } from "../concepts/tools"
+import { listConceptActions, runConceptTool } from "../concept/tools"
 import { tempDir } from "./helpers"
 
 let dir = ""

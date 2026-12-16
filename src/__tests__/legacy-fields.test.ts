@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { tempDir } from "./helpers"
-import { migrateLegacyTaskFields, scanLegacyTaskFields } from "../tasks/legacy-fields"
-import { checkArchive, fixArchive } from "../tasks/normalize"
+import { migrateLegacyTaskFields, scanLegacyTaskFields } from "../task/legacy-fields"
+import { checkArchive, fixArchive } from "../task/normalize"
 import { detectUpgradeItems } from "../upgrade/detect"
 
 // 建含 active / archive 的任务区，返回任务目录

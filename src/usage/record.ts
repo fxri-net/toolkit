@@ -76,8 +76,8 @@ export function recordSkills(options: RecordOptions): RecordResult {
 // 配置是否会统计任何技能：false 时规则必然空转，供 rule 命令提示
 export function hasRecordableSkills(config: UsageConfig): boolean {
   if (!config.enabled) return false
-  if (config.skills.mode === "none") return false
-  if (config.skills.mode === "include") return config.skills.include.length > 0
+  if (config.skill.mode === "none") return false
+  if (config.skill.mode === "include") return config.skill.include.length > 0
   if (!config.sources.firstParty && !config.sources.thirdParty) return false
   return true
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { STATE_SCHEMA_VERSION } from "../skills/types"
+import { STATE_SCHEMA_VERSION } from "../skill/types"
 import {
   buildSkillChoices,
   coreSkillNames,
@@ -20,12 +20,12 @@ import {
   readSkillsState,
   resetSkillsConfigWarnings,
   resetSkillsRootCache,
-  skillsSourceDir,
-  skillsStateFile,
+  skillSourceDir,
+  skillStateFile,
   skillsStatus,
   writeProjectSkillsConfig,
   writeSkillsInstallConfig,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
 
 // 临时 home（全局层配置与状态文件落点）
@@ -191,7 +191,7 @@ describe("状态文件新结构与旧结构导入", () => {
       updatedAt: "2026-01-01T00:00:00.000Z",
       targets: [{ dir: join(home, ".agents", "skills"), updatedAt: "2026-01-01T00:00:00.000Z", links: ["fxri-plan-task"], copies: ["fxri-plan-recap"] }],
     }
-    writeFileSync(skillsStateFile(), `${JSON.stringify(legacy, null, 2)}\n`, "utf8")
+    writeFileSync(skillStateFile(), `${JSON.stringify(legacy, null, 2)}\n`, "utf8")
 
     const state = readSkillsState()
     expect(state?.format).toBe("fxri.toolkit.skills-state")
@@ -203,16 +203,16 @@ describe("状态文件新结构与旧结构导入", () => {
       { name: "fxri-plan-recap", version: expect.any(String), mode: "copy" },
     ])
     // 导入前备份旧文件，便于回滚
-    const backup = JSON.parse(readFileSync(`${skillsStateFile()}.bak`, "utf8")) as { targets: unknown[] }
+    const backup = JSON.parse(readFileSync(`${skillStateFile()}.bak`, "utf8")) as { targets: unknown[] }
     expect(backup.targets).toHaveLength(1)
     // 文件已落为新结构
-    const onDisk = JSON.parse(readFileSync(skillsStateFile(), "utf8")) as { format?: string }
+    const onDisk = JSON.parse(readFileSync(skillStateFile(), "utf8")) as { format?: string }
     expect(onDisk.format).toBe("fxri.toolkit.skills-state")
   })
 
   it("损坏状态按未安装处理，不写坏文件", () => {
     mkdirSync(join(home, ".agents"), { recursive: true })
-    writeFileSync(skillsStateFile(), "{ 非法 json", "utf8")
+    writeFileSync(skillStateFile(), "{ 非法 json", "utf8")
     expect(readSkillsState()).toBeNull()
     expect(hasGlobalSkillsInstalled()).toBe(false)
   })
@@ -220,7 +220,7 @@ describe("状态文件新结构与旧结构导入", () => {
   it("新结构空来源不视为已安装", () => {
     mkdirSync(join(home, ".agents"), { recursive: true })
     writeFileSync(
-      skillsStateFile(),
+      skillStateFile(),
       `${JSON.stringify({ format: "fxri.toolkit.skills-state", schemaVersion: 1, updatedAt: "", sources: { toolkit: { kind: "builtin", version: "", temporary: false, targets: [] } } })}\n`,
       "utf8",
     )
@@ -255,7 +255,7 @@ describe("技能选择落盘与未选择产物", () => {
     // 手工放回未选择产物：status 单列、不计问题
     const status = skillsStatus()
     expect(status.selection).toEqual(core)
-    cpSync(join(skillsSourceDir(), optional), optionalDir, { recursive: true })
+    cpSync(join(skillSourceDir(), optional), optionalDir, { recursive: true })
     const primary = skillsStatus().targets.find((target) => target.kind === "primary")
     expect(primary?.items.find((item) => item.name === optional)?.state).toBe("installed-unselected")
   })

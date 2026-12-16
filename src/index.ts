@@ -1,17 +1,17 @@
 // tasks 域
-export * from "./tasks/types"
-export { parseFrontmatter, stripFrontmatter } from "./tasks/parse"
-export { listTaskFiles, dateFromFileName } from "./tasks/scan"
-export { listTasks, printTasks, printTaskBoard } from "./tasks/list"
-export { listActiveTasks, listArchivedTasks, queryTasks, orderRows, buildSummary } from "./tasks/query"
-export { exportTasks, toCSV, toJSON } from "./tasks/export"
-export { importTasks } from "./tasks/import"
-export { parseArchiveTasks, archiveTasks } from "./tasks/archive"
-export { normalizeCompleted } from "./tasks/archive-block"
-export { validateTaskFile, validateTasks } from "./tasks/validate"
-export type { CheckIssue, CheckResult, IssueLevel } from "./tasks/validate"
-export { checkArchive, fixArchive } from "./tasks/normalize"
-export type { NormalizeIssue, NormalizeResult } from "./tasks/normalize"
+export * from "./task/types"
+export { parseFrontmatter, stripFrontmatter } from "./task/parse"
+export { listTaskFiles, dateFromFileName } from "./task/scan"
+export { listTasks, printTasks, printTaskBoard } from "./task/list"
+export { listActiveTasks, listArchivedTasks, queryTasks, orderRows, buildSummary } from "./task/query"
+export { exportTasks, toCSV, toJSON } from "./task/export"
+export { importTasks } from "./task/import"
+export { parseArchiveTasks, archiveTasks } from "./task/archive"
+export { normalizeCompleted } from "./task/archive-block"
+export { validateTaskFile, validateTasks } from "./task/validate"
+export type { CheckIssue, CheckResult, IssueLevel } from "./task/validate"
+export { checkArchive, fixArchive } from "./task/normalize"
+export type { NormalizeIssue, NormalizeResult } from "./task/normalize"
 
 // changelog 域
 export * from "./changelog/languages"
@@ -35,7 +35,7 @@ export { redactText } from "./privacy/redact"
 
 // 开关与配置域
 export { parseBool, resolveEnabled } from "./switch"
-export { loadToolkitConfig, getConfigSection, resetToolkitConfigCache, resolveTasksDir } from "./config"
+export { loadToolkitConfig, getConfigSection, resetToolkitConfigCache, resolveTaskDir } from "./config"
 export { configStatus } from "./config-status"
 
 // usage 域 · 会话反查：供只读审计脚本复用，不在此层做判定

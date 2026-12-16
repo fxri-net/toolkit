@@ -16,7 +16,7 @@ import {
   resetDeliveryWarnings,
   resetSkillsConfigWarnings,
   resetSkillsRootCache,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
 
 // 临时 home 与项目：配置与产物只落在临时目录

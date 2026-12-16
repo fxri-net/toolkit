@@ -8,8 +8,8 @@
 - 许可证：MIT
 - 版权：Copyright (c) 2026 Vercel, Inc.
 - 本仓改编范围：
-  - `src/skills/types.ts` 的 `AGENT_SKILL_DIRS` 表（agent 全局技能目录快照）；
-  - `src/skills/project-dirs.ts` 的 `PROJECT_SKILL_DIRS` 清单（项目级技能目录候选）；
+  - `src/skill/types.ts` 的 `AGENT_SKILL_DIRS` 表（agent 全局技能目录快照）；
+  - `src/skill/project-dirs.ts` 的 `PROJECT_SKILL_DIRS` 清单（项目级技能目录候选）；
   - 由上述清单生成的 `skills/fxri-plan-task/references/skill-dirs.generated.md`。
 - 本仓在改编时补充了本地核实的条目与拒绝收录口径，原表结构与字段来源仍以上游为参照。
 

@@ -9,7 +9,7 @@ vi.mock("../cli-ui", async (importOriginal) => {
   return { ...actual, askCheckbox }
 })
 
-import { promptSkillSelection, promptTargetSelection, type PromptSkill } from "../skills/prompt"
+import { promptSkillSelection, promptTargetSelection, type PromptSkill } from "../skill/prompt"
 
 // 分组渲染行：技能项取 name / value / disabled，分隔行取 type / separator
 interface RenderRow {

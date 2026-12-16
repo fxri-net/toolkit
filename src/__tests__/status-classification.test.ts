@@ -12,7 +12,7 @@ import {
   STATUS_ORDER,
   UNLABELED,
   UNSTARTED_STATUSES,
-} from "../tasks/types"
+} from "../task/types"
 
 // 状态真源所在目录与需豁免的文件
 const SRC_DIR = fileURLToPath(new URL("../", import.meta.url))

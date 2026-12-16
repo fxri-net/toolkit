@@ -18,7 +18,7 @@ import {
   RETIRED_TITLE,
   readCarrier,
 } from "../charter/format"
-import { validateConventions, validateHistoryIdColumn, validateIndexIntegrity, validateIndexSemantics } from "../tasks/validate-conventions"
+import { validateConventions, validateHistoryIdColumn, validateIndexIntegrity, validateIndexSemantics } from "../task/validate-conventions"
 import { tempDir } from "./helpers"
 
 const dirs: string[] = []

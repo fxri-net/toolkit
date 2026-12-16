@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it } from "vitest"
 import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { setHomeDirForTest } from "../config"
-import { applyRules, listRuleStatus, planRuleApply, resolveRuleComposition, ruleApplyPreviewLines } from "../rules/apply"
-import { composeRules } from "../rules"
-import { classifyRuleArtifact } from "../rules/link"
-import { removeRules } from "../rules/remove"
-import { readRulesSource, rulesSourceFile, rulesStateFile, sourceHash, writeRulesSource } from "../rules/source"
-import { emptyRulesState, readRulesState, writeRulesState } from "../rules/state"
-import { listRuleTargets, resolveRuleTargets } from "../rules/targets"
+import { applyRules, listRuleStatus, planRuleApply, resolveRuleComposition, ruleApplyPreviewLines } from "../rule/apply"
+import { composeRules } from "../rule"
+import { classifyRuleArtifact } from "../rule/link"
+import { removeRules } from "../rule/remove"
+import { readRulesSource, ruleSourceFile, ruleStateFile, sourceHash, writeRulesSource } from "../rule/source"
+import { emptyRulesState, readRulesState, writeRulesState } from "../rule/state"
+import { listRuleTargets, resolveRuleTargets } from "../rule/targets"
 import { tempDir } from "./helpers"
 
 describe("全局规则真源同步", () => {
@@ -24,11 +24,11 @@ describe("全局规则真源同步", () => {
     const result = applyRules({ agents: ["trae-cn", "claude-code"], modules: ["output"] })
     expect(result.failed).toBe(false)
     expect(readRulesSource()).toContain("## 输出要求")
-    expect(existsSync(rulesStateFile())).toBe(true)
+    expect(existsSync(ruleStateFile())).toBe(true)
 
     const traeTarget = join(home, ".trae-cn", "user_rules", "toolkit-global-rules.md")
     expect(existsSync(traeTarget)).toBe(true)
-    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(traeTarget, rulesSourceFile()))
+    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(traeTarget, ruleSourceFile()))
 
     const claudeFile = join(home, ".claude", "CLAUDE.md")
     expect(readFileSync(claudeFile, "utf8")).toContain("@../.agents/rules/toolkit-global-rules.md")
@@ -53,7 +53,7 @@ describe("全局规则真源同步", () => {
     const plan = planRuleApply({ agents: ["trae-cn"], modules: ["output"], dryRun: true })
     expect(plan.items).toHaveLength(1)
     expect(plan.items[0]?.action).toBe("create")
-    expect(existsSync(rulesSourceFile())).toBe(false)
+    expect(existsSync(ruleSourceFile())).toBe(false)
     expect(existsSync(join(home, ".trae-cn", "user_rules", "toolkit-global-rules.md"))).toBe(false)
   })
 
@@ -176,7 +176,7 @@ describe("全局规则真源同步", () => {
     const home = tempDir("fxts-tk-rule-state-")
     setHomeDirForTest(home)
     mkdirSync(join(home, ".agents"), { recursive: true })
-    writeFileSync(rulesStateFile(), "{ bad json", "utf8")
+    writeFileSync(ruleStateFile(), "{ bad json", "utf8")
     expect(readRulesState()).toBeNull()
   })
 
@@ -199,7 +199,7 @@ describe("全局规则真源同步", () => {
     applyRules({ agents: ["trae-cn"], modules: ["output"] })
     const purged = removeRules({ agents: ["trae-cn"], purgeSource: true })
     expect(purged.sourcePurged).toBe(true)
-    expect(existsSync(rulesSourceFile())).toBe(false)
+    expect(existsSync(ruleSourceFile())).toBe(false)
   })
 
   it("移除已缺失落点标缺失", () => {
@@ -266,7 +266,7 @@ describe("全局规则真源同步", () => {
     const result = applyRules({ agents: ["trae-cn"], modules: ["output"] })
     expect(result.failed).toBe(false)
     expect(existsSync(legacy)).toBe(true)
-    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(legacy, rulesSourceFile()))
+    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(legacy, ruleSourceFile()))
     expect(existsSync(join(result.backupDir, "trae-cn", "rule-1.md"))).toBe(true)
   })
 
@@ -286,7 +286,7 @@ describe("全局规则真源同步", () => {
     expect(plan.items[0]?.action).toBe("adopt")
     const result = applyRules({ agents: ["trae-cn"], modules: ["workflow", "usage"] })
     expect(result.failed).toBe(false)
-    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(legacy, rulesSourceFile()))
+    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(legacy, ruleSourceFile()))
     expect(existsSync(join(result.backupDir, "trae-cn", "rule-old.md"))).toBe(true)
   })
 
@@ -319,7 +319,7 @@ describe("全局规则真源同步", () => {
     const sourceText = "> 规则更新时间 2026-12-01 10:00\n\n## 工作流\n- 新规则\n"
     writeRulesSource(sourceText)
     const newLink = join(rulesDir, "toolkit-global-rules.md")
-    linkSync(rulesSourceFile(), newLink)
+    linkSync(ruleSourceFile(), newLink)
     const state = emptyRulesState({ path: ".agents/rules/toolkit-global-rules.md", sha256: sourceHash(sourceText), version: "2.0.20", modules: ["workflow"] })
     state.targets.push({ agent: "trae-cn", path: ".trae-cn/user_rules/toolkit-global-rules.md", mode: "link", linkKind: "hardlink" })
     writeRulesState(state)
@@ -333,7 +333,7 @@ describe("全局规则真源同步", () => {
     const result = applyRules({ agents: ["trae-cn"], modules: ["workflow"] })
     expect(result.failed).toBe(false)
     expect(existsSync(newLink)).toBe(false)
-    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(legacy, rulesSourceFile()))
+    expect(["link-ok", "hardlink-ok"]).toContain(classifyRuleArtifact(legacy, ruleSourceFile()))
     expect(existsSync(join(result.backupDir, "trae-cn", "rule-old.md"))).toBe(true)
   })
 

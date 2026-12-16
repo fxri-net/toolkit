@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { inspectRuleSync, RULE_SYNC_TARGET, ruleSyncBody, writeRuleSync } from "../rules/sync"
+import { inspectRuleSync, RULE_SYNC_TARGET, ruleSyncBody, writeRuleSync } from "../rule/sync"
 import { tempDir } from "./helpers"
 
 let cwd = ""

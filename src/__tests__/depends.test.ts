@@ -1,7 +1,7 @@
 // depends_on 解析统一实现（K2）：数组/JSON/单双引号/无引号括号/空值/裸标量/残缺括号
 import { describe, it, expect, vi } from "vitest"
-import { parseDepends } from "../tasks/depends"
-import { parseFrontmatter, parseFrontmatterRaw } from "../tasks/parse"
+import { parseDepends } from "../task/depends"
+import { parseFrontmatter, parseFrontmatterRaw } from "../task/parse"
 
 describe("parseDepends", () => {
   it("数组直通并过滤非字符串", () => {

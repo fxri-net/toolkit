@@ -2,11 +2,11 @@
 import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archiveTasks } from "../tasks/archive"
-import { stampVerified } from "../tasks/verify-stamp"
-import { createTask } from "../tasks/edit"
-import { checkArchive, fixArchive } from "../tasks/normalize"
-import { findTemplatePlaceholders, stripTemplateComments } from "../tasks/template-residue"
+import { archiveTasks } from "../task/archive"
+import { stampVerified } from "../task/verify-stamp"
+import { createTask } from "../task/edit"
+import { checkArchive, fixArchive } from "../task/normalize"
+import { findTemplatePlaceholders, stripTemplateComments } from "../task/template-residue"
 import { tempDir } from "./helpers"
 
 const COMMENT = [

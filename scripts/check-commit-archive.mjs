@@ -22,7 +22,7 @@ function git(list) {
 }
 
 // 任务目录：读项目层 / 本地层配置（向上查找，同目录本地层优先）；全局层属个人跨项目偏好，不在本仓自检面内
-function configuredTasksDir() {
+function configuredTaskDir() {
   let dir = root
   for (;;) {
     for (const name of [".toolkitrc.local.json", ".toolkitrc.json"]) {
@@ -44,7 +44,7 @@ function configuredTasksDir() {
   }
 }
 
-const tasksSetting = configuredTasksDir()
+const tasksSetting = configuredTaskDir()
 const tasksAbs = isAbsolute(tasksSetting) ? tasksSetting : resolve(root, tasksSetting)
 const tasksRel = relative(root, tasksAbs).split(sep).join("/")
 const outside = tasksRel === "" || tasksRel.startsWith("..") || isAbsolute(tasksRel)

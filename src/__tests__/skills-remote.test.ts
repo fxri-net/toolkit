@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { installProjectSkills, parseRemoteSpec, resolveSource } from "../skills"
-import { installTempDirCleanup } from "../skills/source/remote"
+import { installProjectSkills, parseRemoteSpec, resolveSource } from "../skill"
+import { installTempDirCleanup } from "../skill/source/remote"
 import { tempDir } from "./helpers"
 
 let home = ""

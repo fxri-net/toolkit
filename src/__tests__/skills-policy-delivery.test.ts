@@ -11,7 +11,7 @@ import {
   resetSkillsConfigWarnings,
   resetSkillsRootCache,
   resolveDelivery,
-} from "../skills"
+} from "../skill"
 import { legacyToPolicies } from "../scope/policy"
 import type { ActivationConfig } from "../scope/types"
 import { tempDir } from "./helpers"

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { ALLOW_ACTIVE_TASKS_ENV, checkStagedActiveTasks } from "../tasks/staged"
+import { ALLOW_ACTIVE_TASKS_ENV, checkStagedActiveTasks } from "../task/staged"
 import { tempDir } from "./helpers"
 
 const PIPELINE_ENV = "FX_TOOLKIT_PIPELINE"

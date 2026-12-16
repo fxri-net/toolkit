@@ -6,8 +6,8 @@ import { configStatus, foldHome, type ConfigStatusReport } from "../config-statu
 import type { LocalConfigIgnoreState } from "../git-ignore"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { readConfigKey, readConfigKeys, assertConfigLayerWritable, configFileForLayer, configLayerInRepo, unsetConfigKey, writeConfigKey } from "../config-edit"
-import { resolveTasksPath } from "../tasks/paths"
-import { externalTasksDirNotice } from "../tasks/external-dir"
+import { resolveTaskPath } from "../task/paths"
+import { externalTaskDirNotice } from "../task/external-dir"
 import {
   CONFIG_KEYS,
   CONFIG_LAYER_CHOICES,
@@ -348,7 +348,7 @@ export function registerConfigCommands(program: Command): void {
         }
         // 写入时刻提示一次：外置任务区若被多个项目共用，建议各项目指向独立子目录
         if (key === "task.dir") {
-          const notice = externalTasksDirNotice(resolveTasksPath(undefined, cwd), cwd)
+          const notice = externalTaskDirNotice(resolveTaskPath(undefined, cwd), cwd)
           if (notice) console.error(`⚠️ ${notice}`)
         }
         if (options.format === "json") {

@@ -16,8 +16,8 @@ import {
   materializeArchiveContent,
   mergeArchiveContent,
   summaryEntries,
-} from "../tasks/archive-maintain"
-import { insertArchiveBlocks } from "../tasks/archive-block"
+} from "../task/archive-maintain"
+import { insertArchiveBlocks } from "../task/archive-block"
 
 const tempDirs: string[] = []
 

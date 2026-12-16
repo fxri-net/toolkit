@@ -9,8 +9,8 @@ import {
   safeRemoveEmptyDir,
   safeRemoveFile,
 } from "../safe-remove"
-import { readProjectState } from "../skills/state"
-import { STATE_FORMAT, STATE_SCHEMA_VERSION } from "../skills/types"
+import { readProjectState } from "../skill/state"
+import { STATE_FORMAT, STATE_SCHEMA_VERSION } from "../skill/types"
 import { tempDir } from "./helpers"
 
 const fixtures: string[] = []

@@ -6,7 +6,7 @@ import type { Command } from "commander"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { isContractVersion, type ContractVersion } from "../contract-version"
 import { line, style } from "../term-style"
-import { listConceptActions, runConceptTool } from "../concepts/tools"
+import { listConceptActions, runConceptTool } from "../concept/tools"
 import { printJson } from "./shared"
 
 // 概念分类与落地形态：与 schemas/concept-catalog.schema.json 的枚举一致

@@ -3,10 +3,10 @@
 import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { exportTasks, TASKS_EXPORT_VERSION } from "../tasks/export"
-import { importTasks } from "../tasks/import"
-import { queryTasks } from "../tasks/query"
-import type { TaskSummary } from "../tasks/types"
+import { exportTasks, TASK_EXPORT_VERSION } from "../task/export"
+import { importTasks } from "../task/import"
+import { queryTasks } from "../task/query"
+import type { TaskSummary } from "../task/types"
 import { tempDir } from "./helpers"
 
 const summary: TaskSummary = { total: 0, byStatus: {}, byOwner: {} }
@@ -37,7 +37,7 @@ function appendArchived(dir: string): void {
 }
 
 // 导入目标空目录
-function emptyTasksDir(): string {
+function emptyTaskDir(): string {
   const dir = tempDir("fxts-tk-rt-dst-")
   mkdirSync(join(dir, "active"), { recursive: true })
   mkdirSync(join(dir, "archive"), { recursive: true })
@@ -70,7 +70,7 @@ describe("导出→导入往返", () => {
     // 含逗号与引号的字段被引号包裹、内部引号翻倍
     expect(text).toContain('"任务甲：验证,逗号与引号""混合"')
 
-    const dst = emptyTasksDir()
+    const dst = emptyTaskDir()
     const res = await importTasks(out, dst, {})
     expect(res.created).toBe(2)
     const body = activeText(dst)
@@ -89,10 +89,10 @@ describe("导出→导入往返", () => {
     await exportTasks(out, rows, summary)
 
     const parsed = JSON.parse(readFileSync(out, "utf8"))
-    expect(parsed.schemaVersion).toBe(TASKS_EXPORT_VERSION)
+    expect(parsed.schemaVersion).toBe(TASK_EXPORT_VERSION)
     expect(parsed.items).toHaveLength(2)
 
-    const dst = emptyTasksDir()
+    const dst = emptyTaskDir()
     const res = await importTasks(out, dst, {})
     expect(res.created).toBe(2)
     expect(activeText(dst)).toContain("逗号与引号")
@@ -112,7 +112,7 @@ describe("导出→导入往返", () => {
     await exportTasks(out, rows, summary)
     expect(existsSync(out)).toBe(true)
 
-    const dst = emptyTasksDir()
+    const dst = emptyTaskDir()
     const res = await importTasks(out, dst, {})
     expect(res.created).toBe(3)
     expect(activeText(dst)).toContain("旧任务")

@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs"
 import { relative } from "node:path"
 import { LIST_PAGE_SIZE, requireInteractive } from "../prompts"
-import { installProjectSkills, listPackageSkills } from "../skills"
+import { installProjectSkills, listPackageSkills } from "../skill"
 import { formatChoiceLine, terminalColumns } from "../prompt-line"
 import { line } from "../term-style"
 import { askCheckbox, askConfirm, askInput, askSelect, reportWrite, runMenu } from "../cli-ui"

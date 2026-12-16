@@ -2,20 +2,20 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { inferScopeDefault } from "../tasks/scope-default"
+import { inferScopeDefault } from "../task/scope-default"
 import { tempDir } from "./helpers"
 
 let dir = ""
 
 // 建临时任务目录：前缀固定，避免污染其它用例
-function makeTasksDir(): string {
+function makeTaskDir(): string {
   dir = tempDir("fxts-tk-scope-default-")
   return dir
 }
 
 // 写一个最小可解析的 active 任务档
-function writeActiveTask(tasksDir: string, date: string, scope: string): void {
-  const monthDir = join(tasksDir, "active", date.slice(0, 6))
+function writeActiveTask(taskDir: string, date: string, scope: string): void {
+  const monthDir = join(taskDir, "active", date.slice(0, 6))
   mkdirSync(monthDir, { recursive: true })
   writeFileSync(
     join(monthDir, `${date}-某人-任务.md`),
@@ -43,19 +43,19 @@ afterEach(() => {
 
 describe("task add 影响范围默认值", () => {
   it("目录不存在时回落 cli", () => {
-    expect(inferScopeDefault(join(makeTasksDir(), "absent"))).toBe("cli")
+    expect(inferScopeDefault(join(makeTaskDir(), "absent"))).toBe("cli")
   })
 
   it("取最近创建任务的范围", () => {
-    const tasksDir = makeTasksDir()
-    writeActiveTask(tasksDir, "20260101", "docs")
-    writeActiveTask(tasksDir, "20260201", "web+server")
-    expect(inferScopeDefault(tasksDir)).toBe("web+server")
+    const taskDir = makeTaskDir()
+    writeActiveTask(taskDir, "20260101", "docs")
+    writeActiveTask(taskDir, "20260201", "web+server")
+    expect(inferScopeDefault(taskDir)).toBe("web+server")
   })
 
   it("没有待完成任务时读归档块范围", () => {
-    const tasksDir = makeTasksDir()
-    const monthDir = join(tasksDir, "archive", "202601")
+    const taskDir = makeTaskDir()
+    const monthDir = join(taskDir, "archive", "202601")
     mkdirSync(monthDir, { recursive: true })
     writeFileSync(
       join(monthDir, "20260105.md"),
@@ -70,6 +70,6 @@ describe("task add 影响范围默认值", () => {
         "",
       ].join("\n"),
     )
-    expect(inferScopeDefault(tasksDir)).toBe("skills")
+    expect(inferScopeDefault(taskDir)).toBe("skills")
   })
 })

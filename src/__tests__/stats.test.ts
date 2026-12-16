@@ -2,8 +2,8 @@
 import { mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { computeStats, computeStatsFromRows, renderStats } from "../tasks/stats"
-import { queryTasks } from "../tasks/query"
+import { computeStats, computeStatsFromRows, renderStats } from "../task/stats"
+import { queryTasks } from "../task/query"
 import { jsonEnvelope, toJsonText, JSON_ENVELOPE_VERSION } from "../json-output"
 import { tempDir } from "./helpers"
 

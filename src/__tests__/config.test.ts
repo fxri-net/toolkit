@@ -5,7 +5,7 @@ import { join } from "node:path"
 import {
   loadToolkitConfig,
   resetToolkitConfigCache,
-  resolveTasksDir,
+  resolveTaskDir,
   getConfigSection,
   setHomeDirForTest,
   inspectConfigLayers,
@@ -52,7 +52,7 @@ describe("loadToolkitConfig 向上查找", () => {
     writeFileSync(join(dir, ".toolkitrc.json"), "\uFEFF" + JSON.stringify({ task: { dir: "../o" } }), "utf8")
     resetToolkitConfigCache()
     expect(getConfigSection("task")?.dir).toBe("../o")
-    expect(resolveTasksDir()).toBe("../o")
+    expect(resolveTaskDir()).toBe("../o")
     cleanupTmpDir(dir)
   })
 
@@ -79,10 +79,10 @@ describe("loadToolkitConfig 向上查找", () => {
   })
 })
 
-describe("resolveTasksDir 任务目录三档解析", () => {
+describe("resolveTaskDir 任务目录三档解析", () => {
   it("CLI 显式传参优先于配置与默认值", () => {
-    expect(resolveTasksDir("../my-tasks")).toBe("../my-tasks")
-    expect(resolveTasksDir("D:/work/tasks-repo")).toBe("D:/work/tasks-repo")
+    expect(resolveTaskDir("../my-tasks")).toBe("../my-tasks")
+    expect(resolveTaskDir("D:/work/tasks-repo")).toBe("D:/work/tasks-repo")
   })
 
   it("无 CLI 传参时取配置 task.dir（含项目外路径）", () => {
@@ -93,12 +93,12 @@ describe("resolveTasksDir 任务目录三档解析", () => {
       "utf8",
     )
     resetToolkitConfigCache()
-    expect(resolveTasksDir()).toBe("../my-tasks-repo")
+    expect(resolveTaskDir()).toBe("../my-tasks-repo")
     cleanupTmpDir(dir)
   })
 
   it("均未配置时回落默认 .toolkit/task", () => {
-    expect(resolveTasksDir()).toBe(".toolkit/task")
+    expect(resolveTaskDir()).toBe(".toolkit/task")
   })
 })
 
@@ -164,10 +164,10 @@ describe("全局配置与项目配置合并", () => {
     writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ task: { dir: "../global-tasks" } }), "utf8")
     const dir = chdirIntoEmptyProject()
     resetToolkitConfigCache()
-    expect(resolveTasksDir()).toBe("../global-tasks")
+    expect(resolveTaskDir()).toBe("../global-tasks")
     writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { dir: "./project-tasks" } }), "utf8")
     resetToolkitConfigCache()
-    expect(resolveTasksDir()).toBe("./project-tasks")
+    expect(resolveTaskDir()).toBe("./project-tasks")
     cleanupTmpDir(dir)
   })
 
@@ -216,7 +216,7 @@ describe("配置降级告警", () => {
     const dir = chdirIntoEmptyProject()
     writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { dir: 123 } }), "utf8")
     resetToolkitConfigCache()
-    expect(resolveTasksDir()).toBe(".toolkit/task")
+    expect(resolveTaskDir()).toBe(".toolkit/task")
     expect(warnTexts()).toHaveLength(1)
     expect(warnTexts()[0]).toContain("task.dir")
     cleanupTmpDir(dir)
@@ -244,7 +244,7 @@ describe("配置降级告警", () => {
     const dir = chdirIntoEmptyProject()
     writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { dir: "" } }), "utf8")
     resetToolkitConfigCache()
-    expect(resolveTasksDir()).toBe(".toolkit/task")
+    expect(resolveTaskDir()).toBe(".toolkit/task")
     expect(warnTexts()).toHaveLength(1)
     expect(warnTexts()[0]).toContain("task.dir")
     expect(warnTexts()[0]).toContain("空字符串")

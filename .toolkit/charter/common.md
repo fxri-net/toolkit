@@ -102,10 +102,10 @@
 | F-9 | 升级页对照 | 命令注册表（包内） | 生成 + `--check` | 补解析不变量 | B1 |
 | F-10 | 包版本 | `package.json`（包内） | 派生 | 现状合规 | — |
 | F-11 | Node 下限 | `package.json` engines（包内，C-46） | 派生 + 等值校验 | 对齐源码常量与冒烟脚本 | B2 |
-| F-12 | 技能前缀 | `src/skills/prefix.ts`（包内 dist） | 派生 | 四处使用点改引用 | B2 |
-| F-13 | 技能体量阈值 | `src/skills/lint.ts`（包内 dist） | 派生 | help 拼接；文档引用须与常量一致（`thresholds.test.ts` 断言） | B1 |
+| F-12 | 技能前缀 | `src/skill/prefix.ts`（包内 dist） | 派生 | 四处使用点改引用 | B2 |
+| F-13 | 技能体量阈值 | `src/skill/lint.ts`（包内 dist） | 派生 | help 拼接；文档引用须与常量一致（`thresholds.test.ts` 断言） | B1 |
 | F-14 | 任务字段与状态枚举 | `SPEC.md`（包内规范） | 机检 | SPEC ↔ 常量校验；去重复集合 | B1 |
-| F-15 | 项目候选技能目录 | `src/skills/project-dirs.ts`（包内 dist） | 生成 | 两处文档表改生成块 | B3 |
+| F-15 | 项目候选技能目录 | `src/skill/project-dirs.ts`（包内 dist） | 生成 | 两处文档表改生成块 | B3 |
 | F-16 | usage 默认值 | `src/usage/config.ts`（包内 dist） | 派生 | 配置展示与向导取同源 | B2 |
 | F-17 | docs 默认值 | `src/docs/config.ts`（包内 dist） | 派生 | 与 F-2 同批 | B2 |
 | F-18 | 授权判据 | `skills/fxri-plan-task`（包内） | 散文单源 + 指针 | 规则层与手册删枚举 | B1 |
@@ -114,7 +114,7 @@
 | F-21 | 命令域清单 | 命令注册表（包内） | 派生 | 一致性检查改派生 | B3 |
 | F-22 | 事实注册表 | 本文件（本仓） | 元层 | 本条目即登记处 | B0 |
 | F-23 | 环境变量清单 | `src/env.ts`（包内 dist） | 派生 + 文档一处表 | 9 个名称收口到 `src/env.ts`，各使用点引用常量 | B2 |
-| F-24 | 技能元数据枚举 | `src/skills/types.ts`、`src/skills/delivery.ts`（包内 dist） | 派生 | 导出只读清单 | B2 |
+| F-24 | 技能元数据枚举 | `src/skill/types.ts`、`src/skill/delivery.ts`（包内 dist） | 派生 | 导出只读清单 | B2 |
 | F-25 | 更新日志语言与分组 | `src/changelog/languages`（包内 dist） | 派生 + 指针 | 三处语言列表改指针 | B3 |
 | F-26 | 随包 JSON Schema | `schemas/*.json`（包内） | 契约 + 机检 | 事件 schema 补类型一致性 | B2 |
 | F-27 | 阈值类事实 | 各域模块（包内 dist） | 派生 + 机检比对 | 搁置 90 天 / 1 年、14 小时、分页等；文档数字由 `thresholds.test.ts` 与常量比对 | B2 |
@@ -145,7 +145,7 @@ CLI 的人读输出优先让人看懂，机器键只服务程序消费；同一�
   低层写入口（`config set`、手工改配置文件）不自动收敛，但须提示漂移与收敛命令；收敛命令只对齐既有产物，不改选择集、不新增对象。
 - **反例**：`scope list add` 只写配置，用户还得自己想起跑 `skill install`；收敛失败仍以 0 退出；预览只说「将写入配置」，不列哪个产物会变形。
 - **理由**：配置是声明，产物是派生；留第二条命令等于把一致性责任推给用户，而静默失败会让配置与现场长期分叉、还查不出是哪一步漏的。
-- **配套**：与 `C-26`「降级不静默」、`C-47`「交互与入口统一」配套；实现见 `src/scope/artifact-linkage.ts` 与 `src/skills/reconcile.ts`，
+- **配套**：与 `C-26`「降级不静默」、`C-47`「交互与入口统一」配套；实现见 `src/scope/artifact-linkage.ts` 与 `src/skill/reconcile.ts`，
   门禁为联动单测与 golden 快照。
 
 ## C-52. 命令域归属：顶层编排、域内初始化
@@ -281,7 +281,7 @@ CLI 的人读输出优先让人看懂，机器键只服务程序消费；同一�
 
 任务状态的每一种分类（执行态 / 未开工 / 终结态 / 拥有未提交改动 / 活跃）都只是同一枚举在不同维度的切片；任一处内联枚举都会随状态增删或语义变化而漏选，本仓以单一真源 + 编译期穷尽 + 机检三层约束杜绝。
 
-- **要求**：全部状态维度只在 `src/tasks/types.ts` 的 `STATUS_TRAITS`（`Record<TaskStatus,…>`）声明，具名集合（`DONE_STATUSES` / `IN_FLIGHT_STATUSES` / `UNSTARTED_STATUSES` / `DIRTY_OWNER_STATUSES` / `OPEN_STATUSES` / `STATUS_ORDER`）一律由它派生；新增状态不补分类即编译失败。
+- **要求**：全部状态维度只在 `src/task/types.ts` 的 `STATUS_TRAITS`（`Record<TaskStatus,…>`）声明，具名集合（`DONE_STATUSES` / `IN_FLIGHT_STATUSES` / `UNSTARTED_STATUSES` / `DIRTY_OWNER_STATUSES` / `OPEN_STATUSES` / `STATUS_ORDER`）一律由它派生；新增状态不补分类即编译失败。
 - **要求**：业务模块只导入派生集合，禁止再写状态字面量分类——不得出现「同一变量用 `&&` / `||` 串联比较多个状态」或「数组 / `Set` 字面量含多个状态」。
 - **要求**：分类之间须穷尽且互斥——执行态 ∪ 未开工 ∪ 终结态 = 全部状态且两两不交，`STATUS_ORDER` 覆盖全部状态。
 - **反例**：`start-state` / `commit` / `validate` 各写一份 `new Set(["进行中","阻塞"])`，漏掉「已完成未提交」致共用文件被误判给搁置任务；`isResolved` 手写 `已完成 || 已放弃` 与 `DONE_STATUSES` 漂移。

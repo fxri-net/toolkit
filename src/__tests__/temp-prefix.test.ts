@@ -144,8 +144,8 @@ describe("测试临时目录守卫", () => {
 
   it("生产短命目录前缀与测试前缀族一致", () => {
     const expectations: Array<[string, string]> = [
-      ["src/rules/clipboard.ts", '"fxts-tk-clip-"'],
-      ["src/skills/source/remote.ts", '"fxts-tk-src-"'],
+      ["src/rule/clipboard.ts", '"fxts-tk-clip-"'],
+      ["src/skill/source/remote.ts", '"fxts-tk-src-"'],
       ["scripts/smoke-node18.mjs", '"fxts-tk-node18-"'],
     ]
     for (const [file, literal] of expectations) {

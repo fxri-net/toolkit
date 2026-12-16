@@ -3,22 +3,22 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { commandMigrationRows, takeDeprecationHits, type CommandMigrationRow, type DeprecationHit } from "./command-registry"
-import { resolveTasksDir } from "./config"
-import { resolveTasksReadDirs } from "./tasks/paths"
-import type { TasksDirInput } from "./tasks/defaults"
+import { resolveTaskDir } from "./config"
+import { resolveTaskReadDirs } from "./task/paths"
+import type { TaskDirInput } from "./task/defaults"
 import { configStatus } from "./config-status"
-import { inspectRuleSync } from "./rules/sync"
+import { inspectRuleSync } from "./rule/sync"
 import { resolveDocsCheckConfig, resolveDocsPath } from "./docs/config"
 import { checkDocsDist } from "./docs/dist"
 import { checkDocsNav } from "./docs/nav"
 import { detectDocsSite } from "./docs/site"
-import { skillsStatus } from "./skills/status"
+import { skillsStatus } from "./skill/status"
 import { charterStatus } from "./charter/core"
-import { legacyShapeHints } from "./skills/matrix"
+import { legacyShapeHints } from "./skill/matrix"
 import { scanPrivacy } from "./privacy/scan"
 import { resolveProject, type ProjectInfo } from "./scope/project-root"
-import { listTaskFiles } from "./tasks/scan"
-import { validateTasks } from "./tasks/validate"
+import { listTaskFiles } from "./task/scan"
+import { validateTasks } from "./task/validate"
 import { countAutoResidue, detectUpgradeItems } from "./upgrade/detect"
 import type { UpgradeItem, UpgradeSurface } from "./upgrade/types"
 
@@ -46,7 +46,7 @@ export interface StatusReport {
   version: string
   cwd: string
   // 任务区目录配置值：未初始化时用于指引
-  tasksDir: string
+  taskDir: string
   // 项目根解析结果：命令落点与体检的统一基准，source 说明判定依据
   project: ProjectInfo
   initialized: boolean
@@ -95,7 +95,7 @@ function guard(id: StatusSection["id"], label: string, run: () => DomainResult):
 }
 
 // 任务区：与 tasks check 共用同一校验实现，问题带上文件与行号便于跳转
-function tasksDomain(cwd: string, absTasks: TasksDirInput): DomainResult {
+function taskDomain(cwd: string, absTasks: TaskDirInput): DomainResult {
   const result = validateTasks(absTasks, cwd)
   const dirs = typeof absTasks === "string" ? [absTasks] : absTasks
   const total = dirs.reduce((sum, dir) => sum + listTaskFiles(join(dir, "active")).length, 0)
@@ -193,7 +193,7 @@ function upgradeDomain(cwd: string): DomainResult | null {
   // 旧作用域字段与旧分发规则：只提示，不自动改写
   const shapeHints = legacyShapeHints(cwd)
   // 本机路径：档位开启且有命中时并入迁移区块，off 时整段省略
-  const privacy = scanPrivacy(cwd, { tasksDirs: resolveTasksReadDirs(undefined, cwd) })
+  const privacy = scanPrivacy(cwd, { taskDirs: resolveTaskReadDirs(undefined, cwd) })
   const privacyHint =
     !privacy.skipped && privacy.hits.length > 0
       ? `本机路径 ${privacy.errors} 处阻断 / ${privacy.warnings} 处提示：可运行 toolkit privacy scan 查看，任务区加 --fix 归一`
@@ -257,13 +257,13 @@ function summarize(errorCount: number, warnCount: number): string {
 
 // 聚合入口：按 cwd 现算各域现场，不在模块级缓存
 export function collectStatus(version: string, cwd: string = process.cwd()): StatusReport {
-  const tasksDir = resolveTasksDir()
+  const taskDir = resolveTaskDir()
   const project = resolveProject(cwd)
   const deprecated = commandMigrationRows()
   const runtimeHits = takeDeprecationHits()
-  const base = { summary: "", version, cwd, tasksDir, project, deprecated, runtimeHits }
+  const base = { summary: "", version, cwd, taskDir, project, deprecated, runtimeHits }
   // 任务区相对路径以项目根为基准（与各 task 子命令同源）；读视图含未迁移旧目录兼容
-  const readDirs = resolveTasksReadDirs(undefined, cwd)
+  const readDirs = resolveTaskReadDirs(undefined, cwd)
 
   // 未初始化现场：只给引导，不逐域报错
   if (!readDirs.some((dir) => existsSync(dir))) {
@@ -271,7 +271,7 @@ export function collectStatus(version: string, cwd: string = process.cwd()): Sta
   }
 
   const results = [
-    guard("tasks", "任务区", () => tasksDomain(cwd, readDirs)),
+    guard("tasks", "任务区", () => taskDomain(cwd, readDirs)),
     guard("skills", "技能现场", () => skillsDomain()),
     guard("config", "配置层", () => configDomain(cwd)),
     guard("docs", "文档站", () => docsDomain(cwd)),

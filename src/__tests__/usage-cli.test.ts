@@ -28,7 +28,7 @@ beforeEach(() => {
         enabled: true,
         agents: { trae: true },
         sources: { firstParty: true, thirdParty: false, unmanaged: false },
-        skills: { mode: "all", include: [], exclude: [] },
+        skill: { mode: "all", include: [], exclude: [] },
         capture: { triggerPrompt: true, skillArgs: true, outcome: true },
         storage: { dir: dataDir, rotation: "monthly", retentionDays: 180 },
       },
@@ -93,7 +93,7 @@ describe("usage CLI", () => {
     await run(["config", "storage", "--retention", "30"])
     const config = JSON.parse(readFileSync(join(home, ".toolkitrc.json"), "utf8"))
     expect(config.usage.sources.firstParty).toBe(false)
-    expect(config.usage.skills.mode).toBe("all")
+    expect(config.usage.skill.mode).toBe("all")
     expect(config.usage.capture.triggerPrompt).toBe(false)
     expect(config.usage.storage.retentionDays).toBe(30)
   })
@@ -217,7 +217,7 @@ describe("usage CLI", () => {
 
     logs = []
     await run(["config", "scope", "--format", "json"])
-    expect((JSON.parse(logs.join("\n")) as { data: Record<string, unknown> }).data).toHaveProperty("skills")
+    expect((JSON.parse(logs.join("\n")) as { data: Record<string, unknown> }).data).toHaveProperty("skill")
 
     logs = []
     await run(["config", "capture", "--format", "json"])

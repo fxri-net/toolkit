@@ -1,7 +1,7 @@
 // 配置改写计划：段名与键路径迁移、旧闸门键映射与误放层键清理，供检测、预览与落盘共用同一份转换
 import { CONFIG_LEGACY_KEYS, CONFIG_LEGACY_SECTIONS, deleteConfigPath, getConfigPath, hasUsablePath, isPlainObject, setConfigPath } from "../config"
 import { readTextFile } from "../read-text"
-import { SKILL_SECTION_LAYERS } from "../skills/config"
+import { SKILL_SECTION_LAYERS } from "../skill/config"
 import type { UpgradeLayer } from "./types"
 
 // 配置改写选项：pruneLegacy 删除已被忽略的旧段 / 误放键；layer 用于判定键归属与提示命令
@@ -117,6 +117,7 @@ export function planConfigContent(file: string, options: ConfigPlanOptions = {})
   }
   for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_SECTIONS)) migrate(legacy, canonical)
   for (const [legacy, canonical] of Object.entries(CONFIG_LEGACY_KEYS)) migrate(legacy, canonical)
+  pruneIfEmpty(data, "usage.skills")
 
   // 旧闸门键：映射为 skill.delivery；新段已接管时直接删旧键
   const install = getConfigPath(data, "skill.install")

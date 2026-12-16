@@ -16,7 +16,7 @@ import {
   skillsLockFile,
   skillsStatus,
   writeSkillsInstallConfig,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
 
 // 临时 home（状态 / 配置落点）

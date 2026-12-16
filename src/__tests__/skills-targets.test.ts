@@ -19,7 +19,7 @@ import {
   resolveSkillTargets,
   resolveTargetsByName,
   skillsStatus,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
 
 // 临时 home（全局配置 / 状态与 agent 目录落点）

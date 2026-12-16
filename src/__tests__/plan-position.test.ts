@@ -1,6 +1,6 @@
 // 计划位置：由计划表任务名生成位置行，保证简报 / 汇总能读到「第 N 个（共 M 个）」
 import { describe, expect, it } from "vitest"
-import { positionFromTasks } from "../tasks/plan"
+import { positionFromTasks } from "../task/plan"
 
 describe("计划位置生成", () => {
   it("按任务标题生成位置行", () => {

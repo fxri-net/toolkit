@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { lintSkills, type SkillLintReport } from "../skills/lint"
+import { lintSkills, type SkillLintReport } from "../skill/lint"
 import { tempDir } from "./helpers"
 
 interface SkillOptions {
@@ -249,7 +249,7 @@ describe("敏感信息", () => {
 describe("通用技能不写本仓专有实现", () => {
   it("开发命令与源码路径命中即错误，生成物豁免", () => {
     const root = makeRoot()
-    writeSkill(root, "fxri-alpha", { extraBody: "运行 `pnpm verify --full`，见 `src/gates/registry.ts` 与 `scripts/verify.mjs`。" })
+    writeSkill(root, "fxri-alpha", { extraBody: "运行 `pnpm verify --full`，见 `src/gate/registry.ts` 与 `scripts/verify.mjs`。" })
     const report = lintSkills({ dirs: [root] })
     expect(codes(report)).toEqual(expect.arrayContaining(["repo-command", "repo-path"]))
     expect(report.issues.filter((issue) => issue.code === "repo-command").length).toBeGreaterThan(0)

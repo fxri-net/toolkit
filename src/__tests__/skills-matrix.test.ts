@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { resetScopeCache } from "../scope/load"
-import { buildSkillMatrix, legacyShapeHints, resetSkillsConfigWarnings } from "../skills"
+import { buildSkillMatrix, legacyShapeHints, resetSkillsConfigWarnings } from "../skill"
 import { tempDir } from "./helpers"
 
 let home = ""

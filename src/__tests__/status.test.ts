@@ -16,7 +16,7 @@ const stubs = vi.hoisted(() => ({
   scanPrivacy: vi.fn(),
 }))
 
-vi.mock("../skills/status", () => ({ skillsStatus: stubs.skillsStatus }))
+vi.mock("../skill/status", () => ({ skillsStatus: stubs.skillsStatus }))
 // 保留 config-status 的真实辅助函数（foldHome / foldHomeInText），只替换体检取数
 vi.mock("../config-status", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config-status")>()
@@ -32,12 +32,12 @@ vi.mock("../docs/config", async (importOriginal) => {
 // 迁移检测取数与升级命令共用同一实现，聚合层只验证区块映射，不在此复刻检测规则
 vi.mock("../upgrade/detect", () => ({ detectUpgradeItems: stubs.detectUpgradeItems, countAutoResidue: stubs.countAutoResidue }))
 // 旧作用域 / 分发配置提示由 skills 域给出：健康现场固定为空，避免读到开发者本机全局配置
-vi.mock("../skills/matrix", () => ({ legacyShapeHints: stubs.legacyShapeHints }))
+vi.mock("../skill/matrix", () => ({ legacyShapeHints: stubs.legacyShapeHints }))
 // 隐私扫描属本机现场：测试里用可控桩，避免读到开发者真实目录
 vi.mock("../privacy/scan", () => ({ scanPrivacy: stubs.scanPrivacy }))
 vi.mock("../config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config")>()
-  return { ...actual, resolveTasksDir: () => ".tasks" }
+  return { ...actual, resolveTaskDir: () => ".tasks" }
 })
 // 弃用命中读本机缓存：健康现场固定为空，避免开发者跑过旧命令后本地门禁误红
 vi.mock("../command-registry", async (importOriginal) => {
@@ -229,7 +229,7 @@ describe("collectStatus 三现场", () => {
     expect(report.ok).toBe(true)
     expect(report.sections).toEqual([])
     expect(report.issues).toEqual([])
-    expect(report.tasksDir).toBe(".tasks")
+    expect(report.taskDir).toBe(".tasks")
     // 未初始化时不应触达任何域取数
     expect(stubs.skillsStatus).not.toHaveBeenCalled()
     expect(stubs.checkDocsNav).not.toHaveBeenCalled()

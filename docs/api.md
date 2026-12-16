@@ -131,7 +131,7 @@ languages.en = {
 | --- | --- |
 | `loadToolkitConfig(startDir?)` | 加载配置并缓存：三层深合并（对象逐层递归、数组与标量整体替换）；传 `startDir` 时按该起点现算、不写缓存 |
 | `getConfigSection(key)` | 取某能力域配置段（对象），不存在返回 `undefined` |
-| `resolveTasksDir(cliValue?)` | 解析任务目录三档：CLI 参数 > 配置 `task.dir` > 默认 `.toolkit/task`；⚠️ 相对路径按项目根解析；旧段名 `tasks` 仍可读；未配置时旧 `.tasks/` 只读合并（2.1 移除） |
+| `resolveTaskDir(cliValue?)` | 解析任务目录三档：CLI 参数 > 配置 `task.dir` > 默认 `.toolkit/task`；⚠️ 相对路径按项目根解析；旧段名 `tasks` 仍可读；未配置时旧 `.tasks/` 只读合并（2.1 移除） |
 | `resetToolkitConfigCache()` | 失效缓存（长驻进程 / 测试中改配置后调用） |
 | `configStatus(cwd?)` | 三层配置只读体检报告（命中层级 / 叶子键来源层 / 环境变量层 / 待处理项）；起点缺省 `process.cwd()`，按起点现算、不写全局缓存 |
 

@@ -696,7 +696,7 @@ if (excludeIds.size > 0) {
 }
 
 // 任务区解析：读项目层 / 本地层配置的 task.dir，默认 .toolkit/task；未迁移旧目录只读兼容时回落 .tasks（供全量闸门判断）
-function resolveTasksDir() {
+function resolveTaskDir() {
   let dir = root
   for (;;) {
     for (const name of [".toolkitrc.local.json", ".toolkitrc.json"]) {
@@ -721,7 +721,7 @@ function resolveTasksDir() {
 }
 
 // active 任务状态：仓库根相对路径 → frontmatter status
-function activeTaskStatuses(tasksDir) {
+function activeTaskStatuses(taskDir) {
   const statuses = new Map()
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -739,7 +739,7 @@ function activeTaskStatuses(tasksDir) {
     }
   }
   try {
-    walk(join(tasksDir, "active"))
+    walk(join(taskDir, "active"))
   } catch {
     // 任务区不存在时无豁免项
   }
@@ -777,8 +777,8 @@ function recordFullRunAttempt(head) {
 }
 
 // 进行中任务键：全量门禁跳过任务级时，用它反查 task verify 是否漏跑
-function inProgressTaskKeys(tasksDir) {
-  return [...activeTaskStatuses(tasksDir).entries()]
+function inProgressTaskKeys(taskDir) {
+  return [...activeTaskStatuses(taskDir).entries()]
     .filter(([, status]) => status === "进行中")
     .map(([path]) => basename(path, ".md"))
 }
@@ -845,14 +845,14 @@ if (!isCI && !preflight) {
   }
 }
 if (!isCI && !preflight && !allowFull) {
-  const tasksDir = resolveTasksDir()
+  const taskDir = resolveTaskDir()
   const gate = shouldBlockFullRun({
     isCI,
     preflight,
     allowFull,
     entries: workingTreeEntries(),
-    tasksRel: relative(root, tasksDir).split(sep).join("/"),
-    statusByPath: activeTaskStatuses(tasksDir),
+    tasksRel: relative(root, taskDir).split(sep).join("/"),
+    statusByPath: activeTaskStatuses(taskDir),
   })
   if (gate.block) {
     console.error(`\n✖ 本地全量门禁被拒绝：存在 ${gate.files.length} 个未提交改动`)
@@ -863,8 +863,8 @@ if (!isCI && !preflight && !allowFull) {
   }
 }
 if ((allowFull || full) && !isCI && !preflight) {
-  const tasksDir = resolveTasksDir()
-  const taskKeys = inProgressTaskKeys(tasksDir)
+  const taskDir = resolveTaskDir()
+  const taskKeys = inProgressTaskKeys(taskDir)
   const missing = missingVerifyStamps(taskKeys)
   recordFullRunAttempt(fullHead)
   recordFullRunReason({ head: fullHead, reason: fullReason, authorization: fullAuthorization, taskKeys, missing })

@@ -192,12 +192,12 @@ describe("覆盖率门禁：双轨判定", () => {
 
   it("核心域文件的改动行仍按 80% 判定", () => {
     const root = createFixture({
-      file: "src/rules/sync.ts",
+      file: "src/rule/sync.ts",
       statements: [3, 4, 5, 6, 7, 8].map((line, index) => ({ line, hits: index < 3 ? 1 : 0 })),
     })
     const result = run(root)
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain("src/rules/sync.ts:6")
+    expect(result.stderr).toContain("src/rule/sync.ts:6")
   })
 
   it("test:coverage 同时产出文本、json 与 json-summary 报告", () => {

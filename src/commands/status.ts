@@ -6,7 +6,7 @@ import { collectStatus, type StatusIssue, type StatusReport, type StatusSection 
 import { foldHome, foldHomeInText } from "../config-status"
 import { checkDoc, resolveDocOptions } from "../changelog/doc"
 import { checkDocsTheme } from "../docs/theme"
-import { inspectRuleSync } from "../rules/sync"
+import { inspectRuleSync } from "../rule/sync"
 import { detectUpgradeItems } from "../upgrade/detect"
 import type { UpgradeItem } from "../upgrade/types"
 import {
@@ -21,7 +21,7 @@ import {
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line } from "../term-style"
 import { inspectWorkspaceShell, type WorkspaceShellInspection } from "../workspace/shell"
-import { currentAgentProjectDir } from "../skills/project-dirs"
+import { currentAgentProjectDir } from "../skill/project-dirs"
 import { printJson } from "./shared"
 
 export interface StatusOptions {
@@ -113,7 +113,7 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     return
   }
   if (!report.initialized) {
-    console.log(`当前目录未初始化：未找到任务区 ${report.tasksDir}`)
+    console.log(`当前目录未初始化：未找到任务区 ${report.taskDir}`)
     console.log(projectLine(report, inference))
     if (shell) console.log(shellLine(shell))
     const uninitAgent = agentDirLine(report)
@@ -321,7 +321,7 @@ export function runStatus(options: StatusOptions, version: string): void {
           version: report.version,
           initialized: report.initialized,
           cwd: report.cwd,
-          tasksDir: report.tasksDir,
+          taskDir: report.taskDir,
           project: report.project,
           agentSkillDir,
           agentSkillDirMissing,

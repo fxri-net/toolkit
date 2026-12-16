@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, readFileSync, statSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { fixArchive, checkArchive } from "../tasks/normalize"
+import { fixArchive, checkArchive } from "../task/normalize"
 import { eolOf, isBinary, normalizeLineEndings, sameText, toEol } from "../read-text"
 import { tempDir } from "./helpers"
 

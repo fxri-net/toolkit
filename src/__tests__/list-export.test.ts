@@ -2,10 +2,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { printTaskBoard } from "../tasks/list"
-import { exportTasks, toCSV, toJSON } from "../tasks/export"
-import { queryTasks } from "../tasks/query"
-import type { TaskRow } from "../tasks/types"
+import { printTaskBoard } from "../task/list"
+import { exportTasks, toCSV, toJSON } from "../task/export"
+import { queryTasks } from "../task/query"
+import type { TaskRow } from "../task/types"
 import { tempDir } from "./helpers"
 
 afterEach(() => vi.restoreAllMocks())

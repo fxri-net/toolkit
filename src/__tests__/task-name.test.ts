@@ -2,10 +2,10 @@
 import { describe, it, expect } from "vitest"
 import { mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "../tasks/name"
-import { validateTasks } from "../tasks/validate"
-import { archiveTasks } from "../tasks/archive"
-import { stampVerified } from "../tasks/verify-stamp"
+import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "../task/name"
+import { validateTasks } from "../task/validate"
+import { archiveTasks } from "../task/archive"
+import { stampVerified } from "../task/verify-stamp"
 import { tempDir } from "./helpers"
 
 function taskDir(): string {

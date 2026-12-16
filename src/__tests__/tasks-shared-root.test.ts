@@ -5,14 +5,14 @@ import { execSync } from "node:child_process"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { writeConfigKey } from "../config-edit"
-import { resolveTasksPath } from "../tasks/paths"
-import { initWorkspace, tasksDirConfigValue } from "../tasks/init"
-import { listTasks } from "../tasks/list"
-import { archiveTasks } from "../tasks/archive"
-import { stampVerified } from "../tasks/verify-stamp"
+import { resolveTaskPath } from "../task/paths"
+import { initWorkspace, taskDirConfigValue } from "../task/init"
+import { listTasks } from "../task/list"
+import { archiveTasks } from "../task/archive"
+import { stampVerified } from "../task/verify-stamp"
 import { scanPrivacy, fixPrivacyPaths } from "../privacy/scan"
-import { stagedTasksDirOutsideRepo } from "../tasks/staged"
-import { externalTasksDirNotice } from "../tasks/external-dir"
+import { stagedTaskDirOutsideRepo } from "../task/staged"
+import { externalTaskDirNotice } from "../task/external-dir"
 import { tempDir, writeActiveTask } from "./helpers"
 
 let workspace = ""
@@ -47,13 +47,13 @@ afterEach(() => {
 
 describe("共享任务根按项目隔离", () => {
   it("按起点读取各仓自己的 task.dir，不沿用执行目录配置", () => {
-    expect(resolveTasksPath(undefined, web)).toBe(join(workspace, ".tasks", "web"))
-    expect(resolveTasksPath(undefined, api)).toBe(join(workspace, ".tasks", "api"))
+    expect(resolveTaskPath(undefined, web)).toBe(join(workspace, ".tasks", "web"))
+    expect(resolveTaskPath(undefined, api)).toBe(join(workspace, ".tasks", "api"))
   })
 
   it("列表与归档只看本项目子目录", () => {
-    const webTasks = resolveTasksPath(undefined, web)
-    const apiTasks = resolveTasksPath(undefined, api)
+    const webTasks = resolveTaskPath(undefined, web)
+    const apiTasks = resolveTaskPath(undefined, api)
     initWorkspace(webTasks, web, { hooks: false })
     initWorkspace(apiTasks, api, { hooks: false })
 
@@ -89,12 +89,12 @@ describe("外置任务区", () => {
     writeFileSync(file, "证据在 D:\\Work\\demo\\shared-test\n", "utf8")
     writeProject(web, "../shared-tasks")
 
-    const tasksDir = resolveTasksPath(undefined, web)
-    const report = scanPrivacy(web, { tasksDir })
+    const taskDir = resolveTaskPath(undefined, web)
+    const report = scanPrivacy(web, { taskDir })
     expect(report.errors).toBe(1)
     expect(report.hits[0]?.text).toContain("shared-test")
 
-    const fixed = fixPrivacyPaths(web, { tasksDir })
+    const fixed = fixPrivacyPaths(web, { taskDir })
     expect(fixed.normalized).toBe(1)
     expect(readFileSync(file, "utf8")).toContain("<本机>/…/shared-test")
   })
@@ -103,8 +103,8 @@ describe("外置任务区", () => {
     const repo = join(workspace, "gitrepo")
     mkdirSync(repo, { recursive: true })
     execSync("git init", { cwd: repo, stdio: "ignore" })
-    expect(stagedTasksDirOutsideRepo({ taskDir: join(workspace, ".tasks", "web"), cwd: repo })).toContain("不在当前 git 仓库内")
-    expect(stagedTasksDirOutsideRepo({ taskDir: join(repo, ".tasks"), cwd: repo })).toBeNull()
+    expect(stagedTaskDirOutsideRepo({ taskDir: join(workspace, ".tasks", "web"), cwd: repo })).toContain("不在当前 git 仓库内")
+    expect(stagedTaskDirOutsideRepo({ taskDir: join(repo, ".tasks"), cwd: repo })).toBeNull()
   })
 })
 
@@ -112,22 +112,22 @@ describe("init 目录配置值", () => {
   it("外置任务区提示只在未分区时出现", () => {
     const only = join(workspace, ".tasks", "web")
     mkdirSync(join(only, "active"), { recursive: true })
-    expect(externalTasksDirNotice(only, web)).toContain("任务区在项目根之外")
+    expect(externalTaskDirNotice(only, web)).toContain("任务区在项目根之外")
 
     mkdirSync(join(workspace, ".tasks", "api", "active"), { recursive: true })
-    expect(externalTasksDirNotice(only, web)).toBeNull()
+    expect(externalTaskDirNotice(only, web)).toBeNull()
   })
 
   it("相对路径按项目根保存，项目内路径归一为仓库相对形式", () => {
-    expect(tasksDirConfigValue(web, "../.tasks/web")).toBe("../.tasks/web")
-    expect(tasksDirConfigValue(web, join(web, "tasks"))).toBe("tasks")
-    expect(tasksDirConfigValue(web, ".tasks")).toBe(".tasks")
+    expect(taskDirConfigValue(web, "../.tasks/web")).toBe("../.tasks/web")
+    expect(taskDirConfigValue(web, join(web, "tasks"))).toBe("tasks")
+    expect(taskDirConfigValue(web, ".tasks")).toBe(".tasks")
   })
 
   it("写入项目层后，后续命令按新目录解析", () => {
-    writeConfigKey("project", "task.dir", tasksDirConfigValue(web, "../.tasks/web2"), web)
+    writeConfigKey("project", "task.dir", taskDirConfigValue(web, "../.tasks/web2"), web)
     resetToolkitConfigCache()
-    expect(resolveTasksPath(undefined, web)).toBe(join(workspace, ".tasks", "web2"))
-    expect(resolveTasksPath(undefined, api)).toBe(join(workspace, ".tasks", "api"))
+    expect(resolveTaskPath(undefined, web)).toBe(join(workspace, ".tasks", "web2"))
+    expect(resolveTaskPath(undefined, api)).toBe(join(workspace, ".tasks", "api"))
   })
 })

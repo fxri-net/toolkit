@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { setHomeDirForTest } from "../config"
 import { buildLayerChoices, runScopeInteractive, scanRangeChoices } from "../scope/interactive"
 import { toTreePattern } from "../scope/paths"
-import * as skills from "../skills"
+import * as skills from "../skill"
 import { tempDir } from "./helpers"
 
 // 提示应答队列：按调用顺序消费

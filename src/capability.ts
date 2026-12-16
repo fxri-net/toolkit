@@ -2,9 +2,9 @@
 // 不落盘、不缓存，避免静态能力清单随实现漂移
 import { COMMAND_REGISTRY } from "./command-registry"
 import { readConceptCatalog } from "./commands/concept"
-import { loadRuleset } from "./rules"
-import { listPackageSkills } from "./skills"
-import { skillSummary } from "./skills/summary"
+import { loadRuleset } from "./rule"
+import { listPackageSkills } from "./skill"
+import { skillSummary } from "./skill/summary"
 import { line, style } from "./term-style"
 
 export interface CapabilityRule {

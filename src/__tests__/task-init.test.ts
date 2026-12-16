@@ -3,14 +3,14 @@ import { describe, it, expect, beforeEach, afterEach, afterAll } from "vitest"
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { execSync } from "node:child_process"
-import { initWorkspace, assertWorkspaceInitDir } from "../tasks/init"
-import { resolveTasksPath } from "../tasks/paths"
+import { initWorkspace, assertWorkspaceInitDir } from "../task/init"
+import { resolveTaskPath } from "../task/paths"
 import { isIgnoredByRules } from "../git-ignore"
 import { THIRD_PARTY_RUNTIME_NOTE } from "../ignore/fragments"
 import { todayCompact } from "../date"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { skillsStateFile } from "../skills"
-import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
+import { skillStateFile } from "../skill"
+import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { tempDir } from "./helpers"
 
 // 临时目录中执行 init 并清理
@@ -135,7 +135,7 @@ describe("initWorkspace 全局技能安装态", () => {
     mkdirSync(join(home, ".agents"), { recursive: true })
     const now = new Date().toISOString()
     const state = { version: 1, updatedAt: now, targets: [{ dir: join(home, ".agents", "skills"), updatedAt: now, links, copies: [] }] }
-    writeFileSync(skillsStateFile(), `${JSON.stringify(state, null, 2)}\n`, "utf8")
+    writeFileSync(skillStateFile(), `${JSON.stringify(state, null, 2)}\n`, "utf8")
   }
 
   it("未装全局技能时 skillsInstalled 为假，CLI 据此补一行 skills install 指引", () => {
@@ -878,7 +878,7 @@ describe("任务目录基准", () => {
     writeFileSync(join(root, ".toolkitrc.json"), "{}\n", "utf8")
     track({ cwd: root })
     // 子目录执行时仍回到项目根解析，避免同一项目另起一套任务区
-    expect(resolveTasksPath("work", sub)).toBe(join(root, "work"))
+    expect(resolveTaskPath("work", sub)).toBe(join(root, "work"))
   })
 
   it("绝对路径原样使用", () => {
@@ -887,6 +887,6 @@ describe("任务目录基准", () => {
     const abs = join(root, "elsewhere", "tasks")
     mkdirSync(sub, { recursive: true })
     track({ cwd: root })
-    expect(resolveTasksPath(abs, sub)).toBe(abs)
+    expect(resolveTaskPath(abs, sub)).toBe(abs)
   })
 })

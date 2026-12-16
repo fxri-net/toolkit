@@ -3,8 +3,8 @@ import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { writeFileAtomic } from "../write-atomic"
-import { listTaskFiles, dateFromFileName } from "../tasks/scan"
-import { displayRel } from "../tasks/paths"
+import { listTaskFiles, dateFromFileName } from "../task/scan"
+import { displayRel } from "../task/paths"
 import { tempDir, tempPath } from "./helpers"
 
 describe("writeFileAtomic", () => {
@@ -64,7 +64,7 @@ describe("scan.listTaskFiles", () => {
 })
 
 describe("paths.displayRel", () => {
-  it("返回相对 tasksDir 且统一 / 分隔（跨平台路径安全）", () => {
+  it("返回相对 taskDir 且统一 / 分隔（跨平台路径安全）", () => {
     const dir = tempDir("fxts-tk-path-")
     const tasks = join(dir, ".tasks")
     const file = join(tasks, "active", "202609", "a.md")

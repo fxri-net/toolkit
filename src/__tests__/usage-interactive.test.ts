@@ -46,7 +46,7 @@ describe("usage 向导默认值", () => {
         enabled: true,
         agents: { trae: true, copilot: false },
         sources: { firstParty: true, thirdParty: true, unmanaged: false },
-        skills: { mode: "exclude", include: [], exclude: ["a", "b"] },
+        skill: { mode: "exclude", include: [], exclude: ["a", "b"] },
         capture: { triggerPrompt: true, skillArgs: false, outcome: true },
         storage: { dir: "D:/data", rotation: "size", retentionDays: 90, maxFileBytes: 1024 },
       }),

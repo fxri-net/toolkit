@@ -2,9 +2,9 @@
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { listTaskFiles } from "../tasks/scan"
-import { validateTasks } from "../tasks/validate"
-import { checkArchive } from "../tasks/normalize"
+import { listTaskFiles } from "../task/scan"
+import { validateTasks } from "../task/validate"
+import { checkArchive } from "../task/normalize"
 import { tempDir } from "./helpers"
 
 const linkType = process.platform === "win32" ? "junction" : "dir"

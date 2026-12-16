@@ -83,7 +83,7 @@ export function splitNames(value: string | undefined): string[] {
 }
 
 // 开关类命令的摘要段：文本与 JSON 由同一份载荷渲染，避免两处口径漂移
-export type ConfigSegment = "enabled" | "channel" | "sources" | "skills" | "capture" | "storage"
+export type ConfigSegment = "enabled" | "channel" | "sources" | "skill" | "capture" | "storage"
 
 export interface SegmentReport {
   payload: Record<string, unknown>
@@ -106,10 +106,10 @@ export function buildSegmentReport(config: UsageConfig, segment: ConfigSegment):
       lines: [`来源：一方 ${firstParty ? "开" : "关"} / 第三方 ${thirdParty ? "开" : "关"} / 未托管 ${unmanaged ? "开" : "关"}`],
     }
   }
-  if (segment === "skills") {
-    const names = config.skills.mode === "exclude" ? config.skills.exclude : config.skills.include
-    const label = termText(usageSkillsModeText, config.skills.mode)
-    return { payload: { skills: config.skills }, lines: [`技能模式：${label}；名单：${names.join("、") || "空"}`] }
+  if (segment === "skill") {
+    const names = config.skill.mode === "exclude" ? config.skill.exclude : config.skill.include
+    const label = termText(usageSkillsModeText, config.skill.mode)
+    return { payload: { skill: config.skill }, lines: [`技能模式：${label}；名单：${names.join("、") || "空"}`] }
   }
   if (segment === "capture") {
     const { triggerPrompt, skillArgs, outcome } = config.capture
@@ -145,7 +145,7 @@ export function printConfig(config: UsageConfig, dir: string): void {
   const agents = Object.entries(config.agents).filter(([, enabled]) => enabled).map(([name]) => name)
   console.log(`Agent：${agents.length > 0 ? agents.join("、") : "未开启"}`)
   console.log(segment("sources"))
-  console.log(segment("skills"))
+  console.log(segment("skill"))
   console.log(segment("capture"))
   console.log(segment("storage"))
   const upload = uploadStatus()

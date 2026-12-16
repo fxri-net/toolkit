@@ -104,7 +104,7 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | 字段 | 内容 |
 | --- | --- |
 | `root` / `source` | 会话起点解析出的项目根与来源 |
-| `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `charter` / `rules[]` / `skillDirs[]` |
+| `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `taskDir` / `initialized` / `charter` / `rules[]` / `skillDirs[]` |
 
 `projects[]` 另含 `agentSkillDir` / `agentSkillDirMissing`：当前 agent 的项目技能目录与是否缺失；未识别 agent 时前者为 `null`，另带 `agentSkillCandidates[]`（逐条 `dir` / `agents[]` / `exists`）。
 

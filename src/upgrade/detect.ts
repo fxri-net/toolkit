@@ -19,16 +19,16 @@ import { readTextFile } from "../read-text"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { findChildRepos } from "../scope/project-root"
 import { canonicalPath, normalizePathForCompare } from "../git-ignore"
-import { SKILL_SECTION_LAYERS } from "../skills/config"
+import { SKILL_SECTION_LAYERS } from "../skill/config"
 import { planConfigContent, layerLabel, isInertActivation } from "./config-plan"
 import { detectDataItems } from "./data"
-import { readProjectState, readSkillsState, skillsStateFile, projectStateFile } from "../skills/state"
-import { LEGACY_PREPARE_SCRIPTS } from "../tasks/init"
+import { readProjectState, readSkillsState, skillStateFile, projectStateFile } from "../skill/state"
+import { LEGACY_PREPARE_SCRIPTS } from "../task/init"
 import type { UpgradeItem, UpgradeLayer } from "./types"
-import { scanLegacyTaskFields } from "../tasks/legacy-fields"
-import { scanArchivePrecision } from "../tasks/archive-seconds"
-import { DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR } from "../tasks/defaults"
-import { planPrettierIgnoreRewrite } from "../tasks/migrate"
+import { scanLegacyTaskFields } from "../task/legacy-fields"
+import { scanArchivePrecision } from "../task/archive-seconds"
+import { DEFAULT_TASK_DIR, LEGACY_TASK_DIR } from "../task/defaults"
+import { planPrettierIgnoreRewrite } from "../task/migrate"
 
 // 旧技能名 → 当前技能名：与升级页对照表同源，用于识别历史安装产物
 export const LEGACY_SKILL_NAMES: Readonly<Record<string, string>> = {
@@ -192,7 +192,7 @@ function detectSkills(cwd: string, layers: readonly UpgradeLayer[]): UpgradeItem
       layers: ["global"],
       action: `清理旧名技能：${globalNames.join("、")}`,
       risk: "medium",
-      files: [skillsStateFile()],
+      files: [skillStateFile()],
       reason: "全局技能状态仍登记 v1 技能名",
       status: "planned",
     })
@@ -214,12 +214,12 @@ function detectSkills(cwd: string, layers: readonly UpgradeLayer[]): UpgradeItem
 
 // 任务目录：按指定起点读取 task.dir 配置；未配置时若旧默认目录仍存在，优先返回旧目录供存量项扫描与迁移
 // 旧目录清理完成后回落新默认 .toolkit/task；不依赖进程 cwd
-export function tasksDirFor(cwd: string): string {
+export function taskDirFor(cwd: string): string {
   const dir = loadToolkitConfig(cwd)?.task
   const configured = dir && typeof dir === "object" && !Array.isArray(dir) ? (dir as Record<string, unknown>).dir : undefined
   if (typeof configured === "string" && configured) return resolve(cwd, configured)
-  const legacy = join(cwd, LEGACY_TASKS_DIR)
-  return existsSync(legacy) ? legacy : join(cwd, DEFAULT_TASKS_DIR)
+  const legacy = join(cwd, LEGACY_TASK_DIR)
+  return existsSync(legacy) ? legacy : join(cwd, DEFAULT_TASK_DIR)
 }
 
 // 单个配置文件中的 task.dir（含旧段名 tasks.dir）是否指向项目根旧默认 .tasks
@@ -231,7 +231,7 @@ function configTaskDirIsLegacy(file: string, root: string): boolean {
     if (!section || typeof section !== "object" || Array.isArray(section)) continue
     const value = (section as Record<string, unknown>).dir
     if (typeof value !== "string" || !value.trim()) continue
-    if (resolve(root, value) === resolve(root, LEGACY_TASKS_DIR)) return true
+    if (resolve(root, value) === resolve(root, LEGACY_TASK_DIR)) return true
   }
   return false
 }
@@ -239,7 +239,7 @@ function configTaskDirIsLegacy(file: string, root: string): boolean {
 // 任务区默认地址迁移检测：旧 .tasks 残留、项目/本地层显式 task.dir 旧默认、.prettierignore 旧排除行任一命中即出项
 function detectTaskDirLegacy(cwd: string): UpgradeItem[] {
   const root = findProjectRoot(cwd)
-  const legacyDir = join(root, LEGACY_TASKS_DIR)
+  const legacyDir = join(root, LEGACY_TASK_DIR)
   const legacyExists = existsSync(legacyDir)
   const configFiles: string[] = []
   for (const layer of ["project", "local"] as const) {
@@ -250,9 +250,9 @@ function detectTaskDirLegacy(cwd: string): UpgradeItem[] {
   if (!legacyExists && configFiles.length === 0 && !prettier) return []
   const files = [...(legacyExists ? [legacyDir] : []), ...configFiles, ...(prettier ? [prettier.file] : [])]
   const parts: string[] = []
-  if (legacyExists) parts.push(`把旧任务区 ${LEGACY_TASKS_DIR}/ 合并迁移到 ${DEFAULT_TASKS_DIR}/`)
-  if (configFiles.length > 0) parts.push(`把显式 task.dir: ${LEGACY_TASKS_DIR} 改写为 ${DEFAULT_TASKS_DIR}`)
-  if (prettier) parts.push(`把 .prettierignore 的旧任务区排除行改为 ${DEFAULT_TASKS_DIR}/`)
+  if (legacyExists) parts.push(`把旧任务区 ${LEGACY_TASK_DIR}/ 合并迁移到 ${DEFAULT_TASK_DIR}/`)
+  if (configFiles.length > 0) parts.push(`把显式 task.dir: ${LEGACY_TASK_DIR} 改写为 ${DEFAULT_TASK_DIR}`)
+  if (prettier) parts.push(`把 .prettierignore 的旧任务区排除行改为 ${DEFAULT_TASK_DIR}/`)
   return [
     {
       id: "project:task-dir-legacy",
@@ -261,7 +261,7 @@ function detectTaskDirLegacy(cwd: string): UpgradeItem[] {
       action: parts.join("；"),
       risk: "medium",
       files,
-      reason: `任务区默认地址已切到 ${DEFAULT_TASKS_DIR}；旧默认目录与配置仅保留只读兼容，兼容将在 2.1 移除`,
+      reason: `任务区默认地址已切到 ${DEFAULT_TASK_DIR}；旧默认目录与配置仅保留只读兼容，兼容将在 2.1 移除`,
       status: "planned",
     },
   ]
@@ -269,7 +269,7 @@ function detectTaskDirLegacy(cwd: string): UpgradeItem[] {
 
 // 任务档旧字段名（> 授权：/ > 执行授权：/ > 开工凭据：/ > 执行意图：）：项目层可自动改名；未命中不产项，避免每次升级都多扫一遍正文
 function detectTaskFieldLegacy(cwd: string): UpgradeItem[] {
-  const scan = scanLegacyTaskFields(tasksDirFor(cwd))
+  const scan = scanLegacyTaskFields(taskDirFor(cwd))
   if (scan.files.length === 0) return []
   return [
     {
@@ -287,7 +287,7 @@ function detectTaskFieldLegacy(cwd: string): UpgradeItem[] {
 
 // 归档完成时间精度：分钟精度块可自动补秒（引入提交可查时用真实秒，否则补 :00），只在升级时全量扫描
 function detectArchivePrecision(cwd: string): UpgradeItem[] {
-  const scan = scanArchivePrecision(tasksDirFor(cwd))
+  const scan = scanArchivePrecision(taskDirFor(cwd))
   if (scan.blocks === 0) return []
   return [
     {
@@ -305,9 +305,9 @@ function detectArchivePrecision(cwd: string): UpgradeItem[] {
 
 // 项目公约检测：任务区旧版载体目录或旧单文件可自动迁移到项目根 `.toolkit/charter/`
 function detectConventions(cwd: string): UpgradeItem[] {
-  const tasksDir = tasksDirFor(cwd)
-  const legacyDir = join(tasksDir, "conventions")
-  const legacyFile = join(tasksDir, "conventions.md")
+  const taskDir = taskDirFor(cwd)
+  const legacyDir = join(taskDir, "conventions")
+  const legacyFile = join(taskDir, "conventions.md")
   const hasLegacyDir = existsSync(join(legacyDir, "index.md"))
   const hasLegacyFile = existsSync(legacyFile)
   if (!hasLegacyDir && !hasLegacyFile) return []
@@ -331,7 +331,7 @@ function detectBackups(cwd: string, layers: readonly UpgradeLayer[]): UpgradeIte
   const enabled = new Set(layers)
   const items: UpgradeItem[] = []
   if (enabled.has("global")) {
-    const files = [...new Set([`${configFileForLayer("global", cwd)}.bak`, `${skillsStateFile()}.bak`])].filter((file) => existsSync(file))
+    const files = [...new Set([`${configFileForLayer("global", cwd)}.bak`, `${skillStateFile()}.bak`])].filter((file) => existsSync(file))
     if (files.length > 0) {
       items.push({
         id: "backup:global",
@@ -436,7 +436,7 @@ function detectNestedRepos(cwd: string): UpgradeItem[] {
   const root = findProjectRoot(cwd)
   if (existsSync(join(root, ".gitmodules"))) return []
   // 任务区可外置或改名：按配置解析后再判是否存在工具产物，避免改名后整段漏检
-  if (!existsSync(tasksDirFor(root)) && !existsSync(join(root, ".toolkit"))) return []
+  if (!existsSync(taskDirFor(root)) && !existsSync(join(root, ".toolkit"))) return []
   const nested = findChildRepos(root)
   if (nested.length === 0) return []
   return [

@@ -1,6 +1,6 @@
 // 进度汇报：进度按计划表顺序计，当前为本行，下一步为下一行；不再输出提交号
 import { describe, expect, it } from "vitest"
-import { buildReport, formatReportText, parsePlanPosition, renderReport } from "../tasks/brief"
+import { buildReport, formatReportText, parsePlanPosition, renderReport } from "../task/brief"
 
 function table(rows: string[]): string {
   return [

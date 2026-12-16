@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tempDir } from "./helpers"
-import { collectBlockIntroducedAt, fixArchiveCompletedPrecision, resolveCompletedSeconds, scanArchivePrecision } from "../tasks/archive-seconds"
+import { collectBlockIntroducedAt, fixArchiveCompletedPrecision, resolveCompletedSeconds, scanArchivePrecision } from "../task/archive-seconds"
 
 const block = (title: string, time: string) =>
   `## ${title}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：${time}\n\n正文`

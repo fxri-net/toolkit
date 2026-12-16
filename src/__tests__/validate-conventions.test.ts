@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest"
 import { execSync } from "node:child_process"
 import { writeFileSync, mkdirSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
-import { validateTasks } from "../tasks/validate"
+import { validateTasks } from "../task/validate"
 import { CHARTER_DIR, CHARTER_MARKER, HISTORY_TABLE_HEADER, HISTORY_TITLE, INDEX_TABLE_LINES, idOf } from "../charter/format"
 import { tempDir } from "./helpers"
 

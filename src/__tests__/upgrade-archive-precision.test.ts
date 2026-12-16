@@ -21,7 +21,7 @@ describe("升级迁移：归档完成时间补秒", () => {
     expect(item?.status).toBe("planned")
     expect(item?.files).toContain(file)
 
-    const result = applyUpgrade([item!], { cwd: dir, tasksDir: join(dir, ".tasks") })
+    const result = applyUpgrade([item!], { cwd: dir, taskDir: join(dir, ".tasks") })
     expect(result.applied).toContain("project:archive-completed-precision")
     expect(readFileSync(file, "utf8")).toContain("完成时间：2026-12-01 10:00:00")
     rmSync(dir, { recursive: true, force: true })

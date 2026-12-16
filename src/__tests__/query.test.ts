@@ -2,8 +2,8 @@
 import { describe, it, expect } from "vitest"
 import { writeFileSync, mkdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { orderRows, queryTasks } from "../tasks/query"
-import type { TaskRow } from "../tasks/types"
+import { orderRows, queryTasks } from "../task/query"
+import type { TaskRow } from "../task/types"
 import { tempDir } from "./helpers"
 
 function makeDir(): string {

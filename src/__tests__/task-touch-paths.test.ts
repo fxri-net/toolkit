@@ -2,8 +2,8 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { parseRegisteredPaths, parseTouchPaths } from "../tasks/registered-paths"
-import { touchRegistrationIssues } from "../tasks/validate-file"
+import { parseRegisteredPaths, parseTouchPaths } from "../task/registered-paths"
+import { touchRegistrationIssues } from "../task/validate-file"
 import { tempDir } from "./helpers"
 
 const root = tempDir("fxts-tk-touch-")

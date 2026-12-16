@@ -2,8 +2,8 @@
 import { describe, it, expect, vi } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archiveTasks } from "../tasks/archive"
-import { stampVerified } from "../tasks/verify-stamp"
+import { archiveTasks } from "../task/archive"
+import { stampVerified } from "../task/verify-stamp"
 import { tempDir } from "./helpers"
 
 // 临时任务区

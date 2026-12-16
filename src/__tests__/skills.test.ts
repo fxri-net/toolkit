@@ -6,8 +6,8 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { dirname, join, normalize } from "node:path"
 import { pathToFileURL } from "node:url"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { removeArtifact } from "../skills/source/artifact"
-import { buildSessionPreflight } from "../skills/version-status"
+import { removeArtifact } from "../skill/source/artifact"
+import { buildSessionPreflight } from "../skill/version-status"
 import { CHARTER_MARKER_VERSION } from "../charter/format"
 import {
   AGENT_SKILL_DIRS,
@@ -39,15 +39,15 @@ import {
   resolveSource,
   setPackageRootForTest,
   skillsLinkDir,
-  skillsPackageDir,
-  skillsSourceDir,
-  skillsStateFile,
+  skillPackageDir,
+  skillSourceDir,
+  skillStateFile,
   skillsStatus,
   skillTargetLabel,
   writeSkillsInstallConfig,
-} from "../skills"
+} from "../skill"
 import { tempDir } from "./helpers"
-import { isSameDir } from "../skills/source/paths"
+import { isSameDir } from "../skill/source/paths"
 
 // 目录内容比对：文本按同一性、二进制按字节；用于技能副本的幂等判断
 describe("目录内容比对", () => {
@@ -116,7 +116,7 @@ function writeState(targets: Array<{ dir: string; links?: string[]; copies?: str
   mkdirSync(join(home, ".agents"), { recursive: true })
   const now = new Date().toISOString()
   const data = { version: 1, updatedAt: now, targets: targets.map((t) => ({ dir: t.dir, updatedAt: now, links: t.links ?? [], copies: t.copies ?? [] })) }
-  writeFileSync(skillsStateFile(), `${JSON.stringify(data, null, 2)}\n`, "utf8")
+  writeFileSync(skillStateFile(), `${JSON.stringify(data, null, 2)}\n`, "utf8")
 }
 
 // 取状态文件里某个目标目录的登记（新结构 sources → targets）
@@ -191,9 +191,9 @@ describe("skill session preflight", () => {
 
 describe("包根与技能真源定位", () => {
   it("包根指向本仓库，真源为包内 skills/", () => {
-    const root = skillsPackageDir()
+    const root = skillPackageDir()
     expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).name).toBe("@fxri/toolkit")
-    expect(skillsSourceDir()).toBe(join(root, "skills"))
+    expect(skillSourceDir()).toBe(join(root, "skills"))
   })
 
   it("列出包内技能且按名称排序（只认含 SKILL.md 的目录）", () => {
@@ -276,7 +276,7 @@ function skillFileRefs(content: string): string[] {
 
 // 解析技能文档中的引用路径：同技能内 references/ 相对文档目录，`<技能>/references/…` 形态相对 skills 根
 function resolveSkillRef(skillDir: string, doc: string, ref: string): string | null {
-  const candidates = [normalize(join(skillDir, doc, "..", ref)), normalize(join(skillsSourceDir(), ref))]
+  const candidates = [normalize(join(skillDir, doc, "..", ref)), normalize(join(skillSourceDir(), ref))]
   return candidates.find((p) => existsSync(p)) ?? null
 }
 
@@ -309,7 +309,7 @@ describe("技能作者侧核对清单项门禁", () => {
     }
   })
 
-  // 技能体量检查归 src/skills/lint.ts（12000 硬上限 / 8000 告警线），不在此重复
+  // 技能体量检查归 src/skill/lint.ts（12000 硬上限 / 8000 告警线），不在此重复
 
   it("技能文档引用的 references / assets 相对路径均指向真实文件", () => {
     for (const skill of listPackageSkills()) {
@@ -370,9 +370,9 @@ describe("pnpmStableEntry 稳定入口解析", () => {
   })
 
   it("本仓库根不在 node_modules/.pnpm 之下，锚点回落真源（两者等价）", () => {
-    const pkgRoot = skillsPackageDir()
+    const pkgRoot = skillPackageDir()
     expect(pnpmStableEntry(pkgRoot)).toBe("")
-    expect(skillsLinkDir()).toBe(skillsSourceDir())
+    expect(skillsLinkDir()).toBe(skillSourceDir())
   })
 })
 
@@ -667,7 +667,7 @@ describe("installSkills 安装", () => {
     expect(primary.created).toEqual(report.skills)
     expect(primary.links).toEqual(report.skills)
     expect(existsSync(primaryDir())).toBe(false)
-    expect(existsSync(skillsStateFile())).toBe(false)
+    expect(existsSync(skillStateFile())).toBe(false)
   })
 
   it("默认软链到真源并写入状态文件", () => {
@@ -675,7 +675,7 @@ describe("installSkills 安装", () => {
     const primary = targetOf(report, "primary")
     expect(primary.created).toEqual(report.skills)
     for (const name of report.skills) {
-      expect(isLinkTo(join(primaryDir(), name), join(skillsSourceDir(), name))).toBe(true)
+      expect(isLinkTo(join(primaryDir(), name), join(skillSourceDir(), name))).toBe(true)
     }
     const primaryState = readSkillsState()?.sources["toolkit"]?.targets[0]
     expect(primaryState?.dir).toBe(primaryDir())
@@ -711,7 +711,7 @@ describe("installSkills 安装", () => {
     expect(readFileSync(dest, "utf8")).toBe("drifted")
     const again = installSkills({ copy: true })
     expect(targetOf(again, "primary").updated).toContain(name)
-    expect(readFileSync(dest, "utf8")).toBe(readFileSync(join(skillsSourceDir(), name, "SKILL.md"), "utf8"))
+    expect(readFileSync(dest, "utf8")).toBe(readFileSync(join(skillSourceDir(), name, "SKILL.md"), "utf8"))
   })
 
   it("同名普通文件视为冲突默认跳过，status 报冲突", () => {
@@ -732,7 +732,7 @@ describe("installSkills 安装", () => {
     expect(readFileSync(join(dest, "SKILL.md"), "utf8")).toBe("user made")
     const forced = installSkills({ force: true })
     expect(targetOf(forced, "primary").updated).toContain(name)
-    expect(isLinkTo(dest, join(skillsSourceDir(), name))).toBe(true)
+    expect(isLinkTo(dest, join(skillSourceDir(), name))).toBe(true)
   })
 
   it("指向别处的链接在 status 报错并在下次安装重建", () => {
@@ -743,14 +743,14 @@ describe("installSkills 安装", () => {
     symlinkSync(other, join(primaryDir(), name), LINK_TYPE)
     expect(stateOf(primaryDir(), name)).toBe("wrong")
     expect(targetOf(installSkills(), "primary").updated).toContain(name)
-    expect(isLinkTo(join(primaryDir(), name), join(skillsSourceDir(), name))).toBe(true)
+    expect(isLinkTo(join(primaryDir(), name), join(skillSourceDir(), name))).toBe(true)
   })
 
   it("悬空链接在 status 报悬空并在下次安装重建", () => {
     const ghost = "fxri-ghost"
     mkdirSync(primaryDir(), { recursive: true })
     // 真源缺失的链接：指向包内不存在的技能目录，且由状态文件记载使其纳入比对
-    symlinkSync(join(skillsSourceDir(), ghost), join(primaryDir(), ghost), LINK_TYPE)
+    symlinkSync(join(skillSourceDir(), ghost), join(primaryDir(), ghost), LINK_TYPE)
     writeState([{ dir: primaryDir(), links: [ghost] }])
     expect(stateOf(primaryDir(), ghost)).toBe("dangling")
     const report = installSkills()
@@ -791,7 +791,7 @@ describe("hasGlobalSkillsInstalled 安装态探测", () => {
   it("无状态文件或状态文件损坏时视为未安装", () => {
     expect(hasGlobalSkillsInstalled()).toBe(false)
     mkdirSync(join(home, ".agents"), { recursive: true })
-    writeFileSync(skillsStateFile(), "{ 非法 json", "utf8")
+    writeFileSync(skillStateFile(), "{ 非法 json", "utf8")
     expect(hasGlobalSkillsInstalled()).toBe(false)
   })
 
@@ -834,7 +834,7 @@ describe("skillsStatus 现场状态", () => {
   it("来源真源不可读时版本取自登记并打标", () => {
     mkdirSync(join(home, ".agents"), { recursive: true })
     writeFileSync(
-      skillsStateFile(),
+      skillStateFile(),
       JSON.stringify({
         format: "fxri.toolkit.skills-state",
         schemaVersion: 1,
@@ -892,12 +892,12 @@ describe("skillsStatus 现场状态", () => {
 
   it("状态文件损坏时按未安装处理，不影响技能比对", () => {
     mkdirSync(join(home, ".agents"), { recursive: true })
-    writeFileSync(skillsStateFile(), "{ 非法 json", "utf8")
+    writeFileSync(skillStateFile(), "{ 非法 json", "utf8")
     expect(readSkillsState()).toBeNull()
     const status = skillsStatus()
     expect(status.stateExists).toBe(false)
     expect(status.targets.find((t) => t.kind === "primary")?.items.every((i) => i.state === "missing")).toBe(true)
-    writeFileSync(skillsStateFile(), JSON.stringify({ version: 1, updatedAt: "", targets: "broken" }), "utf8")
+    writeFileSync(skillStateFile(), JSON.stringify({ version: 1, updatedAt: "", targets: "broken" }), "utf8")
     expect(readSkillsState()).toBeNull()
   })
 
@@ -915,8 +915,8 @@ describe("skillsStatus 现场状态", () => {
       targets: Array<{ kind: string; dir: string; items: Array<{ name: string; state: string; version: string }> }>
     }
     expect(payload.skills).toHaveLength(listPackageSkills().length)
-    expect(payload.source).toBe(skillsSourceDir())
-    expect(payload.stateFile).toBe(skillsStateFile())
+    expect(payload.source).toBe(skillSourceDir())
+    expect(payload.stateFile).toBe(skillStateFile())
     expect(payload.canonicalReaders).toEqual([])
     // 磁盘基准值：与会话上下文里技能正文声明的版本比对，判断上下文是否已过期
     expect(payload.skillVersions).toEqual(Object.fromEntries(listPackageSkills().map((s) => [s.name, s.version])))
@@ -961,10 +961,10 @@ describe("removeSkills 精确清理", () => {
     const preview = removeSkills({ dryRun: true })
     expect(preview.targets[0]!.removed).toEqual(installed.skills)
     expect(existsSync(join(primaryDir(), installed.skills[0]!, "SKILL.md"))).toBe(true)
-    expect(existsSync(skillsStateFile())).toBe(true)
+    expect(existsSync(skillStateFile())).toBe(true)
     const done = removeSkills()
     expect(done.stateRemoved).toBe(true)
-    expect(existsSync(skillsStateFile())).toBe(false)
+    expect(existsSync(skillStateFile())).toBe(false)
     expect(existsSync(join(primaryDir(), installed.skills[0]!))).toBe(false)
   })
 
@@ -973,7 +973,7 @@ describe("removeSkills 精确清理", () => {
     const name = installed.skills[0]!
     expect(lstatSync(join(primaryDir(), name)).isSymbolicLink()).toBe(true)
     removeSkills()
-    expect(existsSync(join(skillsSourceDir(), name, "SKILL.md"))).toBe(true)
+    expect(existsSync(join(skillSourceDir(), name, "SKILL.md"))).toBe(true)
   })
 
   it("现场被改动（指向别处 / 内容漂移 / 变成普通文件）时跳过并保留状态文件", () => {
@@ -991,7 +991,7 @@ describe("removeSkills 精确清理", () => {
     const report = removeSkills()
     expect(report.targets[0]!.skippedForeign.sort()).toEqual([wrongName, driftName, fileLike].sort())
     expect(report.stateRemoved).toBe(false)
-    expect(existsSync(skillsStateFile())).toBe(true)
+    expect(existsSync(skillStateFile())).toBe(true)
     expect(existsSync(join(primaryDir(), driftName))).toBe(true)
   })
 
@@ -1025,8 +1025,8 @@ describe("autoLinkSkills 链接自愈", () => {
     mkdirSync(other, { recursive: true })
     symlinkSync(other, join(primaryDir(), wrongName), LINK_TYPE)
     expect(autoLinkSkills()).toBe(2)
-    expect(isLinkTo(join(primaryDir(), gone), join(skillsSourceDir(), gone))).toBe(true)
-    expect(isLinkTo(join(primaryDir(), wrongName), join(skillsSourceDir(), wrongName))).toBe(true)
+    expect(isLinkTo(join(primaryDir(), gone), join(skillSourceDir(), gone))).toBe(true)
+    expect(isLinkTo(join(primaryDir(), wrongName), join(skillSourceDir(), wrongName))).toBe(true)
   })
 
   it("重建时顺带剔除已不在包内的技能记录", () => {
@@ -1135,8 +1135,8 @@ describe("autoLinkSkills 实体产物开关", () => {
     expect(links).toContain(wrongName)
     expect(lstatSync(foreign).isSymbolicLink()).toBe(false)
     expect(readFileSync(join(foreign, "SKILL.md"), "utf8")).toBe("user dir")
-    expect(isLinkTo(join(primaryDir(), goneName), join(skillsSourceDir(), goneName))).toBe(true)
-    expect(isLinkTo(join(primaryDir(), wrongName), join(skillsSourceDir(), wrongName))).toBe(true)
+    expect(isLinkTo(join(primaryDir(), goneName), join(skillSourceDir(), goneName))).toBe(true)
+    expect(isLinkTo(join(primaryDir(), wrongName), join(skillSourceDir(), wrongName))).toBe(true)
   })
 
   it("未配置开关时实体目录默认不动，并上报非本包条目", () => {
@@ -1155,7 +1155,7 @@ describe("autoLinkSkills 实体产物开关", () => {
     writeFileSync(join(home, ".toolkitrc.json"), JSON.stringify({ skills: { autoLinkReplaceForeign: true } }), "utf8")
     resetToolkitConfigCache()
     expect(autoLinkSkills()).toBe(1)
-    expect(isLinkTo(dest, join(skillsSourceDir(), installed.skills[0]!))).toBe(true)
+    expect(isLinkTo(dest, join(skillSourceDir(), installed.skills[0]!))).toBe(true)
   })
 })
 
@@ -1188,7 +1188,7 @@ describe("悬空链接判定与自动清理", () => {
     rmSync(join(primaryDir(), name), { recursive: true, force: true })
     symlinkSync(join(home, "stale-segment", name), join(primaryDir(), name), LINK_TYPE)
     expect(autoLinkSkills()).toBe(1)
-    expect(isLinkTo(join(primaryDir(), name), join(skillsSourceDir(), name))).toBe(true)
+    expect(isLinkTo(join(primaryDir(), name), join(skillSourceDir(), name))).toBe(true)
   })
 
   it("指向别处且内容仍一致的健康链接不受影响（路径不同不等于内容不同）", () => {
@@ -1196,7 +1196,7 @@ describe("悬空链接判定与自动清理", () => {
     const name = listPackageSkills().find((skill) => skill.tier === "core")!.name
     // 整目录复制真源到异地再链接过去：内容逐字一致即视为正常，避免体检假警
     const mirror = join(home, "mirror", name)
-    cpSync(join(skillsSourceDir(), name), mirror, { recursive: true })
+    cpSync(join(skillSourceDir(), name), mirror, { recursive: true })
     mkdirSync(primaryDir(), { recursive: true })
     symlinkSync(mirror, join(primaryDir(), name), LINK_TYPE)
     expect(stateOf(primaryDir(), name)).toBe("link")

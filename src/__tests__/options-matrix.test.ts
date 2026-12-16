@@ -4,9 +4,9 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest"
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { removeArtifact } from "../skills/source/artifact"
+import { removeArtifact } from "../skill/source/artifact"
 import { JSON_ENVELOPE_VERSION } from "../json-output"
-import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
+import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 
 // 沙箱路径用 vi.hoisted 构造（mock 工厂早于模块顶层求值执行，不能引用未初始化的顶层变量）
 const sandbox = vi.hoisted(() => {
@@ -45,9 +45,9 @@ vi.mock("@inquirer/prompts", () => ({
 // 沙箱内固定路径
 const homeDir = join(sandbox, "home")
 // 始终不存在的任务目录：验证默认容错为空结果（--strict 才报错）
-const missingTasksDir = join(sandbox, "missing-tasks")
-// init 用例专用目录（会被真实创建，故与 missingTasksDir 分开）
-const initTasksDir = join(sandbox, "init-tasks")
+const missingTaskDir = join(sandbox, "missing-tasks")
+// init 用例专用目录（会被真实创建，故与 missingTaskDir 分开）
+const initTaskDir = join(sandbox, "init-tasks")
 // config 用例专用起点目录（空目录，避免向上查找到仓库根）
 const cfgDir = join(sandbox, "cfg-cwd")
 // 升级缓存落 home 沙箱的新缓存目录；tmpdir mock 仅用于旧缓存兼容路径
@@ -148,14 +148,14 @@ afterEach(() => {
 
 describe("tasks 域 --status 取值采纳", () => {
   it("全部合法：采纳过滤，退出码 0 且无告警", async () => {
-    const r = await runCli(["task", "--dir", missingTasksDir, "--status", "已完成,进行中"])
+    const r = await runCli(["task", "--dir", missingTaskDir, "--status", "已完成,进行中"])
     expect(r.code).toBe(0)
     expect(r.err).toHaveLength(0)
     expect(r.warn.join("\n")).not.toContain("非法")
   })
 
   it("全部非法：报错退出且不产出结果", async () => {
-    const r = await runCli(["task", "--dir", missingTasksDir, "--status", "bogus"])
+    const r = await runCli(["task", "--dir", missingTaskDir, "--status", "bogus"])
     expect(r.code).toBe(1)
     expect(r.err.join("\n")).toContain("全部取值非法")
     // 结果通道保持干净：报错后不再渲染总览
@@ -163,20 +163,20 @@ describe("tasks 域 --status 取值采纳", () => {
   })
 
   it("部分非法：告警剔除非法值后继续", async () => {
-    const r = await runCli(["task", "--dir", missingTasksDir, "--status", "bogus,已完成"])
+    const r = await runCli(["task", "--dir", missingTaskDir, "--status", "bogus,已完成"])
     expect(r.code).toBe(0)
     expect(r.warn.join("\n")).toContain("忽略非法状态值")
     expect(r.warn.join("\n")).toContain("bogus")
   })
 
   it("全部非法 + --format json：stdout 仍无结果输出", async () => {
-    const r = await runCli(["task", "--dir", missingTasksDir, "--status", "bogus", "--format", "json"])
+    const r = await runCli(["task", "--dir", missingTaskDir, "--status", "bogus", "--format", "json"])
     expect(r.code).toBe(1)
     expect(r.log).toHaveLength(0)
   })
 
   it("stats 子命令与总览同口径：全部非法同样报错退出", async () => {
-    const r = await runCli(["task", "stats", "--dir", missingTasksDir, "--status", "bogus"])
+    const r = await runCli(["task", "stats", "--dir", missingTaskDir, "--status", "bogus"])
     expect(r.code).toBe(1)
     expect(r.err.join("\n")).toContain("全部取值非法")
   })
@@ -184,55 +184,55 @@ describe("tasks 域 --status 取值采纳", () => {
 
 describe("tasks 域其余选项与互斥", () => {
   it("--view 非法：总览与 stats 均报错退出", async () => {
-    const overview = await runCli(["task", "--dir", missingTasksDir, "--view", "bogus"])
+    const overview = await runCli(["task", "--dir", missingTaskDir, "--view", "bogus"])
     expect(overview.code).toBe(1)
     expect(overview.err.join("\n")).toContain("非法视图")
-    const stats = await runCli(["task", "stats", "--dir", missingTasksDir, "--view", "bogus"])
+    const stats = await runCli(["task", "stats", "--dir", missingTaskDir, "--view", "bogus"])
     expect(stats.code).toBe(1)
     expect(stats.err.join("\n")).toContain("非法视图")
   })
 
   it("--date 与 --since 互斥：报错退出", async () => {
-    const r = await runCli(["task", "--dir", missingTasksDir, "--date", "2026-01-01", "--since", "2026-01-01"])
+    const r = await runCli(["task", "--dir", missingTaskDir, "--date", "2026-01-01", "--since", "2026-01-01"])
     expect(r.code).toBe(1)
     expect(r.err.join("\n")).toContain("不能与")
   })
 
   it("tasks export：写出文件并退出 0", async () => {
     const out = join(sandbox, "tasks-export.csv")
-    const r = await runCli(["task", "export", out, "--dir", missingTasksDir])
+    const r = await runCli(["task", "export", out, "--dir", missingTaskDir])
     expect(r.code).toBe(0)
     expect(existsSync(out)).toBe(true)
   })
 
   it("--format 非 json：报错退出", async () => {
-    const r = await runCli(["task", "--dir", missingTasksDir, "--format", "yaml"])
+    const r = await runCli(["task", "--dir", missingTaskDir, "--format", "yaml"])
     expect(r.code).toBe(1)
     expect(r.err.join("\n")).toContain("仅支持 json")
   })
 
   it("未知子命令：报错退出且不静默回落总览", async () => {
-    const r = await runCli(["task", "bogus", "--dir", missingTasksDir])
+    const r = await runCli(["task", "bogus", "--dir", missingTaskDir])
     expect(r.code).toBe(1)
     expect(r.log).toHaveLength(0)
   })
 
   it("--strict 目录不存在报错退出；默认容错为空结果", async () => {
-    const strict = await runCli(["task", "--dir", missingTasksDir, "--strict"])
+    const strict = await runCli(["task", "--dir", missingTaskDir, "--strict"])
     expect(strict.code).toBe(1)
     expect(strict.err.join("\n")).toContain("任务目录不存在")
-    const lenient = await runCli(["task", "--dir", missingTasksDir])
+    const lenient = await runCli(["task", "--dir", missingTaskDir])
     expect(lenient.code).toBe(0)
   })
 
   it("tasks import 非法目标：报错退出", async () => {
-    const r = await runCli(["task", "import", join(sandbox, "a.csv"), "--dir", missingTasksDir, "--target", "bogus"])
+    const r = await runCli(["task", "import", join(sandbox, "a.csv"), "--dir", missingTaskDir, "--target", "bogus"])
     expect(r.code).toBe(1)
     expect(r.err.join("\n")).toContain("非法导入目标")
   })
 
   it("tasks import 源文件不存在：报错退出", async () => {
-    const r = await runCli(["task", "import", join(sandbox, "nope.csv"), "--dir", missingTasksDir])
+    const r = await runCli(["task", "import", join(sandbox, "nope.csv"), "--dir", missingTaskDir])
     expect(r.code).toBe(1)
     expect(r.err.join("\n")).toContain("导入失败")
   })
@@ -641,7 +641,7 @@ describe("顶层命令与外部域", () => {
   })
 
   it("charter status：只读体检退出码 0", async () => {
-    const r = await runCli(["charter", "status", "--path", missingTasksDir])
+    const r = await runCli(["charter", "status", "--path", missingTaskDir])
     expect(r.code).toBe(0)
   })
 
@@ -652,8 +652,8 @@ describe("顶层命令与外部域", () => {
   })
 
   it("tasks list 等价于裸 tasks 看板", async () => {
-    const board = await runCli(["task", "--dir", missingTasksDir])
-    const list = await runCli(["task", "list", "--dir", missingTasksDir])
+    const board = await runCli(["task", "--dir", missingTaskDir])
+    const list = await runCli(["task", "list", "--dir", missingTaskDir])
     expect(list.code).toBe(0)
     expect(list.log).toEqual(board.log)
   })
@@ -715,10 +715,10 @@ describe("顶层命令与外部域", () => {
   it("task init：建出任务区骨架，且未安装全局技能时提示 toolkit skill install（N9）", async () => {
     // cwd 指到沙箱：init 以 process.cwd() 为 .gitignore 写入落点，不隔离会把忽略片段写进本仓库根
     vi.spyOn(process, "cwd").mockReturnValue(sandbox)
-    const r = await runCli(["task", "init", "--dir", initTasksDir])
+    const r = await runCli(["task", "init", "--dir", initTaskDir])
     expect(r.code).toBe(0)
-    expect(existsSync(join(initTasksDir, "active"))).toBe(true)
-    expect(existsSync(join(initTasksDir, "archive"))).toBe(true)
+    expect(existsSync(join(initTaskDir, "active"))).toBe(true)
+    expect(existsSync(join(initTaskDir, "archive"))).toBe(true)
     const text = r.log.join("\n")
     expect(text).toContain("toolkit skill install")
     // 首次提示先给本机入口，在线链接标注可选，离线环境也能自助
@@ -746,12 +746,12 @@ describe("tasks check 装配位：变更集缺前缀并入软告警", () => {
       return { ...actual, findUntypedChangesetEntries: () => [{ file: ".changeset/probe.md", line: 1, count: 2 }] }
     })
     try {
-      const on = await runCli(["task", "check", "--dir", missingTasksDir])
+      const on = await runCli(["task", "check", "--dir", missingTaskDir])
       expect(on.log.join("\n")).toContain("⚠️ 警告 1 项")
       expect(on.log.join("\n")).toContain(".changeset/probe.md:1: 变更集条目缺类型前缀（本文件 2 条）")
       expect(on.code).toBe(0)
 
-      const off = await runCli(["task", "check", "--dir", missingTasksDir, "--no-warn"])
+      const off = await runCli(["task", "check", "--dir", missingTaskDir, "--no-warn"])
       expect(off.log.join("\n")).not.toContain("缺类型前缀")
       expect(off.log.join("\n")).toContain("（软告警已关闭，警告不展示）")
     } finally {
@@ -772,7 +772,7 @@ describe("升级检查提示收口（成功才提示，帮助 / 失败静默）"
   })
 
   it("成功命令提示；帮助、业务失败、解析失败均不提示", async () => {
-    const ok = await runCli(["task", "--dir", missingTasksDir])
+    const ok = await runCli(["task", "--dir", missingTaskDir])
     expect(ok.code).toBe(0)
     expect(ok.log.join("\n")).toContain("99.0.0")
 
@@ -780,11 +780,11 @@ describe("升级检查提示收口（成功才提示，帮助 / 失败静默）"
     expect(helper.code).toBe(0)
     expect(helper.err.join("\n")).not.toContain("99.0.0")
 
-    const bizFail = await runCli(["task", "--dir", missingTasksDir, "--status", "bogus"])
+    const bizFail = await runCli(["task", "--dir", missingTaskDir, "--status", "bogus"])
     expect(bizFail.code).toBe(1)
     expect(bizFail.err.join("\n")).not.toContain("99.0.0")
 
-    const parseFail = await runCli(["task", "--dir", missingTasksDir, "--view", "bogus"])
+    const parseFail = await runCli(["task", "--dir", missingTaskDir, "--view", "bogus"])
     expect(parseFail.code).toBe(1)
     expect(parseFail.err.join("\n")).not.toContain("99.0.0")
   })

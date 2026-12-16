@@ -5,7 +5,7 @@ import { getHomeDir } from "../config"
 import { backupRoot, cacheRoot, isLegacyHistoryEntry } from "../runtime-artifacts"
 import { findProjectRoot } from "../scope/paths"
 import { safeRemoveArtifact } from "../safe-remove"
-import { DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR } from "../tasks/defaults"
+import { DEFAULT_TASK_DIR, LEGACY_TASK_DIR } from "../task/defaults"
 
 export type CleanCategory = "cache" | "backup" | "history"
 export type CleanTarget = "project" | "global" | "all"
@@ -82,7 +82,7 @@ function activePlanHashes(projectRoot: string): Set<string> {
       }
     }
   }
-  for (const tasksDir of [DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR]) walk(join(projectRoot, tasksDir, "active"))
+  for (const taskDir of [DEFAULT_TASK_DIR, LEGACY_TASK_DIR]) walk(join(projectRoot, taskDir, "active"))
   return hashes
 }
 

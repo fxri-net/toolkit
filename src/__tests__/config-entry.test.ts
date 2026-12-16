@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { getConfigPath, inspectConfigLayers, resetToolkitConfigCache, rewriteLegacySections, setHomeDirForTest } from "../config"
 import { configKeyNames, getConfigKey, isConfigLayer, parseConfigValue, suggestConfigKeys } from "../config-keys"
 import { configFileForLayer, configLayerInRepo, readConfigKey, readConfigKeys, unsetConfigKey, writeConfigKey } from "../config-edit"
-import { writeProjectSkillsConfig, writeUpdateCheckSourceNotify } from "../skills/config"
+import { writeProjectSkillsConfig, writeUpdateCheckSourceNotify } from "../skill/config"
 import { COMMAND_REGISTRY, commandMigrationRows, removedCommandHint } from "../command-registry"
 import { tempDir } from "./helpers"
 
@@ -268,6 +268,21 @@ describe("旧段名迁移提示", () => {
     } finally {
       warn.mockRestore()
     }
+  })
+
+  it("usage.skills 旧键登记为待迁移但不生效", () => {
+    writeFileSync(join(project, ".toolkitrc.json"), `${JSON.stringify({ usage: { skills: { mode: "all" } } })}\n`, "utf8")
+    resetToolkitConfigCache()
+    expect(inspectConfigLayers(project).legacy).toEqual([
+      {
+        layer: "项目层",
+        file: join(project, ".toolkitrc.json"),
+        from: "usage.skills.mode",
+        to: "usage.skill.mode",
+        duplicated: false,
+        applied: false,
+      },
+    ])
   })
 
   it("同一文件同一旧段名只记录一次", () => {

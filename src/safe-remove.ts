@@ -3,7 +3,7 @@ import { existsSync, lstatSync, rmSync, rmdirSync, unlinkSync } from "node:fs"
 import { parse, resolve, dirname } from "node:path"
 import { getHomeDir } from "./config"
 import { isHomeDirectory } from "./scope/paths"
-import { isEmptyDir, isInside, pathKey } from "./skills/source/paths"
+import { isEmptyDir, isInside, pathKey } from "./skill/source/paths"
 
 // 技能名 / 状态条目名：必须是单段名，避免 join 后越出目标目录
 export function isSingleSegmentName(name: string): boolean {

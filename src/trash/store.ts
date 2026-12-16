@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { getHomeDir } from "../config"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { assertWithinRoot, isSingleSegmentName, rootForPath, safeRemoveArtifact } from "../safe-remove"
-import { isInside as isPathInside } from "../skills/source/paths"
+import { isInside as isPathInside } from "../skill/source/paths"
 import { isContractVersion, type ContractVersion } from "../contract-version"
 
 // 回收站清单契约版本：内部台账，独立升版

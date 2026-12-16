@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { runGuard } from "../scope/guard"
 import { resetScopeCache } from "../scope/load"
-import { autoLinkSkills, installSkills, isSkillGateShell, isSkillGated, listPackageSkills, readSkillsDeliveryConfig, readSkillsInstallConfig, readSkillsState, removeSkills, resetSkillGateWarnings, resetSkillsRootCache, setPackageRootForTest, skillsSourceDir, skillsStateFile, skillsStatus } from "../skills"
+import { autoLinkSkills, installSkills, isSkillGateShell, isSkillGated, listPackageSkills, readSkillsDeliveryConfig, readSkillsInstallConfig, readSkillsState, removeSkills, resetSkillGateWarnings, resetSkillsRootCache, setPackageRootForTest, skillSourceDir, skillStateFile, skillsStatus } from "../skill"
 import { tempDir } from "./helpers"
 
 // 默认全部技能都被接管（include: ["*"]）
@@ -181,7 +181,7 @@ describe("内容闸门安装形态", () => {
     installSkills({ gate: true })
     removeSkills()
     for (const name of ALL_SKILLS) expect(existsSync(join(primaryDir(), name))).toBe(false)
-    expect(existsSync(skillsStateFile())).toBe(false)
+    expect(existsSync(skillStateFile())).toBe(false)
   })
 
   it("闸门开启时 autoLink 不改写入口壳", () => {
@@ -218,7 +218,7 @@ describe("guard 契约", () => {
     const io = capture()
     const code = runGuard("fxri-plan-task")
     expect(code).toBe(0)
-    expect(io.out()).toBe(readFileSync(join(skillsSourceDir(), "fxri-plan-task", "SKILL.md"), "utf8"))
+    expect(io.out()).toBe(readFileSync(join(skillSourceDir(), "fxri-plan-task", "SKILL.md"), "utf8"))
     expect(io.err()).toContain("参考文件目录")
   })
 
@@ -272,7 +272,7 @@ describe("guard 契约", () => {
     resetScopeCache()
     const gated = capture()
     expect(runGuard("fxri-plan-task")).toBe(0)
-    expect(gated.out()).toBe(readFileSync(join(skillsSourceDir(), "fxri-plan-task", "SKILL.md"), "utf8"))
+    expect(gated.out()).toBe(readFileSync(join(skillSourceDir(), "fxri-plan-task", "SKILL.md"), "utf8"))
   })
 
   it("未知技能与路径穿越均拒绝，退出码 1", () => {
@@ -323,7 +323,7 @@ describe("guard 契约", () => {
         targets: builtin.targets.map((target) => ({ ...target, entries: [{ name: "other-skill", version: "1.0.0", mode: "copy" }] })),
       }),
     )
-    writeFileSync(skillsStateFile(), JSON.stringify(state))
+    writeFileSync(skillStateFile(), JSON.stringify(state))
     resetSkillsRootCache()
     const item = skillsStatus()
       .targets.flatMap((target) => target.items)
@@ -341,7 +341,7 @@ describe("guard 契约", () => {
     writeFileSync(join(sourceRoot, "ext-skill", "SKILL.md"), body)
     mkdirSync(join(home, ".agents"), { recursive: true })
     writeFileSync(
-      skillsStateFile(),
+      skillStateFile(),
       JSON.stringify({
         format: "fxri.toolkit.skills-state",
         schemaVersion: 1,

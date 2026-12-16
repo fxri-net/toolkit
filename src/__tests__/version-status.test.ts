@@ -4,9 +4,9 @@ import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vites
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
-import { collectSkillVersionUpdates } from "../skills/version-status"
-import { writeSkillsState } from "../skills/state"
-import type { SkillsState, StateMode } from "../skills/types"
+import { collectSkillVersionUpdates } from "../skill/version-status"
+import { writeSkillsState } from "../skill/state"
+import type { SkillsState, StateMode } from "../skill/types"
 
 const sandbox = `${(process.env.TEMP || process.env.TMP || "/tmp").replace(/[\\/]+$/, "")}/fxts-tk-version-status-${process.pid.toString(36)}`
 const home = join(sandbox, "home")
@@ -20,8 +20,8 @@ const originalCwd = process.cwd()
 // 目标侧版本读取计数：验证多目标同源时按真实路径去重，只读一次
 const readCounter = vi.hoisted(() => ({ targetReads: 0 }))
 
-vi.mock("../skills/source", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../skills/source")>()
+vi.mock("../skill/source", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../skill/source")>()
   return {
     ...actual,
     readSkillVersion: (dir: string) => {

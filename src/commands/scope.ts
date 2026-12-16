@@ -14,7 +14,7 @@ import { assertChoice, confirmWrite, fail } from "../cli-ui"
 import { describePlan, modeLabel, planAdd, planDefault, planRemove, planReset, readScopeState, type ScopeList, type RemoveFrom } from "../scope/edit"
 import { applyScopePlan } from "../scope/apply"
 import { isLegacyPolicyId } from "../scope/policy"
-import { deliveryModeLabel } from "../skills/delivery"
+import { deliveryModeLabel } from "../skill/delivery"
 import { analyzeSkillLinkage, formatLinkageHints, listInstalledSkillNames } from "../scope/linkage"
 import {
   POLICY_LAYERS,
