@@ -1,510 +1,157 @@
 {
   "checks": {
-    "consistency": [
-      "node",
-      "scripts/check-consistency.mjs"
-    ],
-    "selfCheck": [
-      "node",
-      "scripts/verify.mjs",
-      "--preflight"
-    ],
-    "coverage": [
-      "node",
-      "scripts/check-coverage.mjs",
-      "--no-floors",
-      "--task-level"
-    ]
+    "consistency": ["node", "scripts/check-consistency.mjs"],
+    "selfCheck": ["node", "scripts/verify.mjs", "--preflight"],
+    "coverage": ["node", "scripts/check-coverage.mjs", "--no-floors", "--task-level"]
   },
   "testAliases": {
-    "src/config-edit.ts": [
-      "src/__tests__/config-entry.test.ts"
-    ],
-    "src/charter/shape.ts": [
-      "src/__tests__/conventions-status.test.ts"
-    ],
-    "src/charter/status.ts": [
-      "src/__tests__/conventions-status.test.ts"
-    ],
-    "src/charter/compact.ts": [
-      "src/__tests__/conventions-format.test.ts"
-    ],
-    "src/charter/cells.ts": [
-      "src/__tests__/charter.test.ts",
-      "src/__tests__/conventions-status.test.ts"
-    ],
-    "src/charter/format.ts": [
-      "src/__tests__/conventions-format.test.ts",
-      "src/__tests__/conventions-status.test.ts"
-    ],
-    "src/commands/privacy.ts": [
-      "src/__tests__/command-registry.test.ts",
-      "src/__tests__/privacy-scan.test.ts"
-    ],
-    "src/scope/guard.ts": [
-      "src/__tests__/skills-gate.test.ts",
-      "src/__tests__/skills-project-delivery.test.ts"
-    ],
-    "src/task/external-dir.ts": [
-      "src/__tests__/tasks-shared-root.test.ts"
-    ],
-    "src/task/defaults.ts": [
-      "src/__tests__/task-paths.test.ts"
-    ],
-    "src/task/migrate.ts": [
-      "src/__tests__/upgrade.test.ts"
-    ],
-    "src/task/scope-default.ts": [
-      "src/__tests__/task-edit.test.ts"
-    ],
-    "src/upgrade/apply.ts": [
-      "src/__tests__/upgrade.test.ts",
-      "src/__tests__/upgrade-archive-precision.test.ts"
-    ],
-    "src/upgrade/types.ts": [
-      "src/__tests__/upgrade.test.ts"
-    ],
-    "src/skill/project-dirs.ts": [
-      "src/__tests__/skills.test.ts",
-      "src/__tests__/options-matrix.test.ts",
-      "src/__tests__/task-init.test.ts"
-    ],
-    "src/docs/theme.ts": [
-      "src/__tests__/docs-theme.test.ts"
-    ],
-    "src/docs/config.ts": [
-      "src/__tests__/docs-config.test.ts"
-    ],
-    "src/docs/nav-format.ts": [
-      "src/__tests__/docs-nav.test.ts",
-      "src/__tests__/docs-config.test.ts"
-    ],
-    "src/docs/dist.ts": [
-      "src/__tests__/docs-dist.test.ts"
-    ],
-    "src/docs/ignore.ts": [
-      "src/__tests__/docs-ignore.test.ts"
-    ],
-    "src/docs/migrate.ts": [
-      "src/__tests__/docs-migrate.test.ts"
-    ],
-    "src/docs/nav.ts": [
-      "src/__tests__/docs-nav.test.ts"
-    ],
-    "src/docs/titles.ts": [
-      "src/__tests__/docs-titles.test.ts"
-    ],
-    "src/privacy/scan.ts": [
-      "src/__tests__/privacy-scan.test.ts"
-    ],
-    "src/scope/config-file.ts": [
-      "src/__tests__/scope-edit.test.ts"
-    ],
-    "src/scope/decide.ts": [
-      "src/__tests__/scope-decide.test.ts"
-    ],
-    "src/scope/glob.ts": [
-      "src/__tests__/scope-glob.test.ts"
-    ],
-    "src/scope/linkage.ts": [
-      "src/__tests__/scope-linkage.test.ts"
-    ],
-    "src/scope/print.ts": [
-      "src/__tests__/scope-print.test.ts"
-    ],
-    "src/gate/registry.ts": [
-      "src/__tests__/gate-waivers.test.ts"
-    ],
-    "src/task/archive-maintain.ts": [
-      "src/__tests__/task-archive-tools.test.ts"
-    ],
-    "src/commands/skill.ts": [
-      "src/__tests__/options-matrix.test.ts"
-    ],
-    "src/skill/install/common.ts": [
-      "src/__tests__/skills.test.ts"
-    ],
-    "src/skill/install/autolink.ts": [
-      "src/__tests__/skills.test.ts"
-    ],
-    "src/ignore/fragments.ts": [
-      "src/__tests__/task-init.test.ts"
-    ],
-    "src/skill/install/global.ts": [
-      "src/__tests__/skills.test.ts"
-    ],
-    "src/skill/install.ts": [
-      "src/__tests__/skills.test.ts"
-    ],
-    "src/skill/install/project.ts": [
-      "src/__tests__/skills.test.ts"
-    ],
-    "src/skill/lint.ts": [
-      "src/__tests__/skills-lint.test.ts"
-    ],
-    "src/skill/source/discover.ts": [
-      "src/__tests__/skills-discover-cache.test.ts",
-      "src/__tests__/skills-targets.test.ts"
-    ],
-    "src/skill/bump.ts": [
-      "src/__tests__/skills-bump.test.ts"
-    ],
-    "src/skill/source/remote.ts": [
-      "src/__tests__/skills-remote.test.ts"
-    ],
-    "src/skill/source/targets.ts": [
-      "src/__tests__/skills-targets.test.ts",
-      "src/__tests__/skills.test.ts"
-    ],
-    "src/skill/types.ts": [
-      "src/__tests__/skills.test.ts",
-      "src/__tests__/skills-targets.test.ts"
-    ],
-    "src/skill/state.ts": [
-      "src/__tests__/skills.test.ts",
-      "src/__tests__/version-status.test.ts"
-    ],
-    "src/skill/delivery.ts": [
-      "src/__tests__/skills-delivery.test.ts"
-    ],
-    "src/skill/gate.ts": [
-      "src/__tests__/skills-gate.test.ts"
-    ],
-    "src/skill/list.ts": [
-      "src/__tests__/skills-list.test.ts"
-    ],
-    "src/skill/matrix.ts": [
-      "src/__tests__/skills-matrix.test.ts"
-    ],
-    "src/skill/summary.ts": [
-      "src/__tests__/skills-summary.test.ts"
-    ],
-    "src/task/waivers.ts": [
-      "src/__tests__/gate-waivers.test.ts"
-    ],
-    "src/task/validate.ts": [
-      "src/__tests__/validate-line.test.ts"
-    ],
-    "src/task/types.ts": [
-      "src/__tests__/status-classification.test.ts"
-    ],
-    "src/task/pasted.ts": [
-      "src/__tests__/task-report.test.ts"
-    ],
-    "src/task/list.ts": [
-      "src/__tests__/list-export.test.ts"
-    ],
-    "src/task/registered-paths.ts": [
-      "src/__tests__/task-commit.test.ts"
-    ],
-    "src/task/archived-paths.ts": [
-      "src/__tests__/start-state.test.ts"
-    ],
-    "src/task/cache-key.ts": [
-      "src/__tests__/verify-stamp.test.ts"
-    ],
-    "src/task/verify-declaration.ts": [
-      "src/__tests__/task-verify.test.ts"
-    ],
-    "scripts/task-verify.json": [
-      "src/__tests__/task-verify.test.ts"
-    ],
-    "src/changelog/audit.ts": [
-      "src/__tests__/changelog-audit.test.ts"
-    ],
-    "src/changelog/doc.ts": [
-      "src/__tests__/changelog-doc.test.ts"
-    ],
-    "src/changelog/format.ts": [
-      "src/__tests__/changelog.test.ts"
-    ],
-    "src/changelog/themes.ts": [
-      "src/__tests__/changelog-audit.test.ts"
-    ],
-    "src/changelog/synthesize.ts": [
-      "src/__tests__/changelog-audit.test.ts",
-      "src/__tests__/changelog.test.ts"
-    ],
-    "src/changelog/notes.ts": [
-      "src/__tests__/changelog.test.ts"
-    ],
-    "src/commands/release.ts": [
-      "src/__tests__/changelog.test.ts"
-    ],
-    "src/task/archive.ts": [
-      "src/__tests__/archive-task.test.ts"
-    ],
-    "src/task/validate-file.ts": [
-      "src/__tests__/validate-line.test.ts"
-    ],
-    "src/commands/task.ts": [
-      "src/__tests__/cli-golden.test.ts"
-    ],
-    "src/cli-main.ts": [
-      "src/__tests__/command-registry.test.ts"
-    ],
-    "src/task/import.ts": [
-      "src/__tests__/template-residue.test.ts"
-    ],
-    "src/task/archive-block.ts": [
-      "src/__tests__/normalize.test.ts"
-    ],
-    "src/config-keys.ts": [
-      "src/__tests__/config.test.ts",
-      "src/__tests__/options-matrix.test.ts"
-    ],
-    "src/upgrade/detect.ts": [
-      "src/__tests__/upgrade.test.ts"
-    ],
-    "src/upgrade/config-plan.ts": [
-      "src/__tests__/upgrade.test.ts"
-    ],
-    "src/upgrade/data.ts": [
-      "src/__tests__/upgrade.test.ts"
-    ],
-    "src/concept/tools.ts": [
-      "src/__tests__/concept-tools.test.ts"
-    ],
-    "src/runtime-artifacts.ts": [
-      "src/__tests__/artifact-naming.test.ts"
-    ],
-    "src/upgrade/backup.ts": [
-      "src/__tests__/upgrade.test.ts"
-    ],
-    "src/setup/selection.ts": [
-      "src/__tests__/setup-wizard.test.ts"
-    ],
-    "src/setup/index.ts": [
-      "src/__tests__/setup-wizard.test.ts"
-    ],
-    "src/rule/index.ts": [
-      "src/__tests__/rules.test.ts"
-    ],
-    "src/rule/targets.ts": [
-      "src/__tests__/rules.test.ts",
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/source.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/state.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/lock.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/link.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/import-line.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/render.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/migrate.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/apply.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/remove.ts": [
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/rule/select.ts": [
-      "src/__tests__/rules-select.test.ts"
-    ],
-    "src/rule/sync.ts": [
-      "src/__tests__/rules-sync.test.ts"
-    ],
-    "src/commands/rule.ts": [
-      "src/__tests__/rules-apply.test.ts",
-      "src/__tests__/cli-golden.test.ts"
-    ],
-    "src/setup/steps.ts": [
-      "src/__tests__/setup-wizard.test.ts",
-      "src/__tests__/rules-apply.test.ts"
-    ],
-    "src/workspace/shell.ts": [
-      "src/__tests__/workspace-shell.test.ts"
-    ],
-    "src/commands/workspace.ts": [
-      "src/__tests__/workspace-select-cli.test.ts",
-      "src/__tests__/options-matrix.test.ts",
-      "src/__tests__/cli-golden.test.ts"
-    ],
-    "src/commands/docs.ts": [
-      "src/__tests__/cli-golden.test.ts"
-    ],
-    "src/index.ts": [
-      "src/__tests__/api-exports.test.ts"
-    ],
-    "src/read-text.ts": [
-      "src/__tests__/bom-fix.test.ts"
-    ],
-    "src/skill/source/paths.ts": [
-      "src/__tests__/skills.test.ts"
-    ],
-    "src/privacy/paths.ts": [
-      "src/__tests__/privacy-paths.test.ts"
-    ],
-    "src/scope/edit.ts": [
-      "src/__tests__/scope-edit.test.ts"
-    ],
-    "src/scope/paths.ts": [
-      "src/__tests__/scope-resolve.test.ts"
-    ],
-    "src/scope/plan.ts": [
-      "src/__tests__/scope-plan.test.ts"
-    ],
-    "src/skill/plan.ts": [
-      "src/__tests__/skills.test.ts",
-      "src/__tests__/skills-project-delivery.test.ts"
-    ],
-    "src/version/baseline.ts": [
-      "src/__tests__/skills-bump.test.ts"
-    ],
-    "src/skill/index.ts": [
-      "src/__tests__/skills-list.test.ts"
-    ],
-    "src/skill/route.ts": [
-      "src/__tests__/skills-list.test.ts"
-    ],
-    "src/usage/sessions/index.ts": [
-      "src/__tests__/usage-sessions.test.ts"
-    ],
-    "src/usage/sessions/jsonl.ts": [
-      "src/__tests__/usage-sessions.test.ts"
-    ],
-    "src/usage/sessions/types.ts": [
-      "src/__tests__/usage-sessions.test.ts"
-    ],
-    "src/usage/sessions/leak.ts": [
-      "src/__tests__/usage-sessions.test.ts"
-    ],
-    "src/usage/adapters/standard.ts": [
-      "src/__tests__/usage-hooks.test.ts"
-    ],
-    "src/usage/transcript.ts": [
-      "src/__tests__/usage-agents.test.ts"
-    ],
-    "src/usage/record.ts": [
-      "src/__tests__/usage-record.test.ts"
-    ],
-    "src/usage/upload.ts": [
-      "src/__tests__/usage-upload.test.ts"
-    ],
-    "src/usage/interactive.ts": [
-      "src/__tests__/usage-interactive.test.ts"
-    ],
-    "src/usage/adapters/dsh.ts": [
-      "src/__tests__/usage-dsh.test.ts"
-    ],
-    "src/charter/core.ts": [
-      "src/__tests__/charter.test.ts"
-    ],
-    "src/commands/charter.ts": [
-      "src/__tests__/charter.test.ts"
-    ],
-    "src/task/report.ts": [
-      "src/__tests__/archive-brief.test.ts",
-      "src/__tests__/task-report.test.ts"
-    ],
-    "src/scope/project-root.ts": [
-      "src/__tests__/multi-project-discovery.test.ts",
-      "src/__tests__/workspace-unreadable.test.ts"
-    ],
-    "src/usage/cli/context.ts": [
-      "src/__tests__/usage-import.test.ts"
-    ],
-    "scripts/check-coverage.mjs": [
-      "src/__tests__/coverage-gate.test.ts"
-    ],
-    "scripts/verify.mjs": [
-      "src/__tests__/verify-logic.test.ts"
-    ],
-    "scripts/child-process.mjs": [
-      "src/__tests__/child-process.test.ts"
-    ],
-    "scripts/smoke-versions.mjs": [
-      "src/__tests__/smoke-versions.test.ts"
-    ],
-    "scripts/version-surfaces.mjs": [
-      "src/__tests__/version-deltas.test.ts"
-    ],
-    "scripts/check-version-deltas.mjs": [
-      "src/__tests__/version-deltas.test.ts"
-    ],
-    "scripts/check-version-markers.mjs": [
-      "src/__tests__/version-markers.test.ts"
-    ],
-    "scripts/generate-skill-dirs.mjs": [
-      "src/__tests__/generators-self-test.test.ts"
-    ],
-    "scripts/check-text-form.mjs": [
-      "src/__tests__/generators-self-test.test.ts"
-    ]
+    "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
+    "src/charter/shape.ts": ["src/__tests__/conventions-status.test.ts"],
+    "src/charter/status.ts": ["src/__tests__/conventions-status.test.ts"],
+    "src/charter/compact.ts": ["src/__tests__/conventions-format.test.ts"],
+    "src/charter/cells.ts": ["src/__tests__/charter.test.ts", "src/__tests__/conventions-status.test.ts"],
+    "src/charter/format.ts": ["src/__tests__/conventions-format.test.ts", "src/__tests__/conventions-status.test.ts"],
+    "src/commands/privacy.ts": ["src/__tests__/command-registry.test.ts", "src/__tests__/privacy-scan.test.ts"],
+    "src/scope/guard.ts": ["src/__tests__/skills-gate.test.ts", "src/__tests__/skills-project-delivery.test.ts"],
+    "src/task/external-dir.ts": ["src/__tests__/tasks-shared-root.test.ts"],
+    "src/task/defaults.ts": ["src/__tests__/task-paths.test.ts"],
+    "src/task/migrate.ts": ["src/__tests__/upgrade.test.ts"],
+    "src/task/scope-default.ts": ["src/__tests__/task-edit.test.ts"],
+    "src/upgrade/apply.ts": ["src/__tests__/upgrade.test.ts", "src/__tests__/upgrade-archive-precision.test.ts"],
+    "src/upgrade/types.ts": ["src/__tests__/upgrade.test.ts"],
+    "src/skill/project-dirs.ts": ["src/__tests__/skills.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/task-init.test.ts"],
+    "src/docs/theme.ts": ["src/__tests__/docs-theme.test.ts"],
+    "src/docs/config.ts": ["src/__tests__/docs-config.test.ts"],
+    "src/docs/nav-format.ts": ["src/__tests__/docs-nav.test.ts", "src/__tests__/docs-config.test.ts"],
+    "src/docs/dist.ts": ["src/__tests__/docs-dist.test.ts"],
+    "src/docs/ignore.ts": ["src/__tests__/docs-ignore.test.ts"],
+    "src/docs/migrate.ts": ["src/__tests__/docs-migrate.test.ts"],
+    "src/docs/nav.ts": ["src/__tests__/docs-nav.test.ts"],
+    "src/docs/titles.ts": ["src/__tests__/docs-titles.test.ts"],
+    "src/privacy/scan.ts": ["src/__tests__/privacy-scan.test.ts"],
+    "src/scope/config-file.ts": ["src/__tests__/scope-edit.test.ts"],
+    "src/scope/decide.ts": ["src/__tests__/scope-decide.test.ts"],
+    "src/scope/glob.ts": ["src/__tests__/scope-glob.test.ts"],
+    "src/scope/linkage.ts": ["src/__tests__/scope-linkage.test.ts"],
+    "src/scope/print.ts": ["src/__tests__/scope-print.test.ts"],
+    "src/gate/registry.ts": ["src/__tests__/gate-waivers.test.ts"],
+    "src/task/archive-maintain.ts": ["src/__tests__/task-archive-tools.test.ts"],
+    "src/commands/skill.ts": ["src/__tests__/options-matrix.test.ts"],
+    "src/skill/install/common.ts": ["src/__tests__/skills.test.ts"],
+    "src/skill/install/autolink.ts": ["src/__tests__/skills.test.ts"],
+    "src/ignore/fragments.ts": ["src/__tests__/task-init.test.ts"],
+    "src/skill/install/global.ts": ["src/__tests__/skills.test.ts"],
+    "src/skill/install.ts": ["src/__tests__/skills.test.ts"],
+    "src/skill/install/project.ts": ["src/__tests__/skills.test.ts"],
+    "src/skill/lint.ts": ["src/__tests__/skills-lint.test.ts"],
+    "src/skill/source/discover.ts": ["src/__tests__/skills-discover-cache.test.ts", "src/__tests__/skills-targets.test.ts"],
+    "src/skill/bump.ts": ["src/__tests__/skills-bump.test.ts"],
+    "src/skill/source/remote.ts": ["src/__tests__/skills-remote.test.ts"],
+    "src/skill/source/targets.ts": ["src/__tests__/skills-targets.test.ts", "src/__tests__/skills.test.ts"],
+    "src/skill/types.ts": ["src/__tests__/skills.test.ts", "src/__tests__/skills-targets.test.ts"],
+    "src/skill/state.ts": ["src/__tests__/skills.test.ts", "src/__tests__/version-status.test.ts"],
+    "src/skill/delivery.ts": ["src/__tests__/skills-delivery.test.ts"],
+    "src/skill/gate.ts": ["src/__tests__/skills-gate.test.ts"],
+    "src/skill/list.ts": ["src/__tests__/skills-list.test.ts"],
+    "src/skill/matrix.ts": ["src/__tests__/skills-matrix.test.ts"],
+    "src/skill/summary.ts": ["src/__tests__/skills-summary.test.ts"],
+    "src/task/waivers.ts": ["src/__tests__/gate-waivers.test.ts"],
+    "src/task/validate.ts": ["src/__tests__/validate-line.test.ts"],
+    "src/task/types.ts": ["src/__tests__/status-classification.test.ts"],
+    "src/task/pasted.ts": ["src/__tests__/task-report.test.ts"],
+    "src/task/list.ts": ["src/__tests__/list-export.test.ts"],
+    "src/task/registered-paths.ts": ["src/__tests__/task-commit.test.ts"],
+    "src/task/archived-paths.ts": ["src/__tests__/start-state.test.ts"],
+    "src/task/cache-key.ts": ["src/__tests__/verify-stamp.test.ts"],
+    "src/task/verify-declaration.ts": ["src/__tests__/task-verify.test.ts"],
+    "scripts/task-verify.json": ["src/__tests__/task-verify.test.ts"],
+    "src/changelog/audit.ts": ["src/__tests__/changelog-audit.test.ts"],
+    "src/changelog/doc.ts": ["src/__tests__/changelog-doc.test.ts"],
+    "src/changelog/format.ts": ["src/__tests__/changelog.test.ts"],
+    "src/changelog/themes.ts": ["src/__tests__/changelog-audit.test.ts"],
+    "src/changelog/synthesize.ts": ["src/__tests__/changelog-audit.test.ts", "src/__tests__/changelog.test.ts"],
+    "src/changelog/notes.ts": ["src/__tests__/changelog.test.ts"],
+    "src/commands/release.ts": ["src/__tests__/changelog.test.ts"],
+    "src/task/archive.ts": ["src/__tests__/archive-task.test.ts"],
+    "src/task/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
+    "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
+    "src/cli-main.ts": ["src/__tests__/command-registry.test.ts"],
+    "src/task/import.ts": ["src/__tests__/template-residue.test.ts"],
+    "src/task/archive-block.ts": ["src/__tests__/normalize.test.ts"],
+    "src/config-keys.ts": ["src/__tests__/config.test.ts", "src/__tests__/options-matrix.test.ts"],
+    "src/upgrade/detect.ts": ["src/__tests__/upgrade.test.ts"],
+    "src/upgrade/config-plan.ts": ["src/__tests__/upgrade.test.ts"],
+    "src/upgrade/data.ts": ["src/__tests__/upgrade.test.ts"],
+    "src/concept/tools.ts": ["src/__tests__/concept-tools.test.ts"],
+    "src/runtime-artifacts.ts": ["src/__tests__/artifact-naming.test.ts"],
+    "src/upgrade/backup.ts": ["src/__tests__/upgrade.test.ts"],
+    "src/setup/selection.ts": ["src/__tests__/setup-wizard.test.ts"],
+    "src/setup/index.ts": ["src/__tests__/setup-wizard.test.ts"],
+    "src/rule/index.ts": ["src/__tests__/rules.test.ts"],
+    "src/rule/targets.ts": ["src/__tests__/rules.test.ts", "src/__tests__/rules-apply.test.ts"],
+    "src/rule/source.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/state.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/lock.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/link.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/import-line.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/render.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/migrate.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/apply.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/remove.ts": ["src/__tests__/rules-apply.test.ts"],
+    "src/rule/select.ts": ["src/__tests__/rules-select.test.ts"],
+    "src/rule/sync.ts": ["src/__tests__/rules-sync.test.ts"],
+    "src/commands/rule.ts": ["src/__tests__/rules-apply.test.ts", "src/__tests__/cli-golden.test.ts"],
+    "src/setup/steps.ts": ["src/__tests__/setup-wizard.test.ts", "src/__tests__/rules-apply.test.ts"],
+    "src/workspace/shell.ts": ["src/__tests__/workspace-shell.test.ts"],
+    "src/commands/workspace.ts": ["src/__tests__/workspace-select-cli.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/cli-golden.test.ts"],
+    "src/commands/docs.ts": ["src/__tests__/cli-golden.test.ts"],
+    "src/index.ts": ["src/__tests__/api-exports.test.ts"],
+    "src/read-text.ts": ["src/__tests__/bom-fix.test.ts"],
+    "src/skill/source/paths.ts": ["src/__tests__/skills.test.ts"],
+    "src/privacy/paths.ts": ["src/__tests__/privacy-paths.test.ts"],
+    "src/scope/edit.ts": ["src/__tests__/scope-edit.test.ts"],
+    "src/scope/paths.ts": ["src/__tests__/scope-resolve.test.ts"],
+    "src/scope/plan.ts": ["src/__tests__/scope-plan.test.ts"],
+    "src/skill/plan.ts": ["src/__tests__/skills.test.ts", "src/__tests__/skills-project-delivery.test.ts"],
+    "src/version/baseline.ts": ["src/__tests__/skills-bump.test.ts"],
+    "src/skill/index.ts": ["src/__tests__/skills-list.test.ts"],
+    "src/skill/route.ts": ["src/__tests__/skills-list.test.ts"],
+    "src/usage/sessions/index.ts": ["src/__tests__/usage-sessions.test.ts"],
+    "src/usage/sessions/jsonl.ts": ["src/__tests__/usage-sessions.test.ts"],
+    "src/usage/sessions/types.ts": ["src/__tests__/usage-sessions.test.ts"],
+    "src/usage/sessions/leak.ts": ["src/__tests__/usage-sessions.test.ts"],
+    "src/usage/adapters/standard.ts": ["src/__tests__/usage-hooks.test.ts"],
+    "src/usage/transcript.ts": ["src/__tests__/usage-agents.test.ts"],
+    "src/usage/record.ts": ["src/__tests__/usage-record.test.ts"],
+    "src/usage/upload.ts": ["src/__tests__/usage-upload.test.ts"],
+    "src/usage/interactive.ts": ["src/__tests__/usage-interactive.test.ts"],
+    "src/usage/adapters/dsh.ts": ["src/__tests__/usage-dsh.test.ts"],
+    "src/charter/core.ts": ["src/__tests__/charter.test.ts"],
+    "src/commands/charter.ts": ["src/__tests__/charter.test.ts"],
+    "src/task/report.ts": ["src/__tests__/archive-brief.test.ts", "src/__tests__/task-report.test.ts"],
+    "src/scope/project-root.ts": ["src/__tests__/multi-project-discovery.test.ts", "src/__tests__/workspace-unreadable.test.ts"],
+    "src/usage/cli/context.ts": ["src/__tests__/usage-import.test.ts"],
+    "scripts/check-coverage.mjs": ["src/__tests__/coverage-gate.test.ts"],
+    "scripts/verify.mjs": ["src/__tests__/verify-logic.test.ts"],
+    "scripts/verify-logic.mjs": ["src/__tests__/verify-logic.test.ts"],
+    "scripts/child-process.mjs": ["src/__tests__/child-process.test.ts"],
+    "scripts/smoke-versions.mjs": ["src/__tests__/smoke-versions.test.ts"],
+    "scripts/version-surfaces.mjs": ["src/__tests__/version-deltas.test.ts"],
+    "scripts/check-version-deltas.mjs": ["src/__tests__/version-deltas.test.ts"],
+    "scripts/check-version-markers.mjs": ["src/__tests__/version-markers.test.ts"],
+    "scripts/generate-skill-dirs.mjs": ["src/__tests__/generators-self-test.test.ts"],
+    "scripts/check-text-form.mjs": ["src/__tests__/generators-self-test.test.ts"]
   },
   "testTriggers": [
-    {
-      "on": "sources",
-      "tests": [
-        "src/__tests__/cli-golden.test.ts"
-      ]
-    },
-    {
-      "on": "docs",
-      "tests": [
-        "src/__tests__/docs-consistency.test.ts"
-      ]
-    },
-    {
-      "on": "skills",
-      "tests": [
-        "src/__tests__/docs-consistency.test.ts"
-      ]
-    },
-    {
-      "on": "templates",
-      "tests": [
-        "src/__tests__/docs-consistency.test.ts"
-      ]
-    },
-    {
-      "prefix": "src/skill/",
-      "tests": [
-        "src/__tests__/skills.test.ts"
-      ]
-    },
-    {
-      "prefix": "src/commands/",
-      "tests": [
-        "src/__tests__/options-matrix.test.ts"
-      ]
-    },
-    {
-      "file": "src/cli-main.ts",
-      "tests": [
-        "src/__tests__/options-matrix.test.ts"
-      ]
-    },
-    {
-      "prefix": "templates/rules/",
-      "tests": [
-        "src/__tests__/cli-golden.test.ts"
-      ]
-    },
-    {
-      "prefix": "docs/rules/",
-      "tests": [
-        "src/__tests__/cli-golden.test.ts"
-      ]
-    },
-    {
-      "prefix": ".trae/rules/",
-      "tests": [
-        "src/__tests__/rules-sync.test.ts"
-      ]
-    }
+    { "on": "sources", "tests": ["src/__tests__/cli-golden.test.ts"] },
+    { "on": "docs", "tests": ["src/__tests__/docs-consistency.test.ts"] },
+    { "on": "skills", "tests": ["src/__tests__/docs-consistency.test.ts"] },
+    { "on": "templates", "tests": ["src/__tests__/docs-consistency.test.ts"] },
+    { "prefix": "src/skill/", "tests": ["src/__tests__/skills.test.ts"] },
+    { "prefix": "src/commands/", "tests": ["src/__tests__/options-matrix.test.ts"] },
+    { "file": "src/cli-main.ts", "tests": ["src/__tests__/options-matrix.test.ts"] },
+    { "prefix": "templates/rules/", "tests": ["src/__tests__/cli-golden.test.ts"] },
+    { "prefix": "docs/rules/", "tests": ["src/__tests__/cli-golden.test.ts"] },
+    { "prefix": ".trae/rules/", "tests": ["src/__tests__/rules-sync.test.ts"] }
   ]
 }
