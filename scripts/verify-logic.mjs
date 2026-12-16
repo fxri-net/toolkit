@@ -71,6 +71,20 @@ export function blockingWorkingTreeChanges(entries, tasksRel, statusByPath) {
   })
 }
 
+// 归档路径前缀：任务区为迁移后的默认目录 .toolkit/task 时，全量历史审计同时承认迁移前旧默认归档路径
+export function archivePrefixes(tasksRel) {
+  const normalized = String(tasksRel ?? "").replace(/\\/g, "/").replace(/\/+$/, "")
+  const prefixes = [`${normalized}/archive/`]
+  if (normalized === ".toolkit/task") prefixes.push(".tasks/archive/")
+  return prefixes
+}
+
+// 提交的文件清单是否含本任务区的归档变更
+export function hasArchiveChange(files, tasksRel) {
+  const prefixes = archivePrefixes(tasksRel)
+  return files.some((file) => prefixes.some((prefix) => file.startsWith(prefix)))
+}
+
 // 全量意图闭集：任务级直接拒绝，只有「全量」才进入原因与频次校验
 export const FULL_INTENTS = ["全量", "任务级"]
 // 全量原因闭集：发布前属不可逆流程；任务级缺口必须关联修复任务

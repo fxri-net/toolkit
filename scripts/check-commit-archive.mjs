@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
+import { hasArchiveChange } from "./verify-logic.mjs"
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 // 业务面：这些目录承载对外行为或随包内容，改动须留下归档块
@@ -93,7 +94,7 @@ for (const commit of commits) {
     .filter(Boolean)
   const business = files.filter((file) => BUSINESS_PREFIXES.some((prefix) => file.startsWith(prefix)))
   if (business.length === 0) continue
-  if (files.some((file) => file.startsWith(`${tasksRel}/archive/`))) continue
+  if (hasArchiveChange(files, tasksRel)) continue
   const subject = git(["show", "-s", "--format=%s", commit]) ?? ""
   missing.push({ commit: commit.slice(0, 8), subject, sample: business[0] })
 }

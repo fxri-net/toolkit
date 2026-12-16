@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { blockingWorkingTreeChanges, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../task/verify-task"
 import { tempDir } from "./helpers"
 
@@ -209,5 +209,21 @@ describe("本地全量闸门", () => {
     ]) {
       expect(shouldBlockFullRun({ ...flags, entries, tasksRel, statusByPath }).block).toBe(false)
     }
+  })
+})
+
+describe("提交归档路径判定", () => {
+  it("当前任务区路径算归档变更", () => {
+    expect(hasArchiveChange([".toolkit/task/archive/202612/20261216.md"], ".toolkit/task")).toBe(true)
+  })
+
+  it("历史旧默认归档路径在迁移后仍被承认", () => {
+    expect(archivePrefixes(".toolkit/task")).toEqual([".toolkit/task/archive/", ".tasks/archive/"])
+    expect(hasArchiveChange([".tasks/archive/202612/20261216.md"], ".toolkit/task")).toBe(true)
+  })
+
+  it("自定义任务区不把旧默认路径当归档", () => {
+    expect(hasArchiveChange([".tasks/archive/202612/20261216.md"], "custom/tasks")).toBe(false)
+    expect(hasArchiveChange(["skills/README.md"], ".toolkit/task")).toBe(false)
   })
 })
