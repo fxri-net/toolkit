@@ -113,25 +113,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 ### 归档整理子命令（archive）
 
-归档块只由工具渲染：历史整理时用它搬块、写合并记录、校验落位，不手改归档文本。
-
-```bash
-toolkit task archive merge --date 20261130 --target 20261130-甲-终态任务 \
-  --absorbed 20261130-甲-被吸收任务 --conclusion 并入终态 --drop-absorbed
-toolkit task archive materialize --date 20261130 --until "2026-11-30 12:00"
-toolkit task archive materialize --date 20261130 --include 20261130-甲-终态任务 --out <路径>
-toolkit task archive check                     # 检查本地未提交的归档变化
-toolkit task archive check --fix               # 按完成时间降序重排未提交的归档文件
-toolkit task archive check --range 基线..HEAD  # 可选：历史审计
-```
-
-- `merge`：把被吸收任务渲染成 `## 过程摘要` 追加到终态块，条目写 `结论：完整被吸收标题 → 完整终态标题`，次数与编号自动重排；重复执行幂等。`--drop-absorbed` 同时删除被吸收块，`--dry-run` 只预览。写入前获取归档锁。
-- `materialize`：输出指定块的归档文本，块序按完成时间降序、保留前言；`--until` 按完成时间截止，与 `--include` 同时给出时以后者为准；默认写标准输出。
-- `check`：默认只查本地未提交的归档变化——新增块须在文件前部连续、完成时间不得晚于当前超过 10 分钟；正文改动须有合并记录：终态块带 `## 过程摘要` 可综合重写，被删块须在摘要留名，其余改写与删块仍报。`> 前身：` 只是改名记录；比较前归一纯格式、受控元数据迁移（旧字段转用户原话/意图判定、完成时间补秒）与本机路径；有问题退出码 1，`--format json` 输出机器可读结果。
-- `check --fix`：只重排存在未提交改动的归档文件，不改正文、不去重；`check --range` 为可选历史审计。
-- `check` 同时输出整理候选 `candidates`：`multi-block` 为单提交新增多个块、`pending` 为工作区未提交块；只提示不阻断，供历史整理判断拆分或合并。
-- 归档前发现未提交归档块时列出三项处置（合并 / 拆分 / 暂不处理）：默认继续归档，选合并或拆分才中止并打印命令，非 TTY 直接继续；`task check --staged` 同样提示。
-- 任务区在仓库外时 `check` 整步跳过并说明原因：归档文件不在仓库内，提交范围与工作区扫描都覆盖不到，既不报错也不假绿。
+`archive merge` / `materialize` / `check` 用于历史整理时搬块、写合并记录与校验落位；命令示例、变体与检查口径见 [任务指南 · 归档整理](../guide/tasks#归档整理)。
 
 ### 任务验收（verify）
 
