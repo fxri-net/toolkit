@@ -32,7 +32,8 @@
 - 路由与读取全程只读：不写盘、不创建目录、不修改公约文件。
 - 不自动初始化：`task init` / `toolkit init` 不会创建 `.toolkit/charter/`，也不写项目级规范入口或 `AGENTS.md` 指针块；只有用户显式运行 `toolkit charter init --dir <目录>` 且给出明确目标目录时才创建骨架。
 - 显式初始化必须确认目标目录，不默认作用于任意会话根或祖先目录，避免多层目录堆积空公约。
-- 未迁移项目可能残留旧版任务区载体（目录或单文件）：只读兼容并提示运行 `toolkit charter upgrade` 迁移（清理旧项目级规范入口与 `AGENTS.md` 指针块），不向旧路径写入。
+- 未迁移项目可能残留旧版任务区载体（`conventions/` 旧目录或 `conventions.md` 旧单文件；兼容期同时识别旧默认 `.tasks/` 与新默认任务区 `.toolkit/task/` 下的同名旧载体）：只读兼容并提示运行 `toolkit charter upgrade` 迁移（清理旧项目级规范入口与 `AGENTS.md` 指针块），不向旧路径写入。
+- 新旧载体并存时 `.toolkit/charter/` 始终优先，旧载体只读告警、不混入同层生效链；项目公约不自动合并，目标 `.toolkit/charter/index.md` 已存在时转人工确认；旧载体只读兼容将在 2.1 移除。
 - 迁移按层独立进行，不扁平化父子层。
 
 ## 命令输出契约

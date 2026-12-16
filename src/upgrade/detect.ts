@@ -27,6 +27,8 @@ import { LEGACY_PREPARE_SCRIPTS } from "../tasks/init"
 import type { UpgradeItem, UpgradeLayer } from "./types"
 import { scanLegacyTaskFields } from "../tasks/legacy-fields"
 import { scanArchivePrecision } from "../tasks/archive-seconds"
+import { DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR } from "../tasks/defaults"
+import { planPrettierIgnoreRewrite } from "../tasks/migrate"
 
 // 旧技能名 → 当前技能名：与升级页对照表同源，用于识别历史安装产物
 export const LEGACY_SKILL_NAMES: Readonly<Record<string, string>> = {
@@ -210,11 +212,59 @@ function detectSkills(cwd: string, layers: readonly UpgradeLayer[]): UpgradeItem
   return items
 }
 
-// 任务目录：按指定起点读取 task.dir 配置，缺省 .tasks（不依赖进程 cwd）
+// 任务目录：按指定起点读取 task.dir 配置；未配置时若旧默认目录仍存在，优先返回旧目录供存量项扫描与迁移
+// 旧目录清理完成后回落新默认 .toolkit/task；不依赖进程 cwd
 export function tasksDirFor(cwd: string): string {
   const dir = loadToolkitConfig(cwd)?.task
   const configured = dir && typeof dir === "object" && !Array.isArray(dir) ? (dir as Record<string, unknown>).dir : undefined
-  return typeof configured === "string" && configured ? resolve(cwd, configured) : join(cwd, ".tasks")
+  if (typeof configured === "string" && configured) return resolve(cwd, configured)
+  const legacy = join(cwd, LEGACY_TASKS_DIR)
+  return existsSync(legacy) ? legacy : join(cwd, DEFAULT_TASKS_DIR)
+}
+
+// 单个配置文件中的 task.dir（含旧段名 tasks.dir）是否指向项目根旧默认 .tasks
+function configTaskDirIsLegacy(file: string, root: string): boolean {
+  const data = readJsonObject(file)
+  if (!data) return false
+  for (const sectionName of ["task", "tasks"]) {
+    const section = data[sectionName]
+    if (!section || typeof section !== "object" || Array.isArray(section)) continue
+    const value = (section as Record<string, unknown>).dir
+    if (typeof value !== "string" || !value.trim()) continue
+    if (resolve(root, value) === resolve(root, LEGACY_TASKS_DIR)) return true
+  }
+  return false
+}
+
+// 任务区默认地址迁移检测：旧 .tasks 残留、项目/本地层显式 task.dir 旧默认、.prettierignore 旧排除行任一命中即出项
+function detectTaskDirLegacy(cwd: string): UpgradeItem[] {
+  const root = findProjectRoot(cwd)
+  const legacyDir = join(root, LEGACY_TASKS_DIR)
+  const legacyExists = existsSync(legacyDir)
+  const configFiles: string[] = []
+  for (const layer of ["project", "local"] as const) {
+    const file = configFileForLayer(layer, root)
+    if (existsSync(file) && configTaskDirIsLegacy(file, root)) configFiles.push(file)
+  }
+  const prettier = planPrettierIgnoreRewrite(root)
+  if (!legacyExists && configFiles.length === 0 && !prettier) return []
+  const files = [...(legacyExists ? [legacyDir] : []), ...configFiles, ...(prettier ? [prettier.file] : [])]
+  const parts: string[] = []
+  if (legacyExists) parts.push(`把旧任务区 ${LEGACY_TASKS_DIR}/ 合并迁移到 ${DEFAULT_TASKS_DIR}/`)
+  if (configFiles.length > 0) parts.push(`把显式 task.dir: ${LEGACY_TASKS_DIR} 改写为 ${DEFAULT_TASKS_DIR}`)
+  if (prettier) parts.push(`把 .prettierignore 的旧任务区排除行改为 ${DEFAULT_TASKS_DIR}/`)
+  return [
+    {
+      id: "project:task-dir-legacy",
+      surface: "project-file",
+      layers: ["project"],
+      action: parts.join("；"),
+      risk: "medium",
+      files,
+      reason: `任务区默认地址已切到 ${DEFAULT_TASKS_DIR}；旧默认目录与配置仅保留只读兼容，兼容将在 2.1 移除`,
+      status: "planned",
+    },
+  ]
 }
 
 // 任务档旧字段名（> 授权：/ > 执行授权：/ > 开工凭据：/ > 执行意图：）：项目层可自动改名；未命中不产项，避免每次升级都多扫一遍正文
@@ -424,6 +474,7 @@ export function detectUpgradeItems(
       ...detectTaskFieldLegacy(cwd),
       ...detectArchivePrecision(cwd),
       ...detectConventions(cwd),
+      ...detectTaskDirLegacy(cwd),
       ...detectCi(cwd),
       ...detectLegacyLandings(cwd),
       ...detectNestedRepos(cwd),

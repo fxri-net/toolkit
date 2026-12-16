@@ -11,8 +11,8 @@ let originalCwd = ""
 
 // 建现场：任务归档 / 变更集 / 文档各放一处盘符路径
 function writeScene(): void {
-  mkdirSync(join(root, ".tasks", "archive", "202611"), { recursive: true })
-  writeFileSync(join(root, ".tasks", "archive", "202611", "20261123.md"), "证据在 D:\\Work\\demo\\tk-fulltest\n")
+  mkdirSync(join(root, ".toolkit/task", "archive", "202611"), { recursive: true })
+  writeFileSync(join(root, ".toolkit/task", "archive", "202611", "20261123.md"), "证据在 D:\\Work\\demo\\tk-fulltest\n")
   mkdirSync(join(root, ".changeset"), { recursive: true })
   writeFileSync(join(root, ".changeset", "demo.md"), "改动见 D:\\Work\\demo\\toolkit\n")
   mkdirSync(join(root, "docs"), { recursive: true })
@@ -54,7 +54,7 @@ describe("隐私扫描", () => {
     expect(report.warnings).toBe(1)
     expect(report.hits.map((hit) => hit.file).sort()).toEqual([
       ".changeset/demo.md",
-      ".tasks/archive/202611/20261123.md",
+      ".toolkit/task/archive/202611/20261123.md",
       "docs/guide.md",
     ])
   })
@@ -64,17 +64,17 @@ describe("隐私扫描", () => {
     writeLevel("error")
     const fixed = fixPrivacyPaths()
     expect(fixed.normalized).toBe(1)
-    expect(readFileSync(join(root, ".tasks", "archive", "202611", "20261123.md"), "utf8")).toContain("<本机>/…/tk-fulltest")
+    expect(readFileSync(join(root, ".toolkit/task", "archive", "202611", "20261123.md"), "utf8")).toContain("<本机>/…/tk-fulltest")
     expect(readFileSync(join(root, "docs", "guide.md"), "utf8")).toContain("/home/me/proj")
   })
 
   it("--fix --dry-run 只统计将改写的处数，不写盘", () => {
     writeScene()
     writeLevel("error")
-    const before = readFileSync(join(root, ".tasks", "archive", "202611", "20261123.md"), "utf8")
+    const before = readFileSync(join(root, ".toolkit/task", "archive", "202611", "20261123.md"), "utf8")
     const fixed = fixPrivacyPaths(process.cwd(), { dryRun: true })
     expect(fixed.normalized).toBe(1)
-    expect(fixed.files).toEqual([".tasks/archive/202611/20261123.md"])
-    expect(readFileSync(join(root, ".tasks", "archive", "202611", "20261123.md"), "utf8")).toBe(before)
+    expect(fixed.files).toEqual([".toolkit/task/archive/202611/20261123.md"])
+    expect(readFileSync(join(root, ".toolkit/task", "archive", "202611", "20261123.md"), "utf8")).toBe(before)
   })
 })

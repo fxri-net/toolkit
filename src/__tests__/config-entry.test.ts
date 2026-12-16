@@ -70,7 +70,7 @@ describe("配置键元数据", () => {
   })
 
   it("默认值元数据与展示口径一致", () => {
-    expect(getConfigKey("task.dir")?.default).toBe(".tasks")
+    expect(getConfigKey("task.dir")?.default).toBe(".toolkit/task")
     expect(getConfigKey("task.checkWarnings")?.default).toBe(true)
     // 与 checkWarnings 同族的两个校验开关也须在可写键表内，否则 config set 报未知配置键
     expect(getConfigKey("task.includeCheckbox")?.default).toBe(true)

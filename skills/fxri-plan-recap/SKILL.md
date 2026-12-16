@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.24"
+  version: "1.8.25"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.24（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.25（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -27,7 +27,7 @@ metadata:
 
 ## 能力边界
 
-- 新会话读不到其他会话的内部上下文；解法是把记忆**沉淀进仓库文件**（任务区，按 `task.dir` 定位、默认 `.tasks/`）；个别 agent 可直读历史转录，属非通用高级路径，不依赖
+- 新会话读不到其他会话的内部上下文。解法是把记忆**沉淀进仓库文件**（任务区，按 `task.dir` 定位，默认 `.toolkit/task/`；旧默认 `.tasks/` 仅只读兼容至 2.1）。个别 agent 可直读历史转录，属非通用高级路径，不依赖
 - 本技能**不直接执行 git 提交**：提交、推送、发版由用户规则决定（见 R2）；若提交，只带归档与代码，任务区 `active/` 默认不入库（用户明确要求才例外）
 
 ## 读取地图
@@ -76,7 +76,8 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 - 读取优先 `toolkit charter context --path <目标> --format json` 获取生效链与索引。需要条文时加 `--topic <主题>` 按层读分册原文全文（标注层归属、不合并）；无 CLI 时按 `../fxri-base-charter/references/routing.md` 手工回退。按索引行适用面命中即读其归属分册或单一事实源，**无命中即止，不恒叠加 `common.md`**。
 - 写前**必须用户确认**；同义规范不重复记录，只补差异或合并增强。一次性决策留在任务正文（升格标准：重复出现 ≥2 次，或用户明确要求把该做法长期固定为规则，示例非穷举、按语义判定）。
 - 语义变更走「`history.md` 留痕 + 索引行更新」。条目作废走**迁出 + 三层清理**（索引行删并迁 `retired.md`、物理删除分册小节、外部单一事实源同步删改）。
-- 兼容读：先读项目根 `.toolkit/charter/index.md`。命中旧版任务区载体（目录或单文件）只读兼容并在对话中提示运行 `toolkit charter upgrade` 迁移，不向旧路径写入。表格形态按 `charter-maintenance.md`；缺形态标记、标记与结构不一致或残留旧结构（如旧列、表头首格非 `ID`）时，按 `charter-migration.md` 的迁移与补齐链路处置（可中断不丢内容）。
+- 兼容读：先读项目根 `.toolkit/charter/index.md`。命中旧版任务区载体（旧目录或旧单文件，含旧 `.tasks/` 与新默认任务区下同名载体）时只读兼容并提示运行 `toolkit charter upgrade`，不向旧路径写入。新旧并存以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链；公约不自动合并，目标已存在转人工，只读兼容在 2.1 移除。
+- 表格形态按 `charter-maintenance.md`；缺形态标记、标记与结构不一致或残留旧结构（如旧列、表头首格非 `ID`）时，按 `charter-migration.md` 的迁移与补齐链路处置（可中断不丢内容）。
 
 ### 规范提炼子流程（三模式共用）
 
@@ -140,4 +141,4 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 - `toolkit task check`：落盘后校验
 - `toolkit charter context|status|upgrade|format`：按目标路径读取生效链与条文 / 项目公约体检 / 旧载体迁移 / 表格归一；`charter init --dir <目录>` 显式初始化，`format` 支持 `--check` 与 `--dry-run`
 - `toolkit skill install` / `skill status`：分发技能与查看现场（技能随包同源分发，与 CLI 同一发布批次；技能版本独立编号）
-- 任务目录按 `task.dir` 定位（默认 `.tasks`）；需要显式指定时加 `--dir <path>`（项目公约的 `context` / `status` / `format` 用 `--path <目标>`，`init --dir <目录>` 与 `upgrade --dir <任务目录>` 按显式目标操作）
+- 任务目录按 `task.dir` 定位（默认 `.toolkit/task`；旧默认 `.tasks` 仅只读兼容至 2.1）；需要显式指定时加 `--dir <path>`（项目公约的 `context` / `status` / `format` 用 `--path <目标>`，`init --dir <目录>` 与 `upgrade --dir <任务目录>` 按显式目标操作）

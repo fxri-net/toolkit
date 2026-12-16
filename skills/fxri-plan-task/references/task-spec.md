@@ -16,13 +16,13 @@
 
 项目公约（Charter）不在任务区内，固定在项目根 `.toolkit/charter/`；与任务目录配置 `task.dir` 解耦，结构与分层继承见 `charter-spec.md`。
 
-目录名 `.tasks` 为默认约定，项目可自定，内部子结构不变。自定义任务目录（`task.dir`）相对项目根解析，仓库子目录与根执行结果一致。`task init --dir` 默认写入项目层 `task.dir`（`--no-save` 不写配置）；工作区根批量初始化逐仓读取配置、不写配置、不接受 `--dir`；`task init` 不创建项目公约。
+默认目录 `.toolkit/task/`（`task.dir` 可改）；可相对项目根、`../` 外置或绝对路径，不支持 `~`。未配置时旧 `.tasks/` 只读合并（新目录优先），写入落新目录。写旧目录独有任务提示 `toolkit upgrade`；兼容 2.1 移除。`task init --dir` 默认写项目层，`--no-save` 不写；工作区批量初始化逐仓读配置，不创建公约。
 
 1 级 = 用户给 agent 的会话目录 = 命令执行起点（`cwd` 或 `--cwd`）；需固定起点时用 `--cwd <会话目录>`，不读取 agent 私有环境变量猜测。规范与写入按被操作对象所属项目生效，跨项目时按目标路径祖先链加载项目公约（`fxri-base-charter` 路由：优先 `toolkit charter context --path <目标> --format json`，无 CLI 按其 `routing.md` 回退）。容器会话按只读汇总使用，改代码加 `--project` 或进入项目单独会话；容器根只放路由与纪律。
 
 容器可用 `toolkit workspace init` 生成根路由壳：只写 `AGENTS.md` 区块与当前 agent 薄指针，不含规范正文；过期用 `workspace init --check` 检测（内容漂移退出 1），AI 在容器进入执行态前应自动检测并按需重跑 `workspace init --yes`。根目录带误建 `.git` 时先删除仓库（不可逆，需确认），或用 `workspace init --adopt` 创建容器标记。
 
-公约 `index.md` 首行为形态标记 `<!-- toolkit-charter: v1.0 -->`，索引表首列是稳定 ID（`C-<n>`）。缺标记、标记与结构不一致时由 `toolkit charter status` / `toolkit task check` 软告警，按 `charter-migration.md` 处置；旧载体只读兼容并提示 `toolkit charter upgrade` 迁移。结构与读写见 `charter-spec.md`。
+公约 `index.md` 首行形态标记 `<!-- toolkit-charter: v1.0 -->`，索引表首列稳定 ID（`C-<n>`）。缺标记或与结构不一致时由 `toolkit charter status` / `toolkit task check` 软告警，按 `charter-migration.md` 处置；旧载体只读兼容并提示 `toolkit charter upgrade`（并存新路径优先，不自动合并，2.1 移除）。结构与读写见 `charter-spec.md`。
 
 项目公约不是任务文件：`toolkit task` 不读其内容，`check` 仅在形态异常、旧载体残留与 `.gitignore` 覆盖时软告警；由 fxri-plan-task 与 fxri-plan-recap 维护（写入前需用户确认）。
 

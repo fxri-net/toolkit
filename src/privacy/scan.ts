@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { findLocalPaths, normalizeLocalPaths, resolveLocalPathLevel, type LocalPathLevel } from "./paths"
+import { DEFAULT_TASKS_DIR } from "../tasks/defaults"
 
 // 扫描范围：目录递归 + 单文件；任务区单独由 tasksDir 指定（可外置或改名），项目公约固定 `.toolkit/charter/`
 const SCAN_DIRS = [".changeset", "docs", "skills", "templates/rules", ".toolkit/charter"]
@@ -68,16 +69,20 @@ function displayPath(root: string, abs: string): string {
 
 // 任务区根：相对值按仓库根解析，绝对值原样使用
 function resolveTasksRoot(root: string, tasksDir?: string): string {
-  const dir = tasksDir ?? ".tasks"
+  const dir = tasksDir ?? DEFAULT_TASKS_DIR
   return isAbsolute(dir) ? dir : resolve(root, dir)
 }
 
 // 扫描指定根（缺省为仓库根）：档位 off 时跳过全部检查
-export function scanPrivacy(root = process.cwd(), options: { roots?: string[]; tasksDir?: string } = {}): PrivacyScanReport {
+export function scanPrivacy(
+  root = process.cwd(),
+  options: { roots?: string[]; tasksDir?: string; tasksDirs?: readonly string[] } = {},
+): PrivacyScanReport {
   const level = resolveLocalPathLevel()
   if (level === "off") return { level, skipped: true, scannedFiles: 0, hits: [], errors: 0, warnings: 0 }
   const files: string[] = []
-  const roots = options.roots ?? [resolveTasksRoot(root, options.tasksDir), ...SCAN_DIRS, ...SCAN_FILES]
+  const taskRoots = options.tasksDirs ? options.tasksDirs.map((dir) => resolveTasksRoot(root, dir)) : [resolveTasksRoot(root, options.tasksDir)]
+  const roots = options.roots ?? [...taskRoots, ...SCAN_DIRS, ...SCAN_FILES]
   for (const rel of roots) collectFiles(isAbsolute(rel) ? rel : join(root, rel.split(sep).join("/")), files)
   const hits: PrivacyHit[] = []
   for (const abs of files) {

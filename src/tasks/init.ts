@@ -10,6 +10,7 @@ import { resolveLocalConfigPath, resolveProjectConfigPath, rewriteLegacySections
 import { todayCompact } from "../date"
 import { hasGlobalSkillsInstalled, PKG_NAME } from "../skills"
 import { FRAGMENT_PREFIX, TASK_FRAGMENT, THIRD_PARTY_RUNTIME_NOTE, ownerOf } from "../ignore/fragments"
+import { DEFAULT_TASKS_DIR } from "./defaults"
 
 // .gitignore 片段稳定标识：认领本工具写入的注释行，重跑 init 时据此改写旧文案、不留双注释
 const GITIGNORE_MARKER = FRAGMENT_PREFIX
@@ -97,8 +98,8 @@ export function assertWorkspaceInitDir(dir?: string): void {
 
 // 初始化项目任务区：任务区骨架 → .gitignore 片段 → .prettierignore 托管 → prepare 刷新钩子
 // 项目公约不在此自动创建：只在显式 `toolkit charter init --dir <目录>` 或从旧载体迁移时生成
-// dir 为任务目录（默认 .tasks，支持绝对路径或 ../ 相对路径指向项目外），cwd 为仓库根（.gitignore 所在目录）
-export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: InitOptions = {}): InitReport {
+// dir 为任务目录（默认 .toolkit/task，支持绝对路径或 ../ 相对路径指向项目外），cwd 为仓库根（.gitignore 所在目录）
+export function initWorkspace(dir = DEFAULT_TASKS_DIR, cwd = process.cwd(), options: InitOptions = {}): InitReport {
   const dryRun = Boolean(options.dryRun)
   const month = todayCompact().slice(0, 6)
   // resolve：dir 为绝对路径（项目外独立仓库）时直接使用，相对路径时基于 cwd 解析

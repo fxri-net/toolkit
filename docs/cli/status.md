@@ -83,7 +83,7 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区
 找不到任务区目录时不逐域报错，只输出一行提示与下一步：
 
 ```text
-当前目录未初始化：未找到任务区 .tasks
+当前目录未初始化：未找到任务区 .toolkit/task
 下一步：运行 toolkit task init 创建任务区；项目公约需要时显式运行 toolkit charter init --dir <目录>
 ```
 

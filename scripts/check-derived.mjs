@@ -49,7 +49,7 @@ function runGenerator(generator, check) {
  * @param {string} dir 任务目录
  * @return {boolean} 是否存在任务档
  */
-function hasActiveTasks(dir = join(root, ".tasks", "active")) {
+function hasActiveTasks(dir = join(root, existsSync(join(root, ".toolkit", "task")) || !existsSync(join(root, ".tasks")) ? ".toolkit/task" : ".tasks", "active")) {
   if (!existsSync(dir)) return false
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {

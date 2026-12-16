@@ -4,7 +4,7 @@
 
 ## 1. 公约结构
 
-> 项目公约（Charter）目录固定 `<项目根>/.toolkit/charter/`，与任务区解耦（任务区可外置或改名）。任务区外层骨架（`active/` / `archive/` 两目录与命名；默认目录名 `.tasks`，可用 `task.dir` 改）以 `task-spec.md` §1 为真源。本节只展开公约目录内部结构。
+> 项目公约（Charter）目录固定 `<项目根>/.toolkit/charter/`，与任务区解耦（任务区可外置或改名）。任务区外层骨架（`active/` / `archive/` 两目录与命名；默认目录名 `.toolkit/task/`，可用 `task.dir` 改；旧默认 `.tasks/` 仅只读兼容至 2.1）以 `task-spec.md` §1 为真源。本节只展开公约目录内部结构。
 
 ```
 <项目根>/
@@ -23,7 +23,7 @@
 - `retired.md` 是退休台账：条目作废即从索引迁出至此并冻结语义；与 `index.md` 分离，使废弃正文不再落入任何常规读面
 - 分册**按需创建**，判据是「该归属下有无需独立承载的条文」，不设条数阈值——溯源索引式项目可能始终只有 `index.md`
 - 目录固定在项目根 `.toolkit/charter/`，纯 Markdown 随 git 走；与任务目录配置 `task.dir` 无关，任务区外置或改名不改变公约位置，内部结构不变
-- 非任务文件：`toolkit task` 各子命令不读公约条文内容，`check` 不因内容告警；仅在**公约形态异常**时给软告警（旧版任务区载体残留、缺 `index.md`、缺形态标记、标记与结构不一致）；`.toolkit/charter/` 被 `.gitignore` 覆盖时由 `toolkit charter status` 告警（团队将看不到公约）
+- 非任务文件：`toolkit task` 各子命令不读公约条文，`check` 不因内容告警。仅**公约形态异常**时软告警（旧载体残留、缺 `index.md`、缺形态标记、标记与结构不一致）；`.toolkit/charter/` 被 `.gitignore` 覆盖时由 `toolkit charter status` 告警。旧载体（目录或单文件，含旧 `.tasks/` 与新默认任务区下同名载体）只读兼容至 2.1 移除；新旧并存以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链，不自动合并（目标已存在转人工）
 
 ### 1.1 三分区与不变量
 

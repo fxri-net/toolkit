@@ -4,7 +4,8 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { commandMigrationRows, takeDeprecationHits, type CommandMigrationRow, type DeprecationHit } from "./command-registry"
 import { resolveTasksDir } from "./config"
-import { resolveTasksPath } from "./tasks/paths"
+import { resolveTasksReadDirs } from "./tasks/paths"
+import type { TasksDirInput } from "./tasks/defaults"
 import { configStatus } from "./config-status"
 import { inspectRuleSync } from "./rules/sync"
 import { resolveDocsCheckConfig, resolveDocsPath } from "./docs/config"
@@ -94,9 +95,10 @@ function guard(id: StatusSection["id"], label: string, run: () => DomainResult):
 }
 
 // 任务区：与 tasks check 共用同一校验实现，问题带上文件与行号便于跳转
-function tasksDomain(cwd: string, absTasks: string): DomainResult {
+function tasksDomain(cwd: string, absTasks: TasksDirInput): DomainResult {
   const result = validateTasks(absTasks, cwd)
-  const total = listTaskFiles(join(absTasks, "active")).length
+  const dirs = typeof absTasks === "string" ? [absTasks] : absTasks
+  const total = dirs.reduce((sum, dir) => sum + listTaskFiles(join(dir, "active")).length, 0)
   const issues: StatusIssue[] = result.issues.map((issue) => ({
     level: issue.level,
     scope: "任务区",
@@ -191,7 +193,7 @@ function upgradeDomain(cwd: string): DomainResult | null {
   // 旧作用域字段与旧分发规则：只提示，不自动改写
   const shapeHints = legacyShapeHints(cwd)
   // 本机路径：档位开启且有命中时并入迁移区块，off 时整段省略
-  const privacy = scanPrivacy(cwd, { tasksDir: resolveTasksPath(undefined, cwd) })
+  const privacy = scanPrivacy(cwd, { tasksDirs: resolveTasksReadDirs(undefined, cwd) })
   const privacyHint =
     !privacy.skipped && privacy.hits.length > 0
       ? `本机路径 ${privacy.errors} 处阻断 / ${privacy.warnings} 处提示：可运行 toolkit privacy scan 查看，任务区加 --fix 归一`
@@ -260,16 +262,16 @@ export function collectStatus(version: string, cwd: string = process.cwd()): Sta
   const deprecated = commandMigrationRows()
   const runtimeHits = takeDeprecationHits()
   const base = { summary: "", version, cwd, tasksDir, project, deprecated, runtimeHits }
-  // 任务区相对路径以项目根为基准（与各 task 子命令同源）
-  const absTasks = resolveTasksPath(undefined, cwd)
+  // 任务区相对路径以项目根为基准（与各 task 子命令同源）；读视图含未迁移旧目录兼容
+  const readDirs = resolveTasksReadDirs(undefined, cwd)
 
   // 未初始化现场：只给引导，不逐域报错
-  if (!existsSync(absTasks)) {
+  if (!readDirs.some((dir) => existsSync(dir))) {
     return { ...base, initialized: false, sections: [], issues: [], errorCount: 0, warnCount: 0, infoCount: 0, ok: true }
   }
 
   const results = [
-    guard("tasks", "任务区", () => tasksDomain(cwd, absTasks)),
+    guard("tasks", "任务区", () => tasksDomain(cwd, readDirs)),
     guard("skills", "技能现场", () => skillsDomain()),
     guard("config", "配置层", () => configDomain(cwd)),
     guard("docs", "文档站", () => docsDomain(cwd)),

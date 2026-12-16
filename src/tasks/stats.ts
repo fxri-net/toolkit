@@ -6,6 +6,7 @@ import { toYmd, todayDash } from "../date"
 import { OPEN_STATUSES } from "./types"
 import type { TaskRow, TaskFilter, TaskView, TaskSummary } from "./types"
 import { buildSummary, queryTasks, splitScope } from "./query"
+import type { TasksDirInput } from "./defaults"
 import { renderSummaryLines } from "./list"
 
 // 单条周期样本（天）
@@ -83,7 +84,7 @@ function durationDays(r: TaskRow): number | null {
 
 // 统计主入口：复用 query 层（可指定视图 + 过滤），推导周期 / 滞留 / 吞吐三类指标；
 // view 默认 all（含归档，保持历史口径），需要排除归档时由调用方显式传入 active
-export function computeStats(tasksDir: string, filter: TaskFilter = {}, view: TaskView = "all"): TaskStats {
+export function computeStats(tasksDir: TasksDirInput, filter: TaskFilter = {}, view: TaskView = "all"): TaskStats {
   const { rows } = queryTasks(tasksDir, view, filter)
   return computeStatsFromRows(rows, view)
 }

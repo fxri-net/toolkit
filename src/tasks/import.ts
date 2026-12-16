@@ -16,6 +16,7 @@ import type { ImportOptions, ImportResult } from "./types"
 import { writeFileAtomic } from "../write-atomic"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
+import { DEFAULT_TASKS_DIR } from "./defaults"
 import { displayRel } from "./paths"
 import { taskBrief } from "./name"
 import { hasValidStartProof } from "./auth"
@@ -409,7 +410,7 @@ function writeArchiveGroup(tasksDir: string, date: string, incoming: ArchiveBloc
 }
 
 // 导入主入口：来源格式由 --format 或扩展名决定（csv/xlsx/json），`-` 从标准输入读取
-export async function importTasks(source: string, tasksDir = ".tasks", options: ImportOptions = {}): Promise<ImportResult> {
+export async function importTasks(source: string, tasksDir = DEFAULT_TASKS_DIR, options: ImportOptions = {}): Promise<ImportResult> {
   const dryRun = !!options.dryRun
   const warnings: string[] = []
   // 自定义列映射与内置别名一致按小写匹配（列名不区分大小写），避免英文大写键失效

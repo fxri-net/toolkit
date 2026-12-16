@@ -10,7 +10,7 @@ title: 术语表（glossary）
 
 | 术语 | 含义 | 出现位置 |
 | --- | --- | --- |
-| 任务档 | 任务区（默认 `.tasks/`）`active/` 下的任务文件；归档后进入 `archive/` | `task` 命令 |
+| 任务档 | 任务区（默认 `.toolkit/task/`）`active/` 下的任务文件；归档后进入 `archive/` | `task` 命令 |
 | 任务键 | 任务唯一标识 `YYYYMMDD-负责人-简述`；CLI 的 `<任务键>` 参数统一用它 | `task` 命令 |
 | 计划表 | 方案确认后由 `task plan` 打印的七列表格，行序即执行顺序；强调不落档时写「纯展示计划表」 | `task plan` |
 | 计划标识 | `YYYYMMDD-<hash>`：计划身份的稳定标识，修订不换标识 | `task plan`、`task add --plan-hash` |
@@ -56,7 +56,7 @@ title: 术语表（glossary）
 | 范围 | 按上下文区分：作用域命中范围（scope）或技能统计范围（usage） | `scope` / `usage config scope` |
 | 名单模式 | 作用域的缺省判定：全部生效（all）/ 仅名单内生效（allowlist）/ 全部生效（denylist 兼容读取） | `scope status` / `status --lists` / `default` |
 | 命中策略 | 当前目录最终命中的那条作用域策略；名单配置生成的规则显示中文名，新策略保留 `policy:<id>` | `scope status`、`scope status --policies` |
-| 判定目录 | 判定所依据的目录：优先 git 根，其次含 `.tasks` 的根，都没有则当前目录 | `scope status` |
+| 判定目录 | 判定所依据的目录：优先 git 根，其次最近的项目标志目录，都没有则当前目录 | `scope status` |
 | 入口壳 | 内容闸门产物：只保留名称与描述，正文由 `scope guard` 按作用域下发 | `skill status`、`skill.delivery` |
 | 项目面薄壳 | 项目面安装时指向真源的别名壳；历史文档中的「入口薄壳」「薄壳」均指它 | `skill install --scope project`、`task init` |
 | 内容闸门 | 按目录控制技能正文是否可读的机制，不是产物名 | `scope guard`、`skill.delivery` |

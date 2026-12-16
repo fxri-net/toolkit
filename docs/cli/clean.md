@@ -41,7 +41,7 @@ toolkit clean --scope backup --all --dry-run
 
 - **默认只预览**：未给出 `--older-than` / `--keep` / `--all` 时列出可清理项但不删除；给出方式但未加 `--yes`（非交互）时同样只预览。
 - **交互可选范围**：终端内无参运行时先多选类别，再选择清理方式与天数 / 保留数，预览后确认。
-- **保护引用**：扫描 `.tasks/active/` 登记的计划哈希，对应计划（表 / 标记 / 便笺）与汇报缓存不参与清理。
+- **保护引用**：扫描任务区 `active/`（默认 `.toolkit/task/`，兼容期含旧 `.tasks/active/`）登记的计划哈希，对应计划（表 / 标记 / 便笺）与汇报缓存不参与清理。
 - **迁移备份分离**：含 `manifest.json` 的迁移备份由 `upgrade --prune-backups` 管理，`clean` 只提示数量。
 - **规则落点备份**：`rule apply` / `rule remove` 在用户主目录 `.toolkit/backup/` 下写入的规则备份同属 `backup` 类别，按 `--target global` 或 `all` 扫描。
 - **不默认全清**：`--all` 也只在显式指定类别后生效，且执行仍需 `--yes` 或终端确认。

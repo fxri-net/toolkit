@@ -26,6 +26,7 @@ import { parseFrontmatter, stripFrontmatter, titleOf } from "../tasks/parse"
 import { IN_FLIGHT_STATUSES } from "../tasks/types"
 import { listTaskFiles } from "../tasks/scan"
 import { line } from "../term-style"
+import { resolveTasksReadDirs } from "../tasks/paths"
 import { writeFileAtomic } from "../write-atomic"
 import {
   WORKSPACE_AGENT_VALUES,
@@ -132,22 +133,30 @@ interface TaskOverviewItem {
 }
 
 // 读取单个项目的 active 任务：读失败的文件直接跳过，容器视图不因单个任务档损坏而中断
+// 未迁移旧任务区只读兼容：按读视图目录列表合并，新目录优先；本函数只读、不写盘
 function collectOverviewItems(projectRoot: string): TaskOverviewItem[] {
   const project = basename(projectRoot)
   const items: TaskOverviewItem[] = []
-  // 排序保证输出稳定：readdir 顺序随文件系统而变，跨仓对照时需要可复现的清单
-  for (const file of listTaskFiles(join(tasksDirOf(projectRoot), "active")).sort()) {
-    let content: string
-    try {
-      content = readTextFile(file)
-    } catch {
-      continue
+  const seen = new Set<string>()
+  const dirs = resolveTasksReadDirs(undefined, projectRoot)
+  for (const dir of dirs) {
+    // 排序保证输出稳定：readdir 顺序随文件系统而变，跨仓对照时需要可复现的清单
+    for (const file of listTaskFiles(join(dir, "active")).sort()) {
+      const name = basename(file, extname(file))
+      if (seen.has(name)) continue
+      let content: string
+      try {
+        content = readTextFile(file)
+      } catch {
+        continue
+      }
+      const status = parseFrontmatter(content).status ?? ""
+      if (!OVERVIEW_STATUSES.has(status)) continue
+      seen.add(name)
+      // 标题缺失时退回文件名（去掉扩展名），保证每条任务仍能定位到任务档
+      const title = titleOf(stripFrontmatter(content)) || basename(file, extname(file))
+      items.push({ project, title, status, plan: content.match(PLAN_MARKER_RE)?.[1] ?? "无" })
     }
-    const status = parseFrontmatter(content).status ?? ""
-    if (!OVERVIEW_STATUSES.has(status)) continue
-    // 标题缺失时退回文件名（去掉扩展名），保证每条任务仍能定位到任务档
-    const title = titleOf(stripFrontmatter(content)) || basename(file, extname(file))
-    items.push({ project, title, status, plan: content.match(PLAN_MARKER_RE)?.[1] ?? "无" })
   }
   return items
 }

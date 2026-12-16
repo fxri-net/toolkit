@@ -43,7 +43,7 @@ import { findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../
 import { findConsolidatedChangesets } from "../changelog/changeset-files"
 import { resolveEnabled } from "../switch"
 import { getConfigSection } from "../config"
-import { displayRel, resolveTasksPath } from "../tasks/paths"
+import { displayRel, displayTasksReadDir, legacyActiveTaskFiles, resolveTasksPath, resolveTasksReadDirs } from "../tasks/paths"
 import { assertNoPendingReports, archiveReportHint, commitTask, readPendingReports } from "../tasks/commit"
 import { emitArchiveBriefs, markReportShown, presentPendingReport } from "../tasks/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../tasks/lock"
@@ -170,7 +170,7 @@ export function registerTasksCommands(program: Command): void {
   // 任务子命令公共选项：目录、脱敏、软告警与严格模式；strictHint 供个别命令覆写严格模式含义
   function addTasksCommonOptions(command: Command, strictHint = "任务目录不存在时报错退出（默认容错为空结果）"): Command {
     return command
-      .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
+      .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .toolkit/task）")
       .option("--redact", "开启隐私脱敏")
       .option("--no-redact", "关闭隐私脱敏")
       .option("--warn", "开启软告警")
@@ -190,10 +190,11 @@ export function registerTasksCommands(program: Command): void {
       .option("--until <date>", "结束日期（含当天）")
   }
 
-  // 解析任务上下文：严格模式下目录缺失即报错，返回 null 由调用方退出
-  function resolveTasksContext(options: TasksCommonOptions): { redact: boolean; warn: boolean; dir: string } | null {
+  // 解析任务上下文：dir 为写入与默认解析位置，readDirs 为只读合并视图目录列表（新目录优先）
+  function resolveTasksContext(options: TasksCommonOptions): { redact: boolean; warn: boolean; dir: string; readDirs: string[] } | null {
     const dir = resolveTasksPath(options.dir)
-    if (options.strict && !existsSync(dir)) {
+    const readDirs = resolveTasksReadDirs(options.dir)
+    if (options.strict && readDirs.every((item) => !existsSync(item))) {
       console.error(`⚠️ 任务目录不存在：${dir}`)
       process.exitCode = 1
       return null
@@ -202,6 +203,7 @@ export function registerTasksCommands(program: Command): void {
       redact: resolveRedactEnabled(options.redact),
       warn: resolveEnabled(options.warn, ENV_CHECK_WARN, getCheckWarnings(), true),
       dir,
+      readDirs,
     }
   }
 
@@ -243,7 +245,7 @@ export function registerTasksCommands(program: Command): void {
     const filter = buildTaskFilter(options)
     if (!filter) return
     try {
-      const { rows, summary } = queryTasks(ctx.dir, view, filter)
+      const { rows, summary } = queryTasks(ctx.readDirs, view, filter)
       if (options.format === "json") {
         printJson(jsonEnvelope({ command, data: toJSONData(rows, summary, ctx.redact) }))
         return
@@ -281,8 +283,9 @@ export function registerTasksCommands(program: Command): void {
     if (!filter) return
     const redact = resolveRedactEnabled(options.redact)
     const boards: Array<{ project: string; dir: string; rows: TaskRow[]; summary: TaskSummary }> = repos.map((repo) => {
-      const dir = resolveTasksPath(undefined, repo)
-      const { rows, summary } = queryTasks(dir, view, filter)
+      const dirs = resolveTasksReadDirs(undefined, repo)
+      const dir = displayTasksReadDir(dirs)
+      const { rows, summary } = queryTasks(dirs, view, filter)
       return { project: basename(repo), dir: displayRel(process.cwd(), dir), rows, summary }
     })
     const allRows = orderRows(boards.flatMap((board) => board.rows))
@@ -317,8 +320,9 @@ export function registerTasksCommands(program: Command): void {
     const filter = buildTaskFilter(options)
     if (!filter) return
     const boards = repos.map((repo) => {
-      const dir = resolveTasksPath(undefined, repo)
-      const { rows } = queryTasks(dir, view, filter)
+      const dirs = resolveTasksReadDirs(undefined, repo)
+      const dir = displayTasksReadDir(dirs)
+      const { rows } = queryTasks(dirs, view, filter)
       return { project: basename(repo), dir: displayRel(process.cwd(), dir), rows }
     })
     const projects = boards.map((board) => ({ project: board.project, tasksDir: board.dir, stats: computeStatsFromRows(board.rows, view) }))
@@ -384,6 +388,12 @@ export function registerTasksCommands(program: Command): void {
   async function runTasksArchive(options: TasksCommonOptions & { dryRun?: boolean; task?: string }): Promise<void> {
     const ctx = resolveTasksContext(options)
     if (!ctx) return
+    const legacyActive = legacyActiveTaskFiles(process.cwd(), options.dir)
+    if (legacyActive.length > 0) {
+      console.error(`⚠️ 旧任务区 .tasks/ 仍有 ${legacyActive.length} 个任务（只读兼容）：请先运行 toolkit upgrade 合并迁移后再归档`)
+      process.exitCode = 1
+      return
+    }
     const dryRun = Boolean(options.dryRun)
     if (!dryRun && !(await precheckPendingArchive(ctx))) return
     try {
@@ -422,7 +432,7 @@ export function registerTasksCommands(program: Command): void {
     const ctx = resolveTasksContext(options)
     if (!ctx) return
     try {
-      const all = validateTasks(ctx.dir).issues
+      const all = validateTasks(ctx.readDirs).issues
       // 计划快速检查：只保留计划相关检查项，供门禁前置步骤只读调用
       const issues = options.planOnly
         ? all.filter((issue) => issue.check?.startsWith("plan-"))
@@ -485,7 +495,7 @@ export function registerTasksCommands(program: Command): void {
     const filter = buildTaskFilter(options)
     if (!filter) return
     try {
-      const stats = computeStats(ctx.dir, filter, view)
+      const stats = computeStats(ctx.readDirs, filter, view)
       if (options.format === "json") printJson(jsonEnvelope({ command: "task stats", data: stats }))
       else for (const line of renderStats(stats)) console.log(line)
     } catch (e) {
@@ -599,7 +609,7 @@ export function registerTasksCommands(program: Command): void {
     const filter = buildTaskFilter(options)
     if (!filter) return
     try {
-      const { rows, summary } = queryTasks(ctx.dir, view, filter)
+      const { rows, summary } = queryTasks(ctx.readDirs, view, filter)
       const result = await exportTasks(target, rows, summary, ctx.redact, { format })
       if (result.file) {
         console.log(line.ok(`已导出 ${result.count} 个任务 → ${style.accent(result.file)}`))
@@ -872,7 +882,7 @@ export function registerTasksCommands(program: Command): void {
     let errors = 0
     let warns = 0
     for (const repo of repos) {
-      const result = validateTasks(resolveTasksPath(undefined, repo), repo)
+      const result = validateTasks(resolveTasksReadDirs(undefined, repo), repo)
       errors += result.errorCount
       warns += result.warnCount
       const mark = result.errorCount > 0 ? "✖" : result.warnCount > 0 ? "⚠️" : "✔"
@@ -888,7 +898,7 @@ export function registerTasksCommands(program: Command): void {
   tasksCmd
     .command("init")
     .description("初始化项目任务区（生成任务区骨架，补齐 .gitignore 片段与 prepare 刷新钩子；项目公约由 toolkit charter init 显式创建）")
-    .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
+    .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .toolkit/task）")
     .option("--no-save", "不把显式 --dir 写入项目层配置（默认写入，便于后续命令沿用）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @fxri/toolkit）")
     .option("--dry-run", "只输出动作清单，不写盘")
@@ -958,7 +968,7 @@ export function registerTasksCommands(program: Command): void {
   tasksCmd
     .command("add")
     .description("新建任务档（TTY 无参会交互补齐；非 TTY 须 --title 与 --yes）")
-    .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
+    .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .toolkit/task）")
     .option("--title <text>", "任务标题")
     .option("--owner <name>", "负责人（默认 git user.name / 系统用户名）")
     .option("--scope <scope>", "影响范围（单值，如 cli / docs / skills）")
@@ -1247,7 +1257,7 @@ export function registerTasksCommands(program: Command): void {
   tasksCmd
     .command("update <key>")
     .description("更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash 与意图判定「执行」的用户原话")
-    .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
+    .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .toolkit/task）")
     .option("--status <status>", `状态：${ALL_STATUSES.join(" / ")}`)
     .option("--owner <name>", "负责人")
     .option("--scope <scope>", "影响范围（单值）")
@@ -1615,7 +1625,7 @@ export function registerTasksCommands(program: Command): void {
       const ctx = resolveTasksContext(options)
       if (!ctx) return
       try {
-        const evidence = reviewTasks(ctx.dir, process.cwd(), options.keyword ?? [])
+        const evidence = reviewTasks(ctx.readDirs, process.cwd(), options.keyword ?? [])
         printJson(jsonEnvelope({ command: "task review", data: evidence }))
       } catch (e) {
         console.error(`⚠️ 取证失败：${(e as Error).message}`)

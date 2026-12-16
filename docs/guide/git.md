@@ -6,7 +6,7 @@ title: Git 纳管范围
 
 | 路径 | 是否入库 | 原因 |
 | --- | --- | --- |
-| `.tasks/`（active + archive） | ✅ 必须 | 任务记录是团队共享的工作记忆 |
+| `.toolkit/task/`（active + archive） | ✅ 必须 | 任务记录是团队共享的工作记忆；旧默认 `.tasks/` 只读兼容至 2.1，迁移后不再保留 |
 | `.toolkit/charter/` | ✅ 必须 | 项目公约索引、分册、历史与退休台账，随 git 分发与分层生效 |
 | `.agents/skills/` 等技能目录（真源 + 别名薄壳） | ✅ 必须 | 队友 clone 即用、无需逐台重装 |
 | `.toolkit/state.json` | ✅ 必须 | 项目态技能归属账，供刷新与清理定位 |
@@ -45,7 +45,7 @@ title: Git 纳管范围
 
 已登记 kind：`plan`、`plan-shown`、`plan-note`、`report`、`verify`、`version-intent`、`release-notes`、`history`、`migration`、`rule-target`、`full-run-reason`、`full-run-attempts`、`skill-source`、`update-check`、`version-notice`、`deprecations`、`rules-selection`、`setup-selection`。
 
-`toolkit task init` 会生成 `.tasks/` 骨架与 `.gitignore` 片段；本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子（`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
+`toolkit task init` 会生成 `.toolkit/task/` 骨架与 `.gitignore` 片段；本地依赖含 `@fxri/toolkit` 时还会写入 `prepare` 刷新钩子（`toolkit skill install --scope project --refresh`，只刷新已有产物；`init --no-hooks` 可关）。忽略片段缺失时 `toolkit task check` 会提示（运行时产物已出现却未忽略），重跑 `toolkit task init` 即补写。
 
 项目公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建，`task init` 不自动生成。
 
@@ -55,4 +55,4 @@ title: Git 纳管范围
 
 ⚠️ 活跃任务不提交是常见反模式：换机器 / 工作区被清理后任务记录即丢失，且 `check` / 归档依赖的上下文无从恢复。
 
-**任务区放项目外**：可配置 `"task": { "dir": "../my-tasks-repo" }` 指向独立文档仓库，`.toolkitrc.json` 仍在项目内提交并声明外置路径；个人可在本地层覆盖 `task.dir`（相对路径基准为项目根）。多个项目共用一个任务根时，各项目指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个 `active/archive` 目录；项目公约固定在各自项目根 `.toolkit/charter/`，不随共享任务根移动。
+**任务区放项目外**：可配置 `"task": { "dir": "../my-tasks-repo" }` 指向独立文档仓库，`.toolkitrc.json` 仍在项目内提交并声明外置路径；个人可在本地层覆盖 `task.dir`。多项目共享任务根时，各项目指向其下独立子目录（如 `../.toolkit/task/web`），不要共用 `active/archive`；公约固定在各自项目根 `.toolkit/charter/`，不随共享根移动。共享根若仍用旧默认 `.tasks`，只读兼容在 2.1 移除，请用 `toolkit upgrade` 或调整 `task.dir`。

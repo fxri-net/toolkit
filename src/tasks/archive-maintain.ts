@@ -11,6 +11,9 @@ import {
   renderArchiveFile,
   type ArchiveBlockInfo,
 } from "./archive-block"
+import { DEFAULT_TASKS_DIR } from "./defaults"
+
+const DEFAULT_ARCHIVE_DIR = `${DEFAULT_TASKS_DIR}/archive`
 
 // 合并记录入参：终态任务标题、被吸收任务标题与其结论（一一对应）
 export interface MergeInput {
@@ -280,7 +283,7 @@ function collectCommitDeltas(cwd: string, range: string, archiveDir: string): Co
 
 // 按提交顺序校验归档落位：新增块连续置顶、块完成时间不晚于提交时间、
 // 既有块正文只允许追加合并记录、不得删除块；任一不满足即记为问题
-export function checkArchiveHistory(cwd: string, range: string, archiveDir = ".tasks/archive"): ArchiveHistoryIssue[] {
+export function checkArchiveHistory(cwd: string, range: string, archiveDir = DEFAULT_ARCHIVE_DIR): ArchiveHistoryIssue[] {
   const issues: ArchiveHistoryIssue[] = []
   for (const delta of collectCommitDeltas(cwd, range, archiveDir)) {
     const short = delta.commit.slice(0, 8)
@@ -350,7 +353,7 @@ function changedArchiveFiles(cwd: string, archiveDir: string): string[] {
 // 判据与历史审计一致：新增块须在文件前部连续、完成时间不晚于当前、既有块只追加合并 / 修订记录、不得删块。
 export function checkWorkingTreeArchive(
   cwd: string,
-  archiveDir = ".tasks/archive",
+  archiveDir = DEFAULT_ARCHIVE_DIR,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): ArchiveHistoryIssue[] {
   const issues: ArchiveHistoryIssue[] = []
@@ -409,7 +412,7 @@ export function checkWorkingTreeArchive(
 }
 
 // 本地修复：仅对存在未提交改动的归档文件按完成时间降序重排（不改正文、不去重），返回重排过的文件。
-export function fixWorkingTreeArchiveOrder(cwd: string, archiveDir = ".tasks/archive"): string[] {
+export function fixWorkingTreeArchiveOrder(cwd: string, archiveDir = DEFAULT_ARCHIVE_DIR): string[] {
   const fixed: string[] = []
   for (const file of changedArchiveFiles(cwd, archiveDir)) {
     let content: string
@@ -431,7 +434,7 @@ export function fixWorkingTreeArchiveOrder(cwd: string, archiveDir = ".tasks/arc
 }
 
 // 整理候选：一个提交新增多个归档块，说明跨任务混批，需判断拆分或按功能块合并
-export function checkArchiveCandidates(cwd: string, range: string, archiveDir = ".tasks/archive"): ArchiveHistoryCandidate[] {
+export function checkArchiveCandidates(cwd: string, range: string, archiveDir = DEFAULT_ARCHIVE_DIR): ArchiveHistoryCandidate[] {
   return collectCommitDeltas(cwd, range, archiveDir)
     .filter((delta) => delta.added.length > 1)
     .map((delta) => ({
@@ -473,7 +476,7 @@ export function archiveCandidateOptions(candidate: ArchiveHistoryCandidate): Arc
 }
 
 // 整理候选：暂存区里单提交新增多个归档块
-export function checkStagedArchiveCandidates(cwd: string, archiveDir = ".tasks/archive"): ArchiveHistoryCandidate[] {
+export function checkStagedArchiveCandidates(cwd: string, archiveDir = DEFAULT_ARCHIVE_DIR): ArchiveHistoryCandidate[] {
   let names: string[]
   try {
     names = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", archiveDir], { cwd, encoding: "utf8" })
@@ -501,7 +504,7 @@ export function checkStagedArchiveCandidates(cwd: string, archiveDir = ".tasks/a
 
 // 整理候选：工作区里尚未提交的归档块，须先决定逐任务提交还是排除，再进入历史重写
 // 非 git 仓库或 git 不可用时没有「未提交」概念：按无候选处理，不阻断归档
-export function checkPendingArchiveCandidates(cwd: string, archiveDir = ".tasks/archive"): ArchiveHistoryCandidate[] {
+export function checkPendingArchiveCandidates(cwd: string, archiveDir = DEFAULT_ARCHIVE_DIR): ArchiveHistoryCandidate[] {
   let status = ""
   try {
     status = execFileSync("git", ["status", "--porcelain=v1", "-z", "--", archiveDir], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })

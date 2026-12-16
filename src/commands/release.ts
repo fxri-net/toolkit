@@ -15,7 +15,7 @@ import { childExitCode, EXIT } from "../exit-codes"
 import { resolveRedactEnabled } from "../privacy/redact"
 import { resolveEnabled } from "../switch"
 import { listTaskFiles } from "../tasks/scan"
-import { resolveTasksPath } from "../tasks/paths"
+import { resolveTasksReadDirs } from "../tasks/paths"
 import { getCheckWarnings, printJson, resolveLanguages } from "./shared"
 import { ensureProjectSelected } from "./workspace-project"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -38,9 +38,9 @@ const runChangeset = (cmd: string[]) => {
   if (code !== EXIT.OK) process.exit(code)
 }
 
-// 检测 active 是否有未归档任务：任务区可外置或改名，按配置解析
-function hasActiveTasks(dir = resolveTasksPath()): boolean {
-  return listTaskFiles(join(dir, "active")).length > 0
+// 检测 active 是否有未归档任务：任务区可外置或改名，按配置解析；未迁移旧目录同样计入
+function hasActiveTasks(dirs = resolveTasksReadDirs()): boolean {
+  return dirs.some((dir) => listTaskFiles(join(dir, "active")).length > 0)
 }
 
 // changelog 软告警：提示缺类型前缀的变更集条目（须在归类前取数，归类后前缀缺失信息即丢失）

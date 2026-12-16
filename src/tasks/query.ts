@@ -9,12 +9,13 @@ import { parseFrontmatter, stripFrontmatter, titleOf } from "./parse"
 import { parseDepends } from "./depends"
 import { parseMetaSegments } from "./meta"
 import { displayRel } from "./paths"
+import { asTaskDirs, DEFAULT_TASKS_DIR, type TasksDirInput } from "./defaults"
 import { toYmd, todayDash } from "../date"
 import { STATUS_ORDER, UNLABELED } from "./types"
 import type { TaskRow, TaskView, TaskFilter, TaskSummary } from "./types"
 
 // 读取待完成任务（active）为统一行
-export function listActiveTasks(tasksDir = ".tasks"): TaskRow[] {
+export function listActiveTasks(tasksDir = DEFAULT_TASKS_DIR): TaskRow[] {
   const activeDir = join(tasksDir, "active")
   return listTaskFiles(activeDir).map((file) => {
     const content = readFileSync(file, "utf8")
@@ -71,7 +72,7 @@ function parseMetaLine(metaLine: string | null): { owner: string; status: string
 }
 
 // 读取已归档任务（archive/**/*.md 的任务块）为统一行；months 为月份目录白名单（日期过滤下推，跳过范围外目录）
-export function listArchivedTasks(tasksDir = ".tasks", months?: MonthRange): TaskRow[] {
+export function listArchivedTasks(tasksDir = DEFAULT_TASKS_DIR, months?: MonthRange): TaskRow[] {
   const archiveDir = join(tasksDir, "archive")
   const rows: TaskRow[] = []
   for (const file of listTaskFiles(archiveDir, months)) {
@@ -163,7 +164,10 @@ export function orderRows(rows: TaskRow[]): TaskRow[] {
     const ai = order.get(a.status) ?? STATUS_ORDER.length
     const bi = order.get(b.status) ?? STATUS_ORDER.length
     if (ai !== bi) return ai - bi
-    return timeKey(b).localeCompare(timeKey(a))
+    const byTime = timeKey(b).localeCompare(timeKey(a))
+    if (byTime !== 0) return byTime
+    // 时间并列时按文件相对路径与标题升序稳定定序，不依赖目录遍历顺序
+    return a.file.localeCompare(b.file, "zh") || a.title.localeCompare(b.title, "zh")
   })
 }
 
@@ -198,12 +202,33 @@ function monthRangeFrom(f: TaskFilter): MonthRange | undefined {
   return { since: since ? toMonth(since) : undefined, until: until ? toMonth(until) : undefined }
 }
 
-// 查询主入口：按视图读取 + 过滤 + 排序，返回行与汇总
-export function queryTasks(tasksDir = ".tasks", view: TaskView = "active", filter: TaskFilter = {}): { rows: TaskRow[]; summary: TaskSummary } {
-  let rows: TaskRow[] = []
-  if (view === "active" || view === "all") rows.push(...listActiveTasks(tasksDir))
-  if (view === "archived" || view === "all") rows.push(...listArchivedTasks(tasksDir, monthRangeFrom(filter)))
-  rows = rows.filter((r) => matchRow(r, filter))
-  const ordered = orderRows(rows)
+// 合并视图行键：同一相对路径（归档块再加标题）视为同一对象，新目录在前时保留新目录条目
+function rowMergeKey(row: TaskRow): string {
+  return row.view === "已归档" ? `${row.view}:${row.file}:${row.title}` : `${row.view}:${row.file}`
+}
+
+// 查询主入口：按视图读取 + 过滤 + 排序，返回行与汇总；传入多目录时按只读合并视图去重（新目录优先）
+export function queryTasks(
+  tasksDir: TasksDirInput = DEFAULT_TASKS_DIR,
+  view: TaskView = "active",
+  filter: TaskFilter = {},
+): { rows: TaskRow[]; summary: TaskSummary } {
+  const dirs = asTaskDirs(tasksDir)
+  const rows: TaskRow[] = []
+  const seen = new Set<string>()
+  const pushRows = (list: TaskRow[]): void => {
+    for (const row of list) {
+      const key = rowMergeKey(row)
+      if (seen.has(key)) continue
+      seen.add(key)
+      rows.push(row)
+    }
+  }
+  for (const dir of dirs) {
+    if (view === "active" || view === "all") pushRows(listActiveTasks(dir))
+    if (view === "archived" || view === "all") pushRows(listArchivedTasks(dir, monthRangeFrom(filter)))
+  }
+  const filtered = rows.filter((r) => matchRow(r, filter))
+  const ordered = orderRows(filtered)
   return { rows: ordered, summary: buildSummary(ordered) }
 }

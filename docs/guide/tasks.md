@@ -11,10 +11,12 @@ title: 任务文件与方案落盘
 ### 目录结构
 
 ```
-.tasks/
+.toolkit/task/
 ├── active/{YYYYMM}/{YYYYMMDD}-{用户名}-{任务简述}.md  # 实时任务，按月分目录
 └── archive/{YYYYMM}/{YYYYMMDD}.md                     # 已归档，按完成日期聚合、块降序
 ```
+
+任务区默认位于项目根 `.toolkit/task/`（可用 `task.dir` 改到项目外或其他路径）。未配置 `task.dir` 时，旧默认 `.tasks/` 仅只读兼容并与新目录合并呈现（新目录优先），写入一律落 `.toolkit/task/`；运行 `toolkit upgrade` 可把旧目录合并迁移过来，旧目录只读兼容将在 2.1 移除。
 
 项目公约固定在仓库根 `.toolkit/charter/`（可选，显式初始化）：
 

@@ -5,6 +5,7 @@ import { getHomeDir } from "../config"
 import { backupRoot, cacheRoot, isLegacyHistoryEntry } from "../runtime-artifacts"
 import { findProjectRoot } from "../scope/paths"
 import { safeRemoveArtifact } from "../safe-remove"
+import { DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR } from "../tasks/defaults"
 
 export type CleanCategory = "cache" | "backup" | "history"
 export type CleanTarget = "project" | "global" | "all"
@@ -60,11 +61,11 @@ export function cleanRoots(cwd: string, target: CleanTarget): string[] {
 }
 
 // 递归收集 active 任务引用的计划哈希：对应计划缓存与汇报缓存不得清理
+// 同时扫描新默认目录与旧默认目录的 active（旧目录只读兼容期仍可能在用）
 function activePlanHashes(projectRoot: string): Set<string> {
   const hashes = new Set<string>()
-  const root = join(projectRoot, ".tasks", "active")
-  if (!existsSync(root)) return hashes
   const walk = (dir: string): void => {
+    if (!existsSync(dir)) return
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) {
@@ -81,7 +82,7 @@ function activePlanHashes(projectRoot: string): Set<string> {
       }
     }
   }
-  walk(root)
+  for (const tasksDir of [DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR]) walk(join(projectRoot, tasksDir, "active"))
   return hashes
 }
 

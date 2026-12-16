@@ -18,6 +18,7 @@ export { validateTaskFile }
 import { validateConventions, validateHistoryIdColumn, validateTableForm } from "./validate-conventions"
 import { resolveCarrierRoot } from "../charter/status"
 import { strayTaskFiles, validateDependencies } from "./validate-deps"
+import { asTaskDirs, DEFAULT_TASKS_DIR, type TasksDirInput } from "./defaults"
 
 
 // 问题级别：error 硬性错误 / warn 软告警
@@ -139,8 +140,8 @@ function findPlanStructureIssues(files: string[], tasksDir: string, cwd: string)
   return issues
 }
 
-// 校验 active 目录全部任务（含跨文件重名检测）
-export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckResult {
+// 单目录校验主体：多目录合并视图下全局类检查（公约形态、表格、历史）只由主目录执行一次
+function validateTasksDir(tasksDir: string, cwd: string, skipGlobalChecks: boolean): CheckResult {
   const activeDir = join(tasksDir, "active")
   const files = listTaskFiles(activeDir)
   const issues: CheckIssue[] = []
@@ -194,14 +195,16 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
     })
   }
 
-  // 项目公约形态：仅查形态不读内容，故不影响任务校验的语义判断
-  issues.push(...validateConventions(tasksDir, cwd))
+  if (!skipGlobalChecks) {
+    // 项目公约形态：仅查形态不读内容，故不影响任务校验的语义判断
+    issues.push(...validateConventions(tasksDir, cwd))
 
-  // 表格形态：检出被格式化器填充的表格行，提示压缩为紧凑形态
-  issues.push(...validateTableForm(tasksDir))
+    // 表格形态：检出被格式化器填充的表格行，提示压缩为紧凑形态
+    issues.push(...validateTableForm(tasksDir))
 
-  // 演进记录首列 ID 形态：当前公约历史行首列应为稳定 ID
-  issues.push(...validateHistoryIdColumn(tasksDir, cwd))
+    // 演进记录首列 ID 形态：当前公约历史行首列应为稳定 ID
+    issues.push(...validateHistoryIdColumn(tasksDir, cwd))
+  }
 
   // 归档块检查：复用 normalize 的单一实现（月份目录归属、元数据完整性、完成时间漂移/异常、排序、疑似任务块），
   // 避免 validate 与 normalize 各写一套导致判据漂移；归档问题一律 warn 级（明细与修复走 tasks normalize / normalize --fix）
@@ -246,6 +249,19 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
   // 授权豁免：任务档登记的合法豁免把对应可豁免项的 error 降为 warn，保留「已按授权豁免」提示
   downgradeWaivedIssues(issues, files)
 
+  const errorCount = issues.filter((i) => i.level === "error").length
+  const warnCount = issues.length - errorCount
+  return { issues, errorCount, warnCount }
+}
+
+// 校验入口：单目录保持原行为；多目录（新旧合并只读视图）逐目录校验并汇总，全局性检查只跑一次
+export function validateTasks(tasksDir: TasksDirInput = DEFAULT_TASKS_DIR, cwd = process.cwd()): CheckResult {
+  const dirs = asTaskDirs(tasksDir)
+  if (dirs.length === 1) return validateTasksDir(dirs[0] as string, cwd, false)
+  const issues: CheckIssue[] = []
+  dirs.forEach((dir, index) => {
+    issues.push(...validateTasksDir(dir, cwd, index > 0).issues)
+  })
   const errorCount = issues.filter((i) => i.level === "error").length
   const warnCount = issues.length - errorCount
   return { issues, errorCount, warnCount }

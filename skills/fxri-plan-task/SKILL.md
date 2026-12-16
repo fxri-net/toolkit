@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.158"
+  version: "1.14.159"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.158（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.159（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -93,7 +93,7 @@ metadata:
 ### 1. 动手前置：全部任务建档（所有交付物改动前必做）
 
 - **执行态入口体检（冲突 + 方案合规）**：每次进入执行态先体检，再 init / 建档，最后改交付物；单任务跳过冲突维度但仍做方案合规复核；按 `references/conflict-check.md` 执行，阻断时不建档、不写文件，规则见该篇
-- 无任务区时先执行 `toolkit task init`（幂等，不覆盖已存在，默认建 `.tasks/`）；**多仓工作区选仓**：唯一信号自动选中并回显依据
+- 无任务区时先执行 `toolkit task init`（幂等，不覆盖已存在，默认建 `.toolkit/task/`）；**多仓工作区选仓**：唯一信号自动选中并回显依据
 - 推断不出按候选「改动数 + 是否已初始化」用 `--project` 选（TTY 可交互）；会话目录与起点口径见 `task-spec.md` §1
 - **容器根壳**：容器会话按 `task-spec.md` §1 自动检测，缺失/过期时生成根路由壳，不询问用户
 - **逐仓逐任务建档**：每个将产生交付物改动的仓库各自独立建档，全部建完再改第一处交付物。只读仓库不建档；依据为计划表（无表按方案步骤）。只确认部分任务时按子集建档，其余不建不执行并说明。需求跨两个及以上仓库时，先出跨仓协调表，再逐仓出计划表与建档
@@ -107,7 +107,7 @@ metadata:
 - 读项目公约（存在时；`task init` 不创建公约，只有显式 `toolkit charter init --dir <目录>` 或旧数据迁移才生成）：
   - 优先 `toolkit charter context --path <目标> --format json` 读取生效链与索引条目。需要条文时加 `--topic <主题>` 按外层到内层读取各层命中分册原文（标注层归属、不合并）。无 CLI 时按 `../fxri-base-charter/references/routing.md` 手工回退。
   - 多层层级从目标路径祖先链叠加，同一条文冲突取最内层。只读 `index.md` 对应索引，按索引行的适用面与归属读取命中的分册（或单一事实源）。**无命中即止**，不兜底、不全读；`history.md` / `retired.md` 按需读。
-  - 旧版任务区载体只读兼容并提示运行 `toolkit charter upgrade` 迁移（见 `charter-maintenance.md`）。项目公约不属任务，不为其建档
+  - 旧版任务区载体只读兼容并提示运行 `toolkit charter upgrade` 迁移；新旧载体并存时以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链，且不自动合并（目标已存在转人工确认）；旧载体只读兼容将在 2.1 移除（见 `charter-maintenance.md`）。项目公约不属任务，不为其建档
 - **规范对照**：按 `references/norm-check.md` 判断本次命中哪些项目规范，把命中项与结论写进任务档的影响范围或验证方式。影响范围须有一行 `- 规范面：…` 逐项标注 `已同步` / `无触达（理由）`，缺该行时 `task check` 与 `task commit` 报错。体检通过后建档时即写入，不依赖事后补齐；无命中写理由。新概念 / 新事实先登记或请用户确认，不硬套旧条目
 - **同主题判别**（完整判别表见 `task-spec.md` §6.1）：active 同主题 → 更新原档；archive 有且本次不产生改动 → 不重复建档（仅修时间走 recap 模式三）；延续扩展 → 重新建档并标「延续 {原任务名}」。均无 → **建档后再动手**（硬前置）
 - 任务键（唯一键）`{YYYYMMDD}-{用户名}-{任务简述}`；多人同一需求共用一个文件

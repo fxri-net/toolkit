@@ -122,7 +122,7 @@ describe("按块物化", () => {
 })
 
 describe("历史落位校验", () => {
-  const REL = ".tasks/archive/202611/20261130.md"
+  const REL = ".toolkit/task/archive/202611/20261130.md"
 
   // 建临时仓库：首次提交写入给定块，第二次提交写入第二个版本
   function repoWith(before: string, after: string, commitTime: string): string {
@@ -135,7 +135,7 @@ describe("历史落位校验", () => {
       GIT_COMMITTER_EMAIL: "t@t",
     }
     const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", env })
-    mkdirSync(join(dir, ".tasks/archive/202611"), { recursive: true })
+    mkdirSync(join(dir, ".toolkit/task/archive/202611"), { recursive: true })
     git("init", "-q")
     writeFileSync(join(dir, REL), before, "utf8")
     git("add", "-A")
@@ -325,8 +325,8 @@ describe("历史落位校验", () => {
 
   it("非 git 目录没有未提交概念：返回空候选且不抛", () => {
     const dir = tempDir()
-    mkdirSync(join(dir, ".tasks", "archive", "202612"), { recursive: true })
-    writeFileSync(join(dir, ".tasks", "archive", "202612", "20261215.md"), archive([block(OLD, "2026-12-15 10:00")]), "utf8")
+    mkdirSync(join(dir, ".toolkit/task", "archive", "202612"), { recursive: true })
+    writeFileSync(join(dir, ".toolkit/task", "archive", "202612", "20261215.md"), archive([block(OLD, "2026-12-15 10:00")]), "utf8")
     expect(checkPendingArchiveCandidates(dir)).toEqual([])
   })
 
@@ -356,7 +356,7 @@ describe("历史落位校验", () => {
     writeFileSync(join(dir, "README.md"), "初始\n", "utf8")
     git("add", "-A")
     git("commit", "-q", "-m", "初始")
-    mkdirSync(join(dir, ".tasks/archive/202611"), { recursive: true })
+    mkdirSync(join(dir, ".toolkit/task/archive/202611"), { recursive: true })
     writeFileSync(join(dir, REL), archive([block(NEW, "2026-11-30 12:00")]), "utf8")
     git("add", "-A")
     execFileSync("git", ["commit", "-q", "-m", "新增归档"], {
@@ -437,13 +437,13 @@ describe("归档只追加", () => {
 })
 
 describe("本地工作区落位校验", () => {
-  const REL = ".tasks/archive/202611/20261130.md"
+  const REL = ".toolkit/task/archive/202611/20261130.md"
 
   // 建临时仓库并把归档文件提交到 HEAD，使后续改动成为「未提交」
   function repoWithCommitted(content: string): string {
     const dir = tempDir()
     const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" })
-    mkdirSync(join(dir, ".tasks/archive/202611"), { recursive: true })
+    mkdirSync(join(dir, ".toolkit/task/archive/202611"), { recursive: true })
     git("init", "-q")
     git("config", "user.name", "t")
     git("config", "user.email", "t@t")
@@ -459,30 +459,30 @@ describe("本地工作区落位校验", () => {
   it("未提交新块插在旧块之后时报未置顶，--fix 重排后通过", () => {
     const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
     writeFileSync(join(dir, REL), archive([block(OLD, "2026-11-30 11:00"), block(NEW, "2026-11-30 12:00")]), "utf8")
-    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("未连续置顶"))).toBe(true)
-    expect(fixWorkingTreeArchiveOrder(dir, ".tasks/archive")).toEqual([REL])
-    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW)).toEqual([])
+    expect(checkWorkingTreeArchive(dir, ".toolkit/task/archive", NOW).some((i) => i.message.includes("未连续置顶"))).toBe(true)
+    expect(fixWorkingTreeArchiveOrder(dir, ".toolkit/task/archive")).toEqual([REL])
+    expect(checkWorkingTreeArchive(dir, ".toolkit/task/archive", NOW)).toEqual([])
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("近期完成的块按本地口径比较，不误报未来", () => {
     const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
     writeFileSync(join(dir, REL), archive([block(NEW, "2026-11-30 12:29"), block(OLD, "2026-11-30 11:00")]), "utf8")
-    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("晚于当前时间"))).toBe(false)
+    expect(checkWorkingTreeArchive(dir, ".toolkit/task/archive", NOW).some((i) => i.message.includes("晚于当前时间"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("未提交新块完成时间晚于当前时间时报错", () => {
     const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
     writeFileSync(join(dir, REL), archive([block(NEW, "2026-11-30 14:00"), block(OLD, "2026-11-30 11:00")]), "utf8")
-    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("晚于当前时间"))).toBe(true)
+    expect(checkWorkingTreeArchive(dir, ".toolkit/task/archive", NOW).some((i) => i.message.includes("晚于当前时间"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 
   it("既有块正文被改写时报错", () => {
     const dir = repoWithCommitted(archive([block(OLD, "2026-11-30 11:00")]))
     writeFileSync(join(dir, REL), archive([block(OLD, "2026-11-30 11:00").replace("的背景。", "被改写的背景。")]), "utf8")
-    expect(checkWorkingTreeArchive(dir, ".tasks/archive", NOW).some((i) => i.message.includes("正文被改写"))).toBe(true)
+    expect(checkWorkingTreeArchive(dir, ".toolkit/task/archive", NOW).some((i) => i.message.includes("正文被改写"))).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
 })

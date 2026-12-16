@@ -22,6 +22,31 @@ function makeDir(): string {
 }
 
 describe("queryTasks 过滤", () => {
+  it("多目录合并视图新目录优先，且同状态同时间按文件路径稳定 tie-break", () => {
+    const fresh = tempDir("fxts-tk-query-fresh-")
+    const legacy = tempDir("fxts-tk-query-legacy-")
+    for (const dir of [fresh, legacy]) mkdirSync(join(dir, "active", "202609"), { recursive: true })
+    const put = (root: string, name: string, title: string) =>
+      writeFileSync(
+        join(root, "active", "202609", name),
+        `---\nowner: 唐启云\nstatus: 待办\ncreated: 20260903\nupdated: 20260903\ncompleted: ''\ndepends_on: []\nscope: x\n---\n\n# ${title}\n`,
+        "utf8",
+      )
+    put(fresh, "20260903-唐启云-同名.md", "新版权威")
+    put(legacy, "20260903-唐启云-同名.md", "旧版重复")
+    put(legacy, "20260903-唐启云-旧独有.md", "旧独有")
+    const rows = queryTasks([fresh, legacy], "active", {}).rows
+    expect(rows.map((row) => row.title).sort()).toEqual(["新版权威", "旧独有"].sort())
+    expect(rows.some((row) => row.title === "旧版重复")).toBe(false)
+    const tied: TaskRow[] = [
+      { view: "待完成", title: "乙", status: "待办", owner: "甲", scope: "x", created: "20260903", updated: "20260903", completed: "", depends: [], file: "active/202609/b.md", batch: "未分批" },
+      { view: "待完成", title: "甲", status: "待办", owner: "甲", scope: "x", created: "20260903", updated: "20260903", completed: "", depends: [], file: "active/202609/a.md", batch: "未分批" },
+    ]
+    expect(orderRows(tied).map((row) => row.file)).toEqual(["active/202609/a.md", "active/202609/b.md"])
+    rmSync(fresh, { recursive: true, force: true })
+    rmSync(legacy, { recursive: true, force: true })
+  })
+
   it("owner 多值与单值（F12）", () => {
     const dir = makeDir()
     expect(queryTasks(dir, "all", { owner: ["唐启云", "李四"] }).rows).toHaveLength(2)

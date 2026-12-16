@@ -3,6 +3,7 @@
 // 归一化（task normalize --fix）与升级（toolkit upgrade）共用本模块，保证改写口径只有一份。
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { DEFAULT_TASKS_DIR } from "./defaults"
 
 // 旧字段行 → 新字段行（按行首锚定，避免误伤正文里提到的旧词）
 const LEGACY_FIELD_RULES: Array<{ from: string; to: string }> = [
@@ -81,7 +82,7 @@ function rewriteLegacy(text: string): { text: string; lines: number } {
 }
 
 // 探测任务目录内的旧字段：只读，不写盘
-export function scanLegacyTaskFields(tasksDir = ".tasks"): LegacyFieldScan {
+export function scanLegacyTaskFields(tasksDir = DEFAULT_TASKS_DIR): LegacyFieldScan {
   const files: string[] = []
   let lines = 0
   for (const sub of TASK_SUBDIRS) {
@@ -97,7 +98,7 @@ export function scanLegacyTaskFields(tasksDir = ".tasks"): LegacyFieldScan {
 }
 
 // 改写任务目录内的旧字段：返回实际改写的文件与实际改写行数；已是新名时为空结果
-export function migrateLegacyTaskFields(tasksDir = ".tasks"): LegacyFieldScan {
+export function migrateLegacyTaskFields(tasksDir = DEFAULT_TASKS_DIR): LegacyFieldScan {
   const changed: string[] = []
   let lines = 0
   for (const sub of TASK_SUBDIRS) {

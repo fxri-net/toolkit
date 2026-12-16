@@ -186,7 +186,8 @@ export function resolveCarrierRoot(tasksDir: string, fallback = process.cwd()): 
   const abs = isAbsolute(tasksDir) ? tasksDir : resolve(fallback, tasksDir)
   const info = resolveProject(abs)
   if (info.source !== "cwd") return info.root
-  for (const candidate of [dirname(abs), abs]) {
+  // 任务区可为 .tasks / .toolkit/task / 自定义路径：候选覆盖上级与更上级目录，便于无项目标志目录时仍能定位项目根
+  for (const candidate of [dirname(abs), dirname(dirname(abs)), abs]) {
     if (existsSync(join(candidate, "package.json")) || existsSync(join(candidate, ".git"))) return candidate
   }
   return fallback

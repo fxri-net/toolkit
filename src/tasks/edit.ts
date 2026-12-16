@@ -12,6 +12,7 @@ import { inspectTaskCompleteness } from "./completeness"
 import { stripTemplateComments } from "./template-residue"
 import { normalizeMetadataBlockquote } from "./archive-block"
 import { assertGateWaivers, renderGateWaiver } from "./waivers"
+import { legacyTaskConflictHint } from "./paths"
 
 // 完成时间必须精确到秒：分钟精度或自由文本一律报错，由调用方改为实际时间后重试
 function assertCompletedSeconds(value: string): string {
@@ -257,7 +258,10 @@ export function findActiveTask(dir: string, key: string): string {
     }
   }
   if (existsSync(root)) walk(root)
-  if (hits.length === 0) throw new Error(`未找到任务：${key}`)
+  if (hits.length === 0) {
+    const legacyHint = legacyTaskConflictHint(dir, key)
+    throw new Error(legacyHint ?? `未找到任务：${key}`)
+  }
   if (hits.length > 1) throw new Error(`任务关键字命中多个文件，请写完整文件名：${hits.map((file) => basename(file)).join("、")}`)
   return hits[0]!
 }

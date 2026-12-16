@@ -28,7 +28,7 @@ toolkit task resume 命令分组      # 恢复：打印计划表并续租（贴�
 toolkit task report 命令分组      # 打印该条汇报（正文贴一次后标记展示并删除）
 toolkit task update 命令分组 --status 进行中 --plan-hash <hash> --yes # 改状态 / 字段；转进行中须带计划哈希，终态须同时给 --completed
 toolkit task update 命令分组 --user-message "【1、2、3】都要处理" --intent 执行 --yes # 记录用户原话与意图判定；仅评估写 --intent 无需执行
-toolkit task --dir <path>         # 指定任务目录（CLI 参数 > 配置 task.dir > 默认 .tasks）
+toolkit task --dir <path>         # 指定任务目录（CLI 参数 > 配置 task.dir > 默认 .toolkit/task）
 toolkit task check --strict       # 任务目录不存在时报错退出（默认容错为空结果）
 ```
 
@@ -36,7 +36,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 | 选项 | 说明 |
 | --- | --- |
-| `--dir <path>` | 任务目录（优先级：CLI 参数 > 配置 `task.dir` > 默认 `.tasks`；不支持 `~` 家目录写法，会直接拒绝） |
+| `--dir <path>` | 任务目录（优先级：CLI 参数 > 配置 `task.dir` > 默认 `.toolkit/task`；不支持 `~` 家目录写法，会直接拒绝） |
 | `--redact` / `--no-redact` | 开启/关闭隐私脱敏（默认开启） |
 | `--warn` / `--no-warn` | 开启/关闭软告警（默认开启；作用于 `check` 的 warn 输出、归档时的变更集提醒） |
 | `--strict` | 任务目录不存在时报错退出（默认容错为空结果） |
@@ -78,9 +78,9 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 ### 初始化任务区（init）
 
-- 项目初始化：建 `.tasks/` 骨架，补齐忽略片段与 prepare 钩子；不创建项目公约（需要时显式 `toolkit charter init --dir <目录>`）；本机接入（装技能 / 配规则 / 设范围）用 `toolkit setup`，两者不互相替代
+- 项目初始化：默认建 `.toolkit/task/` 骨架，补齐忽略片段与 prepare 钩子；检测到旧 `.tasks/` 时提示运行 `toolkit upgrade`。不创建项目公约（需要时显式 `toolkit charter init --dir <目录>`），本机接入用 `toolkit setup`
 - 显式 `--dir` 默认写入项目层 `task.dir`（相对项目根保存，跨盘保留绝对路径），后续命令无需重复传参；`--no-save` 只初始化、不写配置，`--dry-run` 只预览将写入的值
-- 任务区在项目根外时，结束提示一次共享根建议：多个项目应各指向共享根下的独立子目录（如 `../.tasks/web`）
+- 任务区在项目根外时，结束提示一次共享根建议：多个项目应各指向共享根下的独立子目录（如 `../.toolkit/task/web`）
 - 逐项输出动作（新建 / 更新 / 保持 / 追加 / 跳过）与原因，末尾汇总「改动 / 保持或跳过」数
 - `--dry-run` 输出同一份动作清单，标明写入项目层，不写任何文件
 - 已存在的目录与文件保持不覆盖；`--no-hooks` 跳过 `package.json` 的 prepare 钩子
@@ -93,7 +93,8 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 - 条件：`status` 为 `已完成` / `已放弃` 且带 `completed`，按完成日期聚合归档
 - 归档前置：须先过 `task verify`（验收戳有效），未验收或验收后改过交付文件即拒绝
 - 已完成任务必须带完整 `> 用户原话：…` 与 `> 意图判定：执行 / 讨论 / 无需执行`；缺失、`（待补）` 或只写在代码块里的示例都会被拒绝归档。用 `toolkit task update <键> --user-message "<逐字原话>" --intent 执行` 补齐
-- 归档后提交只带 archive 与代码；`.tasks/active/` 源文件默认不入库（用户明确要求才例外，校验放行 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1`）
+- 归档后提交只带 archive 与代码；`.toolkit/task/active/` 源文件默认不入库（用户明确要求才例外，校验放行 `FX_TOOLKIT_ALLOW_ACTIVE_TASKS=1`）
+- 旧 `.tasks/` 仍有活动任务时归档被拒，提示运行 `toolkit upgrade` 合并迁移（兼容至 2.1）
 - `--task <任务键>` 只归档指定任务；键不存在或尚未终结时报错退出（退出码 1），不落到全量
 - 未指定 `--task` 且同时归档多个任务时，stderr 建议逐个归档以匹配逐任务提交（不阻断）
 - 「计划位置」为「待排期」的写「已归档」，保留前置 / 后继；已排期保持原值
@@ -229,7 +230,7 @@ toolkit task report <键> --shown   # 确认已贴入回复正文并删除记录
 
 ⚠️ 过滤只作用于所选视图；不指定 `--view` 时默认只查待完成，过滤落空会附 `--view` 引导提示。日期口径：待完成任务按创建与更新时间，已归档任务按完成时间。
 
-`--view active` 包含搁置项（它们仍在 `.tasks/active/`）。只看真正在推进的任务：
+`--view active` 包含搁置项（它们仍在 `.toolkit/task/active/`）。只看真正在推进的任务：
 
 ```bash
 toolkit task --view active --status 待办,进行中,阻塞

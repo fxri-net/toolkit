@@ -266,7 +266,8 @@ export function orderBlocks(blocks: ArchiveBlockInfo[]): ArchiveBlockInfo[] {
   const unique = [...byTitle.values()]
   const dated = unique.filter((b) => isRecognizableCompleted(b.completed))
   const undated = unique.filter((b) => !isRecognizableCompleted(b.completed))
-  dated.sort((a, b) => normalizeCompleted(b.completed).localeCompare(normalizeCompleted(a.completed)))
+  // 完成时间降序；时间相同时按任务标题升序稳定定序，避免迁移/合并与目录遍历顺序相关
+  dated.sort((a, b) => normalizeCompleted(b.completed).localeCompare(normalizeCompleted(a.completed)) || a.title.localeCompare(b.title, "zh"))
   return [...dated, ...undated]
 }
 

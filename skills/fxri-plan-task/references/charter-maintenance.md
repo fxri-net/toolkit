@@ -86,7 +86,7 @@
 
 ## 11. 兼容读（迁移期）
 
-读取先找项目根 `.toolkit/charter/index.md`。未迁移项目可能残留旧版任务区载体（旧目录或旧单文件），命中时只读兼容并**在对话中提示运行 `toolkit charter upgrade` 迁移**，不向旧路径写入。两者并存时以新路径为准，并提示旧载体待清理。
+读取先找项目根 `.toolkit/charter/index.md`。未迁移项目可能残留旧载体（`conventions/` 目录或 `conventions.md` 单文件，含旧默认 `.tasks/` 与默认 `.toolkit/task/` 下同名载体）；命中时只读兼容并引导运行 `toolkit charter upgrade`，不向旧路径写入。新旧并存以 `.toolkit/charter/` 为准，旧载体只读告警、不混入同层生效链；不自动合并，目标已存在转人工；只读兼容在 2.1 移除。
 
 形态判据：首行 `<!-- toolkit-charter: v1.0 -->` 且含 `history.md` 与索引表首列 `ID` 为当前形态；缺标记为旧形态，标记与结构不一致为异常。`toolkit task check` 对形态异常给软告警，旧版任务区载体残留另有 `toolkit charter status` 告警，按 `charter-migration.md` 处置（可中断不丢内容）。
 

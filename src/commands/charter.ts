@@ -24,7 +24,7 @@ function printContext(report: CharterContextReport): void {
   }
   console.log(`生效链（外层→内层，共 ${report.layers.length} 层）：`)
   for (const layer of report.layers) {
-    const tag = layer.legacy ? "（旧载体，建议迁移）" : ""
+    const tag = layer.legacy ? "（旧载体，建议迁移；旧载体只读兼容将在 2.1 移除）" : ""
     console.log(`- ${relativePath(layer.dir)}${tag} 版本 ${layer.markerVersion ?? "无"}，条目 ${layer.entries.length}`)
   }
   for (const topic of report.topics) {

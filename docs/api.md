@@ -22,7 +22,7 @@ ESM 与 CJS 双形态入口（`import` / `require` 均可）；类型随函数�
 
 | 函数 | 说明 |
 | --- | --- |
-| `listTasks(dir?)` | 读 active 任务为 `Task[]`（含 frontmatter 与正文），默认目录 `.tasks` |
+| `listTasks(dir?)` | 读 active 任务为 `Task[]`（含 frontmatter 与正文），默认目录 `.toolkit/task`（未配置 `task.dir` 时旧 `.tasks/` 只读参与合并视图，兼容将在 2.1 移除） |
 | `listActiveTasks(dir?)` / `listArchivedTasks(dir?)` | 读为统一 `TaskRow[]`（active / archived 视图） |
 | `parseArchiveTasks(file)` | 解析单个归档文件为块列表 `{ block, completed }[]` |
 | `parseFrontmatter(content)` / `stripFrontmatter(content)` | frontmatter 解析 / 剥离 |
@@ -131,7 +131,7 @@ languages.en = {
 | --- | --- |
 | `loadToolkitConfig(startDir?)` | 加载配置并缓存：三层深合并（对象逐层递归、数组与标量整体替换）；传 `startDir` 时按该起点现算、不写缓存 |
 | `getConfigSection(key)` | 取某能力域配置段（对象），不存在返回 `undefined` |
-| `resolveTasksDir(cliValue?)` | 解析任务目录三档：CLI 参数 > 配置 `task.dir` > 默认 `.tasks`；⚠️ 相对路径的解析基准为项目根（git 工作树 / 项目标志目录）；旧段名 `tasks` 仍可读取 |
+| `resolveTasksDir(cliValue?)` | 解析任务目录三档：CLI 参数 > 配置 `task.dir` > 默认 `.toolkit/task`；⚠️ 相对路径按项目根解析；旧段名 `tasks` 仍可读；未配置时旧 `.tasks/` 只读合并（2.1 移除） |
 | `resetToolkitConfigCache()` | 失效缓存（长驻进程 / 测试中改配置后调用） |
 | `configStatus(cwd?)` | 三层配置只读体检报告（命中层级 / 叶子键来源层 / 环境变量层 / 待处理项）；起点缺省 `process.cwd()`，按起点现算、不写全局缓存 |
 
@@ -145,11 +145,11 @@ languages.en = {
 import { queryTasks, exportTasks, archiveTasks, redactText } from "@fxri/toolkit"
 
 // 查全部已归档中某负责人的任务并导出 Excel
-const { rows, summary } = queryTasks(".tasks", "all", { owner: ["张三"] })
+const { rows, summary } = queryTasks(".toolkit/task", "all", { owner: ["张三"] })
 await exportTasks("tasks.xlsx", rows, summary)
 
 // 归档前预演
-archiveTasks(".tasks", true, { dryRun: true })
+archiveTasks(".toolkit/task", true, { dryRun: true })
 
 // 脱敏
 redactText("联系 someone@example.com", true) // → "联系 s*****@*****.com"

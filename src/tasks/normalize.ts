@@ -14,6 +14,7 @@ import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { writeFileAtomic } from "../write-atomic"
 import { migrateLegacyTaskFields, scanLegacyTaskFields } from "./legacy-fields"
 import { hasTemplateComment, stripTemplateComments } from "./template-residue"
+import { DEFAULT_TASKS_DIR } from "./defaults"
 
 // 归一化问题
 export interface NormalizeIssue {
@@ -129,7 +130,7 @@ function replaceScopeValue(metaLine: string, scope: string): string {
 }
 
 // 只读检查 archive 目录，返回问题清单
-export function checkArchive(tasksDir = ".tasks"): NormalizeIssue[] {
+export function checkArchive(tasksDir = DEFAULT_TASKS_DIR): NormalizeIssue[] {
   const archiveDir = join(tasksDir, "archive")
   const files = listTaskFiles(archiveDir)
   const issues: NormalizeIssue[] = []
@@ -409,7 +410,7 @@ function normalizeActiveMetadataFile(file: string): boolean {
 }
 
 // 修复可自动修复的问题（补元数据 + 漂移迁移 + 降序重排 + 去 BOM + 元数据引用块归一），返回修复数
-export function fixArchive(tasksDir = ".tasks"): NormalizeResult {
+export function fixArchive(tasksDir = DEFAULT_TASKS_DIR): NormalizeResult {
   const archiveDir = join(tasksDir, "archive")
   const files = listTaskFiles(archiveDir)
   const issues: NormalizeIssue[] = []

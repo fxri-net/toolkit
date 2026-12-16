@@ -3,7 +3,7 @@ name: fxri-base-charter
 description: 项目公约路由：在任何项目内进行阅读、搜索、查询、执行命令、评估、出方案或改动文件之前使用本技能，按目标路径加载项目公约；不适用于：不属于任何项目的一次性问答与纯闲聊。
 license: MIT
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
   tier: core
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 项目公约路由
 
-> 本技能版本 0.1.1（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.1.2（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -37,7 +37,7 @@ metadata:
 2. 运行 `toolkit charter context --path <目标路径> --format json` 获得生效链与索引条目；输出按外层到内层列出所有存在的公约层（默认不返回主题分册原文）。
 3. 需要条文原文时运行 `toolkit charter context --path <目标路径> --topic <主题> --format json`，按输出读取各层命中的主题分册原文（标注层归属、不合并）：不冲突的层全部生效，冲突以最内层为准；同一层同一目标在同一会话只读一次。
 4. 目标路径变化时重新获取生效链；同一会话中会话根变化不改变同一目标路径的祖先链。
-5. 命中旧版任务区载体时只读兼容并提示运行 `toolkit charter upgrade` 迁移；没有公约时直接跳过。
+5. 命中旧版任务区载体（旧目录或旧单文件）时只读兼容并提示运行 `toolkit charter upgrade` 迁移；新旧载体并存时以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链，且不自动合并（目标已存在转人工确认）；旧载体只读兼容将在 2.1 移除。没有公约时直接跳过。
 6. 命令行不可用时按 `references/routing.md` 的手工回退读取祖先链索引，不自行猜测。
 
 ## 默认约束

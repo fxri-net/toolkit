@@ -80,7 +80,7 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | 字段 | 含义 |
 | --- | --- |
 | 项目根 / 依据 | 与 `toolkit status` 同一判定真源（git 工作树 / 项目配置 / 项目标志目录 / 多仓工作区 / 当前目录） |
-| 任务区 | 按项目根解析的 `.tasks`（尊重 `task.dir`）与是否已初始化 |
+| 任务区 | 按项目根解析的 `.toolkit/task`（尊重 `task.dir`；兼容期也认旧 `.tasks`）与是否已初始化 |
 | 项目公约 | `.toolkit/charter/index.md` 是否存在；只给入口，不读正文 |
 | 规则 | 根 `AGENTS.md` / `CLAUDE.md` / `.cursorrules` 与 `.trae/rules/*.md` 的文件清单 |
 | 项目面技能 | 已存在的项目级技能目录（`.agents/skills` 等） |

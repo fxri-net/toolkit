@@ -45,6 +45,7 @@ function backupDirName(root: string): string {
 export class BackupSession {
   readonly dir: string
   private readonly entries: BackupEntry[] = []
+  private readonly captured = new Set<string>()
   private readonly created: Array<{ path: string; postSha: string }> = []
   private dataTouched = false
   private saved = false
@@ -59,7 +60,8 @@ export class BackupSession {
   // 备份即将改写的文件：已不存在则跳过（调用方按新建文件处理）
   capture(files: string[]): void {
     for (const file of files) {
-      if (!existsSync(file)) continue
+      if (!existsSync(file) || this.captured.has(file)) continue
+      this.captured.add(file)
       const stored = join(this.dir, "files", `${this.entries.length}-${basename(file)}`)
       mkdirSync(join(this.dir, "files"), { recursive: true })
       copyFileSync(file, stored)

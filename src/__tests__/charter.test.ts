@@ -67,6 +67,27 @@ describe("项目公约路由与初始化", () => {
     const layers = resolveCharterLayers(root)
     expect(layers[0]?.legacy).toBe(true)
     expect(layers[0]?.markerVersion).toBe("3.0")
+    expect(charterStatus(root).items.some((item) => item.message.includes("2.1 移除"))).toBe(true)
+  })
+
+  it("旧单文件与新默认任务区下的旧载体同样可读，新路径存在时以新路径优先", () => {
+    const root = tempDir("fxts-tk-charter-legacy-single-")
+    mkdirSync(join(root, ".tasks"), { recursive: true })
+    writeFileSync(join(root, ".tasks", "conventions.md"), "# 旧规范\n", "utf8")
+    const ctx = charterContext(root)
+    expect(ctx.layers.some((layer) => layer.legacy)).toBe(true)
+    expect(charterStatus(root).items.some((item) => item.message.includes("2.1 移除"))).toBe(true)
+
+    const nested = join(root, ".toolkit", "task", "conventions")
+    mkdirSync(nested, { recursive: true })
+    writeFileSync(join(nested, "index.md"), `${LEGACY_MARKER}\n\n${[...TABLE_HEADER, "| C-8 | 新位旧载体 | 旧语义 | common | - |"].join("\n")}\n`, "utf8")
+    const layers = resolveCharterLayers(root)
+    expect(layers[0]?.dir).toBe(nested)
+    // 新公约与旧载体并存时以新路径为准
+    writeCharter(root, ["| C-1 | 新规则 | 新语义 | common | [common.md](./common.md) |"], { "common.md": "新正文\n" })
+    const final = resolveCharterLayers(root)
+    expect(final[0]?.dir).toBe(join(root, ".toolkit", "charter"))
+    expect(final[0]?.legacy).toBe(false)
   })
 })
 
@@ -192,5 +213,19 @@ describe("旧载体迁移", () => {
     writeFileSync(join(conflict, ".tasks", LEGACY_CONVENTIONS_DIR, "index.md"), "old\n", "utf8")
     writeCharter(conflict, [])
     expect(() => upgradeCharter({ cwd: conflict })).toThrow("拒绝自动合并")
+  })
+
+  it("任务区默认切换后无参 charter upgrade 仍定位旧 .tasks 载体并迁移", () => {
+    const root = tempDir("fxts-tk-charter-taskdir-")
+    mkdirSync(join(root, ".toolkit", "task"), { recursive: true })
+    const legacy = join(root, ".tasks", LEGACY_CONVENTIONS_DIR)
+    mkdirSync(legacy, { recursive: true })
+    writeFileSync(join(legacy, "index.md"), `${LEGACY_MARKER}\n\n${[...TABLE_HEADER, "| C-1 | 规则 | 语义 | common | [common.md](./common.md) |"].join("\n")}\n`, "utf8")
+    writeFileSync(join(legacy, "common.md"), "旧规则正文\n", "utf8")
+    const report = upgradeCharter({ cwd: root })
+    expect(report.status).toBe("migrated")
+    expect(readFileSync(join(root, ".toolkit", "charter", "index.md"), "utf8")).toContain(CHARTER_MARKER)
+    expect(readFileSync(join(root, ".toolkit", "charter", "common.md"), "utf8")).toBe("旧规则正文\n")
+    expect(existsSync(legacy)).toBe(false)
   })
 })

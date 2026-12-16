@@ -7,32 +7,42 @@ import { queryTasks, displayDate } from "./query"
 import { STATUS_ORDER, UNLABELED } from "./types"
 import type { Task, TaskRow, TaskView, TaskFilter, TaskSummary } from "./types"
 import { line } from "../term-style"
+import { asTaskDirs, DEFAULT_TASKS_DIR, type TasksDirInput } from "./defaults"
+import { displayRel } from "./paths"
 
-// 读取 active 目录下的任务列表
-export function listTasks(tasksDir = ".tasks"): Task[] {
-  const activeDir = join(tasksDir, "active")
-  return listTaskFiles(activeDir).map((file) => {
-    const content = readFileSync(file, "utf8")
-    const fm = parseFrontmatter(content)
-    const title = titleOf(content) || basename(file, ".md")
-    return {
-      file,
-      name: basename(file, ".md"),
-      date: dateFromFileName(file),
-      title,
-      frontmatter: fm as Task["frontmatter"],
-      body: stripFrontmatter(content).trim(),
+// 读取 active 目录下的任务列表；多目录合并时同名任务以先出现的目录为准
+export function listTasks(tasksDir: TasksDirInput = DEFAULT_TASKS_DIR): Task[] {
+  const tasks: Task[] = []
+  const seen = new Set<string>()
+  for (const dir of asTaskDirs(tasksDir)) {
+    const activeDir = join(dir, "active")
+    for (const file of listTaskFiles(activeDir)) {
+      const rel = displayRel(dir, file)
+      if (seen.has(rel)) continue
+      seen.add(rel)
+      const content = readFileSync(file, "utf8")
+      const fm = parseFrontmatter(content)
+      const title = titleOf(content) || basename(file, ".md")
+      tasks.push({
+        file,
+        name: basename(file, ".md"),
+        date: dateFromFileName(file),
+        title,
+        frontmatter: fm as Task["frontmatter"],
+        body: stripFrontmatter(content).trim(),
+      })
     }
-  })
+  }
+  return tasks
 }
 
 // 输出任务总览（active）：复用 board 渲染，保证分组顺序/日期口径/文案与 CLI 一致
-export function printTasks(tasksDir = ".tasks", redact = true): void {
+export function printTasks(tasksDir: TasksDirInput = DEFAULT_TASKS_DIR, redact = true): void {
   printTaskBoard(tasksDir, "active", {}, redact)
 }
 
 // 按视图打印任务（分组展示 + 汇总）；视图过滤结果为空时区分「有过滤」与「视图本身为空」
-export function printTaskBoard(tasksDir = ".tasks", view: TaskView = "active", filter: TaskFilter = {}, redact = true): void {
+export function printTaskBoard(tasksDir: TasksDirInput = DEFAULT_TASKS_DIR, view: TaskView = "active", filter: TaskFilter = {}, redact = true): void {
   const { rows, summary } = queryTasks(tasksDir, view, filter)
   renderTaskBoard(rows, summary, view, filter, redact)
 }

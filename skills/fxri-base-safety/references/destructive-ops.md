@@ -6,7 +6,7 @@
 
 | 侧 | 允许根 | 说明 |
 | --- | --- | --- |
-| 项目 | 仓库根及其子目录 | 以 git 根或任务区根判定（默认 `.tasks`），不以当前目录猜 |
+| 项目 | 仓库根及其子目录 | 以 git 根或任务区根判定（默认任务区在 `.toolkit/task/`，旧默认 `.tasks/` 仅兼容期只读），不以当前目录猜 |
 | 全局 | 用户主目录下的本工具目录与已登记技能目录 | `~/.agents/skills`、各 agent 全局技能目录、`~/.toolkit` |
 | 迁移备份 | `.toolkit/backup/migration`（含旧版 `backup/<时间>/`） | 只清带 `manifest.json` 的已知目录 |
 | 历史过程档案 | `.toolkit/backup/history`（含旧版 `history-redo-*`） | 由 `clean history` 回收，不随迁移备份清理 |

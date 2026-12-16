@@ -112,7 +112,7 @@ toolkit scope guard fxri-plan-task --at ~/work/project # 以指定项目为判�
 2. `effect: deny` 直接拒绝；`effect: allow` 再按 `skills.mode` 判断当前技能（allowlist 需命中允许项，denylist / all 仅排除项）
 3. 无策略命中默认允许
 
-旧 `activation` 加载时编译为同层策略：`exclude` / 标记排除为 deny，`include` 与启用条件为 allow，空 allowlist 产生兜底 deny，既有配置结论不变。判定目录为项目根：优先 git 根，其次最近的项目标志目录（项目配置 / 项目产物），都没有则回落当前目录；`.tasks` 是任务区路径、可配置到项目外，不参与项目根判定。
+旧 `activation` 加载时编译为同层策略：`exclude` / 标记排除为 deny，`include` 与启用条件为 allow，空 allowlist 产生兜底 deny，既有配置结论不变。判定目录为项目根：优先 git 根，其次最近的项目标志目录（项目配置 / 项目产物），都没有则回落当前目录；任务区（默认 `.toolkit/task/`，旧默认 `.tasks/` 仅兼容期只读）是任务区路径、可配置到项目外，不参与项目根判定。
 
 `scope status --format json` 走统一信封，`data` 内含 `active` / `mode` / `baseDir` / `skill` / `sourceFile` / `matchedRule` / `reason`。`matchedRule` 为纯 `policy:<id>`（不含 name）；文本模式再按策略记录补中文名，名单配置生成的规则只显示中文名。`scope status --skills --format json` 的 `data` 另含 `skills` 与 `linkage`。
 

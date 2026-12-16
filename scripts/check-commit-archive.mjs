@@ -37,7 +37,9 @@ function configuredTasksDir() {
       }
     }
     const parent = dirname(dir)
-    if (parent === dir) return ".tasks"
+    if (parent === dir) {
+      return existsSync(join(root, ".toolkit", "task")) || !existsSync(join(root, ".tasks")) ? ".toolkit/task" : ".tasks"
+    }
     dir = parent
   }
 }

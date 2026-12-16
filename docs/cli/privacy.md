@@ -22,7 +22,7 @@ toolkit privacy scan --format json    # 机器可读结果
 | `.changeset/` | 阻断（内容会进 CHANGELOG 并随包分发） | 只报告 |
 | `docs/`、`skills/`、`templates/rules/`、`README.md`、`SPEC.md`、`AGENTS.md` | 提示 | 只报告 |
 
-任务区位置按 `task.dir` 解析（可外置或改名），不再固定 `.tasks`；任务区在仓库外时展示绝对路径。
+任务区位置按 `task.dir` 解析（可外置或改名），默认 `.toolkit/task/`，不再固定于旧默认 `.tasks`；旧 `.tasks/` 只读兼容将在 2.1 移除。任务区在仓库外时展示绝对路径。
 
 - 命中形态：盘符路径（`D:\…`、`D:/…`）与 POSIX 用户主目录路径（`/Users/…`、`/home/…`）；`<本机>`、`~/`、`%USERPROFILE%` 等占位符不算命中
 - 以 `…` 结尾的省略写法视为文档占位示例，不命中；真实路径仍按上一条判断

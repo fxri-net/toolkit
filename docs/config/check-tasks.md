@@ -14,7 +14,7 @@ title: 任务校验与任务区（task）
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `dir` | string | `".tasks"` | 任务目录，支持绝对路径或 `../` 相对路径，可放项目外；不支持 `~`；被 CLI `--dir` 覆盖，`init` / `tasks` 同口径；项目公约固定在项目根 `.toolkit/charter/`，不受该项影响 |
+| `dir` | string | `".toolkit/task"` | 任务目录，可放项目外（绝对或 `../`），不支持 `~`；CLI `--dir` 优先，未配置时旧 `.tasks/` 只读合并（2.1 移除）；公约固定在 `.toolkit/charter/` |
 | `checkWarnings` | boolean | `true` | 软告警总开关（`task check` 的 warn 输出、归档/发版提醒、changelog 无前缀条目告警），被 `--warn/--no-warn` 与 `FX_TOOLKIT_CHECK_WARN` 覆盖 |
 | `includeCheckbox` | boolean | `true` | `task check` 是否把正文未勾选的 `- [ ]` 扫为未闭合待办 |
 | `pendingMarkers` | boolean | `true` | `task check` 是否扫描词标记（待办/待实施/…）；只认正文行首子项形态，跳过标题、代码块与引用块 |
@@ -24,8 +24,11 @@ title: 任务校验与任务区（task）
 
 `task.dir` 细则：
 
+- 默认值为 `.toolkit/task`（相对项目根）；未配置且旧默认 `.tasks/` 仍存在时，只读能力把两者合并呈现（同一路径或同一任务键冲突以新目录优先，stderr 告警），写入一律落 `.toolkit/task/`，不向旧目录写回。
+- 写操作命中仅存在于旧目录的任务时拒绝写入并提示先运行 `toolkit upgrade` 合并迁移；旧目录只读兼容将在 2.1 移除，2.0.x 保留并告警。
+- 显式 `task.dir: .tasks` 仍按配置生效，不静默覆盖；`toolkit upgrade` 会把项目层 / 本地层的该项改写为 `.toolkit/task`（全局层跨项目偏好只提示、不自动改写）。
 - 不支持 `~` 家目录写法（会直接拒绝），请用项目根相对路径或绝对路径。
-- 多项目共用同一任务根时，各项目指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个目录。
+- 多项目共用同一任务根时，各项目指向共享根下的独立子目录（如 `../.toolkit/task/web`），不要写同一个目录。
 - `task init --dir` 默认把该目录写入项目层配置，`--no-save` 可关闭；旧段名 `tasks` 仍可读取，`toolkit task init` 自动重写。
 
 `importColumns` 的标准字段名：`title` / `status` / `owner` / `scope` / `created` / `updated` / `completed` / `depends` / `body`。

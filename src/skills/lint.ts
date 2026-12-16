@@ -603,8 +603,8 @@ function collectTemplateFiles(): string[] {
   return out
 }
 
-// 任务区路径按角色引用：目录名可经 task.dir 配置，正文写 `.tasks` 字面须同行声明默认值
-const TASK_DIR_LITERAL = /\.tasks(?![a-z0-9-])/g
+// 任务区路径按角色引用：目录名可经 task.dir 配置，正文写 `.toolkit/task` 或旧 `.tasks` 字面须同行声明默认/迁移语境
+const TASK_DIR_LITERAL = /(?:\.toolkit\/tasks?|\.tasks)(?![a-z0-9-])/g
 
 function checkTaskDirLiteral(files: SkillFile[], issues: SkillLintIssue[], overrides: ContentOverrides): void {
   for (const file of files) {

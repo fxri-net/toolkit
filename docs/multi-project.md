@@ -4,7 +4,7 @@
 
 ## 一句话
 
-所有落点（`.tasks/`、`.toolkit/`、`.gitignore` 片段、项目面技能目录、回收站）都从**项目根**派生，不看当前目录。在仓库子目录执行与在仓库根执行结果一致；多个项目并列时先按唯一信号**自动选中**，推断不出才需要你选。
+所有落点（任务区 `.toolkit/task/`、`.toolkit/`、`.gitignore` 片段、项目面技能目录、回收站）都从**项目根**派生，不看当前目录。在仓库子目录执行与在仓库根执行结果一致；多个项目并列时先按唯一信号**自动选中**，推断不出才需要你选。
 
 ## 项目根怎么判定
 
@@ -23,7 +23,7 @@
 
 无 git 的项目照常可用：第 3、5 步自动跳过，靠项目标志目录或当前目录定根；需要显式划界时用 `--project` / `FX_TOOLKIT_PROJECT`。
 
-项目标志包括 `.git`、`.toolkitrc.json`、`.toolkitrc.local.json`、`.toolkit/state.json` 与项目级技能目录（`.agents/skills/` 等）。`.tasks/` 与 `package.json` 都不参与项目身份判定：前者可配置到项目外，后者只证明是 Node 项目。
+项目标志包括 `.git`、`.toolkitrc.json`、`.toolkitrc.local.json`、`.toolkit/state.json` 与项目级技能目录（`.agents/skills/` 等）。任务区（默认 `.toolkit/task/`，旧默认 `.tasks/` 仅兼容期只读）与 `package.json` 都不参与项目身份判定：前者可配置到项目外，后者只证明是 Node 项目。
 
 ⚠️ 用户主目录不作为项目根：在 `~` 执行时项目层与本地层写入被拒绝，只作用于全局层。
 
@@ -81,7 +81,7 @@ toolkit workspace init          # 生成根路由壳
 
 1. 只有一个项目；
 2. 只有一个项目有未提交改动（`git status --porcelain` 非空）；
-3. 只有一个项目已初始化（有 `.tasks` 或 `.toolkit/state.json`）。
+3. 只有一个项目已初始化（有 `.toolkit/task`、旧 `.tasks` 或 `.toolkit/state.json`）。
 
 命中后命令在 stderr 打印「已选定项目：<路径>（依据：…）」，后续产物全部落该项目；`--project` 始终可覆盖。推断不出时：TTY 下弹出候选让你选；非 TTY 下逐个列出「未提交改动数 + 是否已初始化」，并给可复制的 `--project <路径>` 命令。写命令直接报错退出（退出码 1），只读命令（`status`、`task` 看板 / `stats` / `export` / `check`）只提示，不改变退出码。
 
@@ -119,19 +119,21 @@ toolkit task check --project ../api  # 指定基准仓库，收窄到单仓
 
 ## 任务区与 `task.dir`
 
-任务区默认位于 `.tasks/`，可用 `task.dir` 指向项目外（如独立文档仓库）；**相对路径的解析基准是项目根**，子目录执行与仓库根执行结果一致。团队配置写项目内 `.toolkitrc.json`；个人覆盖写 `.toolkitrc.local.json`，只影响自己。字段与三档优先级见 [配置参考 · 校验与任务区](./config/check-tasks)。
+任务区默认位于 `.toolkit/task/`，可用 `task.dir` 指向项目外（如独立文档仓库）；**相对路径的解析基准是项目根**，子目录执行与仓库根执行结果一致。团队配置写项目内 `.toolkitrc.json`；个人覆盖写 `.toolkitrc.local.json`，只影响自己。字段与三档优先级见 [配置参考 · 校验与任务区](./config/check-tasks)。
+
+未配置 `task.dir` 时，旧默认 `.tasks/` 只读兼容并与新默认合并呈现（新目录优先），写入一律落 `.toolkit/task/`；写操作命中仅存在于旧目录的任务时提示先运行 `toolkit upgrade` 合并迁移。旧目录只读兼容将在 2.1 移除。
 
 ### 多项目共用一个任务根
 
 多个项目需要把任务统一放在同一个工作区根时，用共享根下的独立子目录承载，互不串数据：
 
 ```text
-<工作区>/.tasks/
+<工作区>/.toolkit/task/
 ├── web/{active,archive}
 └── api/{active,archive}
 ```
 
-前端 `.toolkitrc.json` 写 `"task": { "dir": "../.tasks/web" }`，后端写 `../.tasks/api`；随后在各仓执行一次 `toolkit task init --dir ../.tasks/web`。`init` 会把该目录写入项目层配置，后续命令不必再传 `--dir`；`--no-save` 只初始化、不写配置。
+前端 `.toolkitrc.json` 写 `"task": { "dir": "../.toolkit/task/web" }`，后端写 `../.toolkit/task/api`；随后在各仓执行一次 `toolkit task init --dir ../.toolkit/task/web`。`init` 会把该目录写入项目层配置，后续命令不必再传 `--dir`；`--no-save` 只初始化、不写配置。
 
 ⚠️ 不要让多个项目写同一个 `active/archive` 目录：任务列表与归档会混在一起，归档还会带走其它项目的任务。各项目 `task.dir` 指向共享根下的独立子目录即可；项目公约固定在各自项目根 `.toolkit/charter/`，不随共享任务根移动。
 

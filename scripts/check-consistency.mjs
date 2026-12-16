@@ -364,12 +364,17 @@ function readTouches(file) {
 
 // 登记路径 → 登记它的任务文件（多人共用任务档时同一路径可能出现多次，只用于告警定位）
 const touchesByPath = new Map()
-for (const file of activeTaskFiles(join(root, ".tasks", "active"))) {
-  const label = relative(root, file).split("\\").join("/")
-  for (const rel of readTouches(file)) {
-    const owners = touchesByPath.get(rel) ?? []
-    owners.push(label)
-    touchesByPath.set(rel, owners)
+const activeTaskRoots = existsSync(join(root, ".toolkit", "task")) || !existsSync(join(root, ".tasks"))
+  ? [join(root, ".toolkit", "task", "active")]
+  : [join(root, ".toolkit", "task", "active"), join(root, ".tasks", "active")]
+for (const activeRoot of activeTaskRoots) {
+  for (const file of activeTaskFiles(activeRoot)) {
+    const label = relative(root, file).split("\\").join("/")
+    for (const rel of readTouches(file)) {
+      const owners = touchesByPath.get(rel) ?? []
+      owners.push(label)
+      touchesByPath.set(rel, owners)
+    }
   }
 }
 

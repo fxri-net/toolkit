@@ -140,6 +140,7 @@ export function findProjects(
 function isInitialized(dir: string): boolean {
   return (
     existsSync(join(dir, ".tasks")) ||
+    existsSync(join(dir, ".toolkit", "task")) ||
     existsSync(join(dir, CONFIG_PROJECT_FILE)) ||
     existsSync(join(dir, CONFIG_LOCAL_FILE)) ||
     existsSync(join(dir, ".toolkit", "state.json"))

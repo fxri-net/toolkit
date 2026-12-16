@@ -39,7 +39,7 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 ## 祖先链与分层继承
 
 - **目标路径**：解析起点是目标路径；目标是文件时取父目录，目标是目录时取自身，目标不存在时取父目录。没有指定路径时默认当前工作目录。
-- **向上遍历**：从起点目录起逐级检查每个祖先目录的 `.toolkit/charter/index.md`，凡存在都纳入生效链。遇到旧版任务区公约（任务目录下的 `conventions` 目录）时只读识别为旧任务区公约层并提示迁移。
+- **向上遍历**：从起点目录起逐级检查每个祖先目录的 `.toolkit/charter/index.md`，凡存在都纳入生效链。该层缺少 `.toolkit/charter/index.md` 时，兼容期只读识别旧载体（旧默认 `.tasks/conventions/` 目录、`.tasks/conventions.md` 单文件，以及新默认 `.toolkit/task/` 下的同名旧载体）为旧公约层并提示迁移；新旧载体并存时 `.toolkit/charter/` 始终优先，旧载体只读告警、不混入同层生效链。旧载体只读兼容将在 2.1 移除。
 - **边界**：向上直到用户主目录（含）或文件系统根停止，不越出用户目录读取系统级目录。链只由目标路径的祖先决定，与会话根、git 仓库根无关。
 - **叠加与冲突**：生效链按外层到内层排列，不冲突的层全部生效，外层提供通用基线、内层补充或细化；同一条文冲突时以最内层为准，各层文件不合并。
 - **只读路由**：路由与读取不写盘、不创建目录、不自动初始化，没有公约即跳过。兄弟目录互不影响，不扫描子目录或其他仓库。
@@ -51,7 +51,7 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--topic <topic>` 指定主题名称、分册文件名或条目 ID / 规则名，`--format json` 输出统一信封。
 - `data` 含 `target`、`layers[]`（每层含 `dir`、`root`、`legacy`、`markerVersion`、`entries[]`）与 `topics[]`（`layer`、`file`、`content`）。
 - 文本输出先生效链（外层到内层，逐层标注路径、版本与条目数），指定 `--topic` 时再按层输出命中分册原文全文，不截断、不合并。
-- 旧载体层带「旧载体，建议迁移」标注；找不到任何公约时明确回「未找到项目公约」，不伪装成功。
+- 旧载体层带「旧载体，建议迁移；旧载体只读兼容将在 2.1 移除」标注；找不到任何公约时明确回「未找到项目公约」，不伪装成功。
 
 ### 显式初始化（init）
 
@@ -70,18 +70,18 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 ### 只读体检（status）
 
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--format json` 输出统一信封。
-- 体检项覆盖：旧任务区公约残留、旧版项目入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`。
+- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版项目入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；新旧载体并存时提示旧载体待清理。
 - `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings` 与 `summary`。
 - 文本首行给一句话结论，再列生效链与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约时只回单条结论。
 
 ### 旧数据迁移（upgrade）
 
-- 把旧版任务区公约迁移到项目根 `.toolkit/charter/`：支持 v1 单文件（任务目录下的 `conventions.md`）与 v2 / v3 目录（任务目录下的 `conventions` 目录），也支持自定义任务目录（`--dir`）。
+- 把旧版任务区公约迁移到项目根 `.toolkit/charter/`：支持 v1 单文件（任务目录下的 `conventions.md`）与 v2 / v3 目录（任务目录下的 `conventions` 目录），也支持自定义任务目录（`--dir`）。兼容期无参运行会定位旧默认 `.tasks/` 与新默认 `.toolkit/task/` 下的旧载体；旧载体只读兼容将在 2.1 移除。
 - 保留条目、`history.md`、`retired.md` 与分册原文，只改路径与首行标记为 `<!-- toolkit-charter: v1.0 -->`；不按内容语义合并或重写条文。
 - 同时清理旧入口壳（项目级技能目录下的旧入口壳目录）与 `AGENTS.md` 旧指针块，并清理旧任务区公约目录或单文件。
 - 参数：`--dir <path>` 指定任务目录（默认按项目配置），`--check` 只读检查，`--dry-run` 预演，`--format json` 输出统一信封。
 - `data` 含 `status`（`none` / `migrated` / `would-migrate`）、`tasksDir`、`legacyDir`、`legacyFile`、`targetDir`、`actions[]` 与 `cleaned[]`。
-- 找不到旧任务区公约时返回 `none` 并提示无需迁移；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并并报错退出，需人工确认。
+- 找不到旧任务区公约时返回 `none` 并提示无需迁移；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并并报错退出，需人工确认（项目公约不自动合并，不因任务区默认迁移允许合并而改变）。
 
 ## 只读边界
 

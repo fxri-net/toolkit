@@ -1,6 +1,6 @@
 // 迁移应用：按迁移项执行具体改写，全部写前先进入备份会话
 import { existsSync, readdirSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { AGENTS_POINTER_START, LEGACY_SHELL_NAME, upgradeCharter } from "../charter/core"
 import { readTextFile } from "../read-text"
 import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
@@ -17,6 +17,12 @@ import { planConfigContent, type ConfigPlanOptions } from "./config-plan"
 import { applyDataItem } from "./data"
 import { legacySkillNames } from "./detect"
 import type { UpgradeApplyResult, UpgradeItem } from "./types"
+import { configFileForLayer } from "../config-edit"
+import { resetToolkitConfigCache } from "../config"
+import { formatJsonText } from "../json-format"
+import { DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR } from "../tasks/defaults"
+import { cleanupMigratedLegacyDir, mergeLegacyTasksDir, planPrettierIgnoreRewrite } from "../tasks/migrate"
+import { resetTasksDirProbeCache } from "../tasks/paths"
 
 // prepare 钩子目标写法：与 init 同源，避免两处各写一份
 const PREPARE_SCRIPT = "toolkit skill install --scope project --refresh"
@@ -39,6 +45,22 @@ export function rewriteConfigFile(file: string, options: ConfigPlanOptions & { b
     writeFileAtomic(file, planned.content)
   }
   return { changed: planned.changed, manual: planned.manual }
+}
+
+// 重写项目/本地配置中指向旧默认的 task.dir；仅改该叶值，其余字段与文件格式保持原样
+function rewriteLegacyTaskDirConfig(file: string, root: string, session: BackupSession): boolean {
+  if (!existsSync(file)) return false
+  const data = readObject(file)
+  if (!data) return false
+  const task = data.task
+  if (!task || typeof task !== "object" || Array.isArray(task)) return false
+  const dir = (task as Record<string, unknown>).dir
+  if (typeof dir !== "string" || !dir.trim()) return false
+  if (resolve(root, dir) !== resolve(root, LEGACY_TASKS_DIR)) return false
+  session.capture([file])
+  ;(task as Record<string, unknown>).dir = DEFAULT_TASKS_DIR
+  writeFileAtomic(file, formatJsonText(data))
+  return true
 }
 
 // 逐段改写脚本里的旧命令：只处理命令位置的 toolkit 调用，普通字符串不动
@@ -144,6 +166,31 @@ function applyItem(
     }
     const results = item.files.map((file) => rewriteConfigFile(file, { pruneLegacy: options.pruneLegacy, layer: item.layers[0], beforeWrite }))
     return { manual: results.flatMap((result) => result.manual) }
+  }
+  if (item.id === "project:task-dir-legacy") {
+    const root = findProjectRoot(cwd)
+    const manual: string[] = []
+    if (existsSync(join(root, LEGACY_TASKS_DIR))) {
+      const merged = mergeLegacyTasksDir(root, { beforeWrite: (file) => session.capture([file]) })
+      if (merged.absorbed.length > 0) session.absorb(merged.absorbed)
+      if (merged.created.length > 0) session.trackCreated(merged.created)
+      cleanupMigratedLegacyDir(root)
+      if (merged.conflicts.length > 0) {
+        manual.push(`以下任务区冲突未覆盖，已保留旧文件，请人工合并后重跑：${merged.conflicts.join("；")}`)
+      }
+    }
+    for (const layer of ["project", "local"] as const) {
+      const file = configFileForLayer(layer, root)
+      if (existsSync(file)) rewriteLegacyTaskDirConfig(file, root, session)
+    }
+    const prettier = planPrettierIgnoreRewrite(root)
+    if (prettier) {
+      session.capture([prettier.file])
+      writeFileAtomic(prettier.file, prettier.content)
+    }
+    resetTasksDirProbeCache()
+    resetToolkitConfigCache()
+    return { manual }
   }
   if (item.id === "project:task-field-legacy") {
     // 旧字段名迁移：先探测已由检测层完成，这里只在命中项上写盘并纳入备份

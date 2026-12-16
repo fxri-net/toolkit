@@ -17,11 +17,11 @@ import { tempDir } from "./helpers"
 
 const fixtures: string[] = []
 
-// 最小工程：带 .tasks 标记项目根，避免 findProjectRoot 向上越界
+// 最小工程：带新默认任务目录，避免 findProjectRoot 向上越界，也不触发旧任务区迁移检测
 function makeProject(files: Record<string, string>): string {
   const root = tempDir("fxts-tk-upgrade-")
   fixtures.push(root)
-  mkdirSync(join(root, ".tasks"), { recursive: true })
+  mkdirSync(join(root, ".toolkit", "task"), { recursive: true })
   for (const [rel, content] of Object.entries(files)) {
     const file = join(root, rel)
     mkdirSync(join(file, ".."), { recursive: true })
@@ -179,7 +179,7 @@ describe("升级迁移：行级差异", () => {
   })
 
   it("干净工程没有可预览的差异", () => {
-    const root = makeProject({ ".toolkitrc.json": JSON.stringify({ task: { dir: ".tasks" } }), "package.json": '{\n  "name": "demo"\n}\n' })
+    const root = makeProject({ ".toolkitrc.json": JSON.stringify({ task: { dir: ".toolkit/task" } }), "package.json": '{\n  "name": "demo"\n}\n' })
     const plan = buildUpgradePlan(root)
     expect(planUpgradeDiffs(plan.items)).toEqual([])
   })
@@ -207,8 +207,8 @@ describe("升级迁移：计划与复检", () => {
       "package.json": legacyPackage,
     })
     const plan = buildUpgradePlan(root, { layers: ["project"] })
-    expect(plan.items.map((item) => item.id)).toEqual(["config:project", "project:package", "backup:legacy"])
-    expect(plan.autoResidue).toBe(3)
+    expect(plan.items.map((item) => item.id)).toEqual(["config:project", "project:package", "project:task-dir-legacy", "backup:legacy"])
+    expect(plan.autoResidue).toBe(4)
 
     const result = runUpgrade(root, plan.items, { layers: ["project"] })
     expect(result.failed).toEqual([])
@@ -612,6 +612,67 @@ describe("升级迁移：本机契约数据", () => {
       .split("\n")
       .map((line) => JSON.parse(line) as { schemaVersion: string })
     expect(lines.map((line) => line.schemaVersion)).toEqual(["1.0", "x"])
+  })
+})
+
+describe("任务区默认地址迁移", () => {
+  // 单块归档文本
+  const archiveBlock = (title: string, completed: string) =>
+    `## ${title}\n\n> 负责人：甲　状态：已完成　范围：x　完成时间：${completed}\n\n正文\n`
+  const archiveFile = (blocks: string[]) => `# 202612 归档\n\n> 本文件由 \`toolkit task archive\` 自动生成。\n\n${blocks.join("\n\n---\n\n")}\n`
+
+  it("旧 .tasks 合并进 .toolkit/task：active 去重、归档按唯一键合并、配置与 .prettierignore 改写并清理旧目录", () => {
+    const root = tempDir("fxts-tk-task-migrate-")
+    fixtures.push(root)
+    mkdirSync(join(root, ".tasks", "active", "202612"), { recursive: true })
+    mkdirSync(join(root, ".toolkit", "task", "active", "202612"), { recursive: true })
+    mkdirSync(join(root, ".tasks", "archive", "202612"), { recursive: true })
+    mkdirSync(join(root, ".toolkit", "task", "archive", "202612"), { recursive: true })
+    writeFileSync(join(root, ".tasks", "active", "202612", "20261201-甲-旧任务.md"), "# 旧任务\n", "utf8")
+    writeFileSync(join(root, ".toolkit", "task", "active", "202612", "20261202-甲-新任务.md"), "# 新任务\n", "utf8")
+    const dupOld = archiveBlock("20261201-甲-旧块", "2026-12-01 10:00:00")
+    const oldOnly = archiveBlock("20261201-甲-仅旧块", "2026-12-01 09:00:00")
+    const newOnly = archiveBlock("20261201-甲-仅新块", "2026-12-01 11:00:00")
+    writeFileSync(join(root, ".tasks", "archive", "202612", "20261201.md"), archiveFile([dupOld, oldOnly]), "utf8")
+    writeFileSync(join(root, ".toolkit/task", "archive", "202612", "20261201.md"), archiveFile([newOnly, dupOld]), "utf8")
+    writeFileSync(join(root, ".prettierignore"), ".tasks/\n", "utf8")
+    writeFileSync(join(root, ".toolkitrc.json"), JSON.stringify({ task: { dir: ".tasks" } }), "utf8")
+
+    const plan = buildUpgradePlan(root, { layers: ["project"] })
+    const item = plan.items.find((entry) => entry.id === "project:task-dir-legacy")
+    expect(item?.status).toBe("planned")
+    const result = runUpgrade(root, plan.items, { layers: ["project"] })
+    expect(result.failed).toEqual([])
+    expect(result.residue).toEqual([])
+    expect(existsSync(join(root, ".tasks"))).toBe(false)
+    expect(existsSync(join(root, ".toolkit", "task", "active", "202612", "20261201-甲-旧任务.md"))).toBe(true)
+    expect(existsSync(join(root, ".toolkit", "task", "active", "202612", "20261202-甲-新任务.md"))).toBe(true)
+    const merged = readFileSync(join(root, ".toolkit/task", "archive", "202612", "20261201.md"), "utf8")
+    expect(merged.indexOf("仅新块")).toBeLessThan(merged.indexOf("旧块"))
+    expect(merged.indexOf("旧块")).toBeLessThan(merged.indexOf("仅旧块"))
+    expect(merged.match(/20261201-甲-旧块/g)).toHaveLength(1)
+    expect(readFileSync(join(root, ".prettierignore"), "utf8")).toContain(".toolkit/task/")
+    const config = JSON.parse(readFileSync(join(root, ".toolkitrc.json"), "utf8")) as { task?: { dir?: string } }
+    expect(config.task?.dir).toBe(".toolkit/task")
+    expect(buildUpgradePlan(root, { layers: ["project"] }).items.some((entry) => entry.id === "project:task-dir-legacy")).toBe(false)
+  })
+
+  it("同名 active 内容不同转人工，不覆盖且保留旧文件；冲突解除后重跑幂等", () => {
+    const root = tempDir("fxts-tk-task-migrate-conflict-")
+    fixtures.push(root)
+    mkdirSync(join(root, ".tasks", "active", "202612"), { recursive: true })
+    mkdirSync(join(root, ".toolkit", "task", "active", "202612"), { recursive: true })
+    writeFileSync(join(root, ".tasks", "active", "202612", "20261201-甲-同名.md"), "# 旧\n", "utf8")
+    writeFileSync(join(root, ".toolkit", "task", "active", "202612", "20261201-甲-同名.md"), "# 新\n", "utf8")
+    const plan = buildUpgradePlan(root, { layers: ["project"] })
+    const item = plan.items.find((entry) => entry.id === "project:task-dir-legacy")
+    expect(item?.status).toBe("planned")
+    const result = runUpgrade(root, plan.items, { layers: ["project"] })
+    expect(item?.status).toBe("manual")
+    expect(item?.manualHint).toContain("同名任务文件内容不同")
+    expect(result.failed).toEqual([])
+    expect(readFileSync(join(root, ".toolkit", "task", "active", "202612", "20261201-甲-同名.md"), "utf8")).toBe("# 新\n")
+    expect(readFileSync(join(root, ".tasks", "active", "202612", "20261201-甲-同名.md"), "utf8")).toBe("# 旧\n")
   })
 })
 

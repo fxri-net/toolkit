@@ -97,8 +97,8 @@ describe("resolveTasksDir 任务目录三档解析", () => {
     cleanupTmpDir(dir)
   })
 
-  it("均未配置时回落默认 .tasks", () => {
-    expect(resolveTasksDir()).toBe(".tasks")
+  it("均未配置时回落默认 .toolkit/task", () => {
+    expect(resolveTasksDir()).toBe(".toolkit/task")
   })
 })
 
@@ -216,7 +216,7 @@ describe("配置降级告警", () => {
     const dir = chdirIntoEmptyProject()
     writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { dir: 123 } }), "utf8")
     resetToolkitConfigCache()
-    expect(resolveTasksDir()).toBe(".tasks")
+    expect(resolveTasksDir()).toBe(".toolkit/task")
     expect(warnTexts()).toHaveLength(1)
     expect(warnTexts()[0]).toContain("task.dir")
     cleanupTmpDir(dir)
@@ -244,7 +244,7 @@ describe("配置降级告警", () => {
     const dir = chdirIntoEmptyProject()
     writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { dir: "" } }), "utf8")
     resetToolkitConfigCache()
-    expect(resolveTasksDir()).toBe(".tasks")
+    expect(resolveTasksDir()).toBe(".toolkit/task")
     expect(warnTexts()).toHaveLength(1)
     expect(warnTexts()[0]).toContain("task.dir")
     expect(warnTexts()[0]).toContain("空字符串")

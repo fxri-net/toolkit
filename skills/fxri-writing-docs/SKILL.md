@@ -3,7 +3,7 @@ name: fxri-writing-docs
 description: 面向读者的文档：本次任务会写出或修改读者文档（README、docs 页面、站点导航、站内链接）时，在写第一段之前使用本技能，按结论先行、最短路径组织，命令示例只写读者能执行的。不适用于：技能文件的编写与视觉资产。
 license: MIT
 metadata:
-  version: "0.3.32"
+  version: "0.3.33"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.3.32（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.3.33（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -130,6 +130,6 @@ metadata:
 - 标题写成「标识（显示名）」，索引与正文引用又各用一套写法。
 - 导航锚点指向不存在的小节，标题改名后静默失效。
 - 参数表与叙事混在同一页，读者要滚很久才找到当前要做的一步。
-- 把修饰词堆在名词后面（如「待完成看板默认」「任务区默认 `.tasks/`」），读者要回头断句才知道谁默认。
+- 把修饰词堆在名词后面（如「待完成看板默认」「任务区默认 `.toolkit/task/`」），读者要回头断句才知道谁默认。
 - 把工具命令写成用户必须执行的步骤，读者以为不能交给 AI；除 CLI 参考与安装步骤外，先给对 AI 的指令。
 - 首页 frontmatter 的摘要以反引号开头或含半角「: 」，构建时报 `bad indentation of a sequence entry`。

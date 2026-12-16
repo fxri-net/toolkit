@@ -17,6 +17,7 @@ import { startProofHint, hasValidStartProof } from "./auth"
 import { hasHeldSection } from "./edit"
 import { findTemplatePlaceholders, stripTemplateComments } from "./template-residue"
 import { hashFiles, readVerifyStamp } from "./verify-stamp"
+import { DEFAULT_TASKS_DIR } from "./defaults"
 
 // 删除空目录，并从父目录往上递归清理，直到 stopDir 或遇到非空目录（archive/normalize 共用，供错月迁移后清空目录）
 export function removeEmptyDirs(dir: string, stopDir: string) {
@@ -55,7 +56,7 @@ export function precheckArchiveTask(file: string, tasksDir: string, cwd = proces
 }
 
 // 归档：任务级，将「已完成/已放弃」的任务按完成时间归组排序后写入归档文件
-export function archiveTasks(tasksDir = ".tasks", redact = true, options: ArchiveOptions = {}): ArchiveResult {
+export function archiveTasks(tasksDir = DEFAULT_TASKS_DIR, redact = true, options: ArchiveOptions = {}): ArchiveResult {
   const { dryRun = false, warn = true } = options
   const activeDir = join(tasksDir, "active")
   const archiveDir = join(tasksDir, "archive")

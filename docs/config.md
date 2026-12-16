@@ -45,11 +45,11 @@
 { "redact": { "enabled": true, "disable": ["手机号"], "rules": [{ "name": "内网域名", "pattern": "…" }] } }
 
 // .toolkitrc.local.json（本地层）
-{ "redact": { "enabled": false }, "task": { "dir": ".tasks-mine" } }
+{ "redact": { "enabled": false }, "task": { "dir": ".toolkit/task-mine" } }
 ```
 
 - `redact`：全局层未配该段，项目层的 `disable` / `rules` 生效；本地层深合并只把 `enabled` 改成 `false`，`disable` / `rules` 仍在
-- `task.dir`：仅本地层写 → 取本地层的 `.tasks-mine`（个人任务区，团队不受影响）
+- `task.dir`：仅本地层写 → 取本地层的 `.toolkit/task-mine`（个人任务区，团队不受影响）
 - `updateCheck.enabled`：仅全局层写 → `false`
 - 若项目层也写了 `changelog` 段，其 `languages` 与全局同名字段**逐键深合并**：项目层写过的键覆盖全局、未写的键仍取全局
 
@@ -64,14 +64,15 @@
 - 覆盖链：CLI `--flag` > 环境变量 > 本地层 > 项目层 > 全局层 > 默认值
 - 某级文件存在但非法（JSON 解析失败、或顶层非对象）：跳过该级继续向上，都不合法视为无配置。**降级不静默**：命中时 stderr 告警一次（同一进程内同一「文件 + 键」只提示一次），提示按「未配置」处理
 - 配置段显式写出但类型不符（非对象）同样告警后按未配置处理
-- **字段级类型校验**：`task.dir`（须**非空**字符串）、`redact.enabled` / `updateCheck.enabled` / `task.checkWarnings`（须布尔）类型不符时 stderr 告警并**按未写处理**（回落团队值 / 默认值）；`task.dir` 写空字符串同样告警并按未写处理、回落默认 `.tasks`
+- **字段级类型校验**：`task.dir`（须**非空**字符串）、`redact.enabled` / `updateCheck.enabled` / `task.checkWarnings`（须布尔）类型不符时 stderr 告警并**按未写处理**（回落团队值 / 默认值）；`task.dir` 写空字符串同样告警并按未写处理、回落默认 `.toolkit/task`
 - 降级告警均给出回改路径：已登记的键可直接运行 `toolkit config set <键> <值> --layer <层>` 改写，或 `toolkit config unset <键> --layer <层>` 清除；未登记的键写明应改的配置文件；整文件解析失败则提示修正 JSON 后重试
 - 带 UTF-8 BOM 的配置文件可正常解析（Windows 下 PowerShell 写出场景）
 - 未找到：全部使用默认值
 - 不设强制 schema/版本字段：未知字段忽略，配置项变更随主版本记录于 CHANGELOG，读取向后兼容
 - **`task.dir` 相对路径的解析基准为项目根**（git 工作树 / 项目标志目录），monorepo 子目录执行与仓库根一致
-- **不支持 `~` 家目录写法**：`~/.tasks` 会被直接拒绝并提示改用项目根相对路径或绝对路径（各平台家目录语义不一致，不做展开）
-- 多项目共用一个任务根时，各项目把 `task.dir` 指向共享根下的独立子目录（如 `../.tasks/web`），不要写同一个目录；`task init --dir` 默认把该目录写入项目层配置，`--no-save` 可关闭
+- **不支持 `~` 家目录写法**：`~/.toolkit/task` 会被直接拒绝并提示改用项目根相对路径或绝对路径（各平台家目录语义不一致，不做展开）
+- 多项目共用一个任务根时，各项目把 `task.dir` 指向共享根下的独立子目录（如 `../.toolkit/task/web`），不要写同一个目录；`task init --dir` 默认把该目录写入项目层配置，`--no-save` 可关闭
+- **默认值与只读兼容**：未配置 `task.dir` 时默认目录为 `.toolkit/task/`；旧默认 `.tasks/` 只读兼容并参与合并读取（同一路径或同一任务键冲突以新目录优先，stderr 告警），写入一律落 `.toolkit/task/`，不向旧目录写回；写操作命中仅存在于旧目录的任务时提示先运行 `toolkit upgrade` 合并迁移。旧目录只读兼容将在 2.1 移除（2.0.x 保留并告警），`toolkit upgrade` 会合并迁移旧目录并改写项目层 / 本地层显式 `task.dir: .tasks` 与 `.prettierignore` 旧排除行
 - 任务区位于项目根之外时任务生命周期照常（计划表、建档、状态流转、任务级验收、归档与沉淀都作用于任务库），只是归档不随代码提交，项目内检查（暂存区、提交范围）跳过并说明原因
 
 ## 本地配置文件为何默认被 git 忽略
@@ -91,7 +92,7 @@
   "redact":        { "enabled": true, "disable": [], "rules": [] },
   "privacy":       { "localPaths": "off" },
   "check":         {},
-  "task":          { "dir": ".tasks", "checkWarnings": true, "includeCheckbox": true, "pendingMarkers": true, "importColumns": {} },
+  "task":          { "dir": ".toolkit/task", "checkWarnings": true, "includeCheckbox": true, "pendingMarkers": true, "importColumns": {} },
   "changelog":     { "languages": {} },
   "changelogDoc":  { "source": "CHANGELOG.md", "target": "docs/changelog.md" },
   "updateCheck":   { "enabled": true },

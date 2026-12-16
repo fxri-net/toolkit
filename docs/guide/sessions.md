@@ -4,7 +4,7 @@ title: 会话沉淀、恢复与历史修正
 
 # 会话沉淀、恢复与历史修正
 
-**核心边界**：AI 的新会话读不到其他会话的内部上下文，对话记录本身不可作为跨会话记忆。本工具的解法是把记忆**沉淀进仓库文件**（`.tasks/` 与 `.toolkit/charter/`），完整流程由 `fxri-plan-recap` 技能承载。
+**核心边界**：AI 的新会话读不到其他会话的内部上下文，对话记录本身不可作为跨会话记忆。本工具的解法是把记忆**沉淀进仓库文件**（`.toolkit/task/` 与 `.toolkit/charter/`；旧默认 `.tasks/` 只读兼容至 2.1），完整流程由 `fxri-plan-recap` 技能承载。
 
 ## 四级时间源
 
@@ -51,8 +51,8 @@ title: 会话沉淀、恢复与历史修正
 
 ## 存量项目公约迁移
 
-旧任务区公约说一句「把项目里的旧公约迁到新形态」即可：运行 `toolkit charter upgrade`（`--dry-run` 预演、`--check` 只读、幂等、异常形态拒绝写盘）。它把旧任务区 v1 单文件与 v2 / v3 目录迁到项目根 `.toolkit/charter/`。
+旧任务区公约说一句「把项目里的旧公约迁到新形态」即可：运行 `toolkit charter upgrade`（`--dry-run` 预演、`--check` 只读、幂等、异常形态拒绝写盘）。它把旧任务区 v1 单文件（`conventions.md`）与 v2 / v3 目录（`conventions/`）迁到项目根 `.toolkit/charter/`；任务区默认切到 `.toolkit/task/` 后，兼容期内仍会定位旧 `.tasks/conventions/`、`.tasks/conventions.md` 以及新默认任务区下的同名旧载体。
 
-迁移保留条目、`history.md`、`retired.md` 与分册原文，首行标记改为 `<!-- toolkit-charter: v1.0 -->`，同时清理旧任务区公约、旧入口壳与 `AGENTS.md` 旧指针块；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并，需人工确认。
+迁移保留条目、`history.md`、`retired.md` 与分册原文，首行标记改为 `<!-- toolkit-charter: v1.0 -->`，同时清理旧任务区公约、旧入口壳与 `AGENTS.md` 旧指针块；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并，需人工确认（项目公约不做自动合并，不因任务区允许合并而改变）。
 
-迁移期间旧任务区公约只读兼容（`context` 标记为旧版并提示迁移），新写入一律落 `.toolkit/charter/`；两者并存时以新路径为准。结构与写入细则见全局技能 `fxri-base-charter` 与 `fxri-plan-task` 的公约参考。
+迁移期间旧载体只读兼容（`context` 标记为旧版并提示迁移，`status` 告警并提示 `toolkit charter upgrade`），新写入一律落 `.toolkit/charter/`；新旧载体并存时以 `.toolkit/charter/` 优先，旧载体只读告警、不混入同层生效链。旧载体只读兼容将在 2.1 移除。结构与写入细则见全局技能 `fxri-base-charter` 与 `fxri-plan-task` 的公约参考。

@@ -11,6 +11,7 @@ import { LOCAL_PATH_LEVELS } from "./privacy/paths"
 // 枚举取值单源：工作区 agent 由工作区域模块持有
 import { WORKSPACE_AGENT_VALUES } from "./workspace/agents"
 import { RELEASE_NOTES_DEFAULT } from "./runtime-artifacts"
+import { DEFAULT_TASKS_DIR } from "./tasks/defaults"
 
 // 写入层标识：与 scope/config-file.ts 的三层命名一致
 export type ConfigKeyLayer = "global" | "project" | "local"
@@ -235,7 +236,7 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
 
 // 默认值：与各域读取实现的缺省口径一致，只用于展示；未登记的键按「无默认值」处理
 const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = {
-  "task.dir": ".tasks",
+  "task.dir": DEFAULT_TASKS_DIR,
   "redact.disable": [],
   "redact.enabled": true,
   "privacy.localPaths": "off",

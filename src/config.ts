@@ -4,7 +4,7 @@
 // 覆盖链：CLI --flag > 环境变量 > 本地层 > 项目层 > 全局层 > 默认值。各能力域按需取自己的配置段。
 // 结构示例：
 // {
-//   "task":         { "dir": ".tasks", "checkWarnings": true },
+//   "task":         { "dir": ".toolkit/task", "checkWarnings": true },
 //   "redact":       { "enabled": true, "disable": [], "rules": [] },
 //   "updateCheck":  { "enabled": true },
 //   "skill":        { "autoLink": true, "autoLinkReplaceForeign": true }
@@ -17,6 +17,7 @@ import { formatJsonText } from "./json-format"
 import { normalizePathForCompare, canonicalPath } from "./git-ignore"
 import { writeFileAtomic } from "./write-atomic"
 import { ENV_CHECK_WARN, ENV_NO_UPDATE_CHECK, ENV_REDACT } from "./env"
+import { DEFAULT_TASKS_DIR } from "./tasks/defaults"
 
 // 项目配置文件名：团队共享，随 git 分发
 export const CONFIG_PROJECT_FILE = ".toolkitrc.json"
@@ -432,23 +433,34 @@ export function resolveLocalConfigPath(startDir: string = process.cwd()): string
   return findUpward(CONFIG_LOCAL_FILE, resolve(startDir), { stopAtHome: true })
 }
 
-// 解析任务目录三档：CLI --dir 显式传参 > 配置 task.dir > 默认 .tasks
-// 支持 .tasks 放项目外（绝对路径或 ../ 相对路径），配合独立文档仓库或共享任务根管理任务
+// 解析任务目录三档：CLI --dir 显式传参 > 配置 task.dir > 默认 .toolkit/task
+// 支持任务区放项目外（绝对路径或 ../ 相对路径），配合独立文档仓库或共享任务根管理任务
+// 返回值附带 configured 标记：未显式配置时才启用旧默认 `.tasks` 的只读兼容
 // ⚠️ task.dir 原样透传，相对路径由调用方按项目根解析（非配置文件所在目录、也非 process.cwd()）；类型非法与空串的告警在加载时的类型校验统一给出
-export function resolveTasksDir(cliValue?: string): string {
-  if (cliValue) return cliValue
+export function resolveTasksDirSetting(cliValue?: string): { dir: string; configured: boolean } {
+  if (cliValue) return { dir: cliValue, configured: true }
   // 类型不符与空串均已在展示键校验中降级剔除，此处只会取到有效非空字符串或 undefined
   const dir = getConfigSection("task")?.dir
-  return typeof dir === "string" ? dir : ".tasks"
+  return typeof dir === "string" ? { dir, configured: true } : { dir: DEFAULT_TASKS_DIR, configured: false }
 }
 
 // 指定起点的三档解析：批量命令按各仓自己的配置取任务目录，避免沿用执行目录的配置
 // 相对路径同样由调用方按该起点的项目根解析
-export function resolveTasksDirFor(startDir: string, cliValue?: string): string {
-  if (cliValue) return cliValue
+export function resolveTasksDirSettingFor(startDir: string, cliValue?: string): { dir: string; configured: boolean } {
+  if (cliValue) return { dir: cliValue, configured: true }
   const section = loadToolkitConfig(startDir)?.task
   const dir = isPlainObject(section) ? section.dir : undefined
-  return typeof dir === "string" ? dir : ".tasks"
+  return typeof dir === "string" ? { dir, configured: true } : { dir: DEFAULT_TASKS_DIR, configured: false }
+}
+
+// 兼容旧调用：只取目录值（不暴露是否显式配置）
+export function resolveTasksDir(cliValue?: string): string {
+  return resolveTasksDirSetting(cliValue).dir
+}
+
+// 指定起点只取目录值
+export function resolveTasksDirFor(startDir: string, cliValue?: string): string {
+  return resolveTasksDirSettingFor(startDir, cliValue).dir
 }
 
 // 全局配置目录注入（仅测试用）：生产保持 os.homedir()

@@ -20,7 +20,8 @@ import {
 import { normalizeIndexCells } from "./cells"
 import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
 import { resolveCarrierRoot } from "./status"
-import { resolveTasksPath } from "../tasks/paths"
+import { resolveTasksDirInfo, resolveTasksPath } from "../tasks/paths"
+import { DEFAULT_TASKS_DIR, LEGACY_TASKS_DIR, LEGACY_TASKS_REMOVE_RELEASE } from "../tasks/defaults"
 import { safeRemoveArtifact } from "../safe-remove"
 
 export { CHARTER_DIR, CHARTER_MARKER, CHARTER_MARKER_RE, CHARTER_MARKER_VERSION, LEGACY_MARKER_RE }
@@ -102,6 +103,33 @@ function makeLayer(dir: string, legacy: boolean): CharterLayer {
   }
 }
 
+// 旧载体单文件（v1 conventions.md）只读层：以所在任务目录作为层目录读取原文，仅用于兼容期上下文展示
+function makeSingleFileLayer(file: string): CharterLayer {
+  const text = readTextFile(file)
+  const dir = dirname(file)
+  return {
+    dir,
+    root: dirname(dir),
+    legacy: true,
+    markerVersion: readMarkerVersion(text),
+    entries: parseEntries(text),
+  }
+}
+
+// 兼容期旧载体候选：项目根旧默认 .tasks 与新默认 .toolkit/task 下的 conventions 目录/单文件
+function legacyCharterCarriers(cur: string): { dir: string | null; file: string | null } {
+  const bases = [join(cur, LEGACY_TASKS_DIR), join(cur, DEFAULT_TASKS_DIR)]
+  for (const base of bases) {
+    const dir = join(base, LEGACY_CONVENTIONS_DIR)
+    if (existsSync(join(dir, "index.md"))) return { dir, file: null }
+  }
+  for (const base of bases) {
+    const file = join(base, LEGACY_CONVENTIONS_FILE)
+    if (existsSync(file)) return { dir: null, file }
+  }
+  return { dir: null, file: null }
+}
+
 // 起点目录：目标是目录取自身，是文件取父目录；不存在时取父目录
 function resolveStartDir(target: string): string {
   const abs = resolve(target)
@@ -131,8 +159,9 @@ export function resolveCharterLayers(target = process.cwd()): CharterLayer[] {
     if (existsSync(join(newDir, "index.md"))) {
       layers.push(makeLayer(newDir, false))
     } else {
-      const oldDir = join(cur, ".tasks", LEGACY_CONVENTIONS_DIR)
-      if (existsSync(join(oldDir, "index.md"))) layers.push(makeLayer(oldDir, true))
+      const legacy = legacyCharterCarriers(cur)
+      if (legacy.dir) layers.push(makeLayer(legacy.dir, true))
+      else if (legacy.file) layers.push(makeSingleFileLayer(legacy.file))
     }
     if (cur === home) break
     const parent = dirname(cur)
@@ -356,7 +385,7 @@ export function charterStatus(target = process.cwd()): CharterStatusReport {
       items.push({
         level: "warn",
         scope: "迁移",
-        message: `发现旧版公约载体 ${layer.dir}：运行 toolkit charter upgrade 迁移到 .toolkit/charter/`,
+        message: `发现旧版公约载体 ${layer.dir}：运行 toolkit charter upgrade 迁移到 .toolkit/charter/（旧载体只读兼容将在 ${LEGACY_TASKS_REMOVE_RELEASE} 移除）`,
       })
     }
     dirs.add(layer.root)
@@ -415,14 +444,35 @@ function stripAgentsPointer(text: string): string {
 }
 
 // 迁移旧载体：支持 v1 单文件、v2/v3 目录与自定义 task.dir；只改路径与标记，保留条目原文
+// 兼容期默认查找旧任务区（.tasks）与新默认任务区下的旧载体，避免任务区默认切换后无参迁移找不到旧载体
 export function upgradeCharter(options: { dir?: string; dryRun?: boolean; check?: boolean; cwd?: string } = {}): CharterUpgradeReport {
   const cwd = options.cwd ?? process.cwd()
-  const tasksDir = resolveTasksPath(options.dir, cwd)
+  const info = resolveTasksDirInfo(options.dir, cwd)
+  const primaryTasksDir = resolveTasksPath(options.dir, cwd)
+  const candidates = [primaryTasksDir]
+  if (options.dir === undefined && !info.configured) {
+    const legacyTasks = join(info.projectRoot, LEGACY_TASKS_DIR)
+    if (resolve(legacyTasks) !== resolve(primaryTasksDir)) candidates.push(legacyTasks)
+  }
+  let tasksDir = primaryTasksDir
+  let legacyDirPath = join(tasksDir, LEGACY_CONVENTIONS_DIR)
+  let legacyFilePath = join(tasksDir, LEGACY_CONVENTIONS_FILE)
+  let hasLegacyDir = existsSync(join(legacyDirPath, "index.md"))
+  let hasLegacyFile = !hasLegacyDir && existsSync(legacyFilePath)
+  for (const candidate of candidates) {
+    const dirPath = join(candidate, LEGACY_CONVENTIONS_DIR)
+    const filePath = join(candidate, LEGACY_CONVENTIONS_FILE)
+    const dirHit = existsSync(join(dirPath, "index.md"))
+    const fileHit = !dirHit && existsSync(filePath)
+    if (!dirHit && !fileHit) continue
+    tasksDir = candidate
+    legacyDirPath = dirPath
+    legacyFilePath = filePath
+    hasLegacyDir = dirHit
+    hasLegacyFile = fileHit
+    break
+  }
   const root = resolveCarrierRoot(tasksDir, cwd)
-  const legacyDirPath = join(tasksDir, LEGACY_CONVENTIONS_DIR)
-  const legacyFilePath = join(tasksDir, LEGACY_CONVENTIONS_FILE)
-  const hasLegacyDir = existsSync(join(legacyDirPath, "index.md"))
-  const hasLegacyFile = !hasLegacyDir && existsSync(legacyFilePath)
   const targetDir = join(root, CHARTER_DIR)
   const report: CharterUpgradeReport = {
     status: "none",

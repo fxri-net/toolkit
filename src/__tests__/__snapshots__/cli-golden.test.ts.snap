@@ -2810,7 +2810,7 @@ Usage: toolkit task [options] [command]
 任务管理
 
 Options:
-  --dir <path>                 任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）
+  --dir <path>                 任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .toolkit/task）
   --redact                     开启隐私脱敏
   --no-redact                  关闭隐私脱敏
   --warn                       开启软告警

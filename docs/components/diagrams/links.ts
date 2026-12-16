@@ -18,8 +18,8 @@ export const PIPELINE_LAYERS: DiagramLayer[] = [
     title: "你的仓库（随 git 走）",
     caption: "日常使用产出的资产，队友 clone 即得",
     nodes: [
-      { id: "active", label: "进行中任务", to: "/cli/task", note: ".tasks/active/" },
-      { id: "archive", label: "归档", to: "/cli/task", note: ".tasks/archive/" },
+      { id: "active", label: "进行中任务", to: "/cli/task", note: ".toolkit/task/active/" },
+      { id: "archive", label: "归档", to: "/cli/task", note: ".toolkit/task/archive/" },
       { id: "charter", label: "项目公约", to: "/cli/charter", note: ".toolkit/charter/" },
       { id: "config", label: "项目配置", to: "/config", note: ".toolkitrc.json" },
       { id: "shell", label: "项目面技能薄壳", to: "/config/skill", note: ".agents/skills/" },

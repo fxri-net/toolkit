@@ -49,7 +49,7 @@
   - 参数：配置对象用 `options`、已加载配置用 `config`、路径用 `dir` / `file` / `path`；不用 `opts`、`cfg` 一类简写。
   - 文件：kebab-case；角色后缀主体在前（`cli-main.ts`、`cli-guard.ts`），不新增 `-cmd` 一类后缀。
   - 前缀：当前源码不使用 `fx` 前缀；新增前缀须先立目录与白名单（如跨模块基础封装层），通用能力（文件、路径、时间、版本）与业务域（scope / skills / tasks / usage / changelog）一律不加前缀；包名 `@fxri/toolkit`、技能名 `fxri-*` 保持既有。
-  - 全局命名空间：环境变量一律 `FX_TOOLKIT_<用途>`，不写 `FX_<用途>`（多产品并存会串）；文件与目录优先放进 `.toolkit/`、`~/.toolkit/`、`.toolkitrc*.json` 等产品目录，必须落在通用目录时文件名带 `toolkit`；生成文件的标记键同样带 `toolkit`（如 `toolkit-usage-hooks`）。例外：`.tasks/.archive.lock` 位于共享任务目录，改名会让新旧版本互斥失效，维持不改。
+  - 全局命名空间：环境变量一律 `FX_TOOLKIT_<用途>`，不写 `FX_<用途>`（多产品并存会串）；文件与目录优先放进 `.toolkit/`、`~/.toolkit/`、`.toolkitrc*.json` 等产品目录，必须落在通用目录时文件名带 `toolkit`；生成文件的标记键同样带 `toolkit`（如 `toolkit-usage-hooks`）。例外：任务目录下的 `.archive.lock` 位于共享任务目录，文件名不随默认目录迁移改名，维持不改。
   - 封装优先：文件读写与主目录解析只走 `readTextFile` / `writeFileAtomic` / `getHomeDir`；终端样式等跨命令的展示能力收敛到单一模块（如 `src/term-style.ts`）并落 lint 门禁，禁止在各命令内联 ANSI 转义。
   - 存量策略：未发布与内部实现一律整体改名，不留双读双写、回退分支或相对 / 绝对双形态；仅已发布且被外部消费的面保留只读兼容，并写明移除版本与告警文案，不无限期保留。运行时产物命名以 `docs/guide/git.md` 与 `src/runtime-artifacts.ts` 为单源，新增产物先登记 kind。
 - **反例**：同一读取动作在不同模块分别叫 `readX` / `loadX` / `getX`；布尔函数叫 `pathPresent` / `dirsEqual`；配置对象参数写 `cfg` / `opts`；环境变量只写 `FX_USAGE_DIR`，与同组其它产品撞名；改名后旧名静默失效，用户升级即断。
@@ -77,7 +77,7 @@
 
 - **事实四类**：A 代码事实（数值 / 枚举 / 清单）、B 契约事实（对外格式）、C 叙述事实（流程 / 措辞）、D 外部约束（`engines` / CI）。
 - **手段四级**：派生 > 指针 > 生成 + `--check` > 一致性校验；同一事实不得同时存在生成器与校验器两份实现。
-- **归属分层**：包内（`files` 白名单）/ 文档站（`docs/`）/ 本仓（`AGENTS.md`、`.trae/`、`.tasks/`、`scripts/`、`src/` 源码）。
+- **归属分层**：包内（`files` 白名单）/ 文档站（`docs/`）/ 本仓（`AGENTS.md`、`.trae/`、`.toolkit/task/`、`scripts/`、`src/` 源码）。
   用户可见事实的 owner 必须落在包内或文档站；本仓只放维护纪律、自检与守卫，不承载只给使用者的正文或数值。
 - **文档三层职责**：手册＝用户视图、skills＝细节真源、`ai.md` 与各规则页＝薄壳（纪律 + 模块自有细节 + `preferences` 偏好）；
   三层各写各的读者面，不得互相复述可变流程细节。

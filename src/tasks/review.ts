@@ -7,6 +7,7 @@ import { validateTasks } from "./validate"
 import { parsePlanHash, readPlanTable, parsePlanTable } from "./plan"
 import { listTaskFiles } from "./scan"
 import { displayRel } from "./paths"
+import { asTaskDirs, DEFAULT_TASKS_DIR, type TasksDirInput } from "./defaults"
 import type { TaskRow } from "./types"
 
 // 四类取证结果：重复候选 / 校验证据 / 计划一致性 / 触达面命中
@@ -78,14 +79,45 @@ function collectSurfaces(tasksDir: string, keywords: string[]): ReviewEvidence["
 }
 
 // 主入口：聚合四类证据；validateTasks 是校验单一真源，这里只做结构化转写
-export function reviewTasks(tasksDir: string, cwd: string, keywords: string[] = []): ReviewEvidence {
-  const active = listActiveTasks(tasksDir)
-  const archived = listArchivedTasks(tasksDir)
-  const result = validateTasks(tasksDir, cwd)
+// 传入多目录（新旧合并只读视图）时按新目录优先去重，计划与命中清单同样聚合
+export function reviewTasks(tasksDir: TasksDirInput = DEFAULT_TASKS_DIR, cwd: string = process.cwd(), keywords: string[] = []): ReviewEvidence {
+  const dirs = asTaskDirs(tasksDir)
+  const active: TaskRow[] = []
+  const archived: TaskRow[] = []
+  const seenActive = new Set<string>()
+  const seenArchived = new Set<string>()
+  for (const dir of dirs) {
+    for (const row of listActiveTasks(dir)) {
+      if (seenActive.has(row.file)) continue
+      seenActive.add(row.file)
+      active.push(row)
+    }
+    for (const row of listArchivedTasks(dir)) {
+      const key = `${row.file}:${row.title}`
+      if (seenArchived.has(key)) continue
+      seenArchived.add(key)
+      archived.push(row)
+    }
+  }
+  const result = validateTasks(dirs, cwd)
+  const plans = dirs.flatMap((dir) => collectPlans(dir, cwd))
+  const seenPlan = new Set<string>()
+  const mergedPlans = plans.filter((plan) => {
+    if (seenPlan.has(plan.file)) return false
+    seenPlan.add(plan.file)
+    return true
+  })
+  const surfaces = keywords.map((keyword) => {
+    const files = new Set<string>()
+    for (const dir of dirs) {
+      for (const file of collectSurfaces(dir, [keyword])[0]?.files ?? []) files.add(file)
+    }
+    return { keyword, files: [...files].sort((a, b) => a.localeCompare(b, "zh")) }
+  })
   return {
     duplicates: findDuplicates(active, archived),
     issues: result.issues.map((i) => ({ level: i.level, file: i.file, line: i.line, message: i.message, check: i.check })),
-    plans: collectPlans(tasksDir, cwd),
-    surfaces: collectSurfaces(tasksDir, keywords),
+    plans: mergedPlans.sort((x, y) => x.file.localeCompare(y.file, "zh")),
+    surfaces,
   }
 }

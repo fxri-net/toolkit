@@ -290,7 +290,7 @@ function buildSkipReason() {
 
 // 单测的触发面：测试会读 docs/、skills/、templates/ 与根规则文件，只有任务区与变更集不影响测试结果；
 // 真实任务区自检（warn-threshold）是独立步骤，不受本裁剪影响
-const TEST_INERT_PREFIXES = [".tasks/", ".changeset/"]
+const TEST_INERT_PREFIXES = [".tasks/", ".toolkit/task/", ".changeset/"]
 
 /**
  * 判断本次是否需要跑单测。
@@ -424,7 +424,7 @@ const parallelSteps = [
   // 退出码数值唯一来源：阻止 src 下重新出现 2 / 3 / 130 字面量
   { id: "exit-codes", label: "退出码单一真源（字面量检查）", args: ["scripts/check-exit-codes.mjs"], skip: touched(["src/"]) ? undefined : "未触及 src" },
   // 仓库自检：技能版本四点一致、技能表用途列不残留旧术语、active 任务触达路径存在
-  { id: "consistency", label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"], skip: touched(["skills/", "docs/", "templates/", ".tasks/active/"]) ? undefined : "未触及技能 / 文档 / active 任务" },
+  { id: "consistency", label: "规范一致性（技能版本 / 用途列 / 触达）", args: ["scripts/check-consistency.mjs"], skip: touched(["skills/", "docs/", "templates/", ".tasks/active/", ".toolkit/task/active/"]) ? undefined : "未触及技能 / 文档 / active 任务" },
   // 仓库自检：一提交一归档——本次提交的校验已在 task commit 完成，历史审计只在推送范围或手动 --base 时执行
   { id: "commit-archive", label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"], skip: preflight ? "预检口径不扫历史（提交时已逐次校验）" : undefined },
   // 仓库自检：演进记录只允许在表格末尾追加，插到中间即失败
@@ -497,7 +497,7 @@ const buildSteps = [
     skip: coverageSkipReason,
   },
   { id: "docs-build", label: "文档站构建（死链检查）", tool: "vitepress", args: ["build", "docs"], skip: docsSkip },
-  // 本仓库自检：读真实 .tasks/.changeset 断言双零，须在数据原地时区（Asia/Shanghai）判定
+  // 本仓库自检：读真实任务区（.toolkit/task 或未迁移旧 .tasks）与 .changeset 断言双零，须在数据原地时区（Asia/Shanghai）判定
   { id: "task-structure", label: "本源仓库自检（真实数据双零）", tool: "vitest", args: ["run", "src/__tests__/warn-threshold.test.ts"], env: { TZ: "Asia/Shanghai" } },
 ]
 
@@ -695,7 +695,7 @@ if (excludeIds.size > 0) {
   }
 }
 
-// 任务区解析：读项目层 / 本地层配置的 task.dir，默认 .tasks（供全量闸门判断）
+// 任务区解析：读项目层 / 本地层配置的 task.dir，默认 .toolkit/task；未迁移旧目录只读兼容时回落 .tasks（供全量闸门判断）
 function resolveTasksDir() {
   let dir = root
   for (;;) {
@@ -711,7 +711,11 @@ function resolveTasksDir() {
       }
     }
     const parent = dirname(dir)
-    if (parent === dir) return join(root, ".tasks")
+    if (parent === dir) {
+      return existsSync(join(root, ".toolkit", "task")) || !existsSync(join(root, ".tasks"))
+        ? join(root, ".toolkit/task")
+        : join(root, ".tasks")
+    }
     dir = parent
   }
 }
