@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../task/verify-task"
 import { tempDir } from "./helpers"
 
@@ -129,6 +129,99 @@ describe("verify 环境抖动判定", () => {  it("文件占用、权限与超�
     ]) {
       expect(isTransientFailure(text), text).toBe(false)
     }
+  })
+})
+
+describe("verify 阶段编排", () => {
+  const outcome = (label: string, code = 0, stdout = "", stderr = "", seconds = 0.1, retried = false) => ({
+    result: { step: { label, id: label }, code, stdout, stderr, seconds },
+    retried,
+  })
+
+  it("单步独占阶段实时输出且不重复回放", async () => {
+    const logs: string[] = []
+    const outs: string[] = []
+    let seenLive: boolean | undefined
+    const failures = await runPhaseSteps({
+      label: "重步骤",
+      steps: [{ label: "单元测试" }],
+      runStep: async (_step: { label: string }, opts: { live: boolean }) => {
+        seenLive = opts.live
+        outs.push("streamed\n")
+        return outcome("单元测试", 0, "captured-should-not-replay\n")
+      },
+      log: (text: string) => logs.push(text),
+      writeOut: (text: string) => outs.push(text),
+      writeErr: (text: string) => logs.push(`ERR:${text}`),
+    })
+    expect(seenLive).toBe(true)
+    expect(outs).toEqual(["streamed\n"])
+    expect(logs.some((line) => line.includes("开始（实时输出）"))).toBe(true)
+    expect(failures).toEqual([])
+  })
+
+  it("并行阶段各自完成即输出，不等待最慢步骤", async () => {
+    const outs: string[] = []
+    let releaseSlow!: () => void
+    const slow = new Promise<void>((resolve) => (releaseSlow = resolve))
+    const pending = runPhaseSteps({
+      label: "并行",
+      steps: [{ label: "快" }, { label: "慢" }],
+      runStep: async (step: { label: string }) => {
+        if (step.label === "快") return outcome("快", 0, "fast\n")
+        await slow
+        return outcome("慢", 0, "slow\n")
+      },
+      log: () => {},
+      writeOut: (text: string) => outs.push(text),
+      writeErr: () => {},
+    })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(outs.join("")).toContain("fast")
+    expect(outs.join("")).not.toContain("slow")
+    releaseSlow()
+    await pending
+    expect(outs.join("")).toContain("slow")
+  })
+
+  it("串行阶段实时输出、重试标记与失败收集，不重复回放", async () => {
+    const logs: string[] = []
+    const outs: string[] = []
+    const liveFlags: boolean[] = []
+    const failures = await runSerialSteps({
+      steps: [{ label: "甲" }, { label: "乙" }],
+      runStep: async (step: { label: string }, opts: { live: boolean }) => {
+        liveFlags.push(opts.live)
+        return outcome(step.label, step.label === "乙" ? 1 : 0, `captured-${step.label}`, "", 0.5, step.label === "乙")
+      },
+      log: (text: string) => logs.push(text),
+      writeOut: (text: string) => outs.push(text),
+      writeErr: () => {},
+    })
+    expect(liveFlags).toEqual([true, true])
+    expect(outs).toEqual([])
+    expect(logs.some((line) => line.includes("重试一次"))).toBe(true)
+    expect(failures).toEqual(["乙"])
+  })
+
+  it("并行失败与授权豁免按门禁口径汇总", async () => {
+    const logs: string[] = []
+    const steps = [{ label: "失败步", id: "x" }, { label: "豁免步", id: "y" }]
+    const failures = await runPhaseSteps({
+      label: "并行",
+      steps,
+      runStep: async (step: { label: string; id?: string }) => ({
+        result: { step, code: 1, stdout: "", stderr: "", seconds: 0.1 },
+        retried: false,
+      }),
+      isWaived: (step: { id?: string }) => step.id === "y",
+      log: (text: string) => logs.push(text),
+      writeOut: () => {},
+      writeErr: () => {},
+    })
+    expect(failures).toEqual(["失败步"])
+    expect(logs.some((line) => line.includes("已按授权豁免"))).toBe(true)
+    expect(logs.some((line) => line.includes("✖ 失败步 失败"))).toBe(true)
   })
 })
 

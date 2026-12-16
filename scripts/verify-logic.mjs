@@ -155,3 +155,86 @@ export function shouldBlockFullRun(input) {
   const blocking = blockingWorkingTreeChanges(input.entries, input.tasksRel, input.statusByPath)
   return { block: blocking.length > 0, files: blocking.map((entry) => entry.path) }
 }
+
+/**
+ * 输出单个步骤的结果块：实时模式下子进程输出已转发，只补耗时与失败结论，避免重复回放。
+ * @param {{result: object, retried: boolean}} outcome 步骤结果
+ * @param {{live?: boolean, log?: Function, writeOut?: Function, writeErr?: Function, isWaived?: Function}} [options] 输出选项
+ */
+export function reportStepOutcome({ result, retried }, options = {}) {
+  const { step, code, stdout, stderr, seconds } = result
+  const log = options.log ?? ((...args) => console.log(...args))
+  const writeOut = options.writeOut ?? ((text) => process.stdout.write(text))
+  const writeErr = options.writeErr ?? ((text) => process.stderr.write(text))
+  const isWaived = options.isWaived ?? (() => false)
+  log(`\n—— ${step.label} ——（${seconds.toFixed(1)}s${retried ? "，重试一次" : ""}）`)
+  if (!options.live) {
+    if (stdout) writeOut(stdout)
+    if (stderr) writeErr(stderr)
+  }
+  if (code !== 0) {
+    if (isWaived(step)) log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
+    else log(`✖ ${step.label} 失败`)
+  }
+}
+
+/**
+ * 执行阶段编排：单步独占实时转发；多步并行各自完成即输出完整结果块，避免互相穿插与等待最慢步骤。
+ * @param {object} config 编排配置
+ * @return {Promise<string[]>} 失败步骤标签
+ */
+export async function runPhaseSteps(config) {
+  const { label, steps } = config
+  const runStep = config.runStep
+  const isWaived = config.isWaived ?? (() => false)
+  const log = config.log ?? ((...args) => console.log(...args))
+  const writeOut = config.writeOut ?? ((text) => process.stdout.write(text))
+  const writeErr = config.writeErr ?? ((text) => process.stderr.write(text))
+  const now = config.now ?? (() => Date.now())
+  for (const step of steps) {
+    if (step.skip) log(`\n⊘ ${step.label}（${step.skip}，跳过）`)
+  }
+  const active = steps.filter((step) => !step.skip)
+  if (active.length === 0) return []
+  log(`\n▶ ${label}（${active.length} 项：${active.map((step) => step.label).join(" / ")}）`)
+  const started = now()
+  const live = active.length === 1
+  if (live) log(`\n▶ ${active[0].label} 开始（实时输出）`)
+  const outcomes = await Promise.all(
+    active.map(async (step) => {
+      const outcome = await runStep(step, { live })
+      if (!live) reportStepOutcome(outcome, { isWaived, log, writeOut, writeErr })
+      return outcome
+    }),
+  )
+  if (live) reportStepOutcome(outcomes[0], { live: true, isWaived, log, writeOut, writeErr })
+  log(`◀ ${label} 完成（${((now() - started) / 1000).toFixed(1)}s）`)
+  return outcomes.filter(({ result }) => result.code !== 0 && !isWaived(result.step)).map(({ result }) => result.step.label)
+}
+
+/**
+ * 串行阶段编排：输出实时转发，失败步骤收集；重试标记与豁免提示保持与门禁输出一致。
+ * @param {object} config 编排配置
+ * @return {Promise<string[]>} 失败步骤标签
+ */
+export async function runSerialSteps(config) {
+  const { steps } = config
+  const runStep = config.runStep
+  const isWaived = config.isWaived ?? (() => false)
+  const log = config.log ?? ((...args) => console.log(...args))
+  const failures = []
+  for (const step of steps) {
+    if (step.skip) {
+      log(`\n⊘ ${step.label}（${step.skip}，跳过）`)
+      continue
+    }
+    log(`\n▶ ${step.label} 开始（实时输出）`)
+    const { result, retried } = await runStep(step, { live: true })
+    log(`  ⏱ ${result.seconds.toFixed(1)}s${retried ? "（重试一次）" : ""}`)
+    if (result.code !== 0) {
+      if (isWaived(step)) log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
+      else failures.push(step.label)
+    }
+  }
+  return failures
+}

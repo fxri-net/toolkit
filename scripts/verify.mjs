@@ -6,7 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { runChild } from "./child-process.mjs"
-import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
@@ -549,51 +549,8 @@ const tailSteps = [
   },
 ]
 
-/**
- * 输出单个步骤的结果块：实时模式下子进程输出已转发，只补耗时与失败结论，避免重复回放。
- * @param {{result: object, retried: boolean}} outcome 步骤结果
- * @param {{live?: boolean}} [options] 输出选项
- */
-function reportOutcome({ result, retried }, options = {}) {
-  const { step, code, stdout, stderr, seconds } = result
-  console.log(`\n—— ${step.label} ——（${seconds.toFixed(1)}s${retried ? "，重试一次" : ""}）`)
-  if (!options.live) {
-    if (stdout) process.stdout.write(stdout)
-    if (stderr) process.stderr.write(stderr)
-  }
-  if (code !== 0) {
-    if (isWaived(step)) console.log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
-    else console.log(`✖ ${step.label} 失败`)
-  }
-}
-
-/**
- * 执行一个并行阶段：单步独占时实时转发输出；多步并行时各自完成即输出完整结果块，避免互相穿插与等待最慢步骤。
- * @param {string} label 阶段名
- * @param {object[]} steps 步骤定义
- * @return {Promise<string[]>} 失败步骤标签
- */
-async function runPhase(label, steps) {
-  for (const step of steps) {
-    if (step.skip) console.log(`\n⊘ ${step.label}（${step.skip}，跳过）`)
-  }
-  const active = steps.filter((step) => !step.skip)
-  if (active.length === 0) return []
-  console.log(`\n▶ ${label}（${active.length} 项：${active.map((step) => step.label).join(" / ")}）`)
-  const started = Date.now()
-  const live = active.length === 1
-  if (live) console.log(`\n▶ ${active[0].label} 开始（实时输出）`)
-  const outcomes = await Promise.all(
-    active.map(async (step) => {
-      const outcome = await runWithRetry(step, { live })
-      if (!live) reportOutcome(outcome)
-      return outcome
-    }),
-  )
-  if (live) reportOutcome(outcomes[0], { live: true })
-  console.log(`◀ ${label} 完成（${((Date.now() - started) / 1000).toFixed(1)}s）`)
-  return outcomes.filter(({ result }) => result.code !== 0 && !isWaived(result.step)).map(({ result }) => result.step.label)
-}
+// 执行阶段编排：委托 verify-logic 的可测函数，保留重试、授权豁免与实时输出语义
+const runPhase = (label, steps) => runPhaseSteps({ label, steps, runStep: runWithRetry, isWaived })
 
 /**
  * 单测阶段：开跑前清扫过期临时目录，跑完比对新增；流水线失败、本地只告警，避免并发运行误判。
@@ -626,27 +583,11 @@ async function runTestsPhase(label, steps) {
 }
 
 /**
- * 串行执行收尾步骤：输出实时转发，失败命中环境抖动特征时重试一次。
+ * 串行执行收尾步骤：委托 verify-logic 的可测编排函数，输出实时转发并收集失败步骤。
  * @param {object[]} steps 步骤定义
  * @return {Promise<string[]>} 失败步骤标签
  */
-async function runSerial(steps) {
-  const failures = []
-  for (const step of steps) {
-    if (step.skip) {
-      console.log(`\n⊘ ${step.label}（${step.skip}，跳过）`)
-      continue
-    }
-    console.log(`\n▶ ${step.label} 开始（实时输出）`)
-    const { result, retried } = await runWithRetry(step, { live: true })
-    console.log(`  ⏱ ${result.seconds.toFixed(1)}s${retried ? "（重试一次）" : ""}`)
-    if (result.code !== 0) {
-      if (isWaived(step)) console.log(`⚠️ ${step.label} 已按授权豁免（${step.id}），不计入失败`)
-      else failures.push(step.label)
-    }
-  }
-  return failures
-}
+const runSerial = (steps) => runSerialSteps({ steps, runStep: runWithRetry, isWaived })
 
 // 面归属与步骤清单哈希同处 verify-receipt，发版预检与门禁共用同一份口径
 /**
