@@ -1,6 +1,8 @@
 // CLI 侧统一子进程执行器：长耗时任务实时转发输出；需要重试或失败诊断时边转发边捕获；
 // 短查询与机器消费只捕获；无需解析且依赖 TTY 交互的命令直接继承 stdio。
 import { spawn, spawnSync, type ChildProcess } from "node:child_process"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers"
 
 export type ChildOutputMode = "live" | "prefix" | "capture" | "inherit"
@@ -124,8 +126,35 @@ export function listDescendantPids(pid: number, table: string): number[] {
   return result.reverse()
 }
 
-// 读取系统进程表：仅 POSIX 使用，ps 不可用或失败返回空串
+// 读取 Linux /proc 进程表：按 /proc/<pid>/status 的 PPid 生成 pid/ppid 行，缺 /proc 时返回空串
+export function readLinuxProcessTable(procRoot = "/proc"): string {
+  if (!existsSync(procRoot)) return ""
+  let entries: string[]
+  try {
+    entries = readdirSync(procRoot)
+  } catch {
+    return ""
+  }
+  const lines: string[] = []
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue
+    try {
+      const status = readFileSync(join(procRoot, entry, "status"), "utf8")
+      const matched = /^PPid:\s+(\d+)$/m.exec(status)
+      if (matched) lines.push(`${entry} ${matched[1]}`)
+    } catch {
+      // 进程已退出或权限不足时跳过，避免单个条目中断整表读取
+    }
+  }
+  return lines.join("\n")
+}
+
+// 读取系统进程表：Linux 优先直读 /proc，缺 /proc 或为空时回退 ps，都不可用返回空串
 function readProcessTable(): string {
+  if (process.platform === "linux") {
+    const table = readLinuxProcessTable()
+    if (table) return table
+  }
   try {
     const result = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
     return result.status === 0 && result.stdout ? result.stdout : ""

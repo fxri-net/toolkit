@@ -1,9 +1,20 @@
 // 统一子进程执行器契约：维护脚本（scripts/child-process.mjs）与 CLI（src/child-process.ts）共用同一套用例
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { listDescendantPids as listScriptDescendantPids, runChild as runScriptChild } from "../../scripts/child-process.mjs"
-import { listDescendantPids as listCliDescendantPids, runChild as runCliChild, type ChildRunOptions, type ChildRunResult, type OutputSink } from "../child-process"
+import {
+  listDescendantPids as listScriptDescendantPids,
+  readLinuxProcessTable as readScriptLinuxProcessTable,
+  runChild as runScriptChild,
+} from "../../scripts/child-process.mjs"
+import {
+  listDescendantPids as listCliDescendantPids,
+  readLinuxProcessTable as readCliLinuxProcessTable,
+  runChild as runCliChild,
+  type ChildRunOptions,
+  type ChildRunResult,
+  type OutputSink,
+} from "../child-process"
 import { tempDir } from "./helpers"
 
 type Runner = (options: ChildRunOptions) => Promise<ChildRunResult>
@@ -58,6 +69,25 @@ describe("POSIX 进程树解析", () => {
   it("无后代或进程表为空时返回空列表", () => {
     expect(listCliDescendantPids(999, table)).toEqual([])
     expect(listScriptDescendantPids(999, "")).toEqual([])
+  })
+})
+
+describe("Linux 进程表读取", () => {
+  it("从 /proc/<pid>/status 的 PPid 生成 pid/ppid 表并跳过异常条目", () => {
+    const procRoot = tempDir("fxts-tk-proc-")
+    mkdirSync(join(procRoot, "100"))
+    writeFileSync(join(procRoot, "100", "status"), "Name:\tnode\nPPid:\t1\n", "utf8")
+    mkdirSync(join(procRoot, "200"))
+    writeFileSync(join(procRoot, "200", "status"), "Name:\tnode\nPPid:\t100\n", "utf8")
+    mkdirSync(join(procRoot, "300"))
+    mkdirSync(join(procRoot, "not-a-pid"))
+    for (const readTable of [readCliLinuxProcessTable, readScriptLinuxProcessTable]) {
+      const table = readTable(procRoot)
+      expect(table.split("\n").sort()).toEqual(["100 1", "200 100"])
+      expect(listCliDescendantPids(100, table)).toEqual([200])
+      expect(readTable(join(procRoot, "missing"))).toBe("")
+      expect(readTable(join(procRoot, "100", "status"))).toBe("")
+    }
   })
 })
 
