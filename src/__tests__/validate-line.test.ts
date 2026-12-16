@@ -120,6 +120,21 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("规范面缺失提示按项目适用面裁剪", () => {
+    const dir = makeTaskDir("fxts-tk-face-scope-")
+    writeActiveTask(dir, "20260903-唐启云-裁剪.md", { body: "## 影响范围\n\n- 代码：src/a.ts" })
+    const bare = validateTasks(dir, dir).issues.find((i) => i.message.includes("规范面"))?.message ?? ""
+    expect(bare).toContain("能力自身")
+    expect(bare).not.toContain("变更集")
+    expect(bare).not.toContain("载体")
+    mkdirSync(join(dir, ".changeset"), { recursive: true })
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    const full = validateTasks(dir, dir).issues.find((i) => i.message.includes("规范面"))?.message ?? ""
+    expect(full).toContain("变更集")
+    expect(full).toContain("载体")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("规范面写载体已同步但未登记载体文件时报 error", () => {
     const dir = makeTaskDir("fxts-tk-face-")
     writeActiveTask(dir, "20260903-唐启云-载体.md", {

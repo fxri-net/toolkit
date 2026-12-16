@@ -181,7 +181,7 @@ function localBin(cwd: string, name: string): string {
   return join(cwd, "node_modules", ".bin", process.platform === "win32" ? `${name}.cmd` : name)
 }
 
-function hasLocalBin(cwd: string, name: string): boolean {
+export function hasLocalBin(cwd: string, name: string): boolean {
   return existsSync(localBin(cwd, name))
 }
 

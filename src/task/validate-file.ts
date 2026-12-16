@@ -261,8 +261,9 @@ const SPEC_FACE_RE = /^\s*[-*+]\s*规范面\s*[：:]/
 const CARRIER_REGISTER_RE = /^\s*[-*+]\s*(?:文件|文档触达)\s*[：:]/
 
 // 影响范围规范面（硬错误）：已写影响范围时须逐项给出规范面结论，
-// 避免「文档 / 技能 / 变更集 / 概念 / 规则锚点」只在被追问后补
-export function specFaceIssues(name: string, lines: string[], fmEnd: number): CheckIssue[] {
+// 避免「文档 / 技能 / 变更集 / 概念 / 规则锚点」只在被追问后补；
+// 提示按项目适用面裁剪：变更集只在项目使用 changesets 时列入，载体只在存在项目公约时列入
+export function specFaceIssues(name: string, lines: string[], fmEnd: number, root: string = process.cwd()): CheckIssue[] {
   const issues: CheckIssue[] = []
   let head = -1
   for (let i = fmEnd; i < lines.length; i += 1) {
@@ -280,11 +281,15 @@ export function specFaceIssues(name: string, lines: string[], fmEnd: number): Ch
     }
   }
   if (lines.slice(head + 1, end).some((line) => SPEC_FACE_RE.test(line))) return issues
+  const faces = ["能力自身", "文档", "技能"]
+  if (projectUsesChangesets(root)) faces.push("变更集")
+  faces.push("规则锚点", "概念")
+  if (existsSync(join(root, ".toolkit", "charter"))) faces.push("载体")
   issues.push({
     level: "error",
     file: name,
     line: head + 1,
-    message: "影响范围缺少「规范面」结论：补一行 - 规范面：能力自身 / 文档 / 技能 / 变更集 / 规则锚点 / 概念 / 载体 逐项标注 已同步 或 无触达（理由）",
+    message: `影响范围缺少「规范面」结论：补一行 - 规范面：${faces.join(" / ")} 逐项标注 已同步 或 无触达（理由）`,
   })
   return issues
 }
@@ -646,7 +651,7 @@ function abandonReasonIssues(name: string, lines: string[], fmEnd: number, statu
 }
 
 // 校验单个任务文件，返回问题列表
-export function validateTaskFile(file: string, endpoints: Set<string> | null = null): CheckIssue[] {
+export function validateTaskFile(file: string, endpoints: Set<string> | null = null, root: string = process.cwd()): CheckIssue[] {
   const issues: CheckIssue[] = []
   const name = basename(file)
   // 任务键：告警里直接给出 toolkit task update 可复制的命令
@@ -856,7 +861,7 @@ export function validateTaskFile(file: string, endpoints: Set<string> | null = n
   issues.push(...blockSectionIssues(name, lines, fmEnd, fm.status ?? ""))
 
   // 影响范围规范面：写了影响范围就须给各规范面的结论，避免只在被追问时补
-  issues.push(...specFaceIssues(name, lines, fmEnd))
+  issues.push(...specFaceIssues(name, lines, fmEnd, root))
 
   // 载体登记：规范面说「载体已同步」时，影响范围须登记载体文件
   issues.push(...carrierRegistrationIssues(name, content))

@@ -148,7 +148,7 @@ function validateTaskDir(taskDir: string, cwd: string, skipGlobalChecks: boolean
   const carrierRoot = resolveCarrierRoot(taskDir, cwd)
   const endpoints = readDeclaredEndpoints(carrierRoot)
   for (const f of files) {
-    issues.push(...validateTaskFile(f, endpoints))
+    issues.push(...validateTaskFile(f, endpoints, cwd))
     const content = readFileSync(f, "utf8")
     // 触达登记：文档触达路径须真实存在，归档前即报，避免归档后只能改历史
     issues.push(...touchRegistrationIssues(basename(f), content, cwd))

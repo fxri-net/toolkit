@@ -48,6 +48,7 @@ import { assertNoPendingReports, archiveReportHint, commitTask, joinMessages, re
 import { emitArchiveBriefs, markReportShown, presentPendingReport } from "../task/report"
 import { acquireArchiveLock, releaseArchiveLock } from "../task/lock"
 import { formatVerifySummaryLine, verifyTask } from "../task/verify-task"
+import { verifyNoticeLines } from "../task/verify-notice"
 import { reviewTasks } from "../task/review"
 import { findProjects, resolveProject, workspaceSkipLines, workspaceSkipNotice } from "../scope/project-root"
 import { ensureProjectSelected } from "./workspace-project"
@@ -458,7 +459,7 @@ export function registerTasksCommands(program: Command): void {
       }
       const errorCount = issues.filter((i) => i.level === "error").length
       console.log("任务校验：")
-      console.log(`✖ 错误 ${errorCount} 项`)
+      console.log(`${errorCount === 0 ? "✔" : "✖"} 错误 ${errorCount} 项`)
       printIssues(issues.filter((i) => i.level === "error"), { emptyMessage: false })
       if (ctx.warn) {
         console.log(`⚠️ 警告 ${issues.length - errorCount} 项`)
@@ -1497,8 +1498,9 @@ export function registerTasksCommands(program: Command): void {
       } else {
         for (const step of result.steps) console.log(formatVerifySummaryLine(step, streamedSteps.has(step.name)))
         for (const warning of result.warnings) console.warn(`⚠️ ${warning}`)
-        if (result.plan.unmatched.length > 0) console.log(`⚠️ 未映射到测试：${result.plan.unmatched.join("、")}（如有测试，请同步补登记）`)
-        console.log("未覆盖：全量测试回归、全局覆盖率下限与发布构建，由发布前全量门禁校验")
+        for (const notice of verifyNoticeLines({ cwd: process.cwd(), unmatched: result.plan.unmatched, steps: result.steps })) {
+          console.log(notice)
+        }
       }
       if (!result.ok) process.exitCode = 1
     })

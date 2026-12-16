@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createDefaultRunner, defaultRunner, formatVerifySummaryLine, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../task/verify-task"
+import { verifyNoticeLines } from "../task/verify-notice"
 import { markPlanShown } from "../task/plan"
 import { tempDir } from "./helpers"
 
@@ -666,6 +667,26 @@ describe("改动面验收", () => {
     expect(declaration?.ok).toBe(false)
     expect(declaration?.detail).toContain("checks.selfCheck")
     expect(steps.find((step) => step.name === "规范一致性")?.detail).toContain("声明无效")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("验收尾部提示按项目实际能力输出", () => {
+    const dir = tempDir("fxts-tk-notice-")
+    const skipped = [{ ok: true, detail: "跳过：未检测到本地 eslint" }]
+    // 无 vitest、无全量门禁：不出现未映射与全量门禁提示，跳过项附启用指引
+    const bare = verifyNoticeLines({ cwd: dir, unmatched: ["src/a.ts"], steps: skipped })
+    expect(bare.some((line) => line.includes("未映射到测试"))).toBe(false)
+    expect(bare.some((line) => line.includes("未覆盖"))).toBe(false)
+    expect(bare.some((line) => line.includes("跳过项启用"))).toBe(true)
+    // 有本地 vitest：输出未映射提示
+    createLocalBin(dir, "vitest")
+    const withVitest = verifyNoticeLines({ cwd: dir, unmatched: ["src/a.ts"], steps: [] })
+    expect(withVitest.some((line) => line.includes("未映射到测试"))).toBe(true)
+    // 声明了静态自检：输出全量门禁提示；无跳过步骤时不出现启用指引
+    writeDeclaration(dir, { checks: { selfCheck: ["node", "scripts/verify.mjs", "--preflight"] } })
+    const withGate = verifyNoticeLines({ cwd: dir, unmatched: [], steps: [] })
+    expect(withGate.some((line) => line.includes("未覆盖"))).toBe(true)
+    expect(withGate.some((line) => line.includes("跳过项启用"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 

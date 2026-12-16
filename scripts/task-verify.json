@@ -65,6 +65,7 @@
     "src/task/cache-key.ts": ["src/__tests__/verify-stamp.test.ts"],
     "src/task/commit-guard.ts": ["src/__tests__/task-commit.test.ts"],
     "src/task/verify-declaration.ts": ["src/__tests__/task-verify.test.ts"],
+    "src/task/verify-notice.ts": ["src/__tests__/task-verify.test.ts"],
     "scripts/task-verify.json": ["src/__tests__/task-verify.test.ts"],
     "src/changelog/audit.ts": ["src/__tests__/changelog-audit.test.ts"],
     "src/changelog/doc.ts": ["src/__tests__/changelog-doc.test.ts"],
