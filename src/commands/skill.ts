@@ -1792,6 +1792,7 @@ export function registerSkillsCommands(program: Command): void {
         // 技能表同步覆盖全部结果：跳过项的 to 等于当前版本，写入幂等；
         // 「版本行已对、表格没对」的现场也只有这一条命令能收敛，不再要求先降版本再递增
         const tables = tableFiles.length > 0 && results.length > 0 ? syncSkillTables(tableFiles, results.map((item) => ({ name: item.name, version: item.to })), { dryRun: options.dryRun }) : []
+        const changedSkills = results.filter((item) => !item.skipped && item.from !== item.to)
         if (options.json || options.format === "json") printJson(jsonEnvelope({ command: "skill bump", data: { dryRun: Boolean(options.dryRun), skills: results, tables, tableSkipReason } }))
         else {
           for (const item of results) {
@@ -1804,6 +1805,11 @@ export function registerSkillsCommands(program: Command): void {
             if (table.missing.length > 0) console.warn(`⚠️ ${table.file} 未找到技能行：${table.missing.join("、")}`)
           }
           if (tableSkipReason) console.warn(`⚠️ ${tableSkipReason}，未同步技能表`)
+          // 实际递增后提示当前会话重读正文，避免继续沿用旧版本口径
+          if (!options.dryRun && changedSkills.length > 0) {
+            const names = changedSkills.map((item) => item.name).join("、")
+            console.log(line.hint(`当前会话已加载技能时，请重读对应正文（${names}），或运行 toolkit skill status --session 核对落后项`))
+          }
         }
       } catch (e) {
         // 交互确认中按 Ctrl+C 属取消而非失败：统一按 130 结束

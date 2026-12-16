@@ -384,4 +384,30 @@ describe("skill bump 命令：表同步覆盖跳过分支", () => {
       rmSync(ws, { recursive: true, force: true })
     }
   })
+
+  it("实际递增输出当前会话重读提示，预演不输出", async () => {
+    const ws = tempDir("fxts-tk-bump-cli-reload-")
+    const prev = process.cwd()
+    const logs: string[] = []
+    const log = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      logs.push(args.map(String).join(" "))
+    })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      writeSkill(join(ws, "skills"), "fxri-alpha", { version: "1.0.0" })
+      writeWorkspaceTables(ws, "| `fxri-alpha` | 1.0.0 | 示例 |")
+      process.exitCode = 0
+      process.chdir(ws)
+      await runBump(["bump", "fxri-alpha", "--dry-run"])
+      expect(logs.some((line) => line.includes("请重读"))).toBe(false)
+      logs.length = 0
+      await runBump(["bump", "fxri-alpha"])
+      expect(logs.some((line) => line.includes("请重读") && line.includes("fxri-alpha") && line.includes("skill status --session"))).toBe(true)
+    } finally {
+      process.chdir(prev)
+      log.mockRestore()
+      warn.mockRestore()
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
 })

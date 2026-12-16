@@ -33,6 +33,7 @@ toolkit skill bump --dir skills --all patch --sync-tables skills/README.md docs/
 - **技能表同步**：缺省同步 `skills/README.md` 与 `docs/guide/skills.md` 的版本列，跳过项也参与（写入幂等，版本行已对而表格不对时一条命令即可收敛）；`--sync-tables [files...]` 指定其他表，`--no-sync-tables` 关闭；`--dir` 外部目录须显式传文件，否则只提示不同步
 - **缺失处置**：文件或行缺失只告警不阻断，`--dry-run` 不写盘
 - **输出**：stdout 为数据（文本或 `--format json` / `--json`），诊断写 stderr；JSON 的 `data` 含 `skills`（跳过项带 `skipped`）与 `tables`
+- **重读提示**：实际递增且非 `--dry-run` 时，文本输出提示当前会话已加载这些技能时重读对应 `SKILL.md`，或运行 `toolkit skill status --session` 核对落后项；`--format json` / `--json` 不夹带该文本提示
 
 ## 外部仓接入
 
