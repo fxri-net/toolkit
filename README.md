@@ -16,7 +16,7 @@ AI 参与开发后，方案与决策散落在对话记录里，会话一关什�
 
 这三个问题其实是同一个根因：AI 会话的记忆是短暂的，而工程协作需要跨会话的记忆。[为什么这样设计](./docs/why-it-works.md) 把方案细节、认可结论与踩坑经验这三类记忆讲清楚，并对应到工具的解法。
 
-三层能力覆盖全链路：**协作过程可校验**，包括任务、规范载体与整体状态；**能力可分发**，包括技能包、全局规则、作用域与使用统计；**交付可治理**，包括多语言 CHANGELOG、文档站校验、隐私脱敏与升级迁移。对应到命令：协作侧是 `task` / `convention` / `status`，分发侧是 `skill` / `rule` / `scope` / `usage` / `concept`，交付侧是 `release` / `docs`，隐私脱敏与版本迁移贯穿其中。
+三层能力覆盖全链路：**协作过程可校验**，包括任务、项目公约与整体状态；**能力可分发**，包括技能包、全局规则、作用域与使用统计；**交付可治理**，包括多语言 CHANGELOG、文档站校验、隐私脱敏与升级迁移。对应到命令：协作侧是 `task` / `charter` / `status`，分发侧是 `skill` / `rule` / `scope` / `usage` / `concept`，交付侧是 `release` / `docs`，隐私脱敏与版本迁移贯穿其中。
 
 - **零依赖 AI 技能包（skills）**：方案落盘、会话收尾、发版 CHANGELOG 等工作流沉淀为 Agent Skills，不绑定任何 AI 工具；skills 可以独立工作， CLI 是可选加速——推荐都装，体验最完整（[什么关系？](./docs/faq/install.md#工具和-skills-都得装吗)）
 - **没有 AI 时也能用**：任务管理与多语言 CHANGELOG 有等价的纯 CLI 路径，属兜底通道；术语都说了人话（[先看术语表](./docs/getting-started.md#几个术语先说人话)）
@@ -32,7 +32,7 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 
 其他包管理器写法与完整步骤见 [快速开始](./docs/getting-started.md#30-秒上手)。
 
-进入项目后技能会自行初始化任务区与规范载体；需要手工兜底时执行 `toolkit task init`。
+进入项目后技能会自行初始化任务区，需要手工兜底时执行 `toolkit task init`；项目公约需要时显式运行 `toolkit charter init --dir <目录>`，不自动创建。
 
 > **官方只推荐全局安装**：每人装一次、升级一次，所有项目共用。团队约定锁定全局版本 （`pnpm add -g @fxri/toolkit@X.Y.Z`），下个稳定版全员统一执行升级命令。本工具面向任意本地项目目录，不绑定语言、框架与包管理器；项目内安装仅作特殊环境兜底、官方不推荐 （见 [完整安装](./docs/getting-started.md#完整安装)）。
 
@@ -59,9 +59,9 @@ toolkit setup              # 装技能、配规则、设生效范围（交互向
 | 作用域（scope） | 按项目 / 目录决定技能是否生效：策略规则、白名单 / 黑名单、标记与 git 远端；默认全域；技能矩阵与内容闸门联动 | [CLI 参考](./docs/cli/scope.md) · [配置参考](./docs/config/activation.md) |
 | 技能分发（skill） | 不装本工具也能让 AI 按同一套规范干活；装了可一键分发技能（`--scope project` 随仓库入库、队友 clone 即用） | [CLI 参考](./docs/cli/skill.md) · [完整攻略](./docs/guide/skills.md) · [常见问题](./docs/faq/install.md#工具和-skills-都得装吗) |
 | 技能使用情况（usage） | 统计技能调用次数、触发词与结果；默认关闭、不联网、数据只留本机 | [CLI 参考](./docs/cli/usage.md) · [技能使用情况概览](./docs/usage/index.md) |
-| 规范载体（convention） | 把任务里提炼的规范收进任务区（默认 `.tasks/`）的 `conventions/`，成为可检索、可校验的项目规范源；支持结构升级、表格与索引单元格形态归一、只读体检 | [CLI 参考](./docs/cli/convention.md) · [完整攻略](./docs/guide/sessions.md#conventions规范沉淀地) |
+| 项目公约（charter） | 把任务里提炼的规范收进 `.toolkit/charter/`，成为可检索、可校验的项目公约源；支持按路径分层读取、显式初始化、表格归一、只读体检与旧数据迁移 | [CLI 参考](./docs/cli/charter.md) |
 | 发版与更新日志（release） | 封装 changesets 发版、分组标题本地化 | [CLI 参考](./docs/cli/release.md) |
-| 升级迁移（upgrade） | 旧工程与本机契约数据一键迁移，涵盖三层配置、工程脚本、技能旧名、规范载体，以及状态与事件的版本；支持预演、复检与备份恢复 | [升级迁移](./docs/cli/upgrade.md) |
+| 升级迁移（upgrade） | 旧工程与本机契约数据一键迁移，涵盖三层配置、工程脚本、技能旧名、项目公约，以及状态与事件的版本；支持预演、复检与备份恢复 | [升级迁移](./docs/cli/upgrade.md) |
 | 回收站（trash） | 用户可见删除先入项目内回收站，可列出、恢复、按策略清理与统计 | [CLI 参考](./docs/cli/trash.md) |
 | 统一清理（clean） | 集中预览与清理 `.toolkit` 下的缓存、备份残留与历史整理过程档；默认只预览，迁移备份仍走升级清理 | [CLI 参考](./docs/cli/clean.md) |
 | 概念目录（concept） | 按场景查看可迁移的工程概念与采纳步骤，概念本体不绑定工具；本仓参考实现单独登记，JSON 输出供 AI 读取 | [CLI 参考](./docs/cli/concept.md) |
@@ -109,7 +109,7 @@ pnpm dlx skills add fxri-net/toolkit                # 也可用上游安装器�
 
 - **默认形态**：`toolkit skill install` 默认软链，链接创建失败自动降级副本；`toolkit skill status` 查现场，`toolkit skill uninstall` 卸载
 - **交互两步**：先按 `metadata.tier` 选技能，再选目标（`canonical` 主目标 + 已检测 agent；项目面为候选薄壳目录）
-  - `core`：`fxri-plan-task`、`fxri-plan-recap`、`fxri-plan-review`、`fxri-base-safety`，`skills` 模式必装、`package` 模式可选
+  - `core`：`fxri-plan-task`、`fxri-plan-recap`、`fxri-plan-review`、`fxri-base-safety`、`fxri-base-charter`，`skills` 模式必装、`package` 模式可选
   - `optional`：`fxri-release-changelog`、`fxri-base-encoding`、`fxri-writing-skill`、`fxri-writing-docs`、`fxri-test-tty`、`fxri-base-adoption`
 - **跳过交互**：`--skills` / `--all` / `--no-optional` / `--agent` / `--all-agents` / `--yes` 首次按模式默认（`skills` 装 `core`、`package` 零装）与全部可用目标，`--no-save-agents` 只影响本次
 - **模式**：`--mode package` 切纯包管理器模式（core 也可不装、允许零选），`--no-skills` 仅本次零装选择集分别写入 `~/.toolkitrc.json` 的 `skill.install` 与项目层 `.toolkitrc.json` 的 `skill.install.project`；旧段名 `skillsInstall` / `projectSkills` 仍可读，`toolkit task init` 会自动重写

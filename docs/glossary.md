@@ -19,7 +19,7 @@ title: 术语表（glossary）
 | 开工凭据 | 任务档里的用户原话与意图判定两行，工具只校验结构与状态 | 任务档、`task check` |
 | 待开工 | 开工闸门提示行的前缀，表示方案已就绪、等用户确认 | 技能、操作手册 |
 | 落档 | 任务档维护（新建 / 更新 / 拆分 / 修订），不含代码改动 | 任务区 |
-| 规范载体 | 任务区（默认 `.tasks/`）`conventions/` 的索引与分册，与「概念目录」不同 | `convention` 命令 |
+| 项目公约 | 仓库根 `.toolkit/charter/` 的索引、分册、历史与退休台账，按目标路径祖先链分层生效；与「概念目录」不同 | `toolkit charter` |
 | 触达面 | 能力变更需逐面核对的对象：代码、文档、技能、概念、变更集、规则 | 质量门 |
 | 变更集 | `.changeset/` 下待发布的变更说明，逐条写 `类型：描述` | 发版页面 |
 | 净变更 | 同一对象多次改动合并后的最终用户可见结果 | 发版页面 |
@@ -42,7 +42,7 @@ title: 术语表（glossary）
 | 档案 | 可复用的技能名单，供策略 `skills.profiles` 引用 | `scope profile`、`skillProfiles` 配置段 |
 | 预演 | `--dry-run`：只打印将执行的动作，不写文件 / 剪贴板 / 缓存 | 全部写命令 |
 | 回收站 | 用户可见删除先移入项目内回收站，由用户决定恢复或彻底清理 | `toolkit trash`、`skill uninstall --no-trash`、`upgrade --no-trash` |
-| 概念目录 | 可迁移的工程概念清单，含变体、成本与采纳步骤，概念本体不绑定具体工具；与「规范载体」不是一回事 | `toolkit concept` |
+| 概念目录 | 可迁移的工程概念清单，含变体、成本与采纳步骤，概念本体不绑定具体工具；与「项目公约」不是一回事 | `toolkit concept` |
 | 概念包 | 一组概念的预设组合（bundle），与规则「预设」、技能「推荐包」区分 | `toolkit concept list --format json` |
 | 确认 | 写前展示预览并交互确认；`--yes` 跳过确认 | `usage` / `skill` / `config` 写命令；`scope` 写命令在非 TTY 带显式参数直接执行 |
 | 来源 | 技能来源：内置 `toolkit` 源与 `--source` 外部来源 | `skill`、`skill source` |

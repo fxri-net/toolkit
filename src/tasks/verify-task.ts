@@ -45,9 +45,17 @@ export interface RunAffectedOptions {
 // 显式测试别名：源码文件名与实际覆盖测试不同名时登记，先于同名候选
 const TEST_ALIASES: Record<string, string[]> = {
   "src/config-edit.ts": ["src/__tests__/config-entry.test.ts"],
-  "src/conventions/shape.ts": ["src/__tests__/conventions-status.test.ts"],
-  "src/conventions/status.ts": ["src/__tests__/conventions-status.test.ts"],
-  "src/conventions/entry.ts": ["src/__tests__/entry-shell.test.ts", "src/__tests__/task-init.test.ts"],
+  "src/charter/shape.ts": ["src/__tests__/conventions-status.test.ts"],
+  "src/charter/status.ts": ["src/__tests__/conventions-status.test.ts"],
+  "src/charter/compact.ts": ["src/__tests__/conventions-format.test.ts"],
+  "src/charter/cells.ts": ["src/__tests__/charter.test.ts", "src/__tests__/conventions-status.test.ts"],
+  "src/charter/format.ts": ["src/__tests__/conventions-format.test.ts", "src/__tests__/conventions-status.test.ts"],
+  "src/commands/privacy.ts": ["src/__tests__/command-registry.test.ts", "src/__tests__/privacy-scan.test.ts"],
+  "src/scope/guard.ts": ["src/__tests__/skills-gate.test.ts", "src/__tests__/skills-project-delivery.test.ts"],
+  "src/tasks/external-dir.ts": ["src/__tests__/tasks-shared-root.test.ts"],
+  "src/upgrade/apply.ts": ["src/__tests__/upgrade.test.ts", "src/__tests__/upgrade-archive-precision.test.ts"],
+  "src/upgrade/types.ts": ["src/__tests__/upgrade.test.ts"],
+  "src/skills/project-dirs.ts": ["src/__tests__/skills.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/task-init.test.ts"],
   "src/docs/theme.ts": ["src/__tests__/docs-theme.test.ts"],
   "src/docs/config.ts": ["src/__tests__/docs-config.test.ts"],
   "src/docs/nav-format.ts": ["src/__tests__/docs-nav.test.ts", "src/__tests__/docs-config.test.ts"],
@@ -128,7 +136,6 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/rules/sync.ts": ["src/__tests__/rules-sync.test.ts"],
   "src/commands/rule.ts": ["src/__tests__/rules-apply.test.ts", "src/__tests__/cli-golden.test.ts"],
   "src/setup/steps.ts": ["src/__tests__/setup-wizard.test.ts", "src/__tests__/rules-apply.test.ts"],
-  "src/conventions/format.ts": ["src/__tests__/entry-shell.test.ts", "src/__tests__/conventions-format.test.ts"],
   "src/workspace/shell.ts": ["src/__tests__/workspace-shell.test.ts"],
   "src/commands/workspace.ts": ["src/__tests__/workspace-select-cli.test.ts", "src/__tests__/options-matrix.test.ts", "src/__tests__/cli-golden.test.ts"],
   "src/commands/docs.ts": ["src/__tests__/cli-golden.test.ts"],
@@ -156,6 +163,9 @@ const TEST_ALIASES: Record<string, string[]> = {
   "src/usage/upload.ts": ["src/__tests__/usage-upload.test.ts"],
   "src/usage/interactive.ts": ["src/__tests__/usage-interactive.test.ts"],
   "src/usage/adapters/dsh.ts": ["src/__tests__/usage-dsh.test.ts"],
+  // 项目公约核心与命令由 charter 专用用例覆盖
+  "src/charter/core.ts": ["src/__tests__/charter.test.ts"],
+  "src/commands/charter.ts": ["src/__tests__/charter.test.ts"],
   // 归档简报的批量输出与待交付写入由 archive-brief 覆盖，task-report 只覆盖单条展示
   "src/tasks/report.ts": ["src/__tests__/archive-brief.test.ts", "src/__tests__/task-report.test.ts"],
   // 项目根解析与导入上下文按主题命名，不补别名会落成「未映射到测试」
@@ -433,6 +443,10 @@ export function verifyTask(input: TaskVerifyInput): TaskVerifyResult {
   }
   const paths = parseRegisteredPaths(content)
   const plan = planAffected(paths, cwd)
+  // 已删除源码无文件可 lint / 覆盖：登记的删除路径保留在提交范围，但不参与本次源码检查与未映射提示
+  const existingSources = new Set(plan.sources.filter((p) => existsSync(join(cwd, p))))
+  plan.sources = plan.sources.filter((p) => existingSources.has(p))
+  plan.unmatched = plan.unmatched.filter((p) => existingSources.has(p))
   // 计划租约只作提醒：任务已做到收尾时再阻断没有意义
   const lease = checkPlanLease({ cwd, tasksDir: input.tasksDir, content })
   const warnings = lease.ok ? [] : [lease.detail ?? "计划表租约已过期"]

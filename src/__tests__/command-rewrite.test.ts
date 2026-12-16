@@ -67,7 +67,8 @@ describe("rewriteDeprecatedArgv：旧路径 → 新路径", () => {
     expect(rewriteDeprecatedArgv(["tasks", "check"]).argv).toEqual(["task", "check"])
     expect(rewriteDeprecatedArgv(["skills", "install", "--yes"]).argv).toEqual(["skill", "install", "--yes"])
     expect(rewriteDeprecatedArgv(["rules", "compose"]).argv).toEqual(["rule", "compose"])
-    expect(rewriteDeprecatedArgv(["conventions", "status"]).argv).toEqual(["convention", "status"])
+    // 旧公约命令已移除且不再自动改写，命中时由已移除命令提示给出替代
+    expect(rewriteDeprecatedArgv(["conventions", "status"]).argv).toEqual(["conventions", "status"])
     expect(rewriteDeprecatedArgv(["changelog", "mirror", "--check"]).argv).toEqual(["release", "mirror", "--check"])
     // 长路径规则先于顶层规则：旧发版子命令不会被简化成 release version
     expect(rewriteDeprecatedArgv(["changelog", "version"]).argv).toEqual(["release", "bump"])

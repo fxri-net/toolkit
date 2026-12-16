@@ -18,8 +18,8 @@ describe("清单顺序：注册表", () => {
   })
 
   it("旧名分组按名称升序时通过，乱序时报错", () => {
-    expect(checkRegistryOrder(["setup", "changelog", "conventions"], ORDER)).toEqual([])
-    expect(checkRegistryOrder(["setup", "conventions", "changelog"], ORDER).join()).toContain("旧名分组顺序错误")
+    expect(checkRegistryOrder(["setup", "changelog", "charter"], ORDER)).toEqual([])
+    expect(checkRegistryOrder(["setup", "charter", "changelog"], ORDER).join()).toContain("旧名分组顺序错误")
   })
 })
 

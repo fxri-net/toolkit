@@ -45,7 +45,7 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "command-docs", label: "命令总览对照", waivable: true },
   { id: "cli-wording", label: "CLI 文案中英混用", waivable: true },
   { id: "consistency", label: "规范一致性（技能版本 / 用途列 / 触达）", waivable: true },
-  { id: "conventions-history", label: "演进记录追加位次", waivable: true },
+  { id: "charter-history", label: "演进记录追加位次", waivable: true },
   { id: "skill-lint", label: "技能规范校验", waivable: true },
   { id: "version-markers", label: "版本标记统一两段式", waivable: true },
   { id: "version-deltas", label: "版本增量（跳级 / 重复递增）", waivable: true },

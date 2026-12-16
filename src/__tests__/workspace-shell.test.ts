@@ -32,7 +32,7 @@ function makeContainer(projects: Record<string, { conventions?: string; agents?:
   for (const [name, files] of Object.entries(projects)) {
     mkdirSync(join(root, name, ".git"), { recursive: true })
     if (files.conventions !== undefined) {
-      const file = join(root, name, ".tasks", "conventions", "index.md")
+      const file = join(root, name, ".toolkit", "charter", "index.md")
       mkdirSync(join(file, ".."), { recursive: true })
       writeFileSync(file, files.conventions, "utf8")
     }
@@ -47,7 +47,7 @@ afterEach(() => {
 })
 
 describe("工作区根路由壳：区块与项目入口", () => {
-  it("项目入口优先 conventions 索引，其次项目 AGENTS.md，都无则标记未初始化", () => {
+  it("项目入口优先项目公约索引，其次项目 AGENTS.md，都无则标记未初始化", () => {
     const root = makeContainer({
       a: { conventions: "# index" },
       b: { agents: "# b" },
@@ -55,7 +55,7 @@ describe("工作区根路由壳：区块与项目入口", () => {
     })
     const { projects } = collectWorkspaceProjects(root)
     expect(projects.map((item) => [item.name, item.entry])).toEqual([
-      ["a", "a/.tasks/conventions/index.md"],
+      ["a", "a/.toolkit/charter/index.md"],
       ["b", "b/AGENTS.md"],
       ["c", null],
     ])
@@ -72,9 +72,9 @@ describe("工作区根路由壳：区块与项目入口", () => {
   })
 
   it("区块渲染带 schemaVersion，且不含项目规范正文", () => {
-    const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: "a/.tasks/conventions/index.md" }])
+    const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: "a/.toolkit/charter/index.md" }])
     expect(block).toContain(`schemaVersion: ${WORKSPACE_SCHEMA_VERSION}`)
-    expect(block).toContain("规范按目标项目分别适用")
+    expect(block).toContain("项目公约按项目独立生效")
     expect(block).not.toContain("# index")
   })
 
@@ -101,7 +101,7 @@ describe("工作区根路由壳：区块与项目入口", () => {
   it("指针区块只指向 AGENTS.md，不复制项目清单", () => {
     const merged = upsertBlock("", renderPointerBlock(), WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)
     expect(merged.content).toContain("根 `AGENTS.md`")
-    expect(merged.content).not.toContain("a/.tasks")
+    expect(merged.content).not.toContain("a/.toolkit")
   })
 })
 
@@ -202,8 +202,8 @@ describe("工作区根路由壳：过期检测", () => {
 
     rmSync(join(root, "b"), { recursive: true, force: true })
     writePlan(root, "generic")
-    mkdirSync(join(root, "a", ".tasks", "conventions"), { recursive: true })
-    writeFileSync(join(root, "a", ".tasks", "conventions", "index.md"), "# index", "utf8")
+    mkdirSync(join(root, "a", ".toolkit", "charter"), { recursive: true })
+    writeFileSync(join(root, "a", ".toolkit", "charter", "index.md"), "# index", "utf8")
     const entry = inspectWorkspaceShell(root, { agent: "generic" })
     expect(entry.state).toBe("drift")
     expect(entry.issues.some((issue) => issue.code === "entry-changed")).toBe(true)

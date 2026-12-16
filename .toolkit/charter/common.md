@@ -105,7 +105,7 @@
 | F-12 | 技能前缀 | `src/skills/prefix.ts`（包内 dist） | 派生 | 四处使用点改引用 | B2 |
 | F-13 | 技能体量阈值 | `src/skills/lint.ts`（包内 dist） | 派生 | help 拼接；文档引用须与常量一致（`thresholds.test.ts` 断言） | B1 |
 | F-14 | 任务字段与状态枚举 | `SPEC.md`（包内规范） | 机检 | SPEC ↔ 常量校验；去重复集合 | B1 |
-| F-15 | 项目候选技能目录 | `src/conventions/entry.ts`（包内 dist） | 生成 | 两处文档表改生成块 | B3 |
+| F-15 | 项目候选技能目录 | `src/skills/project-dirs.ts`（包内 dist） | 生成 | 两处文档表改生成块 | B3 |
 | F-16 | usage 默认值 | `src/usage/config.ts`（包内 dist） | 派生 | 配置展示与向导取同源 | B2 |
 | F-17 | docs 默认值 | `src/docs/config.ts`（包内 dist） | 派生 | 与 F-2 同批 | B2 |
 | F-18 | 授权判据 | `skills/fxri-plan-task`（包内） | 散文单源 + 指针 | 规则层与手册删枚举 | B1 |

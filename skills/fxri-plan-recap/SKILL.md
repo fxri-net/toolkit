@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.23"
+  version: "1.8.24"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.23（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.24（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -38,7 +38,7 @@ metadata:
 | 开场恢复 | 先 `toolkit capability --brief`，再读本文件 R1 / R2 + `references/mode-2-recovery.md` | 模式一 / 三 |
 | 批量修正历史时间 | 本文件 R1 + `references/mode-3-time-fix.md` | 模式一 / 二 |
 | 收尾 / 恢复时 `task check` 报可修复告警 | `../fxri-plan-task/references/warning-actions.md` | 其余 |
-| 读写 conventions 载体 | 本文件 R3 + `../fxri-plan-task/references/conventions-spec.md`、`conventions-maintenance.md` | 其余 |
+| 读写项目公约（Charter） | 本文件 R3 + `../fxri-plan-task/references/charter-spec.md`、`charter-maintenance.md` | 其余 |
 
 兄弟技能路径不存在时，改读 `toolkit skill status` 打印的「技能源」目录下同名文件。
 
@@ -67,20 +67,22 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 - **跨仓库会话各自归档**：各仓在各自仓库建档归档，任务档只记本仓改动与动机；`scope` 只标本仓内的端或面
 - **可自动修复告警**：收尾 / 恢复时 `task check` / `status` 报 Tier 1 告警，按 `../fxri-plan-task/references/warning-actions.md`（兄弟技能路径不存在时读 `toolkit skill status` 的技能源目录）逐命令给「摘要 + 命令 + 影响」，用户确认或拒绝均可（表达不限）；确认后执行，拒绝则记录并继续；非 TTY / CI 只报告。恢复主体仍只读，确认前不写盘
 
-### R3 规范落点：任务区 `conventions/` 载体
+### R3 规范落点：项目公约 `.toolkit/charter/`
 
-- 唯一落点 `<任务区>/conventions/`（任务区按 `task.dir` 定位、默认 `.tasks/`）：`index.md` 唯一入口（形态标记 + 端清单 + 活跃索引），`history.md` 语义演进（仅追加），`retired.md` 退休台账，`common.md`、端分册与主题分册承载条文；结构与分册表单见 `conventions-spec.md`，读写细则见 `conventions-maintenance.md`
-- 两级沉淀同一载体：**任务级**（fxri-plan-task 归档时）只在单任务产出可升格规范时追加，无则静默；**会话级**（本技能）聚合全会话候选，与已有规范合并去重——跨任务重复模式在此补，用户明示规则兜底
-- **归属判定**：先问「哪些任务会遇到这条」→ 跨面归 `common`，否则写入主题 / 端分册。禁止跨端合并；`common` 只放跨面原则、不是「不确定归哪」的暂存区。端名与 `scope` 取值逐字一致；`index.md` 顶部的端清单是端的唯一权威，不扫目录。读取按索引路由：按索引行适用面命中即读其归属分册或单一事实源，**无命中即止，不恒叠加 `common.md`**
-- 写前**必须用户确认**；同义规范不重复记录，只补差异或合并增强；一次性决策留在任务正文（升格标准：重复出现 ≥2 次，或用户明确要求把该做法长期固定为规则，示例非穷举、按语义判定）
-- 语义变更走「`history.md` 留痕 + 索引行更新」；条目作废走**迁出 + 三层清理**（索引行删并迁 `retired.md`、物理删除分册小节、外部单一事实源同步删改）
-- 兼容读：先找 `conventions/index.md`，不存在再看旧单文件 `conventions.md`（提示可迁移），并存时以目录形态为准；表格形态按 `conventions-maintenance.md`；载体为 v1 或 v2，或已成 v3 却残留 v2 独有列、表头首格非 `ID` 的形态残留时，按 `conventions-migration.md` 的迁移与升级链路处置（可中断不丢内容）
+- 唯一落点 `<项目根>/.toolkit/charter/`（固定项目根，与任务目录配置 `task.dir` 解耦）：`index.md` 唯一入口（首行形态标记 `<!-- toolkit-charter: v1.0 -->` + 端清单 + 活跃索引），`history.md` 语义演进（仅追加），`retired.md` 退休台账，`common.md`、端分册与主题分册承载条文。
+- 多层层级从目标路径祖先链继承（外层→内层叠加，冲突取最内层）。结构与分册表单见 `charter-spec.md`，读写细则见 `charter-maintenance.md`。只由显式 `toolkit charter init --dir <目录>` 或旧数据迁移创建，`task init` 不创建公约。
+- 两级沉淀同一公约：**任务级**（fxri-plan-task 归档时）只在单任务产出可升格规范时追加，无则静默。**会话级**（本技能）聚合全会话候选，与已有规范合并去重——跨任务重复模式在此补，用户明示规则兜底。
+- **归属判定**：先问「哪些任务会遇到这条」→ 跨面归 `common`，否则写入主题 / 端分册。禁止跨端合并；`common` 只放跨面原则、不是「不确定归哪」的暂存区。端名与 `scope` 取值逐字一致；`index.md` 顶部的端清单是端的唯一权威，不扫目录。
+- 读取优先 `toolkit charter context --path <目标> --format json` 获取生效链与索引。需要条文时加 `--topic <主题>` 按层读分册原文全文（标注层归属、不合并）；无 CLI 时按 `../fxri-base-charter/references/routing.md` 手工回退。按索引行适用面命中即读其归属分册或单一事实源，**无命中即止，不恒叠加 `common.md`**。
+- 写前**必须用户确认**；同义规范不重复记录，只补差异或合并增强。一次性决策留在任务正文（升格标准：重复出现 ≥2 次，或用户明确要求把该做法长期固定为规则，示例非穷举、按语义判定）。
+- 语义变更走「`history.md` 留痕 + 索引行更新」。条目作废走**迁出 + 三层清理**（索引行删并迁 `retired.md`、物理删除分册小节、外部单一事实源同步删改）。
+- 兼容读：先读项目根 `.toolkit/charter/index.md`。命中旧版任务区载体（目录或单文件）只读兼容并在对话中提示运行 `toolkit charter upgrade` 迁移，不向旧路径写入。表格形态按 `charter-maintenance.md`；缺形态标记、标记与结构不一致或残留旧结构（如旧列、表头首格非 `ID`）时，按 `charter-migration.md` 的迁移与补齐链路处置（可中断不丢内容）。
 
 ### 规范提炼子流程（三模式共用）
 
 1. 收集候选：用户明示的规则、与已有规范重复印证的决策、跨任务重复模式
 2. 输出候选清单（含来源任务、建议归属与理由），交用户确认
-3. 确认后写入：`index.md` 补索引行（稳定 ID `C-<n>` + 归属），条文归位分册；语义变更先 `history.md` 留痕，作废按三层清理
+3. 确认后写入项目公约：`index.md` 补索引行（稳定 ID `C-<n>` + 归属），条文归位分册；语义变更先 `history.md` 留痕，作废按三层清理
 4. 无候选完全静默，不强加流程
 
 ## 模式一：沉淀本次会话
@@ -103,7 +105,7 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 
 > 目标：新会话快速重建现场，按「全量索引 → active 精读 → 近窗归档」三层控制上下文成本。
 
-- 关键护栏：近窗按**时间连续性**判定不按数量，被 ≥1 年空洞隔断的旧归档只入索引、不精读；active 任务 `updated` 超 1 年标注「疑似搁置」；**恢复主体只读**，写任务区 / 载体须用户确认后另行执行
+- 关键护栏：近窗按**时间连续性**判定不按数量，被 ≥1 年空洞隔断的旧归档只入索引、不精读；active 任务 `updated` 超 1 年标注「疑似搁置」；**恢复主体只读**，写任务区 / 项目公约须用户确认后另行执行
 - **「继续」的归属**：新会话、无 active 上下文或明确带「上次 / 做到哪」→ 本技能的恢复现场，只读、不自动开工；同一会话内已有 active 上下文时说的「继续」属 `fxri-plan-task` 授权态里的恢复执行，不按本模式处理
 - 完整步骤见 `references/mode-2-recovery.md`
 
@@ -123,7 +125,7 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 | completed 填了收尾时刻 | 按 R1 重新取证 |
 | 恢复时 active 有游离文件 | 先按规范移入 `active/{YYYYMM}/` 再读 |
 | 归档历史量太大撑爆上下文 | 走 L2 降级：只出统计 + 近期明细，按需拉取更早 |
-| 新会话仍说「找不到上下文」 | 先查磁盘文件是否存在、是否落在正确月份目录、载体是否同目录；跨环境才需查是否已提交 |
+| 新会话仍说「找不到上下文」 | 先查磁盘文件是否存在、是否落在正确月份目录、公约文件是否在位；跨环境才需查是否已提交 |
 | 归档未提交，新会话能恢复吗 | 同机同目录**能恢复**（读磁盘，与提交状态无关）；仅跨环境（换机 / checkout、clean）未提交内容会丢 |
 | 多仓会话只在一个仓建档 | 按仓库清单逐仓逐任务补建；任务档只记本仓改动与动机 |
 | 恢复后看不出任务先后 | 有计划表按表；无表按 active 正文「批次 / 计划位置 / 前置」行重建 |
@@ -136,6 +138,6 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 - `toolkit task archive`：模式一归档自动化（排他锁防并发；`--dry-run` 预演）
 - `toolkit task normalize`：模式三迁移核验（`--fix` 迁移 / 只读检查）
 - `toolkit task check`：落盘后校验
-- `toolkit convention status|upgrade|format`：载体体检 / v1、v2 升级 / 表格与索引单元格归一
+- `toolkit charter context|status|upgrade|format`：按目标路径读取生效链与条文 / 项目公约体检 / 旧载体迁移 / 表格归一；`charter init --dir <目录>` 显式初始化，`format` 支持 `--check` 与 `--dry-run`
 - `toolkit skill install` / `skill status`：分发技能与查看现场（技能随包同源分发，与 CLI 同一发布批次；技能版本独立编号）
-- 任务目录按 `task.dir` 定位（默认 `.tasks`）；需要显式指定时加 `--dir <path>`
+- 任务目录按 `task.dir` 定位（默认 `.tasks`）；需要显式指定时加 `--dir <path>`（项目公约的 `context` / `status` / `format` 用 `--path <目标>`，`init --dir <目录>` 与 `upgrade --dir <任务目录>` 按显式目标操作）

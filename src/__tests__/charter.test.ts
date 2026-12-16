@@ -1,0 +1,196 @@
+// 项目公约核心：分层 context、显式 init、format、status 与旧数据 upgrade
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import {
+  AGENTS_POINTER_END,
+  AGENTS_POINTER_START,
+  CHARTER_MARKER,
+  LEGACY_CONVENTIONS_DIR,
+  LEGACY_SHELL_NAME,
+  charterContext,
+  charterStatus,
+  formatCharter,
+  initCharter,
+  resolveCharterLayers,
+  upgradeCharter,
+} from "../charter/core"
+import { LEGACY_MARKER_NAME } from "../charter/format"
+import { cleanToolkit } from "../clean/clean"
+import { tempDir } from "./helpers"
+
+const TABLE_HEADER = ["| ID | 规则 | 当前语义 | 归属 | 单一事实源 |", "| --- | --- | --- | --- | --- |"]
+const LEGACY_MARKER = `<!-- ${LEGACY_MARKER_NAME}: v3.0 -->`
+
+// 建最小当前形态公约：index + common 分册
+function makeCharter(root: string): void {
+  writeCharter(root, ["| C-1 | 规则 | 语义 | common | [common.md](./common.md) |"], { "common.md": "正文\n" })
+}
+
+function writeCharter(dir: string, rows: string[], topics: Record<string, string> = {}, marker = CHARTER_MARKER): void {
+  const target = join(dir, ".toolkit", "charter")
+  mkdirSync(target, { recursive: true })
+  writeFileSync(join(target, "index.md"), `${marker}\n\n# 项目协作规范索引\n\n${[...TABLE_HEADER, ...rows].join("\n")}\n`, "utf8")
+  for (const [name, content] of Object.entries(topics)) writeFileSync(join(target, name), content, "utf8")
+}
+
+describe("项目公约路由与初始化", () => {
+  it("显式 init 只创建骨架且重复初始化或目录不存在时报错", () => {
+    const root = tempDir("fxts-tk-charter-")
+    expect(() => initCharter(join(root, "missing"))).toThrow("目标目录不存在")
+    const report = initCharter(root)
+    expect(report.created).toBe(true)
+    expect(readFileSync(report.indexFile, "utf8")).toContain(CHARTER_MARKER)
+    expect(() => initCharter(root)).toThrow("已存在")
+  })
+
+  it("祖先链按外层到内层收集全部公约，旧载体只读标记且按目标路径解析", () => {
+    const root = tempDir("fxts-tk-charter-")
+    const child = join(root, "a", "b", "child")
+    mkdirSync(join(root, "a"), { recursive: true })
+    writeCharter(join(root, "a"), ["| C-1 | 外层 | 外层语义 | common | [common.md](./common.md) |"], { "common.md": "外层正文\n" })
+    writeCharter(child, ["| C-2 | 内层 | 内层语义 | common | [common.md](./common.md) |"], { "common.md": "内层正文\n" })
+    const layers = resolveCharterLayers(join(child, "new-file.ts"))
+    expect(layers.map((layer) => layer.dir)).toEqual([join(join(root, "a"), ".toolkit", "charter"), join(child, ".toolkit", "charter")])
+    const context = charterContext(join(child, "new-file.ts"), "common")
+    expect(context.layers).toHaveLength(2)
+    expect(context.topics.map((item) => item.content)).toEqual(["外层正文\n", "内层正文\n"])
+    expect(context.layers[0]?.entries[0]?.id).toBe("C-1")
+    expect(charterContext(join(child, "new-file.ts")).topics).toEqual([])
+  })
+
+  it("识别旧任务区公约载体为 legacy 层", () => {
+    const root = tempDir("fxts-tk-charter-")
+    const legacy = join(root, ".tasks", LEGACY_CONVENTIONS_DIR)
+    mkdirSync(legacy, { recursive: true })
+    writeFileSync(join(legacy, "index.md"), `${LEGACY_MARKER}\n\n${[...TABLE_HEADER, "| C-9 | 旧条目 | 旧语义 | common | - |"].join("\n")}\n`, "utf8")
+    const layers = resolveCharterLayers(root)
+    expect(layers[0]?.legacy).toBe(true)
+    expect(layers[0]?.markerVersion).toBe("3.0")
+  })
+})
+
+describe("项目公约形态归一与体检", () => {
+  it("format --check 只读报出需归一项，format 写回紧凑表格后再次检查通过", () => {
+    const root = tempDir("fxts-tk-charter-")
+    writeCharter(root, ["|  C-1  |  规则  |  语义  |  common  |  -  |"], { "common.md": "正文\n" })
+    const check = formatCharter(root, { check: true })
+    expect(check.status).toBe("needs-format")
+    expect(check.changedLines).toBeGreaterThan(0)
+    expect(readFileSync(join(root, ".toolkit", "charter", "index.md"), "utf8")).toContain("|  C-1  |")
+    const formatted = formatCharter(root)
+    expect(formatted.status).toBe("formatted")
+    expect(readFileSync(join(root, ".toolkit", "charter", "index.md"), "utf8")).toContain("| C-1 |")
+    expect(formatCharter(root).status).toBe("already-compact")
+  })
+
+  it("format 归一索引单元格（链接化 / 去包裹 / 去引号），语义缺冒号仅告警且跳过代码块", () => {
+    const root = tempDir("fxts-tk-charter-cells-")
+    const dir = join(root, ".toolkit", "charter")
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "common.md"), "正文\n", "utf8")
+    const fenced = ["```md", "|  C-9  |  示例  |  示例语义  |  common  |  common.md  |", "```"].join("\n")
+    const source = [
+      CHARTER_MARKER,
+      "",
+      "# 项目协作规范索引",
+      "",
+      "| ID | 规则 | 当前语义 | 归属 | 单一事实源 |",
+      "| --- | --- | --- | --- | --- |",
+      "| C-1 | 「规则甲」 | 缺冒号语义 | `common` | common.md |",
+      "| C-2 | 规则乙 | 适用时：要求 | common | `common.md` |",
+      "| C-3 | 规则丙 | 适用时：要求 | common | missing.md |",
+      "",
+      fenced,
+      "",
+    ].join("\n")
+    writeFileSync(join(dir, "index.md"), source, "utf8")
+    const check = formatCharter(root, { check: true })
+    expect(check.status).toBe("needs-format")
+    expect(check.warnings.some((warning) => warning.includes("缺全角冒号"))).toBe(true)
+    expect(check.warnings.some((warning) => warning.includes("目标不可解析"))).toBe(true)
+    expect(readFileSync(join(dir, "index.md"), "utf8")).toBe(source)
+    expect(formatCharter(root, { dryRun: true }).status).toBe("needs-format")
+    expect(readFileSync(join(dir, "index.md"), "utf8")).toBe(source)
+    const formatted = formatCharter(root)
+    expect(formatted.status).toBe("formatted")
+    const after = readFileSync(join(dir, "index.md"), "utf8")
+    expect(after).toContain("| C-1 | 规则甲 | 缺冒号语义 | common | [common.md](./common.md) |")
+    expect(after).toContain("| C-2 | 规则乙 | 适用时：要求 | common | [common.md](./common.md) |")
+    expect(after).toContain("| C-3 | 规则丙 | 适用时：要求 | common | missing.md |")
+    expect(after).toContain("|  C-9  |  示例  |  示例语义  |  common  |  common.md  |")
+    expect(formatCharter(root).status).toBe("already-compact")
+  })
+
+  it("体检报告层数、条目与旧入口壳、AGENTS 指针块、gitignore 告警", () => {
+    const root = tempDir("fxts-tk-charter-")
+    writeCharter(root, ["| C-1 | 规则 | 语义 | common | [missing.md](./missing.md) |"], {})
+    mkdirSync(join(root, ".agents", "skills", LEGACY_SHELL_NAME), { recursive: true })
+    writeFileSync(join(root, ".agents", "skills", LEGACY_SHELL_NAME, "SKILL.md"), "old\n", "utf8")
+    writeFileSync(join(root, "AGENTS.md"), `${AGENTS_POINTER_START}\nx\n${AGENTS_POINTER_END}\n`, "utf8")
+    writeFileSync(join(root, ".gitignore"), ".toolkit/\n", "utf8")
+    const report = charterStatus(root)
+    expect(report.initialized).toBe(true)
+    expect(report.layers[0]?.entries).toBe(1)
+    expect(report.items.some((item) => item.scope === "旧入口壳" && item.message.includes("SKILL.md"))).toBe(true)
+    expect(report.items.some((item) => item.message.includes("AGENTS.md"))).toBe(true)
+    expect(report.items.some((item) => item.scope === "忽略规则")).toBe(true)
+    const warnings = formatCharter(root).warnings
+    expect(warnings.some((warning) => warning.includes("单一事实源不存在"))).toBe(true)
+    expect(charterStatus(tempDir("fxts-tk-empty-")).summary).toBe("未找到项目公约")
+  })
+})
+
+describe("项目公约与清理保护", () => {
+  it("clean 清理缓存与备份时保留 .toolkit/charter/", () => {
+    const root = tempDir("fxts-tk-charter-clean-")
+    makeCharter(root)
+    mkdirSync(join(root, ".toolkit", "cache"), { recursive: true })
+    writeFileSync(join(root, ".toolkit", "cache", "x.json"), "{}\n", "utf8")
+    cleanToolkit(root, { categories: ["cache"], target: "project", selection: { kind: "all" }, dryRun: false })
+    expect(existsSync(join(root, ".toolkit", "charter", "index.md"))).toBe(true)
+    expect(existsSync(join(root, ".toolkit", "charter", "common.md"))).toBe(true)
+  })
+})
+
+describe("旧载体迁移", () => {
+  it("check 只读不写；upgrade 迁移目录、改标记并清理旧壳与指针块", () => {
+    const root = tempDir("fxts-tk-charter-")
+    const legacy = join(root, ".tasks", LEGACY_CONVENTIONS_DIR)
+    mkdirSync(legacy, { recursive: true })
+    writeFileSync(join(legacy, "index.md"), `${LEGACY_MARKER}\n\n${[...TABLE_HEADER, "| C-1 | 规则 | 语义 | common | [common.md](./common.md) |"].join("\n")}\n`, "utf8")
+    writeFileSync(join(legacy, "common.md"), "规则正文\n", "utf8")
+    mkdirSync(join(root, ".agents", "skills", LEGACY_SHELL_NAME), { recursive: true })
+    writeFileSync(join(root, ".agents", "skills", LEGACY_SHELL_NAME, "SKILL.md"), "old\n", "utf8")
+    writeFileSync(join(root, "AGENTS.md"), `前言\n\n${AGENTS_POINTER_START}\nx\n${AGENTS_POINTER_END}\n`, "utf8")
+    const dry = upgradeCharter({ cwd: root, check: true })
+    expect(dry.status).toBe("would-migrate")
+    expect(existsSync(join(root, ".toolkit", "charter", "index.md"))).toBe(false)
+    const migrated = upgradeCharter({ cwd: root })
+    expect(migrated.status).toBe("migrated")
+    const targetIndex = join(root, ".toolkit", "charter", "index.md")
+    expect(readFileSync(targetIndex, "utf8")).toContain(CHARTER_MARKER)
+    expect(readFileSync(join(root, ".toolkit", "charter", "common.md"), "utf8")).toBe("规则正文\n")
+    expect(existsSync(legacy)).toBe(false)
+    expect(existsSync(join(root, ".agents", "skills", LEGACY_SHELL_NAME))).toBe(false)
+    expect(readFileSync(join(root, "AGENTS.md"), "utf8")).not.toContain(AGENTS_POINTER_START)
+    expect(upgradeCharter({ cwd: root }).status).toBe("none")
+  })
+
+  it("v1 单文件迁移与目标已存在拒绝合并", () => {
+    const root = tempDir("fxts-tk-charter-")
+    mkdirSync(join(root, ".tasks"), { recursive: true })
+    writeFileSync(join(root, ".tasks", "conventions.md"), "# 旧规范\n\n## 1. 规则\n", "utf8")
+    const report = upgradeCharter({ cwd: root, dryRun: true })
+    expect(report.status).toBe("would-migrate")
+    expect(report.legacyFile).not.toBeNull()
+    upgradeCharter({ cwd: root })
+    expect(readFileSync(join(root, ".toolkit", "charter", "index.md"), "utf8")).toContain("# 旧规范")
+
+    const conflict = tempDir("fxts-tk-charter-")
+    mkdirSync(join(conflict, ".tasks", LEGACY_CONVENTIONS_DIR), { recursive: true })
+    writeFileSync(join(conflict, ".tasks", LEGACY_CONVENTIONS_DIR, "index.md"), "old\n", "utf8")
+    writeCharter(conflict, [])
+    expect(() => upgradeCharter({ cwd: conflict })).toThrow("拒绝自动合并")
+  })
+})

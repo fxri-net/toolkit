@@ -4,13 +4,13 @@ title: 工作区（workspace）
 
 # 工作区（workspace）
 
-> 按会话查看项目清单、项目根与项目上下文（任务区、规范载体入口、规则文件、项目面技能）。默认只读；`init` 是唯一写入口，用于生成/刷新根路由壳。
+> 按会话查看项目清单、项目根与项目上下文（任务区、项目公约入口、规则文件、项目面技能）。默认只读；`init` 是唯一写入口，用于生成/刷新根路由壳。
 
 ## 用途与场景
 
 - 多仓 / 多层目录：容器会话里先看清有哪些项目、各自初始化到哪一步
-- 准备改某个项目：先取到它的项目根；跨项目时读该项目的规范入口，不必重开会话
-- 排查「规范为什么没生效」：确认项目内是否真有 `AGENTS.md` / `.trae/rules` 与 conventions 索引
+- 准备改某个项目：先取到它的项目根；跨项目时按目标路径读项目公约生效链（`toolkit charter context`），不必重开会话
+- 排查「规范为什么没生效」：确认项目内是否真有 `AGENTS.md` / `.trae/rules` 与 `.toolkit/charter/index.md` 索引
 - 让容器会话知道「在哪个项目就按哪个项目规范」：用 `workspace init` 生成根路由壳
 - 工作区根执行 `task init` / `task check` 时逐仓读取各自的 `task.dir`；共享任务根下按项目分别初始化与汇总
 
@@ -81,7 +81,7 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | --- | --- |
 | 项目根 / 依据 | 与 `toolkit status` 同一判定真源（git 工作树 / 项目配置 / 项目标志目录 / 多仓工作区 / 当前目录） |
 | 任务区 | 按项目根解析的 `.tasks`（尊重 `task.dir`）与是否已初始化 |
-| 规范载体 | `conventions/index.md` 是否存在；只给入口，不读正文 |
+| 项目公约 | `.toolkit/charter/index.md` 是否存在；只给入口，不读正文 |
 | 规则 | 根 `AGENTS.md` / `CLAUDE.md` / `.cursorrules` 与 `.trae/rules/*.md` 的文件清单 |
 | 项目面技能 | 已存在的项目级技能目录（`.agents/skills` 等） |
 | 当前 agent 技能目录 | 显式 / 配置 / 会话变量可确定 agent 时，给出其项目技能目录与是否存在；缺失时提示 `task init` 补齐 |
@@ -104,7 +104,7 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 | 字段 | 内容 |
 | --- | --- |
 | `root` / `source` | 会话起点解析出的项目根与来源 |
-| `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `conventions` / `rules[]` / `skillDirs[]` |
+| `projects[]` | 逐项目上下文：`root` / `source` / `gitRoot` / `tasksDir` / `initialized` / `charter` / `rules[]` / `skillDirs[]` |
 
 `projects[]` 另含 `agentSkillDir` / `agentSkillDirMissing`：当前 agent 的项目技能目录与是否缺失；未识别 agent 时前者为 `null`，另带 `agentSkillCandidates[]`（逐条 `dir` / `agents[]` / `exists`）。
 
@@ -116,9 +116,9 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 
 ## 边界
 
-⚠️ 规范与写入的归属单位是**目标项目**，不是会话根：同一会话可跨项目操作，规范按被操作对象所属项目分别适用，不把一个项目的规范套到另一个项目。会话根本身是项目时按该项目生效；容器会话按只读汇总使用（写命令仍会按唯一信号自动选仓，显式 `--project` 更稳）。`workspace open` 只打印项目根与指引，不改变当前会话；跨项目时先解析目标项目根并读其规范入口。
+⚠️ 规范与写入的归属单位是**目标项目**，不是会话根：同一会话可跨项目操作，规范按被操作对象所属项目分别适用，不把一个项目的规范套到另一个项目。会话根本身是项目时按该项目生效；容器会话按只读汇总使用（写命令仍会按唯一信号自动选仓，显式 `--project` 更稳）。`workspace open` 只打印项目根与指引，不改变当前会话；跨项目时按目标路径读项目公约生效链，目标路径变化时重读。
 
-⚠️ `workspace` 默认只读，`init` 是唯一写入口；它只写根 `AGENTS.md` 区块、当前 agent 薄指针与容器标记，不落任务 / 配置产物。根级 `AGENTS.md` 只放路由与纪律，不放任何项目的条文；项目规范只住项目内。`workspace context` 只列规范入口与文件清单，不把任何项目的正文带进容器上下文。容器裸命令会在项目清单后追加「任务概览」：按项目列出进行中 / 阻塞任务与计划标识，便于跨仓对照，同样只读。
+⚠️ `workspace` 默认只读，`init` 是唯一写入口；它只写根 `AGENTS.md` 区块、当前 agent 薄指针与容器标记，不落任务 / 配置产物。根级 `AGENTS.md` 只放路由与纪律，不放任何项目的条文；项目规范只住项目内。`workspace context` 只列项目公约入口与文件清单，不把任何项目的正文带进容器上下文。容器裸命令会在项目清单后追加「任务概览」：按项目列出进行中 / 阻塞任务与计划标识，便于跨仓对照，同样只读。
 
 ## 相关页面
 

@@ -3,7 +3,7 @@ name: fxri-writing-docs
 description: 面向读者的文档：本次任务会写出或修改读者文档（README、docs 页面、站点导航、站内链接）时，在写第一段之前使用本技能，按结论先行、最短路径组织，命令示例只写读者能执行的。不适用于：技能文件的编写与视觉资产。
 license: MIT
 metadata:
-  version: "0.3.31"
+  version: "0.3.32"
   tier: optional
   previousNames: ["fxri-docs-writing"]
   type: profile
@@ -15,7 +15,7 @@ metadata:
 
 # 文档写作与文档站规范
 
-> 本技能版本 0.3.31（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 0.3.32（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 

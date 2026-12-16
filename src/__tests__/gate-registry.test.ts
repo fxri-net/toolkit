@@ -15,7 +15,7 @@ const NO_FACE = new Set([
   "commit-archive",
   "concept-history",
   "consistency",
-  "conventions-history",
+  "charter-history",
   "derived-sync",
   "docs-generic",
   "lint",

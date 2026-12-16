@@ -44,7 +44,7 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 7、技能 10、概念 57、命令组 18
+能力简报：规则模块 7、技能 11、概念 57、命令组 18
 
 规则模块（7）：
   role｜角色定位
@@ -55,8 +55,9 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   commit｜提交信息规则
   usage｜技能使用情况
 
-技能（10）：
+技能（11）：
   fxri-base-adoption <version>
+  fxri-base-charter <version>
   fxri-base-encoding <version>
   fxri-base-safety <version>
   fxri-plan-recap <version>
@@ -99,12 +100,12 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   repo-charter｜仓库章程分层
   minimal-entry｜单一主入口
   plan-first-authorization｜方案先行与授权
-  conventions-carrier｜规范载体
   progress-echo｜进度回显
   history-integrity-check｜历史校验透明
   task-lifecycle｜任务生命周期
   history-compaction｜提交历史压缩
   external-deliverable｜外部交付物任务
+  charter｜项目公约
   intent-judgment｜意图判定
   addressee-first｜按读者写
   plain-terms｜常用词优先
@@ -136,7 +137,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   scope：allow、default、deny、guard、profile、remove、reset、status
   skill：bump、install、lint、list、mount、reconcile、route、source、source notify、source refresh、source remove、status、uninstall
   usage：config、config capture、config channel、config origins、config scope、config storage、config upload、config upload send、config upload setup、config upload status、data、data dedupe、data doctor、data export、data import、data purge、data rebuild、flush、ingest、log、record、setup、setup hooks、setup hooks install、setup hooks remove、setup hooks status、setup init、setup uninstall、show、show stats
-  convention：format、status、upgrade
+  charter：context、format、init、status、upgrade
   release：audit、bump、changelog、changeset、changeset add、changeset init、changeset list、changeset pre、changeset status、changeset tag、check、mirror、publish、status、synthesize
   upgrade
   trash：list、prune、restore、stats
@@ -874,71 +875,35 @@ Commands:
 `;
 
 exports[`各域行为与错误路径 > conventions format 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-任务区：<SANDBOX>/workspace/.tasks（扫描 3 个 .md）
-✔ 表格已全部为紧凑形态，无需归一
+
 --- stderr ---
-"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`各域行为与错误路径 > conventions format 预演 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-[预演] 任务区：<SANDBOX>/workspace/.tasks（扫描 3 个 .md）
-[预演] 表格已全部为紧凑形态，无需归一
+
 --- stderr ---
-"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`各域行为与错误路径 > conventions status 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-未找到 <SANDBOX>/workspace/.tasks/conventions/，先执行 toolkit task init
+
 --- stderr ---
-"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`各域行为与错误路径 > conventions status JSON 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-{
-  "schemaVersion": "1.0",
-  "command": "convention status",
-  "code": 200,
-  "message": "成功（1 项提示）",
-  "data": {
-    "initialized": false,
-    "tasksDir": "<SANDBOX>/workspace/.tasks",
-    "dir": "<SANDBOX>/workspace/.tasks/conventions",
-    "form": "none",
-    "carrierVersion": null,
-    "entries": 0,
-    "shells": [],
-    "items": [
-      {
-        "level": "info",
-        "scope": "形态",
-        "message": "未找到 <SANDBOX>/workspace/.tasks/conventions/，先执行 toolkit task init"
-      }
-    ],
-    "warnings": 0,
-    "summary": "未找到 <SANDBOX>/workspace/.tasks/conventions/，先执行 toolkit task init"
-  },
-  "extend": {
-    "exitCode": 0
-  },
-  "debug": {},
-  "issues": [
-    {
-      "level": "info",
-      "scope": "形态",
-      "message": "未找到 <SANDBOX>/workspace/.tasks/conventions/，先执行 toolkit task init"
-    }
-  ]
-}
+
 --- stderr ---
-"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`各域行为与错误路径 > conventions upgrade 1`] = `
@@ -946,7 +911,7 @@ exports[`各域行为与错误路径 > conventions upgrade 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 升级失败：未找到 <SANDBOX>/workspace/.tasks/conventions/index.md，先执行 toolkit task init"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`各域行为与错误路径 > conventions upgrade 预演 1`] = `
@@ -954,27 +919,15 @@ exports[`各域行为与错误路径 > conventions upgrade 预演 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 升级失败：未找到 <SANDBOX>/workspace/.tasks/conventions/index.md，先执行 toolkit task init"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`各域行为与错误路径 > conventions 裸命令 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-Usage: toolkit convention [options] [command]
-
-项目协作规范载体：结构升级（v1 / v2 → v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-
-Options:
-  -h, --help         显示帮助
-
-Commands:
-  format [options]   归一表格与索引单元格形态（幂等，跳过代码块；语义列只报不改）
-  status [options]   规范载体只读体检：形态 / 索引 / 入口层三块（只报不改，体检不阻断、退出码恒 0；仅 --format
-                     传非法值时按参数错误报错退出）
-  upgrade [options]  把 v1 / v2 规范载体升级为 v3（幂等，先判后写；异常态不写文件）
 
 --- stderr ---
-"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`各域行为与错误路径 > docs theme 写入 1`] = `
@@ -1059,7 +1012,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-12 17:15
+> 规则更新时间 2026-12-16 05:12
 
 ## 角色定位
 
@@ -1134,8 +1087,8 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 
 ### 稳态红线（技能未装时同样执行）
 
-- 方案先行：出方案前先读项目既有规范（规则文件 / conventions 载体 / 约定文档），方案写明命中项与结论；动手前给方案（目标 / 步骤 / 影响 / 验证与回滚），说明是否开始、如何建档归档。
-- **规范前置**：在任何项目内做任何读写前，先加载该项目的规范入口壳（项目级技能目录的 \`toolkit-conventions\`）；入口壳不可用时，才直接读任务区 \`conventions/index.md\` 并按索引路由。同一会话同一项目只读一次，无命中即止。跨项目操作按被操作对象所属项目的规范执行，不把一个项目的规范套到另一个项目。
+- 方案先行：出方案前先读项目既有规范（规则文件 / 项目公约 / 约定文档），方案写明命中项与结论；动手前给方案（目标 / 步骤 / 影响 / 验证与回滚），说明是否开始、如何建档归档。
+- **规范前置**：在任何项目内做任何读写前，先按目标路径加载该项目的项目公约（Charter，\`.toolkit/charter/\`，由全局技能 \`fxri-base-charter\` 路由：外层到内层逐层读取祖先目录，冲突取最内层，只读不自动初始化）；技能不可用时，才直接读目标路径各祖先目录的 \`.toolkit/charter/index.md\` 并按索引路由。同一会话同一路径只读一次，无命中即止。跨项目操作按被操作对象所属项目的公约执行，不把一个项目的公约套到另一个项目。
 - **先复述再行动**：动手前复述需求理解，放在计划表前；分析类请求同样先校准真实目标——表述与目标可能不一致时，先用一句「你要的是 X」复述目标，再围绕目标展开，不按字面直接回答。
 - **会话预检触发**：会话开始或使用技能前，若看到版本提示或不确定技能上下文是否为最新，跑一次 \`toolkit skill status --session\`；出现落后项时重读技能源目录下的同名 \`SKILL.md\`，不必开新会话。
 - **方案确认不等于开工授权**：逐字记录用户原话，由 AI 判定意图；综合需求按主导语气与显式指令判定执行或讨论，混合时先出拆分并确认。
@@ -1210,7 +1163,7 @@ exports[`各域行为与错误路径 > rules list 1`] = `
     role     2026-12-08 12:03  角色定位（recommended / full）
     core     2026-12-08 12:03  代码规范（recommended / full）
     output   2026-12-03 15:13  输出要求（recommended / full）
-    workflow 2026-12-12 17:15  工作流与方案落盘（minimal / recommended / full）
+    workflow 2026-12-16 05:12  工作流与方案落盘（minimal / recommended / full）
     preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
     usage    2026-11-27 04:21  技能使用情况（full）
@@ -1328,7 +1281,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "工作流与方案落盘",
         "summary": "方案先行、只读判定、默认拒绝与闸门确认、技能描述主路由与辅助自检兜底、未安装降级、作用域查询",
         "file": "workflow.md",
-        "anchor": "2026-12-12 17:15",
+        "anchor": "2026-12-16 05:12",
         "presets": [
           "minimal",
           "recommended",
@@ -1444,8 +1397,9 @@ exports[`各域行为与错误路径 > scope allow 名单预演 1`] = `
   写入：<SANDBOX>/home/.toolkitrc.json
   名单模式：仅名单内生效
   新增：[白] <SANDBOX>/workspace/work
-  技能形态变更（10 项）：
+  技能形态变更（11 项）：
     全局面 · fxri-base-adoption：全文安装 → 入口壳
+    全局面 · fxri-base-charter：全文安装 → 入口壳
     全局面 · fxri-base-encoding：全文安装 → 入口壳
     全局面 · fxri-base-safety：全文安装 → 入口壳
     全局面 · fxri-plan-recap：全文安装 → 入口壳
@@ -1470,8 +1424,9 @@ exports[`各域行为与错误路径 > scope allow 策略预演 1`] = `
   条件：paths=work
   技能：mode=allowlist；allow=fxri-plan-task
   新增策略：golden-allow
-  技能形态变更（9 项）：
+  技能形态变更（10 项）：
     全局面 · fxri-base-adoption：全文安装 → 入口壳
+    全局面 · fxri-base-charter：全文安装 → 入口壳
     全局面 · fxri-base-encoding：全文安装 → 入口壳
     全局面 · fxri-base-safety：全文安装 → 入口壳
     全局面 · fxri-plan-recap：全文安装 → 入口壳
@@ -1510,8 +1465,9 @@ exports[`各域行为与错误路径 > scope deny 名单预演 1`] = `
   写入：<SANDBOX>/home/.toolkitrc.json
   名单模式：全部生效
   新增：[黑] <SANDBOX>/workspace/work
-  技能形态变更（10 项）：
+  技能形态变更（11 项）：
     全局面 · fxri-base-adoption：全文安装 → 入口壳
+    全局面 · fxri-base-charter：全文安装 → 入口壳
     全局面 · fxri-base-encoding：全文安装 → 入口壳
     全局面 · fxri-base-safety：全文安装 → 入口壳
     全局面 · fxri-plan-recap：全文安装 → 入口壳
@@ -1537,8 +1493,9 @@ exports[`各域行为与错误路径 > scope deny 策略缺确认 1`] = `
   技能：无
   deny 规则会拒绝该范围全部技能；限定技能请改用 toolkit scope deny --skill
   新增策略：golden-deny-all
-  技能形态变更（10 项）：
+  技能形态变更（11 项）：
     全局面 · fxri-base-adoption：全文安装 → 入口壳
+    全局面 · fxri-base-charter：全文安装 → 入口壳
     全局面 · fxri-base-encoding：全文安装 → 入口壳
     全局面 · fxri-base-safety：全文安装 → 入口壳
     全局面 · fxri-plan-recap：全文安装 → 入口壳
@@ -1587,8 +1544,9 @@ exports[`各域行为与错误路径 > scope remove 互转预演 1`] = `
   写入：<SANDBOX>/home/.toolkitrc.json
   名单模式：全部生效
   转入：[黑] <SANDBOX>/workspace/work
-  技能形态变更（10 项）：
+  技能形态变更（11 项）：
     全局面 · fxri-base-adoption：全文安装 → 入口壳
+    全局面 · fxri-base-charter：全文安装 → 入口壳
     全局面 · fxri-base-encoding：全文安装 → 入口壳
     全局面 · fxri-base-safety：全文安装 → 入口壳
     全局面 · fxri-plan-recap：全文安装 → 入口壳
@@ -1710,10 +1668,11 @@ exports[`各域行为与错误路径 > skills install 预演 1`] = `
 --- stdout ---
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
-[预演] 技能分发计划（全局层）：10 个技能 · 1 个目标
+[预演] 技能分发计划（全局层）：11 个技能 · 1 个目标
 
 canonical（多家 agent 共读）：<SANDBOX>/home/.agents/skills
   换全文　fxri-base-adoption　全文安装　← 默认（未配置分发形态，按默认全文安装）
+  换全文　fxri-base-charter　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-base-encoding　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-base-safety　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-plan-recap　全文安装　← 默认（未配置分发形态，按默认全文安装）
@@ -1726,7 +1685,7 @@ canonical（多家 agent 共读）：<SANDBOX>/home/.agents/skills
 
 本机未检测到的 agent 66 个已跳过（不凭空创建目录）；如需装到未识别的 agent：toolkit skill install --dir <其全局技能目录>
 [预演] 状态文件：<SANDBOX>/home/.agents/.toolkit-skills.json
-[预演] 待收敛 10 项：执行 toolkit skill install 应用
+[预演] 待收敛 11 项：执行 toolkit skill install 应用
 --- stderr ---
 "
 `;
@@ -1750,14 +1709,15 @@ registry：registry.npmjs.org（来源：默认）
 作用域：全局面（软链 / 副本到各 agent 全局技能目录）（--scope 指定）
 
 技能源：<REPO>/skills
-技能版本：fxri-base-adoption@<version>、fxri-base-encoding@<version>、fxri-base-safety@<version>、fxri-plan-recap@<version>、fxri-plan-review@<version>、fxri-plan-task@<version>、fxri-release-changelog@<version>、fxri-test-tty@<version>、fxri-writing-docs@<version>、fxri-writing-skill@<version>
+技能版本：fxri-base-adoption@<version>、fxri-base-charter@<version>、fxri-base-encoding@<version>、fxri-base-safety@<version>、fxri-plan-recap@<version>、fxri-plan-review@<version>、fxri-plan-task@<version>、fxri-release-changelog@<version>、fxri-test-tty@<version>、fxri-writing-docs@<version>、fxri-writing-skill@<version>
 内容闸门：未开启（全文安装）
-选择集（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
+选择集（5）：fxri-base-charter、fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 来源 toolkit 内未选择（不在选择集，也不计入问题）：fxri-base-adoption、fxri-base-encoding、fxri-release-changelog、fxri-test-tty、fxri-writing-docs、fxri-writing-skill
 目标选择集：全部可用目标（未保存过目标选择）
 状态文件：<SANDBOX>/home/.agents/.toolkit-skills.json（未记录，尚未执行过 toolkit skill install）
 
 canonical（多家 agent 共读）：<SANDBOX>/home/.agents/skills（目录未创建）
+  fxri-base-charter：缺失
   fxri-base-safety：缺失
   fxri-plan-recap：缺失
   fxri-plan-review：缺失
@@ -1765,8 +1725,8 @@ canonical（多家 agent 共读）：<SANDBOX>/home/.agents/skills（目录未�
 
 未检测到技能目录的 agent 66 个未纳入分发（未安装或目录不存在；已设 Amp 的 XDG_CONFIG_HOME、Autohand Code CLI 的 AUTOHAND_HOME、Claude Code 的 CLAUDE_CONFIG_DIR、Devin for Terminal 的 XDG_CONFIG_HOME、GitHub Copilot 的 COPILOT_HOME、Goose 的 XDG_CONFIG_HOME、Grok Build 的 GROK_HOME、Hermes Agent 的 HERMES_HOME、Mistral Vibe 的 VIBE_HOME、OpenCode 的 XDG_CONFIG_HOME 时按变量值定位；需要时用 toolkit skill install --dir <路径> 指定）
 
-✖ 共 4 处需处理：缺失 / 悬空 / 指向其他版本 / 副本漂移 / 入口壳过期用 toolkit skill install 补齐，同名冲突用 toolkit skill install --force 覆盖
-待收敛 4 项：运行 toolkit skill install 收敛（可先 toolkit skill install --dry-run 预览）
+✖ 共 5 处需处理：缺失 / 悬空 / 指向其他版本 / 副本漂移 / 入口壳过期用 toolkit skill install 补齐，同名冲突用 toolkit skill install --force 覆盖
+待收敛 5 项：运行 toolkit skill install 收敛（可先 toolkit skill install --dry-run 预览）
 
 全局面未评估技能矩阵联动；查看项目面请用 toolkit skill status --scope project
 --- stderr ---
@@ -1832,10 +1792,10 @@ registry：registry.npmjs.org（来源：默认）
 
 项目面 · 项目根：<SANDBOX>/workspace
 项目面 · 技能真源：.agents/skills
-项目面 · 技能版本：fxri-base-adoption@<version>、fxri-base-encoding@<version>、fxri-base-safety@<version>、fxri-plan-recap@<version>、fxri-plan-review@<version>、fxri-plan-task@<version>、fxri-release-changelog@<version>、fxri-test-tty@<version>、fxri-writing-docs@<version>、fxri-writing-skill@<version>
+项目面 · 技能版本：fxri-base-adoption@<version>、fxri-base-charter@<version>、fxri-base-encoding@<version>、fxri-base-safety@<version>、fxri-plan-recap@<version>、fxri-plan-review@<version>、fxri-plan-task@<version>、fxri-release-changelog@<version>、fxri-test-tty@<version>、fxri-writing-docs@<version>、fxri-writing-skill@<version>
 项目面 · 未启用技能副本（无归属账、无项目层选择集）：只走全局技能时无需处理
 项目面 · 启用方式：toolkit skill install --scope project（可选：技能随仓库入库，队友 clone 即用）
-项目面 · 启用后默认安装 core 技能（4）：fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
+项目面 · 启用后默认安装 core 技能（5）：fxri-base-charter、fxri-base-safety、fxri-plan-recap、fxri-plan-review、fxri-plan-task
 项目面 · 状态文件：.toolkit/state.json（未记录，尚未执行过 toolkit task init / skill install）
 
 
@@ -1849,10 +1809,11 @@ exports[`各域行为与错误路径 > skills 项目面预演 1`] = `
 --- stdout ---
 作用域：项目面（仓库内唯一真源副本 + 各候选目录的项目面薄壳）（--scope 指定）
 
-[预演] 技能分发计划（项目层）：10 个技能 · 1 个目标
+[预演] 技能分发计划（项目层）：11 个技能 · 1 个目标
 
 真源副本：.agents/skills
   换全文　fxri-base-adoption　全文安装　← 默认（未配置分发形态，按默认全文安装）
+  换全文　fxri-base-charter　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-base-encoding　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-base-safety　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-plan-recap　全文安装　← 默认（未配置分发形态，按默认全文安装）
@@ -1864,7 +1825,7 @@ exports[`各域行为与错误路径 > skills 项目面预演 1`] = `
   换全文　fxri-writing-skill　全文安装　← 默认（未配置分发形态，按默认全文安装）
 
 [预演] 状态文件：<SANDBOX>/workspace/.toolkit/state.json
-[预演] 待收敛 10 项：执行 toolkit skill install 应用
+[预演] 待收敛 11 项：执行 toolkit skill install 应用
 --- stderr ---
 "
 `;
@@ -2523,40 +2484,19 @@ Commands:
 `;
 
 exports[`帮助与版本口径 > conventions format 帮助 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-Usage: toolkit convention format [options]
-
-归一表格与索引单元格形态（幂等，跳过代码块；语义列只报不改）
-
-Options:
-  --dir <path>       任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）
-  --dry-run          预演（只预览将要归一的行，不写文件）
-  --format <format>  输出格式（json，输出到 stdout）
-  -h, --help         显示帮助
 
 --- stderr ---
-"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`帮助与版本口径 > conventions 帮助 1`] = `
-"退出码：0
+"退出码：1
 --- stdout ---
-Usage: toolkit convention [options] [command]
-
-项目协作规范载体：结构升级（v1 / v2 → v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-
-Options:
-  -h, --help         显示帮助
-
-Commands:
-  format [options]   归一表格与索引单元格形态（幂等，跳过代码块；语义列只报不改）
-  status [options]   规范载体只读体检：形态 / 索引 / 入口层三块（只报不改，体检不阻断、退出码恒 0；仅 --format
-                     传非法值时按参数错误报错退出）
-  upgrade [options]  把 v1 / v2 规范载体升级为 v3（幂等，先判后写；异常态不写文件）
 
 --- stderr ---
-"
+⚠️ 该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移"
 `;
 
 exports[`帮助与版本口径 > docs nav 帮助 1`] = `
@@ -2634,37 +2574,36 @@ Usage: toolkit [options] [command]
 专为多人 + AI 跨项目协作打造：把对话里的方案与交付，沉淀为仓库内可校验、可分发、可迁移的工程资产。
 
 Options:
-  -v, --version                   显示版本号
-  --no-color                      关闭终端颜色输出
-  --cwd <path>                    在指定目录执行命令（等价先切换工作目录）
-  --project <path>                指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
-  -h, --help                      显示帮助
+  -v, --version                  显示版本号
+  --no-color                     关闭终端颜色输出
+  --cwd <path>                   在指定目录执行命令（等价先切换工作目录）
+  --project <path>               指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
+  -h, --help                     显示帮助
 
 Commands:
-  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
-  task [options] [command]        任务管理
-  status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
-  workspace [options] [command]   工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
-  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
-  rule [options] [command]        全局规则：列出模块、组合输出与缓存管理
-  scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
-  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
-                                  --source 外部来源统一管理）
-  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
-  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
-                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
-  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
-                                  状态与事件数据，支持预览、复检与恢复
-  trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
-  clean [options]                 统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
-  concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
-  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
-                                  只读体检三层配置文件
-  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
-  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
-                                  titles），另可按项校验与写入
-  help [command]                  显示帮助
+  setup [options]                本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
+  task [options] [command]       任务管理
+  status [options]               整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
+  workspace [options] [command]  工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
+  capability [options]           能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
+  rule [options] [command]       全局规则：列出模块、组合输出与缓存管理
+  scope [options] [command]      作用域：按项目 / 目录判定技能是否生效（默认全域生效）
+  skill [options] [command]      AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
+                                 --source 外部来源统一管理）
+  usage [options] [command]      技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  charter [options] [command]    项目公约：按目标路径读取生效链、显式初始化、形态归一、体检与旧数据迁移
+  release [options] [command]    多语言更新日志与发版（默认 status；封装 changesets）
+  upgrade [options]              迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
+                                 状态与事件数据，支持预览、复检与恢复
+  trash [options] [command]      项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
+  clean [options]                统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
+  concept [options] [command]    概念目录：查看可引入的工程概念与采纳步骤（默认列出）
+  config [options] [command]     配置：list / get / set / unset 唯一写入口，另有 status
+                                 只读体检三层配置文件
+  privacy [options] [command]    隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
+  docs [options] [command]       文档站工具：默认全量校验（theme / nav / dist /
+                                 titles），另可按项校验与写入
+  help [command]                 显示帮助
 
 
 常用入口：
@@ -2895,8 +2834,8 @@ Commands:
   commit [options] <key>       按任务登记文件提交：临时索引，工作区其余改动不参与
   export [options] [path]      导出任务（文件或标准输出；csv / xlsx / json）
   import [options] [file]      从文件或标准输入导入任务（csv / xlsx / json）
-  init [options]               初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段与
-                               prepare 刷新钩子）
+  init [options]               初始化项目任务区（生成任务区骨架，补齐 .gitignore 片段与 prepare
+                               刷新钩子；项目公约由 toolkit charter init 显式创建）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   plan [options]               渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show /
                                resume 只重印不标记已展示；JSON 含 notePath（便笺）
@@ -2967,37 +2906,36 @@ Usage: toolkit [options] [command]
 专为多人 + AI 跨项目协作打造：把对话里的方案与交付，沉淀为仓库内可校验、可分发、可迁移的工程资产。
 
 Options:
-  -v, --version                   显示版本号
-  --no-color                      关闭终端颜色输出
-  --cwd <path>                    在指定目录执行命令（等价先切换工作目录）
-  --project <path>                指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
-  -h, --help                      显示帮助
+  -v, --version                  显示版本号
+  --no-color                     关闭终端颜色输出
+  --cwd <path>                   在指定目录执行命令（等价先切换工作目录）
+  --project <path>               指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
+  -h, --help                     显示帮助
 
 Commands:
-  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
-  task [options] [command]        任务管理
-  status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
-  workspace [options] [command]   工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
-  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
-  rule [options] [command]        全局规则：列出模块、组合输出与缓存管理
-  scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
-  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
-                                  --source 外部来源统一管理）
-  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
-  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
-                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
-  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
-                                  状态与事件数据，支持预览、复检与恢复
-  trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
-  clean [options]                 统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
-  concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
-  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
-                                  只读体检三层配置文件
-  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
-  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
-                                  titles），另可按项校验与写入
-  help [command]                  显示帮助
+  setup [options]                本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
+  task [options] [command]       任务管理
+  status [options]               整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
+  workspace [options] [command]  工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
+  capability [options]           能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
+  rule [options] [command]       全局规则：列出模块、组合输出与缓存管理
+  scope [options] [command]      作用域：按项目 / 目录判定技能是否生效（默认全域生效）
+  skill [options] [command]      AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
+                                 --source 外部来源统一管理）
+  usage [options] [command]      技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  charter [options] [command]    项目公约：按目标路径读取生效链、显式初始化、形态归一、体检与旧数据迁移
+  release [options] [command]    多语言更新日志与发版（默认 status；封装 changesets）
+  upgrade [options]              迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
+                                 状态与事件数据，支持预览、复检与恢复
+  trash [options] [command]      项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
+  clean [options]                统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
+  concept [options] [command]    概念目录：查看可引入的工程概念与采纳步骤（默认列出）
+  config [options] [command]     配置：list / get / set / unset 唯一写入口，另有 status
+                                 只读体检三层配置文件
+  privacy [options] [command]    隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
+  docs [options] [command]       文档站工具：默认全量校验（theme / nav / dist /
+                                 titles），另可按项校验与写入
+  help [command]                 显示帮助
 
 常用入口：
   作用域 toolkit scope（按目录决定技能是否生效，默认全域）
@@ -3021,37 +2959,36 @@ Usage: toolkit [options] [command]
 专为多人 + AI 跨项目协作打造：把对话里的方案与交付，沉淀为仓库内可校验、可分发、可迁移的工程资产。
 
 Options:
-  -v, --version                   显示版本号
-  --no-color                      关闭终端颜色输出
-  --cwd <path>                    在指定目录执行命令（等价先切换工作目录）
-  --project <path>                指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
-  -h, --help                      显示帮助
+  -v, --version                  显示版本号
+  --no-color                     关闭终端颜色输出
+  --cwd <path>                   在指定目录执行命令（等价先切换工作目录）
+  --project <path>               指定项目根（工作区多仓时选中仓库；等价 FX_TOOLKIT_PROJECT）
+  -h, --help                     显示帮助
 
 Commands:
-  setup [options]                 本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
-  task [options] [command]        任务管理
-  status [options]                整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
-  workspace [options] [command]   工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
-  capability [options]            能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
-  rule [options] [command]        全局规则：列出模块、组合输出与缓存管理
-  scope [options] [command]       作用域：按项目 / 目录判定技能是否生效（默认全域生效）
-  skill [options] [command]       AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
-                                  --source 外部来源统一管理）
-  usage [options] [command]       技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
-  convention [options] [command]  项目协作规范载体：结构升级（v1 / v2 →
-                                  v3）、表格与索引单元格形态归一、只读体检（形态 / 索引 / 入口层）
-  release [options] [command]     多语言更新日志与发版（默认 status；封装 changesets）
-  upgrade [options]               迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
-                                  状态与事件数据，支持预览、复检与恢复
-  trash [options] [command]       项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
-  clean [options]                 统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
-  concept [options] [command]     概念目录：查看可引入的工程概念与采纳步骤（默认列出）
-  config [options] [command]      配置：list / get / set / unset 唯一写入口，另有 status
-                                  只读体检三层配置文件
-  privacy [options] [command]     隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
-  docs [options] [command]        文档站工具：默认全量校验（theme / nav / dist /
-                                  titles），另可按项校验与写入
-  help [command]                  显示帮助
+  setup [options]                本机接入向导：安装 AI 技能、配置全局规则、设置生效范围（不初始化任务区）
+  task [options] [command]       任务管理
+  status [options]               整体状态：聚合任务区 / 技能现场 / 配置层 / 文档站 / 版本与弃用项（只读）
+  workspace [options] [command]  工作区：默认只读查看项目清单与上下文；init 生成/刷新根路由壳
+  capability [options]           能力复读：分组列出规则模块、技能、概念与命令组（实时读取包内真源）
+  rule [options] [command]       全局规则：列出模块、组合输出与缓存管理
+  scope [options] [command]      作用域：按项目 / 目录判定技能是否生效（默认全域生效）
+  skill [options] [command]      AI 技能包分发：安装 / 状态 / 卸载 / 来源（包内 skills/ 与
+                                 --source 外部来源统一管理）
+  usage [options] [command]      技能使用情况：本机统计、开关与导出（默认关闭，数据只留在本机）
+  charter [options] [command]    项目公约：按目标路径读取生效链、显式初始化、形态归一、体检与旧数据迁移
+  release [options] [command]    多语言更新日志与发版（默认 status；封装 changesets）
+  upgrade [options]              迁移旧工程与本机契约数据到当前版本：配置段名 / 工程脚本 / 技能旧名 / 规范载体 /
+                                 状态与事件数据，支持预览、复检与恢复
+  trash [options] [command]      项目内回收站：查看、恢复与清理用户可见删除（默认列出条目）
+  clean [options]                统一清理：预览并按类别清理缓存、备份与历史整理过程档（默认只预览）
+  concept [options] [command]    概念目录：查看可引入的工程概念与采纳步骤（默认列出）
+  config [options] [command]     配置：list / get / set / unset 唯一写入口，另有 status
+                                 只读体检三层配置文件
+  privacy [options] [command]    隐私体检：本机绝对路径扫描与归一（按 privacy.localPaths 档位）
+  docs [options] [command]       文档站工具：默认全量校验（theme / nav / dist /
+                                 titles），另可按项校验与写入
+  help [command]                 显示帮助
 
 
 常用入口：

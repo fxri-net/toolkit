@@ -1,6 +1,6 @@
 // 仓库自检：清单顺序（C-70 清单排序）
 // 只服务本仓库（不属产品能力）：node 直跑，由 scripts/verify.mjs 统一挂载
-// 校验对象：命令注册表、命令总览、能力矩阵、技能表两处、概念目录、概念页、载体索引
+// 校验对象：命令注册表、命令总览、能力矩阵、技能表两处、概念目录、概念页、公约索引
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { checkAscending, checkConceptOrder, checkRegistryOrder, checkSameOrder } from "./order-logic.mjs"
@@ -161,10 +161,10 @@ if (existsSync(join(root, "src/config-keys.ts"))) {
   for (const error of checkSameOrder(defaultKeys, groups.flat())) errors.push(`src/config-keys.ts 默认值表 ${error}`)
 }
 
-// 载体索引：C-id 按数值升序
-if (existsSync(join(root, ".tasks/conventions/index.md"))) {
-  const ids = [...read(".tasks/conventions/index.md").matchAll(/^\|\s*(C-\d+)\s*\|/gm)].map((match) => Number(match[1].slice(2)))
-  for (const error of checkAscending(ids, (a, b) => a - b)) errors.push(`.tasks/conventions/index.md ${error}`)
+// 公约索引：C-id 按数值升序
+if (existsSync(join(root, ".toolkit/charter/index.md"))) {
+  const ids = [...read(".toolkit/charter/index.md").matchAll(/^\|\s*(C-\d+)\s*\|/gm)].map((match) => Number(match[1].slice(2)))
+  for (const error of checkAscending(ids, (a, b) => a - b)) errors.push(`.toolkit/charter/index.md ${error}`)
 }
 
 if (errors.length > 0) {
@@ -176,4 +176,4 @@ if (errors.length > 0) {
   process.exit(1)
 }
 
-console.log(`清单顺序检查：台账 ${ORDER_POLICY.length} 个面，auto 项（注册表、总览、能力矩阵、技能表、概念目录与概念页、载体索引、参考实现、配置键、环境变量）均符合；manual / generated 项按登记口径不机检`)
+console.log(`清单顺序检查：台账 ${ORDER_POLICY.length} 个面，auto 项（注册表、总览、能力矩阵、技能表、概念目录与概念页、公约索引、参考实现、配置键、环境变量）均符合；manual / generated 项按登记口径不机检`)

@@ -10,8 +10,7 @@ import { THIRD_PARTY_RUNTIME_NOTE } from "../ignore/fragments"
 import { todayCompact } from "../date"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { skillsStateFile } from "../skills"
-import { CARRIER_MARKER, ENTRY_MARKER, ENTRY_VERSION, HISTORY_TABLE_HEADER, HISTORY_TITLE, INDEX_TABLE_LINES, entryVersionText } from "../conventions/format"
-import { AGENTS_POINTER_END, AGENTS_POINTER_START, ENTRY_SHELL_NAME, FALLBACK_SKILL_DIR, PROJECT_SKILL_DIRS, SKILL_ENTRY, buildEntryShell } from "../conventions/entry"
+import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
 import { tempDir } from "./helpers"
 
 // 临时目录中执行 init 并清理
@@ -29,6 +28,19 @@ function track<T extends { cwd: string }>(result: T): T {
   dirs.push(result.cwd)
   return result
 }
+
+describe("initWorkspace 不自动创建项目公约", () => {
+  it("空目录初始化只建任务区与忽略片段，不创建 .toolkit/charter 或旧入口壳", () => {
+    const dir = tempDir("fxts-tk-init-nocharter-")
+    try {
+      initWorkspace(".tasks", dir)
+      expect(existsSync(join(dir, ".toolkit", "charter"))).toBe(false)
+      expect(existsSync(join(dir, ".agents", "skills"))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
 
 describe("initWorkspace 骨架生成", () => {
   it("项目级候选目录由注册表 projectDir 派生，覆盖原 19 条并含 workbuddy", () => {
@@ -101,232 +113,6 @@ describe("initWorkspace 骨架生成", () => {
     expect(existsSync(join(cwd, ".gitignore"))).toBe(false)
     const real = initWorkspace(".tasks", cwd)
     expect(preview.products).toEqual(real.products)
-  })
-})
-
-describe("initWorkspace 规范载体骨架", () => {
-  it("空目录生成 index.md（三节，首行为 v3 标记，索引表为 v3 五列）与 history.md", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-conv-"))
-    initWorkspace(".tasks", cwd)
-    const index = readFileSync(join(cwd, ".tasks", "conventions", "index.md"), "utf8")
-    expect(index.split(/\r?\n/, 1)[0]).toBe(CARRIER_MARKER)
-    expect(index).toContain("## 一、端清单")
-    expect(index).toContain("## 二、索引")
-    expect(index).toContain("## 三、用法说明")
-    expect(index).not.toContain("## 四、")
-    // 索引表由列名常量单源派生，须为 v3 五列（防骨架回退成 v2 列结构）
-    expect(index).toContain(INDEX_TABLE_LINES)
-    const history = readFileSync(join(cwd, ".tasks", "conventions", "history.md"), "utf8")
-    expect(history.split(/\r?\n/, 1)[0]).toBe(HISTORY_TITLE)
-    expect(history).toContain(HISTORY_TABLE_HEADER)
-  })
-
-  it("重复执行与已有索引均不覆盖", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-conv-keep-"))
-    const index = join(cwd, ".tasks", "conventions", "index.md")
-    mkdirSync(join(cwd, ".tasks", "conventions"), { recursive: true })
-    writeFileSync(index, "custom", "utf8")
-    initWorkspace(".tasks", cwd)
-    expect(readFileSync(index, "utf8")).toBe("custom")
-  })
-
-  it("旧单文件 conventions.md 存在时不建空骨架（迁移由迁移流程接管）", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-conv-legacy-"))
-    mkdirSync(join(cwd, ".tasks"), { recursive: true })
-    writeFileSync(join(cwd, ".tasks", "conventions.md"), "# 旧规范\n", "utf8")
-    initWorkspace(".tasks", cwd)
-    expect(existsSync(join(cwd, ".tasks", "conventions"))).toBe(false)
-  })
-
-  it("已有 v1 载体时保持不动并在报告里提示可升级", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-conv-v1-"))
-    const dir = join(cwd, ".tasks", "conventions")
-    mkdirSync(dir, { recursive: true })
-    const v1 =
-      "# 项目协作规范索引\n\n## 二、索引\n\n| # | 规则 | 当前语义 | 归属 | 状态 | 确立来源任务 | 单一事实源 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 甲 | 乙 | common | 生效 | t | common.md |\n"
-    writeFileSync(join(dir, "index.md"), v1, "utf8")
-
-    const report = initWorkspace(".tasks", cwd)
-    expect(readFileSync(join(dir, "index.md"), "utf8")).toBe(v1)
-    const kept = report.products.find((p) => p.target.endsWith("conventions/index.md"))
-    expect(kept?.action).toBe("kept")
-    expect(kept?.hint).toContain("toolkit convention upgrade")
-  })
-})
-
-describe("initWorkspace 技能入口层", () => {
-  it("生成入口壳（无候选目录时回落 .agents/skills）并在显式开启时追加指针块", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-shell-"))
-    writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
-
-    const report = initWorkspace(".tasks", cwd, { agentsPointer: true })
-    const shellFile = join(cwd, FALLBACK_SKILL_DIR, ENTRY_SHELL_NAME, SKILL_ENTRY)
-    expect(existsSync(shellFile)).toBe(true)
-    const shell = readFileSync(shellFile, "utf8")
-    // frontmatter 置顶（Agent Skills 标准），形态标记退居其后
-    expect(shell.split(/\r?\n/, 1)[0]).toBe("---")
-    expect(shell).toContain(`name: ${ENTRY_SHELL_NAME}`)
-    expect(shell).toContain(ENTRY_MARKER)
-    const agents = readFileSync(join(cwd, "AGENTS.md"), "utf8")
-    expect(agents).toContain(AGENTS_POINTER_START)
-    expect(agents).toContain(AGENTS_POINTER_END)
-    expect(report.products.some((p) => p.action === "appended" && p.target === "AGENTS.md")).toBe(true)
-  })
-
-  it("默认不改写 AGENTS.md，指针块只在显式开启时追加", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-agents-default-"))
-    writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
-
-    const report = initWorkspace(".tasks", cwd)
-    expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toBe("# AGENTS\n")
-    const product = report.products.find((p) => p.target === "AGENTS.md")
-    expect(product?.action).toBe("skipped")
-    expect(product?.detail).toContain("--agents-pointer")
-
-    initWorkspace(".tasks", cwd, { agentsPointer: true })
-    expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toContain(AGENTS_POINTER_START)
-  })
-
-  it("只落到已存在的候选目录，不另造 .agents/", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-shelldir-"))
-    // 候选目录存在与否是假现场输入，落点路径按约定拼装；此处只存在非首个候选目录
-    const skillDir = ".trae/skills"
-    mkdirSync(join(cwd, skillDir), { recursive: true })
-
-    const report = initWorkspace(".tasks", cwd)
-    const rel = `${skillDir}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`
-    expect(existsSync(join(cwd, rel))).toBe(true)
-    expect(existsSync(join(cwd, FALLBACK_SKILL_DIR))).toBe(false)
-    expect(report.products.some((p) => p.target === rel && p.action === "created")).toBe(true)
-  })
-
-  // 同名文件占位时 mkdirSync 只抛 ENOENT，无从归因；须给出路径与可执行处置方式
-  it("技能目录路径被文件占位时报出归因与处置方式", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-blocked-"))
-    writeFileSync(join(cwd, ".agents"), "占位文件", "utf8")
-
-    expect(() => initWorkspace(".tasks", cwd)).toThrow(/\.agents 是文件而非目录/)
-    expect(() => initWorkspace(".tasks", cwd)).toThrow(/删除该文件/)
-  })
-
-  // 任务区与规范载体同样可能被同名文件占用，归因口径须与入口壳一致
-  it("任务区与规范载体路径被文件占位时同样报出归因", () => {
-    const blockedTasks = track(runInDir("fxts-tk-init-blocked-tasks-"))
-    writeFileSync(join(blockedTasks.cwd, ".tasks"), "占位文件", "utf8")
-    expect(() => initWorkspace(".tasks", blockedTasks.cwd)).toThrow(/任务区无法创建：\.tasks 是文件而非目录/)
-
-    const blockedCarrier = track(runInDir("fxts-tk-init-blocked-carrier-"))
-    mkdirSync(join(blockedCarrier.cwd, ".tasks"), { recursive: true })
-    writeFileSync(join(blockedCarrier.cwd, ".tasks", "conventions"), "占位文件", "utf8")
-    expect(() => initWorkspace(".tasks", blockedCarrier.cwd)).toThrow(/规范载体无法创建：\.tasks\/conventions 是文件而非目录/)
-  })
-
-  it("多个候选目录并存时各落一份入口壳，指针块去路径化覆盖全部落点", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-shellmulti-"))
-    const skillDirs = [".agents/skills", ".trae/skills"]
-    for (const rel of skillDirs) mkdirSync(join(cwd, rel), { recursive: true })
-    writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
-
-    const report = initWorkspace(".tasks", cwd, { agentsPointer: true })
-    for (const rel of skillDirs) {
-      const target = `${rel}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`
-      expect(existsSync(join(cwd, target))).toBe(true)
-      expect(report.products.some((p) => p.target === target && p.action === "created")).toBe(true)
-    }
-    // 指针块只描述入口壳形态、不写死落点：写死首个会误导只读其他候选目录的 agent
-    const agents = readFileSync(join(cwd, "AGENTS.md"), "utf8")
-    expect(agents).toContain(`项目级技能目录下的 \`${ENTRY_SHELL_NAME}/${SKILL_ENTRY}\``)
-    for (const rel of skillDirs) expect(agents).not.toContain(`${rel}/${ENTRY_SHELL_NAME}`)
-  })
-
-  it("重复执行幂等：入口壳与指针块均保持不动", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-shelltwice-"))
-    writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
-    initWorkspace(".tasks", cwd, { agentsPointer: true })
-    const agents = readFileSync(join(cwd, "AGENTS.md"), "utf8")
-
-    const second = initWorkspace(".tasks", cwd, { agentsPointer: true })
-    expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toBe(agents)
-    expect(second.products.filter((p) => p.action === "created")).toHaveLength(0)
-  })
-
-  it("入口壳按标记版本分流：落后或无标记就地更新，标记不旧于当前保持不动", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-shellver-"))
-    const rel = `${FALLBACK_SKILL_DIR}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`
-    const shellFile = join(cwd, rel)
-    mkdirSync(join(cwd, FALLBACK_SKILL_DIR, ENTRY_SHELL_NAME), { recursive: true })
-    const writeShell = (body: string) => writeFileSync(shellFile, `---\nname: ${ENTRY_SHELL_NAME}\n---\n\n${body}\n`, "utf8")
-
-    // 标记落后一版：就地更新为当前版本，并如实报「更新」而非「保持」——否则告警里的「重跑 init 可补齐」是空头承诺
-    writeShell(`<!-- toolkit-conventions-entry: v1.0 -->\n人工补充的壳内容`)
-    const stale = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
-    expect(stale?.action).toBe("updated")
-    expect(stale?.detail).toContain(`已就地更新为 ${entryVersionText(ENTRY_VERSION)}`)
-    expect(readFileSync(shellFile, "utf8")).toContain(ENTRY_MARKER)
-
-    // 无标记壳（锚点改造前生成）：同样就地补上标记
-    writeShell("无标记壳")
-    const unmarked = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
-    expect(unmarked?.action).toBe("updated")
-    expect(unmarked?.detail).toContain(`无标记，已就地更新为 ${entryVersionText(ENTRY_VERSION)}`)
-
-    // 标记一致但正文被改过（文案漂移未抬版本）：仍就地重写为当前模板
-    writeShell(`${ENTRY_MARKER}\n人工改过的旧文案`)
-    const drifted = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
-    expect(drifted?.action).toBe("updated")
-    expect(drifted?.detail).toContain("正文与模板不一致")
-    expect(readFileSync(shellFile, "utf8")).toContain("由 toolkit task init 生成")
-
-    // 标记超前（壳由更新版 toolkit 生成）：不降级覆盖，如实报告保持
-    writeShell(`<!-- toolkit-conventions-entry: v9.9 -->\n更新版壳内容`)
-    const ahead = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
-    expect(ahead?.action).toBe("kept")
-    expect(ahead?.detail).toContain("不降级覆盖")
-    expect(readFileSync(shellFile, "utf8")).toContain("v9.9")
-  })
-
-  it("入口壳正文同一性忽略行尾：CRLF 壳体判为一致，需重写时保持 CRLF", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-shelleol-"))
-    const rel = `${FALLBACK_SKILL_DIR}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`
-    const shellFile = join(cwd, rel)
-    mkdirSync(join(cwd, FALLBACK_SKILL_DIR, ENTRY_SHELL_NAME), { recursive: true })
-
-    // Windows 检出形态：正文与模板逐字相同，仅行尾为 CRLF——不得判为正文漂移
-    writeFileSync(shellFile, buildEntryShell().replace(/\n/g, "\r\n"), "utf8")
-    const kept = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
-    expect(kept?.action).toBe("kept")
-    expect(readFileSync(shellFile, "utf8")).toContain("\r\n")
-
-    // 标记落后触发重写：写入沿用文件既有 CRLF，不许混入 LF 行
-    writeFileSync(shellFile, `---\r\nname: ${ENTRY_SHELL_NAME}\r\n---\r\n\r\n<!-- toolkit-conventions-entry: v1.0 -->\r\n`, "utf8")
-    const updated = initWorkspace(".tasks", cwd).products.find((p) => p.target === rel)
-    expect(updated?.action).toBe("updated")
-    const after = readFileSync(shellFile, "utf8")
-    expect(after).toContain(ENTRY_MARKER)
-    expect(/[^\r]\n/.test(after)).toBe(false)
-  })
-
-  it("AGENTS.md 不存在时不新建，指针块记为跳过并提示全局技能仍可触达", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-noagents-"))
-    const report = initWorkspace(".tasks", cwd)
-    expect(existsSync(join(cwd, "AGENTS.md"))).toBe(false)
-    const skipped = report.products.find((p) => p.target === "AGENTS.md")
-    expect(skipped?.action).toBe("skipped")
-    expect(skipped?.hint).toContain("fxri-plan-task")
-  })
-
-  it("源仓库（package.json name 为 @fxri/toolkit）同样生成入口壳", () => {
-    const { cwd } = track(runInDir("fxts-tk-init-src-"))
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "@fxri/toolkit", version: "0.0.0" }), "utf8")
-    writeFileSync(join(cwd, "AGENTS.md"), "# AGENTS\n", "utf8")
-
-    const report = initWorkspace(".tasks", cwd)
-    const shell = join(cwd, FALLBACK_SKILL_DIR, ENTRY_SHELL_NAME, SKILL_ENTRY)
-    expect(existsSync(shell)).toBe(true)
-    expect(readFileSync(shell, "utf8")).toContain(`name: ${ENTRY_SHELL_NAME}`)
-    // 指针块默认不写，团队治理文件保持原样
-    expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toBe("# AGENTS\n")
-    expect(report.products.some((p) => p.action === "created" && p.target === `${FALLBACK_SKILL_DIR}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`)).toBe(true)
   })
 })
 

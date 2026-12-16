@@ -14,7 +14,7 @@ function hasSiblingTaskArea(tasksDir: string): boolean {
       (entry) =>
         entry.isDirectory() &&
         entry.name !== self &&
-        ["active", "archive", "conventions"].some((sub) => existsSync(join(parent, entry.name, sub))),
+        ["active", "archive"].some((sub) => existsSync(join(parent, entry.name, sub))),
     )
   } catch {
     return false

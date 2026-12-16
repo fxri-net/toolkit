@@ -100,7 +100,7 @@ describe("collectStatus 三现场", () => {
     expect(report.initialized).toBe(true)
     expect(report.ok).toBe(true)
     expect(report.summary).toBe("整体健康")
-    expect(report.sections.map((section) => section.id)).toEqual(["tasks", "skills", "config", "docs", "carrier", "version"])
+    expect(report.sections.map((section) => section.id)).toEqual(["tasks", "skills", "config", "docs", "charter", "version"])
     expect(report.issues).toEqual([])
     expect(report.errorCount).toBe(0)
     expect(report.warnCount).toBe(0)
@@ -112,13 +112,13 @@ describe("collectStatus 三现场", () => {
     expect(report.runtimeHits).toEqual([])
   })
 
-  it("规范载体已初始化：任务目录下的 conventions 能被识别", () => {
+  it("项目公约已初始化：项目根 .toolkit/charter/ 能被识别", () => {
     const dir = makeDir(true)
-    mkdirSync(join(dir, ".tasks", "conventions"), { recursive: true })
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
     writeFileSync(
-      join(dir, ".tasks", "conventions", "index.md"),
+      join(dir, ".toolkit", "charter", "index.md"),
       [
-        "<!-- toolkit-conventions: v3.0 -->",
+        "<!-- toolkit-charter: v1.0 -->",
         "# 项目协作规范索引",
         "",
         "## 一、端清单",
@@ -136,9 +136,9 @@ describe("collectStatus 三现场", () => {
       ].join("\n"),
     )
     const report = collectStatus("1.2.3", dir)
-    const carrier = report.sections.find((section) => section.id === "carrier")
-    expect(carrier?.summary).not.toBe("规范载体未初始化")
-    expect(carrier?.summary).toContain("入口层")
+    const charter = report.sections.find((section) => section.id === "charter")
+    expect(charter?.summary).not.toBe("项目公约未初始化")
+    expect(charter?.summary).toContain("项目公约 1 层")
   })
 
   it("有问题现场：各域问题按 scope 汇总，error 决定整体结论", () => {
@@ -242,7 +242,7 @@ describe("规格面取证", () => {
     const rows = collectSurfaceAudit(collectStatus("1.2.3", dir), dir)
     expect(rows.map((row) => row.id)).toEqual([
       "tasks",
-      "entry",
+      "charter",
       "ignore",
       "config",
       "scripts",
@@ -311,7 +311,7 @@ describe("runStatus 输出与退出码", () => {
     runStatus({ check: true }, "1.2.3")
     const output = log.mock.calls.map((call) => call.join(" ")).join("\n")
     expect(output).toContain("规格面取证（--check 只读，不计入退出码）：")
-    expect(output).toContain("任务区与载体：已达标")
+    expect(output).toContain("任务区：已达标")
     expect(process.exitCode).toBe(0)
   })
 

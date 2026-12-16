@@ -6,7 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, sy
 import { dirname, join } from "node:path"
 import { removeArtifact } from "../skills/source/artifact"
 import { JSON_ENVELOPE_VERSION } from "../json-output"
-import { PROJECT_SKILL_DIRS } from "../conventions/entry"
+import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
 
 // 沙箱路径用 vi.hoisted 构造（mock 工厂早于模块顶层求值执行，不能引用未初始化的顶层变量）
 const sandbox = vi.hoisted(() => {
@@ -640,16 +640,15 @@ describe("顶层命令与外部域", () => {
     })
   })
 
-  it("conventions status：只读体检退出码 0", async () => {
-    const r = await runCli(["convention", "status", "--dir", missingTasksDir])
+  it("charter status：只读体检退出码 0", async () => {
+    const r = await runCli(["charter", "status", "--path", missingTasksDir])
     expect(r.code).toBe(0)
   })
 
-  it("conventions check 等价于 status（别名）", async () => {
-    const status = await runCli(["convention", "status", "--dir", missingTasksDir])
-    const check = await runCli(["convention", "check", "--dir", missingTasksDir])
-    expect(check.code).toBe(0)
-    expect(check.log).toEqual(status.log)
+  it("旧命令 convention：命中移除提示并以非 0 退出，不执行旧逻辑", async () => {
+    const r = await runCli(["convention", "status"])
+    expect(r.code).toBe(1)
+    expect(r.err.join("\n")).toContain("toolkit charter")
   })
 
   it("tasks list 等价于裸 tasks 看板", async () => {
@@ -659,32 +658,32 @@ describe("顶层命令与外部域", () => {
     expect(list.log).toEqual(board.log)
   })
 
-  it("conventions format --dir 不存在：报错并以非 0 退出码终止", async () => {
-    const r = await runCli(["convention", "format", "--dir", missingTasksDir])
+  it("charter init 未传 --dir：报错并以非 0 退出码终止", async () => {
+    const r = await runCli(["charter", "init"])
     expect(r.code).toBe(1)
-    expect(r.err.join("\n")).toContain("归一失败")
+    expect(r.err.join("\n")).toContain("--dir")
   })
 
-  it("conventions format：预演不写盘 → 写盘归一 → 复跑返回 already-compact", async () => {
-    const dir = join(sandbox, "fmt-tasks")
+  it("charter format：预演不写盘 → 写盘归一 → 复跑返回 already-compact", async () => {
+    const dir = join(sandbox, "fmt-charter")
     rmSync(dir, { recursive: true, force: true })
-    mkdirSync(join(dir, "active", "202610"), { recursive: true })
-    const file = join(dir, "active", "202610", "task.md")
-    writeFileSync(file, "| a   | b |\n", "utf8")
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    const file = join(dir, ".toolkit", "charter", "index.md")
+    writeFileSync(file, "<!-- toolkit-charter: v1.0 -->\n\n| ID | 规则 | 当前语义 | 归属 | 单一事实源 |\n| --- | --- | --- | --- | --- |\n|  C-1  |  规则  |  语义  |  common  |  -  |\n", "utf8")
 
-    // 预演：报告改动但文件保持填充态
-    const dry = await runCli(["convention", "format", "--dir", dir, "--dry-run"])
+    // 预演：报告需归一但文件保持填充态
+    const dry = await runCli(["charter", "format", "--path", dir, "--dry-run"])
     expect(dry.code).toBe(0)
-    expect(dry.log.join("\n")).toContain("[预演]")
-    expect(readFileSync(file, "utf8")).toBe("| a   | b |\n")
+    expect(dry.log.join("\n")).toContain("需归一")
+    expect(readFileSync(file, "utf8")).toContain("|  C-1  |")
 
     // 写盘：填充收敛为紧凑形态
-    const run = await runCli(["convention", "format", "--dir", dir])
+    const run = await runCli(["charter", "format", "--path", dir])
     expect(run.code).toBe(0)
-    expect(readFileSync(file, "utf8")).toBe("| a | b |\n")
+    expect(readFileSync(file, "utf8")).toContain("| C-1 |")
 
     // 复跑幂等：--format json 报告 already-compact
-    const again = await runCli(["convention", "format", "--dir", dir, "--format", "json"])
+    const again = await runCli(["charter", "format", "--path", dir, "--format", "json"])
     expect(again.code).toBe(0)
     const payload = JSON.parse(again.log.join("\n")) as { data: { status: string; changedFiles: number } }
     expect(payload.data.status).toBe("already-compact")

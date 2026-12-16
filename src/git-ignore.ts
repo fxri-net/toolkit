@@ -1,5 +1,5 @@
 // git 探测：忽略判定、仓库根判定、已跟踪判定与路径归一共用函数
-// 独立成模块的原因：忽略判定被入口壳体检、本地配置层体检、init 三处共用；放在 conventions/ 下会让配置域反向依赖规范域
+// 独立成模块的原因：忽略判定被入口壳体检、本地配置层体检、init 三处共用；放在 charter/ 下会让配置域反向依赖规范域
 // 只依赖 node:child_process、node:fs 与 node:path，不引入任何业务模块，保证被任意域安全复用
 import { spawnSync } from "node:child_process"
 import { realpathSync } from "node:fs"

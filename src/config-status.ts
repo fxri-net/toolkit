@@ -1,5 +1,5 @@
 // config status 实现：只读查看三层配置的生效情况与来源（只读、退出码恒 0、报告走 stdout）
-// 独立成模块的原因：src/cli.ts 顶层即执行主流程、无法被测试直接导入（与 src/conventions/status.ts 同例）
+// 独立成模块的原因：src/cli.ts 顶层即执行主流程、无法被测试直接导入（与 src/charter/status.ts 同例）
 // 取数全部走 src/config.ts 与 src/git-ignore.ts 的既有实现，不在本模块另写一份加载或忽略判定
 import { existsSync } from "node:fs"
 import { basename, join } from "node:path"

@@ -8,7 +8,7 @@ import { readSkillsState } from "../skills/state"
 import { PROJECT_SOURCE_DIR, SKILL_ENTRY } from "../skills/types"
 import { resolveScope, type ScopeReport } from "./load"
 import { findProjectRoot } from "./paths"
-import { isToolkitSourceRepo } from "../conventions/entry"
+import { isToolkitSourceRepo } from "../skills/project-dirs"
 
 // 技能名约束：单段名字，禁止路径分隔符与点段，避免借技能名穿越到包外
 const SKILL_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/

@@ -6,7 +6,7 @@ title: 任务与流程
 
 ## `toolkit setup` 会顺便把任务区建好吗？
 
-不会，这是有意分工：`toolkit setup` 只做本机接入（装技能、配规则、设生效范围），执行目录不一定是项目。任务区由 `toolkit task init` 建（`.tasks/` 骨架、规范载体与技能入口壳）；进新项目首次用到时技能会自行初始化并建档。
+不会，这是有意分工：`toolkit setup` 只做本机接入（装技能、配规则、设生效范围），执行目录不一定是项目。任务区由 `toolkit task init` 建（`.tasks/` 骨架与忽略片段）；进新项目首次用到时技能会自行初始化并建档。项目公约不自动创建，需要时显式 `toolkit charter init --dir <目录>`。
 
 ## `.tasks/` 要提交到 git 吗？哪些文件该提交？
 
@@ -44,27 +44,23 @@ title: 任务与流程
 
 归档文件按完成日期聚合成单一文件（`archive/{YYYYMM}/{YYYYMMDD}.md`），多人同天归档、各自先提交后拉取时 git 会在同一文件留下冲突标记。**不用手工逐块合并**：跑 `toolkit task normalize --fix`，按并集去重、按完成时间降序排列（丢弃 diff3 base 段与冲突标记行），`task check` 也会先报出这类文件。若由 AI 代为推送与拉取，让其冲突后直接执行该命令即可。机制见 [完整攻略 · 归档规则要点](../guide/tasks#归档规则要点)。
 
-## 项目里已有历史的 `.tasks/conventions.md`，怎么升级到新形态？
+## 项目里已有历史的旧任务区单文件公约，怎么升级到新形态？
 
-说一句「把项目里的 conventions.md 迁到新形态」即可，AI 按三段式执行且**中途停下也不丢内容**。旧文件整体搬为 `index.md` 后即原文快照，步骤与可中断说明见 [操作手册 · 规范载体迁移](../handbook#四、规范载体迁移)。
+说一句「把项目里的旧公约迁到新形态」即可，或手工运行 `toolkit charter upgrade`：把旧任务区 v1 单文件与 v2 / v3 目录迁到项目根 `.toolkit/charter/`，保留条目、历史与退休记录，并清理旧入口壳与 `AGENTS.md` 旧指针块。`--dry-run` 预演、`--check` 只读、幂等，目标已存在时拒绝自动合并。步骤见 [操作手册 · 项目公约迁移](../handbook#四、项目公约迁移)。
 
-## 载体已经是 `conventions/` 目录了，还要升级什么？
+## 旧任务区公约已经是目录了，还要升级什么？
 
-目录形态另有**结构版本**：最新为 **v3** 三分区（常驻 `index.md`、按需分册、归档面 `history.md` / `retired.md`，索引表首列为稳定 ID `C-<n>`）； v2 有标记与稳定 ID 但无归档面，v1 连标记都没有。升级说一句「把规范载体升到 v3」，或跑 `toolkit convention upgrade`：`--dry-run` 预演、幂等、异常形态拒绝写盘，v1 / v2 链式升级。各版本差异见 [完整攻略 · 存量规范载体迁移](../guide/sessions#存量规范载体迁移)。
+旧目录可能是 v2 / v3 形态：最新结构为 `.toolkit/charter/` 下的三分区（常驻 `index.md`、按需分册、归档面 `history.md` / `retired.md`，索引表首列为稳定 ID `C-<n>`），首行标记为 `<!-- toolkit-charter: v1.0 -->`。迁移统一走 `toolkit charter upgrade`；各版本差异与迁移细节见 [完整攻略 · 存量项目公约迁移](../guide/sessions#存量项目公约迁移)。
 
-## 载体表格里为什么有大量空格？怎么去掉？
+## 公约表格里为什么有大量空格？怎么去掉？
 
-那是宿主格式化器（prettier）对 GFM 表格做**列对齐填充**的结果，预览不显示、纯文本阅读时干扰。两种处置：`toolkit task init` 在检测到 prettier 时幂等托管 `.prettierignore` 把任务区排除；已存在的填充用 `toolkit convention format` 归一回紧凑形态（幂等、跳过 fenced code block）。见 [完整攻略 · conventions/](../guide/sessions#conventions-规范沉淀地)。
+那是宿主格式化器（prettier）对 GFM 表格做**列对齐填充**的结果，预览不显示、纯文本阅读时干扰。两种处置：`toolkit task init` 在检测到 prettier 时幂等托管 `.prettierignore` 把任务区排除；公约层的填充用 `toolkit charter format` 归一回紧凑形态，并同步归一索引表可确定单元格（幂等、跳过 fenced code block，`--check` 只读校验）。见 [完整攻略 · 项目公约沉淀地](../guide/sessions#项目公约沉淀地)。
 
-## `toolkit task init` 生成的「规范入口壳」是什么？必须留着吗？
+## `toolkit task init` 会生成项目公约或入口壳吗？
 
-它是在**已存在的**项目级技能目录（如 `.agents/skills/toolkit-conventions/SKILL.md`）生成的**只作入口、不承载条文**的小技能壳。多个候选目录并存时每处各写一份，都不存在则回落 `.agents/skills/`；它让 AI 在项目里按需发现 `.tasks/conventions/` 载体，正文指回 `index.md`。属侵入性写入，`init` 逐项报告动作；落点被 `.gitignore` 覆盖时只提示（**不代改**），因为那样壳不会随 git 分发。
+不会。`toolkit task init` 只建任务区骨架、忽略片段与 prepare 钩子；它不创建 `.toolkit/charter/`，也不生成项目内入口壳或 `AGENTS.md` 指针块。项目公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建，读取由全局技能 `fxri-base-charter` 按目标路径祖先链路由；旧项目残留的入口壳可用 `toolkit charter status` 发现、用 `toolkit charter upgrade` 清理。
 
-当前 agent 的项目技能目录不存在时，`task init` 会创建它并写入口壳；`workspace context` 会报告缺失。识别不出当前 agent（如未配置的 WorkBuddy）时不按 home 猜测，只报已登记目录的总数与未创建数；设置 `workspace.agent` 或 `FX_TOOLKIT_AGENT` 后再跑 `task init` 即可补齐。
-
-不需要可直接删除，重跑 `init` 会补回；壳标记落后或正文与模板不同时，重跑 `init` 都会就地更新为当前版本。
-
-⚠️ 若只是某条旧规范过时（不换形态），走内容修订而非迁移：语义变更先在 `history.md` 留痕、再更新索引行；作废则迁入 `retired.md` 并删分册条文。口径见 [完整攻略 · conventions/](../guide/sessions#conventions-规范沉淀地)，场景说法见 [操作手册 · 规范载体迁移](../handbook#四、规范载体迁移)。
+⚠️ 若只是某条旧规范过时（不换形态），走内容修订而非迁移：语义变更先在 `history.md` 留痕、再更新索引行；作废则迁入 `retired.md` 并删分册条文。口径见 [完整攻略 · 项目公约沉淀地](../guide/sessions#项目公约沉淀地)，场景说法见 [操作手册 · 项目公约迁移](../handbook#四、项目公约迁移)。
 
 ## 在子目录执行命令，产物落在哪？
 
@@ -76,13 +72,15 @@ title: 任务与流程
 
 ## 单会话打开多仓父目录，各项目规范会串吗？
 
-不会自动串：规范按被操作对象所属项目分别适用，不把一个项目的规范套到另一个项目。同一会话可跨项目操作，跨项目时先解析目标项目根，先加载其规范入口壳（项目级 `toolkit-conventions`），入口壳不可用时再读 `conventions/index.md`。容器会话按只读汇总使用（`toolkit workspace` / `workspace context`）；根目录本身是项目时按该项目生效，行为不变。判定与命令见 [多目录与工作区 · 按目标项目适用规范](../multi-project#按目标项目适用规范)。
+不会自动串：规范按被操作对象所属项目分别适用，不把一个项目的规范套到另一个项目。同一会话可跨项目操作，跨项目时按目标路径解析各祖先目录的 `.toolkit/charter/index.md`（全局技能 `fxri-base-charter` 或 `toolkit charter context --path <目标>`），外层到内层叠加，冲突取最内层，与会话根无关。
+
+容器会话按只读汇总使用（`toolkit workspace` / `workspace context`）；根目录本身是项目时按该项目及祖先链生效，行为不变。判定与命令见 [多目录与工作区 · 按目标项目适用规范](../multi-project#按目标项目适用规范)。
 
 跨项目规范是临时作用域：切换目标项目时重读新项目索引，上一项目的项目级条文立即失效，不沿用、不持久记录；真隔离需新会话或容器。
 
 ## 容器根的 AGENTS.md 路由壳是什么？
 
-`toolkit workspace init` 生成，只含项目清单与「进项目先读其规范入口」的纪律，不含任何项目规范正文；按当前 agent 只生成对应的薄指针，未识别时只写 `AGENTS.md`。项目增删或指针切换后重跑一次即可；过期用 `toolkit workspace init --check` 检测，内容漂移退出 `1`。
+`toolkit workspace init` 生成，只含项目清单与「进项目先按目标路径读取项目公约」的纪律，不含任何项目规范正文；按当前 agent 只生成对应的薄指针，未识别时只写 `AGENTS.md`。项目增删或指针切换后重跑一次即可；过期用 `toolkit workspace init --check` 检测，内容漂移退出 `1`。
 
 ## 目录带空 .git，但想把它当容器怎么办？
 

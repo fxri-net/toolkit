@@ -6,7 +6,7 @@ import { parseFrontmatterRaw, titleOf, FRONTMATTER_RE } from "./parse"
 import { briefMatchesTitle, briefNameIssues, parseTaskName, taskBrief } from "./name"
 import { getConfigSection } from "../config"
 import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS, todayDash } from "../date"
-import { CONVENTIONS_DIR, ENDPOINT_ANCHOR_HEADER, INDEX_FILE, findTable } from "../conventions/format"
+import { CHARTER_DIR, ENDPOINT_ANCHOR_HEADER, INDEX_FILE, findTable } from "../charter/format"
 import { ALL_STATUSES, DONE_STATUSES, FRONTMATTER_KEYS, IN_FLIGHT_STATUSES } from "./types"
 import type { TaskFrontmatter, TaskStatus } from "./types"
 import type { CheckIssue } from "./validate"
@@ -118,9 +118,9 @@ function hygieneIssues(name: string, raw: string): CheckIssue[] {
   return issues
 }
 
-// 端清单：只读 conventions/index.md 的「端名」列；载体或表格缺失返回 null（跳过校验，避免误报）
-export function readDeclaredEndpoints(tasksDir: string): Set<string> | null {
-  const file = join(tasksDir, CONVENTIONS_DIR, INDEX_FILE)
+// 端清单：只读项目公约 index.md 的「端名」列；公约或表格缺失返回 null（跳过校验，避免误报）
+export function readDeclaredEndpoints(root: string): Set<string> | null {
+  const file = join(root, CHARTER_DIR, INDEX_FILE)
   if (!existsSync(file)) return null
   const table = findTable(readTextFile(file).split(/\r?\n/), ENDPOINT_ANCHOR_HEADER)
   const idx = table ? table.header.indexOf(ENDPOINT_ANCHOR_HEADER) : -1
@@ -329,7 +329,7 @@ export function changesetFaceIssues(name: string, content: string, root: string)
 }
 
 
-// 载体登记：规范面声明「载体已同步」时，影响范围须登记任务区 `conventions/` 下的载体文件，
+// 载体登记：规范面声明「载体已同步」时，影响范围须登记 `.toolkit/charter/` 下的公约文件，
 // 防止只写结论、漏登记路径而上游提交漏文件；validate 与 commit 共用这一份判断
 export function carrierRegistrationIssues(name: string, content: string): CheckIssue[] {
   const lines = stripBom(content).split(/\r?\n/)
@@ -345,15 +345,15 @@ export function carrierRegistrationIssues(name: string, content: string): CheckI
     .slice(fmEnd)
     .filter((line) => CARRIER_REGISTER_RE.test(line))
     .join("\n")
-  // 任务区可配置，匹配路径段 conventions/，不写死 .tasks
-  if (/(^|[\\/])conventions[\\/]/.test(registered)) return []
+  // 公约目录固定 `.toolkit/charter/`，与任务区解耦；路径前可为行首、分隔符或空白
+  if (/(^|[\\/、,，\s])\.toolkit[\\/]charter[\\/]/.test(registered)) return []
   return [
     {
       level: "error",
       file: name,
       line: fmEnd + 1,
       check: "carrier-registration",
-      message: "规范面标注「载体已同步」，但影响范围未登记任务区 `conventions/` 下的载体文件；补登记后再提交",
+      message: "规范面标注「载体已同步」，但影响范围未登记 `.toolkit/charter/` 下的公约文件；补登记后再提交",
     },
   ]
 }

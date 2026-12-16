@@ -795,7 +795,7 @@
       "variants": [
         { "id": "container-readonly", "name": "容器只读汇总", "summary": "容器只做清单与上下文汇总，写操作进入项目会话或显式指定项目根。" },
         { "id": "route-shell", "name": "零规范路由壳", "summary": "容器根只放路由与隔离纪律，列出各项目规范入口，按 agent 生成薄指针。" },
-        { "id": "session-scoped-writes", "name": "写入按项目落盘", "summary": "任务区、配置与规范载体按项目根落盘，容器根不承载项目产物。" }
+        { "id": "session-scoped-writes", "name": "写入按项目落盘", "summary": "任务区、配置与项目公约按项目根落盘，容器根不承载项目产物。" }
       ],
       "related": ["project-root", "single-source"],
       "adoption": {
@@ -803,7 +803,7 @@
         "steps": [
           { "title": "划边界", "detail": "区分容器与项目：项目是叶子，容器只做分层与发现。" },
           { "title": "放路由", "detail": "容器根只放路由壳与项目入口清单，不复制任何项目规范正文。" },
-          { "title": "隔离写入", "detail": "任务区、配置与规范载体按项目根落盘，容器根不落项目产物。" },
+          { "title": "隔离写入", "detail": "任务区、配置与项目公约按项目根落盘，容器根不落项目产物。" },
           { "title": "检测漂移", "detail": "项目增删或入口变化时重算路由壳，过期即提示重跑。" }
         ],
         "files": []
@@ -827,7 +827,7 @@
         { "id": "local-section", "name": "项目约定区", "summary": "仓库特有的目录、阈值与发布口令集中写在一节。" },
         { "id": "index-pointer", "name": "索引路由", "summary": "索引行写「何时适用：一句话要求」，细则指向技能或规则模板；不写「采用 X」式纯指针。" }
       ],
-      "related": ["conventions-carrier", "distribution-first", "three-way-consistency"],
+      "related": ["charter", "distribution-first", "three-way-consistency"],
       "adoption": {
         "prerequisites": ["能区分通用纪律与项目特例"],
         "steps": [
@@ -885,7 +885,7 @@
         { "id": "gate-not-blocking", "name": "闸门不阻断已授权", "summary": "闸门作为未授权时的本轮最后内容；已授权后展示不构成新闸门，执行与转态在同一流程完成，不因展示停在待办。" },
         { "id": "structured-signal", "name": "结构化授权信号", "summary": "授权只认对当前闸门的结构化肯定答复，用闭集字段或专用开关判定，不按自由文本关键词白名单授予或拒绝。" }
       ],
-      "related": ["task-lifecycle", "conventions-carrier", "admission-first"],
+      "related": ["task-lifecycle", "charter", "admission-first"],
       "adoption": {
         "prerequisites": ["团队接受写前确认", "不可逆动作可枚举并与授权范围对应"],
         "steps": [{ "title": "写进技能", "detail": "把方案模板、授权判据与不可逆披露写进 AI 技能，而不是靠口头。" }],
@@ -893,34 +893,6 @@
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
       "examples": ["方案列影响范围、验证与回滚后再请求执行"]
-    },
-    {
-      "id": "conventions-carrier",
-      "name": "规范载体",
-      "aliases": ["conventions"],
-      "category": "collaboration",
-      "summary": "把跨任务复用的规范收进索引、分册与历史，形成可检索、可路由且能被任务加载的载体。",
-      "problem": "同一约定反复口头说明，换人就丢。",
-      "value": ["规范可检索", "语义演进有留痕"],
-      "adoptionLevel": "generic",
-      "triggers": ["规范停在个人脑子", "多条规范没有索引", "把结论沉淀成规范", "规范太多找不到"],
-      "signals": ["同一约定被反复提醒", "新人不知道项目有哪些规范"],
-      "variants": [
-        { "id": "index", "name": "索引", "summary": "通常作为唯一入口，优先只凭索引判断适用条款。" },
-        { "id": "history", "name": "历史", "summary": "只追加语义变更，不改旧行。" },
-        { "id": "entry-shell", "name": "入口壳", "summary": "把载体摘要放进 agent 可自动读取的位置。" },
-        { "id": "rule-module", "name": "规则模块", "summary": "把规则拆成可独立读通的模块，按预设组合。" },
-        { "id": "snapshot-anchor", "name": "快照锚点", "summary": "复制型产物首行带更新时间，取所含模块的最大值。" },
-        { "id": "loading-surface", "name": "加载面判定", "summary": "正文与指针必须落在任务会读的面：索引保留路由句，细则进技能或规则模板；概念目录只作参考，不承担运行时加载。" }
-      ],
-      "related": ["task-lifecycle"],
-      "adoption": {
-        "prerequisites": ["有稳定的任务归档流程"],
-        "steps": [{ "title": "建载体", "detail": "从归档任务提炼规范，写索引行并归入分册；语义变更写历史。" }],
-        "files": []
-      },
-      "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["把「删除先限定范围」提炼为一条稳定规范"]
     },
     {
       "id": "progress-echo",
@@ -1008,11 +980,11 @@
         { "id": "plan-hash", "name": "计划表与哈希", "summary": "计划表须由命令打印；建档与转进行中校验缓存哈希，伪造、过期或与登记不一致即拒绝；恢复执行先重印续租。" },
         { "id": "progress-echo", "name": "进度回显", "summary": "每个执行单元的产物由命令打印并标记已打印，贴入回复正文后确认才删除记录，未确认前阻断下一步。" }
       ],
-      "related": ["conventions-carrier", "plan-first-authorization", "admission-first", "progress-echo"],
+      "related": ["charter", "plan-first-authorization", "admission-first", "progress-echo"],
       "adoption": {
         "prerequisites": ["团队接受任务文件入库"],
         "steps": [
-          { "title": "初始化任务区", "detail": "建任务目录骨架与规范载体，约定建档、校验、归档方式；归档后跑门禁。" },
+          { "title": "初始化任务区", "detail": "建任务目录骨架（项目公约按需显式初始化），约定建档、校验、归档方式；归档后跑门禁。" },
           { "title": "出计划表", "detail": "每个任务先由命令打印计划表，再用哈希建档；计划变更后重出。" },
           { "title": "写实门禁", "detail": "建档后补全背景 / 方案 / 影响 / 验证；占位标记会让状态流转与验收失败。" },
           { "title": "交付汇报", "detail": "提交后运行汇报命令打印，贴入回复正文后确认才删除记录；未确认不进入下一步。" },
@@ -1088,6 +1060,38 @@
       },
       "cost": { "effort": "low", "risk": "medium", "reversible": true },
       "examples": ["低代码应用改审批流：工作项记录应用、流程名、变更点与回滚步骤"]
+    },
+    {
+      "id": "charter",
+      "name": "项目公约",
+      "aliases": ["Charter", "charter", "项目规范"],
+      "category": "collaboration",
+      "summary": "项目跨任务复用的协作规范收在项目根的约定目录：索引是唯一入口，通用与主题分册按需读取，历史与退休台账只追加；按目标路径的祖先链分层加载，冲突取最内层。",
+      "problem": "同一约定反复口头说明，换人就丢；多处抄写后规则失同步，AI 也不知道该按哪一层执行。",
+      "value": ["规范可检索、可路由", "分层继承可解释", "语义演进有留痕"],
+      "adoptionLevel": "generic",
+      "triggers": ["规范停在个人脑子", "多条规范没有索引", "把结论沉淀成规范", "规范太多找不到", "项目公约", "团队规范怎么落地"],
+      "signals": ["同一约定被反复提醒", "新人不知道项目有哪些规范", "父目录与子项目规范需要分层继承"],
+      "variants": [
+        { "id": "index", "name": "索引", "summary": "通常作为唯一入口，优先只凭索引判断适用条款。" },
+        { "id": "history", "name": "历史", "summary": "只追加语义变更，不改旧行。" },
+        { "id": "global-router", "name": "全局路由技能", "summary": "由全局路由技能按目标路径祖先链只读加载约定目录，不依赖项目内入口壳，不自动初始化。" },
+        { "id": "layered-inheritance", "name": "祖先链分层", "summary": "从目标路径向上逐层叠加各祖先目录的公约，外层基线加内层细化，冲突以最内层为准。" },
+        { "id": "snapshot-anchor", "name": "快照锚点", "summary": "复制型产物首行带更新时间，取所含模块的最大值。" },
+        { "id": "loading-surface", "name": "加载面判定", "summary": "正文与指针必须落在任务会读的面：索引保留路由句，细则进技能或规则模板；概念目录只作参考，不承担运行时加载。" }
+      ],
+      "related": ["task-lifecycle", "repo-charter"],
+      "adoption": {
+        "prerequisites": ["有稳定的任务归档流程"],
+        "steps": [
+          { "title": "显式建公约", "detail": "需要时显式执行初始化并指定目标目录，建立索引骨架；不在任意目录自动初始化。" },
+          { "title": "写索引与分册", "detail": "从归档任务提炼规范，写索引行并归入通用或主题分册；细则指向单一事实源，语义变更写历史、作废迁入退休台账。" },
+          { "title": "按路径路由", "detail": "读取前按目标路径祖先链加载各层索引与命中分册，冲突取最内层，全程只读。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["父目录与子项目各有项目公约：外层通用规范全部生效，同一事项冲突时以子项目内层为准", "把「删除先限定范围」提炼为一条项目公约，并记入历史"]
     },
     {
       "id": "intent-judgment",
@@ -1679,7 +1683,7 @@
     }
   ],
   "bundles": [
-    { "id": "ai-collaboration", "name": "AI 协作基线", "summary": "方案先行、任务生命周期与规范载体。", "concepts": ["plan-first-authorization", "task-lifecycle", "conventions-carrier", "intent-judgment"] },
+    { "id": "ai-collaboration", "name": "AI 协作基线", "summary": "方案先行、任务生命周期与项目公约。", "concepts": ["plan-first-authorization", "task-lifecycle", "charter", "intent-judgment"] },
     { "id": "delivery-gate", "name": "交付门禁", "summary": "统一门禁、多面一致、覆盖率、文档质量与派生内容同步。", "concepts": ["quality-gate", "three-way-consistency", "coverage-tiers", "docs-quality", "derived-sync"] },
     { "id": "docs-quality-pack", "name": "文档质量", "summary": "文档检查、按读者写与多面一致。", "concepts": ["docs-quality", "addressee-first", "three-way-consistency"] },
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },

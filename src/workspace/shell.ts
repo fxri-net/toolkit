@@ -74,14 +74,13 @@ export function tasksDirOf(root: string): string {
   return resolveTasksPath(undefined, root)
 }
 
-// 发现项目并计算每个项目的规范入口：conventions 索引优先，其次项目根 AGENTS.md
+// 发现项目并计算每个项目的公约入口：项目根 `.toolkit/charter/index.md` 优先，其次项目根 AGENTS.md
 export function collectWorkspaceProjects(root: string): { projects: WorkspaceProjectEntry[]; truncated: boolean; skipped: WorkspaceSkip[] } {
   if (isProjectRoot(root) && !isWorkspaceContainer(root)) throw new WorkspaceShellError("根目录本身是项目，不是多仓工作区容器")
   const found = findProjects(root)
   if (found.projects.length === 0) throw new WorkspaceShellError("当前目录下方没有可识别的项目，无法生成根路由壳")
   const projects = found.projects.map(({ dir }) => {
-    const tasksDir = tasksDirOf(dir)
-    const index = join(tasksDir, "conventions", "index.md")
+    const index = join(dir, ".toolkit", "charter", "index.md")
     const agents = join(dir, "AGENTS.md")
     const entry = existsSync(index) ? displayPath(root, index) : existsSync(agents) ? displayPath(root, agents) : null
     return { root: dir, name: displayPath(root, dir), entry }
@@ -97,10 +96,10 @@ export function renderWorkspaceBlock(projects: WorkspaceProjectEntry[], eol = "\
     "",
     "## 工作区项目路由（由 toolkit 生成，勿手改区块内内容）",
     "",
-    "本目录是多仓工作区，规范按项目独立生效。开始某项目内任务前，先加载该项目的规范入口壳（toolkit-conventions）；入口壳不可用时再读 conventions/index.md：",
-    ...projects.map((item) => `- \`${item.name}\` → ${item.entry ? `\`${item.entry}\`` : "未初始化（先运行 `toolkit task init`）"}`),
+    "本目录是多仓工作区，项目公约按项目独立生效。开始某项目内任务前，先按目标路径加载该项目的项目公约（全局技能 fxri-base-charter 会路由到各祖先目录的 `.toolkit/charter/`，外层→内层叠加、最内层优先）：",
+    ...projects.map((item) => `- \`${item.name}\` → ${item.entry ? `\`${item.entry}\`` : "未初始化（需要时在项目内运行 `toolkit charter init --dir .`）"}`),
     "",
-    "纪律：规范按目标项目分别适用，同一会话可跨项目；不把一个项目的规范套到另一个项目。切换目标时重读新项目索引，上一项目条文失效；不持久记录；真隔离需新会话或容器。",
+    "纪律：公约按目标路径逐层生效，同一会话可跨项目；不把一个项目的公约套到另一个项目。切换目标时重读新项目生效链，上一项目的项目级条文失效；不持久记录；真隔离需新会话或容器。",
     WORKSPACE_BLOCK_END,
   ]
   return lines.join(eol)

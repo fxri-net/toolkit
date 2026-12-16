@@ -34,7 +34,7 @@ export async function runCli(version: string): Promise<void> {
     { registerSkillsCommands },
     { registerTasksCommands },
     { registerChangelogCommands },
-    { registerConventionsCommands },
+    { registerCharterCommands },
     { registerConfigCommands },
     { registerDocsCommands },
     { registerPrivacyCommands },
@@ -64,7 +64,7 @@ export async function runCli(version: string): Promise<void> {
     import("./commands/skill"),
     import("./commands/task"),
     import("./commands/release"),
-    import("./commands/convention"),
+    import("./commands/charter"),
     import("./commands/config"),
     import("./commands/docs"),
     import("./commands/privacy"),
@@ -197,7 +197,7 @@ export async function runCli(version: string): Promise<void> {
   registerSetupCommands(program)
   registerUpgradeCommands(program)
   registerSkillsCommands(program)
-  registerConventionsCommands(program)
+  registerCharterCommands(program)
   registerConfigCommands(program)
   registerDocsCommands(program)
   // 隐私体检：本机路径扫描与归一（按 privacy.localPaths 档位）

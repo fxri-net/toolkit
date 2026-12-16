@@ -4,7 +4,7 @@ title: 整体状态（status）
 
 # 整体状态（status）
 
-> 一条命令汇总任务区、技能现场、配置层、文档站、升级与版本 / 弃用项；只读、只汇总，不修复、不改任何文件。问题按所属区块标注，可直接对照各域命令处理。
+> 一条命令汇总任务区、项目公约、技能现场、配置层、文档站、升级与版本 / 弃用项；只读、只汇总，不修复、不改任何文件。问题按所属区块标注，可直接对照各域命令处理。
 
 ```bash
 toolkit status                # 人类摘要：逐区块一行结论 + 待处理项（只汇总现状，退出码恒 0）
@@ -20,7 +20,7 @@ toolkit status --format json  # 统一信封输出到 stdout（诊断仍走 stde
 | 技能现场 | `skill status` 同一实现 | 已选择技能数、安装目标数、待收敛项、版本双写位不一致 |
 | 配置层 | `config status` 同一实现 | 命中层数与待处理项；**不打印任何配置值** |
 | 文档站 | `docs check` 统一跑主题、导航、产物与标题 | 未检测到文档站时跳过；产物未构建只标注「跳过」、不算问题 |
-| 规范载体 | `conventions status` 同一实现 | 只取入口层现场：入口壳缺口、标记版本不一致、正文漂移、壳被忽略；载体形态与索引细则归 `toolkit convention status` |
+| 项目公约 | `charterStatus` 同一实现 | 按目标路径输出生效链（层数、条目数、版本、主题分册）与体检项：旧任务区公约残留、旧入口壳与 AGENTS 指针残留、gitignore 覆盖；未初始化时不报问题 |
 | 升级 | `upgrade --check` 同一检测实现 | 仅当检测到旧形态（含本机数据旧版本写法）时出现；只提示、不自动修复，不产生 `issues` |
 | 版本与弃用 | 包版本 + 命令注册表 | 已登记迁移目标的命令；`data.runtimeHits` 当前恒为空数组，旧命令命中记录由后续版本接线 |
 
@@ -58,12 +58,12 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区
 
 ```text
 规格面取证（--check 只读，不计入退出码）：
-  ✔ 任务区与载体：已达标
+  ✔ 任务区与项目公约：已达标
   ⚠️ 忽略片段：可自动补（运行时产物忽略不完整——未被 gitignore 覆盖：.toolkit/cache/（重跑 toolkit task init 可自动补写））
   · 变更集：不适用（未使用变更集）
 ```
 
-- 面清单：任务区与载体、入口壳、忽略片段、配置文件段名与字段、工程脚本命令名、项目面技能、文档站主题与导航、CHANGELOG 镜像、规则快照锚点、prepare 钩子、运行时产物目录、变更集。
+- 面清单：任务区与项目公约、忽略片段、配置文件段名与字段、工程脚本命令名、项目面技能、文档站主题与导航、CHANGELOG 镜像、规则快照锚点、prepare 钩子、运行时产物目录、变更集。
 - 每面结论为「已达标 / 可自动补 / 需人工 / 不适用」：可自动补写明对应命令，需人工写明判断依据。
 - 取证只汇总现场，**不计入退出码**；`--check` 的退出码仍只由 error 级问题决定。
 - `--format json` 带 `--check` 时 `data` 增加 `surfaceAudit[]`；不带 `--check` 时不输出该字段。
@@ -84,7 +84,7 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区
 
 ```text
 当前目录未初始化：未找到任务区 .tasks
-下一步：运行 toolkit task init 创建任务区、规范载体与技能入口层
+下一步：运行 toolkit task init 创建任务区；项目公约需要时显式运行 toolkit charter init --dir <目录>
 ```
 
 该现场仍按成功退出（含 `--check`），初始化后才会进入逐域汇总。
@@ -111,7 +111,7 @@ JSON 信封的 `data` 同步带 `project: { root, source, gitRoot }`，工作区
 | `data.agentSkillDir` / `data.agentSkillDirMissing` | 当前 agent 的项目技能目录与是否缺失；未识别 agent 时为 `null` / `false` | 可能随版本扩展 |
 | `data.surfaceAudit[]` | 规格面取证行（`id` / `label` / `state` / `note`），仅 `--check` 时出现 | 可能随版本扩展 |
 
-⚠️ `issues[].level` 为 `error` / `warn` / `info`，`scope` 为 `任务区` / `技能现场` / `配置层` / `文档站`；`code` 只在无 error 级问题时为 `200`（否则 `422`），而 `extend.exitCode` 仅在带 `--check` 且存在 error 时为 `1`。
+⚠️ `issues[].level` 为 `error` / `warn` / `info`，`scope` 为 `任务区` / `项目公约` / `技能现场` / `配置层` / `文档站`；`code` 只在无 error 级问题时为 `200`（否则 `422`），而 `extend.exitCode` 仅在带 `--check` 且存在 error 时为 `1`。
 
 ⚠️ 文本模式把 home 前缀折叠为 `~/…`（避免共享日志泄露本机目录结构）；`--format json` 保留绝对路径供脚本定位。
 

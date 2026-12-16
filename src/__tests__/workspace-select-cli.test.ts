@@ -86,8 +86,8 @@ describe("工作区只读命令（CLI 契约）", () => {
     const a = makeRepo("ws", "a")
     makeRepo("ws", "b")
     writeFileSync(join(a, "AGENTS.md"), "# a\n")
-    mkdirSync(join(a, ".tasks", "conventions"), { recursive: true })
-    writeFileSync(join(a, ".tasks", "conventions", "index.md"), "# index\n")
+    mkdirSync(join(a, ".toolkit", "charter"), { recursive: true })
+    writeFileSync(join(a, ".toolkit", "charter", "index.md"), "# index\n")
     mkdirSync(join(a, ".agents", "skills"), { recursive: true })
 
     const { code, out } = await runCli(["workspace", "context", "--format", "json", "--cwd", ws])
@@ -97,7 +97,7 @@ describe("工作区只读命令（CLI 契约）", () => {
         projects: Array<{
           root: string
           rules: Array<{ path: string }>
-          conventions: { exists: boolean }
+          charter: { exists: boolean }
           skillDirs: string[]
           agentSkillCandidates: Array<{ dir: string; agents: string[]; exists: boolean }>
         }>
@@ -106,7 +106,7 @@ describe("工作区只读命令（CLI 契约）", () => {
     expect(payload.data.projects).toHaveLength(2)
     const project = payload.data.projects.find((item) => item.root.endsWith("a"))!
     expect(project.rules.map((rule) => rule.path)).toContain("AGENTS.md")
-    expect(project.conventions.exists).toBe(true)
+    expect(project.charter.exists).toBe(true)
     expect(project.skillDirs).toContain(".agents/skills")
     // 未识别 agent 时仍列出全部已登记目录及其现场，供脚本判断候选
     expect(project.agentSkillCandidates.find((item) => item.dir === ".agents/skills")?.exists).toBe(true)
@@ -217,9 +217,9 @@ describe("工作区只读命令（CLI 契约）", () => {
     expect(status.code).toBe(0)
     expect(status.err.join("\n")).toContain("无法唯一确定项目")
 
-    const conventions = await runCli(["convention", "status", "--cwd", ws])
-    expect(conventions.code).toBe(0)
-    expect(conventions.err.join("\n")).toContain("无法唯一确定项目")
+    const charter = await runCli(["charter", "status", "--cwd", ws])
+    expect(charter.code).toBe(0)
+    expect(charter.err.join("\n")).toContain("无法唯一确定项目")
 
     const bump = await runCli(["release", "bump", "--cwd", ws])
     expect(bump.code).toBe(1)

@@ -33,14 +33,14 @@ function valid(extra = "", body = ""): string {
   return `---\nowner: 唐启云\nstatus: 待办\ncreated: 20260903\nupdated: 20260903\ncompleted: ''\ndepends_on: []\nscope: 测\n---\n\n# 标题\n> 计划：20260903-abcdef123456\n${body}${extra}`
 }
 
-const warnTexts = (dir: string) => validateTasks(dir).issues.filter((i) => i.level === "warn").map((i) => i.message)
-const errTexts = (dir: string) => validateTasks(dir).issues.filter((i) => i.level === "error").map((i) => i.message)
+const warnTexts = (dir: string) => validateTasks(dir, dir).issues.filter((i) => i.level === "warn").map((i) => i.message)
+const errTexts = (dir: string) => validateTasks(dir, dir).issues.filter((i) => i.level === "error").map((i) => i.message)
 
 describe("validateTasks 依赖与命名校验", () => {
   it("合法文件 0 问题", () => {
     const dir = taskDir()
     putFile(dir, "20260903-唐启云-a.md", valid())
-    expect(validateTasks(dir).issues).toHaveLength(0)
+    expect(validateTasks(dir, dir).issues).toHaveLength(0)
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -55,10 +55,10 @@ describe("validateTasks 依赖与命名校验", () => {
 
   it("scope 取值须在端清单内或为 common，载体缺失时跳过", () => {
     const dir = taskDir()
-    mkdirSync(join(dir, "conventions"), { recursive: true })
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
     writeFileSync(
-      join(dir, "conventions", "index.md"),
-      "<!-- toolkit-conventions: v3 -->\n\n## 一、端清单\n\n| 端名 | 说明 |\n| --- | --- |\n| toolkit | 工具 |\n",
+      join(dir, ".toolkit", "charter", "index.md"),
+      "<!-- toolkit-charter: v1.0 -->\n\n## 一、端清单\n\n| 端名 | 说明 |\n| --- | --- |\n| toolkit | 工具 |\n",
       "utf8",
     )
     putFile(dir, "20260903-唐启云-ok.md", valid().replace("scope: 测", "scope: toolkit"))
@@ -74,10 +74,10 @@ describe("validateTasks 依赖与命名校验", () => {
 
     // 载体存在但端清单为空表：视为未声明端名，同样跳过校验
     const emptyList = taskDir()
-    mkdirSync(join(emptyList, "conventions"), { recursive: true })
+    mkdirSync(join(emptyList, ".toolkit", "charter"), { recursive: true })
     writeFileSync(
-      join(emptyList, "conventions", "index.md"),
-      "<!-- toolkit-conventions: v3 -->\n\n## 一、端清单\n\n| 端名 | 说明 |\n| --- | --- |\n",
+      join(emptyList, ".toolkit", "charter", "index.md"),
+      "<!-- toolkit-charter: v1.0 -->\n\n## 一、端清单\n\n| 端名 | 说明 |\n| --- | --- |\n",
       "utf8",
     )
     putFile(emptyList, "20260903-唐启云-bad.md", valid().replace("scope: 测", "scope: src/cli.ts"))
@@ -91,7 +91,7 @@ describe("validateTasks 依赖与命名校验", () => {
     const dir = taskDir()
     putFile(dir, "20260903-唐启云-a.md", valid().replace("depends_on: []", "depends_on: [20260903-唐启云-b.md]"))
     putFile(dir, "20260903-唐启云-b.md", valid())
-    expect(validateTasks(dir).issues).toHaveLength(0)
+    expect(validateTasks(dir, dir).issues).toHaveLength(0)
     rmSync(dir, { recursive: true, force: true })
   })
 

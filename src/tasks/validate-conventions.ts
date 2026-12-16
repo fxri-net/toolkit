@@ -1,13 +1,12 @@
-// 规范载体校验：形态、表格、历史列与本地配置忽略体检，自 validate.ts 拆分
+// 项目公约校验：形态、表格、历史列与本地配置忽略体检，自 validate.ts 拆分
 import { existsSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { readTextFile } from "../read-text"
 import { resolveLocalConfigPath } from "../config"
-import { CARRIER_VERSION, CONVENTIONS_DIR, HISTORY_ANCHOR_HEADER, HISTORY_FILE, ID_HEADER, INDEX_ANCHOR_HEADER, INDEX_FILE, LEGACY_FILE, canonicalId, findTable, isIdCell, isPaddedIdCell, readCarrier, type CarrierState } from "../conventions/format"
-import { detectShapeDefects } from "../conventions/shape"
-import { findEntryShells, ignoredShellAlert, isCurrentEntryVersion, mismatchedShellAlert, staleShellAlert } from "../conventions/entry"
-import { SEMANTIC_MAX_CHARS, collectIndexFindings, findSemanticOverLimit, resolveCarrierRoot } from "../conventions/status"
-import { filledTableLines, listMarkdownFiles } from "../conventions/compact"
+import { CHARTER_DIR, CHARTER_MARKER_VERSION, HISTORY_ANCHOR_HEADER, HISTORY_FILE, ID_HEADER, INDEX_ANCHOR_HEADER, INDEX_FILE, LEGACY_FILE, canonicalId, findTable, isIdCell, isPaddedIdCell, readCarrier, type CarrierState } from "../charter/format"
+import { detectShapeDefects } from "../charter/shape"
+import { SEMANTIC_MAX_CHARS, collectIndexFindings, findSemanticOverLimit, resolveCarrierRoot } from "../charter/status"
+import { filledTableLines, listMarkdownFiles } from "../charter/compact"
 import { canonicalPath, gitIgnoredSet, inspectLocalConfigIgnore, lastIgnoreRule, normalizePathForCompare, probeRepo, trackedSet } from "../git-ignore"
 import { findChildRepos, resolveProject } from "../scope/project-root"
 import { IGNORE_GROUPS, ignoreGroupProbes } from "./init"
@@ -144,92 +143,88 @@ function projectHygieneIssues(cwd: string): CheckIssue[] {
   return issues
 }
 
-// 规范载体形态检查（软告警，不读内容）：只读首行标记与文件存在性，形态判据走 format.ts 的单一实现
-// 三态：v1（有 index.md、无 history.md、无标记）为合法存量不告警；形态异常（标记 / history.md / 首列 ID 三者不一致）告警
-// 入口层：壳标记与当前 toolkit 不一致、壳被 gitignore 覆盖各合并为一条（多落点内联路径，不按壳重复）；无壳时不探测（避免无壳项目的进程开销）
-// 载体细则见 skills/fxri-plan-task/references/conventions-spec.md
+// 项目公约形态检查（软告警，不读内容）：只读首行标记与文件存在性，形态判据走 format.ts 的单一实现
+// 公约目录固定落在项目根 `.toolkit/charter/`；旧版任务区载体残留只提示迁移（toolkit charter upgrade）
+// 公约细则见 skills/fxri-base-charter 与 fxri-plan-task 的公约规格
 export function validateConventions(tasksDir: string, cwd: string): CheckIssue[] {
   const issues: CheckIssue[] = []
-  const state = readCarrier(tasksDir)
-  if (state.hasLegacy) {
+  const root = resolveCarrierRoot(tasksDir, cwd)
+  const state = readCarrier(root)
+  // 旧版任务区载体残留：旧目录或旧单文件均提示迁移
+  const legacyDirIndex = join(tasksDir, "conventions", INDEX_FILE)
+  const legacySingle = join(tasksDir, LEGACY_FILE)
+  const legacyFile = existsSync(legacyDirIndex) ? legacyDirIndex : existsSync(legacySingle) ? legacySingle : null
+  if (legacyFile) {
     issues.push({
       level: "warn",
-      file: LEGACY_FILE,
-      message: state.hasDir
-        ? "旧单文件规范载体已被 conventions/ 目录形态取代，建议清理（两者并存时以目录形态为准）"
-        : "旧单文件规范载体，建议迁移为 conventions/ 目录形态（index.md 作唯一入口 + common.md / 端分册按需创建）",
+      file: displayRel(tasksDir, legacyFile),
+      message: `发现旧版任务区公约载体残留：执行 toolkit charter upgrade 迁移到 ${CHARTER_DIR}/ 并清理旧入口壳`,
     })
   }
   if (state.hasDir && !state.hasIndex) {
-    issues.push({ level: "warn", file: `conventions/${INDEX_FILE}`, message: "规范载体缺 index.md（唯一入口与唯一权威），请补齐" })
+    issues.push({ level: "warn", file: `${CHARTER_DIR}/${INDEX_FILE}`, message: "项目公约缺 index.md（唯一入口与唯一权威），请补齐" })
   }
   if (state.form === "abnormal") {
     issues.push({
       level: "warn",
-      file: `conventions/${INDEX_FILE}`,
+      file: `${CHARTER_DIR}/${INDEX_FILE}`,
       message:
-        state.markerVersion === CARRIER_VERSION
-          ? `规范载体标为 v${CARRIER_VERSION} 但缺 ${HISTORY_FILE} 或索引表首列非 ${ID_HEADER}，请补齐或执行 toolkit convention upgrade`
-          : `规范载体存在 ${HISTORY_FILE} 但索引表首列仍非 ${ID_HEADER}（形态异常），请人工确认`,
+        state.markerVersion === CHARTER_MARKER_VERSION
+          ? `项目公约形态异常：标为 v${CHARTER_MARKER_VERSION} 但缺 ${HISTORY_FILE} 或索引表首列非 ${ID_HEADER}，请补齐或人工确认`
+          : `项目公约形态异常（形态标记 ${state.markerVersion ?? "无"}、${HISTORY_FILE} 存在性与索引表首列不一致），请人工确认`,
     })
   }
-  issues.push(...validateTableShape(tasksDir, state))
-  issues.push(...validateIndexSemantics(tasksDir))
-  issues.push(...validateIndexIntegrity(tasksDir))
-  // 入口壳按任务目录所属仓库查找，跨仓 --dir 体检与仓内执行结论一致；本地配置仍按调用方 cwd 判定
-  const carrierRoot = resolveCarrierRoot(tasksDir, cwd)
-  const shells = findEntryShells(carrierRoot)
-  // 一次批量判定全部落点的 gitignore 状态，避免逐壳各起一个 git 子进程
-  const ignored = gitIgnoredSet(carrierRoot, shells.map((s) => s.file))
-  const alerts = [
-    mismatchedShellAlert(shells.filter((s) => !isCurrentEntryVersion(s))),
-    staleShellAlert(shells.filter((s) => isCurrentEntryVersion(s) && s.textStale)),
-    ignoredShellAlert(shells.filter((s) => ignored.has(s.file))),
-  ]
-  for (const alert of alerts) {
-    if (alert) issues.push({ level: "warn", file: alert.file, message: alert.message })
+  if (state.form === "legacy") {
+    issues.push({
+      level: "warn",
+      file: `${CHARTER_DIR}/${INDEX_FILE}`,
+      message: `项目公约缺少形态标记：首行补 ${CHARTER_MARKER_VERSION} 标记（<!-- toolkit-charter: v${CHARTER_MARKER_VERSION} -->），或人工确认后重新升级`,
+    })
   }
+  issues.push(...validateTableShape(root, state))
+  issues.push(...validateIndexSemantics(root))
+  issues.push(...validateIndexIntegrity(root))
   issues.push(...localConfigIssues(cwd))
   issues.push(...runtimeIgnoreIssues(cwd))
   issues.push(...projectHygieneIssues(cwd))
   return issues
 }
 
-// 索引「当前语义」超长软告警：与 convention status 共用 findSemanticOverLimit，让日常任务体检也能看见
+// 索引「当前语义」超长软告警：与 charter status 共用 findSemanticOverLimit，让日常任务体检也能看见
 // 只提示不阻断：改写措辞（何时适用 + 一句话要求）无法机械化，仍需人工按规范核对
-export function validateIndexSemantics(tasksDir: string): CheckIssue[] {
-  return findSemanticOverLimit(readCarrier(tasksDir)).map((item) => ({
+export function validateIndexSemantics(root: string): CheckIssue[] {
+  return findSemanticOverLimit(readCarrier(root)).map((item) => ({
     level: "warn" as const,
-    file: `conventions/${INDEX_FILE}`,
+    file: `${CHARTER_DIR}/${INDEX_FILE}`,
     message: `条目 ${item.id} 的「${INDEX_ANCHOR_HEADER}」${item.length} 字符（上限 ${SEMANTIC_MAX_CHARS}）：改写为「何时适用 + 一句话要求」，细节移入归属分册（改写措辞须人工核对）；属语义变更时在 ${HISTORY_FILE} 追加一行`,
   }))
 }
 
 // 索引完整性软告警：ID 形态 / 重复、归属悬空、分册孤立、退休台账、单一事实源断链
-// 与 convention status 共用 collectIndexFindings 的 integrity 部分；建议性提示（common 提及端名）仍只在 status 输出
-export function validateIndexIntegrity(tasksDir: string): CheckIssue[] {
-  const state = readCarrier(tasksDir)
+// 与 charter status 共用 collectIndexFindings 的 integrity 部分；建议性提示（common 提及端名）仍只在 status 输出
+export function validateIndexIntegrity(root: string): CheckIssue[] {
+  const state = readCarrier(root)
   if (!state.hasIndex) return []
   return collectIndexFindings(state).integrity.map((item) => ({
     level: "warn" as const,
-    file: `conventions/${INDEX_FILE}`,
+    file: `${CHARTER_DIR}/${INDEX_FILE}`,
     message: item.message,
   }))
 }
 
 // 表形态软告警：形态判定只看标记 + history 存在 + 索引表首列，列集合与列数漂移捕获不到，故在此补齐
-// 判据与 conventions status 共用 detectShapeDefects，两处口径一致
-function validateTableShape(tasksDir: string, state: CarrierState): CheckIssue[] {
+// 判据与 charter status 共用 detectShapeDefects，两处口径一致
+function validateTableShape(root: string, state: CarrierState): CheckIssue[] {
   return detectShapeDefects(state).map((defect) => ({
     level: "warn" as const,
-    file: displayRel(tasksDir, defect.file),
+    file: displayRel(root, defect.file),
     ...(defect.line === undefined ? {} : { line: defect.line }),
     message: defect.message,
   }))
 }
 
-// 表格形态软告警：检出被格式化器填充（列对齐空白）的表格行，指向 conventions format 归一
-// 只报不改：归一由 conventions format 统一负责（--fix 只管归档块，不代改空白层）
+// 表格形态软告警：检出被格式化器填充（列对齐空白）的表格行，提示压缩为紧凑形态
+// 只报不改：任务区表格由人工压缩，公约目录表格由 toolkit charter format 归一
 const TABLE_FORM_PREVIEW = 6
 export function validateTableForm(tasksDir: string): CheckIssue[] {
   const issues: CheckIssue[] = []
@@ -241,18 +236,18 @@ export function validateTableForm(tasksDir: string): CheckIssue[] {
       level: "warn",
       file: displayRel(tasksDir, file),
       line: lines[0],
-      message: `表格存在列对齐填充（偏离紧凑形态）${lines.length} 行（第 ${shown}${lines.length > TABLE_FORM_PREVIEW ? " …" : ""} 行）：执行 toolkit convention format 归一`,
+      message: `表格存在列对齐填充（偏离紧凑形态）${lines.length} 行（第 ${shown}${lines.length > TABLE_FORM_PREVIEW ? " …" : ""} 行）：压缩为紧凑表格行（单元格间单空格）`,
     })
   }
   return issues
 }
 
-// 演进记录首列 ID 形态软告警：v3 载体的历史行首列应为行内代码包裹的裸 ID `C-<n>`
-// 只报不改：历史行只追加不改旧的元规则下，补齐须人工确认（升级侧另有同类「来源 / ID 补录报告」）
-// v1 / v2 属合法存量，其 history.md 首列可由规则名承载、交由 upgrade 处理，故不在此告警
-export function validateHistoryIdColumn(tasksDir: string): CheckIssue[] {
-  if (readCarrier(tasksDir).form !== "v3") return []
-  const file = join(tasksDir, CONVENTIONS_DIR, HISTORY_FILE)
+// 演进记录首列 ID 形态软告警：当前公约的历史行首列应为行内代码包裹的裸 ID `C-<n>`
+// 只报不改：历史行只追加不改旧的元规则下，补齐须人工确认
+export function validateHistoryIdColumn(tasksDir: string, cwd = process.cwd()): CheckIssue[] {
+  const root = resolveCarrierRoot(tasksDir, cwd)
+  if (readCarrier(root).form !== "current") return []
+  const file = join(root, CHARTER_DIR, HISTORY_FILE)
   if (!existsSync(file)) return []
   const table = findTable(readTextFile(file).split(/\r?\n/), HISTORY_ANCHOR_HEADER)
   if (!table) return []

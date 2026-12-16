@@ -68,7 +68,7 @@ toolkit config status --cwd <path>   # 指定向上查找的起始目录（缺�
 | `warnings` | 告警计数 | 稳定契约 |
 | `cwd` / `levels[]` / `displayKeys[]` / `env[]` / `bypass[]` | 实现细节 | 可能随版本变更 |
 
-⚠️ 仅前三项为稳定契约（只增不减，与 `convention status` 公共字段同形）；其余属实现细节，可能随版本变更。`levels[]` 承载三层明细（`file` / `present` / `ignored` / 段名）。
+⚠️ 仅前三项为稳定契约（只增不减，与 `charter status` 公共字段同形）；其余属实现细节，可能随版本变更。`levels[]` 承载三层明细（`file` / `present` / `ignored` / 段名）。
 
 ⚠️ **`summary` 为固定三态文案**，层名一律用「全局层 / 项目层 / 本地层」三词、逐字一致：
 
@@ -76,7 +76,7 @@ toolkit config status --cwd <path>   # 指定向上查找的起始目录（缺�
 - 三层全空：`三层均无配置文件，全部取默认值`
 - 非 git 仓库：在主句后附 `；未检测到 git 仓库，忽略判定不适用`（旁注，不替换主句）
 
-⚠️ **`items[].level` 只有 `warn` 与 `info` 两值**（对齐 `convention status`，无 error 级）。
+⚠️ **`items[].level` 只有 `warn` 与 `info` 两值**（对齐 `charter status`，无 error 级）。
 
 `info` 不计入 `warnings` 计数，仅 `warn` 计入——CI 可据 `warnings` 拦错。
 
@@ -92,9 +92,9 @@ toolkit config status --cwd <path>   # 指定向上查找的起始目录（缺�
 - 处置：**不为该告警开例外**，改由 `config status` 的对应提示兜底
 - 该提示**不受任何配置开关影响**（除 `--format` 非法外恒输出），`level` 为 `warn`、计入 `warnings` 计数
 
-⚠️ **与 `convention status` 的参数差异**：
+⚠️ **与 `charter status` 的参数差异**：
 
-- `convention status` 按**任务目录**定位（提供 `--dir`）
+- `charter status` 按**目标路径**定位（提供 `--path`，默认当前目录），输出项目公约生效链与体检项
 - `config status` 面向**配置文件向上查找**：**不提供 `--dir`**，改用 `--cwd` 指定查找起点
 - 两者参数不可互换
 

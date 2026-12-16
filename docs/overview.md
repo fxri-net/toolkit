@@ -37,7 +37,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 | `toolkit scope` | 按目录决定技能是否生效 | `scope` | [作用域](./cli/scope) |
 | `toolkit skill` | 技能分发、校验、版本与来源 | `skill` | [技能分发](./cli/skill) |
 | `toolkit usage` | 技能使用情况：统计与导出（默认关闭） | `usage` | [技能使用情况](./cli/usage) |
-| `toolkit convention` | 规范载体升级、归一与体检 | `convention` | [规范载体](./cli/convention) |
+| `toolkit charter` | 项目公约：按路径路由、显式初始化、归一、体检与迁移 | `context` / `init` / `format` / `status` / `upgrade` | [项目公约](./cli/charter) |
 | `toolkit release` | 多语言 CHANGELOG 与发版 | `release` | [发版与更新日志](./cli/release) |
 | `toolkit upgrade` | 旧工程与本机契约数据迁移 | `upgrade` | [升级迁移](./cli/upgrade) |
 | `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
@@ -64,7 +64,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 | 资产 | 所属层 | 解决什么 | 存放位置 | 入口命令 | 谁维护 |
 | --- | --- | --- | --- | --- | --- |
 | 任务档 | 协作过程 | 方案、决策与交付落盘 | 任务区（默认 `.tasks/`）`active/`、`archive/` | `toolkit task` | 人 + AI |
-| 规范载体 | 协作过程 | 从任务里提炼可检索的规范 | 任务区（默认 `.tasks/`）`conventions/` | `toolkit convention` | 人 + AI |
+| 项目公约 | 协作过程 | 从任务里提炼可检索的规范 | 项目根 `.toolkit/charter/` | `toolkit charter` | 人 + AI |
 | AI 技能 | 能力分发 | 让 AI 按同一套规范干活 | 全局技能目录 / 项目薄壳 | `toolkit skill` | 随包分发 |
 | 全局规则 | 能力分发 | 约束 AI 的角色、输出与工作流 | Agent 的全局规则入口 | `toolkit rule` | 工具同步 / 人复制 |
 | 配置与作用域 | 贯穿分发与治理 | 决定上面几件在哪些项目生效 | `.toolkitrc.json` 三层 | `toolkit config` / `scope` | 项目 + 个人 |
@@ -74,7 +74,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 | 你想… | 对 AI 说 | 背后是什么 |
 | --- | --- | --- |
 | 留下决策与交付记录 | 「把方案落盘为任务」 | 任务文件 + `toolkit task` |
-| 让 AI 按团队规范做事 | 「把这条规范记进载体」 | 规范载体 → 技能 / 全局规则 |
+| 让 AI 按团队规范做事 | 「把这条规范记进项目公约」 | 项目公约 → 技能 / 全局规则 |
 | 只在部分项目生效 | 「让这套技能只在公司项目生效」 | `toolkit scope` 与策略规则 |
 | 统一 AI 的输出格式 | 「把全局规则同步到各个 AI 工具」 | `toolkit rule compose`（首次选择并同步）/ `toolkit rule apply`（后续刷新） |
 | 出问题先自查 | 「看下现在什么状态」 | 状态、任务校验、文档校验都在 AI 能跑的范围内 |
@@ -84,7 +84,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 | 容易混淆 | 事实 |
 | --- | --- |
 | 装了 CLI ≠ 装了技能 | CLI 是命令；技能是给 AI 看的规范文本，要 `skill install` 或 `setup` 才落盘 |
-| 任务区 ≠ 规范载体 | 任务是一次交付，载体是跨任务沉淀下来的规则；同在任务区（默认 `.tasks/`）下但职责不同 |
+| 任务区 ≠ 项目公约 | 任务是一次交付，项目公约是跨任务沉淀下来的协作规范；任务区在 `.tasks/`，项目公约在 `.toolkit/charter/`，职责与位置均不同 |
 | 全局规则只需维护一份 | 改完规则后，多数 AI 工具会自动跟着更新；少数只能放副本的工具，运行 `toolkit rule apply` 刷新 |
 | 项目根 ≠ 当前目录 | 产物跟着项目根走：子目录执行与仓库根一致；有 git 时多个项目并列按未提交改动自动选中，仍歧义才需指定（无 git 用项目标志或 `--project`） |
 
@@ -96,7 +96,7 @@ AI 把对话里的方案变成仓库里可校验的资产，再把做法分发�
 src/commands/    各命令注册与输出
 src/tasks/       任务区读写、校验与归档
 src/skills/      技能分发与来源解析
-src/conventions/ 规范载体形态、升级与归一
+src/charter/     项目公约路径解析、形态归一、体检与迁移
 skills/          随包分发的 AI 技能
 templates/rules/ 全局规则模块与预设
 docs/            文档站

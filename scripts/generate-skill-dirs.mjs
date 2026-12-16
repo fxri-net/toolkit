@@ -1,4 +1,4 @@
-// 项目面技能候选目录表生成器：从 schemas/agents.json 的 projectDir 生成标记块（与 src/conventions/entry.ts 的派生同源）
+// 项目面技能候选目录表生成器：从 schemas/agents.json 的 projectDir 生成标记块（与 src/skills/project-dirs.ts 的派生同源）
 // 用法：node scripts/generate-skill-dirs.mjs [--check] [--self-test]
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"

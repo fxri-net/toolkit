@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import { getHomeDir } from "../../config"
-import { PROJECT_SKILL_DIRS, resolveProjectSkillDirs } from "../../conventions/entry"
+import { PROJECT_SKILL_DIRS, resolveProjectSkillDirs } from "../project-dirs"
 import { AGENT_SKILL_DIRS, CANONICAL_DIR, CANONICAL_LABEL, CANONICAL_TARGET_NAME, LEGACY_SKILL_DIRS, PROJECT_SOURCE_DIR, type AgentEntry, type ProjectTargets, type SkillScope, type SkillTarget, type TargetKind } from "../types"
 import { discoverSkillDirs, discoveredTargetLabel } from "./discover"
 import { pnpmStableEntry, resolvePackageRoot } from "./package"

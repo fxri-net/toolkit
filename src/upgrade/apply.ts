@@ -1,8 +1,9 @@
 // 迁移应用：按迁移项执行具体改写，全部写前先进入备份会话
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { upgradeConventions } from "../conventions/upgrade"
+import { AGENTS_POINTER_START, LEGACY_SHELL_NAME, upgradeCharter } from "../charter/core"
 import { readTextFile } from "../read-text"
+import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
 import { writeFileAtomic } from "../write-atomic"
 import { BackupSession } from "./backup"
 import { LEGACY_PREPARE_SCRIPTS } from "../tasks/init"
@@ -101,13 +102,28 @@ export function rewritePackage(file: string, options: { beforeWrite?: (file: str
   return { changed: planned.changed, manual: planned.manual }
 }
 
-// 规范载体目录下的 markdown 清单：备份与新建文件比对共用
-function conventionFiles(tasksDir: string): string[] {
-  const dir = join(tasksDir, "conventions")
+// 项目公约目录下的 markdown 清单：备份与新建文件比对共用
+function charterFiles(dir: string): string[] {
   if (!existsSync(dir)) return []
   return readdirSync(dir)
     .filter((name) => name.endsWith(".md"))
     .map((name) => join(dir, name))
+}
+
+// 旧版任务区公约载体与旧入口壳文件清单：迁移前纳入备份
+function legacyCharterFiles(tasksDir: string, root: string): string[] {
+  const files: string[] = []
+  const legacyDir = join(tasksDir, "conventions")
+  if (existsSync(legacyDir)) files.push(...charterFiles(legacyDir))
+  const legacySingle = join(tasksDir, "conventions.md")
+  if (existsSync(legacySingle)) files.push(legacySingle)
+  for (const rel of PROJECT_SKILL_DIRS) {
+    const shellFile = join(root, rel, LEGACY_SHELL_NAME, "SKILL.md")
+    if (existsSync(shellFile)) files.push(shellFile)
+  }
+  const agentsFile = join(root, "AGENTS.md")
+  if (existsSync(agentsFile) && readTextFile(agentsFile).includes(AGENTS_POINTER_START)) files.push(agentsFile)
+  return files
 }
 
 // 应用单个迁移项：返回需人工说明；配置与 package 仅在确有变化时进入备份会话
@@ -144,11 +160,12 @@ function applyItem(
     }
     return { manual: item.files.flatMap((file) => rewritePackage(file, { beforeWrite }).manual) }
   }
-  if (item.surface === "convention") {
-    const before = conventionFiles(tasksDir)
-    session.capture(before)
-    upgradeConventions(tasksDir)
-    const after = conventionFiles(tasksDir)
+  if (item.surface === "charter") {
+    const root = findProjectRoot(cwd)
+    const before = charterFiles(join(root, ".toolkit", "charter"))
+    session.capture(legacyCharterFiles(tasksDir, root))
+    const report = upgradeCharter({ dir: tasksDir, cwd })
+    const after = charterFiles(report.targetDir)
     session.trackCreated(after.filter((file) => !before.includes(file)))
     return { manual: [] }
   }

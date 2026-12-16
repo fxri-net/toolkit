@@ -1,4 +1,4 @@
-// 演进记录追加位次检查：history.md 只允许在表格末尾追加新行，插到中间即失败。
+// 演进记录追加位次检查：项目公约 history.md 只允许在表格末尾追加新行，插到中间即失败。
 // 基线本地取 HEAD（含未提交改动），流水线取 VERIFY_DIFF_BASE；无 git 或无差异时跳过。
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -15,7 +15,7 @@ function option(name) {
 }
 
 const root = resolve(option("--root") || defaultRoot)
-const historyRel = ".tasks/conventions/history.md"
+const historyRel = ".toolkit/charter/history.md"
 const base = option("--base") || (process.env.VERIFY_DIFF_BASE ?? "").trim() || "HEAD"
 
 const diff = spawnSync("git", ["diff", "-U0", base, "--", historyRel], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })

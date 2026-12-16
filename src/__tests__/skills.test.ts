@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { removeArtifact } from "../skills/source/artifact"
 import { buildSessionPreflight } from "../skills/version-status"
-import { CARRIER_VERSION, ENTRY_VERSION, entryVersionText } from "../conventions/format"
+import { CHARTER_MARKER_VERSION } from "../charter/format"
 import {
   AGENT_SKILL_DIRS,
   LEGACY_SKILL_DIRS,
@@ -332,25 +332,19 @@ describe("技能作者侧核对清单项门禁", () => {
     }
   })
 
-  it("技能文档中的规范载体 / 入口壳标记版本与代码常量一致", () => {
-    // 两类标记的命中数：全部消失时逐项比对本会沦为无断言，须先卡住存在性
-    let carrierHits = 0
-    let entryHits = 0
+  it("技能文档中的项目公约标记版本与代码常量一致", () => {
+    // 标记命中数：全部消失时逐项比对本会沦为无断言，须先卡住存在性
+    let charterHits = 0
     for (const skill of listPackageSkills()) {
       for (const doc of collectSkillDocs(skill.dir)) {
         const content = readFileSync(join(skill.dir, doc), "utf8")
-        for (const matched of content.matchAll(/<!--\s*toolkit-conventions:\s*v(\d+(?:\.\d+)?)\s*-->/g)) {
-          carrierHits += 1
-          expect(matched[1], `${skill.name}/${doc} 的载体标记版本与 CARRIER_VERSION 不一致`).toBe(CARRIER_VERSION)
-        }
-        for (const matched of content.matchAll(/<!--\s*toolkit-conventions-entry:\s*v(\d+(?:\.\d+)?)\s*-->/g)) {
-          entryHits += 1
-          expect(`v${matched[1]}`, `${skill.name}/${doc} 的入口壳标记版本与 ENTRY_VERSION 不一致`).toBe(entryVersionText(ENTRY_VERSION))
+        for (const matched of content.matchAll(/<!--\s*toolkit-charter:\s*v(\d+(?:\.\d+)?)\s*-->/g)) {
+          charterHits += 1
+          expect(matched[1], `${skill.name}/${doc} 的公约标记版本与 CHARTER_MARKER_VERSION 不一致`).toBe(CHARTER_MARKER_VERSION)
         }
       }
     }
-    expect(carrierHits, "技能文档中未见任何规范载体标记，同源校验已失效").toBeGreaterThan(0)
-    expect(entryHits, "技能文档中未见任何入口壳标记，同源校验已失效").toBeGreaterThan(0)
+    expect(charterHits, "技能文档中未见任何项目公约标记，同源校验已失效").toBeGreaterThan(0)
   })
 })
 

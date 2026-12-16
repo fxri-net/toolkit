@@ -16,6 +16,7 @@ import { startStateIssue } from "./start-state"
 // 单文件校验是公开 API 的一部分，从本文件统一出口转发
 export { validateTaskFile }
 import { validateConventions, validateHistoryIdColumn, validateTableForm } from "./validate-conventions"
+import { resolveCarrierRoot } from "../charter/status"
 import { strayTaskFiles, validateDependencies } from "./validate-deps"
 
 
@@ -143,7 +144,8 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
   const activeDir = join(tasksDir, "active")
   const files = listTaskFiles(activeDir)
   const issues: CheckIssue[] = []
-  const endpoints = readDeclaredEndpoints(tasksDir)
+  const carrierRoot = resolveCarrierRoot(tasksDir, cwd)
+  const endpoints = readDeclaredEndpoints(carrierRoot)
   for (const f of files) {
     issues.push(...validateTaskFile(f, endpoints))
     const content = readFileSync(f, "utf8")
@@ -192,14 +194,14 @@ export function validateTasks(tasksDir = ".tasks", cwd = process.cwd()): CheckRe
     })
   }
 
-  // 规范载体形态：仅查形态不读内容，故不影响任务校验的语义判断
+  // 项目公约形态：仅查形态不读内容，故不影响任务校验的语义判断
   issues.push(...validateConventions(tasksDir, cwd))
 
-  // 表格形态：检出被格式化器填充的表格行，指向 conventions format 归一
+  // 表格形态：检出被格式化器填充的表格行，提示压缩为紧凑形态
   issues.push(...validateTableForm(tasksDir))
 
-  // 演进记录首列 ID 形态：v3 载体下历史行首列应为稳定 ID
-  issues.push(...validateHistoryIdColumn(tasksDir))
+  // 演进记录首列 ID 形态：当前公约历史行首列应为稳定 ID
+  issues.push(...validateHistoryIdColumn(tasksDir, cwd))
 
   // 归档块检查：复用 normalize 的单一实现（月份目录归属、元数据完整性、完成时间漂移/异常、排序、疑似任务块），
   // 避免 validate 与 normalize 各写一套导致判据漂移；归档问题一律 warn 级（明细与修复走 tasks normalize / normalize --fix）

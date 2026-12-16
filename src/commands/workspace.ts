@@ -6,7 +6,7 @@ import type { Command } from "commander"
 import { foldHome } from "../config-status"
 import { askConfirm } from "../cli-ui"
 import { writeConfigKey } from "../config-edit"
-import { PROJECT_SKILL_DIRS, currentAgentProjectDir, projectSkillDirStates, type ProjectSkillDirState } from "../conventions/entry"
+import { PROJECT_SKILL_DIRS, currentAgentProjectDir, projectSkillDirStates, type ProjectSkillDirState } from "../skills/project-dirs"
 import { EXIT } from "../exit-codes"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import {
@@ -45,14 +45,14 @@ const ROOT_RULE_FILES: ReadonlyArray<{ file: string; kind: string }> = [
   { file: ".cursorrules", kind: "agents" },
 ]
 
-// 单个项目的上下文：任务区、规范载体入口、规则文件与项目面技能目录
+// 单个项目的上下文：任务区、项目公约入口、规则文件与项目面技能目录
 interface ProjectContext {
   root: string
   source: ProjectInfo["source"]
   gitRoot: string | null
   tasksDir: string
   initialized: boolean
-  conventions: { dir: string; index: string; exists: boolean }
+  charter: { dir: string; index: string; exists: boolean }
   rules: Array<{ path: string; kind: string }>
   skillDirs: string[]
   agentSkillDir: string | null
@@ -61,11 +61,11 @@ interface ProjectContext {
   agentSkillCandidates: ProjectSkillDirState[]
 }
 
-// 收集项目上下文：只读文件存在性，不解析正文，避免把规范内容带进容器会话
+// 收集项目上下文：只读文件存在性，不解析正文，避免把公约内容带进容器会话
 function collectContext(root: string, source: ProjectInfo["source"], gitRoot: string | null): ProjectContext {
   const tasksDir = tasksDirOf(root)
-  const conventionsDir = join(tasksDir, "conventions")
-  const indexFile = join(conventionsDir, "index.md")
+  const charterDir = join(root, ".toolkit", "charter")
+  const indexFile = join(charterDir, "index.md")
   const rules = ROOT_RULE_FILES.filter((item) => existsSync(join(root, item.file))).map((item) => ({
     path: item.file,
     kind: item.kind,
@@ -83,7 +83,7 @@ function collectContext(root: string, source: ProjectInfo["source"], gitRoot: st
     gitRoot,
     tasksDir,
     initialized: existsSync(tasksDir) || existsSync(join(root, ".toolkit", "state.json")),
-    conventions: { dir: conventionsDir, index: indexFile, exists: existsSync(indexFile) },
+    charter: { dir: charterDir, index: indexFile, exists: existsSync(indexFile) },
     rules,
     skillDirs: PROJECT_SKILL_DIRS.filter((dir) => existsSync(join(root, dir))),
     agentSkillDir,
@@ -96,11 +96,11 @@ function collectContext(root: string, source: ProjectInfo["source"], gitRoot: st
 function printContext(context: ProjectContext): void {
   console.log(`项目根：${foldHome(context.root)}（依据：${PROJECT_SOURCE_LABELS[context.source]}）`)
   console.log(`任务区：${foldHome(context.tasksDir)}（${context.initialized ? "已初始化" : "未初始化"}）`)
-  console.log(`规范载体：${foldHome(context.conventions.index)}（${context.conventions.exists ? "存在" : "缺失"}）`)
+  console.log(`项目公约：${foldHome(context.charter.index)}（${context.charter.exists ? "存在" : "缺失"}）`)
   console.log(`规则：${context.rules.length > 0 ? context.rules.map((item) => item.path).join("、") : "无"}`)
   console.log(`项目面技能：${context.skillDirs.length > 0 ? context.skillDirs.join("、") : "无"}`)
   if (context.agentSkillDir) {
-    console.log(`当前 agent 技能目录：${context.agentSkillDir}（${context.agentSkillDirMissing ? "缺失，运行 task init 可补齐" : "存在"}）`)
+    console.log(`当前 agent 技能目录：${context.agentSkillDir}（${context.agentSkillDirMissing ? "缺失，可按需创建" : "存在"}）`)
   } else {
     // 未识别时不猜 agent：只给已登记目录的总数与缺失数，并指明确认方式
     const total = context.agentSkillCandidates.length
@@ -181,7 +181,7 @@ export function runWorkspaceView(): void {
 
 // 切换指引：open 只输出项目根与下一步，不代用户切换会话
 function emitOpen(info: { root: string; source: ProjectInfo["source"]; gitRoot: string | null }, format?: string): void {
-  const guidance = "跨项目时先加载该项目的规范入口壳（toolkit-conventions）；入口壳不可用时再读 conventions/index.md；切换目标时重读新项目索引，上一项目条文失效，不持久记录；真隔离需新会话或容器；规范、任务区与技能按目标项目生效"
+  const guidance = "跨项目时先按目标路径加载项目公约（toolkit charter context --path <目标> --format json，读取各祖先目录的 .toolkit/charter/ 并叠加，最内层优先）；切换目标时重读新项目生效链，上一项目的项目级条文失效，不持久记录；真隔离需新会话或容器；公约、任务区与技能按目标项目生效"
   if (format === "json") {
     printJson(
       jsonEnvelope({
@@ -535,7 +535,7 @@ export function registerWorkspaceCommands(program: Command): void {
     })
   workspace
     .command("context")
-    .description("查看项目上下文：任务区、规范载体、规则与项目面技能（只读）")
+    .description("查看项目上下文：任务区、项目公约、规则与项目面技能（只读）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action((options: { format?: string }) => {
       runWorkspaceContext(options)

@@ -11,7 +11,7 @@ title: v1 → v2 升级
 1. 升级 CLI：`pnpm add -g @fxri/toolkit`（可选：项目内安装时用 `pnpm add -D @fxri/toolkit@2`）
 2. 在当前工程执行 `toolkit upgrade`（TTY 预览后确认；CI / 脚本用 `toolkit upgrade --all --yes`）
    - 需要只读门禁时用 `toolkit upgrade --check`（有可自动处理的残留时退出 1）
-   - 自动处理三层配置段名、`package.json` 旧钩子与旧命令名、技能旧名登记、规范载体、历史 `.bak`，以及技能状态、使用事件、索引、队列、上传账本和回收站清单的旧版本写法
+   - 自动处理三层配置段名、`package.json` 旧钩子与旧命令名、技能旧名登记、项目公约迁移（旧任务区公约迁到 `.toolkit/charter/`）、历史 `.bak`，以及技能状态、使用事件、索引、队列、上传账本和回收站清单的旧版本写法
 3. 重建全局规则：运行 `toolkit rule compose` 重新选择模块并同步到各 Agent；仅需复制文本时用 `toolkit rule compose --copy --no-cache`（`--no-cache` 避免这次输出改写默认组合；已有真源后日常更新用 `toolkit rule apply`）
 
 细节与退出码见 [升级迁移](./cli/upgrade)。迁移只改形态与版本写法、不改行为；迁移后再跑 `toolkit task init`，应该不会再产生改动。
@@ -20,13 +20,14 @@ title: v1 → v2 升级
 
 - 项目配置：`toolkit task init`（只处理项目 / 本地层，原子写入，不再生成同级 `.bak`）
 - 技能：`toolkit skill install --yes`（安装器会跟随曾用名迁移）
-- 规范载体：`toolkit convention upgrade`
+- 项目公约：`toolkit charter upgrade`（旧任务区公约迁到 `.toolkit/charter/`，保留条目、历史与退休记录）
 
 ## 已移除（无别名，须立即改）
 
 | 旧写法 | 替代 |
 | --- | --- |
 | `toolkit usage rule` | `toolkit rule compose --module usage --no-cache` |
+| 原规范入口命令 | `toolkit charter`（已有旧公约运行 `toolkit charter upgrade` 迁移） |
 
 ## 已改名（别名保留至 2.1.0）
 
@@ -40,7 +41,6 @@ title: v1 → v2 升级
 | `toolkit changelog doc` | `toolkit release mirror` |
 | `toolkit changelog format` | `toolkit release changelog` |
 | `toolkit changelog version` | `toolkit release bump` |
-| `toolkit conventions` | `toolkit convention` |
 | `toolkit rules` | `toolkit rule` |
 | `toolkit skills` | `toolkit skill` |
 | `toolkit skills gate` | `toolkit config get\|set skill.delivery.default` |

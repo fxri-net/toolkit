@@ -229,9 +229,9 @@ function fixConceptCatalog(root) {
   return writeIfChanged(root, rel, before, after)
 }
 
-// 载体索引：C-id 行按数值升序
-function fixConventionsIndex(root) {
-  const rel = ".tasks/conventions/index.md"
+// 公约索引：C-id 行按数值升序
+function fixCharterIndex(root) {
+  const rel = ".toolkit/charter/index.md"
   const before = read(root, rel)
   const lines = before.split("\n")
   const indexes = lines.map((line, index) => (/^\|\s*C-\d+\s*\|/.test(line) ? index : -1)).filter((index) => index >= 0)
@@ -257,7 +257,7 @@ export function runOrderFix(root) {
     ["skills/README.md", () => fixSkillTable(root, "skills/README.md")],
     ["docs/guide/skills.md", () => fixSkillTable(root, "docs/guide/skills.md")],
     ["concepts/catalog.json", () => fixConceptCatalog(root)],
-    [".tasks/conventions/index.md", () => fixConventionsIndex(root)],
+    [".toolkit/charter/index.md", () => fixCharterIndex(root)],
   ]
   for (const [rel, run] of tasks) {
     try {

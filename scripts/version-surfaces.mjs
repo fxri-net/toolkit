@@ -9,12 +9,6 @@ export function stringConstant(name) {
   return (text) => pattern.exec(text)?.[1] ?? null
 }
 
-// 入口壳版本是 { major, minor } 对象，按两段式文本归一
-export function entryVersionValue(text) {
-  const matched = /(?:const|let|var)\s+ENTRY_VERSION\s*(?::[^=\n]+)?=\s*\{\s*major:\s*(\d+),\s*minor:\s*(\d+)\s*\}/.exec(text)
-  return matched ? `${matched[1]}.${matched[2]}` : null
-}
-
 // 技能双写位：frontmatter metadata.version 与正文首部版本行
 export function skillVersionValues(text) {
   const frontmatter = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ""
@@ -64,12 +58,8 @@ export const STATIC_VERSION_SURFACES = [
       { kind: "contains", file: "docs/cli/docs-theme.md", text: (version) => `/* fxri-docs-theme: ${version} */` },
     ],
   }),
-  batch("carrier", "规范载体", "src/conventions/format.ts", "CARRIER_VERSION", {
-    content: ["src/conventions/format.ts"],
-  }),
-  batch("entry", "入口壳", "src/conventions/format.ts", "ENTRY_VERSION", {
-    extract: entryVersionValue,
-    content: ["src/conventions/format.ts"],
+  batch("charter", "项目公约", "src/charter/format.ts", "CHARTER_MARKER_VERSION", {
+    content: ["src/charter/format.ts"],
   }),
   batch("skill-shell", "技能薄壳", "src/skills/source/artifact.ts", "SKILL_SHELL_VERSION", {
     content: ["src/skills/source/artifact.ts"],
@@ -146,8 +136,7 @@ export const SKILL_TABLE_FILES = ["skills/README.md", "docs/guide/skills.md"]
 
 // 标记检查：标记值与对应常量一致
 export const MARKER_CHECKS = [
-  { label: "规范载体标记", marker: "toolkit-conventions", symbol: "CARRIER_VERSION", dirs: ["docs", "skills"] },
-  { label: "入口壳标记", marker: "toolkit-conventions-entry", symbol: "ENTRY_VERSION", dirs: ["docs", "skills"] },
+  { label: "项目公约标记", marker: "toolkit-charter", symbol: "CHARTER_MARKER_VERSION", dirs: ["docs", "skills"] },
   { label: "技能薄壳标记", marker: "toolkit-skill-shell", symbol: "SKILL_SHELL_VERSION", dirs: ["skills"] },
 ]
 

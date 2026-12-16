@@ -1,5 +1,5 @@
 // 技能分发的公共类型与常量：模块间共享的契约集中在此，避免各处重复声明导致口径漂移
-import { FALLBACK_SKILL_DIR } from "../conventions/entry"
+import { FALLBACK_SKILL_DIR } from "./project-dirs"
 import type { ContractVersion } from "../contract-version"
 // agent 注册表数据：随包分发，构建时内联，运行期无独立文件依赖
 import agentsRegistry from "../../schemas/agents.json"

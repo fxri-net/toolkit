@@ -1,7 +1,7 @@
 // skills 命令：技能分发、状态、卸载与来源管理的注册入口与报告打印
 import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { PROJECT_SKILL_DIRS } from "../conventions/entry"
+import { PROJECT_SKILL_DIRS } from "../skills/project-dirs"
 import { Option, type Command } from "commander"
 import { getHomeDir } from "../config"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"

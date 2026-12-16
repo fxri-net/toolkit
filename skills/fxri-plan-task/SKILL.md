@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.157"
+  version: "1.14.158"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,13 +15,13 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.157（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.158（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
 - 任何真实改动前（含单文件、单命令、线上低代码、数据、文档、设计稿、外部系统对象）；只读查询与无业务改动的命令不算改动，不建档。
 - 方案形成后判断是否有产物：有产物默认同步建档、完成后归档；无产物先询问是否开始并说明会同步建档。
-- 方案已确认、表达开始落地 / 登记记录的意图（建档 / 任务登记 / 落盘 / 归档 / 任务校验 / 规范载体迁移升级 / 记一下），或即将产生交付物改动前（含低代码 / 平台配置 / 数据变更）
+- 方案已确认、表达开始落地 / 登记记录的意图（建档 / 任务登记 / 落盘 / 归档 / 任务校验 / 项目公约迁移升级 / 记一下），或即将产生交付物改动前（含低代码 / 平台配置 / 数据变更）
 - 方案未确认时先出方案等确认，不建档；不用于会话收尾整场沉淀（fxri-plan-recap 模式一）、收尾动作本身、普通 TODO / issue / 日历待办与提交信息撰写
 - 任务现象命中概念触发词（如提交历史太乱、文档找不到重点、要多版本验证；示例非穷举），或遇到陌生做法、非常规流程时，先按语义判断并 `toolkit concept list --match <词>` 读采纳步骤，再按本技能建档
 - 一条需求跨两个及以上仓库、或同一批修正要落到多个项目时：先出跨仓协调表定仓与先后，再逐仓出计划表执行（见 `references/cross-repo-board.md`）
@@ -44,9 +44,9 @@ metadata:
 | 执行态入口体检（冲突 + 方案合规） | `references/conflict-check.md` | 其余 |
 | 判断方案适用哪些规范并留痕 | `references/norm-check.md` | 其余 |
 | `task check` / `status` 报可修复告警，判断是否问用户执行修复 | `references/warning-actions.md` | 其余 |
-| 读写或修订载体、处置存量或 v1 / v2 升级、落笔条文与文风 | 本技能 conventions 四篇（规则、读写、迁移、模板） | 无 |
+| 读写或修订项目公约、迁移旧载体、落笔条文与文风 | 本技能公约四篇（规格、读写、迁移、模板） | 无 |
 
-`references/task-spec.md`、`references/plan-table.md` 是规则真源，本文件只写流程；conventions 四篇见 `references/conventions-spec.md`（维护、迁移、模板为同目录 `conventions-*` 篇）。不涉场景不读；兄弟技能未装时读 `toolkit skill status`「技能源」目录同名文件。
+`references/task-spec.md`、`references/plan-table.md` 是规则真源，本文件只写流程；项目公约四篇见 `references/charter-spec.md`（维护、迁移、模板为同目录 `charter-*` 篇）。不涉场景不读；兄弟技能未装时读 `toolkit skill status`「技能源」目录同名文件。
 
 没有对应行就直接退出，不必读完。
 
@@ -104,7 +104,10 @@ metadata:
 - **不可逆动作先披露**：涉及删除 / 清理 / 覆盖 / 迁移时，影响范围节写明影响对象、不可恢复部分、回滚与需确认项；缺项不得请求开工授权（见 `fxri-base-safety` 技能）
 - **技能前置**：开工前按交付物加载对应技能（建档归档 / 发版 / 文档 / 不可逆动作等，示例非穷举）并执行 `toolkit usage record --skill <名>`；未加载即流程缺陷，补加载后再改交付物
 - 列出 `active/` 下全部 `.md`（含 `{YYYYMM}/` 一层），并核对 `archive/` 是否已有同主题任务
-- 读 conventions 载体（存在时）：只读 `index.md`，按索引行的适用面与归属读取命中的分册（或单一事实源）；**无命中即止，不兜底、不全读**；`history.md` / `retired.md` 按需读。旧单文件 `<任务区>/conventions.md` 兼容读取并提示迁移（见 `conventions-maintenance.md`）；载体不属任务，不为其建档
+- 读项目公约（存在时；`task init` 不创建公约，只有显式 `toolkit charter init --dir <目录>` 或旧数据迁移才生成）：
+  - 优先 `toolkit charter context --path <目标> --format json` 读取生效链与索引条目。需要条文时加 `--topic <主题>` 按外层到内层读取各层命中分册原文（标注层归属、不合并）。无 CLI 时按 `../fxri-base-charter/references/routing.md` 手工回退。
+  - 多层层级从目标路径祖先链叠加，同一条文冲突取最内层。只读 `index.md` 对应索引，按索引行的适用面与归属读取命中的分册（或单一事实源）。**无命中即止**，不兜底、不全读；`history.md` / `retired.md` 按需读。
+  - 旧版任务区载体只读兼容并提示运行 `toolkit charter upgrade` 迁移（见 `charter-maintenance.md`）。项目公约不属任务，不为其建档
 - **规范对照**：按 `references/norm-check.md` 判断本次命中哪些项目规范，把命中项与结论写进任务档的影响范围或验证方式。影响范围须有一行 `- 规范面：…` 逐项标注 `已同步` / `无触达（理由）`，缺该行时 `task check` 与 `task commit` 报错。体检通过后建档时即写入，不依赖事后补齐；无命中写理由。新概念 / 新事实先登记或请用户确认，不硬套旧条目
 - **同主题判别**（完整判别表见 `task-spec.md` §6.1）：active 同主题 → 更新原档；archive 有且本次不产生改动 → 不重复建档（仅修时间走 recap 模式三）；延续扩展 → 重新建档并标「延续 {原任务名}」。均无 → **建档后再动手**（硬前置）
 - 任务键（唯一键）`{YYYYMMDD}-{用户名}-{任务简述}`；多人同一需求共用一个文件
@@ -139,8 +142,8 @@ metadata:
 
 ### 5.5 任务级规范沉淀（归档后执行）
 
-- 读载体（只读 `index.md`，按命中归属读分册），判断是否产出可升格规范：用户明确要求把某做法长期固定为规则的（示例非穷举，按语义判定）、与既有规范重复印证的决策；无候选 → **完全静默**
-- 有候选 → 先问「哪些任务会遇到这条」（跨面归 `common`，否则归主题 / 端分册，`common` 不作暂存区）→ 输出给用户确认 → 写索引行（稳定 ID `C-<n>`）并把条文归位；语义修订、退休与存量迁移按 `conventions-maintenance.md` / `conventions-migration.md`，一次性决策留在任务正文
+- 读项目公约（只读 `index.md`，按命中归属读分册；多层层级从目标路径祖先链叠加，冲突取最内层），判断是否产出可升格规范：用户明确要求把某做法长期固定为规则的（示例非穷举，按语义判定）、与既有规范重复印证的决策；无候选 → **完全静默**
+- 有候选 → 先问「哪些任务会遇到这条」（跨面归 `common`，否则归主题 / 端分册，`common` 不作暂存区）→ 输出给用户确认 → 写索引行（稳定 ID `C-<n>`）并把条文归位；语义修订、退休与存量迁移按 `charter-maintenance.md` / `charter-migration.md`，一次性决策留在任务正文
 
 ### 6. 收尾边界
 

@@ -815,7 +815,7 @@ export function registerTasksCommands(program: Command): void {
   }
 
   // 批量 init：逐仓库初始化，单个失败不中断并汇总（产物各自落在子仓库内）
-  function runWorkspaceInit(options: { dir?: string; hooks?: boolean; agentsPointer?: boolean; dryRun?: boolean }): void {
+  function runWorkspaceInit(options: { dir?: string; hooks?: boolean; dryRun?: boolean }): void {
     try {
       assertWorkspaceInitDir(options.dir)
     } catch (e) {
@@ -833,7 +833,6 @@ export function registerTasksCommands(program: Command): void {
         const report = initWorkspace(resolveTasksPath(options.dir, repo), repo, {
           hooks: options.hooks,
           dryRun: options.dryRun,
-          agentsPointer: options.agentsPointer,
         })
         printInitReport(report, Boolean(options.dryRun))
       } catch (e) {
@@ -885,16 +884,15 @@ export function registerTasksCommands(program: Command): void {
     if (errors > 0) process.exitCode = 1
   }
 
-  // init：初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，幂等可重复执行）
+  // init：初始化项目任务区（生成任务区骨架与忽略 / prepare 钩子，幂等可重复执行；不自动创建项目公约）
   tasksCmd
     .command("init")
-    .description("初始化项目任务区（生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段与 prepare 刷新钩子）")
+    .description("初始化项目任务区（生成任务区骨架，补齐 .gitignore 片段与 prepare 刷新钩子；项目公约由 toolkit charter init 显式创建）")
     .option("--dir <path>", "任务目录（优先级：CLI 参数 > 配置 task.dir > 默认 .tasks）")
     .option("--no-save", "不把显式 --dir 写入项目层配置（默认写入，便于后续命令沿用）")
     .option("--no-hooks", "不写入 package.json 的 prepare 刷新钩子（默认写入，仅当本地依赖含 @fxri/toolkit）")
-    .option("--agents-pointer", "在已存在的 AGENTS.md 中追加规范入口指针块（默认不写）")
     .option("--dry-run", "只输出动作清单，不写盘")
-    .action(async (options: { dir?: string; save?: boolean; hooks?: boolean; agentsPointer?: boolean; dryRun?: boolean }) => {
+    .action(async (options: { dir?: string; save?: boolean; hooks?: boolean; dryRun?: boolean }) => {
       if (isWorkspaceContext() && options.dir === undefined) {
         runWorkspaceInit(options)
         return
@@ -902,13 +900,12 @@ export function registerTasksCommands(program: Command): void {
       if (options.dir === undefined && !(await ensureProjectSelected())) return
       try {
         // 与其余 task 子命令同口径：初始化时也尊重配置中已声明的外置任务目录
-        // 任务区相对路径以项目根为基准；落地位置（.gitignore / AGENTS.md / 入口壳）同样以项目根为准
+        // 任务区相对路径以项目根为基准；落地位置（.gitignore 等）同样以项目根为准
         const projectRoot = resolveProject(process.cwd()).root
         const tasksDir = resolveTasksPath(options.dir)
         const report = initWorkspace(tasksDir, projectRoot, {
           hooks: options.hooks,
           dryRun: options.dryRun,
-          agentsPointer: options.agentsPointer,
         })
         printInitReport(report, Boolean(options.dryRun))
         // 显式 --dir 默认持久化，后续命令无需重复传参；--no-save 时只初始化

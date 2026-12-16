@@ -404,7 +404,7 @@ describe("文档一致性：规划态与执行态分离", () => {
   // 技能写作的三条通用纪律：写前看体量、引用必须可解析、同一判据只留一处权威表述
   // 一段一行曾被套到脚本块上，导致文档站脚本被压成一行、构建失败：技能与载体都要写明豁免
   it("一段一行豁免代码块与脚本样式块，触达示例路径不加反引号", () => {
-    for (const file of ["skills/fxri-writing-docs/references/page-copy.md", ".tasks/conventions/docs.md"]) {
+    for (const file of ["skills/fxri-writing-docs/references/page-copy.md", ".toolkit/charter/docs.md"]) {
       const text = readDoc(file)
       expect(text, `${file} 未写代码块豁免`).toContain("不参与一段一行判定")
       expect(text, `${file} 未写脚本样式块豁免`).toContain("<script>")

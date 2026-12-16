@@ -20,7 +20,7 @@ export const PIPELINE_LAYERS: DiagramLayer[] = [
     nodes: [
       { id: "active", label: "进行中任务", to: "/cli/task", note: ".tasks/active/" },
       { id: "archive", label: "归档", to: "/cli/task", note: ".tasks/archive/" },
-      { id: "conventions", label: "规范载体", to: "/cli/convention", note: ".tasks/conventions/" },
+      { id: "charter", label: "项目公约", to: "/cli/charter", note: ".toolkit/charter/" },
       { id: "config", label: "项目配置", to: "/config", note: ".toolkitrc.json" },
       { id: "shell", label: "项目面技能薄壳", to: "/config/skill", note: ".agents/skills/" },
     ],
@@ -54,13 +54,13 @@ export const JOURNEY_LINKS: DiagramLink[] = [
   { id: "run", label: "执行", to: "/handbook", note: "按方案落地" },
   { id: "check", label: "校验", to: "/cli/task", note: "toolkit task check" },
   { id: "archive", label: "归档", to: "/cli/task", note: "toolkit task archive" },
-  { id: "distill", label: "规范沉淀", to: "/cli/convention", note: "能力终点" }
+  { id: "distill", label: "规范沉淀", to: "/cli/charter", note: "能力终点" }
 ]
 
 // 五类资产：写下什么 → 提炼什么 → 怎么让 AI 照做 → 在哪生效
 export const MODEL_LINKS: DiagramLink[] = [
   { id: "task", label: "任务文件", to: "/cli/task", note: "写下决策与交付" },
-  { id: "conventions", label: "规范载体", to: "/cli/convention", note: "从任务提炼规范" },
+  { id: "charter", label: "项目公约", to: "/cli/charter", note: "从任务提炼规范" },
   { id: "delivery", label: "技能与规则", to: "/cli/skill", note: "AI 技能 + 全局规则" },
   { id: "scope", label: "配置与作用域", to: "/cli/scope", note: "决定在哪生效" }
 ]

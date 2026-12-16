@@ -428,7 +428,7 @@ const parallelSteps = [
   // 仓库自检：一提交一归档——本次提交的校验已在 task commit 完成，历史审计只在推送范围或手动 --base 时执行
   { id: "commit-archive", label: "提交归档一致性（一提交一归档）", args: ["scripts/check-commit-archive.mjs"], skip: preflight ? "预检口径不扫历史（提交时已逐次校验）" : undefined },
   // 仓库自检：演进记录只允许在表格末尾追加，插到中间即失败
-  { id: "conventions-history", label: "演进记录追加位次", args: ["scripts/check-conventions-history.mjs"], skip: touched([".tasks/conventions/history.md"]) ? undefined : "未触及演进记录" },
+  { id: "charter-history", label: "演进记录追加位次", args: ["scripts/check-charter-history.mjs"], skip: touched([".toolkit/charter/history.md"]) ? undefined : "未触及演进记录" },
   // 仓库自检：清单顺序（命令注册表 / 总览 / 能力矩阵 / 技能表 / 概念目录与概念页 / 载体索引）
   { id: "order", label: "清单顺序（清单排序）", args: ["scripts/check-order.mjs"], skip: touched(["concepts/", "templates/rules/", "docs/.vitepress/", "scripts/order"], ["src/command-registry.ts"]) ? undefined : "未触及清单排序相关面" },
   // 仓库自检：src 下除 safe-remove 与缓存白名单外，禁止裸递归删除

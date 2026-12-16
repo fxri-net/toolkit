@@ -606,7 +606,7 @@ if (existsSync(join(root, "docs"))) {
 }
 
 // 事实注册表（C-48）：只校验结构，不解析散文路径——与本条「生成器不得正则解析源码结构」同口径
-const CONVENTIONS_COMMON = ".tasks/conventions/common.md"
+const CONVENTIONS_COMMON = ".toolkit/charter/common.md"
 if (existsSync(join(root, CONVENTIONS_COMMON))) {
   const section = /## C-48\.[^\n]*\n([\s\S]*)$/.exec(read(CONVENTIONS_COMMON))?.[1]
   if (!section) {
@@ -638,7 +638,7 @@ if (existsSync(join(root, CONVENTIONS_COMMON))) {
 }
 
 // 规范归属（AGENTS 质量门）：索引行必须写「何时适用：一句话要求」，纯「采用…」指针无法被 AI 路由
-const CONVENTIONS_INDEX = ".tasks/conventions/index.md"
+const CONVENTIONS_INDEX = ".toolkit/charter/index.md"
 if (existsSync(join(root, CONVENTIONS_INDEX))) {
   const lines = read(CONVENTIONS_INDEX).split("\n")
   const headerIndex = lines.findIndex((line) => /^\|\s*ID\s*\|\s*规则\s*\|\s*当前语义\s*\|\s*归属\s*\|\s*单一事实源\s*\|/.test(line))

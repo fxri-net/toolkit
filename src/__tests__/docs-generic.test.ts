@@ -17,7 +17,7 @@ function createFixture(files: Record<string, string>): string {
     join(root, "scripts", "docs-constraints.json"),
     `${JSON.stringify(
       {
-        businessWords: ["AI", "任务", "归档", "技能", "规范载体", "概念", "工作流", "委托语"],
+        businessWords: ["AI", "任务", "归档", "技能", "项目公约", "概念", "工作流", "委托语"],
         genericSurfaces: ["templates/docs-site"],
         allowedIdentifiers: ["toolkit", "fxri"],
       },

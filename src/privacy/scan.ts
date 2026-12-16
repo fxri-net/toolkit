@@ -3,8 +3,8 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { findLocalPaths, normalizeLocalPaths, resolveLocalPathLevel, type LocalPathLevel } from "./paths"
 
-// 扫描范围：目录递归 + 单文件；任务区单独由 tasksDir 指定（可外置或改名）
-const SCAN_DIRS = [".changeset", "docs", "skills", "templates/rules"]
+// 扫描范围：目录递归 + 单文件；任务区单独由 tasksDir 指定（可外置或改名），项目公约固定 `.toolkit/charter/`
+const SCAN_DIRS = [".changeset", "docs", "skills", "templates/rules", ".toolkit/charter"]
 const SCAN_FILES = ["README.md", "SPEC.md", "AGENTS.md"]
 // 只扫文本文件，避免把二进制当路径源
 const TEXT_EXT = new Set([".md", ".json", ".jsonl", ".txt", ".yml", ".yaml"])
@@ -27,8 +27,9 @@ export interface PrivacyScanReport {
   warnings: number
 }
 
-// 严重级：任务归档 / 规范载体与变更集阻断，其余只提示
+// 严重级：任务归档 / 项目公约与变更集阻断，其余只提示
 function levelOf(rel: string): "error" | "warn" {
+  if (rel.startsWith(".toolkit/charter/")) return "error"
   const parts = rel.split("/")
   if (parts[0] === ".changeset") return "error"
   if (parts.includes("active")) return "warn"
@@ -109,12 +110,12 @@ export interface PrivacyFixResult {
   normalized: number
 }
 
-// 自动归一：只改任务区（含归档与规范载体），文档与技能只报告不擅改；dryRun 只统计不改写
-// 任务区根按配置解析（可外置或改名），不再写死 .tasks
+// 自动归一：只改任务区（含归档）与项目公约，文档与技能只报告不擅改；dryRun 只统计不改写
+// 任务区根按配置解析（可外置或改名），不再写死 .tasks；项目公约固定项目根 `.toolkit/charter/`
 export function fixPrivacyPaths(root = process.cwd(), options: { dryRun?: boolean; tasksDir?: string } = {}): PrivacyFixResult {
   const files: string[] = []
   const tasksRoot = resolveTasksRoot(root, options.tasksDir)
-  const targets = ["active", "archive", "conventions"].map((name) => join(tasksRoot, name))
+  const targets = [...["active", "archive"].map((name) => join(tasksRoot, name)), join(root, ".toolkit", "charter")]
   const collected: string[] = []
   for (const abs of targets) collectFiles(abs, collected)
   let normalized = 0

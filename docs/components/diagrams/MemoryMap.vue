@@ -34,7 +34,7 @@ const MEMORY_LAYERS: MemoryLayer[] = [
     nodes: [
       { id: "task", label: "任务档", to: "/guide/tasks", note: "定稿即落档" },
       { id: "plan-table", label: "计划表", to: "/guide/tasks#计划表与进度汇报", note: "先落档、再排顺序" },
-      { id: "convention", label: "规范载体", to: "/guide/sessions#conventions-规范沉淀地", note: "会话经验沉淀成规范" },
+      { id: "charter", label: "项目公约", to: "/guide/sessions#项目公约沉淀地", note: "会话经验沉淀成规范" },
     ],
   },
 ]

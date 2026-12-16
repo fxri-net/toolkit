@@ -41,7 +41,7 @@ export function registerPrivacyCommands(program: Command): void {
   privacyCmd
     .command("scan")
     .description("扫描任务区 / 变更集 / 文档 / 技能里的本机绝对路径；档位为关闭（off）时跳过")
-    .option("--fix", "自动归一任务区与规范载体里的路径（文档与技能只报告）")
+    .option("--fix", "自动归一任务区与项目公约（.toolkit/charter/）里的路径（文档与技能只报告）")
     .option("--dry-run", "配合 --fix 只列出将改写的文件与处数，不写盘")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action(async (options: { fix?: boolean; dryRun?: boolean; format?: string }) => {

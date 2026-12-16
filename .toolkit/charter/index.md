@@ -1,4 +1,4 @@
-<!-- toolkit-conventions: v3.0 -->
+<!-- toolkit-charter: v1.0 -->
 # 项目协作规范索引
 
 > 本文件为规范载体唯一入口与唯一权威：只凭本表判断「本轮任务适用哪些规范」，再按「归属」读对应分册。
@@ -82,5 +82,5 @@
 
 - **载体形态**：以溯源索引式为主，个别无外部来源的条文落分册（见「单一事实源」列）。
 - **本项目**：单端 `toolkit`；条文按主题分册承载（见索引归属列），`common` 只放跨面原则。
-- **读写与维护**：读取与写入判定见 `skills/fxri-plan-task/references/conventions-spec.md`；退休条目看 `retired.md`，常规不读。
+- **读写与维护**：读取与写入判定见 `skills/fxri-plan-task/references/charter-spec.md`；退休条目看 `retired.md`，常规不读。
 - **技能已承载的条目不入索引**：规则全文已在随包 `skills/` 内的，直接按对应 SKILL.md 执行。

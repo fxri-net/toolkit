@@ -1,43 +1,26 @@
-// 规范载体（`.tasks/conventions/`）形态识别与结构解析：以结构判据为主、首行标记为辅
-// 载体结构规范见 skills/fxri-plan-task/references/conventions-spec.md；本模块只做识别与解析，不写盘
+// 项目公约（`.toolkit/charter/`）形态识别与结构解析：以结构判据为主、首行标记为辅
+// 公约数据模型见 fxri-base-charter 与 fxri-plan-task 的公约规格；本模块只做识别与解析，不写盘
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { readTextFile } from "../read-text"
-import { normalizeContractVersion, type ContractVersion } from "../contract-version"
+import { normalizeContractVersion } from "../contract-version"
 
-// 载体目录名与三个约定文件名；任务目录本身可外置，内部结构不变
-export const CONVENTIONS_DIR = "conventions"
+// 公约目录固定落项目根 `.toolkit/charter/`，与任务区解耦（任务区可外置或改名）
+export const CHARTER_DIR = ".toolkit/charter"
 export const INDEX_FILE = "index.md"
 export const HISTORY_FILE = "history.md"
 export const RETIRED_FILE = "retired.md"
+// 旧版 v1 单文件公约的文件名（仅迁移识别用）
 export const LEGACY_FILE = "conventions.md"
 
-// 载体结构版本与入口壳结构版本各自独立编号：载体仅破坏性结构变更时抬主版本
-// 版本统一两段式（C-61）：历史整数标记按 N.0 归一读取
-export const CARRIER_VERSION: ContractVersion = "3.0"
-// 入口壳标记版本为两段式：正文文案变更抬次版本、结构或协议变更抬主版本
-export interface EntryVersion {
-  major: number
-  minor: number
-}
-export const ENTRY_VERSION: EntryVersion = { major: 2, minor: 4 }
-
-// 版本文本：两段式固定主.次（v2.2），便于旧壳与新壳统一比较与展示
-export function entryVersionText(version: EntryVersion): string {
-  return `v${version.major}.${version.minor}`
-}
-
-// 版本比较：主版本优先，其次次版本；任一侧不可解析按 0.0 处理
-export function compareEntryVersion(left: EntryVersion, right: EntryVersion): number {
-  return left.major - right.major || left.minor - right.minor
-}
-
-// 形态标记：载体标记置 index.md 首行，入口壳标记随 frontmatter 之后（Agent Skills 标准要求 frontmatter 置顶）
-export const CARRIER_MARKER = `<!-- toolkit-conventions: v${CARRIER_VERSION} -->`
-export const ENTRY_MARKER = `<!-- toolkit-conventions-entry: ${entryVersionText(ENTRY_VERSION)} -->`
-
-export const CARRIER_MARKER_RE = /<!--\s*toolkit-conventions:\s*v(\d+(?:\.\d+)?)\s*-->/
-const ENTRY_MARKER_RE = /<!--\s*toolkit-conventions-entry:\s*v(\d+(?:\.\d+)?)\s*-->/
+// 公约结构版本：仅破坏性结构变更时抬主版本，两段式（C-61）
+export const CHARTER_MARKER_VERSION = "1.0"
+// 形态标记：置公约 index.md 首行
+export const CHARTER_MARKER = `<!-- toolkit-charter: v${CHARTER_MARKER_VERSION} -->`
+export const CHARTER_MARKER_RE = /<!--\s*toolkit-charter:\s*v(\d+(?:\.\d+)?)\s*-->/
+// 旧版载体标记：仅在迁移识别与升级替换时读取（标识运行期拼接，避免与当前术语混淆）
+export const LEGACY_MARKER_NAME = ["toolkit", "conventions"].join("-")
+export const LEGACY_MARKER_RE = new RegExp(`<!--\\s*${LEGACY_MARKER_NAME}:\\s*v(\\d+(?:\\.\\d+)?)\\s*-->`)
 
 // 索引表列头：`ID` 表 v2/v3 稳定标识，`#` 表 v1 序号；`当前语义` 为表格定位锚（v1/v2/v3 共有）
 export const ID_HEADER = "ID"
@@ -80,8 +63,8 @@ export const INDEX_TABLE_LINES = tableLines(INDEX_COLUMNS)
 // index.md 标题归一目标
 export const INDEX_TITLE = "# 项目协作规范索引"
 
-// 载体形态：v3 良构 / v2 合法存量 / v1 合法存量 / abnormal 形态异常（拒绝自动处理） / none 未初始化
-export type ConventionsForm = "v3" | "v2" | "v1" | "abnormal" | "none"
+// 公约形态：current 当前良构 / legacy 无标记旧形态 / abnormal 形态异常（拒绝自动处理） / none 未初始化
+export type ConventionsForm = "current" | "legacy" | "abnormal" | "none"
 
 // 表格块：表头行与数据行的 0 基行号一并返回，供改写方按行拼接
 export interface TableBlock {
@@ -105,7 +88,6 @@ export interface CarrierPresence {
   hasIndex: boolean
   hasHistory: boolean
   hasRetired: boolean
-  hasLegacy: boolean
   markerVersion: string | null
 }
 
@@ -115,7 +97,6 @@ export interface CarrierState extends CarrierPresence {
   indexFile: string
   historyFile: string
   retiredFile: string
-  legacyFile: string
   form: ConventionsForm
   header: string[]
   entries: IndexEntry[]
@@ -169,23 +150,14 @@ function firstLineMarkerVersion(content: string, re: RegExp): string | null {
   return m ? normalizeContractVersion(m[1] ?? "") : null
 }
 
-// 读载体标记版本（只看 index.md 首行）
-export function readCarrierVersion(content: string): string | null {
-  return firstLineMarkerVersion(content, CARRIER_MARKER_RE)
+// 读公约标记版本（只看 index.md 首行）
+export function readCharterVersion(content: string): string | null {
+  return firstLineMarkerVersion(content, CHARTER_MARKER_RE)
 }
 
-// 读入口壳标记版本：壳首部为 frontmatter，标记退居其后，故全文件扫描；两段式标记解析为主 / 次两条
-export function readEntryVersion(content: string): EntryVersion | null {
-  const m = ENTRY_MARKER_RE.exec(content)
-  if (!m) return null
-  const text = m[1] ?? ""
-  const [major, minor] = text.split(".")
-  return { major: Number(major), minor: Number(minor ?? 0) }
-}
-
-// 收集载体存在性与首行标记（不解析内容，供 check 等只读场景复用）
-export function readCarrierPresence(tasksDir: string): CarrierPresence {
-  const dir = join(tasksDir, CONVENTIONS_DIR)
+// 收集公约存在性与首行标记（不解析内容，供 check 等只读场景复用）
+export function readCarrierPresence(root: string): CarrierPresence {
+  const dir = join(root, CHARTER_DIR)
   const indexFile = join(dir, INDEX_FILE)
   const hasIndex = existsSync(indexFile)
   return {
@@ -193,19 +165,17 @@ export function readCarrierPresence(tasksDir: string): CarrierPresence {
     hasIndex,
     hasHistory: existsSync(join(dir, HISTORY_FILE)),
     hasRetired: existsSync(join(dir, RETIRED_FILE)),
-    hasLegacy: existsSync(join(tasksDir, LEGACY_FILE)),
-    markerVersion: hasIndex ? readCarrierVersion(readTextFile(indexFile)) : null,
+    markerVersion: hasIndex ? readCharterVersion(readTextFile(indexFile)) : null,
   }
 }
 
 // 形态判定（结构与标记不一致时一律判为异常，交由人工确认，不做静默归一）
 export function detectForm(hasIndex: boolean, hasHistory: boolean, idColumn: boolean, markerVersion: string | null): ConventionsForm {
   if (!hasIndex) return "none"
-  if (markerVersion === CARRIER_VERSION) return hasHistory && idColumn ? "v3" : "abnormal"
-  if (markerVersion === "2.0") return hasHistory && idColumn ? "v2" : "abnormal"
+  if (markerVersion === CHARTER_MARKER_VERSION) return hasHistory && idColumn ? "current" : "abnormal"
   if (markerVersion !== null) return "abnormal"
-  if (hasHistory) return idColumn ? "v2" : "abnormal"
-  return idColumn ? "abnormal" : "v1"
+  if (hasHistory) return idColumn ? "abnormal" : "abnormal"
+  return idColumn ? "abnormal" : "legacy"
 }
 
 // 是否为表格行（首尾带竖线）
@@ -345,10 +315,10 @@ function parseEntries(table: TableBlock): IndexEntry[] {
   return entries
 }
 
-// 读载体完整状态：存在性 + 形态判定 + 索引表解析
-export function readCarrier(tasksDir: string): CarrierState {
-  const presence = readCarrierPresence(tasksDir)
-  const dir = join(tasksDir, CONVENTIONS_DIR)
+// 读公约完整状态：root 为项目根，公约目录固定 `.toolkit/charter/`
+export function readCarrier(root: string): CarrierState {
+  const presence = readCarrierPresence(root)
+  const dir = join(root, CHARTER_DIR)
   const indexFile = join(dir, INDEX_FILE)
   const content = presence.hasIndex ? readTextFile(indexFile) : ""
   const table = presence.hasIndex ? parseIndexTable(content.split(/\r?\n/)) : null
@@ -362,7 +332,6 @@ export function readCarrier(tasksDir: string): CarrierState {
     indexFile,
     historyFile: join(dir, HISTORY_FILE),
     retiredFile: join(dir, RETIRED_FILE),
-    legacyFile: join(tasksDir, LEGACY_FILE),
     form: detectForm(presence.hasIndex, presence.hasHistory, idColumn, presence.markerVersion),
     header,
     entries,
@@ -409,10 +378,10 @@ export const HISTORY_ANCHOR_HEADER = "修订来源任务"
 // 演进记录表列名集合：表头行与分隔行由此单源派生，首格与索引表同为稳定 ID；导出供形态检测逐格比对
 export const HISTORY_COLUMNS = [ID_HEADER, REVISION_HEADER, HISTORY_ANCHOR_HEADER]
 export const HISTORY_TABLE_HEADER = headerRow(HISTORY_COLUMNS)
-// 表语义边界：只记规范语义变更，载体结构升级、入口壳增删与条目退休均不入表（退休见 retired.md）
+// 表语义边界：只记规范语义变更，公约结构升级、旧入口壳清理与条目退休均不入表（退休见 retired.md）
 export const HISTORY_BOUNDARY_LINE =
-  "> 表语义边界：本表只记**规范语义变更**；载体结构升级、入口壳生成 / 删除、条目退休均不入表（退休见 `retired.md`）。"
-// 元规则引语：留痕与源头变更同步机制（与 conventions-spec §3.2 模板同源）
+  "> 表语义边界：本表只记**规范语义变更**；公约结构升级、旧入口壳清理、条目退休均不入表（退休见 `retired.md`）。"
+// 元规则引语：留痕与源头变更同步机制（与公约规格模板同源）
 export const HISTORY_INTRO_LINE =
   "> 元规则：规则语义变更时不得覆盖旧语义直接丢史——在「演进记录」追加一条（规则 ID → 修订内容 → 修订来源任务；修订内容新立条目直接写其语义、语义变更写「旧语义」→「新语义」），`index.md` 索引表只保留当前语义；规则层源头变更（`AGENTS.md` / `docs/rules/ai.md` / skills 条文）随该变更同批落盘。"
 
@@ -425,10 +394,10 @@ ${HISTORY_BOUNDARY_LINE}
 ${tableLines(HISTORY_COLUMNS)}
 `
 
-// 退休台账标题、元规则与表头（v3 独立成文件，属 Z3 归档、不进常规读面）
+// 退休台账标题、元规则与表头（独立成文件，属 Z3 归档、不进常规读面）
 export const RETIRED_TITLE = "# 规范退休记录"
 export const RETIRED_META_LINE =
-  "> 元规则：条目作废即从 `index.md` 迁出至本表并冻结退休时语义；编号不回收（见 conventions-spec §8）。本表属 Z3 归档、不进常规读面。"
+  "> 元规则：条目作废即从 `index.md` 迁出至本表并冻结退休时语义；编号不回收（见项目公约规格 §8）。本表属 Z3 归档、不进常规读面。"
 // 退休台账表列名集合：表头行与分隔行由此单源派生；导出供形态检测逐格比对
 export const RETIRED_COLUMNS = [ID_HEADER, NAME_HEADER, RETIRED_ANCHOR_HEADER, OWNER_HEADER, SUCCESSOR_HEADER, RETIRED_TASK_HEADER, TEXT_DEST_HEADER]
 export const RETIRED_TABLE_HEADER = headerRow(RETIRED_COLUMNS)

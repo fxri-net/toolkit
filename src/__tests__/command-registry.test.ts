@@ -13,7 +13,7 @@ import { registerCleanCommands } from "../commands/clean"
 import { registerConceptCommands } from "../commands/concept"
 import { registerCapabilityCommands } from "../commands/capability"
 import { registerChangelogCommands } from "../commands/release"
-import { registerConventionsCommands } from "../commands/convention"
+import { registerCharterCommands } from "../commands/charter"
 import { registerConfigCommands } from "../commands/config"
 import { registerDocsCommands } from "../commands/docs"
 import { registerPrivacyCommands } from "../commands/privacy"
@@ -33,7 +33,7 @@ function buildProgram(): Command {
   registerConceptCommands(program)
   registerCapabilityCommands(program)
   registerSkillsCommands(program)
-  registerConventionsCommands(program)
+  registerCharterCommands(program)
   registerConfigCommands(program)
   registerDocsCommands(program)
   registerPrivacyCommands(program)

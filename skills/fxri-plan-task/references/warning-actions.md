@@ -20,11 +20,12 @@
 
 | 告警 | 修复命令 | 说明 |
 | --- | --- | --- |
-| 入口壳版本 / 正文漂移、本地配置未 gitignore、运行时产物未 gitignore | `toolkit task init` | 幂等；只写已存在壳与忽略行 |
+| 本地配置未 gitignore、运行时产物未 gitignore | `toolkit task init` | 幂等；只写忽略行，不创建项目公约、不写旧版规范入口 |
 | 任务区归档块 / BOM / 表格填充 | `toolkit task normalize --fix` | 只改任务区，可重复执行 |
-| 规范载体表格填充、索引单元格形态 | `toolkit convention format` | 幂等，跳过代码块；语义列只报不改 |
-| 载体 v1/v2、旧段名、旧工程脚本、技能旧名、旧 `.bak` | `toolkit upgrade` | 自带预览 / 确认 / 备份 / `--restore` |
-| 技能待收敛（缺失 / 悬空 / 副本漂移 / 入口壳过期） | `toolkit skill install` | 只补齐已选技能与目标 |
+| 项目公约表格填充与可确定单元格 | `toolkit charter format`（`--path <目标>`、`--check` 只读校验） | 幂等，跳过代码块；归一表格紧凑与可确定单元格（链接化 / 去包裹 / 去引号），语义列缺全角冒号只报不改 |
+| 旧版任务区载体残留、旧版规范入口 / `AGENTS.md` 指针块 | `toolkit charter upgrade`（`--check` / `--dry-run` 预演） | 迁移到 `.toolkit/charter/` 并清理旧落点，不覆盖已有公约 |
+| 旧段名、旧工程脚本、技能旧名、旧 `.bak` | `toolkit upgrade` | 自带预览 / 确认 / 备份 / `--restore` |
+| 技能待收敛（缺失 / 悬空 / 副本漂移） | `toolkit skill install` | 只补齐已选技能与目标 |
 | 规则快照与当前版本不一致 | `toolkit rule sync` | 重写项目内规则快照 |
 | 使用索引与事件不一致、重复事件 | `toolkit usage data rebuild` / `toolkit usage data dedupe` | 派生数据，可重建 |
 | 任务区本机路径 | `toolkit privacy scan --fix`（仅任务区） | 文档 / 技能中的路径仍人工处理 |
@@ -53,7 +54,7 @@ TTY 下用选择器，默认停在第一项；非 TTY / CI 只打印三项与推
 
 ## 只报告，不提议
 
-- 变更集缺类型前缀 / 裸行、规范载体异常形态、索引语义警告、历史 ID 补录；
+- 变更集缺类型前缀 / 裸行、项目公约异常形态、索引语义警告、索引单元格形态、历史 ID 补录；
 - CI 配置里的旧命令、文档导航 / 产物 / 死链、规则锚点、任务依赖环；
 - 文档 / 技能里的本机路径、无法自动改的 `.gitignore` 覆盖、`git rm --cached` 等；
 - 项目产物卫生（疑似分裂的项目产物 / 嵌套仓库）：处置是合并旧落点或加 `--project` 指定项目根，没有单命令修复；嵌套仅在父仓库跟踪子仓文件时出现。

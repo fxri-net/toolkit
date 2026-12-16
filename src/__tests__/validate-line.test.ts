@@ -130,19 +130,19 @@ describe("CheckIssue.line 行号定位", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("登记 .tasks/conventions/ 后不再报载体错误", () => {
+  it("登记 .toolkit/charter/ 后不再报载体错误", () => {
     const dir = makeTasksDir("fxts-tk-face-")
     writeActiveTask(dir, "20260903-唐启云-载体.md", {
-      body: "## 影响范围\n\n- 文件：src/a.ts、.tasks/conventions/index.md\n\n- 规范面：载体 已同步",
+      body: "## 影响范围\n\n- 文件：src/a.ts、.toolkit/charter/index.md\n\n- 规范面：载体 已同步",
     })
     expect(validateTasks(dir).issues.some((i) => i.message.includes("载体已同步"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("自定义任务区同样识别 conventions/ 载体", () => {
+  it("自定义任务区同样识别 .toolkit/charter/ 公约", () => {
     const dir = makeTasksDir("fxts-tk-face-")
     writeActiveTask(dir, "20260903-唐启云-载体.md", {
-      body: "## 影响范围\n\n- 文件：tasks/web/conventions/index.md\n\n- 规范面：载体 已同步",
+      body: "## 影响范围\n\n- 文件：tasks/web/.toolkit/charter/index.md\n\n- 规范面：载体 已同步",
     })
     expect(validateTasks(dir).issues.some((i) => i.message.includes("载体已同步"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })

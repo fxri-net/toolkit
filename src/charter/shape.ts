@@ -1,6 +1,6 @@
-// 载体表形态偏离检测：S1 索引表列集合、S2 演进记录 / 退休台账表头、S3 载体文件内表头与分隔行列数、S4 分册残留「确立来源」子项、S5 演进记录「修订内容」列禁用语料、S6–S8 / S10 索引表单元格形态
-// 供 conventions status 与 tasks check 共用，两处只做各自的路径与级别渲染，判据不各写一份
-// 只报不改：命中的偏离一律交人工确认后按 conventions-spec 归一
+// 公约表形态偏离检测：S1 索引表列集合、S2 演进记录 / 退休台账表头、S3 公约文件内表头与分隔行列数、S4 分册残留「确立来源」子项、S5 演进记录「修订内容」列禁用语料、S6–S8 / S10 索引表单元格形态
+// 供任务体检共用，本模块只报偏离，路径与级别由调用方渲染
+// 只报不改：命中的偏离一律交人工确认后按项目公约规格归一
 import { existsSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
 import { readTextFile } from "../read-text"
@@ -52,18 +52,18 @@ function cellsText(cells: string[]): string {
   return cells.map((cell) => `「${cell}」`).join("")
 }
 
-// S1：v3 索引表列集合须恰为 INDEX_COLUMNS（列集合与次序），漂移即报
+// S1：索引表列集合须恰为 INDEX_COLUMNS（列集合与次序），漂移即报
 function indexColumnDefects(state: CarrierState): ShapeDefect[] {
   if (sameCells(state.header, INDEX_COLUMNS)) return []
   return [
     {
       file: state.indexFile,
-      message: `${INDEX_FILE} 索引表列集合偏离 v3 规范：应恰为 ${cellsText(INDEX_COLUMNS)}，实为 ${cellsText(state.header)}；请人工确认后按 conventions-spec 归一`,
+      message: `${INDEX_FILE} 索引表列集合偏离公约规范：应恰为 ${cellsText(INDEX_COLUMNS)}，实为 ${cellsText(state.header)}；请人工确认后按项目公约规格归一`,
     },
   ]
 }
 
-// S2：v3 下演进记录 / 退休台账表头整行须与单源列集合逐格一致（仅在表被定位时比对）
+// S2：演进记录 / 退休台账表头整行须与单源列集合逐格一致（仅在表被定位时比对）
 function ledgerDefects(state: CarrierState): ShapeDefect[] {
   const defects: ShapeDefect[] = []
   const ledgers: [string, string, string[], string][] = [
@@ -77,7 +77,7 @@ function ledgerDefects(state: CarrierState): ShapeDefect[] {
     defects.push({
       file,
       line: table.headerLine + 1,
-      message: `${label} 表头偏离 v3 规范：应恰为 ${cellsText(columns)}，实为 ${cellsText(table.header)}；请人工确认后按 conventions-spec 归一`,
+      message: `${label} 表头偏离公约规范：应恰为 ${cellsText(columns)}，实为 ${cellsText(table.header)}；请人工确认后按项目公约规格归一`,
     })
   }
   return defects
@@ -100,7 +100,7 @@ function columnCountDefects(state: CarrierState): ShapeDefect[] {
     defects.push({
       file,
       line: first.line,
-      message: `${basename(file)} 第 ${first.line} 行表头与分隔行列数不一致（表头 ${first.headerCols} 列 / 分隔行 ${first.sepCols} 列）${extra}：请按 conventions-spec 归一`,
+      message: `${basename(file)} 第 ${first.line} 行表头与分隔行列数不一致（表头 ${first.headerCols} 列 / 分隔行 ${first.sepCols} 列）${extra}：请按项目公约规格归一`,
     })
   }
   return defects
@@ -125,13 +125,13 @@ function straySourceDefects(state: CarrierState): ShapeDefect[] {
     defects.push({
       file,
       line: first,
-      message: `${basename(file)} 第 ${first} 行残留「确立来源」子项${extra}：来源由索引行与 history.md / retired.md 承载，分册内不重复；请人工确认后按 conventions-spec 归一`,
+      message: `${basename(file)} 第 ${first} 行残留「确立来源」子项${extra}：来源由索引行与 history.md / retired.md 承载，分册内不重复；请人工确认后按项目公约规格归一`,
     })
   }
   return defects
 }
 
-// S5：v3 下 history.md「修订内容」列不得含禁用语料（自指套话 / 重复索引列的条文去向），报首个命中行
+// S5：history.md「修订内容」列不得含禁用语料（自指套话 / 重复索引列的条文去向），报首个命中行
 function historyWordingDefects(state: CarrierState): ShapeDefect[] {
   if (!existsSync(state.historyFile)) return []
   const table = findTable(readTextFile(state.historyFile).split(/\r?\n/), HISTORY_ANCHOR_HEADER)
@@ -150,7 +150,7 @@ function historyWordingDefects(state: CarrierState): ShapeDefect[] {
     {
       file: state.historyFile,
       line: first,
-      message: `${HISTORY_FILE} 第 ${first} 行「修订内容」列含禁用语料${extra}：不得写自指套话（如「（本次起入表）」「新立条目：」）或重复索引列的条文去向；请人工确认后按 conventions-spec §3.2 归一`,
+      message: `${HISTORY_FILE} 第 ${first} 行「修订内容」列含禁用语料${extra}：不得写自指套话（如「（本次起入表）」「新立条目：」）或重复索引列的条文去向；请人工确认后按项目公约规格 §3.2 归一`,
     },
   ]
 }
@@ -179,13 +179,13 @@ function indexCellDefects(state: CarrierState): ShapeDefect[] {
   if (sourceSample) {
     report(
       sourceRows.map((row) => row.line),
-      `${INDEX_FILE}「${SOURCE_HEADER}」列写成了裸路径或行内代码（如 ${sourceSample}）：能落到具体文件的写相对链接，通配与不存在项才写行内代码；执行 toolkit convention format 可机械归一`,
+      `${INDEX_FILE}「${SOURCE_HEADER}」列写成了裸路径或行内代码（如 ${sourceSample}）：能落到具体文件的写相对链接，通配与不存在项才写行内代码；执行 toolkit charter format 可机械归一`,
     )
   }
 
   const ownerRows = rows.filter((row) => hasWrappedOwner(row.owner))
   if (ownerRows.length > 0) {
-    report(ownerRows.map((row) => row.line), `${INDEX_FILE}「${OWNER_HEADER}」列含反引号或链接（如 ${ownerRows[0]!.owner}）：该列只填裸值；执行 toolkit convention format 可机械归一`)
+    report(ownerRows.map((row) => row.line), `${INDEX_FILE}「${OWNER_HEADER}」列含反引号或链接（如 ${ownerRows[0]!.owner}）：该列只填裸值；执行 toolkit charter format 可机械归一`)
   }
 
   const semanticRows = rows.filter((row) => !hasRoutingColon(row.semantic))
@@ -238,7 +238,7 @@ function indexBreakDefects(state: CarrierState): ShapeDefect[] {
         {
           file: state.indexFile,
           line: index + 1,
-          message: `${INDEX_FILE} 第 ${index + 1} 行前存在空行或非表格行，索引表被隔断：该条及后续条目不会被解析；删除断行后重跑 convention status`,
+          message: `${INDEX_FILE} 第 ${index + 1} 行前存在空行或非表格行，索引表被隔断：该条及后续条目不会被解析；删除断行后重跑 toolkit charter status`,
         },
       ]
     }
@@ -294,11 +294,11 @@ function sourceSelfIdDefects(state: CarrierState): ShapeDefect[] {
   return defects
 }
 
-// 载体表形态检测入口：无 index.md 一律无偏离；文风与列集合类只在 v3 校验，列数脱节对任何形态都校验
+// 公约表形态检测入口：无 index.md 一律无偏离；文风与列集合类只在当前形态校验，列数脱节对任何形态都校验
 export function detectShapeDefects(state: CarrierState): ShapeDefect[] {
   if (!state.hasIndex) return []
   const defects: ShapeDefect[] = []
-  if (state.form === "v3")
+  if (state.form === "current")
     defects.push(
       ...indexColumnDefects(state),
       ...ledgerDefects(state),

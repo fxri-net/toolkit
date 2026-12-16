@@ -4,7 +4,7 @@
 
 ## 一句话
 
-所有落点（`.tasks/`、`.toolkit/`、`.gitignore` 片段、技能入口壳、回收站）都从**项目根**派生，不看当前目录。在仓库子目录执行与在仓库根执行结果一致；多个项目并列时先按唯一信号**自动选中**，推断不出才需要你选。
+所有落点（`.tasks/`、`.toolkit/`、`.gitignore` 片段、项目面技能目录、回收站）都从**项目根**派生，不看当前目录。在仓库子目录执行与在仓库根执行结果一致；多个项目并列时先按唯一信号**自动选中**，推断不出才需要你选。
 
 ## 项目根怎么判定
 
@@ -45,7 +45,7 @@
 规范与写入的归属单位是**目标项目**，不是会话根：
 
 - 操作落在某个项目（git 仓库或项目标志目录）：规范、任务区与技能都按该项目生效，行为与单仓一致。
-- 同一会话可以跨项目操作：每个被操作对象按它所属项目的规范执行，不把一个项目的规范套到另一个项目；跨项目时先解析目标项目根，先加载其规范入口壳（项目级 `toolkit-conventions`），入口壳不可用时再读 `conventions/index.md`。
+- 同一会话可以跨项目操作：每个被操作对象按它所属项目执行，不把一个项目的规范套到另一个项目；跨项目时按目标路径解析各祖先目录的 `.toolkit/charter/index.md`（全局技能 `fxri-base-charter` 或 `toolkit charter context --path <目标>`），外层到内层叠加，冲突取最内层，与会话根无关。
 - 跨项目规范是临时作用域：切换目标项目时重读新项目索引，上一项目的项目级条文立即失效，不沿用、不持久记录；LLM 上下文不能物理清空已读内容，真隔离需新会话或容器。
 - 会话根是容器（多仓工作区）：按只读汇总使用；写命令仍会按唯一信号自动选仓，显式 `--project` 更稳。
 - 容器根不放任何项目的规范条文；项目规范只住项目内。需要让容器会话知道「在哪个项目按哪个规范」时，用 `workspace init` 生成零规范路由壳。
@@ -55,14 +55,14 @@
 ```sh
 toolkit workspace              # 容器列项目清单；项目内打印项目根
 toolkit workspace open ../api  # 取项目根与切换指引
-toolkit workspace context      # 任务区、规范载体入口、规则与项目面技能
+toolkit workspace context      # 任务区、项目公约入口、规则与项目面技能
 ```
 
 ```sh
 toolkit workspace init         # 生成/刷新根路由壳（按当前 agent）
 ```
 
-`workspace open` 只打印项目根与指引，不改变当前会话；跨项目时先解析目标项目根并读其规范入口。
+`workspace open` 只打印项目根与指引，不改变当前会话；跨项目时按目标路径读项目公约生效链，目标路径变化时重读。
 
 ## 根目录带 .git 的容器
 
@@ -107,7 +107,7 @@ toolkit workspace init          # 生成根路由壳
 
 - 默认按当前上下文判定：项目内作用于该项目；工作区根下 `task` / `task list` / `task stats` 自动逐项目聚合，`task init` / `task check` 自动逐项目批量。
 - `--project <路径>`：显式指定项目根，等价 `FX_TOOLKIT_PROJECT`，优先级高于一切推断；单仓、多仓工作区与嵌套仓库都可用。选中后 `task.dir` 等项目配置按该项目根读取，不再沿用执行目录配置。
-- 项目级命令（`release`、`privacy scan`、`convention status` 等）同样按此口径选仓；工作区根歧义时列候选并给 `--project`，不按容器目录执行。
+- 项目级命令（`release`、`privacy scan`、`charter status` 等）同样按此口径选仓；工作区根歧义时列候选并给 `--project`，不按容器目录执行。
 
 ```sh
 toolkit task init                    # 工作区根自动逐项目初始化
@@ -127,13 +127,13 @@ toolkit task check --project ../api  # 指定基准仓库，收窄到单仓
 
 ```text
 <工作区>/.tasks/
-├── web/{active,archive,conventions}
-└── api/{active,archive,conventions}
+├── web/{active,archive}
+└── api/{active,archive}
 ```
 
 前端 `.toolkitrc.json` 写 `"task": { "dir": "../.tasks/web" }`，后端写 `../.tasks/api`；随后在各仓执行一次 `toolkit task init --dir ../.tasks/web`。`init` 会把该目录写入项目层配置，后续命令不必再传 `--dir`；`--no-save` 只初始化、不写配置。
 
-⚠️ 不要让多个项目写同一个 `active/archive/conventions` 目录：任务列表、归档与规范会混在一起，归档还会带走其它项目的任务。各项目 `task.dir` 指向共享根下的独立子目录即可。
+⚠️ 不要让多个项目写同一个 `active/archive` 目录：任务列表与归档会混在一起，归档还会带走其它项目的任务。各项目 `task.dir` 指向共享根下的独立子目录即可；项目公约固定在各自项目根 `.toolkit/charter/`，不随共享任务根移动。
 
 工作区批量命令逐仓读取各自的 `task.dir`，显式 `--dir` 按单目标处理；`task init --dir` 与 `config set task.dir` 会在写入时提示一次共享根建议，业务命令与常规校验不重复提示。共享根建议自身作为 git 仓库管理，子仓提交与 `--staged` 不覆盖任务区。
 

@@ -1,0 +1,95 @@
+---
+title: 项目公约（charter）
+---
+
+# 项目公约（charter）
+
+> 项目公约（Charter）的读取路由、显式初始化、表格与索引单元格归一、只读体检与旧数据迁移。数据固定在项目根 `.toolkit/charter/`，按目标路径祖先链分层生效；路由与体检只读，不自动初始化。
+
+```bash
+toolkit charter context --path . --format json # 只读：解析生效链与索引条目（JSON 输出）
+toolkit charter context --path src/app.ts --topic docs # 只读：返回各层命中的 docs 分册原文
+toolkit charter init --dir ./repo     # 显式初始化：在指定项目目录建 .toolkit/charter/index.md 骨架
+toolkit charter format --check        # 只读校验形态与单元格；需归一时退出码 1
+toolkit charter format --dry-run      # 预演：只报告将归一的文件与行数
+toolkit charter status --path ./repo  # 只读体检：公约层、旧任务区公约残留、旧入口壳与忽略规则
+toolkit charter status --format json  # JSON 输出：层、条目、主题分册、体检项与结论
+toolkit charter upgrade --dry-run     # 预演：旧任务区公约迁移到 .toolkit/charter/ 并清理旧入口壳
+toolkit charter upgrade               # 执行旧数据迁移（保留条目、历史与退休记录）
+```
+
+裸 `toolkit charter` 打印本域帮助（列出 5 个子命令）。
+
+| 子命令 | 行为 |
+| --- | --- |
+| `context` | 按目标路径解析生效链与索引条目，`--topic` 返回各层命中分册原文；默认只读 |
+| `init` | 显式初始化 `.toolkit/charter/index.md` 骨架；必须用 `--dir` 指定目标目录 |
+| `format` | 归一公约表格紧凑形态与索引表可确定单元格（链接化 / 去包裹 / 去引号）；`--check` 只读校验，`--dry-run` 只报告不写盘 |
+| `status` | 只读体检：公约层、旧任务区公约残留、旧入口壳、AGENTS 指针块与 gitignore 覆盖 |
+| `upgrade` | 把旧任务区公约迁移到 `.toolkit/charter/` 并清理旧入口壳；`--check` 与 `--dry-run` 只读 |
+
+## 数据模型
+
+- **固定位置**：项目公约在项目根的 `.toolkit/charter/` 下，与任务区目录配置 `task.dir` 解耦。公约是项目数据，应由 git 跟踪；被 `.gitignore` 覆盖时 `status` 会告警。
+- **入口文件**：`index.md` 是唯一入口与权威，首行形态标记为 `<!-- toolkit-charter: v1.0 -->`。只凭索引表判断适用哪些条文，再按归属读分册。
+- **分册**：`common.md` 承载跨主题通用原则，其余按主题命名的 `.md` 为分册；分册名即归属名。索引表列固定为 `ID`、`规则`、`当前语义`、`归属`、`单一事实源`。
+- **归档面**：`history.md` 记录语义演进，只追加、不改旧行。`retired.md` 是退休台账，冻结已作废条文退休时的语义与去向。
+- **不自动生成**：`toolkit task init` 与 `toolkit init` 只建任务区，不创建项目公约，也不生成项目内入口壳或 AGENTS.md 指针块。公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建。
+
+## 祖先链与分层继承
+
+- **目标路径**：解析起点是目标路径；目标是文件时取父目录，目标是目录时取自身，目标不存在时取父目录。没有指定路径时默认当前工作目录。
+- **向上遍历**：从起点目录起逐级检查每个祖先目录的 `.toolkit/charter/index.md`，凡存在都纳入生效链。遇到旧版任务区公约（任务目录下的 `conventions` 目录）时只读识别为旧任务区公约层并提示迁移。
+- **边界**：向上直到用户主目录（含）或文件系统根停止，不越出用户目录读取系统级目录。链只由目标路径的祖先决定，与会话根、git 仓库根无关。
+- **叠加与冲突**：生效链按外层到内层排列，不冲突的层全部生效，外层提供通用基线、内层补充或细化；同一条文冲突时以最内层为准，各层文件不合并。
+- **只读路由**：路由与读取不写盘、不创建目录、不自动初始化，没有公约即跳过。兄弟目录互不影响，不扫描子目录或其他仓库。
+
+## 子命令细节
+
+### 读取上下文（context）
+
+- 参数：`--path <path>` 指定目标路径（默认当前目录），`--topic <topic>` 指定主题名称、分册文件名或条目 ID / 规则名，`--format json` 输出统一信封。
+- `data` 含 `target`、`layers[]`（每层含 `dir`、`root`、`legacy`、`markerVersion`、`entries[]`）与 `topics[]`（`layer`、`file`、`content`）。
+- 文本输出先生效链（外层到内层，逐层标注路径、版本与条目数），指定 `--topic` 时再按层输出命中分册原文全文，不截断、不合并。
+- 旧载体层带「旧载体，建议迁移」标注；找不到任何公约时明确回「未找到项目公约」，不伪装成功。
+
+### 显式初始化（init）
+
+- 参数：`--dir <path>` 必填，指定目标项目目录；省略时直接报错退出，不默认作用于当前目录或会话根。
+- 在目标目录下创建 `.toolkit/charter/index.md` 骨架（含首行形态标记与五列空索引表），返回 `dir`、`indexFile` 与 `created`。
+- 目标目录不存在、目标不是目录或项目公约已存在时，在写盘前报错退出。
+
+### 形态归一（format）
+
+- 扫描各生效层的 `index.md`、主题分册、`history.md` 与 `retired.md`（跳过 fenced code block），把表格行压成紧凑形态（单元格间单空格）。
+- 索引表另做可确定单元格归一：单一事实源的可解析 `.md` 转为相对链接，归属去反引号与链接包裹，规则列去首尾引号；当前语义缺全角冒号或写成纯指针只告警不改写。
+- 单一事实源目标不可解析或指向不存在的相对路径时列入 `warnings` 只报不改，不写出死链；`history.md`、`retired.md` 与分册只做表格紧凑，不改单元格语义。
+- 参数：`--path <path>` 指定目标路径（默认当前目录），`--check` 只读校验（需归一时退出码 1），`--dry-run` 预演，`--format json` 输出统一信封。
+- `data` 含 `status`（`already-compact` / `needs-format` / `formatted`）、`target`、`files`、`changedFiles`、`changedLines`、`changes[]`（`file`、`lines`）与 `warnings[]`。
+
+### 只读体检（status）
+
+- 参数：`--path <path>` 指定目标路径（默认当前目录），`--format json` 输出统一信封。
+- 体检项覆盖：旧任务区公约残留、旧版项目入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`。
+- `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings` 与 `summary`。
+- 文本首行给一句话结论，再列生效链与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约时只回单条结论。
+
+### 旧数据迁移（upgrade）
+
+- 把旧版任务区公约迁移到项目根 `.toolkit/charter/`：支持 v1 单文件（任务目录下的 `conventions.md`）与 v2 / v3 目录（任务目录下的 `conventions` 目录），也支持自定义任务目录（`--dir`）。
+- 保留条目、`history.md`、`retired.md` 与分册原文，只改路径与首行标记为 `<!-- toolkit-charter: v1.0 -->`；不按内容语义合并或重写条文。
+- 同时清理旧入口壳（项目级技能目录下的旧入口壳目录）与 `AGENTS.md` 旧指针块，并清理旧任务区公约目录或单文件。
+- 参数：`--dir <path>` 指定任务目录（默认按项目配置），`--check` 只读检查，`--dry-run` 预演，`--format json` 输出统一信封。
+- `data` 含 `status`（`none` / `migrated` / `would-migrate`）、`tasksDir`、`legacyDir`、`legacyFile`、`targetDir`、`actions[]` 与 `cleaned[]`。
+- 找不到旧任务区公约时返回 `none` 并提示无需迁移；目标 `.toolkit/charter/index.md` 已存在时拒绝自动合并并报错退出，需人工确认。
+
+## 只读边界
+
+- 只读操作：`context`、`status`、`format --check`、`format --dry-run`、`upgrade --check`、`upgrade --dry-run` 均不写盘。
+- 写操作只在显式 `init`、未带 `--check` / `--dry-run` 的 `format` 与 `upgrade` 时发生，且仅作用于上述公约路径与旧入口壳清理。
+- 扁平文本输出走 stdout，告警与失败提示走 stderr；`--format json` 走统一信封（字段见 [输出约定](../cli#输出约定)）。
+
+## 相关页面
+
+- 指南：[完整攻略 · 项目公约沉淀地](../guide/sessions#项目公约沉淀地) · [完整攻略 · 存量项目公约迁移](../guide/sessions#存量项目公约迁移)
+- 参考：[CLI 参考](../cli) · [术语表](../glossary) · [升级迁移](./upgrade)

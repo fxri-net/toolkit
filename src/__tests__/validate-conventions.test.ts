@@ -1,70 +1,23 @@
-// 规范载体形态告警：旧单文件提示迁移、目录形态缺 index.md 提示补齐、v2 良构不告警、形态异常交人工确认
-// 入口层告警：壳标记与当前 toolkit 不一致 / 壳被 gitignore 覆盖；均软告警，不读条文内容
+// 项目公约任务体检告警：形态 / 表格 / 演进记录 / 索引单元格 / 忽略与产物卫生，均软告警
 import { describe, it, expect } from "vitest"
 import { execSync } from "node:child_process"
 import { writeFileSync, mkdirSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { validateTasks } from "../tasks/validate"
-import { CARRIER_MARKER, HISTORY_TABLE_HEADER, HISTORY_TITLE, INDEX_TABLE_LINES, idOf } from "../conventions/format"
-import { buildEntryShell, ENTRY_SHELL_NAME, SKILL_ENTRY } from "../conventions/entry"
+import { CHARTER_DIR, CHARTER_MARKER, HISTORY_TABLE_HEADER, HISTORY_TITLE, INDEX_TABLE_LINES, idOf } from "../charter/format"
 import { tempDir } from "./helpers"
 
-const warnTexts = (dir: string, cwd?: string) => validateTasks(dir, cwd).issues.filter((i) => i.level === "warn").map((i) => i.message)
+const warnTexts = (dir: string, cwd = dir) => validateTasks(dir, cwd).issues.filter((i) => i.level === "warn").map((i) => i.message)
 
-// 空临时目录（作为 cwd 隔离入口层探测，避免读到本仓库真实壳）
+// 空临时目录
 function makeTmp(prefix: string): string {
   return tempDir(prefix)
 }
 
 const header = "---\nowner: 唐启云\nstatus: 待办\ncreated: 20260904\nupdated: 20260904\ncompleted: ''\ndepends_on: []\nscope: x\n---\n\n# t\n"
 
-describe("规范载体形态告警", () => {
-  it("旧单文件 conventions.md 提示迁移，且不被误判为游离任务文件", () => {
-    const dir = tempDir("fxts-tk-conv-legacy-")
-    mkdirSync(join(dir, "active"), { recursive: true })
-    writeFileSync(join(dir, "conventions.md"), "# 项目协作规范\n", "utf8")
-
-    const warns = warnTexts(dir)
-    expect(warns.filter((m) => m.includes("建议迁移为 conventions/ 目录形态"))).toHaveLength(1)
-    expect(warns.some((m) => m.includes("游离于 active/ 之外"))).toBe(false)
-    rmSync(dir, { recursive: true, force: true })
-  })
-
-  it("目录形态缺 index.md 提示补齐", () => {
-    const dir = tempDir("fxts-tk-conv-noindex-")
-    mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "web.md"), "# web 规范\n", "utf8")
-
-    const warns = warnTexts(dir)
-    expect(warns.filter((m) => m.includes("缺 index.md"))).toHaveLength(1)
-    rmSync(dir, { recursive: true, force: true })
-  })
-
-  it("新旧并存时提示清理旧文件，目录形态完整时无规范载体告警", () => {
-    const dir = tempDir("fxts-tk-conv-both-")
-    mkdirSync(join(dir, "active", "202609"), { recursive: true })
-    writeFileSync(join(dir, "active", "202609", "20260904-唐启云-正常任务.md"), header, "utf8")
-    writeFileSync(join(dir, "conventions.md"), "# 旧规范\n", "utf8")
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "index.md"), "# 项目协作规范索引\n", "utf8")
-
-    const warns = warnTexts(dir)
-    expect(warns.filter((m) => m.includes("建议清理"))).toHaveLength(1)
-    expect(warns.some((m) => m.includes("缺 index.md"))).toBe(false)
-    expect(warns.some((m) => m.includes("游离于 active/ 之外"))).toBe(false)
-
-    // 清理旧文件后即无任何规范载体告警（分册与 index.md 均不触发游离文件误报）
-    rmSync(join(dir, "conventions.md"))
-    writeFileSync(join(dir, "conventions", "web.md"), "# web 规范\n", "utf8")
-    const after = warnTexts(dir)
-    expect(after.filter((m) => m.includes("conventions"))).toEqual([])
-    rmSync(dir, { recursive: true, force: true })
-  })
-})
-
-// 良构载体假现场：首行标记 + history.md + 索引表为 v3 五列（首列为稳定 ID）
-const V2_INDEX = `${CARRIER_MARKER}
+// 良构公约索引文件：首行标记 + 五列索引表（首列为稳定 ID）
+const V2_INDEX = `${CHARTER_MARKER}
 # 项目协作规范索引
 
 ## 一、端清单
@@ -78,146 +31,44 @@ ${INDEX_TABLE_LINES}
 | ${idOf(1)} | 四级时间源 | 建档时：当场打点优先 | common | [common.md](./common.md) |
 `
 
-describe("规范载体 v2 形态告警", () => {
-  it("v2 良构不告警，v1 合法存量同样不告警", () => {
-    const dir = makeTmp("fxts-tk-conv-v2-")
-    const cwd = makeTmp("fxts-tk-conv-v2-cwd-")
+describe("项目公约形态告警", () => {
+  it("任务区旧版载体残留提示迁移，且不被误判为游离任务文件", () => {
+    const dir = tempDir("fxts-tk-conv-legacy-")
     mkdirSync(join(dir, "active"), { recursive: true })
     mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "index.md"), V2_INDEX, "utf8")
-    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    writeFileSync(join(dir, "conventions", "index.md"), "# 旧载体\n", "utf8")
 
-    const warns = warnTexts(dir, cwd)
-    expect(warns.filter((m) => m.includes("规范载体"))).toEqual([])
-
+    const warns = warnTexts(dir)
+    expect(warns.filter((m) => m.includes("toolkit charter upgrade"))).toHaveLength(1)
+    expect(warns.some((m) => m.includes("游离于 active/ 之外"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
-    rmSync(cwd, { recursive: true, force: true })
   })
 
-  it("标为 v2 却缺 history.md 时告警并指向 conventions upgrade", () => {
-    const dir = makeTmp("fxts-tk-conv-v2nohist-")
-    const cwd = makeTmp("fxts-tk-conv-v2nohist-cwd-")
+  it("公约目录缺 index.md 提示补齐", () => {
+    const dir = tempDir("fxts-tk-conv-noindex-")
     mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "index.md"), V2_INDEX, "utf8")
+    mkdirSync(join(dir, CHARTER_DIR), { recursive: true })
+    writeFileSync(join(dir, CHARTER_DIR, "web.md"), "# web 规范\n", "utf8")
 
-    const warns = warnTexts(dir, cwd)
-    expect(warns.filter((m) => m.includes("toolkit convention upgrade"))).toHaveLength(1)
+    const warns = warnTexts(dir)
+    expect(warns.filter((m) => m.includes("缺 index.md"))).toHaveLength(1)
     rmSync(dir, { recursive: true, force: true })
-    rmSync(cwd, { recursive: true, force: true })
   })
 
-  it("有 history.md 但索引表首列仍为序号时告警并交人工确认", () => {
-    const dir = makeTmp("fxts-tk-conv-abnormal-")
-    const cwd = makeTmp("fxts-tk-conv-abnormal-cwd-")
-    mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "index.md"), "# 项目协作规范索引\n\n| # | 规则 | 当前语义 |\n| --- | --- | --- |\n| 1 | 甲 | 乙 |\n", "utf8")
-    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+  it("当前形态公约完整时无公约形态告警", () => {
+    const dir = tempDir("fxts-tk-conv-ok-")
+    mkdirSync(join(dir, "active", "202609"), { recursive: true })
+    writeFileSync(join(dir, "active", "202609", "20260904-唐启云-正常任务.md"), header, "utf8")
+    mkdirSync(join(dir, CHARTER_DIR), { recursive: true })
+    writeFileSync(join(dir, CHARTER_DIR, "index.md"), V2_INDEX, "utf8")
+    writeFileSync(join(dir, CHARTER_DIR, "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    writeFileSync(join(dir, CHARTER_DIR, "common.md"), "# 通用规范\n", "utf8")
 
-    const warns = warnTexts(dir, cwd)
-    expect(warns.filter((m) => m.includes("形态异常") && m.includes("请人工确认"))).toHaveLength(1)
+    const warns = warnTexts(dir)
+    expect(warns.filter((m) => m.includes("公约") || m.includes("形态"))).toEqual([])
     rmSync(dir, { recursive: true, force: true })
-    rmSync(cwd, { recursive: true, force: true })
   })
 })
-
-describe("入口壳告警", () => {
-  it("多壳标记与当前 toolkit 不一致（含无标记）时合并为一条，逐壳内联仓库相对路径与标记版本", () => {
-    const dir = makeTmp("fxts-tk-conv-shell-")
-    const cwd = makeTmp("fxts-tk-conv-shell-cwd-")
-    mkdirSync(join(dir, "active"), { recursive: true })
-    const writeShell = (skillDir: string, content: string) => {
-      const target = join(cwd, skillDir, ENTRY_SHELL_NAME)
-      mkdirSync(target, { recursive: true })
-      writeFileSync(join(target, SKILL_ENTRY), content, "utf8")
-    }
-    writeShell(".trae/skills", `---\nname: ${ENTRY_SHELL_NAME}\n---\n\n<!-- toolkit-conventions-entry: v1.0 -->\n`)
-    writeShell(".windsurf/skills", `---\nname: ${ENTRY_SHELL_NAME}\n---\n\n无标记壳\n`)
-    writeShell(".claude/skills", buildEntryShell())
-
-    const warns = warnTexts(dir, cwd)
-    const versionWarns = warns.filter((m) => m.includes("入口壳标记与当前 toolkit"))
-    expect(versionWarns).toHaveLength(1)
-    expect(versionWarns[0]).toContain("共 2 处")
-    expect(versionWarns[0]).toContain(`.trae/skills/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}（标记 v1.0）`)
-    expect(versionWarns[0]).toContain(`.windsurf/skills/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}（标记 无）`)
-    // 版本一致的壳不进告警
-    expect(versionWarns[0]).not.toContain(".claude/skills")
-    // 落点须为仓库根相对路径，不得把本机绝对路径写进告警
-    expect(warns.some((m) => m.includes(cwd.replace(/\\/g, "/")))).toBe(false)
-    rmSync(dir, { recursive: true, force: true })
-    rmSync(cwd, { recursive: true, force: true })
-  })
-
-  it("单壳标记版本不一致时保留逐壳文案", () => {
-    const dir = makeTmp("fxts-tk-conv-shellone-")
-    const cwd = makeTmp("fxts-tk-conv-shellone-cwd-")
-    mkdirSync(join(dir, "active"), { recursive: true })
-    const target = join(cwd, ".trae", "skills", ENTRY_SHELL_NAME)
-    mkdirSync(target, { recursive: true })
-    writeFileSync(join(target, SKILL_ENTRY), `---\nname: ${ENTRY_SHELL_NAME}\n---\n\n<!-- toolkit-conventions-entry: v1.0 -->\n`, "utf8")
-
-    const warns = warnTexts(dir, cwd)
-    expect(warns.filter((m) => m.includes(`入口壳标记 v1.0，与当前 toolkit`))).toHaveLength(1)
-    rmSync(dir, { recursive: true, force: true })
-    rmSync(cwd, { recursive: true, force: true })
-  })
-
-  it("正文与模板同一时，CRLF 行尾或末尾多空行不报正文漂移；正文真改动仍报", () => {
-    const dir = makeTmp("fxts-tk-conv-shelleol-")
-    const cwd = makeTmp("fxts-tk-conv-shelleol-cwd-")
-    mkdirSync(join(dir, "active"), { recursive: true })
-    const target = join(cwd, ".agents", "skills", ENTRY_SHELL_NAME)
-    mkdirSync(target, { recursive: true })
-    const shellFile = join(target, SKILL_ENTRY)
-
-    // Windows 检出形态 + 末尾多余空行：模板正文未变，不得报「正文与当前模板不一致」
-    writeFileSync(shellFile, `${buildEntryShell().replace(/\n/g, "\r\n")}\r\n`, "utf8")
-    expect(warnTexts(dir, cwd).filter((m) => m.includes("正文与当前模板不一致"))).toHaveLength(0)
-
-    // 正文真被改过：仍须报出，避免归一化把真实漂移一起吞掉
-    writeFileSync(shellFile, `${buildEntryShell()}\n人工补的一行\n`, "utf8")
-    expect(warnTexts(dir, cwd).filter((m) => m.includes("正文与当前模板不一致"))).toHaveLength(1)
-    rmSync(dir, { recursive: true, force: true })
-    rmSync(cwd, { recursive: true, force: true })
-  })
-
-  it("--dir 指向其他仓库时按任务目录所属仓库查找入口壳，不受 cwd 影响", () => {
-    const repo = makeTmp("fxts-tk-conv-shellrepo-")
-    const otherCwd = makeTmp("fxts-tk-conv-shellrepo-cwd-")
-    mkdirSync(join(repo, ".tasks", "active"), { recursive: true })
-    writeFileSync(join(repo, "package.json"), "{}\n", "utf8")
-    const target = join(repo, ".agents", "skills", ENTRY_SHELL_NAME)
-    mkdirSync(target, { recursive: true })
-    writeFileSync(join(target, SKILL_ENTRY), `---\nname: ${ENTRY_SHELL_NAME}\n---\n\n无标记壳\n`, "utf8")
-
-    const warns = warnTexts(join(repo, ".tasks"), otherCwd)
-    expect(warns.some((m) => m.includes("入口壳标记"))).toBe(true)
-    rmSync(repo, { recursive: true, force: true })
-    rmSync(otherCwd, { recursive: true, force: true })
-  })
-
-  // 真 git 用例：子进程启动在高负载下会超过 vitest 默认 5s，单例放宽，全局 testTimeout 保持默认
-  it("壳路径被 gitignore 覆盖时告警并内联落点路径", { timeout: 15000 }, () => {
-    const dir = makeTmp("fxts-tk-conv-shellign-")
-    const cwd = makeTmp("fxts-tk-conv-shellign-cwd-")
-    mkdirSync(join(dir, "active"), { recursive: true })
-    execSync("git init -q", { cwd })
-    writeFileSync(join(cwd, ".gitignore"), ".trae/skills/\n", "utf8")
-    const target = join(cwd, ".trae", "skills", ENTRY_SHELL_NAME)
-    mkdirSync(target, { recursive: true })
-    writeFileSync(join(target, SKILL_ENTRY), buildEntryShell(), "utf8")
-
-    const warns = warnTexts(dir, cwd)
-    const ignored = warns.filter((m) => m.includes("被 gitignore 覆盖"))
-    expect(ignored).toHaveLength(1)
-    expect(ignored[0]).toContain(`.trae/skills/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`)
-    rmSync(dir, { recursive: true, force: true })
-    rmSync(cwd, { recursive: true, force: true })
-  })
-})
-
 describe("本地配置忽略告警", () => {
   it("本地配置命中上层目录时按相对 cwd 路径展示", { timeout: 15000 }, () => {
     const repo = makeTmp("fxts-tk-conv-localcfg-")
@@ -237,14 +88,14 @@ describe("本地配置忽略告警", () => {
 })
 
 describe("表格形态告警", () => {
-  it("载体表格被列对齐填充时告警并指向 conventions format，落点为任务区相对路径", () => {
+  it("载体表格被列对齐填充时告警并指向 charter format，落点为任务区相对路径", () => {
     const dir = makeTmp("fxts-tk-conv-table-")
     const cwd = makeTmp("fxts-tk-conv-table-cwd-")
     mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
     const index =
       [
-        CARRIER_MARKER,
+        CHARTER_MARKER,
         "# 项目协作规范索引",
         "",
         "## 二、索引",
@@ -252,14 +103,14 @@ describe("表格形态告警", () => {
         ...INDEX_TABLE_LINES.split("\n"),
         `| ${idOf(1)}     | 四级时间源   | 当场打点优先   | common   | common.md |`,
       ].join("\n") + "\n"
-    writeFileSync(join(dir, "conventions", "index.md"), index, "utf8")
-    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), index, "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
 
-    const issues = validateTasks(dir, cwd).issues.filter((i) => i.level === "warn" && i.message.includes("表格存在列对齐填充"))
+    const issues = validateTasks(dir, dir).issues.filter((i) => i.level === "warn" && i.message.includes("表格存在列对齐填充"))
     expect(issues).toHaveLength(1)
-    expect(issues[0]!.file).toBe("conventions/index.md")
+    expect(issues[0]!.file).toBe(".toolkit/charter/index.md")
     expect(issues[0]!.line).toBe(8)
-    expect(issues[0]!.message).toContain("toolkit convention format")
+    expect(issues[0]!.message).toContain("压缩为紧凑表格行")
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
   })
@@ -268,11 +119,11 @@ describe("表格形态告警", () => {
     const dir = makeTmp("fxts-tk-conv-table-ok-")
     const cwd = makeTmp("fxts-tk-conv-table-ok-cwd-")
     mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "index.md"), V2_INDEX, "utf8")
-    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), V2_INDEX, "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     expect(warns.filter((m) => m.includes("列对齐填充"))).toEqual([])
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
@@ -285,8 +136,8 @@ describe("演进记录首列告警", () => {
     `${HISTORY_TITLE}\n\n${HISTORY_TABLE_HEADER}\n| --- | --- | --- |\n${rows}\n`
   // 建 v3 载体现场（索引表首列为稳定 ID）
   const makeV3 = (dir: string): void => {
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "index.md"), V2_INDEX, "utf8")
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), V2_INDEX, "utf8")
   }
 
   it("v3 载体首列为规则名而非稳定 ID 时告警，内联行号且只报不改", () => {
@@ -294,11 +145,11 @@ describe("演进记录首列告警", () => {
     const cwd = makeTmp("fxts-tk-conv-hid-cwd-")
     mkdirSync(join(dir, "active"), { recursive: true })
     makeV3(dir)
-    writeFileSync(join(dir, "conventions", "history.md"), makeHistory("| 四级时间源 | 当场打点优先 | 建档评估 |\n"), "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), makeHistory("| 四级时间源 | 当场打点优先 | 建档评估 |\n"), "utf8")
 
-    const issues = validateTasks(dir, cwd).issues.filter((i) => i.level === "warn" && i.message.includes("行首列不是稳定 ID"))
+    const issues = validateTasks(dir, dir).issues.filter((i) => i.level === "warn" && i.message.includes("行首列不是稳定 ID"))
     expect(issues).toHaveLength(1)
-    expect(issues[0]!.file).toBe("conventions/history.md")
+    expect(issues[0]!.file).toBe(".toolkit/charter/history.md")
     expect(issues[0]!.line).toBe(5)
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
@@ -309,9 +160,9 @@ describe("演进记录首列告警", () => {
     const cwd = makeTmp("fxts-tk-conv-hid-ok-cwd-")
     mkdirSync(join(dir, "active"), { recursive: true })
     makeV3(dir)
-    writeFileSync(join(dir, "conventions", "history.md"), makeHistory(`| \`${idOf(1)}\` | 当场打点优先 | 建档评估 |\n`), "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), makeHistory(`| \`${idOf(1)}\` | 当场打点优先 | 建档评估 |\n`), "utf8")
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     expect(warns.filter((m) => m.includes("行首列不是稳定 ID"))).toEqual([])
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
@@ -322,9 +173,9 @@ describe("演进记录首列告警", () => {
     const cwd = makeTmp("fxts-tk-conv-hid-pad-cwd-")
     mkdirSync(join(dir, "active"), { recursive: true })
     makeV3(dir)
-    writeFileSync(join(dir, "conventions", "history.md"), makeHistory("| C-001 | 当场打点优先 | 建档评估 |\n"), "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), makeHistory("| C-001 | 当场打点优先 | 建档评估 |\n"), "utf8")
 
-    const all = validateTasks(dir, cwd).issues.filter((i) => i.level === "warn")
+    const all = validateTasks(dir, dir).issues.filter((i) => i.level === "warn")
     const padded = all.filter((i) => i.message.includes("补零"))
     expect(padded).toHaveLength(1)
     expect(padded[0]!.message).toContain("应写作 C-1")
@@ -342,8 +193,8 @@ describe("演进记录措辞告警", () => {
     `${HISTORY_TITLE}\n\n${HISTORY_TABLE_HEADER}\n| --- | --- | --- |\n${rows}\n`
   // 建 v3 载体现场（索引表首列为稳定 ID）
   const makeV3 = (dir: string): void => {
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "index.md"), V2_INDEX, "utf8")
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), V2_INDEX, "utf8")
   }
 
   it("「修订内容」列含自指套话或重复索引列的条文去向时告警，内联行号与「另有 N 处」", () => {
@@ -353,11 +204,11 @@ describe("演进记录措辞告警", () => {
     makeV3(dir)
     const rows =
       `| \`${idOf(1)}\` | （本次起入表）新立条目：当场打点优先 | 建档评估 |\n` + `| \`${idOf(2)}\` | 乙；条文全文落 \`common.md\` | 建档评估 |\n`
-    writeFileSync(join(dir, "conventions", "history.md"), makeHistory(rows), "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), makeHistory(rows), "utf8")
 
-    const issues = validateTasks(dir, cwd).issues.filter((i) => i.level === "warn" && i.message.includes("「修订内容」列含禁用语料"))
+    const issues = validateTasks(dir, dir).issues.filter((i) => i.level === "warn" && i.message.includes("「修订内容」列含禁用语料"))
     expect(issues).toHaveLength(1)
-    expect(issues[0]!.file).toBe("conventions/history.md")
+    expect(issues[0]!.file).toBe(".toolkit/charter/history.md")
     expect(issues[0]!.line).toBe(5)
     expect(issues[0]!.message).toContain("另有 1 处")
     rmSync(dir, { recursive: true, force: true })
@@ -371,9 +222,9 @@ describe("演进记录措辞告警", () => {
     makeV3(dir)
     const rows =
       `| \`${idOf(1)}\` | 当场打点优先 | 建档评估 |\n` + `| \`${idOf(2)}\` | （原名「增量判别」）「甲」→「乙」 | 建档评估 |\n`
-    writeFileSync(join(dir, "conventions", "history.md"), makeHistory(rows), "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), makeHistory(rows), "utf8")
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     expect(warns.filter((m) => m.includes("「修订内容」列含禁用语料"))).toEqual([])
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
@@ -384,8 +235,8 @@ describe("索引单元格形态告警", () => {
   // 建 v3 载体现场：索引表数据行由用例给入
   const build = (dir: string, rows: string, extra: Record<string, string> = {}): void => {
     mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    const index = `${CARRIER_MARKER}
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    const index = `${CHARTER_MARKER}
 # 项目协作规范索引
 
 ## 二、索引
@@ -393,23 +244,23 @@ describe("索引单元格形态告警", () => {
 ${INDEX_TABLE_LINES}
 ${rows}
 `
-    writeFileSync(join(dir, "conventions", "index.md"), index, "utf8")
-    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
-    for (const [name, content] of Object.entries(extra)) writeFileSync(join(dir, "conventions", name), content, "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), index, "utf8")
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    for (const [name, content] of Object.entries(extra)) writeFileSync(join(dir, ".toolkit", "charter", name), content, "utf8")
   }
 
-  it("单一事实源写成反引号分册名或裸文件名时告警并指向 conventions format", () => {
+  it("单一事实源写成反引号分册名或裸文件名时告警并指向 charter format", () => {
     const dir = makeTmp("fxts-tk-conv-cell-source-")
     const cwd = makeTmp("fxts-tk-conv-cell-source-cwd-")
     build(dir, ["| C-1 | 四级时间源 | 建档时：当场打点优先 | common | `common.md` |", "| C-2 | 路径书写 | 写路径时：仓库根相对路径 | common | AGENTS.md 质量门 2 |"].join("\n"), {
       "common.md": "# 通用规范\n",
     })
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     const hits = warns.filter((m) => m.includes("单一事实源") && m.includes("相对链接"))
     expect(hits).toHaveLength(1)
     expect(hits[0]).toContain("另有 1 处")
-    expect(hits[0]).toContain("toolkit convention format")
+    expect(hits[0]).toContain("toolkit charter format")
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
   })
@@ -419,7 +270,7 @@ ${rows}
     const cwd = makeTmp("fxts-tk-conv-cell-owner-cwd-")
     build(dir, "| C-1 | 四级时间源 | 建档时：当场打点优先 | `common` | [common.md](./common.md) |")
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     const hits = warns.filter((m) => m.includes("归属") && m.includes("只填裸值"))
     expect(hits).toHaveLength(1)
     rmSync(dir, { recursive: true, force: true })
@@ -431,12 +282,12 @@ ${rows}
     const cwd = makeTmp("fxts-tk-conv-cell-colon-cwd-")
     build(dir, "| C-1 | 四级时间源 | 当场打点优先 | common | [common.md](./common.md) |")
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     expect(warns.filter((m) => m.includes("全角冒号"))).toHaveLength(1)
 
     // 补上冒号后该类告警消失
     build(dir, "| C-1 | 四级时间源 | 建档时：当场打点优先 | common | [common.md](./common.md) |")
-    const after = warnTexts(dir, cwd)
+    const after = warnTexts(dir)
     expect(after.filter((m) => m.includes("全角冒号"))).toEqual([])
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
@@ -447,11 +298,11 @@ ${rows}
     const cwd = makeTmp("fxts-tk-conv-cell-pointer-cwd-")
     build(dir, "| C-1 | 四级时间源 | 本仓口径：采用概念「单一真源」 | common | [common.md](./common.md) |")
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     expect(warns.filter((m) => m.includes("纯指针"))).toHaveLength(1)
 
     build(dir, "| C-1 | 四级时间源 | 建档时：当场打点优先；细则见技能 fxri-demo | common | [common.md](./common.md) |")
-    expect(warnTexts(dir, cwd).filter((m) => m.includes("纯指针"))).toEqual([])
+    expect(warnTexts(dir).filter((m) => m.includes("纯指针"))).toEqual([])
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
   })
@@ -464,7 +315,7 @@ ${rows}
       "testing.md": "# 测试规范\n",
     })
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     const hits = warns.filter((m) => m.includes("指向不同分册"))
     expect(hits).toHaveLength(1)
     expect(hits[0]).toContain("testing")
@@ -479,7 +330,7 @@ ${rows}
       "testing.md": "# 测试规范\n",
     })
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     expect(warns.filter((m) => m.includes("指向不同分册"))).toEqual([])
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })
@@ -661,12 +512,12 @@ describe("索引完整性告警", () => {
     const dir = makeTmp("fxts-tk-conv-owner-")
     const cwd = makeTmp("fxts-tk-conv-owner-cwd-")
     mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
-    const index = `${CARRIER_MARKER}\n# 项目协作规范索引\n\n## 一、端清单\n\n| 端名 | 说明 |\n| --- | --- |\n\n## 二、索引\n\n${INDEX_TABLE_LINES}\n| ${idOf(1)} | 甲 | 写规则时：一句话要求 | web | [common.md](./common.md) |\n`
-    writeFileSync(join(dir, "conventions", "index.md"), index, "utf8")
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    const index = `${CHARTER_MARKER}\n# 项目协作规范索引\n\n## 一、端清单\n\n| 端名 | 说明 |\n| --- | --- |\n\n## 二、索引\n\n${INDEX_TABLE_LINES}\n| ${idOf(1)} | 甲 | 写规则时：一句话要求 | web | [common.md](./common.md) |\n`
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), index, "utf8")
 
-    const warns = warnTexts(dir, cwd)
+    const warns = warnTexts(dir)
     expect(warns.filter((m) => m.includes("的归属「web」"))).toHaveLength(1)
 
     rmSync(dir, { recursive: true, force: true })
@@ -675,22 +526,22 @@ describe("索引完整性告警", () => {
 })
 describe("索引语义长度告警", () => {
   const carrier = (semantic: string) =>
-    `${CARRIER_MARKER}\n# 项目协作规范索引\n\n## 二、索引\n\n${INDEX_TABLE_LINES}\n| ${idOf(1)} | 甲 | ${semantic} | common | [common.md](./common.md) |\n`
+    `${CHARTER_MARKER}\n# 项目协作规范索引\n\n## 二、索引\n\n${INDEX_TABLE_LINES}\n| ${idOf(1)} | 甲 | ${semantic} | common | [common.md](./common.md) |\n`
 
   it("超 120 字符时告警，改到限内后消失", () => {
     const dir = makeTmp("fxts-tk-conv-semantic-")
     const cwd = makeTmp("fxts-tk-conv-semantic-cwd-")
     mkdirSync(join(dir, "active"), { recursive: true })
-    mkdirSync(join(dir, "conventions"), { recursive: true })
-    writeFileSync(join(dir, "conventions", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
+    mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+    writeFileSync(join(dir, ".toolkit", "charter", "history.md"), `${HISTORY_TITLE}\n`, "utf8")
 
-    writeFileSync(join(dir, "conventions", "index.md"), carrier(`写规则时：${"说明".repeat(80)}`), "utf8")
-    const over = warnTexts(dir, cwd).filter((m) => m.includes("字符（上限"))
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), carrier(`写规则时：${"说明".repeat(80)}`), "utf8")
+    const over = warnTexts(dir).filter((m) => m.includes("字符（上限"))
     expect(over).toHaveLength(1)
     expect(over[0]).toContain("C-1")
 
-    writeFileSync(join(dir, "conventions", "index.md"), carrier("写规则时：一句话要求"), "utf8")
-    expect(warnTexts(dir, cwd).filter((m) => m.includes("字符（上限"))).toEqual([])
+    writeFileSync(join(dir, ".toolkit", "charter", "index.md"), carrier("写规则时：一句话要求"), "utf8")
+    expect(warnTexts(dir).filter((m) => m.includes("字符（上限"))).toEqual([])
 
     rmSync(dir, { recursive: true, force: true })
     rmSync(cwd, { recursive: true, force: true })

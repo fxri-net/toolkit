@@ -6,7 +6,7 @@ title: 任务校验与任务区（task）
 
 > 软告警开关、勾选框与词标记扫描，以及任务目录与导入列映射。
 
-`task check` 另校验 `scope` 取值是否在任务区（默认 `.tasks/`）的 `conventions/index.md` 端清单内（`common` 恒合法），载体缺失或端清单为空表时跳过；只校验 active 任务，不回溯归档。
+`task check` 另校验 `scope` 取值是否在项目公约 `.toolkit/charter/index.md` 的端清单内（`common` 恒合法），公约缺失或端清单为空表时跳过；只校验 active 任务，不回溯归档。
 
 计划表检查：`task check` 对执行态（进行中 / 阻塞）任务校验七列结构、最新哈希、任务档计划位置、整表预建档与多需求项计划的需求项声明（`plan-requirement`）；搁置 / 待办任务在转进行中时由 `task update` 校验，不因旧计划缓存阻断任务区体检。`--plan-only` 只跑这些检查，供门禁前置步骤只读调用。`.changeset/` 下出现 `consolidated-*` 聚合文件按错误阻断，要求恢复原文件后逐文件处理。
 
@@ -14,7 +14,7 @@ title: 任务校验与任务区（task）
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `dir` | string | `".tasks"` | 任务目录，支持绝对路径或 `../` 相对路径，可放项目外；不支持 `~`；被 CLI `--dir` 覆盖，`init` / `tasks` / `conventions` 同口径 |
+| `dir` | string | `".tasks"` | 任务目录，支持绝对路径或 `../` 相对路径，可放项目外；不支持 `~`；被 CLI `--dir` 覆盖，`init` / `tasks` 同口径；项目公约固定在项目根 `.toolkit/charter/`，不受该项影响 |
 | `checkWarnings` | boolean | `true` | 软告警总开关（`task check` 的 warn 输出、归档/发版提醒、changelog 无前缀条目告警），被 `--warn/--no-warn` 与 `FX_TOOLKIT_CHECK_WARN` 覆盖 |
 | `includeCheckbox` | boolean | `true` | `task check` 是否把正文未勾选的 `- [ ]` 扫为未闭合待办 |
 | `pendingMarkers` | boolean | `true` | `task check` 是否扫描词标记（待办/待实施/…）；只认正文行首子项形态，跳过标题、代码块与引用块 |

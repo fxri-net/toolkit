@@ -21,7 +21,7 @@ import {
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line } from "../term-style"
 import { inspectWorkspaceShell, type WorkspaceShellInspection } from "../workspace/shell"
-import { currentAgentProjectDir } from "../conventions/entry"
+import { currentAgentProjectDir } from "../skills/project-dirs"
 import { printJson } from "./shared"
 
 export interface StatusOptions {
@@ -70,7 +70,7 @@ function agentDirLine(report: StatusReport): string | null {
   const dir = currentAgentProjectDir(report.project.root)
   if (!dir) return null
   const missing = !existsSync(join(report.project.root, dir))
-  return `当前 agent 技能目录：${dir}（${missing ? "缺失，运行 toolkit task init 可补齐" : "存在"}）`
+  return `当前 agent 技能目录：${dir}（${missing ? "缺失，可按需创建" : "存在"}）`
 }
 
 // 体检失败不让 status 崩溃：转成一条 error 级现场，仍按只读展示
@@ -119,7 +119,7 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     const uninitAgent = agentDirLine(report)
     if (uninitAgent) console.log(uninitAgent)
     if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
-    console.log(line.hint("下一步：运行 toolkit task init 创建任务区、规范载体与技能入口层"))
+    console.log(line.hint("下一步：运行 toolkit task init 创建任务区；需要项目公约时运行 toolkit charter init --dir <项目目录>"))
     return
   }
   console.log(`toolkit status ${report.version}`)
@@ -189,8 +189,8 @@ function ignoreState(issues: StatusIssue[]): SurfaceState {
   return "auto"
 }
 
-// 载体类问题关键词：任务区清单里混入的载体 / 忽略告警归到各自规格面，避免同一问题被两处重复计
-const CARRIER_ISSUE = /入口壳|忽略|gitignore|git rm --cached|本地配置|嵌套仓库|分裂产物/
+// 公约类问题关键词：任务区清单里混入的公约 / 忽略告警归到各自规格面，避免同一问题被两处重复计
+const CARRIER_ISSUE = /项目公约|旧入口壳|忽略|gitignore|git rm --cached|本地配置|嵌套仓库|分裂产物/
 
 // 文档站主题：主题目录存在才取证；模板缺失、版本落后与公共段漂移都可由 docs theme write 刷新
 function docsThemeState(cwd: string): { state: SurfaceState; note?: string } {
@@ -267,8 +267,8 @@ export function collectSurfaceAudit(report: StatusReport, cwd: string = report.c
   const docsState: SurfaceState =
     docsSection && (docsSection.counts.error > 0 || docsSection.counts.warn > 0) ? "manual" : theme.state
   return [
-    { id: "tasks", label: "任务区与载体", state: issueState(report.issues, (issue) => issue.scope === "任务区" && !CARRIER_ISSUE.test(issue.message)) },
-    { id: "entry", label: "入口壳", state: issueState(report.issues, (issue) => /入口壳/.test(issue.message)) },
+    { id: "tasks", label: "任务区", state: issueState(report.issues, (issue) => issue.scope === "任务区" && !CARRIER_ISSUE.test(issue.message)) },
+    { id: "charter", label: "项目公约", state: statusSectionState(report, "charter") },
     { id: "ignore", label: "忽略片段", state: ignoreState(report.issues) },
     { id: "config", label: "配置文件段名与字段", state: upgradeState(items, (item) => item.surface === "config") },
     { id: "scripts", label: "工程脚本命令名", state: upgradeState(items, (item) => item.surface === "project-file" && item.action.includes("旧命令")) },

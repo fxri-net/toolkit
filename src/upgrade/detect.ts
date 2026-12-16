@@ -15,8 +15,6 @@ import {
 } from "../config"
 import { configFileForLayer } from "../config-edit"
 import { commandMigrationRows } from "../command-registry"
-import { conventionsStatus } from "../conventions/status"
-import { CARRIER_VERSION } from "../conventions/format"
 import { readTextFile } from "../read-text"
 import { findProjectRoot, isHomeDirectory } from "../scope/paths"
 import { findChildRepos } from "../scope/project-root"
@@ -255,36 +253,23 @@ function detectArchivePrecision(cwd: string): UpgradeItem[] {
   ]
 }
 
-// 规范载体检测：v1 / v2 可自动升级；旧单文件形态交人工
+// 项目公约检测：任务区旧版载体目录或旧单文件可自动迁移到项目根 `.toolkit/charter/`
 function detectConventions(cwd: string): UpgradeItem[] {
   const tasksDir = tasksDirFor(cwd)
+  const legacyDir = join(tasksDir, "conventions")
   const legacyFile = join(tasksDir, "conventions.md")
-  if (existsSync(legacyFile)) {
-    return [
-      {
-        id: "convention:legacy-single-file",
-        surface: "convention",
-        layers: ["project"],
-        action: "旧单文件规范载体需先迁移为目录形态",
-        risk: "high",
-        files: [legacyFile],
-        reason: `检测到旧单文件规范载体：${legacyFile}`,
-        status: "manual",
-        manualHint: "按 conventions-spec 迁移为任务区下的 conventions/ 目录后，再运行 toolkit convention upgrade",
-      },
-    ]
-  }
-  const report = conventionsStatus(tasksDir, cwd)
-  if (!report.initialized || report.carrierVersion === CARRIER_VERSION || report.form === "v3") return []
+  const hasLegacyDir = existsSync(join(legacyDir, "index.md"))
+  const hasLegacyFile = existsSync(legacyFile)
+  if (!hasLegacyDir && !hasLegacyFile) return []
   return [
     {
-      id: "convention:carrier",
-      surface: "convention",
+      id: "charter:legacy",
+      surface: "charter",
       layers: ["project"],
-      action: `升级规范载体到 v3（当前形态 ${report.form}）`,
+      action: "把旧版任务区公约迁移到项目根 .toolkit/charter/，并清理旧入口壳",
       risk: "medium",
-      files: [resolve(cwd, report.dir, "index.md")],
-      reason: "规范载体仍为 v1 / v2 形态",
+      files: [hasLegacyDir ? legacyDir : legacyFile],
+      reason: "发现旧版任务区公约载体，迁移保留全部条目、历史与退休记录",
       status: "planned",
     },
   ]

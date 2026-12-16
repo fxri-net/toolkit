@@ -1,35 +1,11 @@
-// init 命令实现：生成任务区骨架、规范载体与技能入口壳，补齐 .gitignore 片段
-// 重复执行幂等：业务文件已存在一律保持不覆盖；仅入口壳按标记版本分流（落后或无标记就地更新为当前版本）
+// init 命令实现：生成任务区骨架、补齐 .gitignore 片段与 prepare 刷新钩子
+// 重复执行幂等：业务文件已存在一律保持不覆盖；项目公约由 `toolkit charter init --dir <目录>` 显式创建，不在 init 中自动生成
 import { existsSync, mkdirSync, statSync } from "node:fs"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { writeFileAtomic } from "../write-atomic"
-import { readTextFile, sameText, eolOf, toEol } from "../read-text"
-import {
-  CARRIER_MARKER,
-  CONVENTIONS_DIR,
-  ENDPOINT_ANCHOR_HEADER,
-  ENTRY_VERSION,
-  HISTORY_FILE,
-  HISTORY_SKELETON,
-  INDEX_FILE,
-  INDEX_TABLE_LINES,
-  INDEX_TITLE,
-  LEGACY_FILE,
-  compareEntryVersion,
-  entryVersionText,
-  readCarrier,
-  readEntryVersion,
-} from "../conventions/format"
-import {
-  AGENTS_POINTER_START,
-  ENTRY_SHELL_NAME,
-  SKILL_ENTRY,
-  buildAgentsPointer,
-  buildEntryShell,
-  isToolkitSourceRepo,
-  resolveProjectSkillDirs,
-} from "../conventions/entry"
-import { checkIgnore, gitIgnoredSet, isIgnoredByRules, lastIgnoreRule, probeRepo } from "../git-ignore"
+import { readTextFile } from "../read-text"
+import { isToolkitSourceRepo, resolveProjectSkillDirs } from "../skills/project-dirs"
+import { checkIgnore, isIgnoredByRules, lastIgnoreRule, probeRepo } from "../git-ignore"
 import { resolveLocalConfigPath, resolveProjectConfigPath, rewriteLegacySections } from "../config"
 import { todayCompact } from "../date"
 import { hasGlobalSkillsInstalled, PKG_NAME } from "../skills"
@@ -74,28 +50,6 @@ export const LEGACY_PREPARE_SCRIPTS = [
   "toolkit skills install",
 ]
 
-// 规范载体索引骨架：三节结构与 skills/fxri-plan-task/references/conventions-spec.md 一致
-const CONVENTIONS_INDEX = `${CARRIER_MARKER}
-${INDEX_TITLE}
-
-> 唯一入口与唯一权威：端清单在此声明、每条规范在此留一行指针；分册（\`common.md\` / \`<端名>.md\`）按需创建。
-> 端名与任务 frontmatter 的 \`scope\` 取值共用同一套词表、逐字一致；保留字 \`index\` / \`common\` 不得作端名。
-> 演进记录见 \`history.md\`；超长条目升级见分册。
-
-## 一、端清单
-
-| ${ENDPOINT_ANCHOR_HEADER} | 说明 |
-| --- | --- |
-
-## 二、索引
-
-${INDEX_TABLE_LINES}
-
-## 三、用法说明
-
-（在此写明本项目采用溯源索引式还是条文式、读写判定要点、规则层源头变更时的同步纪律）
-`
-
 // init 实际动作：新建 / 更新 / 保持 / 追加 / 跳过（跳过必带原因）
 export type InitAction = "created" | "updated" | "kept" | "appended" | "skipped"
 
@@ -122,11 +76,9 @@ function posix(p: string): string {
 }
 
 // init 选项：hooks 控制是否写入 package.json 的 prepare 刷新钩子（对应 CLI --no-hooks）；dryRun 只输出动作清单
-// agentsPointer 控制是否往已存在的 AGENTS.md 追加规范入口指针块（对应 CLI --agents-pointer），默认关闭：AGENTS.md 属团队治理文件，不由工具默认改写
 export interface InitOptions {
   hooks?: boolean
   dryRun?: boolean
-  agentsPointer?: boolean
 }
 
 // 初始化用的 --dir 归一为可写入项目配置的值：相对项目根保存，跨盘时保留绝对路径，统一 / 分隔
@@ -143,8 +95,9 @@ export function assertWorkspaceInitDir(dir?: string): void {
   }
 }
 
-// 初始化项目任务区：任务区骨架 → 规范载体 → .gitignore 片段 → .prettierignore 托管 → 技能入口层 → prepare 刷新钩子
-// dir 为任务目录（默认 .tasks，支持绝对路径或 ../ 相对路径指向项目外），cwd 为仓库根（.gitignore 与 AGENTS.md 所在目录）
+// 初始化项目任务区：任务区骨架 → .gitignore 片段 → .prettierignore 托管 → prepare 刷新钩子
+// 项目公约不在此自动创建：只在显式 `toolkit charter init --dir <目录>` 或从旧载体迁移时生成
+// dir 为任务目录（默认 .tasks，支持绝对路径或 ../ 相对路径指向项目外），cwd 为仓库根（.gitignore 所在目录）
 export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: InitOptions = {}): InitReport {
   const dryRun = Boolean(options.dryRun)
   const month = todayCompact().slice(0, 6)
@@ -163,10 +116,8 @@ export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: Init
       action: rootExisted ? "kept" : "created",
       detail: rootExisted ? "任务区已存在，保持不变" : "已创建",
     },
-    ...scaffoldConventions(cwd, root, dir, dryRun),
     ...appendGitignore(cwd, dryRun),
     ...appendPrettierignore(cwd, root, dryRun),
-    ...scaffoldEntryLayer(cwd, dryRun, options.agentsPointer === true),
     ...migrateConfigSections(cwd, dryRun),
     ...(options.hooks === false
       ? [{ target: "package.json", action: "skipped" as const, detail: "--no-hooks：跳过 prepare 刷新钩子写入" }]
@@ -176,39 +127,6 @@ export function initWorkspace(dir = ".tasks", cwd = process.cwd(), options: Init
   const publishRiskHint = detectPublishRisk(cwd, root)
   if (publishRiskHint) report.publishRiskHint = publishRiskHint
   return report
-}
-
-// 生成规范载体骨架（index.md + history.md）；已存在索引、或存在待迁移的旧单文件 conventions.md 时不动
-// 旧文件在时不建空骨架：否则空骨架会抢占目录形态的优先地位，旧内容形同被吞
-function scaffoldConventions(cwd: string, root: string, display: string, dryRun: boolean): InitProduct[] {
-  const dir = join(root, CONVENTIONS_DIR)
-  const index = join(dir, INDEX_FILE)
-  const target = `${posix(display)}/${CONVENTIONS_DIR}/${INDEX_FILE}`
-  if (existsSync(index)) {
-    const product: InitProduct = { target, action: "kept", detail: "已存在，保持不变" }
-    if (readCarrier(root).form === "v1") product.hint = "当前为 v1 形态，可执行 toolkit convention upgrade 升为 v3"
-    return [product]
-  }
-  if (existsSync(join(root, LEGACY_FILE))) {
-    return [
-      {
-        target,
-        action: "skipped",
-        detail: `存在待迁移的旧单文件 ${posix(display)}/${LEGACY_FILE}，不建空骨架`,
-      },
-    ]
-  }
-  // 规范载体目录被同名文件占用时同样先归因，不让 mkdirSync 抛裸 ENOENT
-  assertCreatable(cwd, dir, "规范载体")
-  if (!dryRun) {
-    mkdirSync(dir, { recursive: true })
-    writeFileAtomic(index, CONVENTIONS_INDEX)
-    writeFileAtomic(join(dir, HISTORY_FILE), HISTORY_SKELETON)
-  }
-  return [
-    { target, action: "created", detail: "已创建（端清单 / 索引 / 用法说明三节）" },
-    { target: `${posix(display)}/${CONVENTIONS_DIR}/${HISTORY_FILE}`, action: "created", detail: "已创建（规范演进记录）" },
-  ]
 }
 
 // 本工具认领的片段行：认领注释行、出口指引行与第三方运行态说明行，重跑时就地校正、不留陈迹
@@ -461,108 +379,6 @@ function findBlockingFile(cwd: string, target: string): string | null {
     if (!statSync(current).isDirectory()) return relative(cwd, current).replace(/\\/g, "/")
   }
   return null
-}
-
-// 技能入口层：生成项目级入口壳 + 按开关在已存在的 AGENTS.md 中幂等追加指针块
-// 技能入口层：源仓库与普通项目同口径生成规范入口壳；技能副本的源仓库护栏在 install 侧
-function scaffoldEntryLayer(cwd: string, dryRun: boolean, agentsPointer: boolean): InitProduct[] {
-  const skillDirs = resolveProjectSkillDirs(cwd, { includeCurrentAgent: true })
-  const products: InitProduct[] = []
-  // 一次批量判定全部落点的 gitignore 状态，避免逐壳各起一个 git 子进程
-  const ignored = gitIgnoredSet(cwd, skillDirs.map((skillDir) => `${skillDir}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`))
-  const gitHint = "该路径被 .gitignore 覆盖，团队无法共享；需要共享时自行补否定规则（如 !.agents/skills/），toolkit 不代改 .gitignore"
-  for (const skillDir of skillDirs) {
-    const dir = join(cwd, skillDir, ENTRY_SHELL_NAME)
-    const file = join(dir, SKILL_ENTRY)
-    const rel = `${skillDir}/${ENTRY_SHELL_NAME}/${SKILL_ENTRY}`
-    // 路径上有同名文件时直接给出归因与处置方式，不让 mkdirSync 抛裸 ENOENT
-    assertCreatable(cwd, dir, "技能入口壳")
-    const ignoredHere = ignored.has(rel)
-    if (existsSync(file)) {
-      const content = readTextFile(file)
-      const version = readEntryVersion(content)
-      const cmp = version === null ? -1 : compareEntryVersion(version, ENTRY_VERSION)
-      // 标记更新说明壳由更新版 toolkit 生成，本版不降级覆盖；同版本按文本同一性判定，行尾与末尾空白差异不算正文漂移
-      if (cmp > 0 || (cmp === 0 && sameText(content, buildEntryShell()))) {
-        const product: InitProduct = {
-          target: rel,
-          action: "kept",
-          detail:
-            cmp > 0
-              ? `已存在，标记 ${entryVersionText(version!)} 较当前 ${entryVersionText(ENTRY_VERSION)} 更新，保持不变（不降级覆盖）`
-              : "已存在，标记与正文均与当前模板一致，保持不变",
-        }
-        if (ignoredHere) product.hint = gitHint
-        products.push(product)
-        continue
-      }
-      // 标记缺失、落后或正文漂移：就地重写为当前版本壳，兑现「重跑 toolkit task init 即可补齐」
-      // 写入沿用目标文件既有行尾，避免在 CRLF 仓库里制造单文件行尾漂移
-      if (!dryRun) {
-        mkdirSync(dir, { recursive: true })
-        writeFileAtomic(file, toEol(buildEntryShell(), eolOf(content)))
-      }
-      const product: InitProduct = {
-        target: rel,
-        action: "updated",
-        detail:
-          version === null
-            ? `无标记，已就地更新为 ${entryVersionText(ENTRY_VERSION)}`
-            : cmp < 0
-              ? `标记 ${entryVersionText(version)} 落后，已就地更新为 ${entryVersionText(ENTRY_VERSION)}`
-              : "标记版本一致但正文与模板不一致，已就地重写",
-      }
-      if (ignoredHere) product.hint = gitHint
-      products.push(product)
-      continue
-    }
-    if (!dryRun) {
-      mkdirSync(dir, { recursive: true })
-      writeFileAtomic(file, buildEntryShell())
-    }
-    const product: InitProduct = { target: rel, action: "created", detail: "已创建（只作入口，不承载条文）" }
-    if (ignoredHere) product.hint = gitHint
-    products.push(product)
-  }
-  // 指针块只指入口壳形态、不写死落点；多候选目录并存时每份壳内容逐字等价
-  products.push(...upsertAgentsPointer(cwd, dryRun, agentsPointer))
-  return products
-}
-
-// AGENTS.md 指针块：仅当文件已存在且显式开启时幂等追加；默认不写、不存在不新建（不替用户决定团队治理文件）
-function upsertAgentsPointer(cwd: string, dryRun: boolean, enabled: boolean): InitProduct[] {
-  const file = join(cwd, "AGENTS.md")
-  if (!existsSync(file)) {
-    return [
-      {
-        target: "AGENTS.md",
-        action: "skipped",
-        detail: "文件不存在；不新建，需要时手工添加或先建文件再重跑 toolkit task init",
-        hint: "无该指针块不影响规范可用：本项目规范仍可经全局技能 fxri-plan-task 触达（其工作流第一步即读 conventions/index.md）",
-      },
-    ]
-  }
-  const raw = readTextFile(file)
-  if (raw.includes(AGENTS_POINTER_START)) {
-    return [{ target: "AGENTS.md", action: "kept", detail: "已含规范入口指针块，保持不动" }]
-  }
-  // 默认不改写团队治理文件：只提示可用显式开关追加，规范触达仍有两层兜底（全局技能 + 项目入口壳）
-  if (!enabled) {
-    return [
-      {
-        target: "AGENTS.md",
-        action: "skipped",
-        detail: "默认不写入指针块；需要时加 --agents-pointer 显式追加",
-        hint: "指针块只是第三层触达：全局技能 fxri-plan-task 与项目入口壳已可覆盖",
-      },
-    ]
-  }
-  // 保留原换行风格；块前补空行与正文分隔，块尾补换行避免与后续内容粘连
-  const eol = raw.includes("\r\n") ? "\r\n" : "\n"
-  const base = raw.endsWith("\n") || raw === "" ? raw : raw + eol
-  const sep = /(\r?\n){2}$/.test(base) ? "" : eol
-  if (!dryRun) writeFileAtomic(file, `${base}${sep}${buildAgentsPointer().replace(/\n/g, eol)}${eol}`)
-  return [{ target: "AGENTS.md", action: "appended", detail: "已追加规范入口指针块（幂等，重复执行不重复追加）" }]
 }
 
 // 发布型包误打包判据：未标 private 且无 files 白名单时，npm pack 会把非忽略产物一并打包

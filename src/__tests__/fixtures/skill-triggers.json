@@ -180,6 +180,47 @@
       ]
     },
     {
+      "skill": "fxri-base-charter",
+      "probes": [
+        {
+          "id": "charter-1",
+          "category": "explicit",
+          "text": "用 fxri-base-charter 加载这个目录的项目公约",
+          "expect": "fxri-base-charter"
+        },
+        {
+          "id": "charter-2",
+          "category": "implicit",
+          "text": "这个项目有哪些协作规范要遵守",
+          "expect": "fxri-base-charter"
+        },
+        {
+          "id": "charter-3",
+          "category": "artifact",
+          "text": "读取项目公约的生效链和索引条目",
+          "expect": "fxri-base-charter"
+        },
+        {
+          "id": "charter-4",
+          "category": "neighbor",
+          "text": "把这次的经验沉淀成项目规范",
+          "expect": "fxri-plan-task"
+        },
+        {
+          "id": "charter-5",
+          "category": "negative",
+          "text": "把按钮颜色改成蓝色",
+          "expect": null
+        },
+        {
+          "id": "charter-6",
+          "category": "combo",
+          "text": "跨项目改这个文件，先按目标路径加载项目公约再动手",
+          "expect": "fxri-base-charter"
+        }
+      ]
+    },
+    {
       "skill": "fxri-base-encoding",
       "probes": [
         {
@@ -774,6 +815,27 @@
       ],
       "expect": [
         "fxri-base-adoption"
+      ]
+    },
+    {
+      "id": "s-charter",
+      "kind": "change",
+      "variants": [
+        {
+          "text": "遵守这个目录的项目公约再开始改",
+          "expect": [
+            "fxri-base-charter"
+          ]
+        },
+        {
+          "text": "项目规范在哪，按路径加载生效链",
+          "expect": [
+            "fxri-base-charter"
+          ]
+        }
+      ],
+      "expect": [
+        "fxri-base-charter"
       ]
     },
     {

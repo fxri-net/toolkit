@@ -246,7 +246,7 @@ describe("规范一致性：站点导航锚点", () => {
 // CLI 入口矩阵、术语表与退出码：缺小节或缺行即报 error；假现场没有 docs/cli.md 时跳过
 // 术语真源已迁到 docs/glossary.md：CLI 页只留指向，术语行在词汇表页校验
 function cliDoc(options: { domains?: string[] } = {}): string {
-  const domains = options.domains ?? ["task", "skill", "rule", "config", "convention", "docs", "scope", "usage"]
+  const domains = options.domains ?? ["task", "skill", "rule", "config", "charter", "docs", "scope", "usage"]
   return [
     "# CLI 参考",
     "",
@@ -294,7 +294,7 @@ const exitDoc = ["# 退出码", "", "<!-- toolkit:exit-codes:start -->", "<!-- t
 // 命令注册表假现场：域清单从注册表派生，每个域至少登记一条子命令
 const registryFixture = [
   "export const COMMAND_REGISTRY = [",
-  ...["task", "skill", "rule", "config", "convention", "docs", "scope", "usage"].flatMap((domain) => [
+  ...["task", "skill", "rule", "config", "charter", "docs", "scope", "usage"].flatMap((domain) => [
     `  { path: "${domain}", stage: "current" },`,
     `  { path: "${domain} demo", stage: "current" },`,
   ]),
@@ -448,7 +448,7 @@ describe("规范一致性：规范归属路由写法", () => {
   const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }
   const indexDoc = (semantic: string, source = "[catalog.json](../../concepts/catalog.json)") =>
     [
-      "<!-- toolkit-conventions: v3.0 -->",
+      "<!-- toolkit-charter: v1.0 -->",
       "# 项目协作规范索引",
       "",
       "| ID | 规则 | 当前语义 | 归属 | 单一事实源 |",
@@ -459,13 +459,13 @@ describe("规范一致性：规范归属路由写法", () => {
 
   it("路由句加技能指针时通过", () => {
     const semantic = "改配置时：无法采纳须告警并说明回落；细则见技能 fxri-demo"
-    const root = createFixture({ ...base, ".tasks/conventions/index.md": indexDoc(semantic, "[fxri-demo](../../skills/fxri-demo/SKILL.md)") })
+    const root = createFixture({ ...base, ".toolkit/charter/index.md": indexDoc(semantic, "[fxri-demo](../../skills/fxri-demo/SKILL.md)") })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status, result.stderr).toBe(0)
   })
 
   it("纯「采用概念」式指针报 error", () => {
-    const root = createFixture({ ...base, ".tasks/conventions/index.md": indexDoc("本仓口径：采用概念「单一真源」") })
+    const root = createFixture({ ...base, ".toolkit/charter/index.md": indexDoc("本仓口径：采用概念「单一真源」") })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("纯指针")
@@ -473,7 +473,7 @@ describe("规范一致性：规范归属路由写法", () => {
 
   it("纯「采用技能」式指针同样报 error", () => {
     const semantic = "本仓口径：采用技能 fxri-demo"
-    const root = createFixture({ ...base, ".tasks/conventions/index.md": indexDoc(semantic, "[fxri-demo](../../skills/fxri-demo/SKILL.md)") })
+    const root = createFixture({ ...base, ".toolkit/charter/index.md": indexDoc(semantic, "[fxri-demo](../../skills/fxri-demo/SKILL.md)") })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("纯指针")
@@ -498,13 +498,13 @@ describe("规范一致性：事实注册表结构", () => {
   const base = { "skills/fxri-demo/references/task-spec.md": "# 任务规范\n" }
 
   it("ID 连续、批次合法时通过", () => {
-    const root = createFixture({ ...base, ".tasks/conventions/common.md": factsDoc(["F-1", "F-2"]) })
+    const root = createFixture({ ...base, ".toolkit/charter/common.md": factsDoc(["F-1", "F-2"]) })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(0)
   })
 
   it("ID 不连续时报 error", () => {
-    const root = createFixture({ ...base, ".tasks/conventions/common.md": factsDoc(["F-1", "F-3"]) })
+    const root = createFixture({ ...base, ".toolkit/charter/common.md": factsDoc(["F-1", "F-3"]) })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("须从 F-1 连续递增")
@@ -512,14 +512,14 @@ describe("规范一致性：事实注册表结构", () => {
 
   it("缺少 C-48 小节时报 error", () => {
     const doc = ["# 全端通用规范（common）", "", "## C-47. 其它", "", "略。", ""].join("\n")
-    const root = createFixture({ ...base, ".tasks/conventions/common.md": doc })
+    const root = createFixture({ ...base, ".toolkit/charter/common.md": doc })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("缺少 C-48")
   })
 
   it("批次非法时报 error", () => {
-    const root = createFixture({ ...base, ".tasks/conventions/common.md": factsDoc(["F-1"], "B9") })
+    const root = createFixture({ ...base, ".toolkit/charter/common.md": factsDoc(["F-1"], "B9") })
     const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("批次须以 B0–B3 开头")

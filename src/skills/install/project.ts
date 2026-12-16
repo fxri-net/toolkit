@@ -13,7 +13,7 @@ import { derivePolicyDelivery, loadPolicyDeliveryContext } from "../policy-deliv
 import { skillSummary } from "../summary"
 import { BUILTIN_SOURCE, SKILL_ENTRY, type GateRules, type ProjectDirResult, type ProjectInstallReport, type ProjectRemoveReport, type ProjectRemoveResult, type SkillStateEntry, type SkillStateSource, type SkillStateTarget, type SkillsMode } from "../types"
 import { applyGateShell, applyShell, applySourceCopy, collectSources, isConsistentShell, isConsistentSourceCopy, filterSkillItems, pruneEntries, recordAction, type ExternalSourceOption } from "./common"
-import { isToolkitSourceRepo } from "../../conventions/entry"
+import { isToolkitSourceRepo } from "../project-dirs"
 
 
 // 源仓库护栏：本仓开发时统一把技能装到全局技能目录，项目面副本会制造第二真源

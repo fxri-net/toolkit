@@ -8,7 +8,7 @@ title: 隐私体检（privacy）
 
 ```bash
 toolkit privacy scan                  # 扫描并按档位决定是否阻断
-toolkit privacy scan --fix            # 先归一任务区与规范载体，再扫描
+toolkit privacy scan --fix            # 先归一任务区与项目公约，再扫描
 toolkit privacy scan --fix --dry-run  # 只列出将改写的文件与处数，不写盘
 toolkit privacy scan --format json    # 机器可读结果
 ```
@@ -18,7 +18,7 @@ toolkit privacy scan --format json    # 机器可读结果
 | 范围 | 档位开启后的级别 | `--fix` |
 | --- | --- | --- |
 | 任务区 `active/` | 提示 | 归一 |
-| 任务区 `archive/`、`conventions/` | 阻断 | 归一（只改路径，属事实更正类最小改写） |
+| 任务区 `archive/`、`.toolkit/charter/` | 阻断 | 归一（只改路径，属事实更正类最小改写） |
 | `.changeset/` | 阻断（内容会进 CHANGELOG 并随包分发） | 只报告 |
 | `docs/`、`skills/`、`templates/rules/`、`README.md`、`SPEC.md`、`AGENTS.md` | 提示 | 只报告 |
 
@@ -32,7 +32,7 @@ toolkit privacy scan --format json    # 机器可读结果
 
 ## 与任务区体检的关系
 
-`toolkit task check` 复用同一扫描：任务归档与规范载体里的本机路径按档位报 error / warn，`active/` 只提示。项目的汇总验收也包含本命令，档位 `off` 时立即通过，业务仓库无需额外配置。
+`toolkit task check` 复用同一扫描：任务归档与项目公约里的本机路径按档位报 error / warn，`active/` 只提示。项目的汇总验收也包含本命令，档位 `off` 时立即通过，业务仓库无需额外配置。
 
 ## 与脱敏的关系
 

@@ -33,7 +33,7 @@ export const DOMAIN_ORDER: readonly string[] = [
   "scope",
   "skill",
   "usage",
-  "convention",
+  "charter",
   "release",
   "upgrade",
   "trash",
@@ -145,10 +145,12 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "usage show", stage: "current" },
   { path: "usage show stats", stage: "current" },
 
-  { path: "convention", stage: "current" },
-  { path: "convention format", stage: "current" },
-  { path: "convention status", stage: "current" },
-  { path: "convention upgrade", stage: "current" },
+  { path: "charter", stage: "current" },
+  { path: "charter context", stage: "current" },
+  { path: "charter format", stage: "current" },
+  { path: "charter init", stage: "current" },
+  { path: "charter status", stage: "current" },
+  { path: "charter upgrade", stage: "current" },
 
   { path: "release", stage: "current" },
   { path: "release audit", stage: "current", tier: "advanced" },
@@ -211,8 +213,6 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "changelog doc", stage: "current", deprecatesTo: "release mirror" },
   { path: "changelog format", stage: "current", deprecatesTo: "release changelog" },
   { path: "changelog version", stage: "current", deprecatesTo: "release bump" },
-
-  { path: "conventions", stage: "current", deprecatesTo: "convention" },
 
   { path: "rules", stage: "current", deprecatesTo: "rule" },
 
@@ -278,6 +278,14 @@ export const REMOVED_COMMANDS: ReadonlyArray<{ path: readonly string[]; hint: st
   {
     path: ["usage", "rule"],
     hint: "toolkit usage rule 已移除，请改用 toolkit rule compose --module usage（输出与旧命令逐字一致）",
+  },
+  {
+    path: ["convention"],
+    hint: "该旧命令已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移",
+  },
+  {
+    path: ["conventions"],
+    hint: "该旧别名已移除并更名，请改用 toolkit charter；已有旧公约请先运行 toolkit upgrade 迁移",
   },
 ]
 
@@ -359,7 +367,6 @@ export const DEPRECATED_REWRITES: readonly DeprecatedRewrite[] = [
   { from: ["tasks"], to: ["task"] },
   { from: ["skills"], to: ["skill"] },
   { from: ["rules"], to: ["rule"] },
-  { from: ["conventions"], to: ["convention"] },
   { from: ["changelog"], to: ["release"] },
 ]
 

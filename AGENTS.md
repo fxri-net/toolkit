@@ -13,9 +13,9 @@
 5. **全局规则薄引用**：可变流程细节只进 skills，`docs/rules/ai.md` 保持薄壳；判定见概念「分发优先」（`node dist/cli.js concept show 分发优先`）。
 6. **规则层更新锚点**：规则模块、规则页与组合输出的首行锚点只随内容变更递增，同批同时间，发版不抬；模块清单以 `templates/rules/ruleset.json` 为准。
 7. **概念目录**：`concepts/catalog.json` 只描述可迁移概念，本仓登记在 `concepts/reference.json`；排序与审计以 `scripts/order-policy.mjs` 为单源。
-8. **规范归属**：通用能力只进可加载的分发载体；载体索引行必须写「何时适用：一句话要求」，不得写成「采用 X」式纯指针；概念目录只作参考，不能作为唯一载体。
+8. **规范归属**：通用能力只进可加载的分发载体；项目公约索引行必须写「何时适用：一句话要求」，不得写成「采用 X」式纯指针；概念目录只作参考，不能作为唯一载体。
 
-conventions 同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步检查任务区载体索引行与 `history.md` 留痕；读取与写入细则见 `skills/fxri-plan-task/references/conventions-maintenance.md`，本文件不复述读取路径。
+项目公约同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步检查 `.toolkit/charter/index.md` 索引行与 `.toolkit/charter/history.md` 留痕；读取与写入细则见 `skills/fxri-plan-task/references/charter-maintenance.md`，本文件不复述读取路径。
 
 ## 验收方式
 
@@ -41,7 +41,7 @@ conventions 同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步
 - 任务时间字段按四级时间源取证，口径见 `skills/fxri-plan-task/references/task-spec.md`。
 - **路径书写**：仓库内引用一律用仓库根相对路径（含行号时形如 `src/cli.ts L103`），不写指向本机的绝对链接；active 可暂留需绝对路径索引的本机资源，归档时归一为 `<本机>/…` 或 `~/…` 占位。
 - 提交信息遵循 `.trae/rules/git-commit-message.md`（由规则同步生成，勿手改）；文本编码与字节形态遵循 `skills/fxri-base-encoding/`。
-- **降级不静默**与**多系统基线**细则见任务区载体 C-26 / C-42；CI 与发版联动引用概念包 `ci-baseline`，本仓只补特有 job、阈值与路径。
+- **降级不静默**与**多系统基线**细则见项目公约 C-26 / C-42；CI 与发版联动引用概念包 `ci-baseline`，本仓只补特有 job、阈值与路径。
 
 ## 发版链路
 
@@ -56,14 +56,14 @@ conventions 同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步
 
 ## 本仓库能力自举
 
-技能以仓库 `skills/` 为唯一真源；本仓开发时统一装到全局技能目录，不维护项目面副本（规范入口壳 `toolkit-conventions` 除外，由 `task init` 生成）。
+技能以仓库 `skills/` 为唯一真源；本仓开发时统一装到全局技能目录，不维护项目面副本。项目公约数据在 `.toolkit/charter/`，由全局技能 `fxri-base-charter` 按目标路径祖先链路由读取，不由 `task init` 自动创建。
 
 - 会话开始或使用技能前跑 `node dist/cli.js skill status --session`；会话已加载版本低于仓库版本时重读 `skills/<name>/SKILL.md`。
-- 技能新增、删除、改名或 description 变更后，用 `pnpm dev skill install` 安装到全局技能目录；`.agents/skills/` 只放规范入口壳。
+- 技能新增、删除、改名或 description 变更后，用 `pnpm dev skill install` 安装到全局技能目录。
 - 规则：`.trae/rules/git-commit-message.md` 由规则同步生成（含生成标记，勿手改）；`.trae/rules/agents.md` 是指向本文件的薄壳，手改或未同步由 `src/__tests__/rules-sync.test.ts` 拦截。
 - CLI：技能正文与全局规则里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`；改 `src/` 后先 `pnpm build`。
 - 触发校验 `node scripts/eval-triggers.mjs` 与结构审计 `node scripts/audit-skills.mjs` 只读、不挂门禁；全局安装只服务其他项目，`scripts/check-skill-live.mjs` 只作可选环境体检。
 
 ## 维护者发布前核对
 
-发布 `@fxri/toolkit` 前的核对清单在任务区载体 `hygiene.md`（C-83），本文件不复述；最少跑 `node dist/cli.js skill lint`、`node dist/cli.js release audit` 与全量门禁。
+发布 `@fxri/toolkit` 前的核对清单在项目公约 `.toolkit/charter/hygiene.md`（C-83），本文件不复述；最少跑 `node dist/cli.js skill lint`、`node dist/cli.js release audit` 与全量门禁。

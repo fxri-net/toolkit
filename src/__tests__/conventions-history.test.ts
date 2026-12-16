@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tempDir } from "./helpers"
 
-const script = join(process.cwd(), "scripts", "check-conventions-history.mjs")
+const script = join(process.cwd(), "scripts", "check-charter-history.mjs")
 
 // 建最小仓库：history.md 已有表头与两条记录，作为追加基线
 function makeRepo(): { dir: string; file: string } {
@@ -14,8 +14,8 @@ function makeRepo(): { dir: string; file: string } {
   git(["init", "-q"])
   git(["config", "user.name", "测试"])
   git(["config", "user.email", "test@example.com"])
-  const file = join(dir, ".tasks", "conventions", "history.md")
-  mkdirSync(join(dir, ".tasks", "conventions"), { recursive: true })
+  const file = join(dir, ".toolkit", "charter", "history.md")
+  mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
   writeFileSync(
     file,
     ["# 演进记录", "", "| ID | 修订内容 | 修订来源任务 |", "| --- | --- | --- |", "| `C-1` | 旧一 | 任务甲 |", "| `C-2` | 旧二 | 任务乙 |", ""].join("\n"),

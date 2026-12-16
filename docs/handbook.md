@@ -10,7 +10,7 @@
 | --- | --- |
 | 1 装 CLI | `pnpm add -g @fxri/toolkit`（官方推荐，所有场景；团队约定锁定同一全局版本，下个稳定版统一升级） |
 | 2 本机接入 | `toolkit setup` 一条命令装技能、配全局规则、设生效范围（交互向导，任意目录可执行） |
-| 3 进项目说需求 | 技能会自行初始化任务区与规范载体并建档；手工兜底命令见 CLI 参考 |
+| 3 进项目说需求 | 技能会自行初始化任务区并建档；项目公约需要时显式 `toolkit charter init --dir <目录>`；手工兜底命令见 CLI 参考 |
 
 想分开做也可以：`toolkit skill install` 装技能、`toolkit rule compose` 配全局规则（模板见 [AI 全局规则](./rules/ai) 与 [提交信息规则](./rules/commit)）。项目内安装（devDependency）仅为特殊环境可选能力、官方不推荐，见 [快速开始 · 方式二](./getting-started#完整安装)。初始化做了什么、30 秒最短路径见 [快速开始 · 30 秒上手](./getting-started#_30-秒上手)。
 
@@ -48,7 +48,7 @@
 
 | 场景 | 你该说 | 会发生什么 |
 | --- | --- | --- |
-| 会话收尾 | 「今天先到这 / 收个尾 / 把结论记下来」 | AI 全量回放本会话 → **任务清单先给你核对无遗漏** → 逐条落盘归档 → 规范沉淀进 conventions 载体 → 回报 |
+| 会话收尾 | 「今天先到这 / 收个尾 / 把结论记下来」 | AI 全量回放本会话 → **任务清单先给你核对无遗漏** → 逐条落盘归档 → 规范沉淀进项目公约（`.toolkit/charter/`） → 回报 |
 | 新会话开始 | 「恢复上下文 / 上次做到哪了」 | AI 读取全部 active 任务和近期归档（中间隔了一年以上空档的旧档只放进索引），然后输出：全部任务索引、进行中与阻塞的任务、搁置项（每项一行计数，超过 90 天的另给数量，点名才展开）、规范现场与建议下一步 |
 | 有任务暂时不做 | 「这个先放着 / 以后再说」 | AI 置 `搁置` 并在正文首个二级标题处写 `## 搁置` 四行（原因 / 重启条件 / 进度锚点 / 日期）；不进计划表，盘点用 `toolkit task --status 搁置`（附搁置天数，超 90 天标 ⚠️） |
 | 历史时间不准 | 「修正历史任务时间」 | AI 对照 git log/聊天记录取证 → 清单给你逐条确认 → 修正 → `normalize --fix` 迁移核验 |
@@ -57,22 +57,22 @@
 
 时间取证的完整口径（四级时间源）见 [完整攻略 · 会话沉淀、恢复与历史修正](./guide/sessions)。
 
-## 四、规范载体迁移
+## 四、项目公约迁移
 
-**目标**：把项目里旧的单文件 `.tasks/conventions.md` 升到 `conventions/` 目录形态（`index.md` 唯一入口 + `common.md` / 各端分册按需创建），让规范能按端分类、按需加载；已有目录形态但结构为旧版的载体升到 **v3 三分区**。
+**目标**：把旧的任务区公约（任务目录下的 v1 单文件 `conventions.md` 或 v2 / v3 目录 `conventions`）迁到项目根 `.toolkit/charter/`；新项目需要时显式创建骨架，不自动初始化。
 
 | 场景 | 你该说 | 会发生什么 |
 | --- | --- | --- |
-| 形态迁移（单文件 → 目录） | 「把项目里的 conventions.md 迁到新形态」 | AI 走三段式：建 `conventions/` 并把旧文件**整体**搬为 `index.md`（原文不丢）→ 逐条给出「`common` / 某端」归属建议 → 你逐条确认后拆成索引行 + 分册 |
-| 结构升级（v1 / v2 → v3） | 「把规范载体升到 v3」 | 载体升到 v3 三分区（稳定 ID、删旧两列、`history.md` 表头归一）；优先 `toolkit convention upgrade`（`--dry-run` 预演、幂等、异常拒绝写盘），亦可手工执行 |
+| 新建项目公约 | 「给这个项目建项目公约」 | 显式运行 `toolkit charter init --dir <项目目录>` 建 `.toolkit/charter/index.md` 与五列索引表；不在任意目录自动创建 |
+| 旧数据迁移（v1 单文件 / v2-v3 目录） | 「把项目里的旧公约迁到新形态」 | 运行 `toolkit charter upgrade`：迁到 `.toolkit/charter/`，保留条目、历史与退休记录，清理旧入口壳与 AGENTS 指针块；`--dry-run` 预演、幂等、异常拒绝写盘 |
 | 只修订内容（不换形态） | 「第 3 条规范改成 …」 | 语义变更：`history.md` 追加留痕、更新 `index.md`「当前语义」；规则作废走迁出 + 三层清理：索引行迁入 `retired.md`，删分册小节与外部单一事实源 |
 
 规则作废时 `retired.md` 冻结退休时语义并记后继与条文去向，旧留痕只追加、不改旧行。
 
-- **入口**：`toolkit task check` 报旧单文件存在 / 缺 `index.md` / 形态异常时按提示处理；`toolkit convention status` 查载体现场；新项目 `toolkit task init` 已预生成骨架
-- **端名与读法**：端名与任务 `scope` 逐字一致（`web+server` → `web.md` + `server.md`），端清单以 `index.md` 顶部声明为唯一权威；迁移期间新旧兼容读，两者并存以目录形态为准；表格被格式化器填充出空隙时用 `toolkit convention format` 归一
+- **入口**：`toolkit charter status` 查公约生效链与体检现场；`toolkit task check` 报旧任务区公约残留或形态异常时按提示处理；`toolkit charter context --path <目标>` 按祖先链读取生效链与条目。
+- **端名与读法**：端名与任务 `scope` 逐字一致（`web+server` → `web.md` + `server.md`），端清单以 `index.md` 顶部声明为唯一权威；旧任务区公约只读兼容并提示迁移，两者并存以 `.toolkit/charter/` 为准；表格被格式化器填充出空隙时用 `toolkit charter format` 归一。
 
-三分区、读写分层与表格形态的机制见 [完整攻略 · conventions/](./guide/sessions#conventions-规范沉淀地)，命令契约见 [规范载体](./cli/convention)。
+三分区、祖先链分层与表格形态的机制见 [完整攻略 · 项目公约沉淀地](./guide/sessions#项目公约沉淀地)，命令契约见 [项目公约](./cli/charter)。
 
 ## 五、数据进出（报表 / 迁移）
 

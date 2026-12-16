@@ -12,7 +12,7 @@ import { checkDocsDist } from "./docs/dist"
 import { checkDocsNav } from "./docs/nav"
 import { detectDocsSite } from "./docs/site"
 import { skillsStatus } from "./skills/status"
-import { conventionsStatus, resolveCarrierRoot } from "./conventions/status"
+import { charterStatus } from "./charter/core"
 import { legacyShapeHints } from "./skills/matrix"
 import { scanPrivacy } from "./privacy/scan"
 import { resolveProject, type ProjectInfo } from "./scope/project-root"
@@ -30,7 +30,7 @@ export interface StatusIssue {
 
 // 区块摘要：counts 只统计本区块问题，ok 表示该区块无 error 级问题
 export interface StatusSection {
-  id: "tasks" | "skills" | "config" | "docs" | "carrier" | "version" | "upgrade"
+  id: "tasks" | "skills" | "config" | "docs" | "charter" | "version" | "upgrade"
   label: string
   ok: boolean
   summary: string
@@ -175,7 +175,7 @@ const SURFACE_LABELS: Record<UpgradeSurface, string> = {
   config: "配置",
   "project-file": "工程文件",
   skill: "技能现场",
-  convention: "规范载体",
+  charter: "项目公约",
   backup: "备份收编",
   data: "本机数据",
 }
@@ -231,28 +231,19 @@ function versionDomain(version: string, deprecated: CommandMigrationRow[], hits:
   }
 }
 
-// 规范载体：只取入口层现场与告警（壳在不在、版本对不对）；正文形态归 conventions status 的完整体检
-function carrierDomain(cwd: string, tasksAbs: string): DomainResult {
+// 项目公约：按目标路径检查生效链、旧载体残留与忽略规则；如初始化状态由显式 init 决定，未初始化不报问题
+function charterDomain(cwd: string): DomainResult {
   let report
   try {
-    // 入口壳与本地配置按调用方所属项目根判定；载体读取根是任务目录，不能把项目根当任务目录传入
-    const info = resolveProject(cwd)
-    const base = info.source === "workspace" ? resolveCarrierRoot(tasksAbs, cwd) : info.root
-    report = conventionsStatus(tasksAbs, base)
+    report = charterStatus(cwd)
   } catch (e) {
-    return { summary: `规范载体体检失败（跳过）：${(e as Error).message}`, issues: [] }
+    return { summary: `项目公约体检失败（跳过）：${(e as Error).message}`, issues: [] }
   }
-  if (!report.initialized) return { summary: "规范载体未初始化", issues: [] }
-  const entry = report.items.filter((item) => item.scope === "入口层")
-  // 只把待处理项并入问题清单：info 级现场（如未找到入口壳）仍在区块摘要呈现，不制造噪音
-  const issues: StatusIssue[] = entry
+  if (!report.initialized) return { summary: "项目公约未初始化", issues: [] }
+  const issues: StatusIssue[] = report.items
     .filter((item) => item.level !== "info")
-    .map((item) => ({ level: item.level, scope: "规范载体", message: item.message }))
-  const warn = entry.filter((item) => item.level === "warn").length
-  return {
-    summary: `入口层 ${entry.length} 项现场${warn > 0 ? `（${warn} 项待清理）` : ""}`,
-    issues,
-  }
+    .map((item) => ({ level: item.level, scope: "项目公约", message: item.message }))
+  return { summary: report.summary, issues }
 }
 
 // 一句话结论：error 优先，其次软告警
@@ -282,7 +273,7 @@ export function collectStatus(version: string, cwd: string = process.cwd()): Sta
     guard("skills", "技能现场", () => skillsDomain()),
     guard("config", "配置层", () => configDomain(cwd)),
     guard("docs", "文档站", () => docsDomain(cwd)),
-    guard("carrier", "规范载体", () => carrierDomain(cwd, absTasks)),
+    guard("charter", "项目公约", () => charterDomain(cwd)),
   ]
   // 升级提示为可选区块：检测不到旧形态时整节省略，不制造日常噪音
   const upgrade = upgradeDomain(cwd)
