@@ -119,10 +119,10 @@ languages.en = {
 | 函数 / 类型 | 说明 |
 | --- | --- |
 | `runChild(options)` | 运行子进程并按 `mode` 处理输出，返回 `ChildRunResult`；模式取 `live` / `prefix` / `capture` / `inherit` |
-| `ChildRunOptions` / `ChildOutputMode` | 命令、参数、工作目录、环境变量、shell、输出模式、输出目标与心跳配置 |
+| `ChildRunOptions` / `ChildOutputMode` | 命令、参数、工作目录、环境变量、shell、输出模式、输出目标、心跳、显式超时 `timeoutMs` 与取消信号 `signal`（均缺省不启用） |
 | `OutputSink` / `ChildHeartbeat` / `ChildRunResult` | 输出目标最小接口、静默心跳配置与统一返回结构（`code` / `signal` / `stdout` / `stderr` / `seconds` / `error?`） |
 
-四个模式分别为：`live` 实时转发并捕获完整输出，`prefix` 按行加前缀转发，`capture` 只捕获不回显，`inherit` 直接继承 stdio。
+四个模式分别为：`live` 实时转发并捕获完整输出，`prefix` 按行加前缀转发，`capture` 只捕获不回显，`inherit` 直接继承 stdio。默认不设墙钟超时，适合本地构建、安装、单测、冒烟等长任务，由用户 Ctrl+C 或外部信号中断。`timeoutMs` 与 `signal` 均为显式 opt-in，触发时终止整个子进程树，在返回结果的 `error` 与 `stderr` 中给出诊断并保留已产出输出；网络或后台可选请求需要短超时时由调用方自行设置并处理降级，不把超时静默当作无数据。
 
 ```typescript
 import { runChild } from "@fxri/toolkit"

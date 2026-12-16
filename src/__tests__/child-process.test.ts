@@ -1,7 +1,10 @@
 // 统一子进程执行器契约：维护脚本（scripts/child-process.mjs）与 CLI（src/child-process.ts）共用同一套用例
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { runChild as runScriptChild } from "../../scripts/child-process.mjs"
-import { runChild as runCliChild, type ChildRunOptions, type ChildRunResult, type OutputSink } from "../child-process"
+import { listDescendantPids as listScriptDescendantPids, runChild as runScriptChild } from "../../scripts/child-process.mjs"
+import { listDescendantPids as listCliDescendantPids, runChild as runCliChild, type ChildRunOptions, type ChildRunResult, type OutputSink } from "../child-process"
+import { tempDir } from "./helpers"
 
 type Runner = (options: ChildRunOptions) => Promise<ChildRunResult>
 
@@ -22,6 +25,41 @@ function collector(): { sink: OutputSink; chunks: string[] } {
     },
   }
 }
+
+// 轮询等待条件成立：用于等待子进程写出 PID 文件与进程退出
+async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return true
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  return predicate()
+}
+
+// 进程是否仍存活：信号 0 只做存在性探测
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+describe("POSIX 进程树解析", () => {
+  const table = ["  100   1", "  200 100", "  201 100", "  300 200", "  301 200", "  400 300", "bad line", ""].join("\n")
+
+  it("按父子关系返回全部后代，后代在前、父进程在后", () => {
+    for (const listDescendantPids of [listCliDescendantPids, listScriptDescendantPids]) {
+      expect(listDescendantPids(100, table)).toEqual([400, 301, 300, 201, 200])
+    }
+  })
+
+  it("无后代或进程表为空时返回空列表", () => {
+    expect(listCliDescendantPids(999, table)).toEqual([])
+    expect(listScriptDescendantPids(999, "")).toEqual([])
+  })
+})
 
 describe.each(implementations)("runChild 契约（%s）", (_name, runChild) => {
   it("live 时 stdout / stderr 首块在进程结束前到达，且完整文本仍被收集", async () => {
@@ -120,6 +158,199 @@ describe.each(implementations)("runChild 契约（%s）", (_name, runChild) => {
     expect(result.code).toBe(0)
     expect(result.stdout).toBe("done")
     expect(err.chunks.join("")).toContain("[长任务] 仍在运行")
+  })
+
+  it("未传 timeoutMs 时不设默认超时，慢命令可正常跑完", async () => {
+    const result = await runChild({
+      command: process.execPath,
+      args: ["-e", "setTimeout(() => process.stdout.write('done'), 250)"],
+      mode: "capture",
+    })
+    expect(result.code).toBe(0)
+    expect(result.stdout).toBe("done")
+    expect(result.error).toBeUndefined()
+  })
+
+  it("AbortSignal 触发时终止整个子进程树，不残留孙进程", async () => {
+    const dir = tempDir("fxts-tk-child-tree-")
+    const pidFile = join(dir, "grandchild.pid")
+    const script = [
+      "const { spawn } = require('node:child_process')",
+      "const { writeFileSync } = require('node:fs')",
+      "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })",
+      `writeFileSync(${JSON.stringify(pidFile)}, String(child.pid))`,
+      "setInterval(() => {}, 1000)",
+    ].join(";")
+    let grandchildPid = 0
+    try {
+      const controller = new AbortController()
+      const pending = runChild({
+        command: process.execPath,
+        args: ["-e", script],
+        mode: "capture",
+        signal: controller.signal,
+      })
+      expect(await waitFor(() => existsSync(pidFile))).toBe(true)
+      grandchildPid = Number(readFileSync(pidFile, "utf8"))
+      expect(grandchildPid).toBeGreaterThan(0)
+      expect(isAlive(grandchildPid)).toBe(true)
+      controller.abort()
+      const result = await pending
+      expect(result.code).not.toBe(0)
+      expect(result.error).toContain("取消")
+      expect(await waitFor(() => !isAlive(grandchildPid), 3000)).toBe(true)
+    } finally {
+      if (grandchildPid > 0) {
+        try {
+          process.kill(grandchildPid, "SIGKILL")
+        } catch {
+          // 已退出时忽略清理失败
+        }
+      }
+    }
+  })
+
+  it("非 Windows 平台路径同样能强制终止子进程", async () => {
+    const original = process.platform
+    Object.defineProperty(process, "platform", { value: "linux" })
+    try {
+      const result = await runChild({
+        command: process.execPath,
+        args: ["-e", "setTimeout(() => {}, 1000)"],
+        mode: "capture",
+        timeoutMs: 120,
+      })
+      expect(result.code).not.toBe(0)
+      expect(result.error).toContain("超时")
+    } finally {
+      Object.defineProperty(process, "platform", { value: original })
+    }
+  })
+
+  it("timeoutMs 到点终止子进程并保留已产出的输出与诊断", async () => {
+    const out = collector()
+    const err = collector()
+    const result = await runChild({
+      command: process.execPath,
+      args: ["-e", "process.stdout.write('partial'); setTimeout(() => {}, 1000)"],
+      mode: "live",
+      stdoutSink: out.sink,
+      stderrSink: err.sink,
+      timeoutMs: 80,
+    })
+    expect(result.code).not.toBe(0)
+    expect(result.error).toContain("超时")
+    expect(result.stderr).toContain(result.error ?? "")
+    expect(result.stdout).toContain("partial")
+    expect(err.chunks.join("")).toContain(result.error ?? "")
+  })
+
+  it("AbortSignal 触发后终止子进程并返回取消诊断", async () => {
+    const err = collector()
+    const controller = new AbortController()
+    const pending = runChild({
+      command: process.execPath,
+      args: ["-e", "setTimeout(() => {}, 1000)"],
+      mode: "live",
+      stderrSink: err.sink,
+      signal: controller.signal,
+    })
+    setTimeout(() => controller.abort(), 60)
+    const result = await pending
+    expect(result.code).not.toBe(0)
+    expect(result.error).toContain("取消")
+    expect(result.stderr).toContain(result.error ?? "")
+    expect(err.chunks.join("")).toContain(result.error ?? "")
+  })
+
+  it("已取消的 AbortSignal 不启动子进程，直接返回取消结果", async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const result = await runChild({
+      command: process.execPath,
+      args: ["-e", "process.stdout.write('should-not-run')"],
+      mode: "capture",
+      signal: controller.signal,
+    })
+    expect(result.code).not.toBe(0)
+    expect(result.error).toContain("取消")
+    expect(result.stdout).toBe("")
+    expect(result.seconds).toBe(0)
+  })
+
+  it("已取消信号在 live / prefix 模式下也写诊断到 stderr", async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const liveErr = collector()
+    const live = await runChild({
+      command: process.execPath,
+      args: ["-e", "0"],
+      mode: "live",
+      stderrSink: liveErr.sink,
+      signal: controller.signal,
+    })
+    expect(live.error).toContain("取消")
+    expect(liveErr.chunks.join("")).toContain("取消")
+    const prefixErr = collector()
+    const prefixed = await runChild({
+      command: process.execPath,
+      args: ["-e", "0"],
+      mode: "prefix",
+      prefix: "[任务] ",
+      stderrSink: prefixErr.sink,
+      signal: controller.signal,
+    })
+    expect(prefixed.error).toContain("取消")
+    expect(prefixErr.chunks.join("")).toBe("[任务] 子进程已取消（AbortSignal）\n")
+  })
+
+  it("inherit 模式超时与取消会终止子进程并返回诊断", async () => {
+    const timed = await runChild({
+      command: process.execPath,
+      args: ["-e", "setTimeout(() => {}, 1000)"],
+      mode: "inherit",
+      timeoutMs: 80,
+    })
+    expect(timed.code).not.toBe(0)
+    expect(timed.error).toContain("超时")
+    expect(timed.stderr).toContain("超时")
+
+    const controller = new AbortController()
+    const pending = runChild({
+      command: process.execPath,
+      args: ["-e", "setTimeout(() => {}, 1000)"],
+      mode: "inherit",
+      signal: controller.signal,
+    })
+    setTimeout(() => controller.abort(), 60)
+    const aborted = await pending
+    expect(aborted.code).not.toBe(0)
+    expect(aborted.error).toContain("取消")
+  })
+
+  it("inherit 模式启动失败返回错误诊断", async () => {
+    const result = await runChild({ command: "fxri-no-such-command-for-test", args: [], mode: "inherit" })
+    expect(result.code).not.toBe(0)
+    expect(result.error).toBeTruthy()
+    expect(result.stderr).toContain(result.error ?? "")
+  })
+
+  it("prefix 模式超时保留已产出行并补充终止诊断", async () => {
+    const out = collector()
+    const err = collector()
+    const result = await runChild({
+      command: process.execPath,
+      args: ["-e", "process.stdout.write('part'); setTimeout(() => {}, 1000)"],
+      mode: "prefix",
+      prefix: "[步] ",
+      stdoutSink: out.sink,
+      stderrSink: err.sink,
+      timeoutMs: 80,
+    })
+    expect(result.code).not.toBe(0)
+    expect(result.error).toContain("超时")
+    expect(out.chunks.join("")).toContain("[步] part")
+    expect(err.chunks.join("")).toContain("[步] 子进程超时")
   })
 
   it("子进程启动失败返回非零并保留错误，live 时同步写到 stderr", async () => {

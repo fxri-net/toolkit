@@ -78,7 +78,7 @@
 | C-84 | 全量门禁放行口径 | 历史整理等不可逆流程需全量回归时：用项目既有全量门禁，不借发布前放行参数；本仓原因分类只接受发布前 / 任务级缺口 | common | [common.md](./common.md)、`scripts/verify.mjs` |
 | C-86 | 技能版本变更的触达面 | 改技能内容或 bump 版本后：`skills/README.md` 与 `docs/guide/skills.md` 两张技能表记入文档触达，否则派生自检报未登记 | hygiene | [hygiene.md](./hygiene.md) |
 | C-87 | 交付资产命名与体量治理 | 处理任务文件名或技能入口时：任务名按码点截断 24 字符并告警，技能入口超 8000 字符须整节下沉 references 不压缩词句并递增版本 | hygiene | [hygiene.md](./hygiene.md) |
-| C-88 | 长耗时子进程输出流式化 | 启动长耗时子进程时：默认实时转发输出，需要重试或失败诊断时边转发边捕获；CLI 进度走 stderr、stdout 只放结果与 JSON；并行输出不得交织，长任务静默超过阈值给心跳 | common | [common.md](./common.md)、`scripts/child-process.mjs`、`src/child-process.ts` |
+| C-88 | 长耗时子进程输出流式化 | 启动长耗时子进程时：默认实时转发、边转发边捕获；长任务默认不设绝对超时，超时仅用于网络 / 后台可选请求或显式 opt-in，不得静默当作无数据；CLI 进度走 stderr、JSON 纯净，并行不交织，长任务静默给心跳 | common | [common.md](./common.md)、`scripts/child-process.mjs`、`src/child-process.ts` |
 
 ## 三、用法说明
 

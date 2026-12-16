@@ -690,9 +690,9 @@ function checkBudget(entry: string, issues: SkillLintIssue[], options: { budget:
   }
 }
 
-// git 调用：超时与执行失败统一由 status 判定，不抛异常
+// git 调用：执行失败统一由 status 判定，不抛异常；本地查询不设短硬超时，避免静默误判
 function runGit(args: string[], cwd: string) {
-  return spawnSync("git", args, { cwd, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "pipe"] })
+  return spawnSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
 }
 
 // 基准仓库信息：按检查根缓存，避免逐技能重复探测

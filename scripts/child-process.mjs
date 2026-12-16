@@ -1,7 +1,7 @@
 // 维护脚本共用的子进程执行器：长耗时任务实时转发输出；需要重试或失败诊断时边转发边捕获；
 // 短查询与机器消费只捕获；无需解析且依赖 TTY 交互的命令直接继承 stdio。
-import { spawn } from "node:child_process"
-import { clearInterval, setInterval } from "node:timers"
+import { spawn, spawnSync } from "node:child_process"
+import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers"
 
 export const CHILD_OUTPUT_MODES = ["live", "prefix", "capture", "inherit"]
 
@@ -55,8 +55,75 @@ function startHeartbeat(heartbeat, defaultSink, startedAt, getLastOutputAt) {
   return () => clearInterval(timer)
 }
 
+// 超时 / 取消的统一诊断文案
+function terminationMessage(kind, timeoutMs) {
+  return kind === "timeout" ? `子进程超时（${timeoutMs}ms）已终止` : "子进程已取消（AbortSignal）"
+}
+
+// 解析 ps 的 pid/ppid 输出，返回指定进程的全部后代 PID（后代在前、父进程在后）
+export function listDescendantPids(pid, table) {
+  const children = new Map()
+  for (const line of table.split(/\r?\n/)) {
+    const matched = /^\s*(\d+)\s+(\d+)\s*$/.exec(line)
+    if (!matched) continue
+    const child = Number(matched[1])
+    const parent = Number(matched[2])
+    const list = children.get(parent)
+    if (list) list.push(child)
+    else children.set(parent, [child])
+  }
+  const result = []
+  const queue = [pid]
+  while (queue.length > 0) {
+    const parent = queue.shift()
+    for (const child of children.get(parent) ?? []) {
+      result.push(child)
+      queue.push(child)
+    }
+  }
+  return result.reverse()
+}
+
+// 读取系统进程表：仅 POSIX 使用，ps 不可用或失败返回空串
+function readProcessTable() {
+  try {
+    const result = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+    return result.status === 0 && result.stdout ? result.stdout : ""
+  } catch {
+    return ""
+  }
+}
+
+// 终止子进程及其全部后代：Windows 用 taskkill 递归强杀，POSIX 收集后代后逐级强杀，最后兜底直接终止
+function terminateProcessTree(child) {
+  const pid = child.pid
+  if (pid && process.platform === "win32") {
+    try {
+      spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true })
+    } catch {
+      // taskkill 不可用时退回直接终止子进程
+    }
+  } else if (pid) {
+    const table = readProcessTable()
+    const descendants = table ? listDescendantPids(pid, table) : []
+    for (const target of [...descendants, pid]) {
+      try {
+        process.kill(target, "SIGKILL")
+      } catch {
+        // 进程已退出时 kill 失败属正常竞态
+      }
+    }
+  }
+  try {
+    child.kill()
+  } catch {
+    // 进程已退出时 kill 失败属正常竞态
+  }
+}
+
 /**
  * 运行子进程并按输出模式处理日志：live / prefix 实时转发并捕获；capture 只捕获；inherit 继承 stdio。
+ * 默认不设墙钟超时；仅显式传入 timeoutMs 或 AbortSignal 时取消并终止整个子进程树，诊断写入 stderr 与 error。
  * @param {object} options 运行参数
  * @param {string} options.command 可执行文件
  * @param {string[]} [options.args] 参数列表
@@ -68,6 +135,8 @@ function startHeartbeat(heartbeat, defaultSink, startedAt, getLastOutputAt) {
  * @param {{write(chunk: string): unknown}} [options.stdoutSink] stdout 转发目标
  * @param {{write(chunk: string): unknown}} [options.stderrSink] stderr 转发目标
  * @param {{intervalMs: number, label?: string, sink?: {write(chunk: string): unknown}}} [options.heartbeat] 静默心跳配置
+ * @param {number} [options.timeoutMs] 显式超时毫秒数；缺省不设墙钟超时；到点终止整个子进程树
+ * @param {AbortSignal} [options.signal] 外部取消信号
  * @return {Promise<{code: number, signal: NodeJS.Signals|null, stdout: string, stderr: string, seconds: number, error?: string}>} 退出信息与完整输出
  */
 export function runChild(options) {
@@ -75,6 +144,24 @@ export function runChild(options) {
   const mode = options.mode ?? "capture"
   const startedAt = Date.now()
   if (!CHILD_OUTPUT_MODES.includes(mode)) return Promise.reject(new Error(`未知子进程输出模式：${mode}`))
+  const timeoutMs = typeof options.timeoutMs === "number" && options.timeoutMs > 0 ? options.timeoutMs : 0
+
+  // 已触发的取消信号直接返回，不启动子进程
+  if (options.signal?.aborted) {
+    const message = terminationMessage("abort", timeoutMs)
+    const live = mode === "live" || mode === "prefix"
+    if (live) {
+      const sink = options.stderrSink ?? process.stderr
+      if (mode === "prefix") {
+        const writer = createPrefixWriter(options.prefix ?? "", sink)
+        writer.write(`${message}\n`)
+        writer.flush()
+      } else {
+        safeWrite(sink, `${message}\n`)
+      }
+    }
+    return Promise.resolve({ code: 1, signal: null, stdout: "", stderr: `${message}\n`, seconds: 0, error: message })
+  }
 
   if (mode === "inherit") {
     return new Promise((resolve) => {
@@ -85,18 +172,41 @@ export function runChild(options) {
         stdio: "inherit",
       })
       let settled = false
-      const finish = (result) => {
+      let termination = null
+      let timer = null
+      const terminate = (kind) => {
+        if (settled || termination) return
+        termination = kind
+        terminateProcessTree(child)
+      }
+      const onAbort = () => terminate("abort")
+      if (timeoutMs > 0) {
+        timer = setTimeout(() => terminate("timeout"), timeoutMs)
+        timer.unref?.()
+      }
+      options.signal?.addEventListener("abort", onAbort, { once: true })
+      const cleanup = () => {
+        if (timer) clearTimeout(timer)
+        options.signal?.removeEventListener("abort", onAbort)
+      }
+      const finish = (code, signal, error) => {
         if (settled) return
         settled = true
-        resolve(result)
+        cleanup()
+        const message = termination ? terminationMessage(termination, timeoutMs) : ""
+        const finalError = error ?? (termination ? message : undefined)
+        const finalStderr = finalError ? `${finalError}\n` : ""
+        resolve({
+          code: termination && code === 0 ? 1 : code,
+          signal: signal ?? null,
+          stdout: "",
+          stderr: finalStderr,
+          seconds: (Date.now() - startedAt) / 1000,
+          ...(finalError ? { error: finalError } : {}),
+        })
       }
-      child.on("error", (err) => {
-        const text = String(err)
-        finish({ code: 1, signal: null, stdout: "", stderr: text, seconds: (Date.now() - startedAt) / 1000, error: text })
-      })
-      child.on("close", (code, signal) => {
-        finish({ code: code ?? 1, signal: signal ?? null, stdout: "", stderr: "", seconds: (Date.now() - startedAt) / 1000 })
-      })
+      child.on("error", (err) => finish(1, null, String(err)))
+      child.on("close", (code, signal) => finish(code ?? 1, signal ?? null))
     })
   }
 
@@ -116,6 +226,8 @@ export function runChild(options) {
     let stderr = ""
     let lastOutputAt = Date.now()
     let settled = false
+    let termination = null
+    let timer = null
     const child = spawn(options.command, args, {
       cwd: options.cwd,
       env,
@@ -123,13 +235,47 @@ export function runChild(options) {
       stdio: ["ignore", "pipe", "pipe"],
     })
     const stopHeartbeat = startHeartbeat(options.heartbeat, stderrSink, startedAt, () => lastOutputAt)
+    const terminate = (kind) => {
+      if (settled || termination) return
+      termination = kind
+      terminateProcessTree(child)
+    }
+    const onAbort = () => terminate("abort")
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => terminate("timeout"), timeoutMs)
+      timer.unref?.()
+    }
+    options.signal?.addEventListener("abort", onAbort, { once: true })
     const finish = (result) => {
       if (settled) return
       settled = true
+      if (timer) clearTimeout(timer)
+      options.signal?.removeEventListener("abort", onAbort)
       stopHeartbeat()
+      let finalCode = result.code
+      let finalStderr = result.stderr
+      let finalError = result.error
+      if (termination && !finalError) {
+        const message = terminationMessage(termination, timeoutMs)
+        const text = `${message}\n`
+        finalStderr = `${finalStderr}${text}`
+        if (live) {
+          if (stderrWriter) stderrWriter.write(text)
+          else safeWrite(stderrSink, text)
+        }
+        finalError = message
+        if (finalCode === 0) finalCode = 1
+      }
       stdoutWriter?.flush()
       stderrWriter?.flush()
-      resolve(result)
+      resolve({
+        code: finalCode,
+        signal: result.signal,
+        stdout: result.stdout,
+        stderr: finalStderr,
+        seconds: result.seconds,
+        ...(finalError ? { error: finalError } : {}),
+      })
     }
     child.stdout?.setEncoding("utf8")
     child.stderr?.setEncoding("utf8")

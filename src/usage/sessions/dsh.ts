@@ -25,7 +25,7 @@ function decompressZstd(file: string): string | null {
     }
   }
   try {
-    return execFileSync("zstd", ["-dc", file], { encoding: "utf8", timeout: 1500, maxBuffer: 32 * 1024 * 1024 })
+    return execFileSync("zstd", ["-dc", file], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 })
   } catch {
     return null
   }

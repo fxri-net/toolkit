@@ -24,6 +24,7 @@ function fail(label, detail) {
 }
 
 // 运行命令并收集输出：冒烟默认安静，长命令可传 mode=live 与心跳；失败时才把首条错误带进结果
+// 本地构建 / 安装 / 冒烟不设默认墙钟超时，慢机器正常跑完，用户可随时 Ctrl+C 中断
 async function run(command, args, options = {}) {
   const result = await runChild({
     command,
@@ -169,8 +170,14 @@ export function formatPlan(plan, source) {
 
 // 构建一次：后续所有版本复用同一份构建产物
 async function build() {
-  const result = await runChild({ command: "pnpm", args: ["build"], cwd: root, shell: isWindows, mode: "inherit" })
-  if (result.code !== 0) fail("pnpm build 失败", `退出码 ${result.code}`)
+  const result = await runChild({
+    command: "pnpm",
+    args: ["build"],
+    cwd: root,
+    shell: isWindows,
+    mode: "inherit",
+  })
+  if (result.code !== 0) fail("pnpm build 失败", result.error ?? `退出码 ${result.code}`)
 }
 
 // 打包一次：矩阵结果全部对应同一份发布形态制品
