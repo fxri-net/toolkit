@@ -1,6 +1,7 @@
 // 维护脚本共用的子进程执行器：长耗时任务实时转发输出；需要重试或失败诊断时边转发边捕获；
 // 短查询与机器消费只捕获；无需解析且依赖 TTY 交互的命令直接继承 stdio。
 import { spawn } from "node:child_process"
+import { clearInterval, setInterval } from "node:timers"
 
 export const CHILD_OUTPUT_MODES = ["live", "prefix", "capture", "inherit"]
 
