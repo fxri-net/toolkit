@@ -11,6 +11,7 @@
     "src/charter/status.ts": ["src/__tests__/conventions-status.test.ts"],
     "src/charter/compact.ts": ["src/__tests__/conventions-format.test.ts"],
     "src/charter/cells.ts": ["src/__tests__/charter.test.ts", "src/__tests__/conventions-status.test.ts"],
+    "src/charter/source-refs.ts": ["src/__tests__/charter.test.ts", "src/__tests__/conventions-status.test.ts"],
     "src/charter/format.ts": ["src/__tests__/conventions-format.test.ts", "src/__tests__/conventions-status.test.ts"],
     "src/commands/privacy.ts": ["src/__tests__/command-registry.test.ts", "src/__tests__/privacy-scan.test.ts"],
     "src/scope/guard.ts": ["src/__tests__/skills-gate.test.ts", "src/__tests__/skills-project-delivery.test.ts"],

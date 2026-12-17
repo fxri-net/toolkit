@@ -144,7 +144,7 @@ describe("项目公约形态归一与体检", () => {
     const check = formatCharter(root, { check: true })
     expect(check.status).toBe("needs-format")
     expect(check.warnings.some((warning) => warning.includes("缺全角冒号"))).toBe(true)
-    expect(check.warnings.some((warning) => warning.includes("目标不可解析"))).toBe(true)
+    expect(check.warnings.some((warning) => warning.includes("单一事实源不存在") && warning.includes("missing.md"))).toBe(true)
     expect(readFileSync(join(dir, "index.md"), "utf8")).toBe(source)
     expect(formatCharter(root, { dryRun: true }).status).toBe("needs-format")
     expect(readFileSync(join(dir, "index.md"), "utf8")).toBe(source)
@@ -156,6 +156,41 @@ describe("项目公约形态归一与体检", () => {
     expect(after).toContain("| C-3 | 规则丙 | 适用时：要求 | common | missing.md |")
     expect(after).toContain("|  C-9  |  示例  |  示例语义  |  common  |  common.md  |")
     expect(formatCharter(root).status).toBe("already-compact")
+  })
+
+  it("format 与主题路由不误拆链接文字和组合来源，外部来源不进入分册输出", () => {
+    const root = tempDir("fxts-tk-charter-source-")
+    writeFileSync(join(root, "AGENTS.md"), "# 规则\n")
+    writeFileSync(join(root, "config.yml"), "key: value\n")
+    mkdirSync(join(root, "scripts"), { recursive: true })
+    writeFileSync(join(root, "scripts", "check.mjs"), "export {}")
+    writeCharter(
+      root,
+      ["| C-7 | 组合来源 | 验证来源解析时：使用组合路径 | common | [common.md](./common.md) + [AGENTS.md](../../AGENTS.md#验收) + config.yml + `scripts/check.mjs` |"],
+      { "common.md": "主题正文\n" },
+    )
+    const result = formatCharter(root, { check: true })
+    expect(result.warnings.filter((warning) => warning.includes("单一事实源不存在"))).toEqual([])
+    const context = charterContext(root, "组合来源")
+    expect(context.topics.map((topic) => topic.file)).toEqual(["common.md"])
+    expect(context.topics[0]?.content).toBe("主题正文\n")
+  })
+
+  it("自定义任务目录的旧公约按项目根解析裸来源，URL 与占位路径不误报", () => {
+    const root = tempDir("fxts-tk-charter-custom-source-")
+    writeFileSync(join(root, ".toolkitrc.json"), JSON.stringify({ task: { dir: "custom/tasks" } }), "utf8")
+    writeFileSync(join(root, "AGENTS.md"), "# 项目规则\n")
+    const legacy = join(root, "custom", "tasks", LEGACY_CONVENTIONS_DIR)
+    mkdirSync(legacy, { recursive: true })
+    writeFileSync(
+      join(legacy, "index.md"),
+      `${LEGACY_MARKER}\n\n${[...TABLE_HEADER, "| C-7 | 自定义 | 验证自定义目录时：解析项目根 | common | AGENTS.md + https://example.com/config.yml + <组织>/<项目>/config.yml |"].join("\n")}\n`,
+      "utf8",
+    )
+    resetToolkitConfigCache()
+    const result = formatCharter(root, { check: true })
+    expect(result.warnings.filter((warning) => warning.includes("单一事实源不存在"))).toEqual([])
+    resetToolkitConfigCache()
   })
 
   it("体检报告层数、条目与旧入口壳、AGENTS 指针块、gitignore 告警", () => {

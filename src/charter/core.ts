@@ -18,6 +18,7 @@ import {
   splitRow,
 } from "./format"
 import { normalizeIndexCells } from "./cells"
+import { findMissingSourceRefs, parseSourceRefs, resolveSourceRef } from "./source-refs"
 import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { resolveCarrierRoot } from "./status"
 import { resolveTaskDirInfo, resolveTaskPath } from "../task/paths"
@@ -97,7 +98,7 @@ function makeLayer(dir: string, legacy: boolean): CharterLayer {
   const text = existsSync(indexFile) ? readTextFile(indexFile) : ""
   return {
     dir,
-    root: dirname(dirname(dir)),
+    root: resolveCarrierRoot(dir, dirname(dirname(dir))),
     legacy,
     markerVersion: readMarkerVersion(text),
     entries: parseEntries(text),
@@ -110,7 +111,7 @@ function makeSingleFileLayer(file: string): CharterLayer {
   const dir = dirname(file)
   return {
     dir,
-    root: dirname(dir),
+    root: resolveCarrierRoot(dir, dirname(dir)),
     legacy: true,
     markerVersion: readMarkerVersion(text),
     entries: parseEntries(text),
@@ -180,15 +181,6 @@ export function resolveCharterLayers(target = process.cwd()): CharterLayer[] {
   return layers.reverse()
 }
 
-// 从索引单元格提取指向载体内/外路径：支持 Markdown 链接与裸路径
-function sourceCandidates(source: string): string[] {
-  const out: string[] = []
-  for (const match of source.matchAll(/\]\(([^)]+)\)/g)) out.push(match[1] ?? "")
-  const plain = source.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim()
-  if (plain && /\.[a-z0-9]+$/i.test(plain)) out.push(plain)
-  return out.filter(Boolean)
-}
-
 function topicFilesForLayer(layer: CharterLayer, topic: string): string[] {
   const token = topic.replace(/\.md$/i, "")
   const files = new Set<string>()
@@ -197,10 +189,9 @@ function topicFilesForLayer(layer: CharterLayer, topic: string): string[] {
   for (const entry of layer.entries) {
     const hit = [entry.id, entry.name, entry.semantics, entry.source].some((field) => field.includes(token))
     if (!hit) continue
-    for (const candidate of sourceCandidates(entry.source)) {
-      if (isAbsolute(candidate)) continue
-      const file = resolve(layer.dir, candidate)
-      if (existsSync(file) && statSync(file).isFile() && isInsideDir(file, layer.dir)) files.add(file)
+    for (const ref of parseSourceRefs(entry.source)) {
+      const file = resolveSourceRef(ref, layer.dir, layer.root)
+      if (file && statSync(file).isFile() && isInsideDir(file, layer.dir)) files.add(file)
     }
   }
   return [...files].sort()
@@ -319,10 +310,8 @@ export function formatCharter(
       }
     }
     for (const entry of layer.entries) {
-      for (const candidate of sourceCandidates(entry.source)) {
-        if (/^https?:\/\//.test(candidate) || isAbsolute(candidate)) continue
-        const file = resolve(layer.dir, candidate)
-        if (!existsSync(file)) warnings.push(`${entry.id} 单一事实源不存在：${candidate}`)
+      for (const ref of findMissingSourceRefs(entry.source, layer.dir, layer.root)) {
+        warnings.push(`${entry.id} 单一事实源不存在：${ref.target}`)
       }
     }
   }

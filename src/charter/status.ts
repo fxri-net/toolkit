@@ -1,6 +1,7 @@
 // 项目公约只读完整性判据：索引 ID / 归属 / 孤立分册 / 退休台账 / 单一事实源断链 / 语义路由长度
 // 判据全部走 format.ts 的既有实现，不在本模块另写一份结构解析
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
+import { findMissingSourceRefs } from "./source-refs"
 import { existsSync } from "node:fs"
 import { readTextFile } from "../read-text"
 import { resolveProject } from "../scope/project-root"
@@ -157,26 +158,20 @@ export function findSemanticOverLimit(state: CarrierState): SemanticOverLimit[] 
     .filter((item) => item.length > SEMANTIC_MAX_CHARS)
 }
 
-// 单一事实源链接块：索引里登记的相对链接须能落到真实文件，断链会让读者按图索骥失败
-const MD_LINK_RE = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+// 单一事实源：链接、行内代码与裸路径均须能落到真实文件；远端、锚点与通配符不参与本地判活
 function checkSourceLinks(state: CarrierState, items: ConventionsStatusItem[]): void {
   const sourceIdx = columnIndex(state.header, SOURCE_HEADER)
   if (sourceIdx === -1) return
   const baseDir = dirname(state.indexFile)
+  const repoRoot = resolveCarrierRoot(baseDir, dirname(dirname(baseDir)))
   for (const entry of state.entries) {
     const cell = entry.cells[sourceIdx] ?? ""
-    for (const match of cell.matchAll(MD_LINK_RE)) {
-      const raw = (match[1] ?? "").trim()
-      if (raw === "" || /^(?:https?:|mailto:|#)/i.test(raw)) continue
-      const target = raw.split("#")[0] ?? ""
-      if (target === "") continue
-      if (!existsSync(resolve(baseDir, target))) {
-        items.push({
-          level: "warn",
-          scope: "索引",
-          message: `条目 ${entry.id} 的「${SOURCE_HEADER}」链接目标不存在：${target}（改为存在的相对路径，或补建该文件）`,
-        })
-      }
+    for (const ref of findMissingSourceRefs(cell, baseDir, repoRoot)) {
+      items.push({
+        level: "warn",
+        scope: "索引",
+        message: `条目 ${entry.id} 的「${SOURCE_HEADER}」链接目标不存在：${ref.target}（改为存在的相对路径，或补建该文件）`,
+      })
     }
   }
 }

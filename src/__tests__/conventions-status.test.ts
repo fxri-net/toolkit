@@ -130,6 +130,40 @@ describe("collectIndexFindings 索引完整性", () => {
     expect(messages).toContain("链接目标不存在")
   })
 
+  it("组合来源中的链接文字、锚点、URL、反引号与裸路径按各自目标判活", () => {
+    const root = makeRoot("fxts-tk-charter-source-ok-")
+    writeFileSync(join(root, "AGENTS.md"), "# 规则\n")
+    writeFileSync(join(root, "config.yml"), "key: value\n")
+    mkdirSync(join(root, "tools"), { recursive: true })
+    writeFileSync(join(root, "tools", "check.mjs"), "export {}")
+    mkdirSync(join(root, "scripts"), { recursive: true })
+    writeFileSync(join(root, "scripts", "run.mjs"), "export {}")
+    makeCharter(root, {
+      rows: [
+        "| C-1 | 示例 | 做示例时：条件 | common | [AGENTS.md](../../AGENTS.md#验收)、[common.md](./common.md#c-1) + config.yml + `tools/check.mjs`、`scripts/*.mjs`、`<组织>/<项目>/config.yml`、https://example.com/docs、#anchor |",
+      ],
+    })
+    const findings = collectIndexFindings(readCarrier(root))
+    expect(findings.integrity.filter((item) => item.message.includes("链接目标不存在"))).toEqual([])
+  })
+
+  it("链接、裸路径与反引号中的真实缺失来源均告警且同一目标不重复", () => {
+    const root = makeRoot("fxts-tk-charter-source-missing-")
+    makeCharter(root, {
+      rows: [
+        "| C-1 | 示例 | 做示例时：条件 | common | [missing.md](./missing.md) + missing.md + absent.yml、<组织>/<项目>/config.yml、`scripts/missing.mjs` + `scripts/missing-cli` + 缺失规范.md、[missing.md](./missing.md) |",
+      ],
+    })
+    const messages = collectIndexFindings(readCarrier(root)).integrity.map((item) => item.message)
+    const missing = messages.filter((message) => message.includes("链接目标不存在"))
+    expect(missing).toHaveLength(5)
+    expect(missing.join("\n")).toContain("missing.md")
+    expect(missing.join("\n")).toContain("absent.yml")
+    expect(missing.join("\n")).toContain("scripts/missing.mjs")
+    expect(missing.join("\n")).toContain("scripts/missing-cli")
+    expect(missing.join("\n")).toContain("缺失规范.md")
+  })
+
   it("当前语义超长条目触发 findSemanticOverLimit", () => {
     const root = makeRoot("fxts-tk-charter-limit-")
     const long = "做某事时：" + "很长的要求".repeat(Math.ceil(SEMANTIC_MAX_CHARS / 5) + 1)

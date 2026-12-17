@@ -63,14 +63,15 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 
 - 扫描各生效层的 `index.md`、主题分册、`history.md` 与 `retired.md`（跳过 fenced code block），把表格行压成紧凑形态（单元格间单空格）。
 - 索引表另做可确定单元格归一：单一事实源的可解析 `.md` 转为相对链接，归属去反引号与链接包裹，规则列去首尾引号；当前语义缺全角冒号或写成纯指针只告警不改写。
-- 单一事实源目标不可解析或指向不存在的相对路径时列入 `warnings` 只报不改，不写出死链；`history.md`、`retired.md` 与分册只做表格紧凑，不改单元格语义。
+- 单一事实源支持 Markdown 链接、行内代码、裸路径及 `+`、顿号、逗号分隔的多个来源。链接目标相对索引所在目录解析；裸路径先按显式 `./`、`../`，再按项目根与公约目录兼容查找。链接显示文字不重复作为路径，同一目标只告警一次。
+- 远端地址、页内锚点、通配符、绝对路径与 `<组织>/<项目>` 这类未填写占位符不做本地存在性检查；其他相对来源不存在时列入 `warnings` 只报不改，不写出死链。`history.md`、`retired.md` 与分册只做表格紧凑，不改单元格语义。
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--check` 只读校验（需归一时退出码 1），`--dry-run` 预演，`--format json` 输出统一信封。
 - `data` 含 `status`（`already-compact` / `needs-format` / `formatted`）、`target`、`files`、`changedFiles`、`changedLines`、`changes[]`（`file`、`lines`）与 `warnings[]`。
 
 ### 只读体检（status）
 
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--format json` 输出统一信封。
-- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；新旧载体并存时提示旧载体待清理。
+- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；新旧载体并存时提示旧载体待清理。单一事实源的链接、行内代码与裸路径沿用 `format` 的来源判活口径，真实缺失的相对来源会告警。
 - `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings` 与 `summary`。
 - 文本首行给一句话结论，再列生效链与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约时只回单条结论。
 
