@@ -113,6 +113,10 @@ describe("工作区根路由壳：agent 检测", () => {
   })
 
   it("环境变量与会话变量按优先级识别", () => {
+    // 隔离用户主目录：全局 workspace.agent 配置优先于会话变量，不隔离会读到真实用户配置
+    const emptyHome = tempDir("fxts-tk-wshell-home-")
+    fixtures.push(emptyHome)
+    setHomeDirForTest(emptyHome)
     const root = makeContainer({})
     expect(detectWorkspaceAgent(root, undefined, { [ENV_AGENT]: "gemini" })).toEqual({
       agent: "gemini",
@@ -125,10 +129,11 @@ describe("工作区根路由壳：agent 检测", () => {
   it("项目目录与 home 配置目录依次回落，最后 generic", () => {
     const root = makeContainer({})
     mkdirSync(join(root, ".claude"))
-    expect(detectWorkspaceAgent(root, undefined, {}).agent).toBe("claude")
+    // 隔离用户主目录：断言前不隔离会读到真实全局 workspace.agent 配置
     const emptyHome = tempDir("fxts-tk-wshell-home-")
     fixtures.push(emptyHome)
     setHomeDirForTest(emptyHome)
+    expect(detectWorkspaceAgent(root, undefined, {}).agent).toBe("claude")
     const plain = makeContainer({})
     expect(detectWorkspaceAgent(plain, undefined, {})).toEqual({ agent: "generic", detectedBy: "未识别" })
   })
