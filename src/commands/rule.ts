@@ -5,7 +5,7 @@ import type { Command } from "commander"
 import { composeRules, listRules, loadRuleset, type Ruleset } from "../rule"
 import { applyRules, listRuleStatus, planRuleApply, ruleApplyPreviewLines, type RuleApplyOptions, type RuleApplyResult, type RuleTargetStatus } from "../rule/apply"
 import { clearRulesSelection, readRulesSelection, writeRulesSelection, type RulesSelection } from "../rule/cache"
-import { copyToClipboard } from "../rule/clipboard"
+import { copyToClipboard, type ClipboardResult } from "../rule/clipboard"
 import { removeRules, type RuleRemoveOptions, type RuleRemoveResult } from "../rule/remove"
 import { readRulesSource, ruleSourceFile, sourceHash } from "../rule/source"
 import { readRulesState } from "../rule/state"
@@ -203,6 +203,17 @@ async function runRuleRemove(options: RuleRemoveOptions & { yes?: boolean }): Pr
     return
   }
   printRemoveResult(removeRules({ ...options, agents }))
+}
+
+// 剪贴板失败时的跳过提示：按复制结果区分「已复制」「OSC 52 已发送」与「已输出到 stdout」
+export function composeSkipMessages(copied: Pick<ClipboardResult, "ok" | "via">): { prompt: string; skipped: string } {
+  if (!copied.ok) {
+    return { prompt: "同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留输出）", skipped: "已跳过写入；规则文本已输出到 stdout，可手动复制" }
+  }
+  if (copied.via === "osc52") {
+    return { prompt: "同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留复制）", skipped: "已跳过写入；已通过终端 OSC 52 发送复制请求，可尝试粘贴" }
+  }
+  return { prompt: "同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留复制）", skipped: "已跳过写入；规则文本已复制，可手动粘贴" }
 }
 
 // 规则锚点格式：模块首行与规则页 fenced 块首行共用
@@ -434,7 +445,11 @@ export function registerRulesCommands(program: Command): void {
             return
           }
           rememberCombo()
-          console.error(`✔ ${style.ok(`已复制到剪贴板（${result.label}）`)}`)
+          console.error(
+            result.via === "osc52"
+              ? `✔ ${style.ok("已通过终端 OSC 52 发送复制请求（需终端支持）")}`
+              : `✔ ${style.ok(`已复制到剪贴板（${result.label}）`)}`,
+          )
           return
         }
         if (options.out) {
@@ -453,14 +468,19 @@ export function registerRulesCommands(program: Command): void {
         // 交互模式：先保留剪贴板复制；未选择 Agent 即仅复制
         if (interactive && !dryRun) {
           const copied = copyToClipboard(text)
-          console.error(
-            copied.ok
-              ? `✔ ${style.ok(`已复制到剪贴板（${copied.label}）`)}，${style.hint("可直接粘贴；不选 Agent 即仅复制")}`
-              : style.hint("未检测到可用剪贴板，已输出到 stdout，可手动复制"),
-          )
-          const picked = await pickRuleTargets("同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留复制）", { checkedConfigured: true })
+          if (copied.ok) {
+            console.error(
+              copied.via === "osc52"
+                ? `✔ ${style.ok("已通过终端 OSC 52 发送复制请求（需终端支持）")}，${style.hint("可直接尝试粘贴；不选 Agent 即仅保留复制")}`
+                : `✔ ${style.ok(`已复制到剪贴板（${copied.label}）`)}，${style.hint("可直接粘贴；不选 Agent 即仅复制")}`,
+            )
+          } else {
+            console.error(style.hint("未检测到可用剪贴板，已输出到 stdout，可手动复制"))
+          }
+          const messages = composeSkipMessages(copied)
+          const picked = await pickRuleTargets(messages.prompt, { checkedConfigured: true })
           if (picked === null || picked.length === 0) {
-            console.error(line.hint("已跳过写入；规则文本已复制，可手动粘贴"))
+            console.error(line.hint(messages.skipped))
             return
           }
           const plan = planRuleApply({ modules: ids, anchor: options.anchor !== false, agents: picked })

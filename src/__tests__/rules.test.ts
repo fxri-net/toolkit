@@ -3,8 +3,9 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { setHomeDirForTest } from "../config"
+import { composeSkipMessages } from "../commands/rule"
 import { composeRules, listRules, loadRuleModules, loadRuleset } from "../rule"
-import { CLIP_FILE_ENV, clipboardCommands, copyToClipboard } from "../rule/clipboard"
+import { CLIP_FILE_ENV, clipboardCommands, copyToClipboard, osc52Sequence, writeOsc52, writeToTty } from "../rule/clipboard"
 import { clearRulesSelection, readRulesSelection, rulesSelectionPath, writeRulesSelection } from "../rule/cache"
 import { CUSTOM_PRESET, defaultPreset } from "../rule/select"
 import { RULE_LOCK_FILE, RULES_SOURCE_FILE, RULE_STATE_FILE } from "../rule/source"
@@ -198,6 +199,12 @@ describe("剪贴板命令", () => {
     expect(clipboardCommands("linux")).toEqual([["wl-copy"], ["xclip", "-selection", "clipboard"]])
   })
 
+  it("Linux 按显示环境排序：仅 X11 时 xclip 优先，其余 wl-copy 优先", () => {
+    expect(clipboardCommands("linux", { DISPLAY: ":0" })).toEqual([["xclip", "-selection", "clipboard"], ["wl-copy"]])
+    expect(clipboardCommands("linux", { WAYLAND_DISPLAY: "wayland-0" })).toEqual([["wl-copy"], ["xclip", "-selection", "clipboard"]])
+    expect(clipboardCommands("linux", { DISPLAY: ":0", WAYLAND_DISPLAY: "wayland-0" })).toEqual([["wl-copy"], ["xclip", "-selection", "clipboard"]])
+  })
+
   it("Windows 经 UTF-8 临时文件传给 PowerShell，调用后清理", () => {
     let capturedText = ""
     let capturedPath = ""
@@ -223,9 +230,139 @@ describe("剪贴板命令", () => {
       "text",
       "linux",
       (() => ({ status: 1, error: new Error("not found") })) as unknown as typeof import("node:child_process").spawnSync,
+      () => false,
     )
     expect(failure.ok).toBe(false)
     expect(failure.error).toContain("wl-copy")
+    expect(failure.error).toContain("OSC 52")
+  })
+
+  it("OSC 52 序列为 ESC ] 52 ; c ; base64 BEL", () => {
+    const esc = String.fromCharCode(27)
+    const bel = String.fromCharCode(7)
+    expect(osc52Sequence("text")).toBe(`${esc}]52;c;dGV4dA==${bel}`)
+  })
+
+  it("writeOsc52 把序列交给写入器并返回其结果", () => {
+    const esc = String.fromCharCode(27)
+    const bel = String.fromCharCode(7)
+    const written: string[] = []
+    expect(writeOsc52("text", (sequence) => {
+      written.push(sequence)
+      return true
+    })).toBe(true)
+    expect(written).toEqual([`${esc}]52;c;dGV4dA==${bel}`])
+    expect(writeOsc52("text", () => false)).toBe(false)
+  })
+
+  it("writeToTty 在 Windows 或无控制终端时返回 false，成功写入时返回 true", () => {
+    expect(writeToTty("seq", { platform: "win32", stderr: { isTTY: false, write: () => undefined } })).toBe(false)
+    expect(writeToTty("seq", {
+      platform: "linux",
+      open: () => {
+        throw new Error("no tty")
+      },
+    })).toBe(false)
+    const written: string[] = []
+    let closed = false
+    expect(writeToTty("seq", {
+      platform: "linux",
+      open: () => 3,
+      write: (_fd, data) => {
+        written.push(data)
+        return data.length
+      },
+      close: () => {
+        closed = true
+      },
+    })).toBe(true)
+    expect(written).toEqual(["seq"])
+    expect(closed).toBe(true)
+    expect(writeToTty("seq", {
+      platform: "linux",
+      open: () => 3,
+      write: () => 3,
+      close: () => {
+        throw new Error("close failed")
+      },
+    })).toBe(true)
+  })
+
+  it("writeToTty 在 Windows 仅 stderr 为 TTY 时写入", () => {
+    const written: string[] = []
+    expect(writeToTty("seq", {
+      platform: "win32",
+      stderr: {
+        isTTY: true,
+        write: (chunk) => {
+          written.push(chunk)
+        },
+      },
+    })).toBe(true)
+    expect(written).toEqual(["seq"])
+    expect(writeToTty("seq", {
+      platform: "win32",
+      stderr: {
+        isTTY: true,
+        write: () => {
+          throw new Error("write failed")
+        },
+      },
+    })).toBe(false)
+  })
+
+  it("原生剪贴板失败时回落 OSC 52", () => {
+    const osc52Calls: string[] = []
+    const result = copyToClipboard(
+      "text",
+      "linux",
+      (() => ({ status: 1, error: new Error("not found") })) as unknown as typeof import("node:child_process").spawnSync,
+      (value) => {
+        osc52Calls.push(value)
+        return true
+      },
+    )
+    expect(result).toMatchObject({ ok: true, via: "osc52", label: "osc52" })
+    expect(osc52Calls).toEqual(["text"])
+  })
+
+  it("原生与 OSC 52 都失败时返回错误明细", () => {
+    const result = copyToClipboard(
+      "text",
+      "linux",
+      (() => ({ status: 1, error: new Error("not found") })) as unknown as typeof import("node:child_process").spawnSync,
+      () => false,
+    )
+    expect(result.ok).toBe(false)
+    expect(result.error).toContain("wl-copy")
+    expect(result.error).toContain("OSC 52")
+  })
+
+  it("Windows 原生剪贴板失败时回落 OSC 52", () => {
+    const osc52Calls: string[] = []
+    const result = copyToClipboard(
+      "text",
+      "win32",
+      (() => ({ status: 1, error: new Error("clipboard unavailable") })) as unknown as typeof import("node:child_process").spawnSync,
+      (value) => {
+        osc52Calls.push(value)
+        return true
+      },
+    )
+    expect(result).toMatchObject({ ok: true, via: "osc52", label: "osc52" })
+    expect(osc52Calls).toEqual(["text"])
+  })
+
+  it("Windows 原生与 OSC 52 都失败时返回错误明细", () => {
+    const result = copyToClipboard(
+      "text",
+      "win32",
+      (() => ({ status: 1, error: new Error("clipboard unavailable") })) as unknown as typeof import("node:child_process").spawnSync,
+      () => false,
+    )
+    expect(result.ok).toBe(false)
+    expect(result.error).toContain("powershell")
+    expect(result.error).toContain("OSC 52")
   })
 
   it("Linux 调用忽略 stdout/stderr 管道，避免后台进程继承管道阻塞", () => {
@@ -239,5 +376,28 @@ describe("剪贴板命令", () => {
     expect(calls[0]?.command).toBe("wl-copy")
     expect(calls[0]?.options.input).toBe("text")
     expect(calls[0]?.options.stdio).toEqual(["pipe", "ignore", "ignore"])
+  })
+})
+
+describe("rule compose 剪贴板失败提示", () => {
+  it("原生复制成功时提示仅保留复制", () => {
+    expect(composeSkipMessages({ ok: true, via: "native" })).toEqual({
+      prompt: "同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留复制）",
+      skipped: "已跳过写入；规则文本已复制，可手动粘贴",
+    })
+  })
+
+  it("OSC 52 成功时提示已发送复制请求", () => {
+    expect(composeSkipMessages({ ok: true, via: "osc52" })).toEqual({
+      prompt: "同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留复制）",
+      skipped: "已跳过写入；已通过终端 OSC 52 发送复制请求，可尝试粘贴",
+    })
+  })
+
+  it("复制失败时提示仅保留输出，不误称已复制", () => {
+    expect(composeSkipMessages({ ok: false })).toEqual({
+      prompt: "同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留输出）",
+      skipped: "已跳过写入；规则文本已输出到 stdout，可手动复制",
+    })
   })
 })
