@@ -71,6 +71,17 @@ describe("开工状态闸门", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("中文名登记文件有改动时同样阻断", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "中文文件.txt"), "base\n")
+    execFileSync("git", ["add", "中文文件.txt"], { cwd: dir })
+    execFileSync("git", ["commit", "-q", "-m", "中文文件"], { cwd: dir })
+    writeFileSync(join(dir, "中文文件.txt"), "changed\n")
+    const issue = startStateIssue({ cwd: dir, taskDir, key: "20261201-测试-任务甲", status: "待办", paths: ["中文文件.txt"] })
+    expect(issue).toContain("中文文件.txt")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("搁置任务同样阻断", () => {
     const { dir, taskDir } = makeRepo()
     const issue = startStateIssue({ cwd: dir, taskDir, key: "20261201-测试-任务甲", status: "搁置", paths: ["a.txt"] })

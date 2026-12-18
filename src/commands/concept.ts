@@ -284,19 +284,41 @@ function printConcept(concept: Concept, reference: ConceptReferenceEntry | null)
   console.log(`  一句话：${concept.summary}`)
   if (concept.triggers && concept.triggers.length > 0) console.log(`  触发词：${concept.triggers.join("、")}`)
   console.log(`  解决：${concept.problem}`)
-  console.log(`  变体：${concept.variants.map((item) => `${item.name}（${item.id}）`).join("、")}`)
+  if (concept.adoption.prerequisites.length > 0) {
+    console.log("  前置条件：")
+    for (const [index, item] of concept.adoption.prerequisites.entries()) {
+      console.log(`    ${index + 1}. ${item}`)
+    }
+  }
+  if (concept.variants.length > 0) {
+    console.log("  变体：")
+    for (const item of concept.variants) {
+      console.log(`    - ${item.name}（${item.id}）：${item.summary}`)
+    }
+  }
   console.log("  采纳步骤：")
   for (const [index, step] of concept.adoption.steps.entries()) {
     console.log(`    ${index + 1}. ${step.title}：${step.detail}`)
   }
   console.log(`  成本：${concept.cost.effort}　风险：${concept.cost.risk}　可逆：${concept.cost.reversible ? "是" : "否"}`)
-  if (!reference) return
-  // 参考实现单独成段：需要安装本工具，与概念本体区分
-  console.log(line.hint("  可选参考实现（需安装 @fxri/toolkit）："))
-  if (reference.commands.length > 0) console.log(line.hint(`    命令：${reference.commands.join("、")}`))
-  if (reference.skills.length > 0) console.log(line.hint(`    技能：${reference.skills.join("、")}`))
-  if (reference.templates.length > 0) console.log(line.hint(`    模板：${reference.templates.join("、")}`))
-  if (reference.checks.length > 0) console.log(line.hint(`    检查（工具集源码，不随包）：${reference.checks.join("、")}`))
+  const actions = listConceptActions(concept.id)
+  if (!reference && !actions) return
+  // 配套实现单独成段：与概念本体区分；高风险概念明确要求执行前加载技能
+  const loadHint = concept.cost.risk === "high" ? "高风险，执行前必须加载技能" : "执行前加载技能"
+  console.log(line.hint(`  配套实现（${loadHint}）：`))
+  if (reference) {
+    if (reference.commands.length > 0) console.log(line.hint(`    命令：${reference.commands.join("、")}`))
+    if (reference.skills.length > 0) console.log(line.hint(`    技能：${reference.skills.join("、")}`))
+    if (reference.templates.length > 0) console.log(line.hint(`    模板：${reference.templates.join("、")}`))
+  }
+  if (actions) {
+    for (const action of actions.actions) {
+      console.log(line.hint(`    配套工具：toolkit concept run ${concept.id} ${action.name}（${action.description}）`))
+    }
+  }
+  if (reference && reference.checks.length > 0) {
+    console.log(line.hint(`    工具集仓库自检（不随包，用户项目不可用）：${reference.checks.join("、")}`))
+  }
 }
 
 // 按扩展名计数摘要：数量降序、同数按扩展名排序，保证输出稳定
@@ -433,6 +455,24 @@ export function registerConceptCommands(program: Command): void {
             }),
           )
           if (result.issues.length > 0) process.exitCode = 1
+          return
+        }
+        if (result.preflight) {
+          console.log(`概念工具 ${id} / ${action}：${result.preflight.message}`)
+          if (result.preflight.activeTaskFiles.length > 0) {
+            console.log(`active 任务档（${result.preflight.activeTaskFiles.length}）：${result.preflight.activeTaskFiles.join("、")}`)
+          }
+          if (result.preflight.otherChanges.length > 0) {
+            console.log(`其他未提交改动（${result.preflight.otherChanges.length}）：${result.preflight.otherChanges.join("、")}`)
+          }
+          for (const command of result.preflight.commands) console.log(line.hint(`  ${command}`))
+          for (const issue of result.issues) console.error(`✖ ${issue.path}：${issue.message}`)
+          if (result.issues.length > 0) {
+            console.error(`发现 ${result.issues.length} 处阻塞`)
+            process.exitCode = 1
+          } else {
+            console.log("✔ 预检通过")
+          }
           return
         }
         console.log(`概念工具 ${id} / ${action}；范围 ${result.range}；提交 ${result.commits}；文件 ${result.files}`)

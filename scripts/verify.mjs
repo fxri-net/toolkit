@@ -6,7 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { runChild } from "./child-process.mjs"
-import { fullRunIntentProblem, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { blockingOnlyActiveTasks, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
@@ -821,6 +821,10 @@ if (!isCI && !preflight && !allowFull) {
     console.error(`\n✖ 本地全量门禁被拒绝：存在 ${gate.files.length} 个未提交改动`)
     for (const file of gate.files.slice(0, 10)) console.error(`  - ${file}`)
     if (gate.files.length > 10) console.error(`  …另有 ${gate.files.length - 10} 个`)
+    const tasksRel = relative(root, taskDir).split(sep).join("/")
+    if (blockingOnlyActiveTasks(gate.files, tasksRel)) {
+      console.error(`  ↳ 阻断项均为 active 任务档（默认不入库）：先归档/提交，或临时 \`git stash push -u -- ${tasksRel}/active\` 收起后再跑`)
+    }
     console.error('  ↳ 任务循环请用 task verify；确需全量（如发版准备）加 --full --full-intent 全量 --full-reason "<为什么任务级门禁不够>" --full-reason-kind 发布前')
     process.exit(1)
   }

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import { findGitRoot } from "../scope/paths"
 import { isInside } from "../skill/source/paths"
-import { parseStatusPaths } from "./unregistered"
+import { parseStatusZ } from "./unregistered"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { parseRegisteredPaths } from "./registered-paths"
@@ -39,12 +39,12 @@ export function startStateIssue(input: StartStateInput): string | null {
   const gitRoot = findGitRoot(input.cwd)
   // 无 git 无法判定工作区改动；任务区在仓库外时任务档与登记文件可能不属同一仓库
   if (!gitRoot || !isInside(resolve(input.taskDir), resolve(gitRoot))) return null
-  const result = spawnSync("git", ["status", "--porcelain", "--untracked-files=all", "--", ...input.paths], {
+  const result = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all", "--", ...input.paths], {
     cwd: input.cwd,
     encoding: "utf8",
   })
   if (result.status !== 0) return null
-  const changed = new Set(parseStatusPaths(result.stdout ?? ""))
+  const changed = new Set(parseStatusZ(result.stdout ?? ""))
   const claimed = claimedByDirtyOwner(input.taskDir, input.key)
   // 归档块登记过的路径视为历史任务留下的改动：不提交的项目里新任务复用同一文件不再误判
   for (const path of archivedRegisteredPaths(input.taskDir)) claimed.add(path)

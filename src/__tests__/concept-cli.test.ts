@@ -65,12 +65,34 @@ describe("concept 命令人读口径", () => {
     expect(err.join("\n")).toContain("未找到概念")
   })
 
-  it("参考实现的检查项标注工具集源码不随包", async () => {
+  it("参考实现的检查项标注工具集仓库自检不随包", async () => {
     const { code, log } = await runCli(["concept", "show", "授权豁免"])
     expect(code).toBe(0)
-    const row = log.find((item) => item.includes("工具集源码"))
+    const row = log.find((item) => item.includes("工具集仓库自检"))
     expect(row).toBeDefined()
-    expect(row).toContain("检查（工具集源码，不随包）：")
+    expect(row).toContain("工具集仓库自检（不随包，用户项目不可用）：")
+  })
+
+  it("show 输出前置条件、变体摘要与配套动作", async () => {
+    const { code, log } = await runCli(["concept", "show", "history-compaction"])
+    expect(code).toBe(0)
+    const text = log.join("\n")
+    expect(text).toContain("前置条件：")
+    expect(text).toContain("普通修正优先")
+    expect(text).toContain("变体：")
+    expect(text).toContain("中粒度主题块（theme-block-medium）：默认力度")
+    expect(text).toContain("配套实现（高风险，执行前必须加载技能）：")
+    expect(text).toContain("配套工具：toolkit concept run history-compaction check")
+    expect(text).not.toContain("可选参考实现")
+    expect(text).not.toContain("需安装 @fxri/toolkit")
+  })
+
+  it("非高风险概念的配套实现提示执行前加载技能", async () => {
+    const { code, log } = await runCli(["concept", "show", "单一真源"])
+    expect(code).toBe(0)
+    const text = log.join("\n")
+    expect(text).toContain("配套实现（执行前加载技能）：")
+    expect(text).not.toContain("高风险")
   })
 
   it("route 按口语命中概念", async () => {

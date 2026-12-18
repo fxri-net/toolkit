@@ -12,14 +12,20 @@ export function isBusinessPath(path: string): boolean {
   return BUSINESS_FILES.has(path) || BUSINESS_PREFIXES.some((prefix) => path.startsWith(prefix))
 }
 
-// 解析 git status --porcelain：前两列为状态位、第三列起为路径；重命名取箭头后的新路径
-export function parseStatusPaths(stdout: string): string[] {
+// 解析 git status --porcelain -z：NUL 分隔、路径不转义；重命名 / 复制条目随后紧跟原路径
+export function parseStatusZ(stdout: string): string[] {
   const paths = new Set<string>()
-  for (const line of stdout.replace(/\r\n?/g, "\n").split("\n")) {
-    if (!line.trim()) continue
-    const raw = line.slice(3).trim().replace(/^"|"$/g, "")
-    const path = raw.includes(" -> ") ? (raw.split(" -> ").pop() ?? "").trim().replace(/^"|"$/g, "") : raw
+  const parts = stdout.split("\0")
+  for (let i = 0; i < parts.length; i += 1) {
+    const raw = parts[i] ?? ""
+    if (!raw) continue
+    const code = raw.slice(0, 2)
+    const path = raw.slice(3)
     if (path) paths.add(path.replace(/\\/g, "/"))
+    if (code[0] === "R" || code[0] === "C") {
+      const original = parts[++i]
+      if (original) paths.add(original.replace(/\\/g, "/"))
+    }
   }
   return [...paths]
 }
@@ -40,8 +46,8 @@ export function filterUnregistered(changed: string[], registered: string[], task
 // 从工作区取未登记业务改动；非仓库或 git 不可用时返回空，交由其它检查兜底
 export function findUnregistered(cwd: string, registered: string[], taskDir: string): string[] {
   // 未跟踪目录默认折叠为 `dir/`，无法与登记的单文件比对，故按文件展开
-  const result = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd, encoding: "utf8" })
+  const result = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd, encoding: "utf8" })
   if (result.status !== 0) return []
   const taskDirRel = relative(cwd, taskDir).split(sep).join("/")
-  return filterUnregistered(parseStatusPaths(result.stdout ?? ""), registered, taskDirRel, [...archivedRegisteredPaths(taskDir)])
+  return filterUnregistered(parseStatusZ(result.stdout ?? ""), registered, taskDirRel, [...archivedRegisteredPaths(taskDir)])
 }

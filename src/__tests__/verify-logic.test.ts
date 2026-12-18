@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../task/verify-task"
 import { tempDir } from "./helpers"
 
@@ -290,6 +290,13 @@ describe("本地全量闸门", () => {
       const gate = shouldBlockFullRun({ isCI: false, preflight: false, allowFull: false, entries: [{ path }], tasksRel, statusByPath: new Map() })
       expect(gate.block, path).toBe(true)
     }
+  })
+
+  it("阻断项全为 active 任务档时给出定向 stash 提示", () => {
+    expect(blockingOnlyActiveTasks([".tasks/active/202612/a.md"], ".tasks")).toBe(true)
+    expect(blockingOnlyActiveTasks([".tasks/active/202612/a.md", "src/a.ts"], ".tasks")).toBe(false)
+    expect(blockingOnlyActiveTasks([".tasks/archive/202612/20261202.md"], ".tasks")).toBe(false)
+    expect(blockingOnlyActiveTasks([], ".tasks")).toBe(false)
   })
 
   it("CI、预检口径与 --allow-full 不拦", () => {

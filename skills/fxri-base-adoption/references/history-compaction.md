@@ -11,9 +11,18 @@
 
 ## 开始前风险提示
 
+- 开始前先按 `fxri-base-charter` 技能路由加载目标项目公约（未安装时按 `../../fxri-base-charter/references/routing.md` 手工回退，或直接用 `toolkit charter context --path <目标> --format json`），并加载配套技能，再按本口径执行。
 - 开始前向用户说明不可逆风险：本地改写可用备份与 reflog 恢复，远端强推不可撤销；默认只处理未推送历史。
-- 工作区与暂存区必须干净，未提交改动先提交或排除。
+- 工作区与暂存区必须干净，未提交改动先提交或排除；active 任务档未入库时按下方「active 任务档未入库时的排除步骤」处理。
 - 用户确认范围（起点、终点）与备份后再执行；未确认不动手。
+
+## active 任务档未入库时的排除步骤
+
+- 先运行 `toolkit concept run history-compaction preflight` 预检工作区：它把未提交改动分为 active 任务档与其他改动，并给出定向 stash / 还原命令。
+- 仅 active 任务档未入库时，在仓库根执行定向 stash：`git stash push -u -m "toolkit-active-tasks" -- <任务区>/active`；整理完成后执行 `git stash pop` 还原，并核对 `git status --porcelain -- <任务区>/active` 与整理前一致。
+- 不得用无 pathspec 的 `git stash -u` 把无关改动一起收起；有其他未提交改动时，先提交或单独处理，不能与 active 任务档一起 stash。
+- 任务区在仓库外时，active 任务档不出现在 `git status`，无需处理。
+- 同一套定向 stash 步骤适用于任何要求干净工作区的 git 操作（rebase、pull --rebase、merge、cherry-pick、checkout 切分支、bisect）。
 
 ## 默认修正与历史重写的边界
 

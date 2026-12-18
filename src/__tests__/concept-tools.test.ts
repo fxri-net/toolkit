@@ -1,8 +1,8 @@
 // 概念配套工具：历史完整性检查的注册、列出与逐提交解析
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { execFileSync } from "node:child_process"
-import { rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { listConceptActions, runConceptTool } from "../concept/tools"
 import { tempDir } from "./helpers"
 
@@ -84,6 +84,53 @@ describe("concept run：历史完整性检查", () => {
   it("无 action 时列出可用动作", () => {
     const listing = listConceptActions("history-compaction")
     expect(listing?.actions.map((item) => item.name)).toContain("check")
+    expect(listing?.actions.map((item) => item.name)).toContain("preflight")
     expect(listing?.actions[0]?.readOnly).toBe(true)
+  })
+})
+
+describe("concept run：历史整理工作区预检", () => {
+  it("工作区干净时预检通过", () => {
+    const result = runConceptTool("history-compaction", "preflight", { cwd: dir })
+    expect(result.preflight?.status).toBe("clean")
+    expect(result.preflight?.taskDir).toBe(".toolkit/task")
+    expect(result.preflight?.commands).toEqual([])
+    expect(result.issues).toEqual([])
+  })
+
+  it("仅 active 任务档未入库时给出定向 stash 与还原命令", () => {
+    const active = join(dir, ".toolkit", "task", "active", "202612", "20261218-测试-任务.md")
+    mkdirSync(dirname(active), { recursive: true })
+    writeFileSync(active, "# 测试\n", "utf8")
+    const result = runConceptTool("history-compaction", "preflight", { cwd: dir })
+    expect(result.preflight?.status).toBe("active-only")
+    expect(result.preflight?.activeTaskFiles).toEqual([".toolkit/task/active/202612/20261218-测试-任务.md"])
+    expect(result.preflight?.otherChanges).toEqual([])
+    expect(result.preflight?.commands).toEqual([
+      'git stash push -u -m "toolkit-active-tasks" -- ".toolkit/task/active"',
+      "git stash pop",
+    ])
+    expect(result.issues).toEqual([])
+  })
+
+  it("存在其他未提交改动时列为阻塞项，不建议一起 stash", () => {
+    writeFileSync(join(dir, "src-a.ts"), "export const a = 1\n", "utf8")
+    const result = runConceptTool("history-compaction", "preflight", { cwd: dir })
+    expect(result.preflight?.status).toBe("blocked")
+    expect(result.preflight?.otherChanges).toEqual(["src-a.ts"])
+    expect(result.preflight?.commands).toEqual([])
+    expect(result.issues).toHaveLength(1)
+    expect(result.issues[0]?.path).toBe("src-a.ts")
+  })
+
+  it("任务区在仓库外时报告无需处理", () => {
+    writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ task: { dir: "../external-tasks" } }), "utf8")
+    git("add", ".")
+    git("commit", "-m", "config")
+    const result = runConceptTool("history-compaction", "preflight", { cwd: dir })
+    expect(result.preflight?.taskDirInRepo).toBe(false)
+    expect(result.preflight?.taskDir).toBe("../external-tasks")
+    expect(result.preflight?.status).toBe("clean")
+    expect(result.issues).toEqual([])
   })
 })

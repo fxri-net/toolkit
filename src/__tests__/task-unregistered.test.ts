@@ -1,11 +1,11 @@
 // 未登记业务改动：git 状态路径解析与业务面过滤
 import { describe, expect, it } from "vitest"
-import { filterUnregistered, isBusinessPath, parseStatusPaths } from "../task/unregistered"
+import { filterUnregistered, isBusinessPath, parseStatusZ } from "../task/unregistered"
 
 describe("未登记业务改动", () => {
-  it("解析 git status --porcelain：普通改动、新增与重命名取新路径", () => {
-    const paths = parseStatusPaths([" M src/a.ts", "?? docs/b.md", "R  src/old.ts -> src/new.ts", ""].join("\n"))
-    expect(paths).toEqual(["src/a.ts", "docs/b.md", "src/new.ts"])
+  it("解析 git status --porcelain -z：普通改动、新增、重命名与中文路径", () => {
+    const paths = parseStatusZ([" M src/a.ts", "?? docs/中文.md", "R  src/new.ts", "src/old.ts", ""].join("\0"))
+    expect(paths).toEqual(["src/a.ts", "docs/中文.md", "src/new.ts", "src/old.ts"])
   })
 
   it("只认业务面路径，排除任务区、变更集与已登记文件", () => {

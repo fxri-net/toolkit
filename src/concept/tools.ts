@@ -1,10 +1,13 @@
 // 概念配套工具：只读检查与写动作的统一注册表。
 // 工具随 dist 分发，技能只保留口径；概念 id 与 action 都作为参数，避免一级命令随概念膨胀。
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
-import { extname, join } from "node:path"
+import { extname, isAbsolute, join, relative, sep } from "node:path"
+import { findGitRoot } from "../scope/paths"
+import { resolveTaskDirInfo } from "../task/paths"
+import { parseStatusZ } from "../task/unregistered"
 
 export interface ConceptToolOptions {
   cwd?: string
@@ -15,6 +18,17 @@ export interface ConceptToolOptions {
 export interface ConceptToolIssue {
   commit: string
   path: string
+  message: string
+}
+
+// 历史整理工作区预检：分类未提交改动，给出定向 stash / 还原命令
+export interface ConceptPreflightResult {
+  status: "clean" | "active-only" | "blocked"
+  taskDir: string
+  taskDirInRepo: boolean
+  activeTaskFiles: string[]
+  otherChanges: string[]
+  commands: string[]
   message: string
 }
 
@@ -29,6 +43,8 @@ export interface ConceptToolResult {
   checked: Record<string, number>
   skipped: Record<string, number>
   issues: ConceptToolIssue[]
+  // 仅 preflight 动作返回：工作区分类与建议命令
+  preflight?: ConceptPreflightResult
 }
 
 export interface ConceptToolAction {
@@ -284,14 +300,123 @@ function runHistoryCheck(options: ConceptToolOptions): ConceptToolResult {
   return { id: "history-compaction", action: "check", readOnly: true, range, commits: commits.length, files, checked, skipped, issues }
 }
 
+// 历史整理工作区预检：分类 active 任务档与其他未提交改动，给出定向 stash / 还原命令
+function runHistoryPreflight(options: ConceptToolOptions): ConceptToolResult {
+  const cwd = options.cwd ?? process.cwd()
+  const base: ConceptToolResult = {
+    id: "history-compaction",
+    action: "preflight",
+    readOnly: true,
+    range: "",
+    commits: 0,
+    files: 0,
+    checked: {},
+    skipped: {},
+    issues: [],
+  }
+  const taskDirInfo = resolveTaskDirInfo(undefined, cwd)
+  const taskDirAbs = taskDirInfo.dir
+  const gitRoot = findGitRoot(cwd)
+  // 输出相对路径：仓库内相对 git 根，仓库外相对项目根，避免 JSON 暴露本机绝对路径
+  const taskDir = (gitRoot ? relative(gitRoot, taskDirAbs) : relative(taskDirInfo.projectRoot, taskDirAbs)).split(sep).join("/") || "."
+  if (!gitRoot) {
+    return {
+      ...base,
+      preflight: {
+        status: "clean",
+        taskDir,
+        taskDirInRepo: false,
+        activeTaskFiles: [],
+        otherChanges: [],
+        commands: [],
+        message: "非 git 仓库：无需处理工作区",
+      },
+    }
+  }
+  const taskDirRel = relative(gitRoot, taskDirAbs).split(sep).join("/")
+  const taskDirInRepo = taskDirRel !== "" && !taskDirRel.startsWith("..") && !isAbsolute(taskDirRel)
+  const activePrefix = taskDirInRepo ? `${taskDirRel}/active/` : ""
+  const status = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd: gitRoot, encoding: "utf8" })
+  if (status.status !== 0) {
+    const detail = (status.stderr ?? "").trim() || "git status 失败"
+    return {
+      ...base,
+      issues: [{ commit: "working-tree", path: ".", message: `无法读取 git 状态：${detail}` }],
+      preflight: {
+        status: "blocked",
+        taskDir,
+        taskDirInRepo,
+        activeTaskFiles: [],
+        otherChanges: [],
+        commands: [],
+        message: `无法读取 git 状态：${detail}`,
+      },
+    }
+  }
+  const changed = parseStatusZ(status.stdout ?? "")
+  const activeTaskFiles = activePrefix ? changed.filter((path) => path.startsWith(activePrefix)) : []
+  const otherChanges = changed.filter((path) => !activePrefix || !path.startsWith(activePrefix))
+  if (otherChanges.length > 0) {
+    return {
+      ...base,
+      issues: otherChanges.map((path) => ({
+        commit: "working-tree",
+        path,
+        message: "未提交改动需先提交或单独处理，不能与 active 任务档一起 stash",
+      })),
+      preflight: {
+        status: "blocked",
+        taskDir,
+        taskDirInRepo,
+        activeTaskFiles,
+        otherChanges,
+        commands: [],
+        message: `工作区有 ${otherChanges.length} 项非 active 任务档的未提交改动，需先提交或单独处理`,
+      },
+    }
+  }
+  if (activeTaskFiles.length > 0) {
+    const activeDir = activePrefix.replace(/\/$/, "")
+    return {
+      ...base,
+      preflight: {
+        status: "active-only",
+        taskDir,
+        taskDirInRepo,
+        activeTaskFiles,
+        otherChanges: [],
+        commands: [`git stash push -u -m "toolkit-active-tasks" -- "${activeDir}"`, "git stash pop"],
+        message: `仅 active 任务档未入库（${activeTaskFiles.length} 项）：在仓库根先定向 stash，整理后 pop 还原`,
+      },
+    }
+  }
+  return {
+    ...base,
+    preflight: {
+      status: "clean",
+      taskDir,
+      taskDirInRepo,
+      activeTaskFiles: [],
+      otherChanges: [],
+      commands: [],
+      message: "工作区干净，可整理历史",
+    },
+  }
+}
+
 export const CONCEPT_TOOLS: Record<string, ConceptTool> = {
   "history-compaction": {
-    description: "提交历史整理：检查每个提交的文件是否仍可解析",
+    description: "提交历史整理：检查每个提交的文件是否仍可解析，并预检工作区阻塞",
     actions: {
       check: {
         description: "逐提交解析 JSON/JSONC/TS/JS/Vue/Svelte 语法，并列出已跳过的扩展名",
         readOnly: true,
         run: runHistoryCheck,
+      },
+      preflight: {
+        description: "预检工作区：分类 active 任务档与其他未提交改动，给出定向 stash / 还原命令",
+        readOnly: true,
+        run: runHistoryPreflight,
       },
     },
   },

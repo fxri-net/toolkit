@@ -71,6 +71,23 @@ export function blockingWorkingTreeChanges(entries, tasksRel, statusByPath) {
   })
 }
 
+/**
+ * 全量门禁阻断项是否全部为 active 任务档（未入库的任务记录）。
+ * @param {string[]} files 阻断文件清单
+ * @param {string} tasksRel 任务区相对仓库根的路径
+ * @return {boolean} true 表示阻断项全部位于任务区 active/ 下
+ */
+export function blockingOnlyActiveTasks(files, tasksRel) {
+  const prefix = tasksRel ? `${tasksRel.replace(/\\/g, "/")}/active/` : "active/"
+  return (
+    files.length > 0 &&
+    files.every((file) => {
+      const path = String(file).replace(/\\/g, "/")
+      return path.startsWith(prefix) && path.endsWith(".md")
+    })
+  )
+}
+
 // 归档路径前缀：任务区为迁移后的默认目录 .toolkit/task 时，全量历史审计同时承认迁移前旧默认归档路径
 export function archivePrefixes(tasksRel) {
   const normalized = String(tasksRel ?? "").replace(/\\/g, "/").replace(/\/+$/, "")

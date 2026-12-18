@@ -47,12 +47,13 @@ toolkit concept run history-compaction check --range origin/main..HEAD
 - 整句口语用 `route`，`--match` 只做字面辅助。
 - 概念条目只描述可迁移内容：`triggers`（用户口语触发词）、`variants`（变体）、`related`（相关概念）与 `adoption`（前置、步骤、涉及文件）。
 - `triggers` 是示例语料（每个概念必填），不是闭集；匹配以语义与 `signals` 为主，`--match` 只做字面辅助。
-- 命中参考实现时，`show` 末尾单独输出「可选参考实现（需安装 @fxri/toolkit）」；JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查；人读输出中的检查项标注「工具集源码，不随包」。
+- `show` 输出前置条件、变体摘要与采纳步骤。命中参考实现或配套工具时，末尾单独输出「配套实现（执行前加载技能）」，高风险概念写「高风险，执行前必须加载技能」。JSON 的 `reference` 字段为 `null` 或该条目的命令 / 技能 / 模板 / 检查；配套工具按 `toolkit concept run <id> <action>` 列出，工具集仓库自检项标注「不随包，用户项目不可用」。
 - 参考实现是可选的：只有能登记具体命令 / 技能 / 模板 / 检查的概念才登记，其余概念只提供本体与采纳步骤；未登记不影响 `show` 输出概念详情。
 - 概念包（`bundles`）把一组概念按场景组合，与规则预设、技能推荐包分属不同层。
 - `run <id>` 不带 action 时列出该概念的可用动作；未知 id 或 action 报错并提示可用项。
 - 只读动作直接执行；写动作默认只预览，须显式 `--write`，并按 `fxri-base-safety` 披露影响与回滚。
 - 首个动作是 `history-compaction check`：逐提交解析 JSON / JSONC / TS / JS / Vue / Svelte，发现中间提交的结构破坏；同时输出「已检查 / 已跳过」扩展名摘要，跳过项不会被静默放过。TS 优先用项目内 `typescript`，缺失时降级为结构平衡检查。
+- `history-compaction preflight` 预检工作区：把未提交改动分为 active 任务档与其他改动；仅 active 任务档未入库时输出定向 stash / 还原命令，有其他改动时列为阻塞项并退出 1；任务区在仓库外时报告无需处理。
 - 该检查只做语法层校验，不替代类型检查、lint 与测试；未覆盖的语言（如 Python、Go、YAML）请用项目自己的检查命令。
 
 ## JSON 契约
@@ -64,9 +65,9 @@ toolkit concept run history-compaction check --range origin/main..HEAD
 | `list` | `category` / `adoption` / `match` / `concepts`（每个概念见 `concepts/catalog.json`） |
 | `route` | `query` / `matches`（每项含 `id` / `name` / `score` / `hits`） |
 | `show` | `concept` / `reference` |
-| `run` | `id` / `action` / `readOnly` / `range` / `commits` / `files` / `checked` / `skipped` / `issues` |
+| `run` | `id` / `action` / `readOnly` / `range` / `commits` / `files` / `checked` / `skipped` / `issues` / `preflight` |
 
-`checked` / `skipped` 为扩展名到文件数的映射。结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。
+`checked` / `skipped` 为扩展名到文件数的映射；`preflight` 仅 preflight 动作返回。结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。
 
 [schema]: https://github.com/fxri-net/toolkit/blob/main/schemas/concept-catalog.schema.json [reference-schema]: https://github.com/fxri-net/toolkit/blob/main/schemas/concept-reference.schema.json
 
