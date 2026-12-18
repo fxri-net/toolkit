@@ -1,5 +1,5 @@
 // 任务级提交隔离：登记路径解析、临时索引只提交登记文件、同文件冲突中止
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -10,7 +10,14 @@ import { markPlanShown } from "../task/plan"
 import { cacheKeyFor } from "../task/cache-key"
 import { readVerifyStamp, stampVerified } from "../task/verify-stamp"
 import { verifyTask } from "../task/verify-task"
+import { isInteractive } from "../prompts"
 import { tempDir } from "./helpers"
+
+// 交互态注入：默认非交互，个别用例切到交互以验证保留用户 GPG 签名配置
+vi.mock("../prompts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../prompts")>()
+  return { ...actual, isInteractive: vi.fn(() => false) }
+})
 
 function makeRepo(): { dir: string; taskDir: string } {
   const dir = tempDir("fxts-tk-commit-")
@@ -141,6 +148,30 @@ describe("任务级提交隔离", () => {
     expect(result.warnings.join("\n")).toContain("task plan --show")
     // 提交不再产出简报：待交付记录为空
     expect(readPendingReports(dir)).toEqual([])
+  })
+
+  it("启用 commit.gpgsign 时仍能提交（禁用 GPG 签名，避免等待口令）", () => {
+    const { dir, taskDir } = makeRepo()
+    execFileSync("git", ["config", "commit.gpgsign", "true"], { cwd: dir })
+    execFileSync("git", ["config", "gpg.program", "definitely-not-a-real-gpg"], { cwd: dir })
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
+    markPlanShown(dir, "20261202-abcdef123456")
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.paths).toEqual(["a.txt"])
+  })
+
+  it("交互时保留 commit.gpgsign 配置", () => {
+    const { dir, taskDir } = makeRepo()
+    execFileSync("git", ["config", "commit.gpgsign", "true"], { cwd: dir })
+    execFileSync("git", ["config", "gpg.program", "definitely-not-a-real-gpg"], { cwd: dir })
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
+    markPlanShown(dir, "20261202-abcdef123456")
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    vi.mocked(isInteractive).mockReturnValueOnce(true)
+    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow(/gpg|sign|提交失败/i)
   })
 
   it("计划内最后一个任务提交后清理计划缓存", () => {

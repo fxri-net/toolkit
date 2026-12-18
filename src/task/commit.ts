@@ -10,6 +10,7 @@ import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
 import { DIRTY_OWNER_STATUSES } from "./types"
 import { artifactDir, artifactMeta, entityNameFromKey, tempPath } from "../runtime-artifacts"
+import { isInteractive } from "../prompts"
 import { findGitRoot, findProjectRoot } from "../scope/paths"
 import { isInside } from "../skill/source/paths"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "./verify-stamp"
@@ -356,7 +357,9 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
         base = next
         continue
       }
-      const commit = git(cwd, ["commit", "-m", message], env)
+      // 非交互时禁用 GPG 签名，避免等待口令提示；交互终端保留用户 commit.gpgsign 配置
+      const commitArgs = isInteractive() ? ["commit", "-m", message] : ["commit", "--no-gpg-sign", "-m", message]
+      const commit = git(cwd, commitArgs, env)
       if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
       // 提交后复核父提交：git 以提交时刻的 HEAD 为父，若期间又被推进即说明本次提交基于旧树，明确报错不静默
       // 首次提交没有父提交，跳过该复核

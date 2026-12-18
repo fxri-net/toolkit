@@ -8,6 +8,7 @@ import { getHomeDir } from "../../config"
 import { resolveCacheEntry } from "../../cache"
 import { contentKeyDir } from "../../runtime-artifacts"
 import { childExitCode, EXIT } from "../../exit-codes"
+import { isInteractive } from "../../prompts"
 import { isSingleSegmentName } from "../../safe-remove"
 import { BUILTIN_SOURCE, type SkillItem } from "../types"
 import { assertSkillAliases, listPackageSkills, resolveLocalSource, type SkillSource } from "./metadata"
@@ -15,6 +16,34 @@ import { packageVersion, skillsLinkDir, skillPackageDir } from "./package"
 
 // 被 SIGTERM 终止时的惯例退出码（128 + 15），与子进程信号映射同源
 const SIGTERM_EXIT = childExitCode({ status: null, signal: "SIGTERM" })
+
+// PATH 中是否存在 ssh：Windows 上 Git 自带 ssh 不在 PATH 时不得用 GIT_SSH_COMMAND 覆盖
+export function hasSshInPath(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): boolean {
+  const pathValue = env.PATH ?? env.Path ?? ""
+  const sep = platform === "win32" ? ";" : ":"
+  const names = platform === "win32" ? ["ssh.exe", "ssh"] : ["ssh"]
+  return pathValue.split(sep).some((dir) => dir !== "" && names.some((name) => existsSync(join(dir, name))))
+}
+
+// 远程 git 非交互环境：非交互时禁用终端凭据提示与 GUI 凭据助手交互；交互终端保留用户原有登录方式；尊重用户已配置的 ssh 命令
+export function remoteGitEnv(base: NodeJS.ProcessEnv = process.env, interactive: boolean = isInteractive()): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...base }
+  if (!interactive) {
+    env.GIT_TERMINAL_PROMPT = "0"
+    if (!env.GCM_INTERACTIVE) env.GCM_INTERACTIVE = "never"
+  }
+  if (!env.GIT_SSH_COMMAND && !env.GIT_SSH && hasSshInPath(env)) env.GIT_SSH_COMMAND = "ssh -o BatchMode=yes"
+  return env
+}
+
+// 远程 git 调用选项：统一非交互环境与管道隔离
+export function remoteGitOptions(): {
+  encoding: "utf8"
+  stdio: ["ignore", "pipe", "pipe"]
+  env: NodeJS.ProcessEnv
+} {
+  return { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: remoteGitEnv() }
+}
 
 
 export interface RemoteSpec {
@@ -102,7 +131,7 @@ function remoteRepoName(url: string): string {
 
 // git 命令执行：失败带上 stderr，git 缺失单独归因
 function runGit(args: string[]): void {
-  const result = spawnSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  const result = spawnSync("git", args, remoteGitOptions())
   if (result.error) throw new Error(`git 不可用：${result.error.message}`)
   if (result.status !== 0) throw new Error(`git ${args[0]} 失败：${(result.stderr || result.stdout || "").trim()}`)
 }
@@ -135,12 +164,13 @@ function cloneRemote(spec: RemoteSpec, dest: string): void {
 // 缓存刷新：失败保留旧缓存并告警，不阻断安装
 function refreshRemote(cacheDir: string, spec: RemoteSpec): void {
   const ref = spec.ref ?? "HEAD"
-  const fetched = spawnSync("git", ["-C", cacheDir, "fetch", "--depth", "1", "--", "origin", ref], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
-  if (fetched.status !== 0) {
-    console.warn(`⚠️ 远程来源刷新失败，使用本地缓存：${spec.url}`)
+  const fetched = spawnSync("git", ["-C", cacheDir, "fetch", "--depth", "1", "--", "origin", ref], remoteGitOptions())
+  if (fetched.error || fetched.status !== 0) {
+    const reason = fetched.error?.message ?? `退出码 ${String(fetched.status)}`
+    console.warn(`⚠️ 远程来源刷新失败（${reason}），使用本地缓存：${spec.url}`)
     return
   }
-  const checked = spawnSync("git", ["-C", cacheDir, "checkout", "-q", "FETCH_HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  const checked = spawnSync("git", ["-C", cacheDir, "checkout", "-q", "FETCH_HEAD"], remoteGitOptions())
   if (checked.status !== 0) console.warn(`⚠️ 远程来源检出失败，使用本地缓存：${spec.url}`)
 }
 

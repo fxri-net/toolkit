@@ -1,13 +1,21 @@
 // 远程技能来源：地址解析、file:// 克隆与项目面状态不落本机缓存路径
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import { installProjectSkills, parseRemoteSpec, resolveSource } from "../skill"
-import { installTempDirCleanup } from "../skill/source/remote"
+import { installTempDirCleanup, hasSshInPath, remoteGitEnv, remoteGitOptions } from "../skill/source/remote"
 import { tempDir } from "./helpers"
+
+// 子进程注入：默认走真实 spawnSync，个别用例替换返回值以覆盖不可用 / 检出失败分支
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>()
+  return { ...actual, spawnSync: vi.fn((...args: Parameters<typeof actual.spawnSync>) => actual.spawnSync(...args)) }
+})
+
+const mockedSpawnSync = vi.mocked(spawnSync)
 
 let home = ""
 
@@ -69,6 +77,80 @@ describe("parseRemoteSpec：远程地址解析", () => {
       url: "https://github.com/fxri-net/playbook",
       ref: undefined,
     })
+  })
+})
+
+describe("远程 git 非交互选项", () => {
+  it("非交互时禁用终端凭据提示与 GUI 凭据助手交互，不设置 askpass", () => {
+    const env = remoteGitEnv({}, false)
+    expect(env.GIT_TERMINAL_PROMPT).toBe("0")
+    expect(env.GCM_INTERACTIVE).toBe("never")
+    expect(env.GIT_ASKPASS).toBeUndefined()
+    expect(env.SSH_ASKPASS).toBeUndefined()
+    expect(env.GIT_SSH_COMMAND).toBeUndefined()
+  })
+
+  it("交互时保留用户凭据提示与 GCM 登录", () => {
+    const env = remoteGitEnv({}, true)
+    expect(env.GIT_TERMINAL_PROMPT).toBeUndefined()
+    expect(env.GCM_INTERACTIVE).toBeUndefined()
+    expect(env.GIT_ASKPASS).toBeUndefined()
+    expect(env.SSH_ASKPASS).toBeUndefined()
+  })
+
+  it("PATH 有 ssh 时才设置 GIT_SSH_COMMAND，无 ssh 时不覆盖 Git 自带 ssh", () => {
+    const withSsh = mkdtempSync(join(home, "fxts-tk-ssh-bin-"))
+    const withoutSsh = mkdtempSync(join(home, "fxts-tk-no-ssh-bin-"))
+    try {
+      writeFileSync(join(withSsh, "ssh"), "", "utf8")
+      writeFileSync(join(withSsh, "ssh.exe"), "", "utf8")
+      expect(hasSshInPath({ PATH: withSsh })).toBe(true)
+      expect(hasSshInPath({ PATH: withoutSsh })).toBe(false)
+      expect(remoteGitEnv({ PATH: withSsh }, false).GIT_SSH_COMMAND).toBe("ssh -o BatchMode=yes")
+      expect(remoteGitEnv({ PATH: withoutSsh }, false).GIT_SSH_COMMAND).toBeUndefined()
+    } finally {
+      rmSync(withSsh, { recursive: true, force: true })
+      rmSync(withoutSsh, { recursive: true, force: true })
+    }
+  })
+
+  it("尊重用户已配置的 askpass、ssh 命令与 GCM 交互设置", () => {
+    const env = remoteGitEnv({ GIT_ASKPASS: "custom-askpass", SSH_ASKPASS: "custom-ssh-askpass", GIT_SSH_COMMAND: "ssh -i key", GCM_INTERACTIVE: "always" }, false)
+    expect(env.GIT_ASKPASS).toBe("custom-askpass")
+    expect(env.SSH_ASKPASS).toBe("custom-ssh-askpass")
+    expect(env.GIT_SSH_COMMAND).toBe("ssh -i key")
+    expect(env.GCM_INTERACTIVE).toBe("always")
+    const withSsh = remoteGitEnv({ GIT_SSH: "/usr/bin/ssh" }, false)
+    expect(withSsh.GIT_SSH_COMMAND).toBeUndefined()
+  })
+
+  it("调用选项统一带管道隔离与非交互环境", () => {
+    const options = remoteGitOptions()
+    expect(options.stdio).toEqual(["ignore", "pipe", "pipe"])
+    expect(options.env.GIT_TERMINAL_PROMPT).toBe("0")
+  })
+})
+
+describe("远程 git 失败归因", () => {
+  it("git 不可用时明确报错", () => {
+    mockedSpawnSync.mockReturnValueOnce({ error: new Error("spawn git ENOENT"), status: null, stdout: "", stderr: "", pid: 0, output: [] } as never)
+    expect(() => resolveSource("file:///nonexistent-repo#v1.0.0", { name: "remote-demo", temporary: false })).toThrow(/git 不可用/)
+  })
+
+  it("刷新时 fetch 成功但 checkout 失败会告警并保留缓存", () => {
+    const repo = makeRepo()
+    const url = pathToFileURL(repo).href
+    resolveSource(`${url}#v1.0.0`, { name: "remote-demo", temporary: false })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    try {
+      mockedSpawnSync.mockReturnValueOnce({ status: 0, stdout: "", stderr: "" } as never)
+      mockedSpawnSync.mockReturnValueOnce({ status: 1, stdout: "", stderr: "checkout failed" } as never)
+      const cached = resolveSource(`${url}#v1.0.0`, { name: "remote-demo", temporary: false })
+      expect(cached.skills.map((skill) => skill.name)).toEqual(["demo"])
+      expect(warn.mock.calls.flat().join("\n")).toContain("远程来源检出失败")
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 
