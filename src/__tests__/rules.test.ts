@@ -227,4 +227,17 @@ describe("剪贴板命令", () => {
     expect(failure.ok).toBe(false)
     expect(failure.error).toContain("wl-copy")
   })
+
+  it("Linux 调用忽略 stdout/stderr 管道，避免后台进程继承管道阻塞", () => {
+    const calls: Array<{ command: string; options: { input?: string; stdio?: unknown } }> = []
+    const fake = ((command: string, _args: string[], options: { input?: string; stdio?: unknown }) => {
+      calls.push({ command, options })
+      return { status: 0 }
+    }) as unknown as typeof import("node:child_process").spawnSync
+    const result = copyToClipboard("text", "linux", fake)
+    expect(result.ok).toBe(true)
+    expect(calls[0]?.command).toBe("wl-copy")
+    expect(calls[0]?.options.input).toBe("text")
+    expect(calls[0]?.options.stdio).toEqual(["pipe", "ignore", "ignore"])
+  })
 })

@@ -60,7 +60,8 @@ export function copyToClipboard(
   for (const candidate of clipboardCommands(platform)) {
     const [command, ...args] = candidate
     if (!command) continue
-    const result = spawn(command, args, { input: text })
+    // 剪贴板命令会 fork 后台进程持有选区并继承 stdout/stderr 管道，忽略这两路管道，只等直接子进程退出
+    const result = spawn(command, args, { input: text, stdio: ["pipe", "ignore", "ignore"] })
     if (!result.error && result.status === 0) return { ok: true, label: command, command: [command, ...args].join(" ") }
     errors.push(`${command}：${result.error?.message ?? `退出码 ${String(result.status)}`}`)
   }

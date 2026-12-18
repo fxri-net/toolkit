@@ -92,6 +92,7 @@
     "src/setup/selection.ts": ["src/__tests__/setup-wizard.test.ts"],
     "src/setup/index.ts": ["src/__tests__/setup-wizard.test.ts"],
     "src/rule/index.ts": ["src/__tests__/rules.test.ts"],
+    "src/rule/clipboard.ts": ["src/__tests__/rules.test.ts"],
     "src/rule/targets.ts": ["src/__tests__/rules.test.ts", "src/__tests__/rules-apply.test.ts"],
     "src/rule/source.ts": ["src/__tests__/rules-apply.test.ts"],
     "src/rule/state.ts": ["src/__tests__/rules-apply.test.ts"],
