@@ -72,6 +72,7 @@
     "src/task/verify-notice.ts": ["src/__tests__/task-verify.test.ts"],
     "scripts/task-verify.json": ["src/__tests__/task-verify.test.ts"],
     "src/changelog/audit.ts": ["src/__tests__/changelog-audit.test.ts"],
+    "src/changelog/languages/index.ts": ["src/__tests__/changelog.test.ts"],
     "src/changelog/doc.ts": ["src/__tests__/changelog-doc.test.ts"],
     "src/changelog/format.ts": ["src/__tests__/changelog.test.ts"],
     "src/changelog/themes.ts": ["src/__tests__/changelog-audit.test.ts"],

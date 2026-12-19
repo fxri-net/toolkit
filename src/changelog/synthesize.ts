@@ -82,6 +82,8 @@ const BREAKING_TITLE = /(升级|重大|破坏性)/
 const SEMANTIC_TITLES = new Set(
   Object.values(languages).flatMap((lang) => (lang.groups ?? []).map((group) => group.title)),
 )
+// 本仓变化段标题：不参与用户亮点 / 升级必读的角色判定（呈现层段落，不属语义分组）
+const REPO_TITLES = new Set(["### 🏠 本仓变化", "### 🏠 Repo Changes"])
 
 export interface DraftEntry {
   file: string
@@ -252,9 +254,9 @@ export function sectionsOf(block: string[]): Section[] {
   return sections
 }
 
-// 段落角色：多段时最后一段是本次亮点、其前是升级必读；单段按标题回退；风格 A 不判角色
+// 段落角色：多段时最后一段是本次亮点、其前是升级必读；单段按标题回退；风格 A 不判角色；本仓变化段不参与
 function sectionRoles(block: string[]): { breaking: string[][]; highlights: string[] } {
-  const sections = sectionsOf(block)
+  const sections = sectionsOf(block).filter((section) => !REPO_TITLES.has(section.title))
   if (sections.length === 0) return { breaking: [], highlights: [] }
   if (sections.length >= 2 && sections.every((section) => SEMANTIC_TITLES.has(section.title))) {
     return { breaking: [], highlights: [] }

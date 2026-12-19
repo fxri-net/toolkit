@@ -1347,3 +1347,77 @@ describe("release notes", () => {
     expect(buildAutoNotes(many)).toContain("其余 2 项见变更集")
   })
 })
+
+describe("本仓变化段", () => {
+  it("版本块含「本仓变化」段时不计入亮点、不扫描过程性内容", () => {
+    withChangelog(
+      [
+        "## 1.0.0",
+        "",
+        "> 2026-12-05 发布",
+        "",
+        "本次发布：示例。",
+        "",
+        "### ✨ 本次亮点",
+        "",
+        "- 能力甲：说明",
+        "- 能力乙：说明",
+        "- 能力丙：说明",
+        "",
+        "### 🏠 本仓变化",
+        "",
+        "- 调整 scripts/verify.mjs 校验脚本",
+        "",
+      ].join("\n"),
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.ok).toBe(true)
+        expect(result.highlightCount).toBe(3)
+      },
+    )
+  })
+
+  it("只有「本仓变化」段的版本块可通过校验", () => {
+    withChangelog(
+      ["## 1.0.0", "", "> 2026-12-05 发布", "", "本次发布：本仓维护，无用户可见变化。", "", "### 🏠 本仓变化", "", "- 调整仓库校验脚本", ""].join("\n"),
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.ok).toBe(true)
+        expect(result.highlightCount).toBe(0)
+      },
+    )
+  })
+
+  it("载体校验允许「本仓变化」段", () => {
+    const content = "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：说明\n- 能力乙：说明\n- 能力丙：说明\n\n### 🏠 本仓变化\n\n- 调整仓库校验脚本\n"
+    expect(validateNotes(content).problems).toEqual([])
+  })
+
+  it("历史块保留「本仓变化」分组且不改变位置", () => {
+    withChangelog(
+      [
+        "# pkg",
+        "",
+        "## 1.0.0",
+        "",
+        "> 2026-12-05 发布",
+        "",
+        "### ✨ 本次亮点",
+        "",
+        "- 能力甲：说明",
+        "",
+        "### 🏠 本仓变化",
+        "",
+        "- 调整仓库校验脚本",
+        "",
+      ].join("\n"),
+      (file) => {
+        formatChangelog(file, "2026-09-03", zh, true, true)
+        const out = readFileSync(file, "utf8")
+        expect(out).toContain("### 🏠 本仓变化")
+        expect(out).toContain("- 调整仓库校验脚本")
+        expect(out.indexOf("### ✨ 本次亮点")).toBeLessThan(out.indexOf("### 🏠 本仓变化"))
+      },
+    )
+  })
+})

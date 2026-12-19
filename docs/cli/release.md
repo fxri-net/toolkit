@@ -16,7 +16,7 @@ toolkit release changelog            # 默认只剥离类型前缀并格式化�
 toolkit release changelog --history  # 连带追溯改写历史版本块
 toolkit release audit                # 列出同对象净变更候选（只提示不改写）
 toolkit release synthesize --draft   # 按能力主题聚类输出主题与噪声草案（只读）
-toolkit release check                # 校验最新版本块的三段式结构、版本意图与过程性内容（只读）
+toolkit release check                # 校验最新版本块的结构、版本意图与过程性内容（只读）
 toolkit release mirror               # 生成/更新文档站更新日志镜像
 toolkit release mirror --check       # 逐页比对（主页 + 归档页），不写文件
 toolkit release mirror --dry-run     # 只列出将写入与清理的文件
@@ -26,7 +26,7 @@ toolkit release changeset list       # 待发布变更集只读简表
 toolkit release changeset status     # 待发布变更集状态（透传给 changesets）
 ```
 
-`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写；`check` 只读校验最新版本块的三段式结构、版本意图与体量，失败设非零退出码，「亮点不足」只提示、不影响退出码。
+`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写；`check` 只读校验最新版本块的结构（三段式 + 可选本仓变化段）、版本意图与体量，失败设非零退出码，「亮点不足」只提示、不影响退出码。
 
 `changeset add` / `changeset status` 的参数原样透传给 changesets；`changeset list` 为只读简表，与 `status` 概览同源。`status` / `changeset list` 的 `--format json` 走统一信封（`data` 内含 `total` / `changesets`）；`changeset add` / `status` 属透传数据流，保持 changesets 自身的输出格式，不套信封。
 
@@ -74,7 +74,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
   - 自检与告警：归类前后做条目数自检。归类只应搬移条目、不应减少，减少即 stderr 告警提示人工核对；相邻重复条目保留并告警，不静默合并
   - 存在未归档 active 任务时软告警，变更集条目缺 `类型：` 前缀时计数软告警
 - `changelog`：默认只剥离类型前缀并格式化；加 `--history` 才追溯改写历史版本块并做语义分组归组；遍历范围与 `bump` 相同，变更集条目缺类型前缀时同样计数软告警
-- `check`：只读 `CHANGELOG.md` 最新版本块与发布说明载体。检查项一次列全不短路——概述行、亮点超限、破坏性缺迁移、过程动词开头、过程性内容、主区超限、版本意图不合规、载体结构不合规、说明与日志主题数不一致；「亮点不足」列为提示项、不影响退出码。失败时 stdout 给结论与全部问题、退出码非零
+- `check`：只读 `CHANGELOG.md` 最新版本块与发布说明载体。检查项一次列全不短路——概述行、亮点超限、破坏性缺迁移、过程动词开头、过程性内容、主区超限、版本意图不合规、载体结构不合规、说明与日志主题数不一致；「亮点不足」列为提示项、不影响退出码。失败时 stdout 给结论与全部问题、退出码非零；「本仓变化」段不参与亮点主题数、过程性内容与风格检查
 - `check` 的绝对风格：亮点含缩进子项失败；主题行 >100 字、技术密度偏高只提示
 - `check` 的已发布块（存在 `v<版本>` 标签）跳过过程性内容、风格与载体主题比对，只做结构检查
 - `check` 的载体校验在载体存在时执行；缺失时跳过并提示，不阻断

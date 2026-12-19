@@ -14,7 +14,7 @@
 - `toolkit release bump`：发版并按项目语言格式化分组标题
 - `toolkit release audit`：扫描待发布变更集，列出同对象「新增 + 修改 / 修复 / 优化」候选（只提示，不自动改写）
 - `toolkit release synthesize --draft`：按能力主题聚类变更集，输出主题草案、噪声候选与超限提示（只读，不改写）
-- `toolkit release check`：检查最新版本块的三段式结构、版本意图与过程性内容，失败设非零退出码（只读）
+- `toolkit release check`：检查最新版本块的结构（三段式 + 可选本仓变化段）、版本意图与过程性内容，失败设非零退出码（只读）
 - `toolkit release changelog`：默认只剥离类型前缀并格式化；`--history` 追溯归组既有版本块
 - `toolkit release changelog --history`：连带追溯改写历史版本块（用户主动要求修正历史块时才加，默认不动）
 - `toolkit release bump --lang <语言>`：切换输出语言（内置 zh / en，其余可配置扩展）

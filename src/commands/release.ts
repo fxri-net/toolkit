@@ -230,7 +230,7 @@ export function registerChangelogCommands(program: Command): void {
     console.log(formatSynthesisDraft(synthesizeDraft(".changeset")))
   }
 
-  // 门禁：检查最新版本块的三段式结构、版本意图与过程性内容，失败设退出码
+  // 门禁：检查最新版本块的结构、版本意图与过程性内容，失败设退出码
   function runChangelogCheck(): void {
     // 首个版本标题即最新块（块本身不含标题行，故从全文取）
     const version = /^## (\d+\.\d+\.\d+)/m.exec(readTextFile("CHANGELOG.md").replace(/\r\n/g, "\n"))?.[1]
@@ -340,7 +340,7 @@ export function registerChangelogCommands(program: Command): void {
 
   changelogCmd
     .command("check")
-    .description("检查最新版本块的三段式结构、版本意图与过程性内容（只读）")
+    .description("检查最新版本块的结构、版本意图与过程性内容（只读）")
     .action(async () => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       runChangelogCheck()

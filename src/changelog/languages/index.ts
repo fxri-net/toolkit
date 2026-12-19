@@ -62,6 +62,7 @@ export const languages: Record<string, ChangelogLanguage> = {
       "### 重大变更": "### 🚨 重大变更",
       "### 新增功能": "### ✨ 新增功能",
       "### 补丁修复": "### 🐛 问题修复",
+      "### 本仓变化": "### 🏠 本仓变化",
       "- Updated dependencies": "- 更新依赖",
     },
     deps: "- 更新依赖",

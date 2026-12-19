@@ -24,7 +24,7 @@ toolkit release changelog --history  # 连带追溯改写历史版本块
 
 发版流程、分组语义与跨语言边界见 [发版与更新日志 · 发版流程](../cli/release#发版流程)。
 
-发布前按最终产物综合评估与润色：先跑 `toolkit release synthesize --draft` 输出主题与噪声草案（只作原料），再按升级用户视角重写发布说明。发布说明贴入回复确认后再 `release bump`，并用 `release check` 校验三段式结构、版本意图与版本块体量；发版后跑 `release mirror --check` 确认镜像与根日志一致。
+发布前按最终产物综合评估与润色：先跑 `toolkit release synthesize --draft` 输出主题与噪声草案（只作原料），再按升级用户视角重写发布说明。发布说明贴入回复确认后再 `release bump`，并用 `release check` 校验版本块结构（三段式 + 可选本仓变化段）、版本意图与版本块体量；发版后跑 `release mirror --check` 确认镜像与根日志一致。
 
 同一能力多次改动只写终态、过程性内容不进主日志、亮点主题数上限 7、下限仅提示。版本默认 patch；minor / major 须在 `.toolkit/cache/release/version-intent.json` 写明升级理由、迁移与弃用计划。
 
