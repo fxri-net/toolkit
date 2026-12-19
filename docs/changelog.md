@@ -5,7 +5,7 @@ search: false
 
 # 更新日志
 
-> 完整变更历史以根 `CHANGELOG.md` 为准，本页由 toolkit 同步，勿手改（更新请运行 `toolkit release mirror`；项目内安装优先，未安装时用全局 `toolkit`）。
+> 完整变更历史以根 `CHANGELOG.md` 为准，本页由 toolkit 同步，勿手改（更新请运行 `toolkit release mirror`）。
 
 历史版本：[1.x](./changelog/1.x)
 

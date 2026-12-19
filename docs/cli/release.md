@@ -88,7 +88,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 
 ## 发版流程
 
-在项目根执行（下例按全局安装写；项目内安装时命令前加 `pnpm exec`，两者并存时项目内安装优先）：
+在项目根执行（下例按全局安装写；项目内安装时命令前加 `pnpm exec`）：
 
 ```bash
 toolkit release changeset add        # 创建变更集（等价 changeset）

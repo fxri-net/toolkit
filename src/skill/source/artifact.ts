@@ -101,7 +101,7 @@ export function buildSkillShell(name: string, sourceRel: string, description: st
     "---",
     "",
     `<!-- ${SKILL_SHELL_MARKER}: v${SKILL_SHELL_VERSION} -->`,
-    "<!-- 由 toolkit 生成，勿手改（可安全删除；需要时重跑 `toolkit task init` 或 `pnpm install`（prepare 钩子）补齐；项目内安装优先，未安装时用全局 `toolkit`） -->",
+    "<!-- 由 toolkit 生成，勿手改（可安全删除；需要时重跑 `toolkit task init` 或 `pnpm install`（prepare 钩子）补齐） -->",
     `本技能只是入口壳，不承载技能内容：内容以项目仓库根下 \`${sourceRel}/${name}/SKILL.md\` 为唯一真源，同目录的 \`references/\`、\`assets/\` 按需读取。`,
     "",
   ].join("\n")
@@ -130,7 +130,7 @@ export function buildSkillGateShell(name: string, description: string): string {
     "---",
     "",
     `<!-- ${SKILL_GATE_MARKER} -->`,
-    "<!-- 由 toolkit 生成，勿手改（内容闸门入口壳；需要全文时运行 `toolkit skill install --embed`；项目内安装优先，未安装时用全局 `toolkit`） -->",
+    "<!-- 由 toolkit 生成，勿手改（内容闸门入口壳；需要全文时运行 `toolkit skill install --embed`） -->",
     `本技能已开启内容闸门：先运行 \`toolkit scope guard ${name}\`；未激活即停止。`,
     "",
   ].join("\n")

@@ -83,7 +83,7 @@ describe("模板残留", () => {
         [
           "# 20261203 归档",
           "",
-          "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`；项目内安装优先，未安装时用全局 `toolkit`）。",
+          "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`）。",
           "",
           "## 20261203-测试-任务",
           "",

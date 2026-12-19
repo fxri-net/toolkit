@@ -1229,7 +1229,7 @@ describe("文档一致性：项目内安装优先与技能探测顺序", () => {
     }
   })
 
-  it("C-63 与安装文档写明项目内安装受支持且并存时优先", () => {
+  it("C-63 与安装文档：内部规范保留项目内优先，对外文档不写实现细节", () => {
     const common = readDoc(".toolkit/charter/common.md")
     expect(common).toContain("先项目内、后全局")
     expect(common).toContain("两者并存时项目内优先")
@@ -1242,7 +1242,7 @@ describe("文档一致性：项目内安装优先与技能探测顺序", () => {
       "docs/cli/release.md",
     ]) {
       const text = readDoc(file)
-      expect(text, `${file} 未写明项目内安装优先`).toMatch(/项目内安装优先|项目内优先/)
+      expect(text, `${file} 仍写项目内优先实现细节`).not.toContain("两者并存时项目内优先")
       expect(text, `${file} 仍写官方不推荐`).not.toContain("官方不推荐")
       expect(text, `${file} 仍写唯一推荐`).not.toContain("唯一推荐")
     }

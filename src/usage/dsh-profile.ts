@@ -10,7 +10,7 @@ export const DSH_BRIDGE_PLUGIN = "@dsh-cc/hooks-claude-code"
 // 已知桥接插件：按顺序取第一个已安装的，官方版恢复兼容后可自动切回
 export const DSH_BRIDGE_PLUGINS = ["@deepseek-ai/dsh-hooks-claude-code", DSH_BRIDGE_PLUGIN]
 // 标记块边界：注释行不参与 YAML 结构，便于精确定位与删除
-export const DSH_BLOCK_START = "# >>> toolkit usage hooks（由 toolkit 生成，勿手改区块内内容；更新请运行 `toolkit usage setup hooks install`；项目内安装优先，未安装时用全局 `toolkit`）"
+export const DSH_BLOCK_START = "# >>> toolkit usage hooks（由 toolkit 生成，勿手改区块内内容；更新请运行 `toolkit usage setup hooks install`）"
 export const DSH_BLOCK_END = "# <<< toolkit usage hooks"
 // 插件条目 id：与用户自建的同名插件条目区分，互不覆盖
 const DSH_BLOCK_ID = "toolkit-usage-hooks"

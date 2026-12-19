@@ -12,7 +12,7 @@ import { line, style } from "../term-style"
 // 镜像页默认页头文案：与既有项目页面保持一致，迁移时只变化来源说明中的命令名
 const DEFAULT_TITLE = "更新日志"
 const DEFAULT_OUTLINE = "[2, 2]"
-const DEFAULT_NOTE = "> 完整变更历史以根 `CHANGELOG.md` 为准，本页由 toolkit 同步，勿手改（更新请运行 `toolkit release mirror`；项目内安装优先，未安装时用全局 `toolkit`）。"
+const DEFAULT_NOTE = "> 完整变更历史以根 `CHANGELOG.md` 为准，本页由 toolkit 同步，勿手改（更新请运行 `toolkit release mirror`）。"
 
 // 归档页生成标记：同步只清理带该标记且本次不再生成的页，手写页永不删除
 export const ARCHIVE_MARKER = "<!-- toolkit:changelog-archive -->"

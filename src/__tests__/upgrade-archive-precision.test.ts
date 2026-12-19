@@ -14,7 +14,7 @@ describe("升级迁移：归档完成时间补秒", () => {
     const file = join(dir, ".tasks/archive/202612/20261201.md")
     writeFileSync(
       file,
-      "# 20261201 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`；项目内安装优先，未安装时用全局 `toolkit`）。\n\n## 20261201-测试-甲\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00\n\n正文\n",
+      "# 20261201 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`）。\n\n## 20261201-测试-甲\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00\n\n正文\n",
       "utf8",
     )
     const item = detectUpgradeItems(dir, ["project"]).find((i) => i.id === "project:archive-completed-precision")

@@ -42,7 +42,7 @@ describe("元数据引用块归一", () => {
       [
         "# 20261201 归档",
         "",
-        "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`；项目内安装优先，未安装时用全局 `toolkit`）。",
+        "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`）。",
         "",
         "## 20261201-唐启云-示例",
         "",
@@ -335,7 +335,7 @@ describe("归档文件格式规范化", () => {
     const content = [
       "# 20260903 归档",
       "",
-      "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`；项目内安装优先，未安装时用全局 `toolkit`）。",
+      "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`）。",
       "",
       "",
       "",
@@ -732,7 +732,7 @@ describe("git 冲突标记归一（多写者同天归档）", () => {
   const conflicted = [
     "# 20260903 归档",
     "",
-    "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`；项目内安装优先，未安装时用全局 `toolkit`）。",
+    "> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`）。",
     "",
     "<<<<<<< HEAD",
     "## 20260903-唐启云-mine",
