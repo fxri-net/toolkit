@@ -93,10 +93,23 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     expect(checkDocsTheme(dir).ok).toBe(true)
 
     // 公共段：改动即漂移，须报出首个差异行
-    writeFileSync(cssPath, original.replace(".VPHero .text {\n  max-width: 720px;", ".VPHero .text {\n  max-width: 640px;"))
+    writeFileSync(
+      cssPath,
+      original.replace(
+        ".VPHero .name,\n.VPHero .text {\n  max-width: none;",
+        ".VPHero .name,\n.VPHero .text {\n  max-width: 100%;",
+      ),
+    )
     const changed = checkDocsTheme(dir)
     expect(changed.ok).toBe(false)
     expect(changed.problems[0]).toContain("公共规则与模板不一致（第")
+  })
+
+  it("公共段 hero 标题与副标题默认整宽，不再保留固定宽度上限", () => {
+    writeDocsTheme(dir)
+    const css = readFileSync(join(dir, "custom.css"), "utf8")
+    expect(css).toContain(".VPHero .name,\n.VPHero .text {\n  max-width: none;")
+    expect(css).not.toContain("max-width: 720px;")
   })
 
   it("品牌段出现选择器或普通属性时报错，令牌声明仍放行", () => {
@@ -142,13 +155,19 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     writeDocsTheme(dir)
     const cssPath = join(dir, "custom.css")
     writeFileSync(cssPath, readFileSync(cssPath, "utf8").replace("--fx-accent: #4f5bd5;", "--fx-accent: #409eff;"))
-    writeFileSync(cssPath, readFileSync(cssPath, "utf8").replace("max-width: 720px;", "max-width: 640px;"))
+    writeFileSync(
+      cssPath,
+      readFileSync(cssPath, "utf8").replace(
+        ".VPHero .name,\n.VPHero .text {\n  max-width: none;",
+        ".VPHero .name,\n.VPHero .text {\n  max-width: 100%;",
+      ),
+    )
 
     const result = writeDocsTheme(dir)
     expect(result.kept).toContain(cssPath)
     const refreshed = readFileSync(cssPath, "utf8")
     expect(refreshed).toContain("--fx-accent: #409eff;")
-    expect(refreshed).toContain("max-width: 720px;")
+    expect(refreshed).toContain(".VPHero .name,\n.VPHero .text {\n  max-width: none;")
     expect(checkDocsTheme(dir).ok).toBe(true)
   })
 

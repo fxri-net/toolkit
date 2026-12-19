@@ -36,7 +36,7 @@ toolkit docs theme check --dir <path>  # 指定主题目录（默认 <文档目�
 - `index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，其余模板文件原样覆盖。
 - 既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，配置缺注册项时直接给出片段。
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.7 */` 标记版本 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本；跳级由版本增量检查拦截），`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.8 */` 标记版本 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本；跳级由版本增量检查拦截），`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
 
 模板源码只导入 `vitepress` 与相对模块，不直接导入 `vue`；下游不需要额外安装 `vue` 或 `vue-tsc` 即可在 IDE 中解析组件依赖，VitePress 构建期会处理 Vue 运行时。
 
@@ -85,7 +85,7 @@ export default defineConfig({
 
 ### 可选：首页右侧展示
 
-首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏。双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48。左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。 < 960px 改单列，流程卡铺满显示在按钮下方；< 480px 步骤行改为「序号 + 正文」两行，角色标签另起一行，避免挤压正文。自定义展示下隐藏默认图片的装饰底（`image-bg`）。
+首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏。单栏时大标题与副标题默认取消固定宽度上限（不再受 576 / 720px 约束），按容器整宽显示，较长标题不再提前折行。双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48。左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。 < 960px 改单列，流程卡铺满显示在按钮下方；< 480px 步骤行改为「序号 + 正文」两行，角色标签另起一行，避免挤压正文。自定义展示下隐藏默认图片的装饰底（`image-bg`）。
 
 ```yaml
 heroAside:
@@ -141,13 +141,13 @@ export default defineConfig({
 
 ⚠️ 定制边界：颜色与间距走品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；站点私有样式写独立 CSS 文件并在站点入口引入。宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
-⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。 ⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。
+⚠️ 从 2.7 升 2.8：跑一次 `toolkit docs theme write`，站点获得 hero 标题与副标题整宽显示（取消宽度上限），公共段分发说明同步为当前口径；不改站点配置。 ⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。 ⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。
 
 从 2.4 及更早版本升级还会补齐 2.5 新增的 `Layout.vue`、`components/WidthToggle.vue`、`components/HeroAside.vue`、`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件。
 
 再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，否则首帧仍会切换一次；品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
 
-⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 行宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；需要站点差异时只改品牌段里的 `--fx-accent` / `--fx-accent-strong` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，不要把站点样式写进公共段。自定义令牌统一用 `--fx-` 前缀，`--vp-` 保留为 VitePress 契约层，不在品牌段直接改写。
+⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 标题整宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；需要站点差异时只改品牌段里的 `--fx-accent` / `--fx-accent-strong` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，不要把站点样式写进公共段。自定义令牌统一用 `--fx-` 前缀，`--vp-` 保留为 VitePress 契约层，不在品牌段直接改写。
 
 ⚠️ 主题文件是跨仓库复制分发，`docs theme check` 是唯一能发现漂移的入口；建议接入各仓库的聚合验收命令，未安装全局 toolkit 时自行跳过。
 

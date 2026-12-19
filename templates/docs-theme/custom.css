@@ -1,4 +1,4 @@
-/* fxri-docs-theme: 2.7 */
+/* fxri-docs-theme: 2.8 */
 /* fxri-docs-theme:brand-start */
 /* 本站品牌与装饰：唯一允许各站不同的区段，--write 会原样保留 */
 :root {
@@ -301,9 +301,10 @@ html .Layout .VPDoc:not(.has-sidebar) .content {
   background-repeat: no-repeat;
 }
 
-/* 首页 hero：只约束正文行宽 */
+/* 首页 hero：标题与副标题默认整宽单行，双栏时由左列容器统一约束 */
+.VPHero .name,
 .VPHero .text {
-  max-width: 720px;
+  max-width: none;
 }
 
 /* 首页 hero 双栏：左侧自适应填满，右侧按比例分配；窄视口隐藏卡片 */
