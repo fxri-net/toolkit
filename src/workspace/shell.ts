@@ -88,7 +88,7 @@ export function collectWorkspaceProjects(root: string): { projects: WorkspacePro
   return { projects, truncated: found.truncated, skipped: found.skipped }
 }
 
-// 渲染根路由区块：只含路由与纪律，不含任何项目规范正文
+// 渲染根路由区块：触发式文案，只含路由与纪律，不含任何项目规范正文
 export function renderWorkspaceBlock(projects: WorkspaceProjectEntry[], eol = "\n"): string {
   const lines = [
     WORKSPACE_BLOCK_START,
@@ -96,20 +96,22 @@ export function renderWorkspaceBlock(projects: WorkspaceProjectEntry[], eol = "\
     "",
     "## 工作区项目路由（由 toolkit 生成，勿手改区块内内容）",
     "",
-    "本目录是多仓工作区，项目公约按项目独立生效。开始某项目内任务前，先按目标路径加载该项目的项目公约（全局技能 fxri-base-charter 会路由到各祖先目录的 `.toolkit/charter/`，外层→内层叠加、最内层优先）：",
-    ...projects.map((item) => `- \`${item.name}\` → ${item.entry ? `\`${item.entry}\`` : "未初始化（需要时在项目内运行 `toolkit charter init --dir .`）"}`),
+    "工作区项目路由：在本目录下开始某项目内任务前，先按目标路径读取该项目的项目公约入口（各祖先目录的 `.toolkit/charter/index.md`，外层→内层叠加、最内层优先）：",
+    ...projects.map((item) => `- \`${item.name}\` → ${item.entry ? `\`${item.entry}\`` : "未初始化（需要时在项目内初始化项目公约）"}`),
     "",
     "纪律：公约按目标路径逐层生效，同一会话可跨项目；不把一个项目的公约套到另一个项目。切换目标时重读新项目生效链，上一项目的项目级条文失效；不持久记录；真隔离需新会话或容器。",
+    "不适用于：不属于任何项目的一次性问答与纯闲聊。",
     WORKSPACE_BLOCK_END,
   ]
   return lines.join(eol)
 }
 
-// 渲染 agent 薄指针区块：只指向 AGENTS.md，不复制项目清单
+// 渲染 agent 薄指针区块：触发式文案，只指向 AGENTS.md，不复制项目清单
 export function renderPointerBlock(eol = "\n"): string {
   return [
     WORKSPACE_POINTER_START,
-    "> 本文件由 toolkit 生成，勿手改。工作区项目路由以根 `AGENTS.md` 的 `toolkit-workspace` 区块为准；开始项目内任务前先读该区块。",
+    "> 工作区项目路由：开始项目内任务前，先读根 `AGENTS.md` 的 `toolkit-workspace` 区块。",
+    "> （本文件由 toolkit 生成，勿手改）",
     WORKSPACE_POINTER_END,
   ].join(eol)
 }
@@ -146,22 +148,31 @@ function blockSchema(text: string): string | null {
   return /^schemaVersion:\s*(\d+\.\d+)\s*$/m.exec(body)?.[1] ?? null
 }
 
-// 合并区块：无则追加，有则替换；保留区块外用户内容与文件行尾
+// 合并区块：无则按 position 追加或前置，有则替换；保留区块外用户内容与文件行尾
 export function upsertBlock(
   text: string,
   block: string,
   startMarker: string,
   endMarker: string,
-): { content: string; action: "created" | "appended" | "updated" | "unchanged" } {
+  position: "append" | "prepend" = "append",
+): { content: string; action: "created" | "appended" | "prepended" | "updated" | "unchanged" } {
   const eol = text.includes("\r\n") ? "\r\n" : "\n"
   const normalized = block.replace(/\r?\n/g, eol)
   if (text.trim() === "") return { content: `${normalized}${eol}`, action: "created" }
   const located = locateBlock(text, startMarker, endMarker)
   if (!located) {
+    if (position === "prepend") return { content: `${normalized}${eol}${eol}${text}`, action: "prepended" }
     const prefix = text.endsWith(eol) ? text : `${text}${eol}`
     return { content: `${prefix}${eol}${normalized}${eol}`, action: "appended" }
   }
-  const content = `${text.slice(0, located.start)}${normalized}${text.slice(located.end)}`
+  const before = text.slice(0, located.start)
+  const after = text.slice(located.end)
+  if (position === "prepend" && before.trim() !== "") {
+    // 区块不在文件顶部：移到顶部，保留其余用户内容
+    const rest = `${before}${after}`.replace(/^(?:\r?\n)+/, "")
+    return { content: `${normalized}${eol}${eol}${rest}`, action: "updated" }
+  }
+  const content = `${before}${normalized}${after}`
   return { content, action: content === text ? "unchanged" : "updated" }
 }
 
@@ -235,7 +246,7 @@ export function planWorkspaceInit(root: string, options: { agent?: string } = {}
     }
     if (state === "unknown") throw new WorkspaceShellError(`无法识别根路由壳版本「${schema}」，请手工检查 AGENTS.md`)
   }
-  const agentsMerged = upsertBlock(current, renderWorkspaceBlock(projects), WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
+  const agentsMerged = upsertBlock(current, renderWorkspaceBlock(projects), WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END, "prepend")
   const pointer = pointerForAgent(detection.agent)
   let pointerAction: WorkspaceInitPlan["pointerAction"] = "none"
   let pointerContent: string | null = null
@@ -243,7 +254,7 @@ export function planWorkspaceInit(root: string, options: { agent?: string } = {}
     const pointerFile = join(root, pointer.file)
     const pointerExists = existsSync(pointerFile)
     const pointerCurrent = pointerExists ? readTextFile(pointerFile) : ""
-    const merged = upsertBlock(pointerCurrent, renderPointerBlock(), WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)
+    const merged = upsertBlock(pointerCurrent, renderPointerBlock(), WORKSPACE_POINTER_START, WORKSPACE_POINTER_END, "prepend")
     pointerContent = merged.content
     pointerAction = pointerExists ? (merged.action === "unchanged" ? "unchanged" : "update") : "create"
   }
@@ -355,6 +366,9 @@ export function inspectWorkspaceShell(root: string, options: { agent?: string } 
     if (versionState === "newer") issues.push({ code: "schema-unknown", level: "warn", message: "根路由壳版本高于当前 toolkit，未覆盖" })
     if (versionState === "unknown") issues.push({ code: "schema-unknown", level: "error", message: "根路由壳版本无法识别，需手工检查" })
     if (versionState !== "newer" && versionState !== "unknown") {
+      if (text.slice(0, located.start).trim() !== "") {
+        issues.push({ code: "block-not-top", level: "error", message: "根路由壳区块不在文件顶部，需重跑 workspace init" })
+      }
       const actual = text.slice(located.start, located.end).replace(/\r\n/g, "\n").trim()
       const expected = renderWorkspaceBlock(collected.projects).replace(/\r\n/g, "\n").trim()
       if (actual !== expected) {
@@ -377,8 +391,11 @@ export function inspectWorkspaceShell(root: string, options: { agent?: string } 
     } else {
       const pointerText = readTextFile(pointerFile)
       try {
-        if (!locateBlock(pointerText, WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)) {
+        const pointerLocated = locateBlock(pointerText, WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)
+        if (!pointerLocated) {
           issues.push({ code: "pointer-missing", level: "warn", message: `薄指针缺少生成区块：${pointer.file}` })
+        } else if (pointerText.slice(0, pointerLocated.start).trim() !== "") {
+          issues.push({ code: "pointer-drift", level: "error", message: `${pointer.file}：薄指针区块不在文件顶部，需重跑 workspace init` })
         }
       } catch (error) {
         issues.push({ code: "pointer-drift", level: "error", message: `${pointer.file}：${(error as Error).message}` })

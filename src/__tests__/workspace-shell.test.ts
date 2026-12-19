@@ -71,23 +71,36 @@ describe("工作区根路由壳：区块与项目入口", () => {
     expect(() => collectWorkspaceProjects(empty)).toThrow("没有可识别的项目")
   })
 
-  it("区块渲染带 schemaVersion，且不含项目规范正文", () => {
+  it("区块渲染带 schemaVersion，触发式文案且不含项目规范正文与 toolkit 能力/命令", () => {
     const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: "a/.toolkit/charter/index.md" }])
     expect(block).toContain(`schemaVersion: ${WORKSPACE_SCHEMA_VERSION}`)
-    expect(block).toContain("项目公约按项目独立生效")
+    expect(block).toContain("工作区项目路由：在本目录下开始某项目内任务前，先按目标路径读取该项目的项目公约入口")
+    expect(block).toContain("不适用于：不属于任何项目的一次性问答与纯闲聊")
+    expect(block).toContain("由 toolkit 生成")
+    expect(block).not.toContain("fxri-base-charter")
+    expect(block).not.toContain("toolkit charter init")
     expect(block).not.toContain("# index")
   })
 
-  it("合并区块：新建、追加、替换、幂等与标记损坏", () => {
+  it("合并区块：新建、追加、前置、替换、幂等与标记损坏", () => {
     const block = renderWorkspaceBlock([{ root: "/x/a", name: "a", entry: null }])
     expect(upsertBlock("", block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END).action).toBe("created")
     const appended = upsertBlock("# user\n", block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
     expect(appended.action).toBe("appended")
     expect(appended.content.startsWith("# user")).toBe(true)
+    const prepended = upsertBlock("# user\n", block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END, "prepend")
+    expect(prepended.action).toBe("prepended")
+    expect(prepended.content.startsWith(WORKSPACE_BLOCK_START)).toBe(true)
+    expect(prepended.content).toContain("# user\n")
     const replaced = upsertBlock(appended.content, block.replace("未初始化", "已初始化"), WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)
     expect(replaced.action).toBe("updated")
     expect(replaced.content).toContain("已初始化")
     expect(upsertBlock(replaced.content, block.replace("未初始化", "已初始化"), WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END).action).toBe("unchanged")
+    // 前置口径：区块不在顶部时移到顶部
+    const moved = upsertBlock(`# user\n\n${block}\n`, block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END, "prepend")
+    expect(moved.action).toBe("updated")
+    expect(moved.content.startsWith(WORKSPACE_BLOCK_START)).toBe(true)
+    expect(moved.content).toContain("# user")
     expect(() => upsertBlock(WORKSPACE_BLOCK_START, block, WORKSPACE_BLOCK_START, WORKSPACE_BLOCK_END)).toThrow("标记不成对")
   })
 
@@ -98,9 +111,10 @@ describe("工作区根路由壳：区块与项目入口", () => {
     expect(merged.content.replace(/\r\n/g, "")).not.toContain("\n")
   })
 
-  it("指针区块只指向 AGENTS.md，不复制项目清单", () => {
+  it("指针区块只指向 AGENTS.md，触发式文案且不复制项目清单", () => {
     const merged = upsertBlock("", renderPointerBlock(), WORKSPACE_POINTER_START, WORKSPACE_POINTER_END)
-    expect(merged.content).toContain("根 `AGENTS.md`")
+    expect(merged.content).toContain("工作区项目路由：开始项目内任务前，先读根 `AGENTS.md` 的 `toolkit-workspace` 区块")
+    expect(merged.content).toContain("由 toolkit 生成")
     expect(merged.content).not.toContain("a/.toolkit")
   })
 })
@@ -163,6 +177,15 @@ describe("工作区根路由壳：初始化计划", () => {
     const trae = planWorkspaceInit(root, { agent: "trae" })
     expect(trae.pointerFile).toBe(".trae/rules/toolkit-workspace.md")
     expect(trae.pointerAction).toBe("create")
+  })
+
+  it("共享入口前置写入：已有用户内容时区块置于文件顶部", () => {
+    const root = makeContainer({ a: {} })
+    writeFileSync(join(root, "AGENTS.md"), "# 用户内容\n\n用户段落\n", "utf8")
+    const plan = planWorkspaceInit(root, { agent: "trae" })
+    expect(plan.agentsContent.startsWith(WORKSPACE_BLOCK_START)).toBe(true)
+    expect(plan.agentsContent).toContain("# 用户内容\n\n用户段落\n")
+    expect(plan.pointerContent?.startsWith(WORKSPACE_POINTER_START)).toBe(true)
   })
 
   it("未来版本的区块拒绝覆盖，旧版本允许更新", () => {
@@ -252,6 +275,23 @@ describe("工作区根路由壳：过期检测", () => {
     fixtures.push(repo)
     mkdirSync(join(repo, ".git"))
     expect(inspectWorkspaceShell(repo, { agent: "generic" }).state).toBe("not-applicable")
+  })
+
+  it("共享入口区块不在顶部按漂移处理", () => {
+    const root = makeContainer({ a: {} })
+    const plan = planWorkspaceInit(root, { agent: "trae" })
+    writeFileSync(plan.agentsFile, `# 用户内容\n\n${plan.agentsContent}`, "utf8")
+    const agentsDrift = inspectWorkspaceShell(root, { agent: "trae" })
+    expect(agentsDrift.state).toBe("drift")
+    expect(agentsDrift.issues.some((issue) => issue.code === "block-not-top")).toBe(true)
+
+    writeFileSync(plan.agentsFile, plan.agentsContent, "utf8")
+    const pointerFile = join(root, plan.pointerFile ?? "")
+    mkdirSync(dirname(pointerFile), { recursive: true })
+    writeFileSync(pointerFile, `# 用户内容\n\n${plan.pointerContent}`, "utf8")
+    const pointerDrift = inspectWorkspaceShell(root, { agent: "trae" })
+    expect(pointerDrift.state).toBe("drift")
+    expect(pointerDrift.issues.some((issue) => issue.code === "pointer-drift")).toBe(true)
   })
 })
 
