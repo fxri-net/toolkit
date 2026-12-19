@@ -86,7 +86,8 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 - 写入前预览并确认；`--yes` 跳过确认（非交互写入必填）；`--dry-run` 只预览。
 - `--check` 只读检测已启用指针的漂移：未启用退出码 0，漂移退出码 1。
 - 指针内容：`toolkit-charter-pointer` 命名空间区块，采用触发式文案（触发条件 + 读取顺序 + 不适用于），含 `schemaVersion`、兜底入口路径与 `由 toolkit 生成` 归属；不含 toolkit 版本、能力清单、技能内部命令或技能正文。
-- 目标矩阵：`schemas/charter-pointer-targets.json` 只作目录（`block` 共享入口写区块、`file` 专用规则文件、`render` 带 frontmatter 的渲染文件、`manual` 无文件入口）。
+- 目标矩阵：统一注册表 `schemas/agents.json` 的 `charterPointer` 适配器只作目录（`block` 共享入口写区块、`file` 专用规则文件、`render` 带 frontmatter 的渲染文件、`manual` 无文件入口）。
+- 目标合并与备注：同路径目标按路径合并为一条，选项文案为 `<路径>（<支持 agent 的显示名>）`；通用入口（`AGENTS.md`）标注「通用」；`--agent <name>` 按 agent 名解析到对应目标。
 - 同路径多 agent 去重，只写一次；未知 agent 报错并给可用列表；旧载体提示先 `charter upgrade`。
 - 共享入口（`block`）前置写入：无区块时置于文件顶部，已有区块原位更新，保留用户内容与行尾；专用文件已存在且非本工具生成时冲突不覆盖；标记损坏报错不覆盖。
 - `data` 含 `mode`（`sync` / `check`）、`target`、`charterRoot`、`dryRun`、`items[]`（`agent`、`agents`、`path`、`action` / `status`、`message`）、`written`、`skipped`、`failed`；`--check` 另含 `enabled`、`agents[]`、`drift[]`。

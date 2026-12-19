@@ -1,12 +1,11 @@
 // 项目公约只读兜底指针：按显式指定的 agent 写入最小指针，供未安装技能的协作者读取
 import { existsSync, mkdirSync, realpathSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, isAbsolute, join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import { upsertBlock } from "../workspace/shell"
-import { AGENT_SKILL_DIRS } from "../skill/types"
-import targets from "../../schemas/charter-pointer-targets.json"
+import { agentLabel, agentNamesForAdapter, listTargets, type CharterPointerAdapter } from "../agent/registry"
 
 export const CHARTER_POINTER_START = "<!-- toolkit-charter-pointer:start -->"
 export const CHARTER_POINTER_END = "<!-- toolkit-charter-pointer:end -->"
@@ -15,22 +14,27 @@ export const CHARTER_POINTER_SCHEMA_VERSION = "1.0"
 export type CharterPointerTargetType = "block" | "file" | "render" | "manual"
 
 export interface CharterPointerTargetDef {
-  agent: string
+  agents: string[]
   type: CharterPointerTargetType
   path: string
   header?: string
   detect?: string[]
   note?: string
+  shared: boolean
 }
 
 export interface CharterPointerTarget extends CharterPointerTargetDef {
+  agent: string
   label: string
+  labels: string[]
   absolutePath: string
 }
 
 export interface CharterPointerSyncItem {
   agent: string
   agents: string[]
+  labels: string[]
+  shared: boolean
   path: string
   action: "create" | "update" | "unchanged" | "manual" | "conflict" | "error"
   message?: string
@@ -50,6 +54,8 @@ export interface CharterPointerSyncReport {
 export interface CharterPointerInspectItem {
   agent: string
   agents: string[]
+  labels: string[]
+  shared: boolean
   path: string
   status: "synced" | "drift" | "missing" | "manual" | "conflict" | "error"
   message?: string
@@ -74,10 +80,6 @@ export interface CharterPointerInspectOptions {
 }
 
 export class CharterPointerError extends Error {}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value)
-}
 
 // 渲染最小指针：触发式文案（触发条件 + 读取顺序 + 不适用于），点名技能与兜底读法，不复制技能正文、不写 toolkit 版本
 export function renderCharterPointer(eol = "\n"): string {
@@ -133,41 +135,20 @@ function mergeSharedBlock(
   return { content, action: content === text ? "unchanged" : "updated" }
 }
 
-// 读取并校验项目级 agent 入口目录：只作目录，不默认全写
+// 从统一注册表派生项目公约指针目标：按路径合并后的目标
 export function loadCharterPointerTargets(): CharterPointerTargetDef[] {
-  const parsed = targets as unknown
-  if (!isRecord(parsed) || parsed.schemaVersion !== CHARTER_POINTER_SCHEMA_VERSION || !Array.isArray(parsed.targets)) {
-    throw new CharterPointerError(`项目公约指针目标表格式不合法（schemaVersion 须为 ${CHARTER_POINTER_SCHEMA_VERSION}）`)
-  }
-  const knownAgents = new Set(AGENT_SKILL_DIRS.map((agent) => agent.name))
-  const seenAgents = new Set<string>()
-  const defs: CharterPointerTargetDef[] = []
-  for (const [index, item] of parsed.targets.entries()) {
-    if (!isRecord(item)) throw new CharterPointerError(`项目公约指针目标表第 ${index + 1} 条不是对象`)
-    const agent = typeof item.agent === "string" ? item.agent.trim() : ""
-    const type = item.type
-    const path = typeof item.path === "string" ? item.path.trim() : ""
-    if (!agent) throw new CharterPointerError(`项目公约指针目标表第 ${index + 1} 条缺少 agent`)
-    if (!knownAgents.has(agent)) throw new CharterPointerError(`项目公约指针目标表引用了未登记的 agent「${agent}」`)
-    if (seenAgents.has(agent)) throw new CharterPointerError(`项目公约指针目标表 agent「${agent}」重复登记`)
-    if (type !== "block" && type !== "file" && type !== "render" && type !== "manual") {
-      throw new CharterPointerError(`项目公约指针目标表 agent「${agent}」的 type 须为 block / file / render / manual`)
+  return listTargets<CharterPointerAdapter>("charterPointer").map((target) => {
+    const config = target.adapterConfig
+    return {
+      agents: target.agents,
+      type: config.type,
+      path: target.path,
+      header: config.header,
+      detect: config.detect,
+      note: config.note,
+      shared: target.shared,
     }
-    if (type !== "manual") {
-      if (!path) throw new CharterPointerError(`项目公约指针目标表 agent「${agent}」缺少 path`)
-      if (isAbsolute(path) || path.startsWith("..")) {
-        throw new CharterPointerError(`项目公约指针目标表 agent「${agent}」的 path 须为仓库根相对路径`)
-      }
-    }
-    const header = typeof item.header === "string" && item.header.trim() !== "" ? item.header : undefined
-    const detect = Array.isArray(item.detect)
-      ? item.detect.filter((value): value is string => typeof value === "string" && value.trim() !== "")
-      : undefined
-    const note = typeof item.note === "string" && item.note.trim() !== "" ? item.note : undefined
-    seenAgents.add(agent)
-    defs.push({ agent, type, path, header, detect, note })
-  }
-  return defs
+  })
 }
 
 // 起点目录：目标是目录取自身，是文件取父目录；不存在时取父目录
@@ -219,19 +200,27 @@ function hasLegacyCharter(target: string): boolean {
   return false
 }
 
-// 列出全部目标：label 取 agent 登记表，absolutePath 按公约根解析
+// 列出全部目标：label 取支持 agent 的显示名，absolutePath 按公约根解析
 export function listCharterPointerTargets(charterRoot: string): CharterPointerTarget[] {
-  return loadCharterPointerTargets().map((def) => ({
-    ...def,
-    label: AGENT_SKILL_DIRS.find((agent) => agent.name === def.agent)?.label ?? def.agent,
-    absolutePath: def.type === "manual" ? "" : join(charterRoot, ...def.path.split("/")),
-  }))
+  return loadCharterPointerTargets().map((def) => {
+    const labels = def.agents.map((name) => agentLabel(name))
+    return {
+      ...def,
+      agent: def.agents[0] ?? "",
+      label: labels.join(" / "),
+      labels,
+      absolutePath: def.type === "manual" ? "" : join(charterRoot, ...def.path.split("/")),
+    }
+  })
 }
 
 // 解析显式指定的 agent：未知 agent 一次列全可用项
 function resolveRequestedTargets(charterRoot: string, agents: string[]): CharterPointerTarget[] {
   const all = listCharterPointerTargets(charterRoot)
-  const byAgent = new Map(all.map((target) => [target.agent, target]))
+  const byAgent = new Map<string, CharterPointerTarget>()
+  for (const target of all) {
+    for (const agent of target.agents) byAgent.set(agent, target)
+  }
   const selected: CharterPointerTarget[] = []
   const unknown: string[] = []
   for (const name of [...new Set(agents)]) {
@@ -240,7 +229,7 @@ function resolveRequestedTargets(charterRoot: string, agents: string[]): Charter
     else selected.push(target)
   }
   if (unknown.length > 0) {
-    throw new CharterPointerError(`未知 agent：${unknown.join("、")}；可用：${all.map((target) => target.agent).join("、")}`)
+    throw new CharterPointerError(`未知 agent：${unknown.join("、")}；可用：${agentNamesForAdapter("charterPointer").join("、")}`)
   }
   return selected
 }
@@ -251,8 +240,11 @@ function groupByPath(targets: CharterPointerTarget[]): Array<{ path: string; age
   for (const target of targets) {
     const key = target.type === "manual" ? `manual:${target.agent}` : target.path
     const existing = groups.get(key)
-    if (existing) existing.agents.push(target.agent)
-    else groups.set(key, { path: target.path, agents: [target.agent], target })
+    if (existing) {
+      for (const agent of target.agents) if (!existing.agents.includes(agent)) existing.agents.push(agent)
+    } else {
+      groups.set(key, { path: target.path, agents: [...target.agents], target })
+    }
   }
   return [...groups.values()]
 }
@@ -279,6 +271,8 @@ export function syncCharterPointers(target: string, options: CharterPointerSyncO
       items.push({
         agent: def.agent,
         agents,
+        labels: def.labels,
+        shared: def.shared,
         path: "",
         action: "manual",
         message: def.note ?? "无文件入口，手动读取 .toolkit/charter/index.md",
@@ -295,6 +289,8 @@ export function syncCharterPointers(target: string, options: CharterPointerSyncO
         items.push({
           agent: def.agent,
           agents,
+          labels: def.labels,
+          shared: def.shared,
           path: def.path,
           action: "conflict",
           message: "文件已存在且非本工具生成，未覆盖",
@@ -321,7 +317,7 @@ export function syncCharterPointers(target: string, options: CharterPointerSyncO
         action = merged.action === "unchanged" ? "unchanged" : "update"
       }
       if (action === "unchanged") {
-        items.push({ agent: def.agent, agents, path: def.path, action })
+        items.push({ agent: def.agent, agents, labels: def.labels, shared: def.shared, path: def.path, action })
         skipped += 1
         continue
       }
@@ -330,9 +326,9 @@ export function syncCharterPointers(target: string, options: CharterPointerSyncO
         writeFileAtomic(file, next)
         written += 1
       }
-      items.push({ agent: def.agent, agents, path: def.path, action })
+      items.push({ agent: def.agent, agents, labels: def.labels, shared: def.shared, path: def.path, action })
     } catch (error) {
-      items.push({ agent: def.agent, agents, path: def.path, action: "error", message: (error as Error).message })
+      items.push({ agent: def.agent, agents, labels: def.labels, shared: def.shared, path: def.path, action: "error", message: (error as Error).message })
       failed += 1
     }
   }
@@ -367,6 +363,8 @@ export function inspectCharterPointers(target: string, options: CharterPointerIn
         agents.push({
           agent: def.agent,
           agents: agentNames,
+          labels: def.labels,
+          shared: def.shared,
           path: "",
           status: "manual",
           message: def.note ?? "无文件入口，手动读取 .toolkit/charter/index.md",
@@ -383,6 +381,8 @@ export function inspectCharterPointers(target: string, options: CharterPointerIn
         const item: CharterPointerInspectItem = {
           agent: def.agent,
           agents: agentNames,
+          labels: def.labels,
+          shared: def.shared,
           path: def.path,
           status: "missing",
           message: "缺少 toolkit-charter-pointer 区块",
@@ -404,6 +404,8 @@ export function inspectCharterPointers(target: string, options: CharterPointerIn
       const item: CharterPointerInspectItem = {
         agent: def.agent,
         agents: agentNames,
+        labels: def.labels,
+        shared: def.shared,
         path: def.path,
         status: synced ? "synced" : "drift",
         message: synced ? undefined : headerMissing ? "缺少渲染头" : "区块内容与当前版本不一致",
@@ -414,6 +416,8 @@ export function inspectCharterPointers(target: string, options: CharterPointerIn
       const item: CharterPointerInspectItem = {
         agent: def.agent,
         agents: agentNames,
+        labels: def.labels,
+        shared: def.shared,
         path: def.path,
         status: "error",
         message: (error as Error).message,

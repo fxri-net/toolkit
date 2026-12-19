@@ -1,18 +1,14 @@
-// 规则落点注册表：Agent 身份仍以 schemas/agents.json 为准，本模块只描述全局规则的落点与形态
+// 规则落点注册表：从统一 agent 注册表的 rule 适配器派生，按路径合并并标注支持 agent
 import { existsSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { getHomeDir } from "../config"
-import { isContractVersion, type ContractVersion } from "../contract-version"
-import { AGENT_SKILL_DIRS } from "../skill/types"
-import registry from "../../schemas/rule-targets.json"
-
-export const RULE_TARGETS_VERSION: ContractVersion = "1.0"
+import { agentLabel, listTargets, type RuleAdapter } from "../agent/registry"
 
 export type RuleTargetType = "link" | "import" | "render"
 
 export interface RuleTargetDef {
-  // 对应 schemas/agents.json 的 agent name
-  agent: string
+  // 支持的 agent 名（引用 schemas/agents.json）
+  agents: string[]
   // link：专用文件链接；import：共享文件引用行；render：带 frontmatter 的副本
   type: RuleTargetType
   // 相对用户主目录；首段可被 dirEnv 改写
@@ -28,60 +24,37 @@ export interface RuleTargetDef {
   maxChars?: number
   // Agent 固定入口文件名不能改名，前缀约束对其豁免
   fixed?: boolean
+  // 通用/多家共读目标
+  shared: boolean
 }
 
 export interface RuleTarget extends RuleTargetDef {
+  // 首项 agent 名：兼容状态账与旧消费方
+  agent: string
   label: string
+  labels: string[]
   absolutePath: string
   adoptPath?: string
   available: boolean
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value)
-}
-
-// 注册表校验：一次列全条目问题，避免改一条跑一次
+// 从统一注册表派生规则落点定义：按路径合并后的目标
 export function loadRuleTargetDefs(): RuleTargetDef[] {
-  const parsed = registry as unknown
-  if (!isRecord(parsed) || !isContractVersion(parsed.schemaVersion, RULE_TARGETS_VERSION)) {
-    throw new Error(`规则落点注册表格式不合法（schemaVersion 须为 ${RULE_TARGETS_VERSION}）`)
-  }
-  if (!Array.isArray(parsed.targets)) throw new Error("规则落点注册表缺少 targets 数组")
-  const agents = new Set(AGENT_SKILL_DIRS.map((agent) => agent.name))
-  const problems: string[] = []
-  const seenAgents = new Set<string>()
-  const seenPaths = new Set<string>()
-  const defs: RuleTargetDef[] = []
-  for (const [index, item] of parsed.targets.entries()) {
-    if (!isRecord(item)) {
-      problems.push(`第 ${index + 1} 条落点不是对象`)
-      continue
+  return listTargets<RuleAdapter>("rule").map((target) => {
+    const config = target.adapterConfig
+    return {
+      agents: target.agents,
+      type: config.type,
+      path: target.path,
+      dirEnv: config.dirEnv,
+      detect: config.detect,
+      adoptDir: config.adoptDir,
+      header: config.header,
+      maxChars: config.maxChars,
+      fixed: config.fixed,
+      shared: target.shared,
     }
-    const agent = typeof item.agent === "string" ? item.agent.trim() : ""
-    const type = item.type
-    const path = typeof item.path === "string" ? item.path.trim() : ""
-    if (!agent) problems.push(`第 ${index + 1} 条缺少 agent`)
-    else if (!agents.has(agent)) problems.push(`第 ${index + 1} 条引用了未登记的 agent「${agent}」`)
-    else if (seenAgents.has(agent)) problems.push(`agent「${agent}」重复登记`)
-    if (type !== "link" && type !== "import" && type !== "render") problems.push(`agent「${agent || index + 1}」的 type 须为 link / import / render`)
-    if (!path) problems.push(`agent「${agent || index + 1}」缺少 path`)
-    else if (isAbsolute(path)) problems.push(`agent「${agent}」的 path 须相对用户主目录`)
-    else if (seenPaths.has(path)) problems.push(`落点路径重复：${path}`)
-    const dirEnv = typeof item.dirEnv === "string" && item.dirEnv.trim() !== "" ? item.dirEnv.trim() : undefined
-    if (dirEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(dirEnv)) problems.push(`agent「${agent}」的 dirEnv 非法：${dirEnv}`)
-    const detect = Array.isArray(item.detect) ? item.detect.filter((value): value is string => typeof value === "string" && value.trim() !== "") : undefined
-    const adoptDir = typeof item.adoptDir === "string" && item.adoptDir.trim() !== "" ? item.adoptDir.trim() : undefined
-    const header = typeof item.header === "string" && item.header.trim() !== "" ? item.header : undefined
-    const maxChars = typeof item.maxChars === "number" && Number.isInteger(item.maxChars) && item.maxChars > 0 ? item.maxChars : undefined
-    if (item.maxChars !== undefined && maxChars === undefined) problems.push(`agent「${agent}」的 maxChars 须为正整数`)
-    const fixed = item.fixed === true
-    seenAgents.add(agent)
-    seenPaths.add(path)
-    defs.push({ agent, type: type as RuleTargetType, path, dirEnv, detect, adoptDir, header, maxChars, fixed })
-  }
-  if (problems.length > 0) throw new Error(`规则落点注册表校验未通过：\n${problems.map((item) => `- ${item}`).join("\n")}`)
-  return defs
+  })
 }
 
 // 环境变量覆盖：只接受绝对路径；与技能目录的 dirEnv 语义一致，替换路径首段
@@ -111,10 +84,12 @@ export function listRuleTargets(): RuleTarget[] {
   return loadRuleTargetDefs()
     .map((def) => {
       const absolutePath = resolveHomePath(def.path, def.dirEnv)
-      const label = AGENT_SKILL_DIRS.find((agent) => agent.name === def.agent)?.label ?? def.agent
+      const labels = def.agents.map((name) => agentLabel(name))
       return {
         ...def,
-        label,
+        agent: def.agents[0] ?? "",
+        label: labels.join(" / "),
+        labels,
         absolutePath,
         adoptPath: def.adoptDir ? resolveHomePath(def.adoptDir, def.dirEnv) : undefined,
         available: isAvailable(def, absolutePath),
@@ -136,10 +111,13 @@ export function resolveRuleTargets(names?: string[], all = false): ResolvedRuleT
     return {
       targets: allTargets.filter((target) => target.available),
       invalid: [],
-      unavailable: allTargets.filter((target) => !target.available).map((target) => target.agent),
+      unavailable: allTargets.filter((target) => !target.available).flatMap((target) => target.agents),
     }
   }
-  const byName = new Map(allTargets.map((target) => [target.agent, target]))
+  const byName = new Map<string, RuleTarget>()
+  for (const target of allTargets) {
+    for (const agent of target.agents) byName.set(agent, target)
+  }
   const targets: RuleTarget[] = []
   const invalid: string[] = []
   const unavailable: string[] = []
@@ -153,7 +131,7 @@ export function resolveRuleTargets(names?: string[], all = false): ResolvedRuleT
 }
 
 export function ruleTargetForAgent(agent: string): RuleTarget | undefined {
-  return listRuleTargets().find((target) => target.agent === agent)
+  return listRuleTargets().find((target) => target.agents.includes(agent))
 }
 
 // 状态文件里的路径优先存 home 相对、POSIX 分隔；dirEnv 指到主目录外时保留绝对路径

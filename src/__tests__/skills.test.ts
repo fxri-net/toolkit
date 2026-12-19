@@ -586,7 +586,7 @@ describe("agent 目录的环境变量覆盖", () => {
     mkdirSync(join(xdg, "opencode"), { recursive: true })
     withEnv({ XDG_CONFIG_HOME: xdg }, () => {
       const target = resolveSkillTargets().find((t) => t.dir === join(xdg, "opencode", "skills"))
-      expect(target?.label).toBe(agentLabel("opencode"))
+      expect(target?.label).toBe(".config/opencode/skills（OpenCode）")
       expect(target?.available).toBe(true)
     })
   })
@@ -596,15 +596,15 @@ describe("agent 目录的环境变量覆盖", () => {
     mkdirSync(claude, { recursive: true })
     withEnv({ CLAUDE_CONFIG_DIR: claude }, () => {
       const target = resolveSkillTargets().find((t) => t.dir === join(claude, "skills"))
-      expect(target?.label).toBe(agentLabel("claude-code"))
+      expect(target?.label).toBe(".claude/skills（Claude Code）")
       expect(target?.available).toBe(true)
-      expect(skillTargetLabel(join(claude, "skills"))).toBe(agentLabel("claude-code"))
+      expect(skillTargetLabel(join(claude, "skills"))).toBe(".claude/skills（Claude Code）")
     })
   })
 
   it("空值与非绝对路径回落默认目录", () => {
     withEnv({ XDG_CONFIG_HOME: "relative-xdg" }, () => {
-      const target = resolveSkillTargets().find((t) => t.label === agentLabel("opencode"))
+      const target = resolveSkillTargets().find((t) => t.dir === join(home, ".config", "opencode", "skills"))
       expect(target?.dir).toBe(join(home, ".config", "opencode", "skills"))
     })
   })
@@ -933,7 +933,7 @@ describe("skillTargetLabel 反查显示名", () => {
     expect(skillTargetLabel(primaryDir())).toBe(resolveSkillTargets()[0]!.label)
     const cursor = AGENT_SKILL_DIRS.find((a) => a.name === "cursor")
     if (!cursor) throw new Error("内置快照表缺少 agent：cursor")
-    expect(skillTargetLabel(agentDir("cursor"))).toBe(cursor.label)
+    expect(skillTargetLabel(agentDir("cursor"))).toBe(".cursor/skills（Cursor）")
     expect(skillTargetLabel(join(home, "custom-skills"))).toBeNull()
   })
 })

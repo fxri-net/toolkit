@@ -15,6 +15,8 @@ export type RuleLinkKind = "symlink" | "hardlink" | "copy"
 
 export interface RulesStateTarget {
   agent: string
+  // 同路径合并后支持的 agent 列表；旧状态无此字段时按 agent 首项处理
+  agents?: string[]
   // home 相对、POSIX 分隔
   path: string
   mode: RuleArtifactMode
@@ -66,6 +68,7 @@ export function readRulesState(): RulesState | null {
       const linkKind = item.linkKind === "symlink" || item.linkKind === "hardlink" || item.linkKind === "copy" ? item.linkKind : undefined
       targets.push({
         agent: item.agent,
+        agents: Array.isArray(item.agents) ? item.agents.filter((name): name is string => typeof name === "string") : undefined,
         path: item.path,
         mode,
         linkKind,

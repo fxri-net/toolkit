@@ -1671,7 +1671,7 @@ exports[`各域行为与错误路径 > skills install 预演 1`] = `
 
 [预演] 技能分发计划（全局层）：11 个技能 · 1 个目标
 
-canonical（多家 agent 共读）：<SANDBOX>/home/.agents/skills
+.agents/skills（通用，多家 agent 共读）：<SANDBOX>/home/.agents/skills
   换全文　fxri-base-adoption　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-base-charter　全文安装　← 默认（未配置分发形态，按默认全文安装）
   换全文　fxri-base-encoding　全文安装　← 默认（未配置分发形态，按默认全文安装）
@@ -1717,14 +1717,14 @@ registry：registry.npmjs.org（来源：默认）
 目标选择集：全部可用目标（未保存过目标选择）
 状态文件：<SANDBOX>/home/.agents/.toolkit-skills.json（未记录，尚未执行过 toolkit skill install）
 
-canonical（多家 agent 共读）：<SANDBOX>/home/.agents/skills（目录未创建）
+.agents/skills（通用，多家 agent 共读）：<SANDBOX>/home/.agents/skills（目录未创建）
   fxri-base-charter：缺失
   fxri-base-safety：缺失
   fxri-plan-recap：缺失
   fxri-plan-review：缺失
   fxri-plan-task：缺失
 
-未检测到技能目录的 agent 66 个未纳入分发（未安装或目录不存在；已设 Amp 的 XDG_CONFIG_HOME、Autohand Code CLI 的 AUTOHAND_HOME、Claude Code 的 CLAUDE_CONFIG_DIR、Devin for Terminal 的 XDG_CONFIG_HOME、GitHub Copilot 的 COPILOT_HOME、Goose 的 XDG_CONFIG_HOME、Grok Build 的 GROK_HOME、Hermes Agent 的 HERMES_HOME、Mistral Vibe 的 VIBE_HOME、OpenCode 的 XDG_CONFIG_HOME 时按变量值定位；需要时用 toolkit skill install --dir <路径> 指定）
+未检测到技能目录的 agent 66 个未纳入分发（未安装或目录不存在；已设 .autohand/skills（Autohand Code CLI） 的 AUTOHAND_HOME、.claude/skills（Claude Code） 的 CLAUDE_CONFIG_DIR、.config/agents/skills（Amp / Replit / Universal） 的 XDG_CONFIG_HOME、.config/devin/skills（Devin for Terminal） 的 XDG_CONFIG_HOME、.config/goose/skills（Goose） 的 XDG_CONFIG_HOME、.config/opencode/skills（OpenCode） 的 XDG_CONFIG_HOME、.copilot/skills（GitHub Copilot） 的 COPILOT_HOME、.grok/skills（Grok Build） 的 GROK_HOME、.hermes/skills（Hermes Agent） 的 HERMES_HOME、.vibe/skills（Mistral Vibe） 的 VIBE_HOME 时按变量值定位；需要时用 toolkit skill install --dir <路径> 指定）
 
 ✖ 共 5 处需处理：缺失 / 悬空 / 指向其他版本 / 副本漂移 / 入口壳过期用 toolkit skill install 补齐，同名冲突用 toolkit skill install --force 覆盖
 待收敛 5 项：运行 toolkit skill install 收敛（可先 toolkit skill install --dry-run 预览）

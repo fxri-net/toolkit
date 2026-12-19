@@ -212,7 +212,6 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 - `.continue/skills/`
 - `.crush/skills/`
 - `.devin/skills/`
-- `agent/skills/`（Eve）
 - `.goose/skills/`
 - `.grok/skills/`
 - `.hermes/skills/`
@@ -225,6 +224,7 @@ Codex / Pi 的全局目录就是主目标（`~/.agents/skills/`），`CODEX_HOME
 - `.trae/skills/`
 - `.windsurf/skills/`
 - `.workbuddy/skills/`
+- `agent/skills/`（Eve）
 <!-- toolkit:skill-dirs:end -->
 
 `.cursor/skills/`、`.trae-cn/skills/` 是这两家 agent 的**全局**目录，不在项目级候选内。

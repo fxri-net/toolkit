@@ -62,8 +62,11 @@ export const STATIC_VERSION_SURFACES = [
     content: ["src/charter/format.ts"],
   }),
   batch("charter-pointer", "项目公约指针", "src/charter/pointer.ts", "CHARTER_POINTER_SCHEMA_VERSION", {
-    content: ["src/charter/pointer.ts", "schemas/charter-pointer-targets.json"],
-    mirrors: [{ kind: "json", file: "schemas/charter-pointer-targets.json", field: "schemaVersion" }],
+    content: ["src/charter/pointer.ts"],
+  }),
+  batch("agent-registry", "agent 注册表", "src/agent/registry.ts", "AGENT_REGISTRY_VERSION", {
+    content: ["src/agent/registry.ts", "schemas/agents.json"],
+    mirrors: [{ kind: "json", file: "schemas/agents.json", field: "schemaVersion" }],
   }),
   batch("skill-shell", "技能薄壳", "src/skill/source/artifact.ts", "SKILL_SHELL_VERSION", {
     content: ["src/skill/source/artifact.ts"],
@@ -74,10 +77,6 @@ export const STATIC_VERSION_SURFACES = [
   }),
   batch("rules-state", "规则状态", "src/rule/state.ts", "RULE_STATE_VERSION", {
     content: ["src/rule/state.ts"],
-  }),
-  batch("rule-targets", "规则落点注册表", "src/rule/targets.ts", "RULE_TARGETS_VERSION", {
-    content: ["src/rule/targets.ts", "schemas/rule-targets.json"],
-    mirrors: [{ kind: "json", file: "schemas/rule-targets.json", field: "schemaVersion" }],
   }),
   batch("concept-catalog", "概念目录", "src/commands/concept.ts", "CONCEPT_CATALOG_VERSION", {
     content: ["src/commands/concept.ts", "concepts/catalog.json", "schemas/concept-catalog.schema.json"],

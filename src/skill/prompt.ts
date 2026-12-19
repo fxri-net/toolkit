@@ -1,7 +1,8 @@
 // 技能选择：纯函数负责「已保存选择 / 显式参数 / 非 TTY 回落」，交互层只做 TTY 下的多选
 // core 技能默认选中且不可取消；optional 可切换；只有一个可选层级时跳过交互
 import type { PackageSkill, SkillsMode, SkillTarget } from "./types"
-import { BUILTIN_SOURCE, CANONICAL_LABEL } from "./types"
+import { BUILTIN_SOURCE } from "./types"
+import { formatTargetLabel, listTargets, type SkillProjectAdapter } from "../agent/registry"
 import { LIST_PAGE_SIZE, loadPrompts } from "../prompts"
 import { askCheckbox, askConfirm } from "../cli-ui"
 import { formatChoiceLine, terminalColumns } from "../prompt-line"
@@ -160,7 +161,7 @@ export function buildGlobalTargetChoices(all: SkillTarget[], saved: string[] | u
     choices.push({
       value: canonical.name,
       group: "主目标",
-      label: CANONICAL_LABEL,
+      label: canonical.label,
       checked: savedSet ? savedSet.has(canonical.name) : true,
     })
   }
@@ -205,15 +206,20 @@ export function buildProjectTargetChoices(
   missing: string[] = [],
 ): TargetChoice[] {
   const savedSet = saved ? new Set(saved) : undefined
+  const targetByPath = new Map(listTargets<SkillProjectAdapter>("skillProject").map((target) => [target.path, target]))
+  const labelFor = (dir: string): string => {
+    const target = targetByPath.get(dir)
+    return target ? formatTargetLabel(target) : dir
+  }
   const choices: TargetChoice[] = available.map((dir) => ({
     value: dir,
     group: "项目目录",
-    label: dir,
+    label: labelFor(dir),
     checked: savedSet ? savedSet.has(dir) : true,
   }))
   for (const dir of missing) {
     if (!savedSet?.has(dir)) continue
-    choices.push({ value: dir, group: "已保存（目录不存在）", label: dir, checked: false, disabled: "目录不存在，补齐后重跑即可" })
+    choices.push({ value: dir, group: "已保存（目录不存在）", label: labelFor(dir), checked: false, disabled: "目录不存在，补齐后重跑即可" })
   }
   for (const dir of extraDirs) {
     if (available.includes(dir)) continue

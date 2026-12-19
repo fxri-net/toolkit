@@ -2,8 +2,9 @@
 import { existsSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import { getHomeDir } from "../../config"
+import { formatTargetLabel, listTargets, type SkillGlobalAdapter } from "../../agent/registry"
 import { PROJECT_SKILL_DIRS, resolveProjectSkillDirs } from "../project-dirs"
-import { AGENT_SKILL_DIRS, CANONICAL_DIR, CANONICAL_LABEL, CANONICAL_TARGET_NAME, LEGACY_SKILL_DIRS, PROJECT_SOURCE_DIR, type AgentEntry, type ProjectTargets, type SkillScope, type SkillTarget, type TargetKind } from "../types"
+import { AGENT_SKILL_DIRS, CANONICAL_TARGET_NAME, LEGACY_SKILL_DIRS, PROJECT_SOURCE_DIR, type AgentEntry, type ProjectTargets, type SkillScope, type SkillTarget, type TargetKind } from "../types"
 import { discoverSkillDirs, discoveredTargetLabel } from "./discover"
 import { pnpmStableEntry, resolvePackageRoot } from "./package"
 import { pathKey, realPath, isInside } from "./paths"
@@ -44,20 +45,48 @@ function resolveAgentDetectPaths(agent: AgentEntry): string[] {
 export function resolveSkillTargets(extraDirs: string[] = [], forceDiscover = false): SkillTarget[] {
   const out: SkillTarget[] = []
   const seen = new Set<string>()
-  const push = (name: string, dir: string, label: string, kind: TargetKind, available: boolean, discovered = false) => {
+  const push = (
+    name: string,
+    dir: string,
+    label: string,
+    kind: TargetKind,
+    available: boolean,
+    discovered = false,
+    agents?: string[],
+    shared?: boolean,
+  ) => {
     const abs = resolve(dir)
     const key = pathKey(abs)
     if (seen.has(key)) return
     seen.add(key)
-    out.push({ name, dir: abs, label, kind, available, dirExists: existsSync(abs), discovered: discovered || undefined })
+    out.push({ name, dir: abs, label, kind, available, dirExists: existsSync(abs), discovered: discovered || undefined, agents, shared })
   }
   const home = getHomeDir()
-  push(CANONICAL_TARGET_NAME, join(home, CANONICAL_DIR), CANONICAL_LABEL, "primary", true)
-  for (const agent of AGENT_SKILL_DIRS) {
-    // 判据：技能目录的父目录（即 agent 配置目录）存在，或任一探测路径存在
-    const dir = resolveAgentDir(agent)
-    const available = existsSync(dirname(dir)) || resolveAgentDetectPaths(agent).some((p) => existsSync(p))
-    push(agent.name, dir, agent.label, "agent", available)
+  const globalTargets = listTargets<SkillGlobalAdapter>("skillGlobal")
+  const canonicalTarget = globalTargets.find((target) => target.adapterConfig.type === "canonical")
+  const orderedTargets = canonicalTarget ? [canonicalTarget, ...globalTargets.filter((target) => target !== canonicalTarget)] : globalTargets
+  for (const target of orderedTargets) {
+    const canonical = target.adapterConfig.type === "canonical"
+    const firstAgent = AGENT_SKILL_DIRS.find((agent) => agent.name === target.agents[0])
+    const dir = firstAgent ? resolveAgentDir(firstAgent) : join(home, ...target.path.split("/"))
+    // 判据：技能目录的父目录（即 agent 配置目录）存在，或任一探测路径存在；canonical 恒可用
+    const available =
+      canonical ||
+      existsSync(dirname(dir)) ||
+      target.agents.some((name) => {
+        const agent = AGENT_SKILL_DIRS.find((item) => item.name === name)
+        return agent ? resolveAgentDetectPaths(agent).some((p) => existsSync(p)) : false
+      })
+    push(
+      canonical ? CANONICAL_TARGET_NAME : target.agents[0] ?? "",
+      dir,
+      formatTargetLabel(target),
+      canonical ? "primary" : "agent",
+      available,
+      false,
+      target.agents,
+      target.shared,
+    )
   }
   // 发现层：注册表未收录的 agent 目录（新 agent、私有客户端）按路径补齐，降级为 custom 目标
   for (const found of discoverSkillDirs(home, seen, new Set(out.map((target) => target.name).filter(Boolean)), forceDiscover)) {
@@ -95,10 +124,14 @@ export function resolveTargetsByName(names: string[] | undefined, extraDirs: str
   return result
 }
 
-// 在给定目标集合内按名字挑选：命中已知名 / canonical 别名；未命中进 invalid，未安装进 unavailable
+// 在给定目标集合内按名字挑选：命中已知名 / 目标支持的 agent 名 / canonical 别名；未命中进 invalid，未安装进 unavailable
 function pickTargetsByName(names: string[], all: SkillTarget[]): ResolvedTargets {
   const custom = all.filter((target) => target.kind === "custom" && !target.discovered)
-  const byName = new Map(all.filter((target) => target.name).map((target) => [target.name, target]))
+  const byName = new Map<string, SkillTarget>()
+  for (const target of all) {
+    if (target.name) byName.set(target.name, target)
+    for (const agent of target.agents ?? []) byName.set(agent, target)
+  }
   const targets: SkillTarget[] = []
   const invalid: string[] = []
   const unavailable: string[] = []
@@ -224,13 +257,16 @@ export function resolveProjectTargets(cwd = process.cwd()): ProjectTargets {
   return { root, sourceDir: PROJECT_SOURCE_DIR, shellDirs, missingDirs }
 }
 
-// 反查目标显示名：canonical 优先（多家 agent 共读，须先于 agent 循环判定），其次注册表，最后按发现形态标注
+// 反查目标显示名：按统一注册表 skillGlobal 目标匹配，其次按发现形态标注
 // 表外目标（自定义 --dir）返回 null
 export function skillTargetLabel(dir: string): string | null {
   const key = pathKey(resolve(dir))
-  if (key === pathKey(join(getHomeDir(), CANONICAL_DIR))) return CANONICAL_LABEL
-  const agent = AGENT_SKILL_DIRS.find((a) => pathKey(resolveAgentDir(a)) === key)
-  return agent?.label ?? discoveredTargetLabel(dir)
+  for (const target of listTargets<SkillGlobalAdapter>("skillGlobal")) {
+    const firstAgent = AGENT_SKILL_DIRS.find((agent) => agent.name === target.agents[0])
+    const targetDir = firstAgent ? resolveAgentDir(firstAgent) : join(getHomeDir(), ...target.path.split("/"))
+    if (pathKey(resolve(targetDir)) === key) return formatTargetLabel(target)
+  }
+  return discoveredTargetLabel(dir)
 }
 
 // 反查历史落点显示名：非历史落点返回 null
@@ -243,8 +279,12 @@ export function legacySkillDirLabel(dir: string): string | null {
 // 状态文件里的目标类型：主目标 / 表内 agent / 表外自定义
 export function classifyTargetKind(dir: string): TargetKind {
   const key = pathKey(resolve(dir))
-  if (key === pathKey(join(getHomeDir(), CANONICAL_DIR))) return "primary"
-  return AGENT_SKILL_DIRS.some((a) => pathKey(resolveAgentDir(a)) === key) ? "agent" : "custom"
+  for (const target of listTargets<SkillGlobalAdapter>("skillGlobal")) {
+    const firstAgent = AGENT_SKILL_DIRS.find((agent) => agent.name === target.agents[0])
+    const targetDir = firstAgent ? resolveAgentDir(firstAgent) : join(getHomeDir(), ...target.path.split("/"))
+    if (pathKey(resolve(targetDir)) === key) return target.adapterConfig.type === "canonical" ? "primary" : "agent"
+  }
+  return "custom"
 }
 
 // 目标稳定标识：主目标固定 primary，其余按类型 + 绝对路径派生

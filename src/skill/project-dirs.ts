@@ -2,38 +2,38 @@
 // 项目公约已改为全局技能 + `.toolkit/charter/` 数据模型，本模块不再承载入口壳生成或版本管理
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import agentsRegistry from "../../schemas/agents.json"
+import { loadAgentRegistry } from "../agent/registry"
 import { inspectConfigLayers } from "../config"
 import { ENV_AGENT, ENV_USAGE_AGENT } from "../env"
 import { readTextFile } from "../read-text"
 
 // 回落落点：无任一候选目录时的默认目录（多家 agent 共读的中立共识目录）
 export const FALLBACK_SKILL_DIR = ".agents/skills"
+
+// 项目级技能目录目标：从统一注册表 targets 的 skillProject 适配器派生
+function projectDirEntries(): Array<{ dir: string; agents: string[]; shared: boolean }> {
+  return loadAgentRegistry().targets
+    .filter((target) => target.adapters.skillProject)
+    .map((target) => ({ dir: target.path, agents: target.agents, shared: target.shared }))
+}
+
 // 项目级技能目录候选：从 agent 注册表的 projectDir 派生（注册表是唯一事实源），首项固定为中立共识目录
 // 收录口径与拒绝项（裸 skills、data/skills、全局目录误收）以 schemas/agents.json 的 projectDir 为准；顺序随注册表 name 升序
-const registryProjectDirs = (agentsRegistry as Array<{ projectDir?: string }>)
-  .map((agent) => agent.projectDir)
-  .filter((dir): dir is string => Boolean(dir))
+const registryProjectDirs = projectDirEntries().map((entry) => entry.dir)
 export const PROJECT_SKILL_DIRS: string[] = [...new Set([FALLBACK_SKILL_DIR, ...registryProjectDirs])]
 
 // 已登记项目技能目录现场：同一目录可能对应多个 agent，按目录归并；未识别当前 agent 时用于提示候选
 export interface ProjectSkillDirState {
   dir: string
   agents: string[]
+  shared: boolean
   exists: boolean
 }
 
 // 列出注册表声明的全部项目技能目录及存在状态：只读现场，不推断当前 agent
 export function projectSkillDirStates(cwd: string): ProjectSkillDirState[] {
-  const grouped = new Map<string, string[]>()
-  for (const agent of agentsRegistry as Array<{ name: string; projectDir?: string }>) {
-    if (!agent.projectDir) continue
-    const names = grouped.get(agent.projectDir) ?? []
-    names.push(agent.name)
-    grouped.set(agent.projectDir, names)
-  }
-  return [...grouped.entries()]
-    .map(([dir, agents]) => ({ dir, agents, exists: existsSync(join(cwd, dir)) }))
+  return projectDirEntries()
+    .map((entry) => ({ dir: entry.dir, agents: entry.agents, shared: entry.shared, exists: existsSync(join(cwd, entry.dir)) }))
     .sort((a, b) => a.dir.localeCompare(b.dir))
 }
 
@@ -51,11 +51,7 @@ const AGENT_DIR_ALIASES: Record<string, string> = {
   "gemini-cli": "gemini-cli",
   workbuddy: "workbuddy",
 }
-const registryProjectDir = new Map(
-  (agentsRegistry as Array<{ name: string; projectDir?: string }>)
-    .filter((agent) => agent.projectDir)
-    .map((agent) => [agent.name, agent.projectDir as string]),
-)
+const registryProjectDir = new Map(projectDirEntries().flatMap((entry) => entry.agents.map((name) => [name, entry.dir] as const)))
 
 // 从配置层读 workspace.agent：只认全局 / 本地层，与 workspace 检测同源
 function savedAgent(root: string): string | null {

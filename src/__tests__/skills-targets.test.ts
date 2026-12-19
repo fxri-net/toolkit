@@ -85,7 +85,7 @@ describe("全局目标选择", () => {
     installSkills({ skills: core, targets: ["canonical"] })
     expect(existsSync(join(claudeDir, core[0]!))).toBe(true)
     const status = skillsStatus()
-    const claude = status.targets.find((target) => target.label === "Claude Code")
+    const claude = status.targets.find((target) => target.dir === claudeDir)
     expect(claude?.selected).toBe(false)
     expect(claude?.items.every((item) => item.state === "installed-unselected")).toBe(true)
 
@@ -106,12 +106,12 @@ describe("全局目标选择", () => {
     const all = resolveSkillTargets([])
     const choices = buildGlobalTargetChoices(all, ["canonical", "claude-code", "cursor"], [])
     expect(choices[0]?.group).toBe("主目标")
-    expect(choices[0]?.label).toBe("canonical（多家 agent 共读）")
+    expect(choices[0]?.label).toBe(".agents/skills（通用，多家 agent 共读）")
     expect(choices.find((choice) => choice.value === "claude-code")?.checked).toBe(true)
     const cursor = choices.find((choice) => choice.value === "cursor")
     // 分组改用分隔标题，标签只留显示名；原因只由禁用文案承载
     expect(cursor?.group).toBe("agent")
-    expect(cursor?.label).toBe("Cursor")
+    expect(cursor?.label).toBe(".cursor/skills（Cursor）")
     expect(String(cursor?.disabled)).toContain("未检测到该 agent")
     expect(cursor?.checked).toBe(false)
   })
@@ -227,7 +227,7 @@ describe("项目薄壳目录选择", () => {
     const missing = choices.find((choice) => choice.value === ".claude/skills")
     // 分组改用分隔标题，标签只留目录，原因只由禁用文案承载
     expect(missing?.group).toBe("已保存（目录不存在）")
-    expect(missing?.label).toBe(".claude/skills")
+    expect(missing?.label).toBe(".claude/skills（Claude Code）")
     expect(String(missing?.disabled)).toContain("目录不存在")
   })
 

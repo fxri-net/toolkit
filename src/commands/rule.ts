@@ -9,6 +9,8 @@ import { copyToClipboard, type ClipboardResult } from "../rule/clipboard"
 import { removeRules, type RuleRemoveOptions, type RuleRemoveResult } from "../rule/remove"
 import { readRulesSource, ruleSourceFile, sourceHash } from "../rule/source"
 import { readRulesState } from "../rule/state"
+import { toHomeRelative } from "../rule/targets"
+import { formatTargetLabel } from "../agent/registry"
 import { buildPresetChoices, CUSTOM_PRESET, defaultPreset, normalizePickedModules } from "../rule/select"
 import { inspectRuleSync, writeRuleSync } from "../rule/sync"
 import { INTERACTIVE_EXIT, exitOnPromptCancel, isInteractive, reportCancelled } from "../prompts"
@@ -61,11 +63,16 @@ const RULE_TARGET_STATUS_TEXT: Record<RuleTargetStatus, string> = {
   conflict: "冲突",
 }
 
+function displayRulePath(path: string): string {
+  const rel = toHomeRelative(path)
+  return rel.startsWith("/") || /^[A-Za-z]:[\\/]/.test(rel) ? rel : `~/${rel}`
+}
+
 function ruleTargetChoices(options: { onlyConfigured?: boolean; checkedConfigured?: boolean } = {}) {
   return listRuleStatus()
     .filter((item) => !options.onlyConfigured || item.status !== "unconfigured")
     .map((item) => ({
-      name: `${item.label}｜${RULE_TARGET_STATUS_TEXT[item.status]}｜${item.path}`,
+      name: `${formatTargetLabel({ path: displayRulePath(item.path), labels: item.labels, shared: item.shared })}｜${RULE_TARGET_STATUS_TEXT[item.status]}`,
       value: item.agent,
       checked: options.checkedConfigured ? item.status !== "unconfigured" : false,
     }))

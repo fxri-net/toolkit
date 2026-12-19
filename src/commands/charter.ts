@@ -20,6 +20,7 @@ import {
   type CharterPointerSyncReport,
 } from "../charter/pointer"
 import { EXIT } from "../exit-codes"
+import { formatTargetLabel } from "../agent/registry"
 import { isInteractive, LIST_PAGE_SIZE, reportCancelled } from "../prompts"
 import { askCheckbox, confirmWrite } from "../cli-ui"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -86,9 +87,8 @@ function statusLabel(status: CharterPointerInspectReport["agents"][number]["stat
   return "失败"
 }
 
-function pointerLabel(item: { agent: string; agents: string[]; path: string }): string {
-  const names = item.agents.length > 1 ? item.agents.join(" / ") : item.agent
-  return item.path ? `${item.path}（${names}）` : `${names}（无文件入口）`
+function pointerLabel(item: { path: string; labels: string[]; shared: boolean }): string {
+  return formatTargetLabel({ path: item.path, labels: item.labels, shared: item.shared })
 }
 
 function printSync(report: CharterPointerSyncReport, dryRun: boolean): void {
@@ -292,7 +292,7 @@ export function registerCharterCommands(program: Command): void {
               return
             }
             const choices = listCharterPointerTargets(charterRoot).map((item) => ({
-              name: `${item.label}（${item.type === "manual" ? "无文件入口" : item.path}）`,
+              name: formatTargetLabel(item),
               value: item.agent,
               checked: false,
               disabled: item.type === "manual" ? "无文件入口" : false,

@@ -18,6 +18,7 @@ import {
   detectWorkspaceAgent,
   inspectWorkspaceShell,
   planWorkspaceInit,
+  pointerForAgent,
   renderPointerBlock,
   renderWorkspaceBlock,
   upsertBlock,
@@ -122,7 +123,7 @@ describe("工作区根路由壳：区块与项目入口", () => {
 describe("工作区根路由壳：agent 检测", () => {
   it("显式 agent 优先，并归一 trae-cn / claude-code", () => {
     expect(detectWorkspaceAgent("/tmp", "trae-cn").agent).toBe("trae")
-    expect(detectWorkspaceAgent("/tmp", "claude-code").agent).toBe("claude")
+    expect(detectWorkspaceAgent("/tmp", "claude-code").agent).toBe("claude-code")
     expect(detectWorkspaceAgent("/tmp", "generic").detectedBy).toBe("显式指定")
   })
 
@@ -133,11 +134,11 @@ describe("工作区根路由壳：agent 检测", () => {
     setHomeDirForTest(emptyHome)
     const root = makeContainer({})
     expect(detectWorkspaceAgent(root, undefined, { [ENV_AGENT]: "gemini" })).toEqual({
-      agent: "gemini",
+      agent: "gemini-cli",
       detectedBy: "环境变量",
     })
     expect(detectWorkspaceAgent(root, undefined, { TRAE_SESSION_ID: "x" }).agent).toBe("trae")
-    expect(detectWorkspaceAgent(root, undefined, { CLAUDE_SESSION_ID: "x" }).agent).toBe("claude")
+    expect(detectWorkspaceAgent(root, undefined, { CLAUDE_SESSION_ID: "x" }).agent).toBe("claude-code")
   })
 
   it("项目目录与 home 配置目录依次回落，最后 generic", () => {
@@ -147,9 +148,30 @@ describe("工作区根路由壳：agent 检测", () => {
     const emptyHome = tempDir("fxts-tk-wshell-home-")
     fixtures.push(emptyHome)
     setHomeDirForTest(emptyHome)
-    expect(detectWorkspaceAgent(root, undefined, {}).agent).toBe("claude")
+    expect(detectWorkspaceAgent(root, undefined, {}).agent).toBe("claude-code")
     const plain = makeContainer({})
     expect(detectWorkspaceAgent(plain, undefined, {})).toEqual({ agent: "generic", detectedBy: "未识别" })
+
+    // 项目目录：.github/copilot-instructions.md 与 GEMINI.md
+    const copilotRoot = makeContainer({})
+    mkdirSync(join(copilotRoot, ".github"), { recursive: true })
+    writeFileSync(join(copilotRoot, ".github", "copilot-instructions.md"), "# copilot\n", "utf8")
+    expect(detectWorkspaceAgent(copilotRoot, undefined, {}).agent).toBe("github-copilot")
+    const geminiRoot = makeContainer({})
+    writeFileSync(join(geminiRoot, "GEMINI.md"), "# gemini\n", "utf8")
+    expect(detectWorkspaceAgent(geminiRoot, undefined, {}).agent).toBe("gemini-cli")
+
+    // home 配置目录：.claude / .trae
+    const homeClaude = tempDir("fxts-tk-wshell-home-claude-")
+    fixtures.push(homeClaude)
+    mkdirSync(join(homeClaude, ".claude"))
+    setHomeDirForTest(homeClaude)
+    expect(detectWorkspaceAgent(plain, undefined, {})).toEqual({ agent: "claude-code", detectedBy: "home 配置目录" })
+    const homeTrae = tempDir("fxts-tk-wshell-home-trae-")
+    fixtures.push(homeTrae)
+    mkdirSync(join(homeTrae, ".trae"))
+    setHomeDirForTest(homeTrae)
+    expect(detectWorkspaceAgent(plain, undefined, {})).toEqual({ agent: "trae", detectedBy: "home 配置目录" })
   })
 
   it("workspace.agent 只认全局 / 本地层，项目层配置不参与", () => {
@@ -159,12 +181,13 @@ describe("工作区根路由壳：agent 检测", () => {
     writeFileSync(join(emptyHome, ".toolkitrc.json"), JSON.stringify({ workspace: { agent: "gemini" } }), "utf8")
     const root = makeContainer({ a: {} })
     writeFileSync(join(root, ".toolkitrc.json"), JSON.stringify({ workspace: { agent: "claude" } }), "utf8")
-    expect(detectWorkspaceAgent(root, undefined, {})).toEqual({ agent: "gemini", detectedBy: "workspace.agent 配置" })
+    expect(detectWorkspaceAgent(root, undefined, {})).toEqual({ agent: "gemini-cli", detectedBy: "workspace.agent 配置" })
   })
 
   it("非法与暂不支持的 agent 报错", () => {
     expect(() => detectWorkspaceAgent("/tmp", "bogus")).toThrow("不支持的 agent")
     expect(() => detectWorkspaceAgent("/tmp", "cursor")).toThrow("暂不支持 Cursor")
+    expect(pointerForAgent("unknown")).toEqual({ file: null, label: "unknown" })
   })
 })
 

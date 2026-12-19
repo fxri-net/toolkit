@@ -10,7 +10,7 @@ import { readTextFile } from "../read-text"
 import { findProjects, isProjectRoot, workspaceSkipNotice, type WorkspaceSkip } from "../scope/project-root"
 import { detectAgent } from "../usage/sessions"
 import { writeFileAtomic } from "../write-atomic"
-import { WORKSPACE_AGENT_ALIASES, WORKSPACE_AGENT_VALUES, type WorkspaceAgent } from "./agents"
+import { WORKSPACE_AGENT_ALIASES, WORKSPACE_AGENT_VALUES, workspacePointerTarget, type WorkspaceAgent } from "./agents"
 import { isWorkspaceContainer, readWorkspaceMarker } from "./marker"
 
 // 区块标识：所有平台共用的逻辑名；自由命名文件加 toolkit- 前缀
@@ -208,25 +208,21 @@ export function detectWorkspaceAgent(
   const saved = savedWorkspaceAgent(root)
   if (saved !== undefined) return { agent: normalizeAgent(saved), detectedBy: "workspace.agent 配置" }
   if (env.TRAE_SESSION_ID) return { agent: "trae", detectedBy: "会话变量" }
-  if (env.CLAUDE_SESSION_ID || env.CLAUDE_CONFIG_DIR) return { agent: "claude", detectedBy: "会话变量" }
+  if (env.CLAUDE_SESSION_ID || env.CLAUDE_CONFIG_DIR) return { agent: "claude-code", detectedBy: "会话变量" }
   if (existsSync(join(root, ".trae"))) return { agent: "trae", detectedBy: "项目目录" }
-  if (existsSync(join(root, ".claude"))) return { agent: "claude", detectedBy: "项目目录" }
-  if (existsSync(join(root, ".github", "copilot-instructions.md"))) return { agent: "copilot", detectedBy: "项目目录" }
-  if (existsSync(join(root, "GEMINI.md"))) return { agent: "gemini", detectedBy: "项目目录" }
+  if (existsSync(join(root, ".claude"))) return { agent: "claude-code", detectedBy: "项目目录" }
+  if (existsSync(join(root, ".github", "copilot-instructions.md"))) return { agent: "github-copilot", detectedBy: "项目目录" }
+  if (existsSync(join(root, "GEMINI.md"))) return { agent: "gemini-cli", detectedBy: "项目目录" }
   if (existsSync(join(root, "AGENTS.md"))) return { agent: "generic", detectedBy: "项目目录（仅 AGENTS.md）" }
   const homeAgent = detectAgent(env)
   if (homeAgent === "trae") return { agent: "trae", detectedBy: "home 配置目录" }
-  if (homeAgent === "claude") return { agent: "claude", detectedBy: "home 配置目录" }
+  if (homeAgent === "claude") return { agent: "claude-code", detectedBy: "home 配置目录" }
   return { agent: "generic", detectedBy: "未识别" }
 }
 
-// agent → 薄指针文件：generic / codex 直接读 AGENTS.md
-export function pointerForAgent(agent: WorkspaceAgent): WorkspaceAgentPointer {
-  if (agent === "trae") return { file: ".trae/rules/toolkit-workspace.md", label: "Trae 规则" }
-  if (agent === "claude") return { file: "CLAUDE.md", label: "Claude Code" }
-  if (agent === "copilot") return { file: ".github/copilot-instructions.md", label: "GitHub Copilot" }
-  if (agent === "gemini") return { file: "GEMINI.md", label: "Gemini CLI" }
-  return { file: null, label: "AGENTS.md" }
+// agent → 薄指针文件：从统一注册表 workspace 适配器派生；generic / codex 直接读 AGENTS.md
+export function pointerForAgent(agent: string): WorkspaceAgentPointer {
+  return workspacePointerTarget(agent)
 }
 
 // 生成计划：只读，供 dry-run、实际写入与 R2 的漂移检测共用

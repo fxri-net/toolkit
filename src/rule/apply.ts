@@ -32,7 +32,10 @@ export interface RuleApplyOptions {
 
 export interface RuleApplyItem {
   agent: string
+  agents: string[]
   label: string
+  labels: string[]
+  shared: boolean
   path: string
   type: RuleTargetType
   mode: RuleArtifactMode
@@ -81,7 +84,16 @@ export function resolveRuleComposition(input: RuleApplyOptions = {}): { ids: str
 
 // 单个落点计划：先判旧规则接管，再按 link / import / render 判定动作
 function planOne(target: RuleTarget, sourcePath: string, sourceText: string, knownHeadings: string[], previous: RulesStateTarget | undefined, force: boolean): RuleApplyItem {
-  const base = { agent: target.agent, label: target.label, type: target.type, mode: (target.type === "render" ? "render" : target.type) as RuleArtifactMode, header: target.header }
+  const base = {
+    agent: target.agent,
+    agents: target.agents,
+    label: target.label,
+    labels: target.labels,
+    shared: target.shared,
+    type: target.type,
+    mode: (target.type === "render" ? "render" : target.type) as RuleArtifactMode,
+    header: target.header,
+  }
   if (target.maxChars && sourceText.length > target.maxChars) {
     return { ...base, path: target.absolutePath, action: "blocked", reason: `规则正文 ${sourceText.length} 字符，超过 ${target.label} 上限 ${target.maxChars}` }
   }
@@ -201,6 +213,7 @@ export function ruleApplyPreviewLines(plan: RuleApplyPlan, actionText: (action: 
 function upsertTarget(state: RulesState, item: RuleApplyItem): void {
   const next: RulesStateTarget = {
     agent: item.agent,
+    agents: item.agents,
     path: toHomeRelative(item.path),
     mode: item.mode,
     linkKind: item.linkKind,
@@ -300,7 +313,10 @@ export type RuleTargetStatus = "current" | "missing" | "drift" | "conflict" | "u
 
 export interface RuleStatusItem {
   agent: string
+  agents: string[]
   label: string
+  labels: string[]
+  shared: boolean
   path: string
   mode: RuleArtifactMode
   status: RuleTargetStatus
@@ -316,7 +332,16 @@ export function listRuleStatus(): RuleStatusItem[] {
   for (const target of resolveRuleTargets(undefined, true).targets) {
     const recorded = byAgent.get(target.agent)
     if (!recorded) {
-      items.push({ agent: target.agent, label: target.label, path: target.absolutePath, mode: target.type === "render" ? "render" : target.type, status: "unconfigured" })
+      items.push({
+        agent: target.agent,
+        agents: target.agents,
+        label: target.label,
+        labels: target.labels,
+        shared: target.shared,
+        path: target.absolutePath,
+        mode: target.type === "render" ? "render" : target.type,
+        status: "unconfigured",
+      })
       continue
     }
     const path = fromHomeRelative(recorded.path)
@@ -336,7 +361,16 @@ export function listRuleStatus(): RuleStatusItem[] {
       else if (recorded.contentHash && sourceHash(current) !== recorded.contentHash) status = "drift"
       else status = "current"
     }
-    items.push({ agent: target.agent, label: target.label, path, mode: recorded.mode, status })
+    items.push({
+      agent: target.agent,
+      agents: target.agents,
+      label: target.label,
+      labels: target.labels,
+      shared: target.shared,
+      path,
+      mode: recorded.mode,
+      status,
+    })
   }
   return items.sort((a, b) => a.agent.localeCompare(b.agent))
 }

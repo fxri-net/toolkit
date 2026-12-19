@@ -234,6 +234,7 @@ toolkit skill list --format json             # JSON 输出：逐技能条目
 ## 分发目标与来源
 
 - **目标选择**：技能选择之后是目标选择——全局面选 agent 目录，项目面选已存在的候选薄壳目录；优先级、交互流程、长期选择写回与取消目标口径见 [配置参考 · 安装目标选择](../config/skill#安装目标选择)。
+- **目标合并与备注**：同路径目标按路径合并为一条，选项文案为 `<路径>（<支持 agent 的显示名>）`；通用目录（`.agents/skills`）标注「通用，多家 agent 共读」；`--agent <name>` 按 agent 名解析到对应目标。
 - **外部来源**：`--source <name|path>` 把已登记来源名、本地目录或 Git 远程地址纳入同一套 tier / 选择 / 状态 / prune 管理；来源格式、曾用名、永久登记与安装锁见 [技能来源](./skill-sources)。
 - **作用域**：`install` / `status` / `uninstall` 三子命令均支持 `--scope <project|global|all>`，缺省按现场自动判定；安装面判定、项目面归属账与逐技能状态见 [配置参考 · 作用域与安装面](../config/skill#作用域与安装面)。
 

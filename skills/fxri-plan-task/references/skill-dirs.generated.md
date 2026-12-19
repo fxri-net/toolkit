@@ -12,7 +12,6 @@
 - `.continue/skills/`
 - `.crush/skills/`
 - `.devin/skills/`
-- `agent/skills/`（Eve）
 - `.goose/skills/`
 - `.grok/skills/`
 - `.hermes/skills/`
@@ -25,4 +24,5 @@
 - `.trae/skills/`
 - `.windsurf/skills/`
 - `.workbuddy/skills/`
+- `agent/skills/`（Eve）
 <!-- toolkit:skill-dirs:end -->

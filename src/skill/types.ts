@@ -1,8 +1,7 @@
 // 技能分发的公共类型与常量：模块间共享的契约集中在此，避免各处重复声明导致口径漂移
 import { FALLBACK_SKILL_DIR } from "./project-dirs"
 import type { ContractVersion } from "../contract-version"
-// agent 注册表数据：随包分发，构建时内联，运行期无独立文件依赖
-import agentsRegistry from "../../schemas/agents.json"
+import { loadAgentRegistry } from "../agent/registry"
 
 // 本包名：从模块位置向上定位包根，npm / pnpm / yarn / bun 装的都通用，不依赖 pnpm root -g 之类猜路径
 export const PKG_NAME = "@fxri/toolkit"
@@ -73,7 +72,38 @@ export interface AgentEntry {
 
 // 注册表内容：只描述「已知 agent 的显示名与落点」，不再作为准入条件——表外目录由运行时发现覆盖
 // 收录口径为宽进：上游定义 + 官方展示页去重合并，新 agent 未及时补录也不会漏装（见 skills/source/discover.ts）
-export const AGENT_SKILL_DIRS: AgentEntry[] = agentsRegistry as AgentEntry[]
+// 从统一注册表派生技能目录视图：保持 AgentEntry 导出兼容，目标属性从 targets 反查
+function deriveAgentSkillDirs(): AgentEntry[] {
+  const { agents, targets } = loadAgentRegistry()
+  const globalByAgent = new Map<string, { path: string; canonical: boolean }>()
+  const projectByAgent = new Map<string, string>()
+  for (const target of targets) {
+    if (target.adapters.skillGlobal) {
+      for (const name of target.agents) {
+        globalByAgent.set(name, { path: target.path, canonical: target.adapters.skillGlobal.type === "canonical" })
+      }
+    }
+    if (target.adapters.skillProject) {
+      for (const name of target.agents) projectByAgent.set(name, target.path)
+    }
+  }
+  return agents
+    .filter((agent) => globalByAgent.has(agent.name))
+    .map((agent) => {
+      const global = globalByAgent.get(agent.name)!
+      const entry: AgentEntry = { name: agent.name, label: agent.label, dir: global.path }
+      const projectDir = projectByAgent.get(agent.name)
+      if (projectDir) entry.projectDir = projectDir
+      if (agent.dirEnv) entry.dirEnv = agent.dirEnv
+      if (agent.detect) entry.detect = agent.detect
+      if (agent.detectEnv) entry.detectEnv = agent.detectEnv
+      if (global.canonical) entry.viaCanonical = true
+      return entry
+    })
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export const AGENT_SKILL_DIRS: AgentEntry[] = deriveAgentSkillDirs()
 
 // 技能安装模式：skills 保持 core 必装；package 纯包管理器，允许零选择
 export type SkillsMode = "skills" | "package"
@@ -132,6 +162,9 @@ export interface SkillTarget {
   dirExists: boolean
   // 运行时发现的目标：未在注册表内，默认不参与安装，需 --agent / --all-agents 显式纳入
   discovered?: boolean
+  // 同路径合并后支持的 agent 列表与通用标记
+  agents?: string[]
+  shared?: boolean
 }
 
 // 待收敛项：现场与目标形态不一致、可由 install 自动修复的条目
@@ -191,6 +224,9 @@ export interface TargetStatus {
   // 是否在本次目标选择集内；未选择的既有产物单列 installed-unselected
   selected: boolean
   items: SkillStatusItem[]
+  // 同路径合并后支持的 agent 列表与通用标记
+  agents?: string[]
+  shared?: boolean
 }
 
 // 经 canonical 共读的 agent：本机已安装、全局读取的就是主目标目录，共享同一份产物、无需单独写入
@@ -404,6 +440,9 @@ export interface ProjectDirStatus {
   // 薄壳目录是否在本次目标选择集内；未选择目录的既有产物单列 installed-unselected
   selected: boolean
   items: ProjectSkillItem[]
+  // 同路径合并后支持的 agent 列表与通用标记
+  agents?: string[]
+  shared?: boolean
 }
 
 export interface ProjectStatusReport {

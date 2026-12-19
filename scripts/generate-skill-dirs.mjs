@@ -20,16 +20,17 @@ const NOTES = new Map([
 ])
 
 /**
- * 从注册表派生候选目录：首项固定为中立共识目录，其余按注册表顺序（name 升序）取 projectDir 并去重。
- * @param {Array<{ projectDir?: string }>} registry schemas/agents.json 内容
+ * 从注册表派生候选目录：首项固定为中立共识目录，其余按 targets 的 skillProject 目标路径升序去重。
+ * @param {{ targets?: Array<{ path?: string, adapters?: { skillProject?: unknown } }> }} registry schemas/agents.json 内容
  * @return {string[]} 候选目录（仓库根相对）
  */
 export function readSkillDirs(registry) {
   const dirs = [FALLBACK_SKILL_DIR]
-  for (const agent of registry) {
-    if (agent.projectDir && !dirs.includes(agent.projectDir)) dirs.push(agent.projectDir)
+  for (const target of registry.targets ?? []) {
+    if (!target.adapters?.skillProject) continue
+    if (typeof target.path === "string" && target.path && !dirs.includes(target.path)) dirs.push(target.path)
   }
-  if (dirs.length < 2) throw new Error("注册表未声明任何 projectDir，候选目录表无从生成")
+  if (dirs.length < 2) throw new Error("注册表未声明任何项目技能目录，候选目录表无从生成")
   return dirs
 }
 
@@ -48,13 +49,15 @@ export function renderTableBody(dirs) {
 
 // 假现场：派生、去重与单列渲染都在内存中断言，不写盘
 function selfTest() {
-  const sample = readSkillDirs([
-    { projectDir: ".trae/skills" },
-    { projectDir: ".agents/skills" },
-    { projectDir: ".trae/skills" },
-    {},
-    { projectDir: "agent/skills" },
-  ])
+  const sample = readSkillDirs({
+    targets: [
+      { path: ".trae/skills", adapters: { skillProject: { type: "shell" } } },
+      { path: ".agents/skills", adapters: { skillProject: { type: "source" } } },
+      { path: ".trae/skills", adapters: { skillProject: { type: "shell" } } },
+      { path: "agent/skills", adapters: { skillProject: { type: "shell" } } },
+      { path: "AGENTS.md", adapters: { charterPointer: { type: "block" } } },
+    ],
+  })
   const body = renderTableBody(sample)
   const ok =
     sample.length === 3 &&

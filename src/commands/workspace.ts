@@ -7,6 +7,7 @@ import { foldHome } from "../config-status"
 import { askConfirm } from "../cli-ui"
 import { writeConfigKey } from "../config-edit"
 import { PROJECT_SKILL_DIRS, currentAgentProjectDir, projectSkillDirStates, type ProjectSkillDirState } from "../skill/project-dirs"
+import { agentLabel as registryAgentLabel } from "../agent/registry"
 import { EXIT } from "../exit-codes"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import {
@@ -266,14 +267,10 @@ function actionLabel(action: "create" | "update" | "unchanged" | "none"): string
   return "无"
 }
 
-// agent 显示名：与 help 的可选值对应
+// agent 显示名：从统一注册表取 label；generic 保留「仅 AGENTS.md」提示
 function agentLabel(agent: string): string {
-  if (agent === "trae") return "Trae / Trae CN"
-  if (agent === "claude") return "Claude Code"
-  if (agent === "codex") return "Codex"
-  if (agent === "copilot") return "GitHub Copilot"
-  if (agent === "gemini") return "Gemini CLI"
-  return "未识别（仅 AGENTS.md）"
+  if (agent === "generic") return "未识别（仅 AGENTS.md）"
+  return registryAgentLabel(agent)
 }
 
 // 执行写入：文本模式 TTY 确认；JSON 模式必须 --yes，避免脚本交互卡住

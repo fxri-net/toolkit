@@ -73,6 +73,7 @@ toolkit workspace init --adopt  # 把带 .git 的根声明为容器
 - 显式 / 环境变量确认的 agent 会写入全局 `workspace.agent`；该键仅允许全局 / 本地层，项目层写入会被拒绝。
 - 区块内 `schemaVersion: 1.0`；结构变更才升版，项目增删不升版。
 - 根路由块与薄指针采用触发式文案（触发条件 + 动作 + 不适用于），不点名 toolkit 能力或命令；共享入口（根 `AGENTS.md` 与各 agent 薄指针）前置写入：无区块时置于文件顶部，已有区块原位更新，区块不在顶部按漂移处理。
+- agent 取值统一为注册表 name（`claude-code`、`github-copilot`、`gemini-cli`），旧别名 `claude`、`copilot`、`gemini` 兼容；薄指针目标从统一注册表 `workspace` 适配器读取。
 - 只更新当前 agent 的区块，不删除其他 agent 指针；区块外用户内容保留。
 - 未识别时只写 `AGENTS.md` 并提示 `--agent`；非法值直接报错，不静默回落。
 

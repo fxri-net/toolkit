@@ -34,6 +34,7 @@ import {
 import { projectStateFile, readProjectState, readSkillsState, skillStateFile } from "./state"
 import { readDiscoveredScannedAt } from "./source/discover"
 import { getHomeDir } from "../config"
+import { listTargets, type SkillProjectAdapter } from "../agent/registry"
 import { hasProjectSkillAdoption } from "./install/project"
 import { resolveSavedProjectSelection, resolveSavedSelection, type SelectionSkill } from "./selection"
 import { readProjectSkillsConfig, readSkillsDeliveryConfig, readSkillsInstallConfig } from "./config"
@@ -375,6 +376,8 @@ export function skillsStatus(): SkillsStatusReport {
       recorded: Boolean(recorded),
       selected: targetSelected,
       items,
+      agents: target.agents,
+      shared: target.shared,
     })
   }
   // 补报状态文件登记但本次未解析到的目标（如 --dir 安装后不再传参、agent 目录已被移除）：如实呈现，避免静默丢弃
@@ -547,7 +550,12 @@ export function projectSkillsStatus(cwd = process.cwd()): ProjectStatusReport {
     else stateName = sourceRecorded.has(name) ? "drift" : "conflict"
     if (stateName !== "not-selected") sourceItems.push({ name, state: stateName, version: ref?.version ?? "", source: ref?.source ?? "" })
   }
-  const dirs: ProjectDirStatus[] = [{ dir: targets.sourceDir, kind: "source", selected: true, items: sourceItems }]
+  const projectTargetByPath = new Map(listTargets<SkillProjectAdapter>("skillProject").map((target) => [target.path, target]))
+  const dirMeta = (dir: string): { agents?: string[]; shared?: boolean } => {
+    const target = projectTargetByPath.get(dir)
+    return target ? { agents: target.agents, shared: target.shared } : {}
+  }
+  const dirs: ProjectDirStatus[] = [{ dir: targets.sourceDir, kind: "source", selected: true, items: sourceItems, ...dirMeta(targets.sourceDir) }]
 
   // 单薄壳目录逐技能判定：目标未选中时既有产物单列 installed-unselected，缺失不展示
   const shellStatus = (dir: string, recorded?: SkillStateTarget): ProjectDirStatus => {
@@ -577,7 +585,7 @@ export function projectSkillsStatus(cwd = process.cwd()): ProjectStatusReport {
       }
       if (stateName !== "not-selected") items.push({ name, state: stateName, version: ref?.version ?? "", source: ref?.source ?? "" })
     }
-    return { dir, kind: "shell", selected: dirSelected, items }
+    return { dir, kind: "shell", selected: dirSelected, items, ...dirMeta(dir) }
   }
 
   for (const dir of targets.shellDirs) dirs.push(shellStatus(dir, recordedShells.get(dir)))

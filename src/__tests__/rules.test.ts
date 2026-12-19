@@ -36,8 +36,8 @@ describe("规则落点注册表", () => {
     expect(RULES_SOURCE_FILE.startsWith("toolkit-")).toBe(true)
     expect(RULE_STATE_FILE.startsWith(".toolkit-")).toBe(true)
     expect(RULE_LOCK_FILE.startsWith(".toolkit-")).toBe(true)
-    expect(defs.some((def) => def.agent === "codebuddy")).toBe(true)
-    expect(defs.some((def) => def.agent === "workbuddy")).toBe(false)
+    expect(defs.some((def) => def.agents.includes("codebuddy"))).toBe(true)
+    expect(defs.some((def) => def.agents.includes("workbuddy"))).toBe(false)
   })
 })
 

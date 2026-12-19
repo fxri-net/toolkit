@@ -38,11 +38,16 @@ describe("项目公约只读兜底指针", () => {
 
   it("目标矩阵只作目录：包含共享入口、专用文件、渲染文件与 manual", () => {
     const targets = loadCharterPointerTargets()
-    const byAgent = new Map(targets.map((target) => [target.agent, target]))
-    expect(byAgent.get("claude-code")).toMatchObject({ type: "block", path: "CLAUDE.md" })
-    expect(byAgent.get("trae")).toMatchObject({ type: "file", path: ".trae/rules/toolkit-charter.md" })
-    expect(byAgent.get("cursor")).toMatchObject({ type: "render", path: ".cursor/rules/toolkit-charter.mdc" })
-    expect(byAgent.get("workbuddy")).toMatchObject({ type: "manual" })
+    const byAgent = (name: string) => targets.find((target) => target.agents.includes(name))
+    expect(byAgent("claude-code")).toMatchObject({ type: "block", path: "CLAUDE.md" })
+    expect(byAgent("trae")).toMatchObject({ type: "file", path: ".trae/rules/toolkit-charter.md" })
+    expect(byAgent("cursor")).toMatchObject({ type: "render", path: ".cursor/rules/toolkit-charter.mdc" })
+    expect(byAgent("workbuddy")).toMatchObject({ type: "manual" })
+    // 同路径合并：codex 与 opencode 指向同一 AGENTS.md 目标，标通用
+    const codex = byAgent("codex")
+    expect(codex).toMatchObject({ type: "block", path: "AGENTS.md", shared: true })
+    expect(codex?.agents).toEqual(["codex", "opencode"])
+    expect(byAgent("opencode")).toBe(codex)
   })
 
   it("未找到公约、旧载体、未指定 agent 与未知 agent 均明确报错", () => {

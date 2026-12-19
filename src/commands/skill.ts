@@ -2,6 +2,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
+import { agentLabel, formatTargetLabel } from "../agent/registry"
 import { Option, type Command } from "commander"
 import { getHomeDir } from "../config"
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
@@ -792,7 +793,8 @@ function printProjectStatusReport(report: ProjectStatusReport): void {
     problems += bad.length
     unselectedCount += unselected.length
     residueCount += residues.length
-    const head = `${d.kind === "source" ? "真源副本" : "薄壳"}：${d.dir}${d.selected ? "" : "（未选择）"}`
+    const label = d.agents && d.agents.length > 0 ? formatTargetLabel({ path: d.dir, labels: d.agents.map(agentLabel), shared: Boolean(d.shared) }) : d.dir
+    const head = `${d.kind === "source" ? "真源副本" : "薄壳"}：${label}${d.selected ? "" : "（未选择）"}`
     console.log("")
     // 健康目录折叠为一行，避免目标多时把真正的问题淹没在噪音里（完整信息另见 --format json）
     if (bad.length === 0 && unselected.length === 0 && residues.length === 0) {

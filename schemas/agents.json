@@ -1,533 +1,2039 @@
-[
-  {
-    "name": "adal",
-    "label": "AdaL",
-    "dir": ".adal/skills"
-  },
-  {
-    "name": "aider-desk",
-    "label": "AiderDesk",
-    "dir": ".aider-desk/skills"
-  },
-  {
-    "name": "amp",
-    "label": "Amp",
-    "dir": ".config/agents/skills",
-    "dirEnv": "XDG_CONFIG_HOME",
-    "detect": [
-      ".config/amp"
-    ]
-  },
-  {
-    "name": "antigravity",
-    "label": "Antigravity",
-    "dir": ".gemini/antigravity/skills"
-  },
-  {
-    "name": "antigravity-cli",
-    "label": "Antigravity CLI",
-    "dir": ".gemini/antigravity-cli/skills"
-  },
-  {
-    "name": "astrbot",
-    "label": "AstrBot",
-    "dir": ".astrbot/data/skills",
-    "detect": [
-      ".astrbot"
-    ]
-  },
-  {
-    "name": "augment",
-    "label": "Augment",
-    "dir": ".augment/skills",
-    "projectDir": ".augment/skills"
-  },
-  {
-    "name": "autohand-code",
-    "label": "Autohand Code CLI",
-    "dir": ".autohand/skills",
-    "dirEnv": "AUTOHAND_HOME"
-  },
-  {
-    "name": "bob",
-    "label": "IBM Bob",
-    "dir": ".bob/skills"
-  },
-  {
-    "name": "claude-code",
-    "label": "Claude Code",
-    "dir": ".claude/skills",
-    "projectDir": ".claude/skills",
-    "dirEnv": "CLAUDE_CONFIG_DIR"
-  },
-  {
-    "name": "cline",
-    "label": "Cline",
-    "dir": ".agents/skills",
-    "projectDir": ".agents/skills",
-    "detect": [
-      ".cline"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "codearts-agent",
-    "label": "CodeArts Agent",
-    "dir": ".codeartsdoer/skills"
-  },
-  {
-    "name": "codebuddy",
-    "label": "CodeBuddy",
-    "dir": ".codebuddy/skills",
-    "projectDir": ".codebuddy/skills"
-  },
-  {
-    "name": "codemaker",
-    "label": "Codemaker",
-    "dir": ".codemaker/skills"
-  },
-  {
-    "name": "codestudio",
-    "label": "Code Studio",
-    "dir": ".codestudio/skills"
-  },
-  {
-    "name": "codex",
-    "label": "Codex",
-    "dir": ".agents/skills",
-    "detect": [
-      ".codex",
-      "/etc/codex"
-    ],
-    "detectEnv": {
-      "CODEX_HOME": ""
+{
+  "schemaVersion": "2.0",
+  "agents": [
+    {
+      "name": "adal",
+      "label": "AdaL"
     },
-    "viaCanonical": true
-  },
-  {
-    "name": "command-code",
-    "label": "Command Code",
-    "dir": ".commandcode/skills"
-  },
-  {
-    "name": "continue",
-    "label": "Continue",
-    "dir": ".continue/skills",
-    "projectDir": ".continue/skills"
-  },
-  {
-    "name": "cortex",
-    "label": "Cortex Code",
-    "dir": ".snowflake/cortex/skills"
-  },
-  {
-    "name": "crush",
-    "label": "Crush",
-    "dir": ".config/crush/skills",
-    "projectDir": ".crush/skills"
-  },
-  {
-    "name": "cursor",
-    "label": "Cursor",
-    "dir": ".cursor/skills"
-  },
-  {
-    "name": "deepagents",
-    "label": "Deep Agents",
-    "dir": ".deepagents/agent/skills",
-    "detect": [
-      ".deepagents"
-    ]
-  },
-  {
-    "name": "deepseek-harness",
-    "label": "DeepSeek Harness",
-    "dir": ".agents/skills",
-    "detect": [
-      ".dsh"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "devin",
-    "label": "Devin for Terminal",
-    "dir": ".config/devin/skills",
-    "projectDir": ".devin/skills",
-    "dirEnv": "XDG_CONFIG_HOME"
-  },
-  {
-    "name": "dexto",
-    "label": "Dexto",
-    "dir": ".agents/skills",
-    "detect": [
-      ".dexto"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "droid",
-    "label": "Droid",
-    "dir": ".factory/skills"
-  },
-  {
-    "name": "eve",
-    "label": "Eve",
-    "dir": ".agents/skills",
-    "projectDir": "agent/skills",
-    "viaCanonical": true
-  },
-  {
-    "name": "firebender",
-    "label": "Firebender",
-    "dir": ".firebender/skills"
-  },
-  {
-    "name": "forgecode",
-    "label": "ForgeCode",
-    "dir": ".forge/skills"
-  },
-  {
-    "name": "fx",
-    "label": "fx",
-    "dir": ".fx/skills"
-  },
-  {
-    "name": "gemini-cli",
-    "label": "Gemini CLI",
-    "dir": ".gemini/skills"
-  },
-  {
-    "name": "github-copilot",
-    "label": "GitHub Copilot",
-    "dir": ".copilot/skills",
-    "dirEnv": "COPILOT_HOME"
-  },
-  {
-    "name": "goose",
-    "label": "Goose",
-    "dir": ".config/goose/skills",
-    "projectDir": ".goose/skills",
-    "dirEnv": "XDG_CONFIG_HOME"
-  },
-  {
-    "name": "grok",
-    "label": "Grok Build",
-    "dir": ".grok/skills",
-    "projectDir": ".grok/skills",
-    "dirEnv": "GROK_HOME"
-  },
-  {
-    "name": "hermes-agent",
-    "label": "Hermes Agent",
-    "dir": ".hermes/skills",
-    "projectDir": ".hermes/skills",
-    "dirEnv": "HERMES_HOME"
-  },
-  {
-    "name": "iflow-cli",
-    "label": "iFlow CLI",
-    "dir": ".iflow/skills",
-    "projectDir": ".iflow/skills"
-  },
-  {
-    "name": "inference-sh",
-    "label": "inference.sh",
-    "dir": ".inferencesh/skills"
-  },
-  {
-    "name": "jazz",
-    "label": "Jazz",
-    "dir": ".jazz/skills"
-  },
-  {
-    "name": "junie",
-    "label": "Junie",
-    "dir": ".junie/skills",
-    "projectDir": ".junie/skills"
-  },
-  {
-    "name": "kilo",
-    "label": "Kilo Code",
-    "dir": ".kilo/skills",
-    "detect": [
-      ".kilo",
-      ".kilocode"
-    ]
-  },
-  {
-    "name": "kimchi",
-    "label": "Kimchi",
-    "dir": ".config/kimchi/harness/skills",
-    "detect": [
-      ".config/kimchi"
-    ]
-  },
-  {
-    "name": "kimi-code-cli",
-    "label": "Kimi Code CLI",
-    "dir": ".agents/skills",
-    "detect": [
-      ".kimi-code",
-      ".kimi"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "kiro-cli",
-    "label": "Kiro CLI",
-    "dir": ".kiro/skills",
-    "projectDir": ".kiro/skills"
-  },
-  {
-    "name": "kode",
-    "label": "Kode",
-    "dir": ".kode/skills"
-  },
-  {
-    "name": "lingma",
-    "label": "Lingma",
-    "dir": ".lingma/skills"
-  },
-  {
-    "name": "loaf",
-    "label": "Loaf",
-    "dir": ".agents/skills",
-    "detect": [
-      ".loaf"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "mcpjam",
-    "label": "MCPJam",
-    "dir": ".mcpjam/skills"
-  },
-  {
-    "name": "minimax-code",
-    "label": "MiniMax Code",
-    "dir": ".minimax/skills",
-    "detect": [
-      ".minimax",
-      "/Applications/MiniMax Code.app"
-    ]
-  },
-  {
-    "name": "mistral-vibe",
-    "label": "Mistral Vibe",
-    "dir": ".vibe/skills",
-    "dirEnv": "VIBE_HOME"
-  },
-  {
-    "name": "moxby",
-    "label": "Moxby",
-    "dir": ".moxby/skills"
-  },
-  {
-    "name": "mux",
-    "label": "Mux",
-    "dir": ".mux/skills"
-  },
-  {
-    "name": "neovate",
-    "label": "Neovate",
-    "dir": ".neovate/skills"
-  },
-  {
-    "name": "ona",
-    "label": "Ona",
-    "dir": ".ona/skills"
-  },
-  {
-    "name": "openclaw",
-    "label": "OpenClaw",
-    "dir": ".openclaw/skills",
-    "detect": [
-      ".openclaw",
-      ".clawdbot",
-      ".moltbot"
-    ]
-  },
-  {
-    "name": "opencode",
-    "label": "OpenCode",
-    "dir": ".config/opencode/skills",
-    "dirEnv": "XDG_CONFIG_HOME"
-  },
-  {
-    "name": "openhands",
-    "label": "OpenHands",
-    "dir": ".openhands/skills",
-    "projectDir": ".openhands/skills"
-  },
-  {
-    "name": "pi",
-    "label": "Pi",
-    "dir": ".agents/skills",
-    "detect": [
-      ".pi/agent"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "pochi",
-    "label": "Pochi",
-    "dir": ".pochi/skills"
-  },
-  {
-    "name": "posit-assistant",
-    "label": "Posit Assistant",
-    "dir": ".posit/assistant/skills",
-    "detect": [
-      ".posit/assistant",
-      ".positai"
-    ]
-  },
-  {
-    "name": "promptscript",
-    "label": "PromptScript",
-    "dir": ".agents/skills",
-    "detect": [
-      ".promptscript"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "qoder",
-    "label": "Qoder",
-    "dir": ".qoder/skills"
-  },
-  {
-    "name": "qoder-cn",
-    "label": "Qoder CN",
-    "dir": ".qoder-cn/skills"
-  },
-  {
-    "name": "qwen-code",
-    "label": "Qwen Code",
-    "dir": ".qwen/skills",
-    "projectDir": ".qwen/skills"
-  },
-  {
-    "name": "reasonix",
-    "label": "Reasonix",
-    "dir": ".reasonix/skills"
-  },
-  {
-    "name": "replit",
-    "label": "Replit",
-    "dir": ".config/agents/skills",
-    "dirEnv": "XDG_CONFIG_HOME"
-  },
-  {
-    "name": "roo",
-    "label": "Roo Code",
-    "dir": ".roo/skills",
-    "projectDir": ".roo/skills"
-  },
-  {
-    "name": "rovodev",
-    "label": "Rovo Dev",
-    "dir": ".rovodev/skills"
-  },
-  {
-    "name": "sarvam-code",
-    "label": "Sarvam Code",
-    "dir": ".agents/skills",
-    "detect": [
-      ".sarvam"
-    ],
-    "detectEnv": {
-      "SARVAM_HOME": ""
+    {
+      "name": "aider-desk",
+      "label": "AiderDesk"
     },
-    "viaCanonical": true
-  },
-  {
-    "name": "tabnine-cli",
-    "label": "Tabnine CLI",
-    "dir": ".tabnine/agent/skills",
-    "detect": [
-      ".tabnine"
-    ]
-  },
-  {
-    "name": "terramind",
-    "label": "Terramind",
-    "dir": ".terramind/skills"
-  },
-  {
-    "name": "tinycloud",
-    "label": "Tinycloud",
-    "dir": ".tinycloud/skills"
-  },
-  {
-    "name": "trae",
-    "label": "Trae",
-    "dir": ".trae/skills",
-    "projectDir": ".trae/skills"
-  },
-  {
-    "name": "trae-cn",
-    "label": "Trae CN",
-    "dir": ".trae-cn/skills"
-  },
-  {
-    "name": "universal",
-    "label": "Universal",
-    "dir": ".config/agents/skills",
-    "dirEnv": "XDG_CONFIG_HOME"
-  },
-  {
-    "name": "warp",
-    "label": "Warp",
-    "dir": ".agents/skills",
-    "detect": [
-      ".warp"
-    ],
-    "viaCanonical": true
-  },
-  {
-    "name": "windsurf",
-    "label": "Windsurf",
-    "dir": ".codeium/windsurf/skills",
-    "projectDir": ".windsurf/skills"
-  },
-  {
-    "name": "workbuddy",
-    "label": "WorkBuddy",
-    "dir": ".workbuddy/skills",
-    "projectDir": ".workbuddy/skills"
-  },
-  {
-    "name": "zcode",
-    "label": "ZCode",
-    "dir": ".zcode/skills",
-    "detect": [
-      ".zcode",
-      "/Applications/ZCode.app"
-    ]
-  },
-  {
-    "name": "zed",
-    "label": "Zed",
-    "dir": ".agents/skills",
-    "detect": [
-      ".config/zed"
-    ],
-    "detectEnv": {
-      "XDG_CONFIG_HOME": "zed",
-      "APPDATA": "Zed",
-      "FLATPAK_XDG_CONFIG_HOME": "zed"
+    {
+      "name": "amp",
+      "label": "Amp",
+      "dirEnv": "XDG_CONFIG_HOME",
+      "detect": [
+        ".config/amp"
+      ]
     },
-    "viaCanonical": true
-  },
-  {
-    "name": "zencoder",
-    "label": "Zencoder",
-    "dir": ".zencoder/skills"
-  },
-  {
-    "name": "zenflow",
-    "label": "Zenflow",
-    "dir": ".zencoder/skills"
-  }
-]
+    {
+      "name": "antigravity",
+      "label": "Antigravity"
+    },
+    {
+      "name": "antigravity-cli",
+      "label": "Antigravity CLI"
+    },
+    {
+      "name": "astrbot",
+      "label": "AstrBot",
+      "detect": [
+        ".astrbot"
+      ]
+    },
+    {
+      "name": "augment",
+      "label": "Augment"
+    },
+    {
+      "name": "autohand-code",
+      "label": "Autohand Code CLI",
+      "dirEnv": "AUTOHAND_HOME"
+    },
+    {
+      "name": "bob",
+      "label": "IBM Bob"
+    },
+    {
+      "name": "claude-code",
+      "label": "Claude Code",
+      "dirEnv": "CLAUDE_CONFIG_DIR"
+    },
+    {
+      "name": "cline",
+      "label": "Cline",
+      "detect": [
+        ".cline"
+      ]
+    },
+    {
+      "name": "codearts-agent",
+      "label": "CodeArts Agent"
+    },
+    {
+      "name": "codebuddy",
+      "label": "CodeBuddy"
+    },
+    {
+      "name": "codemaker",
+      "label": "Codemaker"
+    },
+    {
+      "name": "codestudio",
+      "label": "Code Studio"
+    },
+    {
+      "name": "codex",
+      "label": "Codex",
+      "detect": [
+        ".codex",
+        "/etc/codex"
+      ],
+      "detectEnv": {
+        "CODEX_HOME": ""
+      }
+    },
+    {
+      "name": "command-code",
+      "label": "Command Code"
+    },
+    {
+      "name": "continue",
+      "label": "Continue"
+    },
+    {
+      "name": "cortex",
+      "label": "Cortex Code"
+    },
+    {
+      "name": "crush",
+      "label": "Crush"
+    },
+    {
+      "name": "cursor",
+      "label": "Cursor"
+    },
+    {
+      "name": "deepagents",
+      "label": "Deep Agents",
+      "detect": [
+        ".deepagents"
+      ]
+    },
+    {
+      "name": "deepseek-harness",
+      "label": "DeepSeek Harness",
+      "detect": [
+        ".dsh"
+      ]
+    },
+    {
+      "name": "devin",
+      "label": "Devin for Terminal",
+      "dirEnv": "XDG_CONFIG_HOME"
+    },
+    {
+      "name": "dexto",
+      "label": "Dexto",
+      "detect": [
+        ".dexto"
+      ]
+    },
+    {
+      "name": "droid",
+      "label": "Droid"
+    },
+    {
+      "name": "eve",
+      "label": "Eve"
+    },
+    {
+      "name": "firebender",
+      "label": "Firebender"
+    },
+    {
+      "name": "forgecode",
+      "label": "ForgeCode"
+    },
+    {
+      "name": "fx",
+      "label": "fx"
+    },
+    {
+      "name": "gemini-cli",
+      "label": "Gemini CLI"
+    },
+    {
+      "name": "generic",
+      "label": "未识别"
+    },
+    {
+      "name": "github-copilot",
+      "label": "GitHub Copilot",
+      "dirEnv": "COPILOT_HOME"
+    },
+    {
+      "name": "goose",
+      "label": "Goose",
+      "dirEnv": "XDG_CONFIG_HOME"
+    },
+    {
+      "name": "grok",
+      "label": "Grok Build",
+      "dirEnv": "GROK_HOME"
+    },
+    {
+      "name": "hermes-agent",
+      "label": "Hermes Agent",
+      "dirEnv": "HERMES_HOME"
+    },
+    {
+      "name": "iflow-cli",
+      "label": "iFlow CLI"
+    },
+    {
+      "name": "inference-sh",
+      "label": "inference.sh"
+    },
+    {
+      "name": "jazz",
+      "label": "Jazz"
+    },
+    {
+      "name": "junie",
+      "label": "Junie"
+    },
+    {
+      "name": "kilo",
+      "label": "Kilo Code",
+      "detect": [
+        ".kilo",
+        ".kilocode"
+      ]
+    },
+    {
+      "name": "kimchi",
+      "label": "Kimchi",
+      "detect": [
+        ".config/kimchi"
+      ]
+    },
+    {
+      "name": "kimi-code-cli",
+      "label": "Kimi Code CLI",
+      "detect": [
+        ".kimi-code",
+        ".kimi"
+      ]
+    },
+    {
+      "name": "kiro-cli",
+      "label": "Kiro CLI"
+    },
+    {
+      "name": "kode",
+      "label": "Kode"
+    },
+    {
+      "name": "lingma",
+      "label": "Lingma"
+    },
+    {
+      "name": "loaf",
+      "label": "Loaf",
+      "detect": [
+        ".loaf"
+      ]
+    },
+    {
+      "name": "mcpjam",
+      "label": "MCPJam"
+    },
+    {
+      "name": "minimax-code",
+      "label": "MiniMax Code",
+      "detect": [
+        ".minimax",
+        "/Applications/MiniMax Code.app"
+      ]
+    },
+    {
+      "name": "mistral-vibe",
+      "label": "Mistral Vibe",
+      "dirEnv": "VIBE_HOME"
+    },
+    {
+      "name": "moxby",
+      "label": "Moxby"
+    },
+    {
+      "name": "mux",
+      "label": "Mux"
+    },
+    {
+      "name": "neovate",
+      "label": "Neovate"
+    },
+    {
+      "name": "ona",
+      "label": "Ona"
+    },
+    {
+      "name": "openclaw",
+      "label": "OpenClaw",
+      "detect": [
+        ".openclaw",
+        ".clawdbot",
+        ".moltbot"
+      ]
+    },
+    {
+      "name": "opencode",
+      "label": "OpenCode",
+      "dirEnv": "XDG_CONFIG_HOME"
+    },
+    {
+      "name": "openhands",
+      "label": "OpenHands"
+    },
+    {
+      "name": "pi",
+      "label": "Pi",
+      "detect": [
+        ".pi/agent"
+      ]
+    },
+    {
+      "name": "pochi",
+      "label": "Pochi"
+    },
+    {
+      "name": "posit-assistant",
+      "label": "Posit Assistant",
+      "detect": [
+        ".posit/assistant",
+        ".positai"
+      ]
+    },
+    {
+      "name": "promptscript",
+      "label": "PromptScript",
+      "detect": [
+        ".promptscript"
+      ]
+    },
+    {
+      "name": "qoder",
+      "label": "Qoder"
+    },
+    {
+      "name": "qoder-cn",
+      "label": "Qoder CN"
+    },
+    {
+      "name": "qwen-code",
+      "label": "Qwen Code"
+    },
+    {
+      "name": "reasonix",
+      "label": "Reasonix"
+    },
+    {
+      "name": "replit",
+      "label": "Replit",
+      "dirEnv": "XDG_CONFIG_HOME"
+    },
+    {
+      "name": "roo",
+      "label": "Roo Code"
+    },
+    {
+      "name": "rovodev",
+      "label": "Rovo Dev"
+    },
+    {
+      "name": "sarvam-code",
+      "label": "Sarvam Code",
+      "detect": [
+        ".sarvam"
+      ],
+      "detectEnv": {
+        "SARVAM_HOME": ""
+      }
+    },
+    {
+      "name": "tabnine-cli",
+      "label": "Tabnine CLI",
+      "detect": [
+        ".tabnine"
+      ]
+    },
+    {
+      "name": "terramind",
+      "label": "Terramind"
+    },
+    {
+      "name": "tinycloud",
+      "label": "Tinycloud"
+    },
+    {
+      "name": "trae",
+      "label": "Trae"
+    },
+    {
+      "name": "trae-cn",
+      "label": "Trae CN"
+    },
+    {
+      "name": "universal",
+      "label": "Universal",
+      "dirEnv": "XDG_CONFIG_HOME"
+    },
+    {
+      "name": "warp",
+      "label": "Warp",
+      "detect": [
+        ".warp"
+      ]
+    },
+    {
+      "name": "windsurf",
+      "label": "Windsurf"
+    },
+    {
+      "name": "workbuddy",
+      "label": "WorkBuddy"
+    },
+    {
+      "name": "zcode",
+      "label": "ZCode",
+      "detect": [
+        ".zcode",
+        "/Applications/ZCode.app"
+      ]
+    },
+    {
+      "name": "zed",
+      "label": "Zed",
+      "detect": [
+        ".config/zed"
+      ],
+      "detectEnv": {
+        "XDG_CONFIG_HOME": "zed",
+        "APPDATA": "Zed",
+        "FLATPAK_XDG_CONFIG_HOME": "zed"
+      }
+    },
+    {
+      "name": "zencoder",
+      "label": "Zencoder"
+    },
+    {
+      "name": "zenflow",
+      "label": "Zenflow"
+    }
+  ],
+  "targets": [
+    {
+      "path": ".adal/skills",
+      "scope": "home",
+      "agents": [
+        "adal"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".agents/skills",
+      "scope": "home",
+      "agents": [
+        "cline",
+        "codex",
+        "deepseek-harness",
+        "dexto",
+        "eve",
+        "kimi-code-cli",
+        "loaf",
+        "pi",
+        "promptscript",
+        "sarvam-code",
+        "warp",
+        "zed"
+      ],
+      "shared": true,
+      "adapters": {
+        "skillGlobal": {
+          "type": "canonical"
+        }
+      }
+    },
+    {
+      "path": ".aider-desk/skills",
+      "scope": "home",
+      "agents": [
+        "aider-desk"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".astrbot/data/skills",
+      "scope": "home",
+      "agents": [
+        "astrbot"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".augment/skills",
+      "scope": "home",
+      "agents": [
+        "augment"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".autohand/skills",
+      "scope": "home",
+      "agents": [
+        "autohand-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".bob/skills",
+      "scope": "home",
+      "agents": [
+        "bob"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".claude/CLAUDE.md",
+      "scope": "home",
+      "agents": [
+        "claude-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "import",
+          "dirEnv": "CLAUDE_CONFIG_DIR",
+          "detect": [
+            ".claude"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".claude/skills",
+      "scope": "home",
+      "agents": [
+        "claude-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".cline/rules/toolkit-global-rules.md",
+      "scope": "home",
+      "agents": [
+        "cline"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "detect": [
+            ".cline"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".codeartsdoer/skills",
+      "scope": "home",
+      "agents": [
+        "codearts-agent"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".codebuddy/rules/toolkit-global-rules.md",
+      "scope": "home",
+      "agents": [
+        "codebuddy"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "detect": [
+            ".codebuddy"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".codebuddy/skills",
+      "scope": "home",
+      "agents": [
+        "codebuddy"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".codeium/windsurf/memories/global_rules.md",
+      "scope": "home",
+      "agents": [
+        "windsurf"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "detect": [
+            ".codeium/windsurf"
+          ],
+          "maxChars": 6000,
+          "fixed": true
+        }
+      }
+    },
+    {
+      "path": ".codeium/windsurf/skills",
+      "scope": "home",
+      "agents": [
+        "windsurf"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".codemaker/skills",
+      "scope": "home",
+      "agents": [
+        "codemaker"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".codestudio/skills",
+      "scope": "home",
+      "agents": [
+        "codestudio"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".codex/AGENTS.md",
+      "scope": "home",
+      "agents": [
+        "codex"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "dirEnv": "CODEX_HOME",
+          "detect": [
+            ".codex"
+          ],
+          "fixed": true
+        }
+      }
+    },
+    {
+      "path": ".commandcode/skills",
+      "scope": "home",
+      "agents": [
+        "command-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".config/agents/skills",
+      "scope": "home",
+      "agents": [
+        "amp",
+        "replit",
+        "universal"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".config/crush/skills",
+      "scope": "home",
+      "agents": [
+        "crush"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".config/devin/skills",
+      "scope": "home",
+      "agents": [
+        "devin"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".config/goose/skills",
+      "scope": "home",
+      "agents": [
+        "goose"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".config/kimchi/harness/skills",
+      "scope": "home",
+      "agents": [
+        "kimchi"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".config/opencode/AGENTS.md",
+      "scope": "home",
+      "agents": [
+        "opencode"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "dirEnv": "XDG_CONFIG_HOME",
+          "detect": [
+            ".config/opencode"
+          ],
+          "fixed": true
+        }
+      }
+    },
+    {
+      "path": ".config/opencode/skills",
+      "scope": "home",
+      "agents": [
+        "opencode"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".continue/skills",
+      "scope": "home",
+      "agents": [
+        "continue"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".copilot/copilot-instructions.md",
+      "scope": "home",
+      "agents": [
+        "github-copilot"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "dirEnv": "COPILOT_HOME",
+          "detect": [
+            ".copilot"
+          ],
+          "fixed": true
+        }
+      }
+    },
+    {
+      "path": ".copilot/skills",
+      "scope": "home",
+      "agents": [
+        "github-copilot"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".cursor/rules/toolkit-global-rules.mdc",
+      "scope": "home",
+      "agents": [
+        "cursor"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "render",
+          "detect": [
+            ".cursor"
+          ],
+          "header": "---\ndescription: FXRI toolkit 全局规则\nglobs:\nalwaysApply: true\n---"
+        }
+      }
+    },
+    {
+      "path": ".cursor/skills",
+      "scope": "home",
+      "agents": [
+        "cursor"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".deepagents/agent/skills",
+      "scope": "home",
+      "agents": [
+        "deepagents"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".factory/skills",
+      "scope": "home",
+      "agents": [
+        "droid"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".firebender/skills",
+      "scope": "home",
+      "agents": [
+        "firebender"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".forge/skills",
+      "scope": "home",
+      "agents": [
+        "forgecode"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".fx/skills",
+      "scope": "home",
+      "agents": [
+        "fx"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".gemini/antigravity-cli/skills",
+      "scope": "home",
+      "agents": [
+        "antigravity-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".gemini/antigravity/skills",
+      "scope": "home",
+      "agents": [
+        "antigravity"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".gemini/GEMINI.md",
+      "scope": "home",
+      "agents": [
+        "gemini-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "import",
+          "detect": [
+            ".gemini"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".gemini/skills",
+      "scope": "home",
+      "agents": [
+        "gemini-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".grok/skills",
+      "scope": "home",
+      "agents": [
+        "grok"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".hermes/skills",
+      "scope": "home",
+      "agents": [
+        "hermes-agent"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".iflow/skills",
+      "scope": "home",
+      "agents": [
+        "iflow-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".inferencesh/skills",
+      "scope": "home",
+      "agents": [
+        "inference-sh"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".jazz/skills",
+      "scope": "home",
+      "agents": [
+        "jazz"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".junie/skills",
+      "scope": "home",
+      "agents": [
+        "junie"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".kilo/skills",
+      "scope": "home",
+      "agents": [
+        "kilo"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".kiro/skills",
+      "scope": "home",
+      "agents": [
+        "kiro-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".kiro/steering/toolkit-global-rules.md",
+      "scope": "home",
+      "agents": [
+        "kiro-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "detect": [
+            ".kiro"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".kode/skills",
+      "scope": "home",
+      "agents": [
+        "kode"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".lingma/skills",
+      "scope": "home",
+      "agents": [
+        "lingma"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".mcpjam/skills",
+      "scope": "home",
+      "agents": [
+        "mcpjam"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".minimax/skills",
+      "scope": "home",
+      "agents": [
+        "minimax-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".moxby/skills",
+      "scope": "home",
+      "agents": [
+        "moxby"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".mux/skills",
+      "scope": "home",
+      "agents": [
+        "mux"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".neovate/skills",
+      "scope": "home",
+      "agents": [
+        "neovate"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".ona/skills",
+      "scope": "home",
+      "agents": [
+        "ona"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".openclaw/skills",
+      "scope": "home",
+      "agents": [
+        "openclaw"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".openhands/skills",
+      "scope": "home",
+      "agents": [
+        "openhands"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".pochi/skills",
+      "scope": "home",
+      "agents": [
+        "pochi"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".posit/assistant/skills",
+      "scope": "home",
+      "agents": [
+        "posit-assistant"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".qoder-cn/skills",
+      "scope": "home",
+      "agents": [
+        "qoder-cn"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".qoder/skills",
+      "scope": "home",
+      "agents": [
+        "qoder"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".qwen/QWEN.md",
+      "scope": "home",
+      "agents": [
+        "qwen-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "import",
+          "detect": [
+            ".qwen"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".qwen/skills",
+      "scope": "home",
+      "agents": [
+        "qwen-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".reasonix/skills",
+      "scope": "home",
+      "agents": [
+        "reasonix"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".roo/skills",
+      "scope": "home",
+      "agents": [
+        "roo"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".rovodev/skills",
+      "scope": "home",
+      "agents": [
+        "rovodev"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".snowflake/cortex/skills",
+      "scope": "home",
+      "agents": [
+        "cortex"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".tabnine/agent/skills",
+      "scope": "home",
+      "agents": [
+        "tabnine-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".terramind/skills",
+      "scope": "home",
+      "agents": [
+        "terramind"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".tinycloud/skills",
+      "scope": "home",
+      "agents": [
+        "tinycloud"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".trae-cn/skills",
+      "scope": "home",
+      "agents": [
+        "trae-cn"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".trae-cn/user_rules/toolkit-global-rules.md",
+      "scope": "home",
+      "agents": [
+        "trae-cn"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "detect": [
+            ".trae-cn"
+          ],
+          "adoptDir": ".trae-cn/user_rules"
+        }
+      }
+    },
+    {
+      "path": ".trae/skills",
+      "scope": "home",
+      "agents": [
+        "trae"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".trae/user_rules/toolkit-global-rules.md",
+      "scope": "home",
+      "agents": [
+        "trae"
+      ],
+      "shared": false,
+      "adapters": {
+        "rule": {
+          "type": "link",
+          "detect": [
+            ".trae"
+          ],
+          "adoptDir": ".trae/user_rules"
+        }
+      }
+    },
+    {
+      "path": ".vibe/skills",
+      "scope": "home",
+      "agents": [
+        "mistral-vibe"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".workbuddy/skills",
+      "scope": "home",
+      "agents": [
+        "workbuddy"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".zcode/skills",
+      "scope": "home",
+      "agents": [
+        "zcode"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": ".zencoder/skills",
+      "scope": "home",
+      "agents": [
+        "zencoder",
+        "zenflow"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillGlobal": {
+          "type": "agent"
+        }
+      }
+    },
+    {
+      "path": "",
+      "scope": "repo",
+      "agents": [
+        "workbuddy"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "manual",
+          "note": "无文件入口，手动读取 .toolkit/charter/index.md"
+        }
+      }
+    },
+    {
+      "path": ".agents/skills",
+      "scope": "repo",
+      "agents": [
+        "cline"
+      ],
+      "shared": true,
+      "adapters": {
+        "skillProject": {
+          "type": "source"
+        }
+      }
+    },
+    {
+      "path": ".augment/skills",
+      "scope": "repo",
+      "agents": [
+        "augment"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".claude/skills",
+      "scope": "repo",
+      "agents": [
+        "claude-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".clinerules/toolkit-charter.md",
+      "scope": "repo",
+      "agents": [
+        "cline"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "file",
+          "detect": [
+            ".clinerules"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".codebuddy/skills",
+      "scope": "repo",
+      "agents": [
+        "codebuddy"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".continue/skills",
+      "scope": "repo",
+      "agents": [
+        "continue"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".crush/skills",
+      "scope": "repo",
+      "agents": [
+        "crush"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".cursor/rules/toolkit-charter.mdc",
+      "scope": "repo",
+      "agents": [
+        "cursor"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "render",
+          "header": "---\ndescription: 项目公约入口\nglobs:\nalwaysApply: true\n---",
+          "detect": [
+            ".cursor"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".devin/skills",
+      "scope": "repo",
+      "agents": [
+        "devin"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "scope": "repo",
+      "agents": [
+        "github-copilot"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "block",
+          "detect": [
+            ".github/copilot-instructions.md"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".goose/skills",
+      "scope": "repo",
+      "agents": [
+        "goose"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".grok/skills",
+      "scope": "repo",
+      "agents": [
+        "grok"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".hermes/skills",
+      "scope": "repo",
+      "agents": [
+        "hermes-agent"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".iflow/skills",
+      "scope": "repo",
+      "agents": [
+        "iflow-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".junie/skills",
+      "scope": "repo",
+      "agents": [
+        "junie"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".kiro/skills",
+      "scope": "repo",
+      "agents": [
+        "kiro-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".kiro/steering/toolkit-charter.md",
+      "scope": "repo",
+      "agents": [
+        "kiro-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "file",
+          "detect": [
+            ".kiro"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".openhands/skills",
+      "scope": "repo",
+      "agents": [
+        "openhands"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".qwen/skills",
+      "scope": "repo",
+      "agents": [
+        "qwen-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".roo/skills",
+      "scope": "repo",
+      "agents": [
+        "roo"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".trae/rules/toolkit-charter.md",
+      "scope": "repo",
+      "agents": [
+        "trae"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "file",
+          "detect": [
+            ".trae"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".trae/skills",
+      "scope": "repo",
+      "agents": [
+        "trae"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".windsurf/rules/toolkit-charter.md",
+      "scope": "repo",
+      "agents": [
+        "windsurf"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "file",
+          "detect": [
+            ".windsurf"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".windsurf/skills",
+      "scope": "repo",
+      "agents": [
+        "windsurf"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": ".workbuddy/skills",
+      "scope": "repo",
+      "agents": [
+        "workbuddy"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": "agent/skills",
+      "scope": "repo",
+      "agents": [
+        "eve"
+      ],
+      "shared": false,
+      "adapters": {
+        "skillProject": {
+          "type": "shell"
+        }
+      }
+    },
+    {
+      "path": "AGENTS.md",
+      "scope": "repo",
+      "agents": [
+        "codex",
+        "opencode"
+      ],
+      "shared": true,
+      "adapters": {
+        "charterPointer": {
+          "type": "block",
+          "detect": [
+            "AGENTS.md"
+          ]
+        }
+      }
+    },
+    {
+      "path": "CLAUDE.md",
+      "scope": "repo",
+      "agents": [
+        "claude-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "block",
+          "detect": [
+            "CLAUDE.md",
+            ".claude"
+          ]
+        }
+      }
+    },
+    {
+      "path": "GEMINI.md",
+      "scope": "repo",
+      "agents": [
+        "gemini-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "block",
+          "detect": [
+            "GEMINI.md",
+            ".gemini"
+          ]
+        }
+      }
+    },
+    {
+      "path": "QWEN.md",
+      "scope": "repo",
+      "agents": [
+        "qwen-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "charterPointer": {
+          "type": "block",
+          "detect": [
+            "QWEN.md",
+            ".qwen"
+          ]
+        }
+      }
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "scope": "workspace",
+      "agents": [
+        "github-copilot"
+      ],
+      "shared": false,
+      "adapters": {
+        "workspace": {
+          "type": "block"
+        }
+      }
+    },
+    {
+      "path": ".trae/rules/toolkit-workspace.md",
+      "scope": "workspace",
+      "agents": [
+        "trae"
+      ],
+      "shared": false,
+      "adapters": {
+        "workspace": {
+          "type": "block"
+        }
+      }
+    },
+    {
+      "path": "AGENTS.md",
+      "scope": "workspace",
+      "agents": [
+        "codex",
+        "generic"
+      ],
+      "shared": true,
+      "adapters": {
+        "workspace": {
+          "type": "block"
+        }
+      }
+    },
+    {
+      "path": "CLAUDE.md",
+      "scope": "workspace",
+      "agents": [
+        "claude-code"
+      ],
+      "shared": false,
+      "adapters": {
+        "workspace": {
+          "type": "block"
+        }
+      }
+    },
+    {
+      "path": "GEMINI.md",
+      "scope": "workspace",
+      "agents": [
+        "gemini-cli"
+      ],
+      "shared": false,
+      "adapters": {
+        "workspace": {
+          "type": "block"
+        }
+      }
+    }
+  ]
+}

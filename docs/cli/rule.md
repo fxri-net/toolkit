@@ -119,6 +119,7 @@ toolkit rule sync   # 只同步项目内提交规则 .trae/rules/git-commit-mess
 - **上限**：逐 Agent 的字符上限写入落点注册表（如 Windsurf 6000 字符），超限阻断并提示，不静默截断。
 - **手改**：真源、渲染副本或副本被手改时先备份再覆盖；链接本身不复制内容，无手改问题。
 - **安全**：只写注册表登记的 Agent 路径，拒绝目录当文件与路径穿越，不删除未登记文件。
+- **落点合并与备注**：同路径落点按路径合并为一条，选项文案为 `<路径>（<支持 agent 的显示名>）`；`--agent <name>` 按 agent 名解析到对应落点。
 - **失败与并发**：真源写失败即中止，不碰落点；`apply` / `remove` 共用 `.toolkit-rules.lock`。
 - `list` / `check` 的 `--format json` 走统一信封（字段见 [输出约定](../cli#输出约定)）：`rule list` 的 JSON 增加 `source`（路径、是否存在、哈希、模块）与 `targets`（各 Agent 落点状态）；`check` 的锚点问题同时映射到顶层 `issues`，存在 error 级问题时 `code` 为 `422`、`extend.exitCode` 为 `1`。
 - `rule reset` 只清组合缓存，不影响真源、状态与落点；需要移除落点用 `rule remove`。
