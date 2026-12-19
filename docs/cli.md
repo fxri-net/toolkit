@@ -99,7 +99,7 @@ CLI 参数与机器键的术语见 [术语表 · CLI 参数与机器键](./gloss
 
 ## 全局约定
 
-**调用方式**：下文示例统一用 `toolkit <command>`（全局安装，官方推荐）；项目内安装时改用 `pnpm exec toolkit <command>`（npm 用户 `npx toolkit`，可选）。
+**调用方式**：下文示例统一用 `toolkit <command>`；项目内安装时改用 `pnpm exec toolkit <command>`（npm 用户 `npx toolkit`）。官方推荐全局安装，项目内安装受支持；两者并存时项目内优先。
 
 不安装临时执行用 `pnpm dlx @fxri/toolkit <command>`。
 

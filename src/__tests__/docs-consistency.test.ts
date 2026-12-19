@@ -1212,3 +1212,39 @@ describe("文档一致性：全局规则文案与命令指引", () => {
     expect(cli).toContain("`code` 为 `422`")
   })
 })
+
+describe("文档一致性：项目内安装优先与技能探测顺序", () => {
+  it("技能探测顺序先项目内、后全局", () => {
+    for (const file of [
+      "skills/fxri-plan-recap/SKILL.md",
+      "skills/fxri-release-changelog/SKILL.md",
+      "skills/fxri-plan-task/references/tooling.md",
+    ]) {
+      const text = readDoc(file)
+      const local = text.indexOf("pnpm exec toolkit --help")
+      const global = text.indexOf("toolkit --help")
+      expect(local, `${file} 缺少项目内探测`).toBeGreaterThanOrEqual(0)
+      expect(global, `${file} 缺少全局探测`).toBeGreaterThanOrEqual(0)
+      expect(local, `${file} 探测顺序应先项目内、后全局`).toBeLessThan(global)
+    }
+  })
+
+  it("C-63 与安装文档写明项目内安装受支持且并存时优先", () => {
+    const common = readDoc(".toolkit/charter/common.md")
+    expect(common).toContain("先项目内、后全局")
+    expect(common).toContain("两者并存时项目内优先")
+    for (const file of [
+      "docs/cli.md",
+      "docs/getting-started.md",
+      "docs/faq/install.md",
+      "docs/guide/skills.md",
+      "docs/handbook.md",
+      "docs/cli/release.md",
+    ]) {
+      const text = readDoc(file)
+      expect(text, `${file} 未写明项目内安装优先`).toMatch(/项目内安装优先|项目内优先/)
+      expect(text, `${file} 仍写官方不推荐`).not.toContain("官方不推荐")
+      expect(text, `${file} 仍写唯一推荐`).not.toContain("唯一推荐")
+    }
+  })
+})

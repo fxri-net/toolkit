@@ -12,7 +12,7 @@
 | 2 本机接入 | `toolkit setup` 一条命令装技能、配全局规则、设生效范围（交互向导，任意目录可执行） |
 | 3 进项目说需求 | 技能会自行初始化任务区并建档；项目公约需要时显式 `toolkit charter init --dir <目录>`；手工兜底命令见 CLI 参考 |
 
-想分开做也可以：`toolkit skill install` 装技能、`toolkit rule compose` 配全局规则（模板见 [AI 全局规则](./rules/ai) 与 [提交信息规则](./rules/commit)）。项目内安装（devDependency）仅为特殊环境可选能力、官方不推荐，见 [快速开始 · 方式二](./getting-started#完整安装)。初始化做了什么、30 秒最短路径见 [快速开始 · 30 秒上手](./getting-started#_30-秒上手)。
+想分开做也可以：`toolkit skill install` 装技能、`toolkit rule compose` 配全局规则（模板见 [AI 全局规则](./rules/ai) 与 [提交信息规则](./rules/commit)）。项目内安装（devDependency）受支持，两者并存时项目内安装优先，见 [快速开始 · 方式二](./getting-started#完整安装)。初始化做了什么、30 秒最短路径见 [快速开始 · 30 秒上手](./getting-started#_30-秒上手)。
 
 ## 二、日常开发
 
