@@ -38,7 +38,7 @@ jobs:
         env:
           VERIFY_DIFF_BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: pnpm verify
-      # 验证凭证随流水线归档：本地发版预检下载后判定双平台结论，避免重复跑全量
+      # 平台结论随流水线归档：本地发版预检下载后判定双平台结论，双平台 success 即视为全量门禁证明
       - name: 记录 CI 凭证
         if: always()
         run: |
@@ -51,7 +51,6 @@ jobs:
         with:
           name: verify-receipts
           path: |
-            .toolkit/cache/verify/receipts
             .toolkit/cache/verify/ci
           retention-days: 7
 

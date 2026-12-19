@@ -12,10 +12,13 @@ import {
   evaluateFaces,
   evaluatePreflight,
   isLazyPath,
+  isVersionOnlyPackageChange,
   readCiReceipts,
+  releaseDirtyPaths,
   selectCiReceipt,
   selectCiReceiptsByCandidates,
 } from "./verify-receipt.mjs"
+import { parsePorcelainZ } from "./verify-logic.mjs"
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const argv = process.argv.slice(2)
@@ -43,6 +46,20 @@ function gitQuiet(args) {
   return result.status === 0 ? (result.stdout ?? "").trim() : null
 }
 
+// 惰性差异：路径全属惰性面，且 package.json 仅版本号变化（依赖 / 脚本变化不算惰性）
+function lazyOnlyDiff(parent, head) {
+  const names = gitQuiet(["diff", "--name-only", parent, head])
+  if (names === null) return false
+  const paths = names.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  if (paths.length === 0 || !paths.every(isLazyPath)) return false
+  if (paths.includes("package.json")) {
+    const before = gitQuiet(["show", `${parent}:package.json`])
+    const after = gitQuiet(["show", `${head}:package.json`])
+    if (!isVersionOnlyPackageChange(before, after)) return false
+  }
+  return true
+}
+
 // CI 候选提交：显式 --commit 只认该提交；否则 HEAD 及其仅差惰性面的祖先，供本地 bump 后的版本提交继承凭证
 function ciCandidates(head) {
   const explicit = option("--commit")
@@ -52,14 +69,18 @@ function ciCandidates(head) {
   for (;;) {
     const parent = gitQuiet(["rev-parse", "--verify", "--quiet", `${current}^`])
     if (!parent) break
-    const names = gitQuiet(["diff", "--name-only", parent, head])
-    if (names === null) break
-    const paths = names.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
-    if (paths.length === 0 || !paths.every(isLazyPath)) break
+    if (!lazyOnlyDiff(parent, head)) break
     commits.push(parent)
     current = parent
   }
   return commits
+}
+
+// 工作区未提交改动：惰性面与任务区 active 记录不阻断，其余视为 CI 凭证未覆盖
+function workingTreeDirty() {
+  const result = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd: root, encoding: "utf8" })
+  if (result.status !== 0) return []
+  return releaseDirtyPaths(parsePorcelainZ(result.stdout ?? "").map((entry) => entry.path))
 }
 
 const toolchain = {
@@ -96,18 +117,21 @@ if (requireCi && !expected) {
 const picked = requireCi ? selectCiReceiptsByCandidates(readCiReceipts(cacheRoot), ciCandidates(expected)) : null
 const ci = requireCi ? picked.receipts : null
 const ciCommit = requireCi ? picked.commit : ""
-const verdict = evaluatePreflight({ faceState, ci })
+const dirty = requireCi ? workingTreeDirty() : []
+const verdict = evaluatePreflight({ faceState, ci, dirty })
 
 console.log("发版预检：")
 for (const face of FACES) {
   const state = faceState.get(face.id)
   const required = PREFLIGHT_FACES.includes(face.id)
-  if (state?.usable) {
-    console.log(`- ${face.id}：可复用`)
-  } else if (required) {
-    console.log(`- ${face.id}：需补验（${state?.reason ?? "无凭证"}）`)
-  } else {
+  if (!required) {
     console.log(`- ${face.id}：不要求（惰性面）`)
+  } else if (requireCi) {
+    console.log(`- ${face.id}：本地凭证${state?.usable ? "可复用" : "缺失"}（CI 模式下不阻断）`)
+  } else if (state?.usable) {
+    console.log(`- ${face.id}：可复用`)
+  } else {
+    console.log(`- ${face.id}：需补验（${state?.reason ?? "无凭证"}）`)
   }
 }
 if (requireCi) {
@@ -122,11 +146,15 @@ if (requireCi) {
 }
 
 if (verdict.ready) {
-  console.log("结论：已就绪")
+  console.log(requireCi ? "结论：已就绪（CI 双平台通过）" : "结论：已就绪")
   process.exit(0)
 }
 if (verdict.kind === "ci") {
   console.log(`结论：需 CI：${verdict.missing.join("、")}`)
+  process.exit(1)
+}
+if (verdict.kind === "dirty") {
+  console.log(`结论：工作区有未提交改动，CI 凭证不覆盖当前内容：${verdict.missing.join("、")}`)
   process.exit(1)
 }
 console.log(`结论：需补验：${verdict.missing.join("、")}`)

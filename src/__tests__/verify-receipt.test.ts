@@ -9,11 +9,13 @@ import {
   faceFingerprint,
   faceOf,
   isLazyPath,
+  isVersionOnlyPackageChange,
   matchesCiCommit,
   normalizeForFingerprint,
   readCiReceipts,
   receiptUsable,
   recordCiReceipt,
+  releaseDirtyPaths,
   selectCiReceipt,
   selectCiReceiptsByCandidates,
   stepsHash,
@@ -175,6 +177,66 @@ describe("发版预检判定", () => {
         ],
       }).ready,
     ).toBe(true)
+  })
+
+  it("要求 CI 时 CI 双平台 success 即就绪，不要求本地五面凭证", () => {
+    const missingFaces = new Map(
+      ["deps", "code", "docs", "skills", "templates"].map((face) => [face, { usable: false, reason: "无凭证" }]),
+    )
+    expect(
+      evaluatePreflight({
+        faceState: missingFaces,
+        ci: [
+          { platform: "github", result: "success" },
+          { platform: "gitlab", result: "success" },
+        ],
+      }),
+    ).toEqual({ ready: true, kind: "ready", missing: [] })
+  })
+
+  it("要求 CI 时缺平台优先报需 CI，不因本地凭证齐全而就绪", () => {
+    expect(evaluatePreflight({ faceState: usableFaces, ci: [] })).toEqual({
+      ready: false,
+      kind: "ci",
+      missing: ["github", "gitlab"],
+    })
+  })
+
+  it("CI 双平台 success 但工作区有未提交的非惰性改动时拒绝就绪", () => {
+    expect(
+      evaluatePreflight({
+        faceState: usableFaces,
+        ci: [
+          { platform: "github", result: "success" },
+          { platform: "gitlab", result: "success" },
+        ],
+        dirty: ["src/cli.ts"],
+      }),
+    ).toEqual({ ready: false, kind: "dirty", missing: ["src/cli.ts"] })
+  })
+})
+
+describe("发版预检工作区脏检查", () => {
+  it("惰性面与任务区 active 记录不阻断，其余未提交改动阻断", () => {
+    expect(
+      releaseDirtyPaths([
+        "package.json",
+        "CHANGELOG.md",
+        "docs/changelog.md",
+        ".changeset/demo.md",
+        ".toolkit/task/active/202612/a.md",
+        ".tasks/active/202612/b.md",
+        "src/cli.ts",
+        "scripts/verify.mjs",
+      ]),
+    ).toEqual(["src/cli.ts", "scripts/verify.mjs"])
+  })
+
+  it("package.json 仅版本号变化算惰性，依赖变化不算", () => {
+    const before = JSON.stringify({ version: "1.0.0", dependencies: { a: "1" } })
+    expect(isVersionOnlyPackageChange(before, JSON.stringify({ version: "1.0.1", dependencies: { a: "1" } }))).toBe(true)
+    expect(isVersionOnlyPackageChange(before, JSON.stringify({ version: "1.0.1", dependencies: { a: "2" } }))).toBe(false)
+    expect(isVersionOnlyPackageChange(null, before)).toBe(false)
   })
 })
 

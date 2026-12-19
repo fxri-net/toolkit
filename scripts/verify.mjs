@@ -908,8 +908,8 @@ const failures = [
   ...(await runPhase("构建与文档", buildSteps)),
   ...(await runSerial(tailSteps)),
 ]
-// 写验证凭证：只认全量或流水线口径，本地裁剪口径不写，避免局部结论被当成整面通过；失败也记录但不参与复用
-if ((isCI || full) && !preflight && !testsOnly && receiptEntries !== null) {
+// 写验证凭证：只认本地全量口径（--full），CI 以平台结论为证明、不再写面级凭证；本地裁剪口径不写，避免局部结论被当成整面通过；失败也记录但不参与复用
+if (full && !isCI && !preflight && !testsOnly && receiptEntries !== null) {
   const failedLabels = new Set(failures)
   const evaluated = evaluateFaces({ entries: receiptEntries, stepsByFace: receiptStepsByFace, toolchain: receiptToolchain, platform: receiptPlatform, cacheRoot: receiptCache, reuse: false })
   const at = new Date().toISOString()

@@ -59,9 +59,11 @@ export function collectHints(changed, added) {
 /**
  * 判断是否缺变更说明：触及对外行为面却没有任何变更说明文件改动。
  * @param {string[]} changed 改动文件（仓库根相对）
+ * @param {string[]} [deleted] 已删除文件（仓库根相对）；删除的变更集不算已有变更说明
  * @return {boolean} true 表示缺变更说明
  */
-export function missingChangeNote(changed) {
-  if (changed.some(isChangesetFile)) return false
+export function missingChangeNote(changed, deleted = []) {
+  const removed = new Set(deleted.map((path) => String(path).replace(/\\/g, "/")))
+  if (changed.some((path) => isChangesetFile(path) && !removed.has(String(path).replace(/\\/g, "/")))) return false
   return hasReleaseSurfaceChange(changed)
 }

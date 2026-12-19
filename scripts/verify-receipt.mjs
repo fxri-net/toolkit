@@ -112,6 +112,34 @@ export function isLazyPath(path) {
   return LAZY_PATHS.includes(posix) || LAZY_PREFIXES.some((prefix) => posix.startsWith(prefix))
 }
 
+// 任务区 active 记录属本机任务档，不随发布物交付，也不参与 CI 凭证覆盖判定
+const TASK_ACTIVE_PREFIXES = [".toolkit/task/active/", ".tasks/active/"]
+
+/**
+ * 发版预检的工作区脏检查：惰性面与任务区 active 记录不阻断，其余未提交改动视为 CI 凭证未覆盖。
+ * @param {string[]} paths 工作区改动路径（仓库根相对）
+ * @return {string[]} 阻断的未提交改动路径
+ */
+export function releaseDirtyPaths(paths) {
+  return paths.filter((path) => {
+    const posix = String(path).replace(/\\/g, "/")
+    if (isLazyPath(posix)) return false
+    if (TASK_ACTIVE_PREFIXES.some((prefix) => posix.startsWith(prefix))) return false
+    return true
+  })
+}
+
+/**
+ * 判断 package.json 是否仅版本号变化：依赖 / 脚本等字段变化不算惰性。
+ * @param {string|null} before 变更前内容
+ * @param {string|null} after 变更后内容
+ * @return {boolean} true 表示仅版本号变化
+ */
+export function isVersionOnlyPackageChange(before, after) {
+  if (before === null || after === null) return false
+  return normalizeForFingerprint("package.json", before) === normalizeForFingerprint("package.json", after)
+}
+
 /**
  * 解析 `git ls-files -s` 输出：每行 `mode oid stage<TAB>path`，只取路径。
  * @param {string} output git 原始输出
@@ -345,20 +373,24 @@ export function recordCiReceipt(cacheRoot, receipt) {
 }
 
 /**
- * 发版预检判定：五面凭证齐全即已就绪；启用 CI 要求时还需 GitHub 与 GitLab 都 success。
- * @param {object} input 输入
+ * 发版预检判定：要求 CI 时以 CI 双平台 success 为全量门禁证明（工作区须无未提交的非惰性改动）；
+ * 不要求 CI（--no-ci）时按本地五面凭证判定。
+ * @param {object} input 判定输入
  * @param {Map<string, {usable: boolean, reason: string}>} input.faceState 各面可复用结论
  * @param {Array<{platform: string, result: string}>|null} input.ci CI 凭证；null 表示不要求
- * @return {{ready: boolean, kind: "ready"|"verify"|"ci", missing: string[]}} 判定结果
+ * @param {string[]} [input.dirty] 工作区未提交的非惰性改动路径
+ * @return {{ready: boolean, kind: "ready"|"verify"|"ci"|"dirty", missing: string[]}} 判定结果
  */
-export function evaluatePreflight({ faceState, ci }) {
-  const missing = PREFLIGHT_FACES.filter((face) => !faceState.get(face)?.usable)
-  if (missing.length > 0) return { ready: false, kind: "verify", missing }
-  if (ci) {
+export function evaluatePreflight({ faceState, ci, dirty = [] }) {
+  if (ci !== null) {
     const green = new Set(ci.filter((item) => item.result === "success").map((item) => item.platform))
     const missingCi = CI_PLATFORMS.filter((platform) => !green.has(platform))
     if (missingCi.length > 0) return { ready: false, kind: "ci", missing: missingCi }
+    if (dirty.length > 0) return { ready: false, kind: "dirty", missing: dirty }
+    return { ready: true, kind: "ready", missing: [] }
   }
+  const missing = PREFLIGHT_FACES.filter((face) => !faceState.get(face)?.usable)
+  if (missing.length > 0) return { ready: false, kind: "verify", missing }
   return { ready: true, kind: "ready", missing: [] }
 }
 
