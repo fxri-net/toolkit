@@ -293,7 +293,7 @@ describe("通用技能不写本仓专有实现", () => {
 
     const generated = makeRoot()
     writeSkill(generated, "fxri-beta", {
-      extraReferences: { "references/skill-dirs.generated.md": "由 `scripts/generate-skill-dirs.mjs` 生成，勿手改" },
+      extraReferences: { "references/skill-dirs.generated.md": "由 toolkit 生成，勿手改（生成器：`scripts/generate-skill-dirs.mjs`）" },
     })
     expect(codes(lintSkills({ dirs: [generated] }))).not.toContain("repo-path")
   })

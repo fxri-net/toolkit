@@ -12,7 +12,7 @@ import { defaultRuleDir, loadRuleModules } from "./index"
 // 目标文件：当前只有 Trae 需要项目内提交规则；其它 agent 走全局规则，不生成项目文件
 export const RULE_SYNC_TARGET = ".trae/rules/git-commit-message.md"
 // 生成标记：与规则正文分隔，不进可复制块；逐字一致性测试比对时剔除本行
-export const RULE_SYNC_NOTE = "<!-- 由 toolkit 生成，更新请跑 toolkit rule sync；勿手改本文件 -->"
+export const RULE_SYNC_NOTE = "<!-- 由 toolkit 生成，勿手改（更新请运行 `toolkit rule sync`；项目内安装优先，未安装时用全局 `toolkit`） -->"
 // 标记行前缀：读取时据此剔除生成说明，兼容文案微调
 const RULE_SYNC_NOTE_PREFIX = "<!-- 由 toolkit 生成"
 

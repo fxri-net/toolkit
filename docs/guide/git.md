@@ -41,7 +41,7 @@ title: Git 纳管范围
 
 ## 运行时产物命名契约
 
-`.toolkit/cache/` 与 `.toolkit/backup/` 下的文件由工具生成，一律遵守同一套命名契约；新增产物必须先在 `src/runtime-artifacts.ts` 登记 kind，并同步本文清单与测试，调用方不得自行拼接路径（单测会扫描并拦截）。
+`.toolkit/cache/` 与 `.toolkit/backup/` 下的文件由 toolkit 生成，一律遵守同一套命名契约；新增产物必须先在 `src/runtime-artifacts.ts` 登记 kind，并同步本文清单与测试，调用方不得自行拼接路径（单测会扫描并拦截）。
 
 - 实体缓存 / 记录：`<YYYYMMDD>-<12hex>.<ext>`；过程档案与备份目录精确到秒：`<YYYYMMDD>-<HHmmss>-<12hex>.<ext>` 或同名目录。
 - 单例指针 / 状态：`<kind>.json`，如 `cache/plan/latest.json`。

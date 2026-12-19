@@ -5,7 +5,7 @@ generated_by: "@fxri/toolkit 2.0.17"
 generated_sha256: 066eac2a90707fba47b17e342e6e394f5204cce4830d63da24a6126c26dfc7a5
 ---
 
-<!-- 由 toolkit 生成，更新请跑 toolkit rule sync；勿手改本文件 -->
+<!-- 由 toolkit 生成，勿手改（更新请运行 `toolkit rule sync`；项目内安装优先，未安装时用全局 `toolkit`） -->
 
 ## 提交信息规则
 

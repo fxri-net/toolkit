@@ -16,7 +16,7 @@
   --fx-shadow: rgba(0, 0, 0, 0.32);
 }
 /* fxri-docs-theme:brand-end */
-/* 以下为公共视觉规则：由 toolkit 统一分发，逐字一致，勿手改 */
+/* 以下为公共视觉规则：由 toolkit 分发，勿手改（更新请运行 `toolkit docs theme write`；项目内安装优先，未安装时用全局 `toolkit`） */
 
 /* 图示共享基座：层框、节点卡与徽标只在这里定义，组件只负责排列 */
 .fx-diagram {

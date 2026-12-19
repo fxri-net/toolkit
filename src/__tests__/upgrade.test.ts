@@ -629,7 +629,7 @@ describe("任务区默认地址迁移", () => {
   // 单块归档文本
   const archiveBlock = (title: string, completed: string) =>
     `## ${title}\n\n> 负责人：甲　状态：已完成　范围：x　完成时间：${completed}\n\n正文\n`
-  const archiveFile = (blocks: string[]) => `# 202612 归档\n\n> 本文件由 \`toolkit task archive\` 自动生成。\n\n${blocks.join("\n\n---\n\n")}\n`
+  const archiveFile = (blocks: string[]) => `# 202612 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 \`toolkit task archive\`；项目内安装优先，未安装时用全局 \`toolkit\`）。\n\n${blocks.join("\n\n---\n\n")}\n`
 
   it("旧 .tasks 合并进 .toolkit/task：active 去重、归档按唯一键合并、配置与 .prettierignore 改写并清理旧目录", () => {
     const root = tempDir("fxts-tk-task-migrate-")

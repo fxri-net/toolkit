@@ -347,7 +347,7 @@ function migrateArchiveBlock(taskDir: string, block: ArchiveBlockInfo, targetDat
   const monthDir = join(taskDir, "archive", targetDate.slice(0, 6))
   const targetFile = join(monthDir, `${targetDate}.md`)
   mkdirSync(monthDir, { recursive: true })
-  let header = `# ${targetDate} 归档\n\n> 本文件由 \`toolkit task archive\` 自动生成。`
+  let header = `# ${targetDate} 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 \`toolkit task archive\`；项目内安装优先，未安装时用全局 \`toolkit\`）。`
   const target: ArchiveBlockInfo[] = []
   if (existsSync(targetFile)) {
     const parsed = parseArchiveBlocks(readFileSync(targetFile, "utf8"))

@@ -1,4 +1,4 @@
-// 由 scripts/generate-docs-rules.mjs 生成，请勿手改
+// 由 toolkit 生成，勿手改（生成器：`scripts/generate-docs-rules.mjs`；更新请运行 `pnpm sync:docs-rules`）
 // 修改 templates/rules 后运行 pnpm sync:docs-rules 重新生成
 export interface Ruleset {
   schemaVersion: string

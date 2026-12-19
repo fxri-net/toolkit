@@ -712,7 +712,7 @@ describe("顶层命令与外部域", () => {
       expect(synced.log.join("\n")).toContain("已同步")
 
       const file = join(dir, "CLAUDE.md")
-      writeFileSync(file, readFileSync(file, "utf8").replace("兜底入口", "被手改"), "utf8")
+      writeFileSync(file, readFileSync(file, "utf8").replace("项目公约读取（兜底）", "被手改"), "utf8")
       const drifted = await runCli(["charter", "sync", "--path", dir, "--check"])
       expect(drifted.code).toBe(1)
       expect(drifted.log.join("\n")).toContain("待同步")

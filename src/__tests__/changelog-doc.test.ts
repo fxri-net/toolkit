@@ -61,7 +61,7 @@ function options(dir: string): DocOptions {
     title: "更新日志",
     outline: "[2, 2]",
     frontmatter: true,
-    note: "> 本页由脚本生成，请勿手改。",
+    note: "> 本页由脚本生成，勿手改。",
     split: "major",
   }
 }

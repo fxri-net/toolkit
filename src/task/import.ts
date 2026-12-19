@@ -393,7 +393,7 @@ function writeArchiveGroup(taskDir: string, date: string, incoming: ArchiveBlock
   const monthDir = join(taskDir, "archive", date.slice(0, 6))
   const file = join(monthDir, `${date}.md`)
   mkdirSync(monthDir, { recursive: true })
-  let header = `# ${date} 归档\n\n> 本文件由 \`toolkit task import --target archive\` 自动生成。\n`
+  let header = `# ${date} 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 \`toolkit task import --target archive\`；项目内安装优先，未安装时用全局 \`toolkit\`）。\n`
   let blocks: ArchiveBlockInfo[] = []
   if (existsSync(file)) {
     const parsed = parseArchiveBlocks(readTextFile(file))

@@ -25,7 +25,7 @@ describe("归档完成时间秒位", () => {
     git(["config", "user.email", "t@t"])
     mkdirSync(join(dir, ".tasks/archive/202612"), { recursive: true })
     const file = join(dir, ".tasks/archive/202612/20261201.md")
-    const header = "# 20261201 归档\n\n> 本文件由 `toolkit task archive` 自动生成。\n\n"
+    const header = "# 20261201 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 `toolkit task archive`；项目内安装优先，未安装时用全局 `toolkit`）。\n\n"
     writeFileSync(file, `${header}${block("20261201-测试-甲", "2026-12-01 10:00")}\n`, "utf8")
     git(["add", "-A"])
     git(["commit", "-q", "-m", "甲"], { GIT_AUTHOR_DATE: "2026-12-01 10:00:41", GIT_COMMITTER_DATE: "2026-12-01 10:00:41" })

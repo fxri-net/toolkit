@@ -45,7 +45,7 @@ function block(title: string, time: string): string {
 
 // 按给定顺序拼归档文件（块间 `---`）
 function archive(blocks: string[]): string {
-  return `# 20261130 归档\n\n> 本文件由 \`toolkit task archive\` 自动生成。\n\n${blocks.join("\n\n---\n\n")}\n`
+  return `# 20261130 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 \`toolkit task archive\`；项目内安装优先，未安装时用全局 \`toolkit\`）。\n\n${blocks.join("\n\n---\n\n")}\n`
 }
 
 const OLD = "20261130-甲-旧任务"

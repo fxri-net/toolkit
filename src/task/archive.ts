@@ -281,7 +281,7 @@ export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options:
         // 既有文件只插入新块、不改写既有块；新建文件按规范渲染
         const text = raw
           ? insertArchiveBlocks(raw, newBlocks, eol).text
-          : renderArchiveFile(`# ${date} 归档\n\n> 本文件由 \`toolkit task archive\` 自动生成。`, newBlocks, eol)
+          : renderArchiveFile(`# ${date} 归档\n\n> 本文件由 toolkit 生成，勿手改（更新请运行 \`toolkit task archive\`；项目内安装优先，未安装时用全局 \`toolkit\`）。`, newBlocks, eol)
         writeFileAtomic(archiveFile, text)
 
         // 删除本次已归档的 active 文件
