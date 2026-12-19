@@ -80,6 +80,7 @@
 | C-87 | 交付资产命名与体量治理 | 处理任务文件名或技能入口时：任务名按码点截断 24 字符并告警，技能入口超 8000 字符须整节下沉 references 不压缩词句并递增版本 | hygiene | [hygiene.md](./hygiene.md) |
 | C-88 | 长耗时子进程输出流式化 | 启动长耗时子进程时：默认实时转发、边转发边捕获；长任务默认不设绝对超时，超时仅用于网络 / 后台可选请求或显式 opt-in，不得静默当作无数据；CLI 进度走 stderr、JSON 纯净，并行不交织，长任务静默给心跳 | common | [common.md](./common.md)、`scripts/child-process.mjs`、`src/child-process.ts` |
 | C-89 | 子进程管道不继承 | 调用可能 fork 后台进程的命令时：子进程不得继承 stdout / stderr 管道，同步等待只等直接子进程退出 | common | [common.md](./common.md) |
+| C-90 | 发布面边界 | 写变更集与发布说明时：只登记随发布物交付的变化，混合改动只写发布面；细则见概念「发布面边界」 | common | [concepts/catalog.json](../../concepts/catalog.json)、`scripts/release-surface.mjs` |
 
 ## 三、用法说明
 

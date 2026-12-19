@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { GENERATORS, collectHints, missingChangeNote } from "../../scripts/derived-points.mjs"
+import { GENERATORS, collectHints, devOnlyChanges, missingChangeNote, unneededChangeNote } from "../../scripts/derived-points.mjs"
 import { tempDir } from "./helpers"
 
 // 被测脚本以 process.cwd() 为仓库根；假现场用临时目录里的小生成器替代真生成器
@@ -112,6 +112,32 @@ describe("派生点清单：人工确认项", () => {
     expect(missingChangeNote(["docs/changelog/1.x.md"])).toBe(false)
   })
 
+  it("发布面由包清单推导：包含 schemas，不包含仓库脚本", () => {
+    expect(missingChangeNote(["schemas/agents.json"])).toBe(true)
+    expect(missingChangeNote(["src/commands/status.ts"])).toBe(true)
+    expect(missingChangeNote(["scripts/check-derived.mjs"])).toBe(false)
+  })
+
+  it("反向门：只有开发侧或测试改动时不应新增变更集", () => {
+    expect(unneededChangeNote([".changeset/demo.md", "scripts/verify.mjs"])).toBe(true)
+    expect(unneededChangeNote([".changeset/demo.md", "src/__tests__/a.test.ts"])).toBe(true)
+    expect(unneededChangeNote([".changeset/demo.md", "src/commands/status.ts"])).toBe(false)
+    expect(unneededChangeNote(["scripts/verify.mjs"])).toBe(false)
+  })
+
+  it("列出混合任务中的开发侧改动", () => {
+    const changes = devOnlyChanges([
+      "scripts/verify.mjs",
+      "src/commands/status.ts",
+      "src/__tests__/a.test.ts",
+      ".changeset/demo.md",
+      ".toolkit/task/archive/202612/20261219.md",
+      "CHANGELOG.md",
+      "docs/changelog.md",
+    ])
+    expect(changes).toEqual(["scripts/verify.mjs"])
+  })
+
   it("使用 changesets 的自检现场触及用户可见面无变更说明时退出 1", () => {
     const { root } = createFixture("ok")
     spawnSync("git", ["init"], { cwd: root, encoding: "utf8" })
@@ -122,6 +148,17 @@ describe("派生点清单：人工确认项", () => {
     const result = run(root)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("未附变更说明")
+  })
+
+  it("仅开发侧改动附变更集时自检退出 1", () => {
+    const { root } = createFixture("ok")
+    spawnSync("git", ["init"], { cwd: root, encoding: "utf8" })
+    mkdirSync(join(root, ".changeset"), { recursive: true })
+    writeFileSync(join(root, ".changeset", "config.json"), "{}\n", "utf8")
+    writeFileSync(join(root, ".changeset", "demo.md"), '---\n"@fxri/toolkit": patch\n---\n\n- 优化：示例\n', "utf8")
+    const result = run(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("仅开发侧或测试改动不应新增变更集")
   })
 
   it("未使用 changesets 的自检现场不因缺变更说明阻断", () => {

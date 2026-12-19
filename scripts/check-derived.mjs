@@ -4,7 +4,8 @@
 import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { GENERATORS, collectHints, missingChangeNote } from "./derived-points.mjs"
+import { GENERATORS, collectHints, missingChangeNote, unneededChangeNote } from "./derived-points.mjs"
+import { devOnlyChanges } from "./release-surface.mjs"
 
 const root = process.cwd()
 const flags = new Set(process.argv.slice(2))
@@ -16,17 +17,18 @@ const quiet = flags.has("--quiet")
  * @return {Array<{code: string, path: string}>|null} 状态码与仓库根相对路径；非 git 仓库返回 null
  */
 function statusEntries() {
-  const result = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" })
+  const result = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd: root, encoding: "utf8" })
   if (result.status !== 0) return null
   const entries = []
-  for (const line of result.stdout.split(/\r?\n/)) {
-    if (!line.trim()) continue
-    const code = line.slice(0, 2)
-    let path = line.slice(3).trim()
-    // 重命名写作「旧 -> 新」，取新路径
-    const arrow = path.indexOf(" -> ")
-    if (arrow >= 0) path = path.slice(arrow + 4)
-    entries.push({ code, path: path.replace(/^"|"$/g, "").replace(/\\/g, "/") })
+  const parts = (result.stdout ?? "").split("\0")
+  for (let i = 0; i < parts.length; i += 1) {
+    const raw = parts[i] ?? ""
+    if (!raw) continue
+    const code = raw.slice(0, 2)
+    const path = raw.slice(3)
+    if (path) entries.push({ code, path: path.replace(/\\/g, "/") })
+    // 重命名 / 复制在 -z 下紧跟原路径，跳过以免把旧路径当改动
+    if (code[0] === "R" || code[0] === "C") i += 1
   }
   return entries
 }
@@ -124,10 +126,23 @@ if (!quiet && gitReady && hasActiveTasks()) {
   if (warns.length > 0) console.log(`触达登记比对（不阻断）：\n${warns.join("\n")}`)
 }
 
-// 变更说明硬门：项目使用 changesets 且触及用户可见面时，必须同时修改或新增 .changeset/*.md
+// 变更说明硬门：项目使用 changesets 时，发布面改动必须有变更集、仅开发侧改动不得新增变更集
 if (gitReady && existsSync(join(root, ".changeset")) && missingChangeNote(changed)) {
   console.error("✖ 触及用户可见面但未附变更说明：请新增或更新 .changeset/*.md，并登记到任务档")
   process.exit(1)
+}
+if (gitReady && existsSync(join(root, ".changeset")) && unneededChangeNote(changed)) {
+  console.error("✖ 仅开发侧或测试改动不应新增变更集：变更集只登记随发布物交付的用户可感知变化（发布面按项目打包清单界定）")
+  process.exit(1)
+}
+
+// 混合改动的边界提醒：同批改了发布面与开发侧时，开发侧文件不进入变更集与 CHANGELOG
+if (!quiet && gitReady && changed.some((path) => /^\.changeset\/.+\.md$/.test(path))) {
+  const devOnly = devOnlyChanges(changed)
+  if (devOnly.length > 0) {
+    console.log("发布面边界提醒：以下开发侧改动不进入变更集与 CHANGELOG：")
+    for (const path of devOnly) console.log(`  - ${path}`)
+  }
 }
 
 // 人工确认项：门禁内静默，避免每次全量门禁重复打印同样的提醒

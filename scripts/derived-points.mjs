@@ -1,6 +1,9 @@
 // 派生点清单：源头改动后必须同步的派生产物与同步方式
 // 生成器条目只在本文件维护：check-derived 用它做复检与自动修复，verify 只挂 check-derived（C-48）
 // 人工确认项只做提示、不改变退出码：可靠推导不出的部分交给提示，阻断交给门禁
+import { hasReleaseSurfaceChange, isChangesetFile } from "./release-surface.mjs"
+
+export { devOnlyChanges, unneededChangeNote } from "./release-surface.mjs"
 
 // 可由源头确定性生成的派生文件：无参数即写模式落盘，带 --check 只验漂移
 export const GENERATORS = [
@@ -29,13 +32,6 @@ export const HINTS = [
     command: "同步 concepts/reference.json，并运行 pnpm sync:concepts-doc",
   },
 ]
-
-// 对外可见面：这些路径发生改动时，应同时附带一条变更说明
-const BEHAVIOR_PREFIXES = ["src/", "templates/", "skills/", "concepts/", "docs/"]
-const BEHAVIOR_FILES = ["README.md", "SPEC.md"]
-// 生成物与测试不参与：测试在下方按 __tests__ 排除，变更日志由发版生成
-const BEHAVIOR_EXEMPT_FILES = ["docs/changelog.md"]
-const BEHAVIOR_EXEMPT_PREFIXES = ["docs/changelog/"]
 
 /**
  * 按改动面收集人工确认项。
@@ -66,10 +62,6 @@ export function collectHints(changed, added) {
  * @return {boolean} true 表示缺变更说明
  */
 export function missingChangeNote(changed) {
-  if (changed.some((path) => /^\.changeset\/.+\.md$/.test(path))) return false
-  return changed.some((path) => {
-    if (path.includes("__tests__/")) return false
-    if (BEHAVIOR_EXEMPT_FILES.includes(path) || BEHAVIOR_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix))) return false
-    return BEHAVIOR_FILES.includes(path) || BEHAVIOR_PREFIXES.some((prefix) => path.startsWith(prefix))
-  })
+  if (changed.some(isChangesetFile)) return false
+  return hasReleaseSurfaceChange(changed)
 }

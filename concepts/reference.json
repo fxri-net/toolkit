@@ -38,6 +38,7 @@
     "project-root": { "commands": ["toolkit status", "toolkit workspace"], "skills": [], "templates": [], "checks": [] },
     "quality-gate": { "commands": ["toolkit status"], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
     "release-pipeline": { "commands": ["toolkit release"], "skills": ["fxri-release-changelog"], "templates": [], "checks": ["scripts/check-version-deltas.mjs", "src/__tests__/version-deltas.test.ts"] },
+    "release-surface-boundary": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/release-surface.mjs", "scripts/check-derived.mjs", "src/__tests__/derived-points.test.ts"] },
     "repo-charter": { "commands": ["toolkit workspace"], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
     "responsive-docs": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": ["src/__tests__/docs-theme.test.ts"] },
     "root-cause-fix": { "commands": [], "skills": ["fxri-plan-review", "fxri-plan-task"], "templates": [], "checks": [] },
