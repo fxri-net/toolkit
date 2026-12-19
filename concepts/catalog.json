@@ -1750,6 +1750,6 @@
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },
     { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] },
     { "id": "iteration-governance", "name": "迭代治理", "summary": "提交历史、文档排序、多版本验证与多面一致。", "concepts": ["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"] },
-    { "id": "ci-baseline", "name": "CI 基线", "summary": "统一门禁、跨平台路径、版本矩阵、降级不静默与发布前预检。", "concepts": ["quality-gate", "cross-platform", "version-matrix-testing", "fail-loud", "release-pipeline", "streaming-child-output"] }
+    { "id": "ci-baseline", "name": "CI 基线", "summary": "统一门禁、跨平台路径、版本矩阵、降级不静默与发布前预检。", "concepts": ["quality-gate", "cross-platform", "version-matrix-testing", "fail-loud", "release-pipeline", "release-surface-boundary", "streaming-child-output"] }
   ]
 }

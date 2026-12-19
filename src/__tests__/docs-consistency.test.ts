@@ -780,6 +780,7 @@ describe("文档一致性：版本登记", () => {
       "version-matrix-testing",
       "fail-loud",
       "release-pipeline",
+      "release-surface-boundary",
       "streaming-child-output",
     ])
   })
