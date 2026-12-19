@@ -78,10 +78,12 @@ export function hasReleaseSurfaceChange(changed) {
 /**
  * 反向门：存在变更集改动但没有任何发布面改动时，判定为不应建变更集。
  * @param {string[]} changed 改动文件（仓库根相对）
+ * @param {string[]} [deleted] 已删除文件（仓库根相对）；删除的变更集不算新增变更集
  * @return {boolean} true 表示变更集不应存在
  */
-export function unneededChangeNote(changed) {
-  if (!changed.some(isChangesetFile)) return false
+export function unneededChangeNote(changed, deleted = []) {
+  const removed = new Set(deleted.map(normalize))
+  if (!changed.some((path) => isChangesetFile(path) && !removed.has(normalize(path)))) return false
   return !hasReleaseSurfaceChange(changed)
 }
 

@@ -1,16 +1,20 @@
 // 派生点自检：源头改动后一次列清需要同步的派生产物，能自动生成的直接补齐
-// 用法：node scripts/check-derived.mjs [--fix] [--quiet]
+// 用法：node scripts/check-derived.mjs [--fix] [--quiet] [--base <ref>]
+// 改动面：显式 --base 或环境变量 VERIFY_DIFF_BASE 有效时取 diff 范围并合并工作区改动；否则取工作区改动
 // 退出码：生成物与源头不一致时 1；人工确认项只提示，不影响退出码
 import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { GENERATORS, collectHints, missingChangeNote, unneededChangeNote } from "./derived-points.mjs"
-import { devOnlyChanges } from "./release-surface.mjs"
+import { devOnlyChanges, isChangesetFile } from "./release-surface.mjs"
 
 const root = process.cwd()
-const flags = new Set(process.argv.slice(2))
+const argv = process.argv.slice(2)
+const flags = new Set(argv)
 const fix = flags.has("--fix")
 const quiet = flags.has("--quiet")
+const baseIndex = argv.indexOf("--base")
+const explicitBase = baseIndex >= 0 ? (argv[baseIndex + 1] ?? "").trim() : ""
 
 /**
  * 读取 git status 的改动面。
@@ -31,6 +35,55 @@ function statusEntries() {
     if (code[0] === "R" || code[0] === "C") i += 1
   }
   return entries
+}
+
+// 校验 git 引用是否可解析为提交
+function isValidCommit(ref) {
+  return spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: root, encoding: "utf8" }).status === 0
+}
+
+// 解析 diff 基线：显式 --base 无效即报错；环境变量无效时告警并回退工作区改动面
+function resolveBase() {
+  if (baseIndex >= 0) {
+    if (!explicitBase) {
+      console.error("✖ --base 需要提供基线提交（如 --base origin/main）")
+      process.exit(2)
+    }
+    if (!isValidCommit(explicitBase)) {
+      console.error(`✖ --base 指定的基线不可用：${explicitBase}`)
+      process.exit(2)
+    }
+    return explicitBase
+  }
+  const envBase = (process.env.VERIFY_DIFF_BASE ?? "").trim()
+  if (!envBase) return null
+  if (!isValidCommit(envBase)) {
+    console.error(`⚠️ VERIFY_DIFF_BASE 不可用（${envBase}），回退工作区改动面`)
+    return null
+  }
+  return envBase
+}
+
+// 读取 diff 范围的改动面：--no-renames 让重命名拆成删除 + 新增，便于识别删除的变更集
+function diffEntries(base) {
+  const result = spawnSync("git", ["diff", "--name-status", "-z", "--no-renames", base, "HEAD"], { cwd: root, encoding: "utf8" })
+  if (result.status !== 0) return null
+  const parts = (result.stdout ?? "").split("\0")
+  const entries = []
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const code = (parts[i] ?? "").trim()
+    const path = parts[i + 1] ?? ""
+    if (code && path) entries.push({ code, path: path.replace(/\\/g, "/") })
+  }
+  return entries
+}
+
+// 合并 diff 与工作区改动：同一路径以工作区状态为准
+function mergeEntries(baseEntries, workEntries) {
+  const merged = new Map()
+  for (const entry of baseEntries ?? []) merged.set(entry.path, entry)
+  for (const entry of workEntries ?? []) merged.set(entry.path, entry)
+  return [...merged.values()]
 }
 
 /**
@@ -76,9 +129,14 @@ function brief(text) {
     .join("\n")
 }
 
-const entries = statusEntries()
+const base = resolveBase()
+const workEntries = statusEntries()
+const baseEntries = base ? diffEntries(base) : null
+if (base && baseEntries === null) console.error(`⚠️ 无法读取 ${base}..HEAD 的改动面，回退工作区改动面`)
+const entries = base && baseEntries !== null ? mergeEntries(baseEntries, workEntries) : workEntries
 const gitReady = entries !== null
 const changed = entries ? entries.map((entry) => entry.path) : []
+const deleted = entries ? entries.filter((entry) => entry.code.includes("D")).map((entry) => entry.path) : []
 const added = entries ? entries.filter((entry) => entry.code.includes("A") || entry.code === "??").map((entry) => entry.path) : []
 
 // 自动修复：先跑写模式，再进入只读复检；只改生成器算出的派生文件
@@ -127,17 +185,18 @@ if (!quiet && gitReady && hasActiveTasks()) {
 }
 
 // 变更说明硬门：项目使用 changesets 时，发布面改动必须有变更集、仅开发侧改动不得新增变更集
-if (gitReady && existsSync(join(root, ".changeset")) && missingChangeNote(changed)) {
+if (gitReady && existsSync(join(root, ".changeset")) && missingChangeNote(changed, deleted)) {
   console.error("✖ 触及用户可见面但未附变更说明：请新增或更新 .changeset/*.md，并登记到任务档")
   process.exit(1)
 }
-if (gitReady && existsSync(join(root, ".changeset")) && unneededChangeNote(changed)) {
+if (gitReady && existsSync(join(root, ".changeset")) && unneededChangeNote(changed, deleted)) {
   console.error("✖ 仅开发侧或测试改动不应新增变更集：变更集只登记随发布物交付的用户可感知变化（发布面按项目打包清单界定）")
   process.exit(1)
 }
 
 // 混合改动的边界提醒：同批改了发布面与开发侧时，开发侧文件不进入变更集与 CHANGELOG
-if (!quiet && gitReady && changed.some((path) => /^\.changeset\/.+\.md$/.test(path))) {
+const activeChangesets = changed.filter((path) => isChangesetFile(path) && !deleted.includes(path))
+if (!quiet && gitReady && activeChangesets.length > 0) {
   const devOnly = devOnlyChanges(changed)
   if (devOnly.length > 0) {
     console.log("发布面边界提醒：以下开发侧改动不进入变更集与 CHANGELOG：")

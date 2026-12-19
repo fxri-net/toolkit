@@ -125,6 +125,17 @@ describe("派生点清单：人工确认项", () => {
     expect(unneededChangeNote(["scripts/verify.mjs"])).toBe(false)
   })
 
+  it("反向门排除删除的变更集：发版消费变更集后不误报", () => {
+    expect(unneededChangeNote([".changeset/demo.md", "CHANGELOG.md"], [".changeset/demo.md"])).toBe(false)
+    expect(unneededChangeNote([".changeset/demo.md", "scripts/verify.mjs"], [".changeset/demo.md"])).toBe(false)
+    expect(unneededChangeNote([".changeset/demo.md", "scripts/verify.mjs", ".changeset/new.md"], [".changeset/demo.md"])).toBe(true)
+  })
+
+  it("缺变更说明判定排除删除的变更集", () => {
+    expect(missingChangeNote(["src/commands/status.ts", ".changeset/demo.md"], [".changeset/demo.md"])).toBe(true)
+    expect(missingChangeNote(["CHANGELOG.md", ".changeset/demo.md"], [".changeset/demo.md"])).toBe(false)
+  })
+
   it("列出混合任务中的开发侧改动", () => {
     const changes = devOnlyChanges([
       "scripts/verify.mjs",
@@ -168,5 +179,81 @@ describe("派生点清单：人工确认项", () => {
     writeFileSync(join(root, "docs", "index.md"), "示例\n", "utf8")
     const result = run(root)
     expect(result.status).toBe(0)
+  })
+})
+
+// 初始化临时 git 仓库并提交当前内容，返回基线提交
+function initRepoWithBase(root: string): string {
+  const git = (args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" })
+  git(["init"])
+  git(["config", "user.email", "test@example.com"])
+  git(["config", "user.name", "test"])
+  git(["add", "."])
+  git(["commit", "-m", "base"])
+  return (git(["rev-parse", "HEAD"]).stdout ?? "").trim()
+}
+
+describe("派生点自检：diff 范围改动面", () => {
+  it("--base 按 diff 范围判定：仅开发侧改动附变更集时退出 1", () => {
+    const { root } = createFixture("ok")
+    mkdirSync(join(root, ".changeset"), { recursive: true })
+    writeFileSync(join(root, ".changeset", "config.json"), "{}\n", "utf8")
+    const base = initRepoWithBase(root)
+    writeFileSync(join(root, ".changeset", "demo.md"), '---\n"@fxri/toolkit": patch\n---\n\n- 优化：示例\n', "utf8")
+    writeFileSync(join(root, "scripts", "dev.mjs"), "// dev\n", "utf8")
+    spawnSync("git", ["add", "."], { cwd: root, encoding: "utf8" })
+    spawnSync("git", ["commit", "-m", "dev only"], { cwd: root, encoding: "utf8" })
+    const result = run(root, ["--base", base])
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("仅开发侧或测试改动不应新增变更集")
+  })
+
+  it("--base 按 diff 范围判定：发布面改动附变更集时通过", () => {
+    const { root } = createFixture("ok")
+    mkdirSync(join(root, ".changeset"), { recursive: true })
+    writeFileSync(join(root, ".changeset", "config.json"), "{}\n", "utf8")
+    const base = initRepoWithBase(root)
+    mkdirSync(join(root, "docs"), { recursive: true })
+    writeFileSync(join(root, "docs", "index.md"), "示例\n", "utf8")
+    writeFileSync(join(root, ".changeset", "demo.md"), '---\n"@fxri/toolkit": patch\n---\n\n- 优化：示例\n', "utf8")
+    spawnSync("git", ["add", "."], { cwd: root, encoding: "utf8" })
+    spawnSync("git", ["commit", "-m", "release change"], { cwd: root, encoding: "utf8" })
+    const result = run(root, ["--base", base])
+    expect(result.status).toBe(0)
+  })
+
+  it("--base 按 diff 范围判定：删除变更集不误报反向门", () => {
+    const { root } = createFixture("ok")
+    mkdirSync(join(root, ".changeset"), { recursive: true })
+    writeFileSync(join(root, ".changeset", "config.json"), "{}\n", "utf8")
+    writeFileSync(join(root, ".changeset", "demo.md"), '---\n"@fxri/toolkit": patch\n---\n\n- 优化：示例\n', "utf8")
+    writeFileSync(join(root, "CHANGELOG.md"), "# 日志\n", "utf8")
+    const base = initRepoWithBase(root)
+    rmSync(join(root, ".changeset", "demo.md"))
+    writeFileSync(join(root, "CHANGELOG.md"), "# 日志\n\n## 1.0.0\n", "utf8")
+    spawnSync("git", ["add", "."], { cwd: root, encoding: "utf8" })
+    spawnSync("git", ["commit", "-m", "release"], { cwd: root, encoding: "utf8" })
+    const result = run(root, ["--base", base])
+    expect(result.status).toBe(0)
+  })
+
+  it("--base 指定的基线不可用时退出 2", () => {
+    const { root } = createFixture("ok")
+    initRepoWithBase(root)
+    const result = run(root, ["--base", "no-such-ref"])
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain("--base 指定的基线不可用")
+  })
+
+  it("VERIFY_DIFF_BASE 不可用时告警并回退工作区改动面", () => {
+    const { root } = createFixture("ok")
+    initRepoWithBase(root)
+    const result = spawnSync(process.execPath, [script], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, VERIFY_DIFF_BASE: "0000000000000000000000000000000000000000" },
+    })
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain("VERIFY_DIFF_BASE 不可用")
   })
 })
