@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.72"
+  version: "1.4.73"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.72（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.73（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -29,6 +29,7 @@ metadata:
 
 | 你在做什么 | 必读 | 可跳过 |
 | --- | --- | --- |
+| 判断工具是否可用、用加速命令替代手工步骤 | `references/tooling.md` | 其余 |
 | 写版本块、改呈现格式、发布前综合、体量门禁 | `references/release-synthesis.md`（呈现层唯一事实源） | — |
 | 定发布与推送顺序、判定 CI 通过 | `references/release-synthesis.md`「发布与推送编排」 | 其余 |
 | 写变更集条目、判 bump、语义分组 | `references/changelog-format.md`（记账层唯一事实源） | §4 多语言扩展 |
@@ -104,18 +105,3 @@ metadata:
 | 格式化时 stderr 报「归类后条目数由 N 降为 M，疑似丢失内容」 | 归类只应搬移条目，减少即疑似丢内容：核对该版本块是否含非纯条目分组（标题下先出现正文）或被保留分组；若已在流程第 2 步按净变更合并，条目减少属预期，对照折叠清单确认后忽略，否则按 references 的归类规则修回 |
 | 同一版本块同时出现「新增 X / 修改 X / 修复 X」，用户只需知道最终能力 | 按流程第 2 步做净变更合并：只折叠上一版不存在的能力；上一版已存在行为的修改 / 修复必须体现在最终条目中；输出折叠清单后再格式化 |
 | 一批改动含新增能力 / 参数，却整批按 `修复：` 前缀登记（整块落 `问题修复` 组） | 前缀按变更性质逐条定：新增命令 / 参数 / 产物用 `新增：`，缺陷纠正用 `修复：`；分组只看前缀、与 bump 正交，patch 也可挂 `新增：`（口径见 references「版本口径」） |
-
-## 可选加速（不构成依赖）
-
-⚠️ 工具探测顺序（先项目内、后全局）：先 `pnpm exec toolkit --help`（项目内安装优先，npm 项目等价 `npx toolkit --help`），失败再 `toolkit --help`（全局安装，官方推荐）；两者都不可用即工具未安装，按各步手工继续，**不安装、不阻塞**。探测成功后用对应前缀执行下列命令：
-
-- `toolkit release changeset add`：创建变更集（等价 changeset）
-- `toolkit release bump`：发版并按项目语言格式化分组标题
-- `toolkit release audit`：扫描待发布变更集，列出同对象「新增 + 修改 / 修复 / 优化」候选（只提示，不自动改写）
-- `toolkit release synthesize --draft`：按能力主题聚类变更集，输出主题草案、噪声候选与超限提示（只读，不改写）
-- `toolkit release check`：检查最新版本块的三段式结构、版本意图与过程性内容，失败设非零退出码（只读）
-- `toolkit release changelog`：默认只剥离类型前缀并格式化；`--history` 追溯归组既有版本块
-- `toolkit release changelog --history`：连带追溯改写历史版本块（用户主动要求修正历史块时才加，默认不动）
-- `toolkit release bump --lang <语言>`：切换输出语言（内置 zh / en，其余可配置扩展）
-- `toolkit task check`：扫 `.changeset/` 下待发布变更集并逐文件报出缺前缀条目与未加 `- ` 标记的裸行（流程第 1 步的早期自查入口，归档前的 `task check` 即含此项）
-- `toolkit skill install` / `toolkit skill status`：把本包 fxri-*技能分发到目标技能目录（`--scope` 缺省按 CLI 安装位置自动判定全局面 / 项目面；项目面真源落 `<仓库根>/.agents/skills/`、其余候选目录落入口薄壳，随仓库入库后队友 clone 即用）/ 查看链接、副本与项目面现场（技能随包同源分发，与 CLI 同一发布批次；技能内容版本独立编号，`skill status` 会打印各技能真源版本）

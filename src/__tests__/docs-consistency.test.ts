@@ -1213,19 +1213,28 @@ describe("文档一致性：全局规则文案与命令指引", () => {
   })
 })
 
-describe("文档一致性：项目内安装优先与技能探测顺序", () => {
-  it("技能探测顺序先项目内、后全局", () => {
+describe("文档一致性：项目内安装优先与可选加速标准块", () => {
+  it("三个技能的可选加速块统一为本地入口判断，不再执行探测链", () => {
+    const standard = [
+      "核心流程不依赖工具：可用时加速，不可用时按各步手工继续，不安装、不阻塞。",
+      "⚠️ 工具入口：先看项目根（或工作区根）是否存在 `node_modules/.bin/toolkit`（Windows 含 `.cmd` / `.ps1`）：",
+      "- 存在 → 按项目包管理器用项目内入口：pnpm 用 `pnpm exec toolkit <命令>`，npm 用 `npx toolkit <命令>`，Yarn 用 `yarn toolkit <命令>`（项目内版本优先）",
+      "- 不存在 → 直接用 `toolkit <命令>`（全局安装，官方推荐）；可先 `toolkit --help` 确认工具存在",
+      "- 两者都不可用即未安装：按各步手工继续，**不安装、不阻塞**",
+      "下列命令中的 `toolkit` 按选定的前缀执行：",
+      "- 关键路径用严格开关把工具缺失转为失败；非关键路径降级并提示，不静默。",
+    ]
     for (const file of [
       "skills/fxri-plan-recap/SKILL.md",
-      "skills/fxri-release-changelog/SKILL.md",
+      "skills/fxri-release-changelog/references/tooling.md",
       "skills/fxri-plan-task/references/tooling.md",
     ]) {
       const text = readDoc(file)
-      const local = text.indexOf("pnpm exec toolkit --help")
-      const global = text.indexOf("toolkit --help")
-      expect(local, `${file} 缺少项目内探测`).toBeGreaterThanOrEqual(0)
-      expect(global, `${file} 缺少全局探测`).toBeGreaterThanOrEqual(0)
-      expect(local, `${file} 探测顺序应先项目内、后全局`).toBeLessThan(global)
+      expect(text, `${file} 缺少可选加速标题`).toContain("可选加速（不构成依赖）")
+      for (const line of standard) expect(text, `${file} 可选加速标准块缺行：${line}`).toContain(line)
+      expect(text, `${file} 仍保留旧探测链`).not.toContain("pnpm exec toolkit --help")
+      expect(text, `${file} 仍保留旧探测链`).not.toContain("npx toolkit --help")
+      expect(text, `${file} 仍保留旧探测句`).not.toContain("探测顺序")
     }
   })
 

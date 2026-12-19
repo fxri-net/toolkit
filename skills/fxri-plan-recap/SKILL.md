@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.27"
+  version: "1.8.28"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.27（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.28（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -133,8 +133,14 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 
 ## 可选加速（不构成依赖）
 
-⚠️ 探测顺序：`pnpm exec toolkit --help`（项目内安装优先，npm 用 `npx toolkit --help`）→ `toolkit --help`（全局安装，官方推荐）。都不可用即手工继续，**不安装、不阻塞**；成功后按前缀执行：
+> 核心流程不依赖工具：可用时加速，不可用时按各步手工继续，不安装、不阻塞。
 
+⚠️ 工具入口：先看项目根（或工作区根）是否存在 `node_modules/.bin/toolkit`（Windows 含 `.cmd` / `.ps1`）：
+- 存在 → 按项目包管理器用项目内入口：pnpm 用 `pnpm exec toolkit <命令>`，npm 用 `npx toolkit <命令>`，Yarn 用 `yarn toolkit <命令>`（项目内版本优先）
+- 不存在 → 直接用 `toolkit <命令>`（全局安装，官方推荐）；可先 `toolkit --help` 确认工具存在
+- 两者都不可用即未安装：按各步手工继续，**不安装、不阻塞**
+
+下列命令中的 `toolkit` 按选定的前缀执行：
 - `toolkit task`：模式二全量索引（替代人工翻目录）；`toolkit task stats`：周期统计
 - `toolkit task archive`：模式一归档自动化（排他锁防并发；`--dry-run` 预演）
 - `toolkit task normalize`：模式三迁移核验（`--fix` 迁移 / 只读检查）
@@ -142,3 +148,4 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 - `toolkit charter context|status|upgrade|format`：按目标路径读取生效链与条文 / 项目公约体检 / 旧载体迁移 / 表格归一；`charter init --dir <目录>` 显式初始化，`format` 支持 `--check` 与 `--dry-run`
 - `toolkit skill install` / `skill status`：分发技能与查看现场（技能随包同源分发，与 CLI 同一发布批次；技能版本独立编号）
 - 任务目录按 `task.dir` 定位（默认 `.toolkit/task`；旧默认 `.tasks` 仅只读兼容至 2.1）；需要显式指定时加 `--dir <path>`（项目公约的 `context` / `status` / `format` 用 `--path <目标>`，`init --dir <目录>` 与 `upgrade --dir <任务目录>` 按显式目标操作）
+- 关键路径用严格开关把工具缺失转为失败；非关键路径降级并提示，不静默。
