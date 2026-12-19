@@ -112,6 +112,16 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     expect(css).not.toContain("max-width: 720px;")
   })
 
+  it("主题入口自动加载站点 site-theme 扩展，Layout 支持 heroAside.component 回落", () => {
+    writeDocsTheme(dir)
+    const entry = readFileSync(join(dir, "index.ts"), "utf8")
+    expect(entry).toContain('import.meta.glob("../site-theme/*.ts", { eager: true })')
+    expect(entry).toContain("enhanceApp")
+    const layout = readFileSync(join(dir, "Layout.vue"), "utf8")
+    expect(layout).toContain("frontmatter.heroAside.component")
+    expect(layout).toContain("<HeroAside v-else />")
+  })
+
   it("品牌段出现选择器或普通属性时报错，令牌声明仍放行", () => {
     writeDocsTheme(dir)
     const cssPath = join(dir, "custom.css")

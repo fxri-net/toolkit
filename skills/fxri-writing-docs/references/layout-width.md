@@ -42,6 +42,7 @@
 ## 可选：首页 hero 右侧展示
 
 - 首页 frontmatter 写 `heroAside`（`title` / `steps[]` / `note`），组件负责编号、角色标签、连接线与末步强调，内容由站点自填；
+- 站点自备卡片组件时，在 `docs/.vitepress/site-theme/` 放扩展模块（默认导出 `(app) => void`，主题入口构建期自动加载），注册组件后在 `heroAside.component` 指定全局注册名；未指定时回落默认流程卡，组件放站点 `docs/components/`；
 - 未配置时不提供插槽，hero 保持单栏；不能用无条件插槽，否则会被判定为双栏、正文被挤窄；
 - 双栏用 grid：左侧 `minmax(0, 1fr)` 自适应填满，右侧 `minmax(320px, 34%)` 按比例分配，列间距 48；< 960 隐藏右侧卡片；
 - 默认宽度只由 `theme/width-init.ts` 的 `DEFAULT_WIDTH` 决定（缺省 `wide`，可改 `narrow`），`themeConfig.fxri.defaultWidth` 与 head 条目都引用同一常量，不在站点配置另写字面量；

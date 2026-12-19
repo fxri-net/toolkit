@@ -36,7 +36,7 @@ toolkit docs theme check --dir <path>  # 指定主题目录（默认 <文档目�
 - `index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，其余模板文件原样覆盖。
 - 既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，配置缺注册项时直接给出片段。
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.8 */` 标记版本 （视觉调整升次版本、结构变更升主版本；同一未发布批次内同影响改动只升一次，后续结构变更再升主版本；跳级由版本增量检查拦截），`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.9 */` 标记版本 （视觉调整与向后兼容的扩展点升次版本，标记格式或品牌段语义变更升主版本；同一未发布批次内同影响改动只升一次，跳级由版本增量检查拦截），`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
 
 模板源码只导入 `vitepress` 与相对模块，不直接导入 `vue`；下游不需要额外安装 `vue` 或 `vue-tsc` 即可在 IDE 中解析组件依赖，VitePress 构建期会处理 Vue 运行时。
 
@@ -100,6 +100,24 @@ heroAside:
 
 步骤由各站自填，组件只负责编号、角色标签、连接线与末步强调；也可以继续用 `hero.image` 或自写组件替换。
 
+站点自备卡片组件时，在 `docs/.vitepress/site-theme/` 放扩展模块（默认导出 `(app) => void`，主题入口构建期自动加载），注册组件后在首页 frontmatter 用 `heroAside.component` 指定全局注册名；未指定时回落默认流程卡：
+
+```ts
+// docs/.vitepress/site-theme/hero-card.ts
+import HeroCard from "../../components/HeroCard.vue"
+
+export default (app: { component: (name: string, comp: unknown) => void }) => {
+  app.component("FxHeroCard", HeroCard)
+}
+```
+
+```yaml
+heroAside:
+  component: FxHeroCard
+```
+
+卡片组件放站点 `docs/components/`，样式用 `--fx-*` 令牌并写在组件内；`site-theme` 目录不在主题目录内，不参与 `docs theme check` 的模板比对。
+
 ### 响应式与表格
 
 公共段按 390 / 480 / 640 / 768 / 960 / 1280 / 1600 断点适配：标题与代码块流体字号、卡片 1 / 2 / 4 列、代码块块内横滑、图示可横滑。
@@ -126,8 +144,8 @@ export default defineConfig({
 
 | 文件 | 作用 | 站点可定制 |
 | --- | --- | --- |
-| `index.ts` | 扩展默认主题并挂载 Layout | 可，覆盖前自动备份 |
-| `Layout.vue` | 顶栏开关、首页 hero 插槽与表格增强 | 可，覆盖前自动备份 |
+| `index.ts` | 扩展默认主题、挂载 Layout 并自动加载站点 `site-theme` 扩展 | 可，覆盖前自动备份 |
+| `Layout.vue` | 顶栏开关、首页 hero 插槽（站点组件或默认流程卡）与表格增强 | 可，覆盖前自动备份 |
 | `components/WidthToggle.vue` | 宽窄开关与偏好存储 | 否，按模板覆盖 |
 | `components/HeroAside.vue` | 首页右侧流程卡渲染 | 否，按模板覆盖 |
 | `components/ResponsiveTables.vue` | 动态表格的运行时兜底与宽表可聚焦 | 否，按模板覆盖 |
@@ -139,9 +157,15 @@ export default defineConfig({
 
 `ConceptMap` / `ModelMap` / `TaskJourney`、`RuleComposer` 等本站内容组件不在通用主题内，放在站点 `docs/components/` 下。
 
-⚠️ 定制边界：颜色与间距走品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；站点私有样式写独立 CSS 文件并在站点入口引入。宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside` 或 `hero.image`。模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
+⚠️ 定制边界：颜色与间距走品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；站点私有样式写独立 CSS 文件并在站点入口引入。宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside`（默认流程卡或 `heroAside.component` 指定的站点组件）或 `hero.image`。模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
 
-⚠️ 从 2.7 升 2.8：跑一次 `toolkit docs theme write`，站点获得 hero 标题与副标题整宽显示（取消宽度上限），公共段分发说明同步为当前口径；不改站点配置。 ⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。 ⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。
+⚠️ 从 2.8 升 2.9：跑一次 `toolkit docs theme write`，站点获得 `heroAside.component` 与 `docs/.vitepress/site-theme/` 扩展点；不改站点配置。
+
+⚠️ 从 2.7 升 2.8：跑一次 `toolkit docs theme write`，站点获得 hero 标题与副标题整宽显示（取消宽度上限），公共段分发说明同步为当前口径；不改站点配置。
+
+⚠️ 从 2.6 升 2.7：跑一次 `toolkit docs theme write`，站点获得 480px 断点与 HeroAside 窄屏规则；不改站点配置。
+
+⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。
 
 从 2.4 及更早版本升级还会补齐 2.5 新增的 `Layout.vue`、`components/WidthToggle.vue`、`components/HeroAside.vue`、`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件。
 
