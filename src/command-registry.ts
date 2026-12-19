@@ -150,6 +150,7 @@ export const COMMAND_REGISTRY: readonly CommandEntry[] = [
   { path: "charter format", stage: "current" },
   { path: "charter init", stage: "current" },
   { path: "charter status", stage: "current" },
+  { path: "charter sync", params: "[--path <path>] [--agent <name>] [--agents <names>] [--check] [--dry-run] [--yes] [--format json]", stage: "current" },
   { path: "charter upgrade", stage: "current" },
 
   { path: "release", stage: "current" },

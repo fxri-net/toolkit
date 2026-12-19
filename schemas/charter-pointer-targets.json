@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "targets": [
+    { "agent": "codex", "type": "block", "path": "AGENTS.md", "detect": ["AGENTS.md"] },
+    { "agent": "opencode", "type": "block", "path": "AGENTS.md", "detect": ["AGENTS.md"] },
+    { "agent": "claude-code", "type": "block", "path": "CLAUDE.md", "detect": ["CLAUDE.md", ".claude"] },
+    { "agent": "gemini-cli", "type": "block", "path": "GEMINI.md", "detect": ["GEMINI.md", ".gemini"] },
+    { "agent": "qwen-code", "type": "block", "path": "QWEN.md", "detect": ["QWEN.md", ".qwen"] },
+    { "agent": "github-copilot", "type": "block", "path": ".github/copilot-instructions.md", "detect": [".github/copilot-instructions.md"] },
+    { "agent": "trae", "type": "file", "path": ".trae/rules/toolkit-charter.md", "detect": [".trae"] },
+    { "agent": "cursor", "type": "render", "path": ".cursor/rules/toolkit-charter.mdc", "header": "---\ndescription: 项目公约入口\nglobs:\nalwaysApply: true\n---", "detect": [".cursor"] },
+    { "agent": "cline", "type": "file", "path": ".clinerules/toolkit-charter.md", "detect": [".clinerules"] },
+    { "agent": "windsurf", "type": "file", "path": ".windsurf/rules/toolkit-charter.md", "detect": [".windsurf"] },
+    { "agent": "kiro-cli", "type": "file", "path": ".kiro/steering/toolkit-charter.md", "detect": [".kiro"] },
+    { "agent": "workbuddy", "type": "manual", "path": "", "note": "无文件入口，手动读取 .toolkit/charter/index.md" }
+  ]
+}

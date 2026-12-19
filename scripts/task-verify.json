@@ -132,6 +132,7 @@
     "src/usage/interactive.ts": ["src/__tests__/usage-interactive.test.ts"],
     "src/usage/adapters/dsh.ts": ["src/__tests__/usage-dsh.test.ts"],
     "src/charter/core.ts": ["src/__tests__/charter.test.ts"],
+    "src/charter/pointer.ts": ["src/__tests__/charter-pointer.test.ts"],
     "src/commands/charter.ts": ["src/__tests__/charter.test.ts"],
     "src/task/report.ts": ["src/__tests__/archive-brief.test.ts", "src/__tests__/task-report.test.ts"],
     "src/scope/project-root.ts": ["src/__tests__/multi-project-discovery.test.ts", "src/__tests__/workspace-unreadable.test.ts"],

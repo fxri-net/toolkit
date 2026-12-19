@@ -61,6 +61,10 @@ export const STATIC_VERSION_SURFACES = [
   batch("charter", "项目公约", "src/charter/format.ts", "CHARTER_MARKER_VERSION", {
     content: ["src/charter/format.ts"],
   }),
+  batch("charter-pointer", "项目公约指针", "src/charter/pointer.ts", "CHARTER_POINTER_SCHEMA_VERSION", {
+    content: ["src/charter/pointer.ts", "schemas/charter-pointer-targets.json"],
+    mirrors: [{ kind: "json", file: "schemas/charter-pointer-targets.json", field: "schemaVersion" }],
+  }),
   batch("skill-shell", "技能薄壳", "src/skill/source/artifact.ts", "SKILL_SHELL_VERSION", {
     content: ["src/skill/source/artifact.ts"],
   }),

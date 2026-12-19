@@ -17,7 +17,7 @@
 | `toolkit scope` | 作用域：按项目 / 目录判定技能是否生效（默认全域生效） | `status` / `allow` / `deny` / `remove` / `default` / `reset` / `profile` / `guard`（裸命令进交互，详见 scope 页） | [作用域](./cli/scope) |
 | `toolkit skill` | AI 技能分发：安装、状态、卸载、来源与版本 | `install` / `status` / `uninstall` / `source` / `bump` / `lint` | [技能分发](./cli/skill) · [技能校验](./cli/skill-lint) |
 | `toolkit usage` | 技能使用情况：开关、统计与导出 | `show` / `data` / `config` / `setup` / `record` | [技能使用情况](./cli/usage) |
-| `toolkit charter` | 项目公约：按路径路由、显式初始化、形态归一、只读体检与旧数据迁移 | `context` / `init` / `format` / `status` / `upgrade` | [项目公约](./cli/charter) |
+| `toolkit charter` | 项目公约：按路径路由、显式初始化、形态归一、只读体检、只读兜底指针与旧数据迁移 | `context` / `init` / `format` / `status` / `sync` / `upgrade` | [项目公约](./cli/charter) |
 | `toolkit release` | 多语言 CHANGELOG 与发版 | `status` / `bump` / `changelog` / `mirror` / `publish` / `audit` / `changeset` | [发版与更新日志](./cli/release) |
 | `toolkit upgrade` | 旧工程与本机契约数据升级：配置、脚本、技能旧名、项目公约与版本，含预演与复检 | — | [升级迁移](./cli/upgrade) |
 | `toolkit trash` | 项目内回收站：查看、恢复与清理 | `list` / `restore` / `prune` / `stats` | [回收站](./cli/trash) |
@@ -44,7 +44,7 @@
 | 看分发形态会怎么落 | `toolkit skill install --dry-run`（只读预览，不写文件） |
 | 同步 / 移除全局规则 | `toolkit rule compose`（首次组合并同步）→ `toolkit rule apply`（后续刷新）→ `toolkit rule remove`（只移除本工具产物） |
 | 复制全局规则 | `toolkit rule compose`（按需 `--preset` / `--module`；`--copy` 仅复制到剪贴板） |
-| 项目公约 | `toolkit charter context` / `status` → `init`（显式） / `format` / `upgrade` |
+| 项目公约 | `toolkit charter context` / `status` → `init`（显式） / `format` / `sync`（可选兜底指针） / `upgrade` |
 | 排查配置 | `toolkit config status`（不打印配置值）→ `toolkit config get <key> --explain`（看来源层与覆盖链） |
 | 改配置 | `toolkit config set <key> <value>`（`--layer` 选层；非交互加 `--yes`），删除用 `config unset` |
 | 工具升级后 / 从 1.x 升级 | `toolkit status` 出现升级提示 → 项目内跑 `toolkit upgrade`（预览后确认，含本机数据版本）→ 再 `toolkit status` 复检 |
@@ -66,7 +66,7 @@
 | `toolkit scope` | 状态优先向导 | 输出状态摘要与子命令提示，退出 0 | `--interactive`（无终端时按无交互退出码结束，见 [退出码](./cli/exit-codes)） | `status --format json` |
 | `toolkit skill` | 打印本域帮助 | 同左，退出 0 | `skill mount` 需交互（非 TTY 退 2） | 多数子命令 `--format json`（`mount` 等除外） |
 | `toolkit usage` | 交互菜单 | 输出 `show` 摘要与子命令提示，退出 0 | `usage setup --interactive`（无终端时按无交互退出码结束，见 [退出码](./cli/exit-codes)） | `show` / `show stats` / `data doctor` 等 `--format json` |
-| `toolkit charter` | 打印本域帮助 | 同左，退出 0 | 无 | `context` / `init` / `format` / `status` / `upgrade` 的 `--format json` |
+| `toolkit charter` | 打印本域帮助 | 同左，退出 0 | 无 | `context` / `init` / `format` / `status` / `sync` / `upgrade` 的 `--format json` |
 | `toolkit release` | 默认 `status` 只读概览 | 同左，退出 0 | 无 | `status` / `changeset list` 等 `--format json` |
 | `toolkit trash` | 列出回收站条目 | 同左，退出 0 | 无 | `list` / `restore` / `prune` / `stats --format json` |
 | `toolkit concept` | 列出概念目录 | 同左，退出 0 | 无 | `list` / `route <原话> --format json` / `show <名称|id> --format json` |

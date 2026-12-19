@@ -4,7 +4,7 @@ title: 项目公约（charter）
 
 # 项目公约（charter）
 
-> 项目公约（Charter）的读取路由、显式初始化、表格与索引单元格归一、只读体检与旧数据迁移。数据固定在项目根 `.toolkit/charter/`，按目标路径祖先链分层生效；路由与体检只读，不自动初始化。
+> 项目公约（Charter）的读取路由、显式初始化、表格与索引单元格归一、只读体检、只读兜底指针与旧数据迁移。数据固定在项目根 `.toolkit/charter/`，按目标路径祖先链分层生效；路由与体检只读，不自动初始化。
 
 ```bash
 toolkit charter context --path . --format json # 只读：解析生效链与索引条目（JSON 输出）
@@ -14,18 +14,21 @@ toolkit charter format --check        # 只读校验形态与单元格；需归�
 toolkit charter format --dry-run      # 预演：只报告将归一的文件与行数
 toolkit charter status --path ./repo  # 只读体检：公约层、旧任务区公约残留、旧版规范入口壳与忽略规则
 toolkit charter status --format json  # JSON 输出：层、条目、主题分册、体检项与结论
+toolkit charter sync --agent claude-code --yes # 可选：为指定 agent 写入只读兜底指针
+toolkit charter sync --check          # 只读检测已启用兜底指针的漂移
 toolkit charter upgrade --dry-run     # 预演：旧任务区公约迁移到 .toolkit/charter/ 并清理旧版规范入口壳
 toolkit charter upgrade               # 执行旧数据迁移（保留条目、历史与退休记录）
 ```
 
-裸 `toolkit charter` 打印本域帮助（列出 5 个子命令）。
+裸 `toolkit charter` 打印本域帮助（列出 6 个子命令）。
 
 | 子命令 | 行为 |
 | --- | --- |
 | `context` | 按目标路径解析生效链与索引条目，`--topic` 返回各层命中分册原文；默认只读 |
 | `init` | 显式初始化 `.toolkit/charter/index.md` 骨架；必须用 `--dir` 指定目标目录 |
 | `format` | 归一公约表格紧凑形态与索引表可确定单元格（链接化 / 去包裹 / 去引号）；`--check` 只读校验，`--dry-run` 只报告不写盘 |
-| `status` | 只读体检：公约层、旧任务区公约残留、旧版规范入口壳、AGENTS 指针块与 gitignore 覆盖 |
+| `status` | 只读体检：公约层、旧任务区公约残留、旧版规范入口壳、AGENTS 指针块、gitignore 覆盖与兜底指针状态 |
+| `sync` | 可选：为指定 agent 写入项目公约只读兜底指针；不自动创建，不默认全写；`--check` 只读检测漂移 |
 | `upgrade` | 把旧任务区公约迁移到 `.toolkit/charter/` 并清理旧版规范入口壳；`--check` 与 `--dry-run` 只读 |
 
 ## 数据模型
@@ -72,8 +75,21 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--format json` 输出统一信封。
 - 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；新旧载体并存时提示旧载体待清理。单一事实源的链接、行内代码与裸路径沿用 `format` 的来源判活口径，真实缺失的相对来源会告警。
-- `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings` 与 `summary`。
-- 文本首行给一句话结论，再列生效链与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约时只回单条结论。
+- `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings`、`summary` 与 `pointer`（`enabled`、`agents[]`、`drift[]`）。
+- 文本首行给一句话结论，再列生效链、指针状态与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约时只回单条结论。
+
+### 只读兜底指针（sync）
+
+- 可选增强：官方推荐安装完整工具与技能；指针是兜底，先检测 `fxri-base-charter` 技能是否存在，存在则按该技能路由读取，不存在时才直接读 `.toolkit/charter/index.md`。
+- 不自动创建：`charter init` 不写指针；`charter sync` 必须显式指定 agent（`--agent <name>` 可重复，或 `--agents <names>` 逗号分隔）；不默认全写。
+- 无参数：TTY 多选 agent（默认全不选，ESC 取消，预览后确认）；非 TTY 报错给用法与可用 agent，退出码 2，不写文件。
+- 写入前预览并确认；`--yes` 跳过确认（非交互写入必填）；`--dry-run` 只预览。
+- `--check` 只读检测已启用指针的漂移：未启用退出码 0，漂移退出码 1。
+- 指针内容：`toolkit-charter-pointer` 命名空间区块，采用触发式文案（触发条件 + 读取顺序 + 不适用于），含 `schemaVersion`、兜底入口路径与 `由 toolkit 生成` 归属；不含 toolkit 版本、能力清单、技能内部命令或技能正文。
+- 目标矩阵：`schemas/charter-pointer-targets.json` 只作目录（`block` 共享入口写区块、`file` 专用规则文件、`render` 带 frontmatter 的渲染文件、`manual` 无文件入口）。
+- 同路径多 agent 去重，只写一次；未知 agent 报错并给可用列表；旧载体提示先 `charter upgrade`。
+- 共享入口（`block`）前置写入：无区块时置于文件顶部，已有区块原位更新，保留用户内容与行尾；专用文件已存在且非本工具生成时冲突不覆盖；标记损坏报错不覆盖。
+- `data` 含 `mode`（`sync` / `check`）、`target`、`charterRoot`、`dryRun`、`items[]`（`agent`、`agents`、`path`、`action` / `status`、`message`）、`written`、`skipped`、`failed`；`--check` 另含 `enabled`、`agents[]`、`drift[]`。
 
 ### 旧数据迁移（upgrade）
 
@@ -86,8 +102,8 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 
 ## 只读边界
 
-- 只读操作：`context`、`status`、`format --check`、`format --dry-run`、`upgrade --check`、`upgrade --dry-run` 均不写盘。
-- 写操作只在显式 `init`、未带 `--check` / `--dry-run` 的 `format` 与 `upgrade` 时发生，且仅作用于上述公约路径与旧版规范入口壳清理。
+- 只读操作：`context`、`status`、`format --check`、`format --dry-run`、`sync --check`、`sync --dry-run`、`upgrade --check`、`upgrade --dry-run` 均不写盘。
+- 写操作只在显式 `init`、未带 `--check` / `--dry-run` 的 `format`、`sync`（显式指定 agent）与 `upgrade` 时发生，且仅作用于上述公约路径、旧版规范入口壳清理与指定 agent 的兜底指针。
 - 扁平文本输出走 stdout，告警与失败提示走 stderr；`--format json` 走统一信封（字段见 [输出约定](../cli#输出约定)）。
 
 ## 相关页面

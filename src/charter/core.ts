@@ -21,6 +21,7 @@ import { normalizeIndexCells } from "./cells"
 import { findMissingSourceRefs, parseSourceRefs, resolveSourceRef } from "./source-refs"
 import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { resolveCarrierRoot } from "./status"
+import { inspectCharterPointers, type CharterPointerInspectReport } from "./pointer"
 import { resolveTaskDirInfo, resolveTaskPath } from "../task/paths"
 import { isProjectRoot } from "../scope/project-root"
 import { DEFAULT_TASK_DIR, LEGACY_TASK_DIR, LEGACY_TASK_REMOVE_RELEASE } from "../task/defaults"
@@ -357,6 +358,7 @@ export interface CharterStatusReport {
   items: CharterStatusItem[]
   warnings: number
   summary: string
+  pointer: CharterPointerInspectReport
 }
 
 function ancestors(start: string): string[] {
@@ -407,6 +409,14 @@ export function charterStatus(target = process.cwd()): CharterStatusReport {
       }
     }
   }
+  const pointer = inspectCharterPointers(target)
+  for (const item of pointer.drift) {
+    items.push({
+      level: "warn",
+      scope: "项目公约",
+      message: `项目公约指针漂移：${item.path || item.agent}（${item.message ?? item.status}）；运行 toolkit charter sync --agent ${item.agent} 修复`,
+    })
+  }
   const warnings = items.filter((item) => item.level === "warn").length
   const views = layers.map((layer) => ({
     dir: layer.dir,
@@ -419,7 +429,7 @@ export function charterStatus(target = process.cwd()): CharterStatusReport {
     layers.length === 0
       ? "未找到项目公约"
       : `项目公约 ${layers.length} 层，共 ${views.reduce((sum, view) => sum + view.entries, 0)} 条，${warnings === 0 ? "无待处理项" : `${warnings} 项待处理`}`
-  return { initialized: layers.length > 0, target: resolve(target), layers: views, items, warnings, summary }
+  return { initialized: layers.length > 0, target: resolve(target), layers: views, items, warnings, summary, pointer }
 }
 
 export interface CharterUpgradeReport {

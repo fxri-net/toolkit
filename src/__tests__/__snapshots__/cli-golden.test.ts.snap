@@ -138,7 +138,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
   scope：allow、default、deny、guard、profile、remove、reset、status
   skill：bump、install、lint、list、mount、reconcile、route、source、source notify、source refresh、source remove、status、uninstall
   usage：config、config capture、config channel、config origins、config scope、config storage、config upload、config upload send、config upload setup、config upload status、data、data dedupe、data doctor、data export、data import、data purge、data rebuild、flush、ingest、log、record、setup、setup hooks、setup hooks install、setup hooks remove、setup hooks status、setup init、setup uninstall、show、show stats
-  charter：context、format、init、status、upgrade
+  charter：context、format、init、status、sync、upgrade
   release：audit、bump、changelog、changeset、changeset add、changeset init、changeset list、changeset pre、changeset status、changeset tag、check、mirror、publish、status、synthesize
   upgrade
   trash：list、prune、restore、stats

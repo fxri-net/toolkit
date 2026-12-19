@@ -645,6 +645,112 @@ describe("顶层命令与外部域", () => {
     expect(r.code).toBe(0)
   })
 
+  describe("charter sync 只读兜底指针", () => {
+    function makeCharterProject(name: string): string {
+      const dir = join(sandbox, `charter-pointer-${name}`)
+      rmSync(dir, { recursive: true, force: true })
+      mkdirSync(join(dir, ".toolkit", "charter"), { recursive: true })
+      writeFileSync(join(dir, ".toolkit", "charter", "index.md"), "<!-- toolkit-charter: v1.0 -->\n\n# 项目协作规范索引\n", "utf8")
+      return dir
+    }
+
+    it("非交互无参数：报错给用法与可用 agent，退出码 2，不写文件", async () => {
+      const dir = makeCharterProject("no-args")
+      const r = await runCli(["charter", "sync", "--path", dir])
+      expect(r.code).toBe(2)
+      expect(r.err.join("\n")).toContain("非交互环境需要显式指定 agent")
+      expect(r.err.join("\n")).toContain("claude-code")
+      expect(existsSync(join(dir, "CLAUDE.md"))).toBe(false)
+    })
+
+    it("显式 agent 写入：只写指定入口，JSON 输出稳定字段", async () => {
+      const dir = makeCharterProject("write")
+      const r = await runCli(["charter", "sync", "--path", dir, "--agent", "claude-code", "--yes", "--format", "json"])
+      expect(r.code).toBe(0)
+      const payload = JSON.parse(r.log.join("\n")) as { command: string; data: { mode: string; written: number; items: Array<{ agent: string; action: string }> } }
+      expect(payload.command).toBe("charter sync")
+      expect(payload.data.mode).toBe("sync")
+      expect(payload.data.written).toBe(1)
+      expect(payload.data.items[0]).toMatchObject({ agent: "claude-code", action: "create" })
+      expect(existsSync(join(dir, "CLAUDE.md"))).toBe(true)
+      expect(existsSync(join(dir, "GEMINI.md"))).toBe(false)
+    })
+
+    it("非交互写入缺 --yes：退出码 2，不写文件", async () => {
+      const dir = makeCharterProject("no-yes")
+      const r = await runCli(["charter", "sync", "--path", dir, "--agent", "claude-code"])
+      expect(r.code).toBe(2)
+      expect(r.err.join("\n")).toContain("--yes")
+      expect(existsSync(join(dir, "CLAUDE.md"))).toBe(false)
+    })
+
+    it("预演不写盘；未知 agent 报错；manual agent 提示手动读取", async () => {
+      const dir = makeCharterProject("dry")
+      const dry = await runCli(["charter", "sync", "--path", dir, "--agent", "claude-code", "--dry-run"])
+      expect(dry.code).toBe(0)
+      expect(dry.log.join("\n")).toContain("[预演]")
+      expect(existsSync(join(dir, "CLAUDE.md"))).toBe(false)
+
+      const unknown = await runCli(["charter", "sync", "--path", dir, "--agent", "unknown", "--yes"])
+      expect(unknown.code).toBe(1)
+      expect(unknown.err.join("\n")).toContain("未知 agent")
+
+      const manual = await runCli(["charter", "sync", "--path", dir, "--agent", "workbuddy", "--yes"])
+      expect(manual.code).toBe(0)
+      expect(manual.log.join("\n")).toContain("手动读取")
+    })
+
+    it("--check：未启用退出 0；已同步退出 0；漂移退出 1", async () => {
+      const dir = makeCharterProject("check")
+      const none = await runCli(["charter", "sync", "--path", dir, "--check"])
+      expect(none.code).toBe(0)
+      expect(none.log.join("\n")).toContain("未启用项目公约兜底指针")
+
+      await runCli(["charter", "sync", "--path", dir, "--agent", "claude-code", "--yes"])
+      const synced = await runCli(["charter", "sync", "--path", dir, "--check"])
+      expect(synced.code).toBe(0)
+      expect(synced.log.join("\n")).toContain("已同步")
+
+      const file = join(dir, "CLAUDE.md")
+      writeFileSync(file, readFileSync(file, "utf8").replace("兜底入口", "被手改"), "utf8")
+      const drifted = await runCli(["charter", "sync", "--path", dir, "--check"])
+      expect(drifted.code).toBe(1)
+      expect(drifted.log.join("\n")).toContain("待同步")
+    })
+
+    it("TTY 交互多选默认不选，选中后确认写入", async () => {
+      const dir = makeCharterProject("tty")
+      setTty(true)
+      try {
+        const prompts = await import("@inquirer/prompts")
+        const checkbox = prompts.checkbox as unknown as { mockResolvedValueOnce: (value: string[]) => void }
+        checkbox.mockResolvedValueOnce(["claude-code"])
+        const r = await runCli(["charter", "sync", "--path", dir])
+        expect(r.code).toBe(0)
+        expect(existsSync(join(dir, "CLAUDE.md"))).toBe(true)
+      } finally {
+        restoreTty()
+      }
+    })
+
+    it("charter status 显示指针状态；JSON 带 pointer 字段", async () => {
+      const dir = makeCharterProject("status")
+      const before = await runCli(["charter", "status", "--path", dir])
+      expect(before.code).toBe(0)
+      expect(before.log.join("\n")).toContain("指针：未启用（可选）")
+
+      await runCli(["charter", "sync", "--path", dir, "--agent", "claude-code", "--yes"])
+      const after = await runCli(["charter", "status", "--path", dir])
+      expect(after.code).toBe(0)
+      expect(after.log.join("\n")).toContain("指针：已启用（兜底）")
+
+      const json = await runCli(["charter", "status", "--path", dir, "--format", "json"])
+      const payload = JSON.parse(json.log.join("\n")) as { data: { pointer: { enabled: boolean; drift: unknown[] } } }
+      expect(payload.data.pointer.enabled).toBe(true)
+      expect(payload.data.pointer.drift).toEqual([])
+    })
+  })
+
   it("旧命令 convention：命中移除提示并以非 0 退出，不执行旧逻辑", async () => {
     const r = await runCli(["convention", "status"])
     expect(r.code).toBe(1)

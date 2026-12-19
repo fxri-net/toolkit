@@ -132,6 +132,7 @@
 | F-28 | 技能内重复条文 | `references/*`（包内） | 散文单源 + 指针 | SKILL 只留要点 | B1 |
 | F-29 | 文档索引目标页集合 | 两份索引（包内 + 文档站） | 机检 | 只校验集合一致，不生成 | B3 |
 | F-30 | 概念目录与参考实现 | `concepts/catalog.json`、`concepts/reference.json`（包内） | 契约 + 机检 | 概念本体与参考实现分层，各自 schema 与 CLI 同源；测试从 schema 读取 required / 枚举，并扫描正文的本仓标记 | B3 |
+| F-31 | 项目公约指针目标矩阵 | `schemas/charter-pointer-targets.json`（包内） | 契约 + 机检 | agent 名以 `schemas/agents.json` 为准、同路径去重、`loadCharterPointerTargets` 校验 | B3 |
 
 ## C-49. 工具与技能离线自包含
 
