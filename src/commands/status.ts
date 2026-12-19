@@ -21,7 +21,7 @@ import {
 import { assertJsonFormat, jsonEnvelope } from "../json-output"
 import { line } from "../term-style"
 import { inspectWorkspaceShell, type WorkspaceShellInspection } from "../workspace/shell"
-import { currentAgentProjectDir } from "../skill/project-dirs"
+import { currentAgentProjectDir, existingProjectSkillDirs } from "../skill/project-dirs"
 import { printJson } from "./shared"
 
 export interface StatusOptions {
@@ -65,12 +65,11 @@ function shellLine(shell: WorkspaceShellInspection): string {
   return `根路由壳：${label}${detail.length > 0 ? `（${detail.join("；")}）` : ""}`
 }
 
-// 当前 agent 项目技能目录：缺失时给一行提示，不参与退出码
-function agentDirLine(report: StatusReport): string | null {
-  const dir = currentAgentProjectDir(report.project.root)
-  if (!dir) return null
-  const missing = !existsSync(join(report.project.root, dir))
-  return `当前 agent 技能目录：${dir}（${missing ? "缺失，可按需创建" : "存在"}）`
+// 项目面技能目录：只列实际存在的目录，缺失属正常默认态，不输出缺失提示，不参与退出码
+function projectSkillLine(report: StatusReport): string | null {
+  const dirs = existingProjectSkillDirs(report.project.root)
+  if (dirs.length === 0) return null
+  return `项目面技能：${dirs.join("、")}`
 }
 
 // 体检失败不让 status 崩溃：转成一条 error 级现场，仍按只读展示
@@ -101,8 +100,8 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     console.log(`起点：${foldHome(report.cwd)}`)
     console.log(projectLine(report, null))
     if (shell) console.log(shellLine(shell))
-    const workspaceAgent = agentDirLine(report)
-    if (workspaceAgent) console.log(workspaceAgent)
+    const workspaceSkills = projectSkillLine(report)
+    if (workspaceSkills) console.log(workspaceSkills)
     console.log("")
     console.log("当前目录是多仓工作区（自身无仓库），无法唯一确定项目：")
     for (const repoLine of workspaceRepoLines(report.project.workspace ?? [], true)) console.log(repoLine)
@@ -116,8 +115,8 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
     console.log(`当前目录未初始化：未找到任务区 ${report.taskDir}`)
     console.log(projectLine(report, inference))
     if (shell) console.log(shellLine(shell))
-    const uninitAgent = agentDirLine(report)
-    if (uninitAgent) console.log(uninitAgent)
+    const uninitSkills = projectSkillLine(report)
+    if (uninitSkills) console.log(uninitSkills)
     if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
     console.log(line.hint("下一步：运行 toolkit task init 创建任务区；需要项目公约时运行 toolkit charter init --dir <项目目录>"))
     return
@@ -126,8 +125,8 @@ function printStatusText(report: StatusReport, inference: WorkspaceChoice | null
   console.log(`起点：${foldHome(report.cwd)}`)
   console.log(projectLine(report, inference))
   if (shell) console.log(shellLine(shell))
-  const agentLine = agentDirLine(report)
-  if (agentLine) console.log(agentLine)
+  const skillLine = projectSkillLine(report)
+  if (skillLine) console.log(skillLine)
   if (inference) console.log(line.hint("按推断选中的项目，可在命令后加 --project 覆盖"))
   console.log("")
   report.sections.forEach((section) => {

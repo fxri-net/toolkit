@@ -83,10 +83,15 @@ export function currentAgentProjectDir(cwd: string, env: NodeJS.ProcessEnv = pro
   return registryProjectDir.get(name) ?? null
 }
 
+// 已存在的项目级技能目录：只列实际存在的目录；项目面技能可选，缺失属正常默认态，不作为缺失提示依据
+export function existingProjectSkillDirs(cwd: string): string[] {
+  return PROJECT_SKILL_DIRS.filter((rel) => existsSync(join(cwd, rel)))
+}
+
 // 解析落点：全部已存在的项目级技能目录（多 agent 混用团队各写一份，互不覆盖）；一个都不存在时回落中立共识目录
 // 只在已有目录内落盘，不为使用者未安装的 agent 凭空创建目录；includeCurrentAgent 时把当前 agent 的目录纳入（可新建）
 export function resolveProjectSkillDirs(cwd: string, options: { includeCurrentAgent?: boolean; env?: NodeJS.ProcessEnv } = {}): string[] {
-  const dirs = PROJECT_SKILL_DIRS.filter((rel) => existsSync(join(cwd, rel)))
+  const dirs = existingProjectSkillDirs(cwd)
   if (options.includeCurrentAgent) {
     const current = currentAgentProjectDir(cwd, options.env)
     if (current && !dirs.includes(current)) dirs.push(current)

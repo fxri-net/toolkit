@@ -315,16 +315,41 @@ describe("runStatus 输出与退出码", () => {
     expect(process.exitCode).toBe(0)
   })
 
-  it("当前 agent 技能目录缺失时给出提示，且不改变退出码", () => {
+  it("项目面技能目录缺失时不提示，存在时列出目录，且不改变退出码", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
-    process.chdir(makeDir(true))
+    const dir = makeDir(true)
+    process.chdir(dir)
     const previous = process.env.FX_TOOLKIT_AGENT
     process.env.FX_TOOLKIT_AGENT = "workbuddy"
     try {
       runStatus({}, "1.2.3")
-      const output = log.mock.calls.map((call) => call.join(" ")).join("\n")
-      expect(output).toContain("当前 agent 技能目录：.workbuddy/skills（缺失")
+      const missingOutput = log.mock.calls.map((call) => call.join(" ")).join("\n")
+      expect(missingOutput).not.toContain("当前 agent 技能目录")
+      expect(missingOutput).not.toContain("缺失，可按需创建")
+      expect(missingOutput).not.toContain("项目面技能：")
       expect(process.exitCode).toBe(0)
+
+      log.mockClear()
+      runStatus({ format: "json" }, "1.2.3")
+      const before = JSON.parse(log.mock.calls.map((call) => call.join(" ")).join("\n")) as {
+        data: { agentSkillDir: string | null; agentSkillDirMissing: boolean }
+      }
+      expect(before.data.agentSkillDir).toBe(".workbuddy/skills")
+      expect(before.data.agentSkillDirMissing).toBe(true)
+
+      mkdirSync(join(dir, ".workbuddy", "skills"), { recursive: true })
+      log.mockClear()
+      runStatus({}, "1.2.3")
+      const existingOutput = log.mock.calls.map((call) => call.join(" ")).join("\n")
+      expect(existingOutput).toContain("项目面技能：.workbuddy/skills")
+
+      log.mockClear()
+      runStatus({ format: "json" }, "1.2.3")
+      const after = JSON.parse(log.mock.calls.map((call) => call.join(" ")).join("\n")) as {
+        data: { agentSkillDir: string | null; agentSkillDirMissing: boolean }
+      }
+      expect(after.data.agentSkillDir).toBe(".workbuddy/skills")
+      expect(after.data.agentSkillDirMissing).toBe(false)
     } finally {
       if (previous === undefined) delete process.env.FX_TOOLKIT_AGENT
       else process.env.FX_TOOLKIT_AGENT = previous

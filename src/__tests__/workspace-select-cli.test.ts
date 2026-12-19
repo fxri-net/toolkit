@@ -112,7 +112,7 @@ describe("工作区只读命令（CLI 契约）", () => {
     expect(project.agentSkillCandidates.find((item) => item.dir === ".agents/skills")?.exists).toBe(true)
   })
 
-  it("workspace context 未识别 agent 时只报目录统计，不猜具体目录", { timeout: 30000 }, async () => {
+  it("workspace context 未识别 agent 时不输出缺目录提示，只列项目面技能现场", { timeout: 30000 }, async () => {
     const repo = makeRepo("repo")
     // 清掉所有 agent 信号，模拟未配置的现场
     const keys = ["FX_TOOLKIT_AGENT", "FX_TOOLKIT_USAGE_AGENT", "TRAE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CONFIG_DIR"]
@@ -122,10 +122,9 @@ describe("工作区只读命令（CLI 契约）", () => {
       const { code, out } = await runCli(["workspace", "context", "--cwd", repo])
       expect(code).toBe(0)
       const text = out.join("\n")
-      expect(text).toContain("当前 agent 未识别")
-      expect(text).toContain("未创建")
-      // 不凭空给出某个具体目录的「缺失」结论
-      expect(text).not.toContain("当前 agent 技能目录：")
+      expect(text).toContain("项目面技能：无")
+      expect(text).not.toContain("当前 agent")
+      expect(text).not.toContain("缺失，可按需创建")
     } finally {
       for (const [key, value] of saved) {
         if (value === undefined) delete process.env[key]
@@ -134,17 +133,24 @@ describe("工作区只读命令（CLI 契约）", () => {
     }
   })
 
-  it("显式指定 agent 时给出其项目技能目录与缺失提示", { timeout: 30000 }, async () => {
+  it("显式指定 agent 时不提示目录缺失，目录存在时列入项目面技能", { timeout: 30000 }, async () => {
     const repo = makeRepo("repo")
     const saved = process.env.FX_TOOLKIT_AGENT
     process.env.FX_TOOLKIT_AGENT = "workbuddy"
     try {
-      const { code, out } = await runCli(["workspace", "context", "--cwd", repo])
-      expect(code).toBe(0)
-      const text = out.join("\n")
-      expect(text).toContain("当前 agent 技能目录：.workbuddy/skills")
-      expect(text).toContain("缺失")
-      expect(text).not.toContain("当前 agent 未识别")
+      const first = await runCli(["workspace", "context", "--cwd", repo])
+      expect(first.code).toBe(0)
+      const firstText = first.out.join("\n")
+      expect(firstText).toContain("项目面技能：无")
+      expect(firstText).not.toContain("当前 agent 技能目录")
+      expect(firstText).not.toContain("缺失，可按需创建")
+
+      mkdirSync(join(repo, ".workbuddy", "skills"), { recursive: true })
+      const second = await runCli(["workspace", "context", "--cwd", repo])
+      expect(second.code).toBe(0)
+      const secondText = second.out.join("\n")
+      expect(secondText).toContain("项目面技能：.workbuddy/skills")
+      expect(secondText).not.toContain("当前 agent 技能目录")
     } finally {
       if (saved === undefined) delete process.env.FX_TOOLKIT_AGENT
       else process.env.FX_TOOLKIT_AGENT = saved
