@@ -18,7 +18,7 @@ cp templates/docs-site/tsconfig.example.json docs/tsconfig.json
 
 - 通用（保持接线）：`fxriMarkdownTables`、`widthInitHeadEntry`、`themeConfig.fxri.defaultWidth: DEFAULT_WIDTH`、sitemap 404 排除、中文界面文案、`outline` / `docFooter` / `lastUpdated` 文案。
 - 个性化（按站点替换）：`SITE_NAME` / `SITE_DESC`、`base`、`githubRepo` / `siteUrl`、页脚、logo 与 og 图、hero / features 内容、`docs/site-nav.json`。
-- 骨架只含结构与占位符：首页示例中的角色、步骤、能力、链接全部由使用方替换，不预设业务；`heroAside` 是可选通用侧栏卡片。
+- 骨架只含结构与占位符：首页示例中的角色、步骤、能力、链接全部由使用方替换，不预设业务；`heroCard` 是可选通用侧栏卡片，需在站点 `docs/.vitepress/site-theme/` 注册卡片组件并用 `heroCard.component` 指定，主题只提供统一容器、宽度规则与 `.fx-hero-card` 卡片外壳。
 
 `docs theme check` 会核对 `themeConfig.fxri.defaultWidth` 是否引用 `DEFAULT_WIDTH`；缺失时只告警并给出可复制片段。
 可选体积守卫按团队需要自行加入，不属于主题模板。

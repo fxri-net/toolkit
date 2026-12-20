@@ -9,11 +9,11 @@
   "include": ["**/*.ts", "**/*.mts", "**/*.d.ts", "../types/**/*.d.ts"],
   "files": [
     ".vitepress/theme/Layout.vue",
-    ".vitepress/theme/components/HeroAside.vue",
     ".vitepress/theme/components/ResponsiveTables.vue",
     ".vitepress/theme/components/WidthToggle.vue",
     ".vitepress/theme/components/diagrams/DiagramFrame.vue",
     ".vitepress/theme/components/diagrams/DiagramNode.vue",
+    "components/HeroCard.vue",
     "components/RuleComposer.vue",
     "components/diagrams/ConceptMap.vue",
     "components/diagrams/TaskJourney.vue",

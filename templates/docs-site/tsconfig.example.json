@@ -9,7 +9,6 @@
   "include": ["**/*.ts", "**/*.mts", "**/*.d.ts"],
   "files": [
     ".vitepress/theme/Layout.vue",
-    ".vitepress/theme/components/HeroAside.vue",
     ".vitepress/theme/components/ResponsiveTables.vue",
     ".vitepress/theme/components/WidthToggle.vue",
     ".vitepress/theme/components/diagrams/DiagramFrame.vue",

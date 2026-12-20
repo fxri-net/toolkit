@@ -41,10 +41,12 @@
 
 ## 可选：首页 hero 右侧展示
 
-- 首页 frontmatter 写 `heroAside`（`title` / `steps[]` / `note`），组件负责编号、角色标签、连接线与末步强调，内容由站点自填；
-- 站点自备卡片组件时，在 `docs/.vitepress/site-theme/` 放扩展模块（默认导出 `(app) => void`，主题入口构建期自动加载），注册组件后在 `heroAside.component` 指定全局注册名；未指定时回落默认流程卡，组件放站点 `docs/components/`；
-- 未配置时不提供插槽，hero 保持单栏；不能用无条件插槽，否则会被判定为双栏、正文被挤窄；
-- 双栏用 grid：左侧 `minmax(0, 1fr)` 自适应填满，右侧 `minmax(320px, 34%)` 按比例分配，列间距 48；< 960 隐藏右侧卡片；
+- 首页 frontmatter 写 `heroCard.component` 指定站点注册的卡片组件，组件自行读取 `frontmatter.heroCard` 的字段（如 `title` / `steps[]` / `note`）渲染内容；主题不提供默认流程卡，未指定 `component` 时保持单栏；
+- 站点卡片组件放 `docs/components/`，在 `docs/.vitepress/site-theme/` 放扩展模块（默认导出 `(app) => void`，主题入口构建期自动加载）注册全局组件，再在首页 `heroCard.component` 填注册名；
+- 组件根类统一写 `.fx-hero-card`，外壳样式由公共段统一定义（宽 100%、`padding: 16px`、1px 边框、16px 圆角、`--fx-bg` 背景、统一阴影、`--fx-text-1`、13px 字号、1.5 行高），组件只写内容样式；
+- 未配置 `heroCard.component` 时不提供插槽，hero 保持单栏；不能用无条件插槽，否则会被判定为双栏、正文被挤窄；
+- 双栏由 `Layout.vue` 提供的统一容器 `.fx-hero-card-slot` 触发。grid 左侧 `minmax(0, 1fr)` 自适应填满，右侧 `minmax(320px, var(--fx-hero-card-width, 34%))` 按比例分配，列间距 48。
+- 站点在 `custom.css` 品牌段声明 `--fx-hero-card-width`（如 `40%`）覆盖右侧宽度；< 960 改单列时卡片铺满显示在按钮下方。
 - 默认宽度只由 `theme/width-init.ts` 的 `DEFAULT_WIDTH` 决定（缺省 `wide`，可改 `narrow`），`themeConfig.fxri.defaultWidth` 与 head 条目都引用同一常量，不在站点配置另写字面量；
 - `html` 类由 `widthInitHeadEntry()` 生成的 head 条目在首次绘制前应用（需要自组装标签时用 `widthInitScript()`）；站点在 `head` 接入后，默认窄屏与本地窄屏偏好都不再出现首屏切换；未接入时仍会有一次切换。
 - `docs theme check` 会核对站点配置是否注册 `fxriMarkdownTables`、接入宽度脚本与 `themeConfig.fxri.defaultWidth: DEFAULT_WIDTH`，缺失只告警并给可复制片段；`docs theme write` 结束时同样打印接线提醒。
@@ -58,6 +60,7 @@ toolkit docs theme check   # 校验模板目录全文一致、公共段逐字一
 
 - 从 2.5 及更早版本升级只需跑一次 `write`；模板 2.6 不再要求下游安装 `vue` / `vue-tsc`；
 - 从 2.4 及更早版本升级还会补齐 `Layout.vue`、`components/WidthToggle.vue`、`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `check` 报缺少文件；再按 `docs theme` 文档在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，消除表格与宽度的首帧切换；漏注册时 `check` 与 `write` 都会提示，不必等页面闪一次才发现。
+- 从 2.9 升 2.10：先删除 2.9 及以前分发的默认流程卡组件文件，把首页 `heroAside` 改为 `heroCard` 并指定 `component`、品牌段 `--fx-hero-aside-width` 改为 `--fx-hero-card-width`，再跑一次 `write`；主题不再提供默认流程卡，卡片外壳由公共 `.fx-hero-card` 承载；
 - `index.ts` / `Layout.vue` 被站点改过时写入前自动备份，`WidthToggle.vue` 按模板原样覆盖；
 - 品牌段仍可覆写 `--fxri-shell` / `--fxri-frame`；旧变量 `--fxri-home` / `--fxri-home-content` 已移除，覆写过可直接删。
 
@@ -74,6 +77,7 @@ toolkit docs theme check   # 校验模板目录全文一致、公共段逐字一
 - 无条件提供 hero 插槽：没配置也会把 hero 判成双栏，右侧空着、正文变窄；插槽必须按配置存在。
 - 把业务文案写进模板组件：分发出去会污染其他站点；组件只做通用渲染，内容走 frontmatter。
 - 分发组件直接 `import "vue"`：下游只声明 `vitepress` 时，pnpm 严格布局下解析不到，IDE 报 2307；分发源码只允许导入 `vitepress` 与相对模块。
+- 双栏按根类名匹配：2.9 及以前只认 `.fx-hero-aside`，站点自定义卡片根类不同会退化为单栏；2.10 起主题去默认流程卡并整体改名为 `heroCard`，统一由 `Layout.vue` 的 `.fx-hero-card-slot` 容器识别，排查双栏时先看 `heroCard.component` 是否配置、插槽是否包在统一容器内。
 - 左侧定宽导致换行：沿用 592 / 680 的固定文案列，宽屏明明有空位标题仍折行；双栏要让左列 1fr 自适应。
 
 ## 验收
@@ -81,5 +85,5 @@ toolkit docs theme check   # 校验模板目录全文一致、公共段逐字一
 - 1356 / 1920 / 2560 三个视口，宽屏与窄屏两态各量一次：首页三段、文档页框架与顶栏内容区的左右边界差值应为 0；
 - 窄屏模式下三者宽度都等于 1216（视口不足时等于可用宽度），宽屏回到对应档位；
 - 首页与文档页都能看到开关，文字随状态在「宽屏 / 窄屏」间切换，刷新保持；
-- 未配置 `heroAside` 时首页单栏；配置后右侧流程卡在宽屏 / 窄屏两态都不溢出；
+- 未配置 `heroCard.component` 时首页单栏；配置后右侧站点卡片在宽屏 / 窄屏两态都不溢出，外壳与其余站点卡片一致；
 - 确认 `scrollWidth` 不超过视口，无横向滚动；卡片等高、侧栏与目录不重叠。

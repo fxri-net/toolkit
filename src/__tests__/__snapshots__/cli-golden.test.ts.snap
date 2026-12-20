@@ -936,7 +936,6 @@ exports[`各域行为与错误路径 > docs theme 写入 1`] = `
 "退出码：0
 --- stdout ---
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/Layout.vue
-✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/HeroAside.vue
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/ResponsiveTables.vue
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
 ✔ 写入：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramFrame.vue
@@ -956,9 +955,8 @@ exports[`各域行为与错误路径 > docs theme 校验 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 主题与模板不一致（10 项）
+⚠️ 主题与模板不一致（9 项）
   - 缺少 Layout.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/Layout.vue
-  - 缺少 components/HeroAside.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/HeroAside.vue
   - 缺少 components/ResponsiveTables.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/ResponsiveTables.vue
   - 缺少 components/WidthToggle.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/WidthToggle.vue
   - 缺少 components/diagrams/DiagramFrame.vue（执行 toolkit docs theme write 生成）：<SANDBOX>/workspace/docs/.vitepress/theme/components/diagrams/DiagramFrame.vue

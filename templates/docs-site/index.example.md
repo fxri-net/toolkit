@@ -4,8 +4,9 @@ layout: home
 # 本文件只提供结构与占位符：所有文案替换为项目自己的内容，不沿用其他项目的业务
 title: <一句话价值主张>
 
-# 可选：通用侧栏卡片；不需要可整段删除。角色与步骤由使用方填写，不预设业务
-heroAside:
+# 可选：通用侧栏卡片；不需要可整段删除。component 填站点在 docs/.vitepress/site-theme/ 注册的组件名，卡片内容由站点组件读取
+heroCard:
+  component: FxHeroCard
   title: <卡片标题>
   steps:
     - role: <角色>

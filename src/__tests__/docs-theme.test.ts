@@ -1,6 +1,6 @@
 // 文档站统一主题：校验 / 写入的行为边界与品牌段保护
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
-import { readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { checkDocsTheme, checkDocsWiring, writeDocsTheme, THEME_VERSION } from "../docs/theme"
 import { DEFAULT_WIDTH, widthInitHeadEntry, widthInitScript } from "../../templates/docs-theme/width-init"
@@ -44,7 +44,7 @@ function findVueImports(files: string[]): string[] {
 describe("writeDocsTheme / checkDocsTheme", () => {
   it("空目录写入后校验通过，生成入口、切换组件与样式", () => {
     const result = writeDocsTheme(dir)
-    expect(result.written).toHaveLength(10)
+    expect(result.written).toHaveLength(9)
     expect(checkDocsTheme(dir)).toEqual({ ok: true, problems: [] })
   })
 
@@ -112,14 +112,40 @@ describe("writeDocsTheme / checkDocsTheme", () => {
     expect(css).not.toContain("max-width: 720px;")
   })
 
-  it("主题入口自动加载站点 site-theme 扩展，Layout 支持 heroAside.component 回落", () => {
+  it("首页 hero 双栏由统一容器命中站点卡片，公共外壳与宽度令牌统一", () => {
+    writeDocsTheme(dir)
+    const layout = readFileSync(join(dir, "Layout.vue"), "utf8")
+    expect(layout).toContain('<div class="fx-hero-card-slot">')
+    expect(layout).toContain("frontmatter.heroCard?.component")
+    expect(layout).not.toContain("HeroAside")
+    const css = readFileSync(join(dir, "custom.css"), "utf8")
+    expect(css).toContain(":has(.fx-hero-card-slot)")
+    expect(css).toContain("minmax(320px, var(--fx-hero-card-width, 34%))")
+    expect(css).not.toContain(":has(.fx-hero-aside")
+    expect(css).toContain(".fx-hero-card {\n  width: 100%;\n  padding: 16px;")
+    expect(css).toContain("border-radius: 16px;")
+    expect(existsSync(join(dir, "components", "HeroAside.vue"))).toBe(false)
+  })
+
+  it("主题版本 2.10 已同步模板首行，品牌段可声明右侧宽度令牌", () => {
+    writeDocsTheme(dir)
+    expect(THEME_VERSION).toBe("2.10")
+    const cssPath = join(dir, "custom.css")
+    const css = readFileSync(cssPath, "utf8")
+    expect(css.split("\n")[0]).toBe("/* fxri-docs-theme: 2.10 */")
+    writeFileSync(cssPath, css.replace("--fx-hero-angle: 180deg;", "--fx-hero-angle: 180deg;\n  --fx-hero-card-width: 40%;"))
+    expect(checkDocsTheme(dir).ok).toBe(true)
+  })
+
+  it("主题入口自动加载站点 site-theme 扩展，Layout 只渲染 heroCard.component 无默认卡回落", () => {
     writeDocsTheme(dir)
     const entry = readFileSync(join(dir, "index.ts"), "utf8")
     expect(entry).toContain('import.meta.glob("../site-theme/*.ts", { eager: true })')
     expect(entry).toContain("enhanceApp")
     const layout = readFileSync(join(dir, "Layout.vue"), "utf8")
-    expect(layout).toContain("frontmatter.heroAside.component")
-    expect(layout).toContain("<HeroAside v-else />")
+    expect(layout).toContain("frontmatter.heroCard?.component")
+    expect(layout).not.toContain("HeroAside")
+    expect(layout).not.toContain("v-else")
   })
 
   it("品牌段出现选择器或普通属性时报错，令牌声明仍放行", () => {
@@ -238,7 +264,6 @@ describe("writeDocsTheme / checkDocsTheme", () => {
       "index.ts",
       "Layout.vue",
       "components/WidthToggle.vue",
-      "components/HeroAside.vue",
       "components/ResponsiveTables.vue",
       "markdown-tables.ts",
       "width-init.ts",

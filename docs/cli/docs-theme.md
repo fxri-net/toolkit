@@ -36,7 +36,7 @@ toolkit docs theme check --dir <path>  # 指定主题目录（默认 <文档目�
 - `index.ts` 与 `Layout.vue` 和模板不同时先备份为 `<文件>.toolkit-backup-<时间戳>` 再覆盖，其余模板文件原样覆盖。
 - 既有 `custom.css` 缺少标记行时报错，需加 `--force` 才覆盖；结束时打印接线提醒，配置缺注册项时直接给出片段。
 
-模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.9 */` 标记版本 （视觉调整与向后兼容的扩展点升次版本，标记格式或品牌段语义变更升主版本；同一未发布批次内同影响改动只升一次，跳级由版本增量检查拦截），`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
+模板随包分发（`templates/docs-theme/`），`custom.css` 以 `/* fxri-docs-theme: 2.10 */` 标记版本 （视觉调整与向后兼容的扩展点升次版本，标记格式或品牌段语义变更升主版本；同一未发布批次内同影响改动只升一次，跳级由版本增量检查拦截），`brand-start` 与 `brand-end` 之间为品牌与装饰变量，其后的公共视觉规则须逐字一致。
 
 模板源码只导入 `vitepress` 与相对模块，不直接导入 `vue`；下游不需要额外安装 `vue` 或 `vue-tsc` 即可在 IDE 中解析组件依赖，VitePress 构建期会处理 Vue 运行时。
 
@@ -54,7 +54,7 @@ cp templates/docs-site/404.example.md docs/404.md
 cp templates/docs-site/tsconfig.example.json docs/tsconfig.json
 ```
 
-通用接线保持模板内容（表格插件、宽度首帧脚本、`themeConfig.fxri.defaultWidth`、sitemap 404 排除、中文界面文案）；站点名、简介、仓库地址、部署子路径、页脚、logo / og 图、hero / features 与 `site-nav.json` 按站点替换。骨架只含结构与占位符，角色、步骤、能力与链接都由使用方替换，不预设业务；`heroAside` 是可选通用侧栏卡片。`docs theme check` 会核对 `themeConfig.fxri.defaultWidth` 是否引用 `DEFAULT_WIDTH`，缺失只告警。
+通用接线保持模板内容（表格插件、宽度首帧脚本、`themeConfig.fxri.defaultWidth`、sitemap 404 排除、中文界面文案）；站点名、简介、仓库地址、部署子路径、页脚、logo / og 图、hero / features 与 `site-nav.json` 按站点替换。骨架只含结构与占位符，角色、步骤、能力与链接都由使用方替换，不预设业务；`heroCard` 是可选通用侧栏卡片，由站点组件承载内容。`docs theme check` 会核对 `themeConfig.fxri.defaultWidth` 是否引用 `DEFAULT_WIDTH`，缺失只告警。
 
 ### 整站宽窄切换
 
@@ -85,22 +85,13 @@ export default defineConfig({
 
 ### 可选：首页右侧展示
 
-首页 `heroAside` 配置后，hero 右侧渲染流程卡；不配置则保持单栏，不会空出半栏。单栏时大标题与副标题默认取消固定宽度上限（不再受 576 / 720px 约束），按容器整宽显示，较长标题不再提前折行。双栏用 grid：左侧自适应填满剩余空间，右侧约占 34%（最小 320px），列间距 48。左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。 < 960px 改单列，流程卡铺满显示在按钮下方；< 480px 步骤行改为「序号 + 正文」两行，角色标签另起一行，避免挤压正文。自定义展示下隐藏默认图片的装饰底（`image-bg`）。
+首页 `heroCard.component` 指定站点注册的卡片组件后，hero 右侧渲染该组件；不配置该字段时插槽不存在，保持单栏，不会空出半栏。单栏时大标题与副标题默认取消固定宽度上限（不再受 576 / 720px 约束），按容器整宽显示，较长标题不再提前折行。
 
-```yaml
-heroAside:
-  title: <卡片标题>
-  steps:
-    - role: <角色>
-      text: <步骤说明>
-    - role: <角色>
-      text: <步骤说明>
-  note: <摘要>
-```
+双栏识别 `Layout.vue` 提供的统一容器 `.fx-hero-card-slot`，站点组件经 `heroCard.component` 指定后挂入该容器。grid 左侧自适应填满剩余空间，右侧取 `--fx-hero-card-width`（缺省 34%，最小 320px），列间距 48；站点可在 `custom.css` 品牌段声明该令牌（如 `40%`）覆盖右侧宽度。左列内部不再单独限宽：名称、标题、摘要、按钮行都随容器铺满，由左列容器统一约束。
 
-步骤由各站自填，组件只负责编号、角色标签、连接线与末步强调；也可以继续用 `hero.image` 或自写组件替换。
+< 960px 改单列，卡片铺满显示在按钮下方；隐藏默认图片的装饰底（`image-bg`）。卡片外壳由公共段 `.fx-hero-card` 统一定义：宽 100%、`padding: 16px`、1px 边框、16px 圆角、`--fx-bg` 背景、统一阴影、`--fx-text-1` 文字色、13px 字号与 `1.5` 行高。站点组件根类统一写 `fx-hero-card`，只写自己的内容样式。
 
-站点自备卡片组件时，在 `docs/.vitepress/site-theme/` 放扩展模块（默认导出 `(app) => void`，主题入口构建期自动加载），注册组件后在首页 frontmatter 用 `heroAside.component` 指定全局注册名；未指定时回落默认流程卡：
+站点卡片组件放在 `docs/components/`，在 `docs/.vitepress/site-theme/` 放扩展模块（默认导出 `(app) => void`，主题入口构建期自动加载）注册全局组件，再在首页 frontmatter 的 `heroCard.component` 指定注册名；卡片内容由组件自行读取 `frontmatter.heroCard` 的字段（如 `title` / `steps` / `note`）：
 
 ```ts
 // docs/.vitepress/site-theme/hero-card.ts
@@ -112,11 +103,16 @@ export default (app: { component: (name: string, comp: unknown) => void }) => {
 ```
 
 ```yaml
-heroAside:
+heroCard:
   component: FxHeroCard
+  title: <卡片标题>
+  steps:
+    - role: <角色>
+      text: <步骤说明>
+  note: <摘要>
 ```
 
-卡片组件放站点 `docs/components/`，样式用 `--fx-*` 令牌并写在组件内；`site-theme` 目录不在主题目录内，不参与 `docs theme check` 的模板比对。
+组件样式用 `--fx-*` 令牌并写在组件内。双栏由 `.fx-hero-card-slot` 统一容器识别，不依赖卡片内容类；站点可在 `custom.css` 品牌段声明 `--fx-hero-card-width` 调整右侧宽度。`site-theme` 目录不在主题目录内，不参与 `docs theme check` 的模板比对。主题不提供默认流程卡，未指定 `heroCard.component` 时保持单栏。
 
 ### 响应式与表格
 
@@ -140,14 +136,13 @@ export default defineConfig({
 
 公共段提供 `--fx-space-1` 至 `--fx-space-7`（4 / 8 / 12 / 16 / 24 / 32 / 48），内外边距优先从刻度取值；图标、最小高与行高等结构性尺寸不在此限。标题、段落、列表、引用属文字流，只设块间外边距；代码块、表格、折叠块、提示块、卡片与图片属背景表面，统一外边距、内边距与圆角，内部首尾 margin 清零。移动端表面元素一律内缩、左右与正文对齐，折叠块 summary 最小高 44px。窄屏顶栏「更多」菜单去掉负外边距，768px 不再出现横向滚动。
 
-模板共十个文件（含图示基座），`check` 逐个校验、`write` 一并写入：
+模板共九个文件（含图示基座），`check` 逐个校验、`write` 一并写入：
 
 | 文件 | 作用 | 站点可定制 |
 | --- | --- | --- |
 | `index.ts` | 扩展默认主题、挂载 Layout 并自动加载站点 `site-theme` 扩展 | 可，覆盖前自动备份 |
-| `Layout.vue` | 顶栏开关、首页 hero 插槽（站点组件或默认流程卡）与表格增强 | 可，覆盖前自动备份 |
+| `Layout.vue` | 顶栏开关、首页 `heroCard.component` 插槽（统一容器承载站点卡片）与表格增强 | 可，覆盖前自动备份 |
 | `components/WidthToggle.vue` | 宽窄开关与偏好存储 | 否，按模板覆盖 |
-| `components/HeroAside.vue` | 首页右侧流程卡渲染 | 否，按模板覆盖 |
 | `components/ResponsiveTables.vue` | 动态表格的运行时兜底与宽表可聚焦 | 否，按模板覆盖 |
 | `components/diagrams/DiagramFrame.vue` | 图示层框（层号 + 层名 + 说明 + 插槽） | 否，按模板覆盖 |
 | `components/diagrams/DiagramNode.vue` | 图示节点卡（可选序号 + 标题 + 说明） | 否，按模板覆盖 |
@@ -157,7 +152,11 @@ export default defineConfig({
 
 `ConceptMap` / `ModelMap` / `TaskJourney`、`RuleComposer` 等本站内容组件不在通用主题内，放在站点 `docs/components/` 下。
 
-⚠️ 定制边界：颜色与间距走品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；站点私有样式写独立 CSS 文件并在站点入口引入。宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroAside`（默认流程卡或 `heroAside.component` 指定的站点组件）或 `hero.image`。模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
+⚠️ 定制边界：颜色与间距走公共 `.fx-hero-card` 外壳与品牌段，品牌段只允许 `:root` / `.dark` 的 `--fx-*` 令牌；需要覆盖首页右侧宽度时在品牌段声明 `--fx-hero-card-width`（缺省 `34%`）；站点私有样式写独立 CSS 文件并在站点入口引入。
+
+宽度默认值走 `width-init.ts` 的 `DEFAULT_WIDTH`，即 `themeConfig.fxri.defaultWidth` 引用它；右侧内容走首页 `heroCard.component` 指定的站点组件或 `hero.image`。模板目录整体由 `check` 逐字比对，结构性改版请 fork 主题并自行承担漂移检查，不要直接改被分发的组件。
+
+⚠️ 从 2.9 升 2.10：主题不再提供默认流程卡并整体改名为 `heroCard`。先删除旧的 `theme/components/HeroAside.vue`，将首页 frontmatter 的 `heroAside` 改为 `heroCard` 并指定 `component`，把品牌段的 `--fx-hero-aside-width` 改为 `--fx-hero-card-width`，再跑一次 `toolkit docs theme write` 刷新 `Layout.vue` 与 `custom.css`。
 
 ⚠️ 从 2.8 升 2.9：跑一次 `toolkit docs theme write`，站点获得 `heroAside.component` 与 `docs/.vitepress/site-theme/` 扩展点；不改站点配置。
 
@@ -167,11 +166,13 @@ export default defineConfig({
 
 ⚠️ 从 2.5 及更早版本升级：跑一次 `toolkit docs theme write`；模板 2.6 起源码不再直接导入 `vue`，下游无需改 `package.json` 或安装 `vue` / `vue-tsc`。
 
-从 2.4 及更早版本升级还会补齐 2.5 新增的 `Layout.vue`、`components/WidthToggle.vue`、`components/HeroAside.vue`、`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件。
+从 2.4 及更早版本升级还会补齐 2.5 新增的 `Layout.vue`、`components/WidthToggle.vue`、`components/ResponsiveTables.vue`、`markdown-tables.ts` 与 `width-init.ts`，否则 `docs theme check` 会报缺少文件；`components/HeroAside.vue` 已在 2.10 移除，升级时按上文删除。
 
 再按上文在站点配置注册 `fxriMarkdownTables` 与 `widthInitHeadEntry`，否则首帧仍会切换一次；品牌段覆写过 `--fxri-home` / `--fxri-home-content` 的可删，宽度统一由 `--fxri-frame` 决定。下游站点仍可在品牌段覆写 `--fxri-shell` / `--fxri-frame` 调整宽度。
 
-⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 标题整宽、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；需要站点差异时只改品牌段里的 `--fx-accent` / `--fx-accent-strong` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，不要把站点样式写进公共段。自定义令牌统一用 `--fx-` 前缀，`--vp-` 保留为 VitePress 契约层，不在品牌段直接改写。
+⚠️ 公共段承载中性画布与文字令牌、`--fx-*` → `--vp-*` 映射（含行内代码与主按钮）、首页首屏氛围、hero 标题整宽、右侧卡片公共外壳 `.fx-hero-card`、卡片描边与悬浮、卡片内图标与标题同行、表头底色、代码块圆角、侧边栏强调、键盘焦点与动效偏好；需要站点差异时只改品牌段里的 `--fx-accent` / `--fx-accent-strong` / `--fx-accent-soft` / `--fx-shadow` / `--fx-hero-angle`，需要覆盖首页右侧宽度时声明 `--fx-hero-card-width`，不要把站点样式写进公共段。
+
+自定义令牌统一用 `--fx-` 前缀，`--vp-` 保留为 VitePress 契约层，不在品牌段直接改写。
 
 ⚠️ 主题文件是跨仓库复制分发，`docs theme check` 是唯一能发现漂移的入口；建议接入各仓库的聚合验收命令，未安装全局 toolkit 时自行跳过。
 

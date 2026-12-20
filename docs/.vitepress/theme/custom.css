@@ -1,4 +1,4 @@
-/* fxri-docs-theme: 2.9 */
+/* fxri-docs-theme: 2.10 */
 /* fxri-docs-theme:brand-start */
 /* 本站品牌与装饰：唯一允许各站不同的区段，--write 会原样保留 */
 :root {
@@ -307,70 +307,88 @@ html .Layout .VPDoc:not(.has-sidebar) .content {
   max-width: none;
 }
 
-/* 首页 hero 双栏：左侧自适应填满，右侧按比例分配；窄视口隐藏卡片 */
-html .VPHome .VPHero:has(.fx-hero-aside) .container {
+/* 首页右侧卡片公共外壳：站内卡片根类统一为 .fx-hero-card，只写内容样式 */
+.fx-hero-card {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--fx-border, var(--vp-c-divider));
+  border-radius: 16px;
+  background: var(--fx-bg, var(--vp-c-bg));
+  box-shadow: 0 10px 30px var(--fx-shadow, rgba(29, 33, 41, 0.08));
+  color: var(--fx-text-1, var(--vp-c-text-1));
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* 首页 hero 双栏：统一容器命中站点卡片，左列自适应、右侧按品牌令牌分配，窄视口改单列 */
+html .VPHome .VPHero:has(.fx-hero-card-slot) .container {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 34%);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, var(--fx-hero-card-width, 34%));
   column-gap: 48px;
   align-items: center;
 }
 
-html .VPHome .VPHero:has(.fx-hero-aside) .main {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .main {
   width: auto;
   max-width: none;
 }
 
-html .VPHome .VPHero:has(.fx-hero-aside) .text {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .text {
   max-width: none;
 }
 
-html .VPHome .VPHero:has(.fx-hero-aside) .image {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .image {
   width: auto;
 }
 
-html .VPHome .VPHero:has(.fx-hero-aside) .image-container {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .fx-hero-card-slot {
+  width: 100%;
+  min-width: 0;
+}
+
+html .VPHome .VPHero:has(.fx-hero-card-slot) .image-container {
   width: 100%;
   height: auto;
   transform: none;
 }
 
 /* 自定义展示不再需要默认图片的装饰底，避免留下空元素 */
-html .VPHome .VPHero:has(.fx-hero-aside) .image-bg {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .image-bg {
   display: none;
 }
 
 /* 标题与摘要随左列铺满，无自定义图片时不居中 */
-html .VPHome .VPHero:has(.fx-hero-aside) .container {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .container {
   text-align: left;
 }
 
-html .VPHome .VPHero:has(.fx-hero-aside) .name,
-html .VPHome .VPHero:has(.fx-hero-aside) .text,
-html .VPHome .VPHero:has(.fx-hero-aside) .tagline {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .name,
+html .VPHome .VPHero:has(.fx-hero-card-slot) .text,
+html .VPHome .VPHero:has(.fx-hero-card-slot) .tagline {
   max-width: none;
   margin-left: 0;
   margin-right: 0;
 }
 
-html .VPHome .VPHero:has(.fx-hero-aside) .actions {
+html .VPHome .VPHero:has(.fx-hero-card-slot) .actions {
   justify-content: flex-start;
 }
 
 @media (max-width: 959px) {
-  html .VPHome .VPHero:has(.fx-hero-aside) .container {
+  html .VPHome .VPHero:has(.fx-hero-card-slot) .container {
     display: flex;
     flex-direction: column;
     row-gap: 24px;
   }
 
-  html .VPHome .VPHero:has(.fx-hero-aside) .image {
+  html .VPHome .VPHero:has(.fx-hero-card-slot) .image {
     display: block;
     order: 3;
     width: 100%;
     margin: 0;
   }
 
-  html .VPHome .VPHero:has(.fx-hero-aside) .image-container {
+  html .VPHome .VPHero:has(.fx-hero-card-slot) .image-container {
     width: 100%;
     height: auto;
   }

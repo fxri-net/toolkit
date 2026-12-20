@@ -3,7 +3,8 @@ layout: home
 # 首页无正文 h1，显式给 title 避免浏览器标签出现「方弦工具集 - 方弦工具集」重复
 title: 把 AI 协作沉淀为工程资产
 
-heroAside:
+heroCard:
+  component: FxHeroCard
   title: 一条任务的一生
   steps:
     - role: 你
