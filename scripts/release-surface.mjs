@@ -67,6 +67,32 @@ export function isChangesetFile(path) {
 }
 
 /**
+ * 包清单版本惰性口径：剔除 version 字段后再比较；解析失败按原文，不把坏 JSON 当惰性。
+ * @param {string} content package.json 内容
+ * @return {string} 去掉版本号后的内容
+ */
+export function normalizePackageVersionNeutral(content) {
+  try {
+    const parsed = JSON.parse(content)
+    delete parsed.version
+    return JSON.stringify(parsed)
+  } catch {
+    return content
+  }
+}
+
+/**
+ * 判断 package.json 是否仅版本号变化：依赖 / 脚本 / 导出等字段变化不算惰性。
+ * @param {string|null} before 变更前内容
+ * @param {string|null} after 变更后内容
+ * @return {boolean} true 表示仅版本号变化
+ */
+export function isVersionOnlyPackageChange(before, after) {
+  if (before === null || before === undefined || after === null || after === undefined) return false
+  return normalizePackageVersionNeutral(before) === normalizePackageVersionNeutral(after)
+}
+
+/**
  * 是否有发布面改动：变更集只随发布面变化登记。
  * @param {string[]} changed 改动文件（仓库根相对）
  * @return {boolean} true 表示至少一项发布面改动

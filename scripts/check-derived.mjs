@@ -1,12 +1,14 @@
 // 派生点自检：源头改动后一次列清需要同步的派生产物，能自动生成的直接补齐
 // 用法：node scripts/check-derived.mjs [--fix] [--quiet] [--base <ref>]
-// 改动面：显式 --base 或环境变量 VERIFY_DIFF_BASE 有效时取 diff 范围并合并工作区改动；否则取工作区改动
+// 改动面：显式 --base 为审计覆盖；默认取发布基线（最近稳定标签 / 降级链见 version-baseline.mjs）到 HEAD 并合并工作区改动；
+// 基线不可用时告警并回退工作区改动面，不回退 HEAD 或推送范围
 // 退出码：生成物与源头不一致时 1；人工确认项只提示，不影响退出码
 import { spawnSync } from "node:child_process"
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { GENERATORS, collectHints, missingChangeNote, unneededChangeNote } from "./derived-points.mjs"
-import { devOnlyChanges, isChangesetFile } from "./release-surface.mjs"
+import { devOnlyChanges, isChangesetFile, isVersionOnlyPackageChange } from "./release-surface.mjs"
+import { gitOutput, resolveReleaseBaseline } from "./version-baseline.mjs"
 
 const root = process.cwd()
 const argv = process.argv.slice(2)
@@ -42,11 +44,12 @@ function isValidCommit(ref) {
   return spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: root, encoding: "utf8" }).status === 0
 }
 
-// 解析 diff 基线：显式 --base 无效即报错；环境变量无效时告警并回退工作区改动面
+// 解析 diff 基线：显式 --base 为审计覆盖；默认取发布基线
+// 发布基线不可用时告警并回退工作区改动面，不回退 HEAD 或推送范围
 function resolveBase() {
   if (baseIndex >= 0) {
     if (!explicitBase) {
-      console.error("✖ --base 需要提供基线提交（如 --base origin/main）")
+      console.error("✖ --base 需要提供基线提交（如 --base v1.0.0）")
       process.exit(2)
     }
     if (!isValidCommit(explicitBase)) {
@@ -55,13 +58,11 @@ function resolveBase() {
     }
     return explicitBase
   }
-  const envBase = (process.env.VERIFY_DIFF_BASE ?? "").trim()
-  if (!envBase) return null
-  if (!isValidCommit(envBase)) {
-    console.error(`⚠️ VERIFY_DIFF_BASE 不可用（${envBase}），回退工作区改动面`)
-    return null
-  }
-  return envBase
+  const baseline = resolveReleaseBaseline(root)
+  for (const message of baseline.warnings) console.error(`⚠️ ${message}`)
+  if (baseline.ref) return baseline.ref
+  console.error("⚠️ 变更说明门回退为仅检查工作区改动")
+  return null
 }
 
 // 读取 diff 范围的改动面：--no-renames 让重命名拆成删除 + 新增，便于识别删除的变更集
@@ -134,10 +135,26 @@ const workEntries = statusEntries()
 const baseEntries = base ? diffEntries(base) : null
 if (base && baseEntries === null) console.error(`⚠️ 无法读取 ${base}..HEAD 的改动面，回退工作区改动面`)
 const entries = base && baseEntries !== null ? mergeEntries(baseEntries, workEntries) : workEntries
+const effectiveBase = base && baseEntries !== null ? base : null
 const gitReady = entries !== null
 const changed = entries ? entries.map((entry) => entry.path) : []
 const deleted = entries ? entries.filter((entry) => entry.code.includes("D")).map((entry) => entry.path) : []
 const added = entries ? entries.filter((entry) => entry.code.includes("A") || entry.code === "??").map((entry) => entry.path) : []
+
+// 版本惰性面：package.json 相对基线（或 HEAD）与工作区内容仅版本号变化时，不视为发布面改动
+function packageVersionOnly() {
+  if (!changed.includes("package.json")) return false
+  const before = gitOutput(["show", `${effectiveBase ?? "HEAD"}:package.json`], root)
+  let after = null
+  try {
+    after = readFileSync(join(root, "package.json"), "utf8")
+  } catch {
+    after = null
+  }
+  return isVersionOnlyPackageChange(before, after)
+}
+
+const effectiveChanged = packageVersionOnly() ? changed.filter((path) => path !== "package.json") : changed
 
 // 自动修复：先跑写模式，再进入只读复检；只改生成器算出的派生文件
 if (fix) {
@@ -185,11 +202,11 @@ if (!quiet && gitReady && hasActiveTasks()) {
 }
 
 // 变更说明硬门：项目使用 changesets 时，发布面改动必须有变更集、仅开发侧改动不得新增变更集
-if (gitReady && existsSync(join(root, ".changeset")) && missingChangeNote(changed, deleted)) {
+if (gitReady && existsSync(join(root, ".changeset")) && missingChangeNote(effectiveChanged, deleted)) {
   console.error("✖ 触及用户可见面但未附变更说明：请新增或更新 .changeset/*.md，并登记到任务档")
   process.exit(1)
 }
-if (gitReady && existsSync(join(root, ".changeset")) && unneededChangeNote(changed, deleted)) {
+if (gitReady && existsSync(join(root, ".changeset")) && unneededChangeNote(effectiveChanged, deleted)) {
   console.error("✖ 仅开发侧或测试改动不应新增变更集：变更集只登记随发布物交付的用户可感知变化（发布面按项目打包清单界定）")
   process.exit(1)
 }

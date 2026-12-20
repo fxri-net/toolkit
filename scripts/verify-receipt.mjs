@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { normalizePackageVersionNeutral } from "./release-surface.mjs"
 
 // 面定义：顺序即状态输出顺序；收集时按 git 清单取路径，内容读工作区，未提交改动同样参与指纹
 export const FACES = [
@@ -117,27 +118,19 @@ const TASK_ACTIVE_PREFIXES = [".toolkit/task/active/", ".tasks/active/"]
 
 /**
  * 发版预检的工作区脏检查：惰性面与任务区 active 记录不阻断，其余未提交改动视为 CI 凭证未覆盖。
+ * package.json 须由调用方用 isVersionOnlyPackageChange 复核后传入 packageVersionOnly，默认按非惰性阻断。
  * @param {string[]} paths 工作区改动路径（仓库根相对）
+ * @param {{ packageVersionOnly?: boolean }} [options] package.json 是否仅版本号变化
  * @return {string[]} 阻断的未提交改动路径
  */
-export function releaseDirtyPaths(paths) {
+export function releaseDirtyPaths(paths, { packageVersionOnly = false } = {}) {
   return paths.filter((path) => {
     const posix = String(path).replace(/\\/g, "/")
+    if (posix === "package.json") return !packageVersionOnly
     if (isLazyPath(posix)) return false
     if (TASK_ACTIVE_PREFIXES.some((prefix) => posix.startsWith(prefix))) return false
     return true
   })
-}
-
-/**
- * 判断 package.json 是否仅版本号变化：依赖 / 脚本等字段变化不算惰性。
- * @param {string|null} before 变更前内容
- * @param {string|null} after 变更后内容
- * @return {boolean} true 表示仅版本号变化
- */
-export function isVersionOnlyPackageChange(before, after) {
-  if (before === null || after === null) return false
-  return normalizeForFingerprint("package.json", before) === normalizeForFingerprint("package.json", after)
 }
 
 /**
@@ -157,13 +150,7 @@ export function parseIndexPaths(output) {
 // 包元数据指纹口径：版本号属惰性面，剔除后再哈希；其余字段（依赖、脚本、engines）仍参与
 export function normalizeForFingerprint(path, content) {
   if (path !== "package.json") return content
-  try {
-    const parsed = JSON.parse(content)
-    delete parsed.version
-    return JSON.stringify(parsed)
-  } catch {
-    return content
-  }
+  return normalizePackageVersionNeutral(content)
 }
 
 /**

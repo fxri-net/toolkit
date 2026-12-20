@@ -72,7 +72,7 @@ export function resolveReleaseBaseline(cwd = process.cwd()) {
     warnings.push("未找到稳定发布标签，回退上游 merge-base；该基线只保证「未发布改动」完整")
     return { ref: upstream, source: "upstream", highest: null, shallow, warnings }
   }
-  warnings.push("发布基线不可用（无稳定发布标签，也无上游分支）；已跳过批次版本判定")
+  warnings.push("发布基线不可用（无稳定发布标签，也无上游分支）")
   return { ref: null, source: "none", highest: null, shallow, warnings }
 }
 

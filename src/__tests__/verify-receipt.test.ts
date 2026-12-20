@@ -1,6 +1,7 @@
 // 验证凭证：面归属、惰性面、指纹与可复用判定；期望值直接调用真实实现，不复刻转换逻辑
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { isVersionOnlyPackageChange } from "../../scripts/release-surface.mjs"
 import {
   collectEntries,
   entryDigest,
@@ -9,7 +10,6 @@ import {
   faceFingerprint,
   faceOf,
   isLazyPath,
-  isVersionOnlyPackageChange,
   matchesCiCommit,
   normalizeForFingerprint,
   readCiReceipts,
@@ -219,17 +219,26 @@ describe("发版预检判定", () => {
 describe("发版预检工作区脏检查", () => {
   it("惰性面与任务区 active 记录不阻断，其余未提交改动阻断", () => {
     expect(
-      releaseDirtyPaths([
-        "package.json",
-        "CHANGELOG.md",
-        "docs/changelog.md",
-        ".changeset/demo.md",
-        ".toolkit/task/active/202612/a.md",
-        ".tasks/active/202612/b.md",
-        "src/cli.ts",
-        "scripts/verify.mjs",
-      ]),
+      releaseDirtyPaths(
+        [
+          "package.json",
+          "CHANGELOG.md",
+          "docs/changelog.md",
+          ".changeset/demo.md",
+          ".toolkit/task/active/202612/a.md",
+          ".tasks/active/202612/b.md",
+          "src/cli.ts",
+          "scripts/verify.mjs",
+        ],
+        { packageVersionOnly: true },
+      ),
     ).toEqual(["src/cli.ts", "scripts/verify.mjs"])
+  })
+
+  it("package.json 非版本号变化默认阻断，仅显式确认版本-only 才放行", () => {
+    expect(releaseDirtyPaths(["package.json"])).toEqual(["package.json"])
+    expect(releaseDirtyPaths(["package.json"], { packageVersionOnly: false })).toEqual(["package.json"])
+    expect(releaseDirtyPaths(["package.json"], { packageVersionOnly: true })).toEqual([])
   })
 
   it("package.json 仅版本号变化算惰性，依赖变化不算", () => {

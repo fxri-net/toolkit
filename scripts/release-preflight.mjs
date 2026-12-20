@@ -1,8 +1,10 @@
 // 发版预检：默认以同一提交的全部 CI 平台 success 为全量门禁证明；--no-ci 时按本地验证凭证判断能否跳过全量；本仓维护者脚本，不随包分发
 // 本地五面（deps / code / docs / skills / templates）凭证齐全仅在 --no-ci 分支就绪；release 面属惰性面不要求
 import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { isVersionOnlyPackageChange } from "./release-surface.mjs"
 import {
   CI_PLATFORMS,
   FACES,
@@ -12,7 +14,6 @@ import {
   evaluateFaces,
   evaluatePreflight,
   isLazyPath,
-  isVersionOnlyPackageChange,
   readCiReceipts,
   releaseDirtyPaths,
   selectCiReceipt,
@@ -76,11 +77,23 @@ function ciCandidates(head) {
   return commits
 }
 
-// 工作区未提交改动：惰性面与任务区 active 记录不阻断，其余视为 CI 凭证未覆盖
+// 工作区未提交改动：惰性面与任务区 active 记录不阻断，package.json 仅版本号变化才按惰性放行
 function workingTreeDirty() {
   const result = spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], { cwd: root, encoding: "utf8" })
   if (result.status !== 0) return []
-  return releaseDirtyPaths(parsePorcelainZ(result.stdout ?? "").map((entry) => entry.path))
+  const paths = parsePorcelainZ(result.stdout ?? "").map((entry) => entry.path)
+  let packageVersionOnly = false
+  if (paths.some((path) => path.replace(/\\/g, "/") === "package.json")) {
+    const before = gitQuiet(["show", "HEAD:package.json"])
+    let after = null
+    try {
+      after = readFileSync(join(root, "package.json"), "utf8")
+    } catch {
+      after = null
+    }
+    packageVersionOnly = isVersionOnlyPackageChange(before, after)
+  }
+  return releaseDirtyPaths(paths, { packageVersionOnly })
 }
 
 const toolchain = {
