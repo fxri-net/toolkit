@@ -362,3 +362,12 @@ CLI 的人读输出优先让人看懂，机器键只服务程序消费；同一�
 - **反例**：把 `scripts/` 下的校验脚本改动写进用户分组；用关键词黑名单判断哪些改动该进日志；只有开发侧改动的版本没有日志落点。
 - **理由**：用户升级后只看到发布物内的差异，开发侧改动写进用户分组会让发布说明失真；完全排除又会丢失项目自身演进记录，按读者分区兼顾两者。
 - **配套**：概念「发布面边界」（`concepts/catalog.json`）、`scripts/release-surface.mjs`、`scripts/check-derived.mjs`；与 `C-28`「规则落门禁」、`C-48`「单一真源与事实注册表」配套。
+
+## C-91. 发版证明与 CI
+
+发版前判断验证凭证是否覆盖待发布内容时，先推送后发版与先发版后推送按不同证明链判定，CI 通过结果可以替代本地全量门禁证明。
+
+- **要求**：发版前跑 `node scripts/release-preflight.mjs`；先推送后发版时，待发布代码提交在 GitHub 与 GitLab 双平台 CI 均 success 即视作全量门禁证明，不要求本地五面凭证，但工作区须无未提交的非惰性改动，版本提交相对代码提交仅差惰性面时可继承凭证；先发版后推送（`--no-ci`）时才按本地五面凭证判定，缺口才补跑全量。CI 凭证由流水线 artifact 落盘、`node scripts/ci-status.mjs` 判定，缺一平台不通过。
+- **反例**：CI 双平台已 success 仍要求本地五面凭证并补跑全量；用旧提交的 CI success 冒充当前提交证明；工作区有未提交的非惰性改动时引用 CI 凭证判定就绪。
+- **理由**：CI 与本地执行的是同一份门禁步骤，同一提交在全部声明平台通过即已覆盖待发布内容；凭证与提交绑定、工作区校验保证证明覆盖当前内容，重复本地全量只增加耗时。
+- **配套**：概念「发版链路」（`concepts/catalog.json` 的 `release-pipeline`）、技能 `fxri-release-changelog`、`scripts/release-preflight.mjs`、`scripts/verify-receipt.mjs`、`scripts/ci-status.mjs`；`AGENTS.md` 发版链路只留指针。

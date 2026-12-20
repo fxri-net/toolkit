@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.75"
+  version: "1.4.76"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.75（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.76（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -63,7 +63,7 @@ metadata:
 
 ## 发布前 CI 预检与两种编排
 
-编排选择、CI 通过判定与凭证读取见 `references/release-synthesis.md` 的「发布与推送编排」。
+编排选择、CI 通过即全量证明与凭证读取见 `references/release-synthesis.md` 的「发布与推送编排」。
 
 ## changesets 流程
 
@@ -80,7 +80,7 @@ metadata:
 4. 格式化与门禁：按 `references/changelog-format.md` 剥离类型前缀并格式化；语义分组只在 `--history` 追溯或草案中间产物中使用（示例：`### Patch Changes` 下 `- 修复：xxx` 在 `--history` 下归入 `### 🐛 问题修复`）。分组只看类型前缀、与 bump 正交，默认只处理最新块。格式化后跑 `release check` 校验版本块结构（三段式 + 可选本仓变化段）、版本意图、过程动词、过程性内容、破坏性迁移与行数上限；失败须回第 2 步重新润色与综合。
 5. 归一：`toolkit release bump` 已在写镜像前自动归一历史块——changesets 写入会把「父条目 + 缩进子项」重排成松散列表（条目之间插空行），不归一会把这个中间态写进归档页，下次归一又整体回退，形成每次发版都出现的空行抖动。AI 润色若改动了条目间距，再补跑一次 `toolkit release changelog --history`；项目另有更新日志镜像页（如文档站中的镜像页）且手动跑过 `--history` 时，再跑一次 `toolkit release mirror`，否则镜像一致性校验会失败
 6. 清理：删除已消费的 `.changeset/*.md`
-7. 门禁：若项目有发版预检，按其结论判断验证凭证是否覆盖当前内容（编排相关的凭证继承见 `references/release-synthesis.md`「发布与推送编排」），覆盖则跳过全量，缺口才补跑一次项目的**全量**验收命令；无发版预检则直接跑项目全量。任务级检查不能替代本项目全量门禁。**关卡设在发布前而非推送前**：发布不可逆、推送可重推；任一步失败即中止发版，不进入提交、打标签、发布
+7. 门禁：按 `references/release-synthesis.md`「发布与推送编排」判断现有证明是否覆盖当前内容。先推送后发版时，同一提交在项目声明的全部 CI 平台 success 即视作全量门禁证明（版本提交仅差惰性面时可继承），免本地重复全量。先发版后推送时按本地验证凭证或全量判定。项目有发版预检的按其结论判定，缺口才补跑一次项目的**全量**验收命令。无发版预检且无 CI 证明时直接跑项目全量。任务级检查不能替代本项目全量门禁。**关卡设在发布前而非推送前**：发布不可逆、推送可重推；任一步失败即中止发版，不进入提交、打标签、发布
    - 文档站的规则版本表页新增行的「首次发布」须与本次版本一致；不一致先改文档再跑门禁
 8. 发布与推送：先后顺序、等待位置与推送时机按 `references/release-synthesis.md`「发布与推送编排」执行，本技能不复述
 

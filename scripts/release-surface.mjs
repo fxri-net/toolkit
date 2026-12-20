@@ -1,5 +1,5 @@
 // 发布面单源：按 package.json 的 files 清单、dist 源码与公开文档站推导发布物边界；
-// 变更集与 CHANGELOG 只登记发布面变化，开发侧脚本、CI、任务区与仓库规则不进入条目。
+// 变更集只登记发布面变化，开发侧脚本、CI、任务区与仓库规则不进入变更集；主日志「本仓变化」段由发布说明综合阶段另写。
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"

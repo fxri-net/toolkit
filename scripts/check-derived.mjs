@@ -194,12 +194,12 @@ if (gitReady && existsSync(join(root, ".changeset")) && unneededChangeNote(chang
   process.exit(1)
 }
 
-// 混合改动的边界提醒：同批改了发布面与开发侧时，开发侧文件不进入变更集与 CHANGELOG
+// 混合改动的边界提醒：同批改了发布面与开发侧时，开发侧文件不进入变更集与用户分组（主日志「本仓变化」段由发布说明综合阶段另写）
 const activeChangesets = changed.filter((path) => isChangesetFile(path) && !deleted.includes(path))
 if (!quiet && gitReady && activeChangesets.length > 0) {
   const devOnly = devOnlyChanges(changed)
   if (devOnly.length > 0) {
-    console.log("发布面边界提醒：以下开发侧改动不进入变更集与 CHANGELOG：")
+    console.log("发布面边界提醒：以下开发侧改动不进入变更集与用户分组（主日志「本仓变化」段另写）：")
     for (const path of devOnly) console.log(`  - ${path}`)
   }
 }

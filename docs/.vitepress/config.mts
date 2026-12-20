@@ -17,10 +17,10 @@ const githubRepo = "https://github.com/fxri-net/toolkit"
 const siteUrl = process.env.SITE_URL || "https://fxri-net.github.io" + base
 const repo = process.env.REPO_URL || githubRepo
 
-// 构建体积预算：常规 chunk 超过 500KB 仍告警；本地搜索索引单块按 900KB 预算单独放行。
-// 变更日志主页与历史归档页已在生成器里排除搜索索引，用这部分余量保证索引不超预算。
+// 构建体积预算：常规 chunk 超过 500KB 仍告警；本地搜索索引单块按 1000KB 预算单独放行。
+// 变更日志主页与历史归档页已在生成器里排除搜索索引，预算为概念页与文档增长留出余量。
 const CHUNK_WARN_LIMIT = 500 * 1024
-const SEARCH_INDEX_BUDGET = 900 * 1024
+const SEARCH_INDEX_BUDGET = 1000 * 1024
 
 // 体积守卫：搜索索引由 VitePress 生成为单个懒加载块，无法按业务代码拆分；
 // 其他 chunk 仍按 500KB 告警，搜索索引超过预算直接失败，避免全局阈值掩盖回归。

@@ -1,5 +1,5 @@
-// 发版预检：读验证凭证判断能否跳过全量；本仓维护者脚本，不随包分发
-// 五面（deps / code / docs / skills / templates）凭证齐全即已就绪；release 面属惰性面不要求
+// 发版预检：默认以同一提交的全部 CI 平台 success 为全量门禁证明；--no-ci 时按本地验证凭证判断能否跳过全量；本仓维护者脚本，不随包分发
+// 本地五面（deps / code / docs / skills / templates）凭证齐全仅在 --no-ci 分支就绪；release 面属惰性面不要求
 import { spawnSync } from "node:child_process"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
