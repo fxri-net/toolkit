@@ -1,6 +1,6 @@
 // 外部技能来源：三种来源形态、路径越界、同名冲突、临时 / 永久落点、按来源卸载与操作锁
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { existsSync, lstatSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../config"
 import {
@@ -232,6 +232,25 @@ describe("技能操作锁", () => {
     mkdirSync(join(home, ".agents"), { recursive: true })
     const old = new Date(Date.now() - 10 * 60 * 1000).toISOString()
     writeFileSync(file, `${JSON.stringify({ pid: 999999, host: "old-host", startedAt: old }, null, 2)}\n`, "utf8")
+    const release = acquireSkillsLock(file)
+    release()
+    expect(existsSync(file)).toBe(false)
+  })
+
+  it("刚创建但内容尚未写完的锁视为占用，不误删接管", () => {
+    const file = skillsLockFile(home)
+    mkdirSync(join(home, ".agents"), { recursive: true })
+    writeFileSync(file, "", "utf8")
+    expect(() => acquireSkillsLock(file)).toThrow(/锁被占用/)
+    expect(existsSync(file)).toBe(true)
+  })
+
+  it("陈旧且内容不可解析的锁按年龄接管", () => {
+    const file = skillsLockFile(home)
+    mkdirSync(join(home, ".agents"), { recursive: true })
+    writeFileSync(file, "{broken", "utf8")
+    const old = new Date(Date.now() - 10 * 60 * 1000)
+    utimesSync(file, old, old)
     const release = acquireSkillsLock(file)
     release()
     expect(existsSync(file)).toBe(false)

@@ -1,12 +1,13 @@
 // 规则模块化单测：清单校验、组合顺序、锚点取值、缓存与剪贴板
 import { describe, expect, it, beforeEach, afterEach } from "vitest"
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { setHomeDirForTest } from "../config"
 import { composeSkipMessages } from "../commands/rule"
 import { composeRules, listRules, loadRuleModules, loadRuleset } from "../rule"
 import { CLIP_FILE_ENV, clipboardCommands, copyToClipboard, osc52Sequence, writeOsc52, writeToTty } from "../rule/clipboard"
 import { clearRulesSelection, readRulesSelection, rulesSelectionPath, writeRulesSelection } from "../rule/cache"
+import { acquireRulesLock } from "../rule/lock"
 import { CUSTOM_PRESET, defaultPreset } from "../rule/select"
 import { RULE_LOCK_FILE, RULES_SOURCE_FILE, RULE_STATE_FILE } from "../rule/source"
 import { loadRuleTargetDefs } from "../rule/targets"
@@ -399,5 +400,26 @@ describe("rule compose 剪贴板失败提示", () => {
       prompt: "同步到哪些 Agent 的全局规则？（ESC 跳过，仅保留输出）",
       skipped: "已跳过写入；规则文本已输出到 stdout，可手动复制",
     })
+  })
+})
+
+describe("规则操作锁", () => {
+  it("刚创建但内容尚未写完的锁视为占用，不误删接管", () => {
+    const file = join(home, ".agents", RULE_LOCK_FILE)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, "", "utf8")
+    expect(() => acquireRulesLock(file)).toThrow(/锁被占用/)
+    expect(existsSync(file)).toBe(true)
+  })
+
+  it("陈旧且内容不可解析的锁按年龄接管", () => {
+    const file = join(home, ".agents", RULE_LOCK_FILE)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, "{broken", "utf8")
+    const old = new Date(Date.now() - 10 * 60 * 1000)
+    utimesSync(file, old, old)
+    const release = acquireRulesLock(file)
+    release()
+    expect(existsSync(file)).toBe(false)
   })
 })

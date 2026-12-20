@@ -1,5 +1,5 @@
 // 规则操作锁：apply / remove 并发改写真源、落点与状态时互斥；复用技能锁的 5 分钟过期口径
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { hostname } from "node:os"
 import { dirname } from "node:path"
 import { readTextFile } from "../read-text"
@@ -20,6 +20,15 @@ function readLock(file: string): LockInfo | null {
     return { pid: parsed.pid, host: parsed.host, startedAt: parsed.startedAt }
   } catch {
     return null
+  }
+}
+
+// 锁内容不可读时按文件年龄判定是否陈旧：刚创建尚未写完的锁仍视为占用，避免误删他人新锁
+function unreadableIsStale(file: string): boolean {
+  try {
+    return Date.now() - statSync(file).mtimeMs > RULES_LOCK_STALE_MS
+  } catch {
+    return true
   }
 }
 
@@ -58,6 +67,9 @@ export function acquireRulesLock(file: string): () => void {
       const existing = readLock(file)
       if (existing && !isStale(existing)) {
         throw new Error(`规则操作锁被占用：${existing.host} pid ${existing.pid}（始于 ${existing.startedAt}），请稍后重试`, { cause: error })
+      }
+      if (!existing && !unreadableIsStale(file)) {
+        throw new Error(`规则操作锁被占用：${file}（内容尚未写完或不可读），请稍后重试`, { cause: error })
       }
       rmSync(file, { force: true })
     }

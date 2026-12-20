@@ -1,5 +1,5 @@
 // 统一子进程执行器契约：维护脚本（scripts/child-process.mjs）与 CLI（src/child-process.ts）共用同一套用例
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
@@ -220,8 +220,19 @@ describe.each(implementations)("runChild 契约（%s）", (_name, runChild) => {
         mode: "capture",
         signal: controller.signal,
       })
-      expect(await waitFor(() => existsSync(pidFile))).toBe(true)
-      grandchildPid = Number(readFileSync(pidFile, "utf8"))
+      // 文件出现不代表内容已落盘：轮询到能读到有效 PID 再继续，避免读到空内容
+      expect(
+        await waitFor(() => {
+          try {
+            const pid = Number(readFileSync(pidFile, "utf8").trim())
+            if (pid <= 0) return false
+            grandchildPid = pid
+            return true
+          } catch {
+            return false
+          }
+        }),
+      ).toBe(true)
       expect(grandchildPid).toBeGreaterThan(0)
       expect(isAlive(grandchildPid)).toBe(true)
       controller.abort()

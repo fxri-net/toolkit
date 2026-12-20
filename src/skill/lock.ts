@@ -1,6 +1,6 @@
 // 技能操作锁：安装 / 卸载时防止多进程同时改写状态与产物
 // 全局锁 ~/.agents/.toolkit-skills.lock、项目锁 <repo>/.toolkit/skills.lock；5 分钟过期，记录 pid / host / startedAt
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { hostname } from "node:os"
 import { dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
@@ -38,6 +38,15 @@ function readLock(file: string): LockInfo | null {
     return { pid: parsed.pid, host: parsed.host, startedAt: parsed.startedAt }
   } catch {
     return null
+  }
+}
+
+// 锁内容不可读时按文件年龄判定是否陈旧：刚创建尚未写完的锁仍视为占用，避免误删他人新锁
+function unreadableIsStale(file: string): boolean {
+  try {
+    return Date.now() - statSync(file).mtimeMs > SKILLS_LOCK_STALE_MS
+  } catch {
+    return true
   }
 }
 
@@ -79,6 +88,9 @@ export function acquireSkillsLock(file: string): () => void {
       const existing = readLock(file)
       if (existing && !isStale(existing)) {
         throw new Error(`技能操作锁被占用：${existing.host} pid ${existing.pid}（始于 ${existing.startedAt}），请稍后重试`, { cause: e })
+      }
+      if (!existing && !unreadableIsStale(file)) {
+        throw new Error(`技能操作锁被占用：${file}（内容尚未写完或不可读），请稍后重试`, { cause: e })
       }
       // 陈旧或无法解析的锁：清理后重试一次
       rmSync(file, { force: true })
