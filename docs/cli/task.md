@@ -50,7 +50,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 | `add` | 按模板建档；TTY 无参交互补齐，非 TTY 须 `--title` 与 `--yes`；非 `--dry-run` 须带 `--plan-hash`（超 24 小时需重印续租） |
 | `plan` | 七列计划表；修订用 `--revise`、合并用 `--merge-into` / `--from`；`task plan --show <hash>` 重印、`--shown` 标记已展示 |
 | `update <key>` | 改状态 / 负责人 / 范围 / 依赖；终态须 `--completed`，非终态清空；转 `进行中` / `阻塞` 校验计划哈希、用户原话 / 意图判定，`--user-message` 与 `--intent` 必填，搁置转出删节 |
-| `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺完整用户原话与意图判定时拒绝归档 |
+| `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺完整用户原话与意图判定时拒绝归档；子命令 merge / materialize / render / check 见归档整理 |
 | `check` / `review` | `check` 校验任务区；`review` 只读取证四组证据，只扫 active，不写盘 |
 | `commit <key>` | 按登记文件提交：临时索引，其余改动不参与；同文件被多任务登记时中止 |
 | `report` | 打印待交付汇报（不删除）；正文 stdout / 提示 stderr；正文贴一次后 `--shown [键] --pasted "<正文>"` 删除；`--format json` 取 `data.items`；未确认前阻断写命令 |
@@ -113,7 +113,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 
 ### 归档整理子命令（archive）
 
-`archive merge` / `materialize` / `check` 用于历史整理时搬块、写合并记录与校验落位；命令示例、变体与检查口径见 [任务指南 · 归档整理](../guide/tasks#归档整理)。
+`archive merge` / `materialize` / `render` / `check` 用于历史整理时搬块、写合并记录、离线渲染归档块与校验落位；`render <file>` 只读输出单个任务档的归档块文本，不校验验收戳、不写任务区与归档。命令示例、变体与检查口径见 [任务指南 · 归档整理](../guide/tasks#归档整理)。
 
 ### 任务验收（verify）
 

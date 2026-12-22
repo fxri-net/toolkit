@@ -6,7 +6,7 @@ import { renderSummaryLines, renderTaskBoard } from "../task/list"
 import { buildSummary, orderRows, queryTasks } from "../task/query"
 import { exportTasks, toJSONData } from "../task/export"
 import { importTasks } from "../task/import"
-import { archiveTasks } from "../task/archive"
+import { archiveTasks, renderArchiveTaskBlock } from "../task/archive"
 import {
   archiveCandidateOptions,
   archiveFilePath,
@@ -1430,7 +1430,7 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
-  const archiveCmd = addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务；子命令 merge / materialize / check 用于归档整理"))
+  const archiveCmd = addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务；子命令 merge / materialize / check / render 用于归档整理"))
     .option("--dry-run", "预演（只预览，不落盘）")
     .option("--task <key>", "只归档指定任务（任务键）")
     .action(async (options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
@@ -1456,6 +1456,18 @@ export function registerTasksCommands(program: Command): void {
     .option("--out <file>", "写出到文件；省略则打印到标准输出")
     .action((options: TasksCommonOptions & Record<string, never>) => {
       runArchiveMaterialize(options as never)
+    })
+
+  addTasksCommonOptions(archiveCmd.command("render <file>").description("只读离线渲染任务档的归档块文本（不校验验收戳、不写任务区与归档）"))
+    .action((file: string, options: TasksCommonOptions & Record<string, never>) => {
+      const ctx = resolveTasksContext(options)
+      if (!ctx) return
+      try {
+        process.stdout.write(`${renderArchiveTaskBlock(file, ctx.redact)}\n`)
+      } catch (e) {
+        console.error(`⚠️ 操作失败：${(e as Error).message}`)
+        process.exitCode = 1
+      }
     })
 
   addTasksCommonOptions(archiveCmd.command("check").description("归档落位校验：默认检查本地未提交的归档变化，--range 为历史审计；输出整理候选"))

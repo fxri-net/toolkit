@@ -131,7 +131,7 @@ exports[`各域行为与错误路径 > capability 简报 1`] = `
 
 命令组（18）：
   setup
-  task：add、archive、archive check、archive materialize、archive merge、check、commit、export、import、init、list、normalize、plan、report、resume、review、stats、update、verify
+  task：add、archive、archive check、archive materialize、archive merge、archive render、check、commit、export、import、init、list、normalize、plan、report、resume、review、stats、update、verify
   status
   workspace：context、init、open
   capability
@@ -2829,7 +2829,8 @@ Options:
 
 Commands:
   add [options]                新建任务档（TTY 无参会交互补齐；非 TTY 须 --title 与 --yes）
-  archive [options] [command]  归档已完成任务；子命令 merge / materialize / check 用于归档整理
+  archive [options] [command]  归档已完成任务；子命令 merge / materialize / check / render
+                               用于归档整理
   check [options]              校验任务区：规则与变更集写法，存在错误时退出码 1
   commit [options] <key>       按任务登记文件提交：临时索引，工作区其余改动不参与
   export [options] [path]      导出任务（文件或标准输出；csv / xlsx / json）

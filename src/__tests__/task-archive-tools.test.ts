@@ -1,6 +1,6 @@
 // 归档整理能力：合并记录渲染、按块物化与历史落位校验
 import { execFileSync } from "node:child_process"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { tempDir } from "./helpers"
@@ -18,6 +18,8 @@ import {
   summaryEntries,
 } from "../task/archive-maintain"
 import { insertArchiveBlocks } from "../task/archive-block"
+import { archiveTasks, renderArchiveTaskBlock } from "../task/archive"
+import { stampVerified } from "../task/verify-stamp"
 
 const tempDirs: string[] = []
 
@@ -52,6 +54,65 @@ const OLD = "20261130-甲-旧任务"
 const NEW = "20261130-甲-新任务"
 const NEWER = "20261130-甲-更新任务"
 const NEWEST = "20261130-甲-最新任务"
+
+describe("归档块离线渲染", () => {
+  const KEY = "20261130-甲-离线渲染任务"
+
+  function writeTask(dir: string, status = "已完成", completed = "2026-11-30 12:00:00"): string {
+    mkdirSync(join(dir, "active", "202611"), { recursive: true })
+    const content = [
+      "---",
+      "owner: 甲",
+      `status: ${status}`,
+      "created: 20261130",
+      "updated: 20261130",
+      `completed: '${completed}'`,
+      "depends_on: []",
+      "scope: docs",
+      "---",
+      "",
+      "# 离线渲染任务",
+      "",
+      "> 计划位置：待排期",
+      "> 用户原话：执行",
+      "> 意图判定：执行",
+      "",
+      "## 背景",
+      "",
+      "离线渲染测试正文。",
+    ].join("\n")
+    const file = join(dir, "active", "202611", `${KEY}.md`)
+    writeFileSync(file, content, "utf8")
+    return file
+  }
+
+  it("离线渲染与正常归档块一致，且不依赖验收戳", () => {
+    const dir = tempDir("fxts-tk-archive-render-")
+    tempDirs.push(dir)
+    const file = writeTask(dir)
+    const offline = renderArchiveTaskBlock(file, false)
+    expect(offline).toContain(`## ${KEY}`)
+    expect(offline).toContain("> 计划位置：已归档")
+    stampVerified(dir, KEY, [], dir)
+    archiveTasks(dir, false, { task: KEY, cwd: dir })
+    const archived = readFileSync(join(dir, "archive", "202611", "20261130.md"), "utf8")
+    expect(archived).toContain(offline)
+  })
+
+  it("离线渲染不落盘，未终结或完成时间非法时报错", () => {
+    const dir = tempDir("fxts-tk-archive-render-ro-")
+    tempDirs.push(dir)
+    const file = writeTask(dir)
+    const before = readFileSync(file, "utf8")
+    renderArchiveTaskBlock(file, false)
+    expect(readFileSync(file, "utf8")).toBe(before)
+    expect(existsSync(join(dir, "archive"))).toBe(false)
+    const pending = writeTask(dir, "待办")
+    expect(() => renderArchiveTaskBlock(pending, false)).toThrow("未处于已完成")
+    const noSeconds = writeTask(dir, "已完成", "2026-11-30 12:00")
+    expect(() => renderArchiveTaskBlock(noSeconds, false)).toThrow("缺少秒")
+  })
+})
 
 describe("归档合并记录", () => {
   it("首次合并渲染小节并写明次数与完整标题", () => {

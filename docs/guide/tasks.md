@@ -119,13 +119,14 @@ title: 任务文件与方案落盘
 
 ### 归档整理
 
-归档块只由工具渲染：历史整理时用它搬块、写合并记录、校验落位，不手改归档文本。
+归档块只由工具渲染：历史整理时用它搬块、写合并记录、离线渲染与校验落位，不手改归档文本。
 
 ```bash
 toolkit task archive merge --date 20261130 --target 20261130-甲-终态任务 \
   --absorbed 20261130-甲-被吸收任务 --conclusion 并入终态 --drop-absorbed
 toolkit task archive materialize --date 20261130 --until "2026-11-30 12:00"
 toolkit task archive materialize --date 20261130 --include 20261130-甲-终态任务 --out <路径>
+toolkit task archive render <任务档路径>       # 只读离线渲染归档块文本（不校验验收戳、不落盘）
 toolkit task archive check                     # 检查本地未提交的归档变化
 toolkit task archive check --fix               # 按完成时间降序重排未提交的归档文件
 toolkit task archive check --range 基线..HEAD  # 可选：历史审计

@@ -82,7 +82,7 @@
     "src/changelog/synthesize.ts": ["src/__tests__/changelog-audit.test.ts", "src/__tests__/changelog.test.ts"],
     "src/changelog/notes.ts": ["src/__tests__/changelog.test.ts"],
     "src/commands/release.ts": ["src/__tests__/changelog.test.ts"],
-    "src/task/archive.ts": ["src/__tests__/archive-task.test.ts"],
+    "src/task/archive.ts": ["src/__tests__/archive-task.test.ts", "src/__tests__/task-archive-tools.test.ts"],
     "src/task/plan.ts": ["src/__tests__/task-plan.test.ts"],
     "src/task/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
     "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],

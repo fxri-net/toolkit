@@ -55,6 +55,61 @@ export function precheckArchiveTask(file: string, taskDir: string, cwd = process
   return []
 }
 
+interface ArchivableTaskInfo {
+  file: string
+  name: string
+  title: string
+  owner: string
+  status: string
+  scope: string
+  completed: string
+  body: string
+}
+
+// 归档块渲染（正常归档与离线渲染共用）：任务档信息 → 规范化 ArchiveBlockInfo
+function buildArchiveBlock(task: ArchivableTaskInfo, redact: boolean): { block: ArchiveBlockInfo; normalizedPaths: number } {
+  const normalized = normalizeIfEnabled(redactText(normalizeArchivedPlan(task.body), redact))
+  return {
+    block: {
+      title: task.name,
+      metaLine: `> 负责人：${task.owner}　状态：${task.status}　范围：${task.scope}　完成时间：${task.completed}`,
+      completed: task.completed,
+      body: normalized.text,
+    },
+    normalizedPaths: normalized.count,
+  }
+}
+
+// 离线只读渲染：从单个已终结任务档渲染归档块文本；不校验验收戳、不写任务区 / 归档 / 缓存
+export function renderArchiveTaskBlock(file: string, redact = true): string {
+  const target = resolve(file)
+  if (!existsSync(target)) throw new Error(`任务档不存在：${file}`)
+  const content = readFileSync(target, "utf8").replace(/\r\n?/g, "\n")
+  const fm = parseFrontmatter(content)
+  const name = basename(target, ".md")
+  if (!DONE_STATUSES.includes(fm.status as never)) throw new Error(`任务未处于已完成 / 已放弃状态：${name}`)
+  const raw = (fm.completed || "").trim()
+  if (!isRecognizableCompleted(raw)) throw new Error(`completed 无法识别：${name}（${raw || "缺失"}）`)
+  if (!hasCompletedSeconds(raw)) throw new Error(`completed 缺少秒：${name}（${raw}）`)
+  if (fm.status === "已完成" && !hasValidStartProof(content)) {
+    throw new Error(`任务已完成但缺少完整的用户原话与意图判定：${name}。${startProofHint(name)}`)
+  }
+  const body = stripTemplateComments(stripFrontmatter(content).trim())
+  const placeholders = findTemplatePlaceholders(body)
+  if (placeholders.length > 0) throw new Error(`任务仍含模板占位：${name}（${placeholders.join("、")}）`)
+  const task: ArchivableTaskInfo = {
+    file: target,
+    name,
+    title: titleOf(content),
+    owner: fm.owner || UNLABELED,
+    status: fm.status || UNLABELED,
+    scope: fm.scope || "-",
+    completed: normalizeCompleted(raw),
+    body,
+  }
+  return renderBlock(buildArchiveBlock(task, redact).block)
+}
+
 // 归档：任务级，将「已完成/已放弃」的任务按完成时间归组排序后写入归档文件
 export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options: ArchiveOptions = {}): ArchiveResult {
   const { dryRun = false, warn = true } = options
@@ -68,7 +123,7 @@ export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options:
   }
 
   // 收集本次可归档的任务（状态已终结且带完成时间）
-  const doneTasks: Array<{ file: string; name: string; title: string; owner: string; status: string; scope: string; completed: string; body: string }> = []
+  const doneTasks: ArchivableTaskInfo[] = []
   const skipped: string[] = []
   const blocked: string[] = []
   for (const file of files) {
@@ -255,14 +310,9 @@ export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options:
 
       let normalizedPaths = 0
       const newBlocks: ArchiveBlockInfo[] = newTasks.map((t) => {
-        const normalized = normalizeIfEnabled(redactText(normalizeArchivedPlan(t.body), redact))
-        normalizedPaths += normalized.count
-        return {
-          title: t.name,
-          metaLine: `> 负责人：${t.owner}　状态：${t.status}　范围：${t.scope}　完成时间：${t.completed}`,
-          completed: t.completed,
-          body: normalized.text,
-        }
+        const built = buildArchiveBlock(t, redact)
+        normalizedPaths += built.normalizedPaths
+        return built.block
       })
       reportNormalizedPaths(normalizedPaths)
 
