@@ -255,3 +255,18 @@ export async function runSerialSteps(config) {
   }
   return failures
 }
+
+/**
+ * 预检工作区写副作用守护：预检前后对受版本控制改动取快照，任一变化即判定守护失败。
+ * 快照为 null 表示非 git 仓库或读取失败，降级跳过并提示（不静默）。
+ * @param {string|null|undefined} before 预检前快照
+ * @param {string|null|undefined} after 预检后快照
+ * @return {{ok: boolean, skipped?: boolean, detail: string}} 守护结果
+ */
+export function preflightWorktreeGuard(before, after) {
+  if (before === null || before === undefined || after === null || after === undefined) {
+    return { ok: true, skipped: true, detail: "非 git 仓库或无法读取工作区快照，跳过预检写副作用守护" }
+  }
+  if (before === after) return { ok: true, detail: "预检期间工作区受控文件未变化" }
+  return { ok: false, detail: "预检期间工作区受控文件发生变化（请检查预检步骤是否含 --fix / --ignore 等写副作用参数或外部工具自动回写）" }
+}

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../task/verify-task"
 import { tempDir } from "./helpers"
 
@@ -309,6 +309,28 @@ describe("本地全量闸门", () => {
     ]) {
       expect(shouldBlockFullRun({ ...flags, entries, tasksRel, statusByPath }).block).toBe(false)
     }
+  })
+})
+
+describe("预检工作区写副作用守护", () => {
+  it("预检前后快照一致时通过", () => {
+    const result = preflightWorktreeGuard("hash-a", "hash-a")
+    expect(result.ok).toBe(true)
+    expect(result.skipped).toBeUndefined()
+  })
+
+  it("预检期间受控文件被改写时失败并提示原因", () => {
+    const result = preflightWorktreeGuard("hash-a", "hash-b")
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain("发生变化")
+    expect(result.detail).toContain("写副作用")
+  })
+
+  it("非 git 仓库或快照缺失时降级跳过并提示", () => {
+    const result = preflightWorktreeGuard(null, "hash-b")
+    expect(result.ok).toBe(true)
+    expect(result.skipped).toBe(true)
+    expect(result.detail).toContain("跳过")
   })
 })
 

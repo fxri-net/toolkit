@@ -6,7 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { runChild } from "./child-process.mjs"
-import { blockingOnlyActiveTasks, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { blockingOnlyActiveTasks, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
@@ -16,6 +16,14 @@ import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-te
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const isWindows = process.platform === "win32"
 const require = createRequire(import.meta.url)
+
+// 工作区受控改动快照：受版本控制文件的 diff 与非忽略未跟踪状态合并哈希；非 git 仓库或读取失败返回 null
+function worktreeSnapshot() {
+  const diff = spawnSync("git", ["diff", "HEAD", "--binary"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+  const status = spawnSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 })
+  if (diff.error || diff.status !== 0 || status.error || status.status !== 0) return null
+  return createHash("sha256").update(diff.stdout ?? "").update("\0").update(status.stdout ?? "").digest("hex")
+}
 
 // 授权豁免集合：命令行显式给出 + 提交范围尾注（CI 按 VERIFY_DIFF_BASE 读取）
 function collectGateWaivers() {
@@ -848,7 +856,15 @@ if ((allowFull || full) && !isCI && !preflight) {
 // 预检口径：只复用静态与仓库自检清单，不安装依赖、不跑单测 / 构建 / 文档构建 / 收尾步骤
 if (preflight) {
   console.log("\n⊘ 预检口径（--preflight）：只跑静态与仓库自检，跳过安装、单测、构建、文档构建与收尾步骤")
+  const beforeSnapshot = worktreeSnapshot()
   const preflightFailures = await runPhase("预检", parallelSteps)
+  const guard = preflightWorktreeGuard(beforeSnapshot, worktreeSnapshot())
+  if (!guard.ok) {
+    console.error(`\n✖ ${guard.detail}`)
+    preflightFailures.push("预检工作区写副作用守护")
+  } else if (guard.skipped) {
+    console.warn(`⚠️ ${guard.detail}`)
+  }
   const preflightSeconds = ((Date.now() - startedAt) / 1000).toFixed(1)
   if (preflightFailures.length > 0) {
     console.error(`\n✖ 预检未通过：${preflightFailures.length} 步失败（用时 ${preflightSeconds}s）`)
