@@ -66,6 +66,29 @@ export function targetedRetryArgs(args, failedFiles) {
   return [...kept, ...failedFiles]
 }
 
+/**
+ * 门禁步骤重复注册检查：同 id 或同 label 且参数序列相同的步骤视为重复，启动前阻断。
+ * @param {object[]} steps 步骤定义
+ * @return {Array<{id: string|null, label: string, firstLabel: string}>} 重复步骤清单
+ */
+export function duplicateStepDefinitions(steps) {
+  const seen = new Map()
+  const duplicates = []
+  for (const step of steps ?? []) {
+    if (!step) continue
+    const args = Array.isArray(step.args) ? step.args.map((arg) => String(arg)) : []
+    const identity = step.id ? `id:${step.id}` : `label:${step.label ?? ""}`
+    const key = `${identity}\u0000${args.join("\u0000")}`
+    const first = seen.get(key)
+    if (first) {
+      duplicates.push({ id: step.id ?? null, label: step.label ?? "", firstLabel: first.label ?? "" })
+      continue
+    }
+    seen.set(key, step)
+  }
+  return duplicates
+}
+
 // 环境抖动特征：Windows 文件占用、杀软扫描与并行负载造成的瞬时失败，重试一次通常即过。
 // 只匹配明确的系统级错误；断言失败、类型错误与普通退出码不在其列，避免把真实缺陷当抖动放过
 const TRANSIENT_PATTERNS = [

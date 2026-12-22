@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "../../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "../../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../../task/verify-task"
 import { tempDir } from "../helpers"
 
@@ -169,6 +169,33 @@ describe("verify 单测定向重试样本", () => {
       "src/__tests__/integration/warn-threshold.test.ts",
       "src/__tests__/a.test.ts",
     ])
+  })
+})
+
+describe("verify 门禁步骤重复注册守卫", () => {
+  it("同 id 且同参数重复注册时返回重复项", () => {
+    const duplicates = duplicateStepDefinitions([
+      { id: "docs-check", label: "文档站全量校验", args: ["dist/cli.js", "docs", "check"] },
+      { id: "docs-check", label: "文档站产物", args: ["dist/cli.js", "docs", "check"] },
+    ])
+    expect(duplicates).toHaveLength(1)
+    expect(duplicates[0]).toMatchObject({ id: "docs-check", label: "文档站产物", firstLabel: "文档站全量校验" })
+  })
+
+  it("同 id 不同参数以及不同检查不误报", () => {
+    expect(
+      duplicateStepDefinitions([
+        { id: "cli-smoke", label: "帮助", args: ["--help"] },
+        { id: "cli-smoke", label: "任务帮助", args: ["task", "--help"] },
+        { label: "无 id 步骤", args: ["a"] },
+      ]),
+    ).toEqual([])
+  })
+
+  it("无 id 同 label 同参数判重，缺省 args 按空数组归一", () => {
+    const duplicates = duplicateStepDefinitions([{ label: "同一检查" }, { label: "同一检查", args: [] }])
+    expect(duplicates).toHaveLength(1)
+    expect(duplicates[0]?.label).toBe("同一检查")
   })
 })
 

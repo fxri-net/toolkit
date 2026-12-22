@@ -6,7 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { runChild } from "./child-process.mjs"
-import { blockingOnlyActiveTasks, failedTestFilesFromReport, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { blockingOnlyActiveTasks, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
@@ -599,6 +599,17 @@ const tailSteps = [
     skip: (full || isCI) && !testsOnly ? (hasOriginMain ? undefined : "无 origin/main，无法确定检查范围") : "仅全量门禁执行",
   },
 ]
+
+// 门禁步骤重复注册守卫：同一检查按 id 或 label 与参数序列判重，发现重复在运行前阻断
+const duplicateSteps = duplicateStepDefinitions([...parallelSteps, ...heavySteps, ...buildSteps, ...tailSteps])
+if (duplicateSteps.length > 0) {
+  console.error("✖ 门禁步骤存在重复注册：同一检查只允许注册一次")
+  for (const item of duplicateSteps) {
+    const target = item.id ?? item.label
+    console.error(`  - ${target}：${item.firstLabel} ↔ ${item.label}`)
+  }
+  process.exit(1)
+}
 
 // 执行阶段编排：委托 verify-logic 的可测函数，保留重试、授权豁免与实时输出语义
 const runPhase = (label, steps) => runPhaseSteps({ label, steps, runStep: runWithRetry, isWaived })
