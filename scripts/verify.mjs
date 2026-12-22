@@ -426,6 +426,8 @@ const parallelSteps = [
   // 仓库自检：文本落盘形态（无 BOM、LF 行尾、末尾恰好一个换行）；不按改动面裁剪，逐文件读盘开销为毫秒级
   { id: "text-form", label: "文本形态（BOM / 行尾 / 末尾换行）", args: ["scripts/check-text-form.mjs"] },
   { id: "version-markers", label: "版本标记统一两段式", args: ["scripts/check-version-markers.mjs"] },
+  // 依赖漏洞审计：只读不改依赖；触及依赖清单/锁文件时查官方源，unzipper Zip Slip 为已知不可达项（exceljs 只 Parse 不落盘）显式忽略
+  { id: "audit", label: "依赖漏洞审计（pnpm audit --prod）", command: "pnpm", args: ["audit", "--prod", "--registry=https://registry.npmjs.org/", "--ignore", "GHSA-2756-j7rr-9464"], skip: touched(["package.json", "pnpm-lock.yaml"]) ? undefined : "未触及依赖清单 / 锁文件" },
   // 版本增量：跳级 / 发布批次净增 / 内容与版本不联动 / 镜像不一致；基线取发布标签
   { id: "version-deltas", label: "版本增量（跳级 / 重复递增）", args: ["scripts/check-version-deltas.mjs", ...(full ? ["--last-tag"] : [])] },
   // 退出码数值唯一来源：阻止 src 下重新出现 2 / 3 / 130 字面量

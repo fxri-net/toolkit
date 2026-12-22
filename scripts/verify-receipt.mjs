@@ -26,6 +26,7 @@ export const STEP_FACES = {
   "docs-comments": ["docs"],
   "docs-runnable": ["docs"],
   "docs-headings": ["docs"],
+  audit: ["deps"],
   "unit-tests": ["code", "deps", "docs", "skills", "templates"],
   coverage: ["code", "deps", "docs", "skills", "templates"],
   build: ["code", "deps"],
