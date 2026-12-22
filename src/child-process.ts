@@ -190,6 +190,32 @@ function terminateProcessTree(child: ChildProcess): void {
   }
 }
 
+// Windows shell 参数转义：shell 为真时 Node 把命令与参数拼成命令行交给 cmd.exe，
+// 含 & | < > ^ ( ) 等元字符的参数须用双引号包裹才不会被当作命令分隔或重定向；
+// 内部双引号在 cmd.exe 中用两个连续双引号表示；% 会展开环境变量、换行 / NUL 无法安全转义，直接拒绝。
+const WINDOWS_SHELL_UNSAFE_CHARS = /[%\r\n\0]/
+
+export function escapeWindowsShellArg(value: string): string | null {
+  if (WINDOWS_SHELL_UNSAFE_CHARS.test(value)) return null
+  return `"${value.replace(/"/g, '""')}"`
+}
+
+// 准备 Windows shell 启动用的命令与参数：命令与每个参数统一走转义出口，遇到无法安全转义的立即返回错误
+export function prepareWindowsShellInvocation(
+  command: string,
+  args: string[],
+): { command: string; args: string[] } | { error: string } {
+  const escapedCommand = escapeWindowsShellArg(command)
+  if (!escapedCommand) return { error: `拒绝以 shell 执行含无法安全转义字符的命令：${command}` }
+  const escapedArgs: string[] = []
+  for (const arg of args) {
+    const escaped = escapeWindowsShellArg(arg)
+    if (!escaped) return { error: `拒绝以 shell 执行含无法安全转义字符的参数：${arg}` }
+    escapedArgs.push(escaped)
+  }
+  return { command: escapedCommand, args: escapedArgs }
+}
+
 /**
  * 运行子进程并按输出模式处理日志：live / prefix 实时转发并捕获；capture 只捕获；inherit 继承 stdio。
  * 默认不设墙钟超时；仅显式传入 timeoutMs 或 AbortSignal 时取消并终止整个子进程树，诊断写入 stderr 与 error。
@@ -203,9 +229,11 @@ export function runChild(options: ChildRunOptions): Promise<ChildRunResult> {
   }
   const timeoutMs = typeof options.timeoutMs === "number" && options.timeoutMs > 0 ? options.timeoutMs : 0
 
-  // 已触发的取消信号直接返回，不启动子进程
-  if (options.signal?.aborted) {
-    const message = terminationMessage("abort", timeoutMs)
+  // Windows shell 模式：统一转义命令与参数（保留 .cmd/.bat 经 shell 执行的既有设计）
+  const shellInvocation =
+    options.shell === true && process.platform === "win32" ? prepareWindowsShellInvocation(options.command, args) : null
+
+  const respondError = (message: string): Promise<ChildRunResult> => {
     const live = mode === "live" || mode === "prefix"
     if (live) {
       const sink = options.stderrSink ?? process.stderr
@@ -220,9 +248,20 @@ export function runChild(options: ChildRunOptions): Promise<ChildRunResult> {
     return Promise.resolve({ code: 1, signal: null, stdout: "", stderr: `${message}\n`, seconds: 0, error: message })
   }
 
+  // 已触发的取消信号直接返回，不启动子进程
+  if (options.signal?.aborted) return respondError(terminationMessage("abort", timeoutMs))
+
+  let spawnCommand = options.command
+  let spawnArgs = args
+  if (shellInvocation) {
+    if ("error" in shellInvocation) return respondError(shellInvocation.error)
+    spawnCommand = shellInvocation.command
+    spawnArgs = shellInvocation.args
+  }
+
   if (mode === "inherit") {
     return new Promise((resolve) => {
-      const child = spawn(options.command, args, {
+      const child = spawn(spawnCommand, spawnArgs, {
         cwd: options.cwd,
         env: options.env,
         shell: options.shell,
@@ -285,7 +324,7 @@ export function runChild(options: ChildRunOptions): Promise<ChildRunResult> {
     let settled = false
     let termination: "timeout" | "abort" | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
-    const child = spawn(options.command, args, {
+    const child = spawn(spawnCommand, spawnArgs, {
       cwd: options.cwd,
       env,
       shell: options.shell,

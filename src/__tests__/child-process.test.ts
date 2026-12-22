@@ -8,7 +8,9 @@ import {
   runChild as runScriptChild,
 } from "../../scripts/child-process.mjs"
 import {
+  escapeWindowsShellArg,
   listDescendantPids as listCliDescendantPids,
+  prepareWindowsShellInvocation,
   readLinuxProcessTable as readCliLinuxProcessTable,
   runChild as runCliChild,
   type ChildRunOptions,
@@ -88,6 +90,42 @@ describe("Linux 进程表读取", () => {
       expect(readTable(join(procRoot, "missing"))).toBe("")
       expect(readTable(join(procRoot, "100", "status"))).toBe("")
     }
+  })
+})
+
+describe("Windows shell 参数转义", () => {
+  it("用双引号包裹参数并转义内部双引号，含元字符按字面量传递", () => {
+    expect(escapeWindowsShellArg("src/a&b.ts")).toBe('"src/a&b.ts"')
+    expect(escapeWindowsShellArg('a"b')).toBe('"a""b"')
+    expect(escapeWindowsShellArg("a|b <c> ^d(e)")).toBe('"a|b <c> ^d(e)"')
+  })
+
+  it("拒绝无法安全转义的参数：百分号展开与换行 / NUL", () => {
+    expect(escapeWindowsShellArg("%PATH%")).toBeNull()
+    expect(escapeWindowsShellArg("a\nb")).toBeNull()
+    expect(escapeWindowsShellArg("a\0b")).toBeNull()
+  })
+
+  it("prepareWindowsShellInvocation 统一转义命令与参数，遇危险字符返回错误", () => {
+    expect(prepareWindowsShellInvocation("C:\\Program Files\\tool\\run.cmd", ["src/a&b.ts", "--x=1"])).toEqual({
+      command: '"C:\\Program Files\\tool\\run.cmd"',
+      args: ['"src/a&b.ts"', '"--x=1"'],
+    })
+    const bad = prepareWindowsShellInvocation("run.cmd", ["%COMSPEC%"])
+    expect("error" in bad && bad.error).toContain("无法安全转义")
+  })
+
+  it.skipIf(process.platform !== "win32")("Windows shell 模式：含 & 参数按字面量传给 .cmd，危险参数被拒绝", async () => {
+    const dir = tempDir("fxts-tk-shell-")
+    writeFileSync(join(dir, "echoargs.js"), "process.stdout.write(JSON.stringify(process.argv.slice(2)))\n", "utf8")
+    writeFileSync(join(dir, "echoargs.cmd"), '@node "%~dp0echoargs.js" %*\n', "utf8")
+    const command = join(dir, "echoargs.cmd")
+    const ok = await runCliChild({ command, args: ["src/a&b.ts"], cwd: dir, shell: true })
+    expect(ok.code).toBe(0)
+    expect(ok.stdout).toContain('["src/a&b.ts"]')
+    const rejected = await runCliChild({ command, args: ["%PATH%"], cwd: dir, shell: true })
+    expect(rejected.code).toBe(1)
+    expect(rejected.stderr).toContain("无法安全转义")
   })
 })
 
