@@ -241,6 +241,24 @@ describe("存储与统计", () => {
   })
 })
 
+describe("事件行结构校验", () => {
+  it("occurredAt 非法或字段类型错误的行被跳过，旧记录缺字段仍兼容，不影响其余记录", () => {
+    const root = tempDir("fxts-tk-usage-invalid-line-")
+    const paths = usagePaths(root)
+    mkdirSync(paths.eventsDir, { recursive: true })
+    const good = makeEvent({ eventId: "sha256:ok" })
+    const badDate = makeEvent({ eventId: "sha256:bad-date", occurredAt: "not-a-date" })
+    const badSession = { ...makeEvent({ eventId: "sha256:bad-session" }), sessionId: 123 }
+    const legacy = { schemaVersion: "1.0", eventId: "sha256:legacy", skill: "a" }
+    writeFileSync(
+      join(paths.eventsDir, "2026-11.jsonl"),
+      `${JSON.stringify(good)}\n${JSON.stringify(badDate)}\n${JSON.stringify(badSession)}\n${JSON.stringify(legacy)}\n`,
+      "utf8",
+    )
+    expect(readAllEvents(paths).map((event) => event.eventId)).toEqual(["sha256:ok", "sha256:legacy"])
+  })
+})
+
 describe("时间参数", () => {
   it("解析相对时间与日期", () => {
     const now = new Date("2026-11-06T12:00:00.000+08:00")

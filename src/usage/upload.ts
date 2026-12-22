@@ -121,8 +121,17 @@ async function postJson(endpoint: string, body: unknown, headers: Record<string,
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(10_000),
       })
-      if (response.ok) return
-      lastError = new Error(`上传失败：HTTP ${response.status}`)
+      if (response && response.ok === true) {
+        // 成功路径保持只判 2xx；主动释放未消费的响应体，避免异常响应体拖住连接
+        try {
+          await response.body?.cancel?.()
+        } catch {
+          // 响应体不可取消时保持成功结果
+        }
+        return
+      }
+      const status = response && typeof response.status === "number" ? response.status : "未知"
+      lastError = new Error(`上传失败：HTTP ${status}`)
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error))
     }

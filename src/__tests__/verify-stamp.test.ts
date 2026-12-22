@@ -1,5 +1,5 @@
 // 验收戳：哈希随交付文件变化、任务区文件不计入、写读清除闭环
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp, stampVerified } from "../task/verify-stamp"
@@ -39,5 +39,22 @@ describe("验收戳", () => {
     clearVerifyStamp(dir, "20261201-任务甲")
     expect(readVerifyStamp(dir, "20261201-任务甲")).toBeNull()
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("验收戳损坏或结构非法时告警并按未验收处理", () => {
+    const dir = tempDir("fxts-tk-stamp-bad-")
+    const file = join(dir, ".toolkit", "cache", "verify", `${cacheKeyFor("20261201-任务甲")}.json`)
+    mkdirSync(join(dir, ".toolkit", "cache", "verify"), { recursive: true })
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      writeFileSync(file, "{bad", "utf8")
+      expect(readVerifyStamp(dir, "20261201-任务甲")).toBeNull()
+      writeFileSync(file, JSON.stringify({ key: "x", hash: "h", verifiedAt: "t", files: "bad" }), "utf8")
+      expect(readVerifyStamp(dir, "20261201-任务甲")).toBeNull()
+      expect(warn.mock.calls.length).toBeGreaterThanOrEqual(2)
+    } finally {
+      warn.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

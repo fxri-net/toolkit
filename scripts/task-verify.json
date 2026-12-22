@@ -136,6 +136,8 @@
     "src/usage/transcript.ts": ["src/__tests__/usage-agents.test.ts"],
     "src/usage/record.ts": ["src/__tests__/usage-record.test.ts"],
     "src/usage/upload.ts": ["src/__tests__/usage-upload.test.ts"],
+    "src/usage/store.ts": ["src/__tests__/usage.test.ts"],
+    "src/version.ts": ["src/__tests__/update-check.test.ts"],
     "src/usage/interactive.ts": ["src/__tests__/usage-interactive.test.ts"],
     "src/usage/adapters/dsh.ts": ["src/__tests__/usage-dsh.test.ts"],
     "src/usage/dsh-profile.ts": ["src/__tests__/usage-dsh.test.ts"],

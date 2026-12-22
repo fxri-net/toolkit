@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { execSync } from "node:child_process"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { applyUpgrade, rewriteConfigFile, rewritePackage } from "../upgrade/apply"
 import type { UpgradeItem } from "../upgrade/types"
 import { isInertActivation, planConfigContent } from "../upgrade/config-plan"
@@ -721,6 +721,22 @@ describe("升级迁移：备份恢复", () => {
     const result = restoreBackup(backup, { overwrite: true, roots: [root] })
     expect(result.skipped).toContain(keep)
     expect(existsSync(keep)).toBe(true)
+  })
+
+  it("备份清单损坏或结构非法时不崩溃，告警并跳过恢复", () => {
+    const root = makeProject({})
+    const backup = join(root, ".toolkit", "backup", "bad-manifest")
+    mkdirSync(backup, { recursive: true })
+    writeFileSync(join(backup, "manifest.json"), JSON.stringify({ entries: "bad" }), "utf8")
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const result = restoreBackup(backup, { roots: [root] })
+      expect(result.restored).toEqual([])
+      expect(result.removed).toEqual([])
+      expect(warn.mock.calls.some((call) => String(call[0]).includes("备份清单"))).toBe(true)
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 

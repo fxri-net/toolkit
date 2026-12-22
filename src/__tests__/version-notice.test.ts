@@ -61,4 +61,10 @@ describe("升级后版本提醒", () => {
     expect(versionNotice({ version: "1.0.0", cacheFile })).toBeNull()
     expect(JSON.parse(readFileSync(cacheFile, "utf8"))).toEqual({ lastSeenVersion: "1.0.0" })
   })
+
+  it("缓存字段类型非法时按首次运行处理并重写", () => {
+    writeFileSync(cacheFile, JSON.stringify({ lastSeenVersion: 123 }), "utf8")
+    expect(versionNotice({ version: "1.0.0", cacheFile })).toBeNull()
+    expect(JSON.parse(readFileSync(cacheFile, "utf8"))).toEqual({ lastSeenVersion: "1.0.0" })
+  })
 })

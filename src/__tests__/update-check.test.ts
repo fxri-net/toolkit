@@ -507,6 +507,22 @@ describe("runUpdateCheckWorker 后台刷新", () => {
     }
   })
 
+  it("latest 响应结构异常时返回 null 不崩溃", async () => {
+    const actual = await vi.importActual<typeof import("../version")>("../version")
+    const payloads: unknown[] = [null, [], { version: 123 }, { version: "   " }]
+    for (const payload of payloads) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } })),
+      )
+      try {
+        await expect(actual.fetchLatestVersion("https://registry.npmjs.org/@fxri%2Ftoolkit/latest")).resolves.toBeNull()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    }
+  })
+
   it("worker 参数常量保持不变", () => {
     expect(UPDATE_CHECK_WORKER_ARG).toBe("--fxri-update-check-worker")
   })

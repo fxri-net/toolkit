@@ -10,8 +10,10 @@ export async function fetchLatestVersion(url = REGISTRY_URL, token?: string): Pr
     if (token) headers.authorization = `Bearer ${token}`
     const res = await fetch(url, { signal: AbortSignal.timeout(3000), headers, redirect: "manual" })
     if (!res.ok) return null
-    const data = (await res.json()) as { version?: unknown }
-    return typeof data.version === "string" ? data.version : null
+    const data: unknown = await res.json()
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null
+    const version = (data as { version?: unknown }).version
+    return typeof version === "string" && version.trim() !== "" ? version : null
   } catch {
     return null
   }

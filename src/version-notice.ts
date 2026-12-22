@@ -31,8 +31,18 @@ function readCache(file: string): VersionNoticeCache | null {
   if (!existsSync(file)) return null
   try {
     const parsed: unknown = JSON.parse(readTextFile(file))
-    return parsed && typeof parsed === "object" ? (parsed as VersionNoticeCache) : null
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      console.warn(`⚠️ 版本提示缓存格式非法，已按首次运行处理：${file}`)
+      return null
+    }
+    const lastSeenVersion = (parsed as { lastSeenVersion?: unknown }).lastSeenVersion
+    if (lastSeenVersion !== undefined && typeof lastSeenVersion !== "string") {
+      console.warn(`⚠️ 版本提示缓存字段非法，已按首次运行处理：${file}`)
+      return null
+    }
+    return { lastSeenVersion }
   } catch {
+    console.warn(`⚠️ 版本提示缓存损坏，已按首次运行处理：${file}`)
     return null
   }
 }

@@ -83,7 +83,16 @@ function parseEventLine(line: string): SkillUsageEvent | null {
     const parsed: unknown = JSON.parse(text)
     if (typeof parsed !== "object" || parsed === null) return null
     const event = parsed as Partial<SkillUsageEvent>
-    if (!isContractVersion(event.schemaVersion, USAGE_EVENT_VERSION) || typeof event.eventId !== "string" || typeof event.skill !== "string") return null
+    if (
+      !isContractVersion(event.schemaVersion, USAGE_EVENT_VERSION) ||
+      typeof event.eventId !== "string" ||
+      typeof event.skill !== "string" ||
+      (event.sessionId !== undefined && typeof event.sessionId !== "string") ||
+      (event.occurredAt !== undefined && (typeof event.occurredAt !== "string" || Number.isNaN(Date.parse(event.occurredAt)))) ||
+      (event.toolUseId !== undefined && typeof event.toolUseId !== "string")
+    ) {
+      return null
+    }
     return event as SkillUsageEvent
   } catch {
     return null

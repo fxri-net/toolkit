@@ -119,6 +119,16 @@ describe("上传执行", () => {
     expect(status.pending).toBe(0)
   })
 
+  it("上传响应非 2xx 时按失败处理且不写账本", async () => {
+    writeConfig({ protocol: "webhook", endpoint: "https://example.com/hook" })
+    seedEvent()
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 500 }) as Response)
+    vi.stubGlobal("fetch", fetchMock)
+    await expect(uploadOnce({})).rejects.toThrow("HTTP 500")
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(uploadStatus().sent).toBe(0)
+  })
+
   it("未启用上传时直接报错", async () => {
     writeConfig({ enabled: false })
     await expect(uploadOnce({})).rejects.toThrow("上传未启用")

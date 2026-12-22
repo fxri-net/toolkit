@@ -52,15 +52,31 @@ export function stampVerified(cwd: string, key: string, paths: string[], taskDir
   return stamp
 }
 
-// 读取戳：不存在或解析失败返回 null（按未验收处理）
+// 戳结构最小校验：缺字段或类型不符按无效戳处理，避免残缺对象进入后续哈希比对
+function isValidVerifyStamp(value: unknown): value is VerifyStamp {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const candidate = value as Record<string, unknown>
+  return (
+    typeof candidate.key === "string" &&
+    typeof candidate.hash === "string" &&
+    typeof candidate.verifiedAt === "string" &&
+    Array.isArray(candidate.files) &&
+    candidate.files.every((file) => typeof file === "string")
+  )
+}
+
+// 读取戳：不存在或解析失败返回 null（按未验收处理）；格式非法时告警提示（降级不静默）
 export function readVerifyStamp(cwd: string, key: string): VerifyStamp | null {
   const file = stampFile(cwd, key)
   if (!existsSync(file)) return null
   try {
-    return JSON.parse(readFileSync(file, "utf8")) as VerifyStamp
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"))
+    if (isValidVerifyStamp(parsed)) return parsed
   } catch {
-    return null
+    // 解析失败与格式不符同样按无效戳处理
   }
+  console.warn(`⚠️ 验收戳格式非法，已按未验收处理：${file}`)
+  return null
 }
 
 // 删除戳：提交成功或验收失败时清理，避免旧戳被复用

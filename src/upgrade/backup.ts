@@ -249,11 +249,39 @@ export interface RestoreResult {
   dir: string
 }
 
+// 备份清单最小结构校验：缺 entries/created 或条目字段类型不符时按无效清单处理，避免恢复流程崩溃
+function isValidBackupManifest(value: unknown): value is BackupManifest {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const manifest = value as Partial<BackupManifest>
+  if (!Array.isArray(manifest.entries) || !Array.isArray(manifest.created)) return false
+  const entriesOk = manifest.entries.every((entry) => {
+    if (!entry || typeof entry !== "object") return false
+    const item = entry as Partial<BackupEntry>
+    return typeof item.original === "string" && typeof item.stored === "string"
+  })
+  const createdOk = manifest.created.every((item) => {
+    if (!item || typeof item !== "object") return false
+    const entry = item as { path?: unknown; postSha?: unknown }
+    return typeof entry.path === "string" && typeof entry.postSha === "string"
+  })
+  return entriesOk && createdOk
+}
+
 // 从备份恢复：哈希不符的文件默认跳过，overwrite 为真才覆盖；所有路径必须落在 cwd 或 home 内
 export function restoreBackup(dir: string, options: { overwrite?: boolean; roots?: string[] } = {}): RestoreResult {
-  const manifest = JSON.parse(readTextFile(join(dir, MANIFEST))) as BackupManifest
   const roots = options.roots ?? [getHomeDir()]
   const result: RestoreResult = { restored: [], removed: [], skipped: [], dir }
+  let manifest: BackupManifest | null = null
+  try {
+    const parsed: unknown = JSON.parse(readTextFile(join(dir, MANIFEST)))
+    if (isValidBackupManifest(parsed)) manifest = parsed
+  } catch {
+    // 解析失败与结构非法同样按无效清单处理
+  }
+  if (!manifest) {
+    console.warn(`⚠️ 备份清单损坏或格式非法，已跳过恢复：${dir}`)
+    return result
+  }
   for (const entry of manifest.entries) {
     const root = rootForPath(entry.original, roots)
     if (!root) {
