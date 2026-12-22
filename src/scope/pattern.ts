@@ -3,17 +3,12 @@
 import { homedir } from "node:os"
 import { normalizeRulePath } from "./paths"
 import { globToRegExp } from "./glob"
+import { patternTooLong, validateGlobPattern, validateRegexBody } from "./pattern-guard"
 
 // 模式类型：glob 为默认语法，re: 前缀切换为正则
 export type PatternKind = "glob" | "regex"
 // 正则前缀：避免与含特殊字符的 Windows 路径（如 C:\work\[x]）混淆
 export const REGEX_PREFIX = "re:"
-// 复杂度上限：只拦形态明确的风险，不做完备的正则安全分析
-const MAX_PATTERN_CHARS = 200
-const MAX_QUANTIFIERS = 20
-// 嵌套量词（如 (a+)+）是回溯爆炸的典型形态
-const NESTED_QUANTIFIER = /\([^()]*[+*][^()]*\)[+*{]/
-const QUANTIFIERS = /[+*?]|\{\d+(?:,\d*)?\}/g
 
 export interface CompiledPattern {
   source: string
@@ -23,24 +18,16 @@ export interface CompiledPattern {
 
 export type CompileResult = { ok: true; pattern: CompiledPattern } | { ok: false; reason: string }
 
-// 量词计数：只数正则主体里的 + * ? 与 {m,n} 形态
-function countQuantifiers(body: string): number {
-  return body.match(QUANTIFIERS)?.length ?? 0
-}
-
 // 编译模式：非法或过于复杂时返回原因，由调用方告警并剔除（降级不静默）
 // 大小写默认不区分，与既有 glob 口径保持一致；如需区分由调用方显式传 false
 export function compilePattern(source: string, caseInsensitive = true): CompileResult {
-  if (source.length > MAX_PATTERN_CHARS) {
-    return { ok: false, reason: `超过 ${MAX_PATTERN_CHARS} 字符上限` }
-  }
+  const tooLong = patternTooLong(source)
+  if (tooLong) return { ok: false, reason: tooLong }
   if (source.startsWith(REGEX_PREFIX)) {
     const body = source.slice(REGEX_PREFIX.length)
     if (!body) return { ok: false, reason: "正则内容为空" }
-    if (NESTED_QUANTIFIER.test(body)) return { ok: false, reason: "包含嵌套量词，可能引发回溯爆炸" }
-    if (countQuantifiers(body) > MAX_QUANTIFIERS) {
-      return { ok: false, reason: `量词超过 ${MAX_QUANTIFIERS} 个，可能引发回溯爆炸` }
-    }
+    const guard = validateRegexBody(body)
+    if (!guard.ok) return { ok: false, reason: guard.reason ?? "模式过于复杂" }
     try {
       const regexp = new RegExp(body, caseInsensitive ? "i" : "")
       return { ok: true, pattern: { source, kind: "regex", test: (value) => regexp.test(value) } }
@@ -48,6 +35,8 @@ export function compilePattern(source: string, caseInsensitive = true): CompileR
       return { ok: false, reason: `正则无效：${(error as Error).message}` }
     }
   }
+  const globGuard = validateGlobPattern(source)
+  if (!globGuard.ok) return { ok: false, reason: globGuard.reason ?? "模式过于复杂" }
   const regexp = globToRegExp(source, caseInsensitive)
   return { ok: true, pattern: { source, kind: "glob", test: (value) => regexp.test(value) } }
 }

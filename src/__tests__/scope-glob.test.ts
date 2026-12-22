@@ -1,7 +1,7 @@
 // 作用域 glob 与路径展开：最小子集语义与边界
 import { mkdirSync, realpathSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { matchGlob } from "../scope/glob"
 import { compilePattern, matchPathPattern, matchPattern } from "../scope/pattern"
 import { expandHome, normalizeRemote, resolveComparablePath } from "../scope/paths"
@@ -23,6 +23,17 @@ describe("matchGlob", () => {
   it("大小写与分隔符按统一口径比较", () => {
     expect(matchGlob("C:\\Users\\U\\Work\\A", "c:/users/u/work/**")).toBe(true)
     expect(matchGlob("/home/u/work/a/", "/home/u/work/**")).toBe(true)
+  })
+
+  it("超长或通配符过多的 glob 被拒绝并告警", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      expect(matchGlob("/home/u/work/a", "a".repeat(201))).toBe(false)
+      expect(matchGlob("aaaa", `${"a*".repeat(21)}a`)).toBe(false)
+      expect(warn.mock.calls.some((call) => String(call[0]).includes("忽略非法 glob 规则"))).toBe(true)
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 
@@ -68,6 +79,37 @@ describe("compilePattern", () => {
     expect(many.ok ? "" : many.reason).toContain("量词超过")
     const long = compilePattern("a".repeat(201))
     expect(long.ok ? "" : long.reason).toContain("字符上限")
+  })
+
+  it("重叠选择分支被拒绝，合法分支与 glob 数量上限保持生效", () => {
+    const overlap = compilePattern("re:(a|aa)+$")
+    expect(overlap.ok).toBe(false)
+    expect(overlap.ok ? "" : overlap.reason).toContain("重叠选择分支")
+    const nonCapturing = compilePattern("re:(?:ab|aba)+$")
+    expect(nonCapturing.ok).toBe(false)
+    const fine = compilePattern("re:(a|b)+$")
+    expect(fine.ok).toBe(true)
+    const manyWildcards = compilePattern(`${"a*".repeat(21)}a`)
+    expect(manyWildcards.ok).toBe(false)
+    expect(manyWildcards.ok ? "" : manyWildcards.reason).toContain("量词超过")
+  })
+
+  it("重叠分支检测覆盖转义、字符类、嵌套组、空分支与花括号量词等形态", () => {
+    expect(compilePattern("re:([a-z]|(foo|bar))+$").ok).toBe(true)
+    expect(compilePattern("re:(\\d|a)+$").ok).toBe(true)
+    expect(compilePattern("re:(a\\.|ab)+$").ok).toBe(true)
+    expect(compilePattern("re:(a\\|b|cd)+$").ok).toBe(true)
+    expect(compilePattern("re:(a|)+$").ok).toBe(true)
+    expect(compilePattern("re:(?=a|aa)+$").ok).toBe(true)
+    expect(compilePattern("re:((a|b)|aa)+$").ok).toBe(true)
+    const brace = compilePattern("re:(a|aa){2,}$")
+    expect(brace.ok).toBe(false)
+    expect(brace.ok ? "" : brace.reason).toContain("重叠选择分支")
+    const escapedPrefix = compilePattern("re:\\\\" + "(a|aa)+$")
+    expect(escapedPrefix.ok).toBe(false)
+    const unbalanced = compilePattern("re:(a|aa+")
+    expect(unbalanced.ok).toBe(false)
+    expect(unbalanced.ok ? "" : unbalanced.reason).toContain("正则无效")
   })
 
   it("扁平标识按语法层匹配，不做路径归一", () => {
