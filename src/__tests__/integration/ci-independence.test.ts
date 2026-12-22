@@ -42,7 +42,7 @@ describe("CI 双平台独立性校验", () => {
     expect(problems).toContain("GitLab CI 工作流不得引用 GitHub Actions 产物")
   })
 
-  it("平台敏感子集与夜间全矩阵入口存在，子集文件均存在", () => {
+  it("跨平台差异测试子集与夜间三平台全量入口存在，子集文件均存在", () => {
     const github = readFileSync(".github/workflows/ci.yml", "utf8")
     expect(github).toContain("pnpm verify --tests-focused")
     const nightly = readFileSync(".github/workflows/nightly.yml", "utf8")
