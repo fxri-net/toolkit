@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   assertWithinRoot,
   isSingleSegmentName,
+  rootForPath,
   safeRemoveArtifact,
   safeRemoveEmptyDir,
   safeRemoveFile,
@@ -45,6 +46,26 @@ describe("安全删除：根约束", () => {
     expect(() => safeRemoveArtifact(outside, root)).toThrow()
     expect(() => safeRemoveFile(join(outside, "keep.txt"), root)).toThrow()
     expect(existsSync(join(outside, "keep.txt"))).toBe(true)
+  })
+
+  it("允许根内中间目录为符号链接/junction 指向根外时拒绝越界删除，链接自身可摘链", () => {
+    const root = tmpRoot("fxts-tk-safe-link-root-")
+    const outside = tmpRoot("fxts-tk-safe-link-out-")
+    const keep = join(outside, "keep.txt")
+    writeFileSync(keep, "keep", "utf8")
+    const linkDir = join(root, "linked")
+    symlinkSync(outside, linkDir, process.platform === "win32" ? "junction" : "dir")
+    // 经链接目录指向根外：边界判定取真实形态后拒绝，且不触碰根外文件
+    expect(() => assertWithinRoot(join(linkDir, "keep.txt"), root)).toThrow()
+    expect(() => safeRemoveArtifact(join(linkDir, "keep.txt"), root)).toThrow()
+    // 尚不存在的新路径经链接父目录同样判为越界
+    expect(() => assertWithinRoot(join(linkDir, "new.txt"), root)).toThrow()
+    expect(rootForPath(join(linkDir, "keep.txt"), [root])).toBeNull()
+    expect(existsSync(keep)).toBe(true)
+    // 链接自身位于根内：按链接所在位置判定，摘链不动根外内容
+    expect(() => safeRemoveArtifact(linkDir, root)).not.toThrow()
+    expect(existsSync(linkDir)).toBe(false)
+    expect(existsSync(keep)).toBe(true)
   })
 
   it("空目录才回收，非空目录保留", () => {
