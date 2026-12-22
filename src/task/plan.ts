@@ -433,6 +433,13 @@ export function showPlanTable(cwd: string, hash: string, now = new Date(), taskD
   }
 }
 
+// 展示确认校验用表：读取缓存后按任务档当前状态刷新，与 --show / resume 重印保持同一口径
+export function refreshedPlanTable(cwd: string, hash: string, taskDir?: string): string | null {
+  const table = readPlanTable(cwd, hash)
+  if (!table) return null
+  return taskDir ? refreshPlanStatuses(table, taskDir, hash) : table
+}
+
 // 清理计划缓存与展示标记：被 active 任务引用的一律保留；未引用的计划表保留一个租约期，
 // 给「刚出表、尚未建档」留窗口，超期再删；孤儿展示标记与临时文件一并清除
 export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = new Set()): void {

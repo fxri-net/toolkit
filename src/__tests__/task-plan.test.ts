@@ -23,6 +23,7 @@ import {
   planTempFile,
   positionFromTasks,
   readPlanTable,
+  refreshedPlanTable,
   refreshPlanStatuses,
   removePlanTemp,
   renderPlanTable,
@@ -249,6 +250,23 @@ describe("计划表临时渲染", () => {
     mkdirSync(join(dir, ".tasks", "active"), { recursive: true })
     writeFileSync(file, ["---", "status: 待办", "---", "", "# 任务甲", "", `> 计划：${planIdFor(dir, hash)}`].join("\n"))
     expect(refreshPlanStatuses(table, join(dir, ".tasks"), planIdFor(dir, hash))).toContain("| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 待执行 |")
+  })
+
+  it("状态变化后展示确认按刷新表通过，原始缓存仍为旧状态", () => {
+    const dir = tempDir("fxts-tk-plan-")
+    writeFileSync(join(dir, "package.json"), "{}\n")
+    const table = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|已授权|待执行"]))
+    const hash = planHash(table)
+    const id = planIdFor(dir, hash)
+    writePlanTemp(dir, hash, table)
+    const taskDir = join(dir, ".tasks")
+    mkdirSync(join(taskDir, "active"), { recursive: true })
+    writeFileSync(join(taskDir, "active", "task.md"), ["---", "status: 已完成", "---", "", "# 任务甲", "", `> 计划：${id}`].join("\n"))
+    const refreshed = refreshedPlanTable(dir, hash, taskDir)
+    expect(refreshed).toContain("| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |")
+    // 旧实现直接拿原始缓存比较会误拒展示确认；刷新后的表与展示一致
+    expect(samePlanPasted(readPlanTable(dir, hash) ?? "", refreshed ?? "")).toBe(false)
+    expect(samePlanPasted(refreshedPlanTable(dir, hash, taskDir) ?? "", refreshed ?? "")).toBe(true)
   })
 
   it("已展示标记按哈希记录，并与计划缓存一同过期", () => {

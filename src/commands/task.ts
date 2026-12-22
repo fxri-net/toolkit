@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTaskDirOutsideRepo, taskDirOutsideRepo } 
 import { externalTaskDirNotice } from "../task/external-dir"
 import { checkArchive, fixArchive } from "../task/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../task/edit"
-import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
+import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, refreshedPlanTable, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../task/plan-gate"
 import { formatReportText } from "../task/brief"
 import { pairWaiverInputs } from "../task/waivers"
@@ -1101,7 +1101,7 @@ export function registerTasksCommands(program: Command): void {
         if (options.shown) {
           const hash = normalizePlanHash(options.shown)
           if (!hash) throw new Error(`计划标识格式非法：${options.shown}；应为 YYYYMMDD-<hash>`)
-          const table = readPlanTable(cwd, hash)
+          const table = refreshedPlanTable(cwd, hash, dir)
           if (!table) throw new Error(`计划表缓存不存在：${options.shown}；先出表并贴入回复正文再标记`)
           if (options.pasted === undefined || options.pasted.trim() === "") {
             throw new Error(`计划表 --shown 须同时提供 --pasted <表格原文>：先贴出完整表格，再原样传入`)

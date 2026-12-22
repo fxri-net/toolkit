@@ -83,6 +83,7 @@
     "src/changelog/notes.ts": ["src/__tests__/changelog.test.ts"],
     "src/commands/release.ts": ["src/__tests__/changelog.test.ts"],
     "src/task/archive.ts": ["src/__tests__/archive-task.test.ts"],
+    "src/task/plan.ts": ["src/__tests__/task-plan.test.ts"],
     "src/task/validate-file.ts": ["src/__tests__/validate-line.test.ts"],
     "src/commands/task.ts": ["src/__tests__/cli-golden.test.ts"],
     "src/cli-main.ts": ["src/__tests__/command-registry.test.ts"],
