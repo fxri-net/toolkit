@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
+import { runChild } from "./child-process.mjs"
 import { GENERATORS, collectHints, missingChangeNote, unneededChangeNote } from "./derived-points.mjs"
 import { devOnlyChanges, isChangesetFile, isVersionOnlyPackageChange } from "./release-surface.mjs"
 import { gitOutput, resolveReleaseBaseline } from "./version-baseline.mjs"
@@ -91,12 +92,14 @@ function mergeEntries(baseEntries, workEntries) {
  * 跑单个生成器。
  * @param {{script: string}} generator 生成器条目
  * @param {boolean} check true 为只验漂移，false 为写模式
- * @return {import("node:child_process").SpawnSyncReturns<string>} 执行结果
+ * @return {Promise<{code: number, stdout: string, stderr: string}>} 执行结果
  */
 function runGenerator(generator, check) {
-  return spawnSync(process.execPath, [join(root, generator.script), ...(check ? ["--check"] : [])], {
+  return runChild({
+    command: process.execPath,
+    args: [join(root, generator.script), ...(check ? ["--check"] : [])],
     cwd: root,
-    encoding: "utf8",
+    mode: "capture",
   })
 }
 
@@ -162,7 +165,7 @@ if (fix) {
   const before = state()
   const failed = []
   for (const generator of GENERATORS) {
-    if (runGenerator(generator, false).status !== 0) failed.push(generator)
+    if ((await runGenerator(generator, false)).code !== 0) failed.push(generator)
   }
   if (state() !== before) console.log("派生文件已自动同步，请复核 git diff 后再提交")
   if (failed.length > 0) {
@@ -170,13 +173,14 @@ if (fix) {
   }
 }
 
-// 只读复检：生成物必须与源头一致
+// 只读复检：生成物必须与源头一致；各生成器互不写盘，可并发校验后按登记顺序汇总
+const checkResults = await Promise.all(GENERATORS.map((generator) => runGenerator(generator, true)))
 const drift = []
-for (const generator of GENERATORS) {
-  const result = runGenerator(generator, true)
-  if (result.status === 0) continue
+GENERATORS.forEach((generator, index) => {
+  const result = checkResults[index]
+  if (result.code === 0) return
   drift.push({ generator, output: `${result.stdout ?? ""}${result.stderr ?? ""}` })
-}
+})
 
 if (drift.length > 0) {
   console.error(`✖ 派生点未同步：${drift.length} 项生成物与源头不一致`)

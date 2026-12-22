@@ -2,7 +2,7 @@
 // 独立成模块的原因：忽略判定被入口壳体检、本地配置层体检、init 三处共用；放在 charter/ 下会让配置域反向依赖规范域
 // 只依赖 node:child_process、node:fs 与 node:path，不引入任何业务模块，保证被任意域安全复用
 import { spawnSync } from "node:child_process"
-import { realpathSync } from "node:fs"
+import { existsSync, realpathSync, statSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 
 // 本地配置文件忽略判定：四态（已忽略 / 已跟踪 / 未忽略 / 不适用两态）+ 一诊断态
@@ -150,6 +150,33 @@ export function normalizePathForCompare(p: string): string {
 
 // 探测 cwd 所属 git 仓库根：非仓库与执行不可用分别归因，供上层区分「不适用」与「真实故障」
 export function probeRepo(cwd: string): RepoProbe {
+  // 绝对且存在的目录先按磁盘形态快速判定：向上找不到 .git 时无需拉起 git 子进程
+  // PATH 缺失或为空时不走快路径，保留 git 不可用的原有诊断态，避免把环境故障误报成非仓库
+  const hasSearchPath = (process.env.PATH ?? process.env.Path ?? "").length > 0
+  if (isAbsolute(cwd) && existsSync(cwd) && hasSearchPath) {
+    let current = resolve(cwd)
+    let hasGitMarker = false
+    let fastRoot: string | null = null
+    for (;;) {
+      const marker = join(current, ".git")
+      if (existsSync(marker)) {
+        hasGitMarker = true
+        // 常规仓库的 .git 是带 HEAD 的目录：磁盘形态已足够确定根路径，无需再起 git；
+        // .git 文件（worktree / 子模块）或残缺目录仍交给 git 判定，保留原诊断
+        try {
+          if (statSync(marker).isDirectory() && existsSync(join(marker, "HEAD"))) fastRoot = current
+        } catch {
+          // 无法读取时按无快路径处理
+        }
+        break
+      }
+      const parent = dirname(current)
+      if (parent === current) break
+      current = parent
+    }
+    if (!hasGitMarker) return { kind: "not-a-repo" }
+    if (fastRoot) return { kind: "repo", root: canonicalPath(fastRoot) }
+  }
   const res = runGit(["rev-parse", "--show-toplevel"], cwd)
   if (res.status === 0) {
     const root = res.stdout.trim()

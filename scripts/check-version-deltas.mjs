@@ -5,7 +5,8 @@
 //   node scripts/check-version-deltas.mjs --range <base>..HEAD
 //   node scripts/check-version-deltas.mjs --last-tag   # 最近发布标签到工作区
 // CI 设置 VERIFY_DIFF_BASE 时自动按区间检查。
-import { execFileSync } from "node:child_process"
+import { Buffer } from "node:buffer"
+import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import {
@@ -38,17 +39,74 @@ function git(...params) {
     return null
   }
 }
+// 同一版本修订内的文件内容与提交说明在一次检查内只读一次；修订内容按树一次性批量读取，避免每面各起 git show
+const treeCache = new Map()
+const commitCache = new Map()
+function loadRevision(rev) {
+  if (treeCache.has(rev)) return treeCache.get(rev)
+  const contents = new Map()
+  const listing = git("ls-tree", "-r", "-z", rev)
+  if (!listing) {
+    treeCache.set(rev, contents)
+    return contents
+  }
+  const entries = listing.split("\0").filter(Boolean)
+  const oidToPath = new Map()
+  const oids = []
+  for (const entry of entries) {
+    const [meta = "", path = ""] = entry.split("\t")
+    const blob = meta.split(/\s+/)[2]
+    if (!blob || !path) continue
+    oidToPath.set(path, blob)
+    oids.push(blob)
+  }
+  if (oids.length > 0) {
+    const batch = spawnSync("git", ["cat-file", "--batch"], {
+      cwd: root,
+      input: `${[...new Set(oids)].join("\n")}\n`,
+      maxBuffer: 256 * 1024 * 1024,
+    })
+    if (batch.status === 0 && batch.stdout) {
+      const output = Buffer.isBuffer(batch.stdout) ? batch.stdout : Buffer.from(batch.stdout)
+      let cursor = 0
+      const byOid = new Map()
+      while (cursor < output.length) {
+        const lineEnd = output.indexOf(10, cursor)
+        if (lineEnd < 0) break
+        const header = output.toString("utf8", cursor, lineEnd)
+        const parts = header.split(" ")
+        const oid = parts[0]
+        const size = Number(parts[2])
+        if (!oid || !Number.isFinite(size)) {
+          cursor = lineEnd + 1
+          continue
+        }
+        const start = lineEnd + 1
+        const end = start + size
+        byOid.set(oid, output.toString("utf8", start, end).replace(/\r\n/g, "\n"))
+        cursor = end + 1
+      }
+      for (const [path, oid] of oidToPath) contents.set(path, byOid.get(oid) ?? null)
+    }
+  }
+  treeCache.set(rev, contents)
+  return contents
+}
 function readAt(rev, file) {
   if (rev === null) {
     const full = join(root, file)
     return existsSync(full) ? readFileSync(full, "utf8").replace(/\r\n/g, "\n") : null
   }
-  return git("show", `${rev}:${file}`)
+  const tree = loadRevision(rev)
+  return tree.has(file) ? tree.get(file) : null
 }
 function commitLabel(rev) {
   if (rev === null) return "工作区"
+  if (commitCache.has(rev)) return commitCache.get(rev)
   const line = git("show", "-s", "--format=%h%x09%s", rev)?.trim()
-  return line ? line.replace("\t", " ") : rev.slice(0, 8)
+  const label = line ? line.replace("\t", " ") : rev.slice(0, 8)
+  commitCache.set(rev, label)
+  return label
 }
 function isGitRepo() {
   return git("rev-parse", "--is-inside-work-tree")?.trim() === "true"
@@ -136,9 +194,11 @@ function warnContentChanged(surface, fromRev, toRev) {
   return changedPaths(fromRev, toRev, paths).length > 0
 }
 
-function contentChanged(surface, fromRev, toRev) {
+function contentChanged(surface, fromRev, toRev, precomputedChanged) {
   const paths = surface.content ?? [surface.source]
-  const changed = changedPaths(fromRev, toRev, paths)
+  const changed = precomputedChanged
+    ? precomputedChanged.filter((file) => paths.some((prefix) => file === prefix || file.startsWith(`${prefix.replace(/\/$/, "")}/`)))
+    : changedPaths(fromRev, toRev, paths)
   if (changed.length === 0) return false
   if (surface.format === "skill") {
     if (changed.some((file) => !file.endsWith("/SKILL.md"))) return true
@@ -291,9 +351,34 @@ function checkRulesAnchors(finalRev) {
   }
 }
 
+// 区间提交与每个提交的改动文件按需缓存：多面共用一次 rev-list，不按面重复起 git
+const rangeCommitsCache = new Map()
+const changedFilesCache = new Map()
+const parentCache = new Map()
+function commitsInRange(base, head) {
+  const key = `${base}..${head}`
+  if (!rangeCommitsCache.has(key)) {
+    rangeCommitsCache.set(key, (git("rev-list", "--reverse", key) ?? "").split("\n").filter(Boolean))
+  }
+  return rangeCommitsCache.get(key)
+}
+function changedFilesOf(commit) {
+  if (!changedFilesCache.has(commit)) {
+    const output = git("diff-tree", "--root", "--no-commit-id", "--name-only", "-r", commit) ?? ""
+    changedFilesCache.set(commit, output.split("\n").map((line) => line.trim()).filter(Boolean))
+  }
+  return changedFilesCache.get(commit)
+}
+function parentOf(commit) {
+  if (!parentCache.has(commit)) parentCache.set(commit, git("rev-parse", `${commit}^`)?.trim() ?? "")
+  return parentCache.get(commit)
+}
+
 // 区间内触及指定路径的提交：按路径裁剪，避免逐提交扫描无关版本面
 function commitsTouching(base, head, paths) {
-  return (git("rev-list", "--reverse", `${base}..${head}`, "--", ...paths) ?? "").split("\n").filter(Boolean)
+  return commitsInRange(base, head).filter((commit) =>
+    changedFilesOf(commit).some((file) => paths.some((prefix) => file === prefix || file.startsWith(`${prefix.replace(/\/$/, "")}/`))),
+  )
 }
 
 // per-change 面：每次内容变更必须单步递增；只遍历触及该面的提交
@@ -301,14 +386,14 @@ function checkCommits(surfaces, base, head) {
   for (const surface of surfaces) {
     if (surface.kind === "timestamp") continue
     for (const commit of commitsTouching(base, head, surface.content ?? [surface.source])) {
-      const parent = git("rev-parse", `${commit}^`)?.trim()
+      const parent = parentOf(commit)
       if (!parent) continue
       const before = readSurfaceVersion(surface, parent)
       const after = readSurfaceVersion(surface, commit)
       const from = versionText(before)
       const to = versionText(after)
       if (!from || !to) continue
-      const changed = contentChanged(surface, parent, commit)
+      const changed = contentChanged(surface, parent, commit, changedFilesOf(commit))
       const where = commitLabel(commit)
       if (changed && sameVersion(from, to)) fail(surface.label, where, `内容有改动但版本未递增：${from}`)
       if (!changed && !sameVersion(from, to)) fail(surface.label, where, `内容未变却递增：${from} → ${to}`)
@@ -410,7 +495,7 @@ function checkAnchorCommits(base, head) {
     if (!entry.endsWith(".md")) continue
     const file = `${RULES_ANCHOR.modules}/${entry}`
     for (const commit of commitsTouching(base, head, [file])) {
-      const parent = git("rev-parse", `${commit}^`)?.trim()
+      const parent = parentOf(commit)
       if (!parent) continue
       const before = readAt(parent, file)
       const after = readAt(commit, file)
@@ -458,7 +543,6 @@ if (!isGitRepo()) {
 const allSurfaces = buildVersionSurfaces(root)
 const rangeArg = valueOf("--range")
 const baseArg = valueOf("--base")
-const release = resolveReleaseBaseline(root)
 
 // 基线语义：默认与 --last-tag 用发布基线；--range / --base 为显式审计；不再读取 VERIFY_DIFF_BASE
 let base = null
@@ -468,6 +552,7 @@ if (rangeArg) {
 } else if (baseArg) {
   base = baseArg
 } else {
+  const release = resolveReleaseBaseline(root)
   base = release.ref
   monotonicRef = release.highest
   for (const message of release.warnings) console.warn(`⚠️ ${message}`)

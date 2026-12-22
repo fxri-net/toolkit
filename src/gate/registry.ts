@@ -19,6 +19,7 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "docs-typecheck", label: "文档类型检查", waivable: false },
   { id: "unit-tests", label: "单元测试", waivable: false },
   { id: "coverage", label: "覆盖率门禁", waivable: false },
+  { id: "test-budget", label: "测试耗时预算", waivable: true },
   { id: "build", label: "构建", waivable: false },
   { id: "docs-build", label: "文档站构建（死链检查）", waivable: false },
   { id: "cli-smoke", label: "CLI 冒烟", waivable: false },

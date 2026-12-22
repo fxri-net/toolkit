@@ -59,9 +59,12 @@ export function upstreamMergeBase(cwd = process.cwd()) {
 // 发布基线：标签 > 上游 merge-base > 不可用；浅克隆与降级都写入 warnings
 export function resolveReleaseBaseline(cwd = process.cwd()) {
   const warnings = []
-  const inside = gitOutput(["rev-parse", "--is-inside-work-tree"], cwd)?.trim() === "true"
+  // 一次 rev-parse 同时取仓库判定与浅克隆状态，减少启动 git 子进程
+  const status = gitOutput(["rev-parse", "--is-inside-work-tree", "--is-shallow-repository"], cwd)
+  const [insideLine, shallowLine] = (status ?? "").split("\n")
+  const inside = insideLine?.trim() === "true"
   if (!inside) return { ref: null, source: "none", highest: null, shallow: false, warnings: ["不在 git 仓库内"] }
-  const shallow = isShallow(cwd)
+  const shallow = shallowLine?.trim() === "true"
   if (shallow) warnings.push("当前为浅克隆，历史与标签可能不完整；发布基线可能不准，CI 应使用完整克隆")
   const tag = nearestStableTag(cwd)
   if (tag) {

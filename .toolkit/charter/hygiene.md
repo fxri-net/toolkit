@@ -29,7 +29,7 @@
   - 把 `CLAUDE.md` 改名为 `toolkit-claude.md`，Agent 不再读取该入口。
   - 新增状态文件不登记 kind，路径在各命令内手拼，导致清理、备份与体检扫描不到。
 - **理由**：用户主目录与 Agent 配置目录是共享命名空间，无前缀产物既难识别归属，也容易被同名文件覆盖；分层前缀让「可见 / 隐藏 / 容器内 / 技能名 / Agent 固定入口」各有唯一判据，同时不破坏 Agent 的硬编码入口。
-- **配套**：运行时产物 kind 与路径以 `src/runtime-artifacts.ts` 为单源；规则真源、状态、锁与落点见 `docs/cli/rule`；规则落点的前缀断言在 `src/__tests__/rules.test.ts`；技能命名规范见 `skills/fxri-writing-skill`。
+- **配套**：运行时产物 kind 与路径以 `src/runtime-artifacts.ts` 为单源；规则真源、状态、锁与落点见 `docs/cli/rule`；规则落点的前缀断言在 `src/__tests__/e2e/rules.test.ts`；技能命名规范见 `skills/fxri-writing-skill`。
 
 ## C-83. 维护者发布前核对
 

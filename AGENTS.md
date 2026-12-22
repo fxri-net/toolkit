@@ -28,6 +28,7 @@
 - 检查一次列全、修复一次改完；验收与提交用 `&&` 串联失败即止，只报首个问题或逐条试错视为流程缺陷；环境抖动重试一次再判。
 - 长耗时子进程输出遵循项目公约 C-88：统一走 `scripts/child-process.mjs` 或 `src/child-process.ts`，默认实时流式转发，需捕获时边转发边收集。默认不设绝对墙钟超时，超时仅用于网络 / 后台可选请求或显式 opt-in，且不得把超时静默当作无数据；CLI 进度走 stderr，stdout 只放结果与 JSON；并行输出不得交织，长任务静默给心跳。
 - 覆盖率阈值、多版本矩阵入口与验证凭证分别以 `scripts/check-coverage.mjs`、`node scripts/smoke-versions.mjs`、`scripts/verify.mjs --status` 为准。
+- 测试按 `src/__tests__/{unit,integration,e2e}` 三层目录组织（Vitest projects）；`unit` 层禁止导入 `node:child_process` 与 `node:fs`；耗时预算门禁以 `scripts/check-test-budget.mjs` 为阈值单一真源，只降不升。
 - `node dist/cli.js task check` 的 error 与 warn 均应为 0（除非任务规格另有豁免）；复核发现遗漏当场回补。
 
 ## 协作流程约束
@@ -60,7 +61,7 @@
 
 - 会话开始或使用技能前跑 `node dist/cli.js skill status --session`；会话已加载版本低于仓库版本时重读 `skills/<name>/SKILL.md`。
 - 技能新增、删除、改名或 description 变更后，用 `pnpm dev skill install` 安装到全局技能目录。
-- 规则：`.trae/rules/git-commit-message.md` 由规则同步生成（含生成标记，勿手改）；`.trae/rules/agents.md` 是指向本文件的薄壳，手改或未同步由 `src/__tests__/rules-sync.test.ts` 拦截。
+- 规则：`.trae/rules/git-commit-message.md` 由规则同步生成（含生成标记，勿手改）；`.trae/rules/agents.md` 是指向本文件的薄壳，手改或未同步由 `src/__tests__/integration/rules-sync.test.ts` 拦截。
 - CLI：技能正文与全局规则里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`；改 `src/` 后先 `pnpm build`。
 - 触发校验 `node scripts/eval-triggers.mjs` 与结构审计 `node scripts/audit-skills.mjs` 只读、不挂门禁；全局安装只服务其他项目，`scripts/check-skill-live.mjs` 只作可选环境体检。
 

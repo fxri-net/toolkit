@@ -1,18 +1,30 @@
-// vitest 配置：默认不启用 coverage，通过 pnpm test:coverage 生成覆盖率报告
+// vitest 配置：按成本分为 unit / integration / e2e 三层项目；默认不启用 coverage，通过 pnpm test:coverage 生成覆盖率报告
 import { defineConfig } from "vitest/config"
 import vue from "@vitejs/plugin-vue"
 
+// 三层共享配置：setup 兜底清理临时目录；超时阈值与分层预算门禁配套
+const sharedTest = {
+  setupFiles: ["./src/__tests__/setup-temp.ts"],
+  testTimeout: 30000,
+  hookTimeout: 30000,
+}
+
+// 单个测试层项目：目录归属即分层，不依赖人工标记
+function tier(name: "unit" | "integration" | "e2e") {
+  return {
+    plugins: [vue()],
+    test: {
+      name,
+      ...sharedTest,
+      include: [`src/__tests__/${name}/**/*.test.ts`, `src/__tests__/${name}/**/*.spec.ts`],
+    },
+  }
+}
+
 export default defineConfig({
-  // 组件测试需要编译 .vue（RuleComposer）
   plugins: [vue()],
   test: {
-    // 临时目录兜底：文件结束与进程退出时删净登记项，漏写清理的用例也不在 %TEMP% 留残留
-    setupFiles: ["./src/__tests__/setup-temp.ts"],
-    // 测试收集面限定在 src/__tests__，避免测试文件落在临时目录守卫的扫描范围之外
-    include: ["src/__tests__/**/*.test.ts", "src/__tests__/**/*.spec.ts"],
-    // 覆盖率插桩与并行加载会把重用例推过默认 5 秒阈值；门禁并发重步骤时进一步拉长，留足余量避免随机红
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    // 覆盖率统计面保持全 src，不因分层改变口径
     coverage: {
       provider: "v8",
       // json / json-summary 供 scripts/check-coverage.mjs 做双轨判定；阈值唯一真源在脚本内，这里不再配置。
@@ -21,5 +33,6 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       exclude: ["src/**/__tests__/**", "src/index.ts"],
     },
+    projects: [tier("unit"), tier("integration"), tier("e2e")],
   },
 })

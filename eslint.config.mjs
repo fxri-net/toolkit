@@ -62,7 +62,7 @@ export default tseslint.config(
   {
     // 样式基建自身与其单测需要直接书写转义序列，其余 src 代码禁止散装 ANSI
     files: ["src/**/*.ts"],
-    ignores: ["src/term-style.ts", "src/__tests__/term-style.test.ts"],
+    ignores: ["src/term-style.ts", "src/__tests__/unit/term-style.test.ts"],
     rules: {
       "no-restricted-syntax": ["error", ...NODE_BASELINE_RULES, ...ANSI_LITERAL_BANS],
     },
@@ -75,6 +75,26 @@ export default tseslint.config(
         "error",
         {
           paths: [{ name: "@inquirer/prompts", message: "交互一律走 src/prompts.ts 的统一层，不要直接引入 inquirer" }],
+        },
+      ],
+    },
+  },
+  {
+    // unit 层准入：纯内存/纯函数测试，禁止真实文件系统、子进程与真实 Git 辅助
+    files: ["src/__tests__/unit/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "@inquirer/prompts", message: "交互一律走 src/prompts.ts 的统一层，不要直接引入 inquirer" },
+            { name: "node:child_process", message: "unit 层禁止子进程；真实命令调用请放 integration / e2e 层" },
+            { name: "node:fs", message: "unit 层禁止真实文件系统；文件/临时目录测试请放 integration / e2e 层" },
+            { name: "node:fs/promises", message: "unit 层禁止真实文件系统；文件/临时目录测试请放 integration / e2e 层" },
+          ],
+          patterns: [
+            { group: ["../helpers", "../temp-registry", "../setup-temp"], message: "unit 层禁止使用临时目录与进程级夹具，请下沉到 integration / e2e" },
+          ],
         },
       ],
     },

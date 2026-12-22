@@ -493,13 +493,23 @@ const heavySteps = [
       ...(coverageSkipReason
         ? []
         : ["--coverage", ...scopedCoverageFiles.flatMap((file) => [`--coverage.include=${file}`])]),
+      "--reporter=default",
+      "--reporter=json",
+      "--outputFile.json=.toolkit/cache/test-timing.json",
       "--exclude",
-      "src/__tests__/warn-threshold.test.ts",
+      "src/__tests__/integration/warn-threshold.test.ts",
     ],
     env: { TZ: "UTC", ...(isCI ? { FX_TOOLKIT_KEEP_TEST_TEMP: "" } : {}) },
     skip: testSkip,
   },
 ]
+
+const testBudgetStep = {
+  id: "test-budget",
+  label: "测试耗时预算",
+  args: ["scripts/check-test-budget.mjs"],
+  skip: testSkip ? "未运行测试" : undefined,
+}
 
 // 阶段三：构建（写 dist）、文档构建（写文档产物）、仓库自检（只读真实任务区）互不依赖，并发压缩墙钟时间
 const buildSteps = [
@@ -513,9 +523,10 @@ const buildSteps = [
     args: ["scripts/check-coverage.mjs", ...(scopedCoverage ? ["--no-floors"] : [])],
     skip: coverageSkipReason,
   },
+  testBudgetStep,
   { id: "docs-build", label: "文档站构建（死链检查）", tool: "vitepress", args: ["build", "docs"], skip: docsSkip },
   // 本仓库自检：读真实任务区（.toolkit/task 或未迁移旧 .tasks）与 .changeset 断言双零，须在数据原地时区（Asia/Shanghai）判定
-  { id: "task-structure", label: "本源仓库自检（真实数据双零）", tool: "vitest", args: ["run", "src/__tests__/warn-threshold.test.ts"], env: { TZ: "Asia/Shanghai" } },
+  { id: "task-structure", label: "本源仓库自检（真实数据双零）", tool: "vitest", args: ["run", "src/__tests__/integration/warn-threshold.test.ts"], env: { TZ: "Asia/Shanghai" } },
 ]
 
 // 阶段四：依赖 dist / 文档产物的收尾步骤，按序执行
@@ -892,10 +903,12 @@ if (installNeeded) {
 if (testsOnly) {
   console.log("\n⊘ 仅单测口径（--tests-only）：跳过静态检查、构建、文档与收尾 CLI 步骤")
   const testsFailures = await runTestsPhase("单元测试（单测口径）", heavySteps)
+  const budgetFailures = await runSerialSteps({ steps: [testBudgetStep], runStep: runWithRetry, isWaived })
   const testsSeconds = ((Date.now() - startedAt) / 1000).toFixed(1)
-  if (testsFailures.length > 0) {
-    console.error(`\n✖ 门禁未通过：${testsFailures.length} 步失败（用时 ${testsSeconds}s）`)
-    for (const label of testsFailures) console.error(`  - ${label}`)
+  const allFailures = [...testsFailures, ...budgetFailures]
+  if (allFailures.length > 0) {
+    console.error(`\n✖ 门禁未通过：${allFailures.length} 步失败（用时 ${testsSeconds}s）`)
+    for (const label of allFailures) console.error(`  - ${label}`)
     process.exit(1)
   }
   console.log(`\n✔ 门禁全部通过（仅单测口径，用时 ${testsSeconds}s）`)

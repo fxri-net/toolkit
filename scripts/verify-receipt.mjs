@@ -33,6 +33,7 @@ export const STEP_FACES = {
   "docs-build": ["docs"],
   "doc-loss": ["docs"],
   "docs-check": ["code", "docs"],
+  "test-budget": ["code"],
   "changelog-mirror": ["code", "docs", "release"],
   "release-check": ["code", "release"],
   "cli-smoke": ["code", "deps"],

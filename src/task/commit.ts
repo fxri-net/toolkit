@@ -170,17 +170,6 @@ function findOverlap(taskDir: string, selfFile: string, paths: string[]): string
   return paths.filter((path) => owner.has(path)).map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
 }
 
-// 登记路径里实际有改动的一项：只登记未改动的文件不算本次提交内容
-function changedRegisteredPaths(cwd: string, paths: string[]): string[] {
-  if (paths.length === 0) return []
-  const result = spawnSync("git", ["status", "--porcelain", "--", ...paths], { cwd, encoding: "utf8" })
-  if (result.status !== 0) return []
-  return (result.stdout ?? "")
-    .split(/\r?\n/)
-    .map((line) => line.slice(3).trim())
-    .filter(Boolean)
-}
-
 // 外部交付物登记：任务档「影响范围」里的一行，用于放行只改归档的提交
 const EXTERNAL_DELIVERABLE_RE = /^\s*[-*+]\s*外部交付物\s*[：:]/
 
@@ -239,6 +228,13 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const scoped = external ? paths.filter((path) => isInside(resolve(cwd, path), gitRoot)) : paths
   if (scoped.length === 0) throw new Error("任务区在仓库外，登记的文件均不在当前仓库内：没有可提交的内容")
 
+  // 登记路径的 git 状态只取一次：归档同交判断与提交前无改动检查共用，非 git 项目在下方统一归因
+  const statusResult = git(cwd, ["status", "--porcelain", "--", ...scoped])
+  const changedScoped = (statusResult.stdout ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.slice(3).trim())
+    .filter(Boolean)
+
   // 预检一次收集全部可并行判定的问题，避免修一项才发现下一项；
   // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
   // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
@@ -265,7 +261,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       issues.push("本次提交含业务面文件但没有归档变更：先运行 toolkit task archive，或确认只改文档 / 变更集")
     }
     // 仅归档提交：多半是把「过程动作」标成了任务；外部交付物登记后可放行
-    const changed = changedRegisteredPaths(cwd, scoped)
+    const changed = changedScoped
     if (tasksRel && changed.length > 0 && changed.every((path) => isArchivePath(path)) && !hasExternalDeliverable(content)) {
       if (waived.has("archive-only-commit")) warnings.push("已按授权豁免：archive-only-commit")
       else issues.push("本次提交只有归档变更：无可核验交付物的动作请改用计划表的「过程」行（不建档、不提交）；外部交付物请补一行 - 外部交付物：<平台> / <对象> / <回滚>")
@@ -316,15 +312,15 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const trailers = [`Task: ${taskKey}`, ...waivers.map((waiver) => `Gate-Waiver: ${waiver.id}`)]
   const message = `${input.message.trimEnd()}\n\n${trailers.join("\n")}`
 
-  // 非 git 项目无法按登记路径切分提交：先给明确结论，不回落到 git 的用法输出
-  const insideWorkTree = git(cwd, ["rev-parse", "--is-inside-work-tree"])
-  if (insideWorkTree.status !== 0 || (insideWorkTree.stdout ?? "").trim() !== "true") {
-    throw new Error("当前目录不是 git 仓库：task commit 不可用，请改用 git 手工提交，或先初始化仓库")
+  // 非 git 项目无法按登记路径切分提交：由 Git 状态读取直接归因，不额外探测工作树
+  if (statusResult.status !== 0) {
+    const stderr = statusResult.stderr.trim()
+    if (/not a git repository/i.test(stderr)) {
+      throw new Error("当前目录不是 git 仓库：task commit 不可用，请改用 git 手工提交，或先初始化仓库")
+    }
+    throw new Error(stderr || "读取 git 状态失败")
   }
-
-  const changed = git(cwd, ["status", "--porcelain", "--", ...scoped])
-  if (changed.status !== 0) throw new Error(changed.stderr.trim() || "读取 git 状态失败")
-  if (!(changed.stdout ?? "").trim()) throw new Error("登记的文件没有改动，无需提交")
+  if (!(statusResult.stdout ?? "").trim()) throw new Error("登记的文件没有改动，无需提交")
 
   const indexFile = join(tmpdir(), `fxts-tk-index-${process.pid}-${Date.now().toString(36)}`)
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: indexFile }
@@ -336,6 +332,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     const headResult = git(cwd, ["rev-parse", "--verify", "HEAD"])
     let headAtStart = headResult.status === 0 ? (headResult.stdout ?? "").trim() : ""
     let base: string | null = headAtStart !== "" ? headAtStart : null
+    let headFull = ""
     for (let attempt = 0; ; attempt++) {
       // 还没有基线时用 --empty 建空索引，再由 write-tree 生成真实基线对象（不写死空树哈希）
       const read = git(cwd, ["read-tree", base === null ? "--empty" : base], env)
@@ -347,8 +344,6 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       }
       const add = git(cwd, ["add", "--", ...scoped], env)
       if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
-      const diff = git(cwd, ["diff", "--cached", "--quiet", base], env)
-      if (diff.status === 0) throw new Error("登记文件与 HEAD 无差异，无需提交")
       const currentResult = git(cwd, ["rev-parse", "--verify", "HEAD"])
       const current = currentResult.status === 0 ? (currentResult.stdout ?? "").trim() : ""
       if (current !== headAtStart) {
@@ -360,19 +355,24 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       // 非交互时禁用 GPG 签名，避免等待口令提示；交互终端保留用户 commit.gpgsign 配置
       const commitArgs = isInteractive() ? ["commit", "-m", message] : ["commit", "--no-gpg-sign", "-m", message]
       const commit = git(cwd, commitArgs, env)
-      if (commit.status !== 0) throw new Error(commit.stderr.trim() || "提交失败")
-      // 提交后复核父提交：git 以提交时刻的 HEAD 为父，若期间又被推进即说明本次提交基于旧树，明确报错不静默
-      // 首次提交没有父提交，跳过该复核
-      if (headAtStart !== "") {
-        const parent = (git(cwd, ["rev-parse", "HEAD^"]).stdout ?? "").trim()
-        assertParentUnchanged(headAtStart, parent)
+      if (commit.status !== 0) {
+        const stderr = commit.stderr.trim()
+        if (/nothing to commit|no changes added to commit/i.test(stderr)) {
+          throw new Error("登记文件与 HEAD 无差异，无需提交")
+        }
+        throw new Error(stderr || "提交失败")
       }
+      // 提交后复核父提交：git 以提交时刻的 HEAD 为父，若期间又被推进即说明本次提交基于旧树，明确报错不静默
+      // 首次提交没有父提交，跳过该复核；一次 rev-parse 同时取新提交与父提交，减少子进程调用
+      const headRevs = headAtStart !== "" ? git(cwd, ["rev-parse", "HEAD", "HEAD^"]) : git(cwd, ["rev-parse", "HEAD"])
+      const headLines = (headRevs.stdout ?? "").trim().split(/\r?\n/).map((line) => line.trim())
+      if (headAtStart !== "") assertParentUnchanged(headAtStart, headLines[1] ?? "")
+      headFull = headLines[0] ?? ""
       break
     }
     // 临时索引提交后，真实索引仍停在新提交之前：按登记路径刷到新 HEAD，避免工作区出现假删除 / 假修改；
     // 只动本任务登记路径，其他已暂存内容不受影响
     git(cwd, ["reset", "-q", "HEAD", "--", ...scoped])
-    const head = git(cwd, ["rev-parse", "--short", "HEAD"], env)
     const all = git(cwd, ["status", "--porcelain"])
     const excluded = (all.stdout ?? "")
       .split("\n")
@@ -380,7 +380,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       .filter((path) => path && !scoped.includes(path.replace(/\\/g, "/"))).length
     // 提交成功即删戳，避免旧验收被后续提交复用
     clearVerifyStamp(cwd, input.key)
-    const commit = (head.stdout ?? "").trim()
+    const commit = headFull.slice(0, 7)
     const hash = parsePlanHash(content)
     // 计划结束即清理：没有其它 active 任务引用，且过程 / 分析行全部收口时才删缓存；未收口行需要缓存承载状态
     if (hash && !isExternalTaskDir(input.taskDir, cwd)) {

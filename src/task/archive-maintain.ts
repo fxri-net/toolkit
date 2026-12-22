@@ -246,30 +246,72 @@ interface CommitArchiveDelta {
   removed: ArchiveBlockInfo[]
 }
 
+// 批量读取 git 对象内容：缺失或不可读时按空串处理，与逐次 git show 的容错口径一致
+function readBlobBatch(cwd: string, specs: string[]): Map<string, string> {
+  const contents = new Map<string, string>()
+  if (specs.length === 0) return contents
+  const output = execFileSync("git", ["cat-file", "--batch"], {
+    cwd,
+    input: `${specs.join("\n")}\n`,
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  let offset = 0
+  for (const spec of specs) {
+    const newline = output.indexOf(0x0a, offset)
+    if (newline < 0) {
+      contents.set(spec, "")
+      continue
+    }
+    const header = output.subarray(offset, newline).toString("utf8")
+    const matched = /^\S+ \S+ (\d+)$/.exec(header)
+    if (!matched) {
+      // 缺少对象时 cat-file 输出 `<spec> missing`，后续无内容段
+      contents.set(spec, "")
+      offset = newline + 1
+      continue
+    }
+    const size = Number(matched[1])
+    const start = newline + 1
+    contents.set(spec, output.subarray(start, start + size).toString("utf8"))
+    offset = start + size + 1
+  }
+  return contents
+}
+
 // 按提交顺序收集归档文件的块变化，提交时间取本机时区的「YYYY-MM-DD HH:mm:ss」
 function collectCommitDeltas(cwd: string, range: string, archiveDir: string): CommitArchiveDelta[] {
-  const commits = execFileSync("git", ["rev-list", "--reverse", range], { cwd, encoding: "utf8" })
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean)
+  // 单次 git log 同时取提交哈希、提交时间与改动文件，替代逐提交多次 git show
+  const log = execFileSync(
+    "git",
+    ["log", "--reverse", "--root", "--format=%H%x09%cd", "--date=format:%Y-%m-%d %H:%M:%S", "--name-only", range, "--", archiveDir],
+    { cwd, encoding: "utf8" },
+  )
+  const commits: { commit: string; when: string; files: string[] }[] = []
+  for (const raw of log.split("\n")) {
+    const header = /^([0-9a-f]{40,})\t(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})$/.exec(raw)
+    if (header) {
+      commits.push({ commit: header[1]!, when: header[2]!, files: [] })
+      continue
+    }
+    const file = raw.trim()
+    const current = commits.at(-1)
+    if (current && file.endsWith(".md") && !current.files.includes(file)) current.files.push(file)
+  }
+  const specs: string[] = []
+  for (const item of commits) {
+    for (const file of item.files) specs.push(`${item.commit}^:${file}`, `${item.commit}:${file}`)
+  }
+  const blobs = readBlobBatch(cwd, specs)
   const deltas: CommitArchiveDelta[] = []
-  for (const commit of commits) {
-    const when = execFileSync("git", ["show", "-s", "--format=%cd", "--date=format:%Y-%m-%d %H:%M:%S", commit], {
-      cwd,
-      encoding: "utf8",
-    }).trim()
-    const changed = execFileSync("git", ["show", "--name-only", "--format=", commit, "--", archiveDir], { cwd, encoding: "utf8" })
-      .split("\n")
-      .map((s) => s.trim())
-      .filter((s) => s.endsWith(".md"))
-    for (const file of changed) {
-      const before = parseArchiveBlocks(showFile(cwd, `${commit}^`, file)).blocks
-      const after = parseArchiveBlocks(showFile(cwd, commit, file)).blocks
+  for (const item of commits) {
+    for (const file of item.files) {
+      const before = parseArchiveBlocks(blobs.get(`${item.commit}^:${file}`) ?? "").blocks
+      const after = parseArchiveBlocks(blobs.get(`${item.commit}:${file}`) ?? "").blocks
       const oldTitles = new Set(before.map((b) => b.title))
       const newTitles = new Set(after.map((b) => b.title))
       deltas.push({
-        commit,
-        when,
+        commit: item.commit,
+        when: item.when,
         file,
         before,
         after,
