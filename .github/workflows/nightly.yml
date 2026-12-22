@@ -1,0 +1,29 @@
+name: Nightly Full Tests
+
+# 三平台全量单测（--tests-only）：不含覆盖率、构建、文档与发布检查
+# 定时：UTC 18:30（北京时间 02:30）；可手动触发
+on:
+  schedule:
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+
+jobs:
+  full-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.34.4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: 三平台全量单测
+        run: pnpm verify --tests-only

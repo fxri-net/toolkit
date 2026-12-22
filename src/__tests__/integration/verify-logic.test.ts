@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "../../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "../../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../../task/verify-task"
 import { tempDir } from "../helpers"
 
@@ -129,6 +129,46 @@ describe("verify 环境抖动判定", () => {  it("文件占用、权限与超�
     ]) {
       expect(isTransientFailure(text), text).toBe(false)
     }
+  })
+})
+
+describe("verify 单测定向重试样本", () => {
+  const root = join(process.cwd(), "fixture-root")
+
+  it("从 Vitest 报告提取失败文件并转为仓库根相对路径", () => {
+    const report = JSON.stringify({
+      testResults: [
+        { status: "failed", name: join(root, "src", "__tests__", "alpha.test.ts") },
+        { status: "passed", name: join(root, "src", "__tests__", "beta.test.ts") },
+        { status: "failed", name: join(root, "src", "__tests__", "alpha.test.ts") },
+      ],
+    })
+    expect(failedTestFilesFromReport(report, root)).toEqual(["src/__tests__/alpha.test.ts"])
+  })
+
+  it("报告损坏或没有失败项时返回空数组，交由整步重试兜底", () => {
+    expect(failedTestFilesFromReport("{bad", root)).toEqual([])
+    expect(failedTestFilesFromReport(JSON.stringify({ testResults: [{ status: "passed", name: join(root, "a.test.ts") }] }), root)).toEqual([])
+  })
+
+  it("定向重试参数去掉覆盖率与 JSON 报告开关并追加失败文件", () => {
+    const args = [
+      "run",
+      "--coverage",
+      "--coverage.include=src/a.ts",
+      "--reporter=default",
+      "--reporter=json",
+      "--outputFile.json=.toolkit/cache/test-timing.json",
+      "--exclude",
+      "src/__tests__/integration/warn-threshold.test.ts",
+    ]
+    expect(targetedRetryArgs(args, ["src/__tests__/a.test.ts"])).toEqual([
+      "run",
+      "--reporter=default",
+      "--exclude",
+      "src/__tests__/integration/warn-threshold.test.ts",
+      "src/__tests__/a.test.ts",
+    ])
   })
 })
 

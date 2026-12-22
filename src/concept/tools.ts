@@ -264,7 +264,7 @@ function countByExt(counts: Record<string, number>, path: string): void {
   counts[ext] = (counts[ext] ?? 0) + 1
 }
 
-// 历史完整性检查：逐提交解析全部源码 / 配置文件，并显式统计已跳过项
+// 历史完整性检查：逐提交统计文件，按 blob oid 去重后批量读取内容并解析；缓存按 blob + 扩展名去重
 function runHistoryCheck(options: ConceptToolOptions): ConceptToolResult {
   const cwd = options.cwd ?? process.cwd()
   const ts = loadTypeScript(cwd)
@@ -274,6 +274,8 @@ function runHistoryCheck(options: ConceptToolOptions): ConceptToolResult {
   const checked: Record<string, number> = {}
   const skipped: Record<string, number> = {}
   let files = 0
+  const occurrences: Array<{ commit: string; path: string; blob: string; ext: string }> = []
+  const uniqueBlobs = new Set<string>()
   for (const commit of commits) {
     const entries = git(cwd, "ls-tree", "-r", "-z", commit).split("\0").filter(Boolean)
     for (const entry of entries) {
@@ -287,15 +289,50 @@ function runHistoryCheck(options: ConceptToolOptions): ConceptToolResult {
         continue
       }
       countByExt(checked, path)
-      // 同一内容在不同扩展名下检查方式不同，缓存键带上扩展名
-      const key = `${blob}:${ext}`
-      let message = cache.get(key)
-      if (message === undefined) {
-        message = checkFile(cwd, path, git(cwd, "cat-file", "-p", blob), ts)
-        cache.set(key, message)
-      }
-      if (message) issues.push({ commit: commit.slice(0, 8), path, message })
+      uniqueBlobs.add(blob)
+      occurrences.push({ commit, path, blob, ext })
     }
+  }
+
+  // 一次性批量读取去重 blob，避免每个文件一次 git 子进程；无法批量解析时回退逐个读取
+  const contents = new Map<string, string>()
+  if (uniqueBlobs.size > 0) {
+    const result = spawnSync("git", ["cat-file", "--batch"], {
+      cwd,
+      input: `${[...uniqueBlobs].join("\n")}\n`,
+      maxBuffer: 512 * 1024 * 1024,
+    })
+    if (result.status === 0 && result.stdout) {
+      const output = Buffer.isBuffer(result.stdout) ? result.stdout : Buffer.from(result.stdout)
+      let cursor = 0
+      while (cursor < output.length) {
+        const lineEnd = output.indexOf(10, cursor)
+        if (lineEnd < 0) break
+        const header = output.toString("utf8", cursor, lineEnd)
+        const parts = header.split(" ")
+        const oid = parts[0]
+        const size = Number(parts[2])
+        if (!oid || !Number.isFinite(size)) {
+          cursor = lineEnd + 1
+          continue
+        }
+        const start = lineEnd + 1
+        const end = start + size
+        contents.set(oid, output.toString("utf8", start, end))
+        cursor = end + 1
+      }
+    }
+  }
+
+  for (const occurrence of occurrences) {
+    const key = `${occurrence.blob}:${occurrence.ext}`
+    let message = cache.get(key)
+    if (message === undefined) {
+      const text = contents.get(occurrence.blob) ?? git(cwd, "cat-file", "-p", occurrence.blob)
+      message = checkFile(cwd, occurrence.path, text, ts)
+      cache.set(key, message)
+    }
+    if (message) issues.push({ commit: occurrence.commit.slice(0, 8), path: occurrence.path, message })
   }
   return { id: "history-compaction", action: "check", readOnly: true, range, commits: commits.length, files, checked, skipped, issues }
 }

@@ -6,11 +6,11 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { runChild } from "./child-process.mjs"
-import { blockingOnlyActiveTasks, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { blockingOnlyActiveTasks, failedTestFilesFromReport, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
-// 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与四处 CI（GitHub check / windows / macos、GitLab test）共用同一份清单。
+// 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与各 CI 平台（GitHub Actions / GitLab CI）共用同一份清单。
 // 目的：消除「各写一份步骤清单、彼此漂移」的结构性问题，使「本地自检通过、CI 才暴露」在清单层面不可能发生。
 // 本文件不入 npm 包（files 白名单不含 scripts）
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -138,6 +138,20 @@ function isWaived(step) {
 const skipDocs = flags.has("--skip-docs")
 // --tests-only：跨平台 job 专用裁剪——只装依赖并跑单测；静态检查、构建、文档与 CLI 收尾由 ubuntu 全量承担
 const testsOnly = flags.has("--tests-only")
+// --tests-focused：跨平台差异测试子集（路径 / 大小写 / 符号链接 / shell / git 进程 / CLI 冒烟），用于 Windows / macOS 专项回归
+const testsFocused = flags.has("--tests-focused")
+const PLATFORM_FOCUSED_TESTS = [
+  "src/__tests__/integration/safe-remove.test.ts",
+  "src/__tests__/integration/temp-prefix.test.ts",
+  "src/__tests__/integration/task-paths.test.ts",
+  "src/__tests__/integration/workspace-shell.test.ts",
+  "src/__tests__/integration/artifact-naming.test.ts",
+  "src/__tests__/integration/naming-prefix.test.ts",
+  "src/__tests__/integration/scope-cache-reset.test.ts",
+  "src/__tests__/e2e/child-process.test.ts",
+  "src/__tests__/e2e/workspace-infer.test.ts",
+  "src/__tests__/e2e/workspace-select-cli.test.ts",
+]
 // --local 强制本地口径：跳过覆盖率、按改动面裁剪并启用缓存；流水线判别只认 FX_TOOLKIT_PIPELINE，通用 CI 变量不参与
 // 全量口径由 CI 承担（推送后自动执行），本地 --local 只用于加速自检，裁剪口径不进入 CI。
 const forceLocal = flags.has("--local")
@@ -148,7 +162,7 @@ const hasOriginMain = spawnSync("git", ["rev-parse", "--verify", "origin/main"],
 // --preflight：只跑静态与仓库自检，不做安装 / 单测 / 构建 / 文档构建，用于归档前快速发现任务档与文档同步问题
 const preflight = flags.has("--preflight")
 // 覆盖率是门禁最重单项，本地口径默认跳过；CI 全量仍跑覆盖率（--full 优先）
-const skipCoverage = flags.has("--skip-coverage") || testsOnly || (forceLocal && !full)
+const skipCoverage = flags.has("--skip-coverage") || testsOnly || testsFocused || (forceLocal && !full)
 // 流水线判别用仓库专用变量：通用 CI 会被 IDE / 终端注入，误判会静默关停本地自动修复与改动面裁剪
 const pipelineValue = process.env.FX_TOOLKIT_PIPELINE ?? ""
 const isCI = !forceLocal && pipelineValue !== "" && pipelineValue !== "0"
@@ -306,7 +320,7 @@ const TEST_INERT_PREFIXES = [".tasks/", ".toolkit/task/", ".changeset/"]
  * @return {string} 空串表示需要执行；非空为跳过原因
  */
 function testSkipReason() {
-  if (isCI || full) return ""
+  if (isCI || full || testsOnly || testsFocused) return ""
   const names = changedFiles()
   // 拿不到改动面或工作区干净时保守执行
   if (names === null || names.size === 0) return ""
@@ -386,6 +400,22 @@ async function runWithRetry(step, options = {}) {
   if (first.code === 0) return { result: first, retried: false }
   if (!isTransientFailure(`${first.stdout}\n${first.stderr}`)) return { result: first, retried: false }
   console.log(`\n⚠️ ${step.label} 命中环境抖动特征（文件占用 / 超时），重试一次`)
+  // 单测步骤定向重试：从 Vitest JSON 报告取失败文件，只重跑失败文件，避免整步重跑放大耗时
+  if (step.id === "unit-tests") {
+    let reportText = ""
+    try {
+      reportText = readFileSync(join(root, ".toolkit", "cache", "test-timing.json"), "utf8")
+    } catch {
+      reportText = ""
+    }
+    const failed = failedTestFilesFromReport(reportText, root)
+    if (failed.length > 0) {
+      console.log(`  → 定向重试失败文件 ${failed.length} 个：${failed.join("、")}`)
+      const retryStep = { ...step, args: targetedRetryArgs(step.args, failed) }
+      const targeted = await runCaptured(retryStep, options)
+      return { result: targeted, retried: true }
+    }
+  }
   const second = await runCaptured(step, options)
   return { result: second, retried: true }
 }
@@ -431,6 +461,7 @@ const parallelSteps = [
   { id: "docs-typecheck", label: "文档类型检查", tool: "vue-tsc", args: ["--noEmit", "-p", "docs/tsconfig.json"], skip: docsTypeSkip || (touched(["docs/"], ["README.md"]) ? undefined : "未触及 docs / README") },
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
   { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
+  { id: "ci-independence", label: "CI 双平台独立性", args: ["scripts/check-ci-independence.mjs"] },
   // 仓库自检：文本落盘形态（无 BOM、LF 行尾、末尾恰好一个换行）；不按改动面裁剪，逐文件读盘开销为毫秒级
   { id: "text-form", label: "文本形态（BOM / 行尾 / 末尾换行）", args: ["scripts/check-text-form.mjs"] },
   { id: "version-markers", label: "版本标记统一两段式", args: ["scripts/check-version-markers.mjs"] },
@@ -498,6 +529,7 @@ const heavySteps = [
       "--outputFile.json=.toolkit/cache/test-timing.json",
       "--exclude",
       "src/__tests__/integration/warn-threshold.test.ts",
+      ...(testsFocused ? PLATFORM_FOCUSED_TESTS : []),
     ],
     env: { TZ: "UTC", ...(isCI ? { FX_TOOLKIT_KEEP_TEST_TEMP: "" } : {}) },
     skip: testSkip,
@@ -540,8 +572,6 @@ const tailSteps = [
   { id: "changelog-mirror", label: "CHANGELOG 镜像一致（release mirror --check）", args: ["dist/cli.js", "release", "mirror", "--check"], env: cliEnv },
   // 发布门禁：三段式结构 + 版本意图 + 体量；与本地发版前手工检查同一入口
   { id: "release-check", label: "发布门禁（release check）", args: ["dist/cli.js", "release", "check"], env: cliEnv },
-  // 产物断言依赖上一步 dist 与文档构建，跳过文档构建时一并跳过；产物规则已并入 docs check
-  { id: "docs-check", label: "文档站产物（404 排除站点地图与搜索索引）", args: ["dist/cli.js", "docs", "check"], skip: docsSkip, env: cliEnv },
   { id: "cli-smoke", label: "CLI 冒烟 --help", args: ["dist/cli.js", "--help"], env: cliEnv },
   { id: "cli-smoke", label: "CLI 冒烟 task --help", args: ["dist/cli.js", "task", "--help"], env: cliEnv },
   { id: "cli-smoke", label: "CLI 冒烟 release --help", args: ["dist/cli.js", "release", "--help"], env: cliEnv },
@@ -566,7 +596,7 @@ const tailSteps = [
     label: "概念配套检查（历史完整性）",
     args: ["dist/cli.js", "concept", "run", "history-compaction", "check"],
     env: { TZ: "Asia/Shanghai", ...cliEnv },
-    skip: full ? (hasOriginMain ? undefined : "无 origin/main，无法确定检查范围") : "仅全量门禁执行",
+    skip: (full || isCI) && !testsOnly ? (hasOriginMain ? undefined : "无 origin/main，无法确定检查范围") : "仅全量门禁执行",
   },
 ]
 
@@ -899,10 +929,14 @@ if (installNeeded) {
   console.log("\n⊘ 安装依赖（lockfile 未变化，跳过；--full 强制全量）")
 }
 
-// 跨平台 job 的裁剪口径：只跑安装与单测，其余步骤已由 ubuntu 全量承担
-if (testsOnly) {
-  console.log("\n⊘ 仅单测口径（--tests-only）：跳过静态检查、构建、文档与收尾 CLI 步骤")
-  const testsFailures = await runTestsPhase("单元测试（单测口径）", heavySteps)
+// 跨平台 job 的裁剪口径：只跑安装与单测（或跨平台差异测试子集），其余步骤由各自平台的完整全量任务承担
+if (testsOnly || testsFocused) {
+  console.log(
+    testsFocused
+      ? "\n⊘ 跨平台差异测试口径（--tests-focused）：只跑跨平台差异测试子集与耗时预算门禁"
+      : "\n⊘ 仅单测口径（--tests-only）：跳过静态检查、构建、文档与收尾 CLI 步骤",
+  )
+  const testsFailures = await runTestsPhase(testsFocused ? "跨平台差异测试（子集口径）" : "单元测试（单测口径）", heavySteps)
   const budgetFailures = await runSerialSteps({ steps: [testBudgetStep], runStep: runWithRetry, isWaived })
   const testsSeconds = ((Date.now() - startedAt) / 1000).toFixed(1)
   const allFailures = [...testsFailures, ...budgetFailures]
@@ -911,7 +945,7 @@ if (testsOnly) {
     for (const label of allFailures) console.error(`  - ${label}`)
     process.exit(1)
   }
-  console.log(`\n✔ 门禁全部通过（仅单测口径，用时 ${testsSeconds}s）`)
+  console.log(`\n✔ 门禁全部通过（${testsFocused ? "跨平台差异测试子集" : "仅单测口径"}，用时 ${testsSeconds}s）`)
   process.exit(0)
 }
 

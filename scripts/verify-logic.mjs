@@ -1,5 +1,7 @@
 // 构建触发面纯函数：只有会影响 dist 的文件才算构建改动，供 verify.mjs 与单测共用
 // 测试文件不参与 tsup 入口，改测试不重建；源码、构建配置与 tsconfig 仍触发
+import { relative, sep } from "node:path"
+
 export const BUILD_TOUCH_FILES = new Set(["package.json", "pnpm-lock.yaml", "tsup.config.ts", "tsup.dev.config.ts"])
 
 // 测试路径：任意层级的 __tests__ 目录，或 *.test.ts 文件
@@ -27,6 +29,41 @@ export function touchesSurface(full, diffPaths, prefixes, files = []) {
   if (full) return true
   if (diffPaths === null) return true
   return diffPaths.some((path) => files.includes(path) || prefixes.some((prefix) => path.startsWith(prefix)))
+}
+
+/**
+ * 从 Vitest JSON 报告提取失败测试文件（仓库根相对 posix 路径），供单测步骤定向重试使用。
+ * @param {string} text JSON 报告文本
+ * @param {string} root 仓库根目录
+ * @return {string[]} 去重后的失败测试文件相对路径；报告无法解析时返回空数组
+ */
+export function failedTestFilesFromReport(text, root) {
+  let report
+  try {
+    report = JSON.parse(text)
+  } catch {
+    return []
+  }
+  const names = []
+  for (const result of report?.testResults ?? []) {
+    if (result?.status !== "failed" || !result?.name) continue
+    const rel = relative(root, result.name).split(sep).join("/")
+    if (rel) names.push(rel)
+  }
+  return [...new Set(names)]
+}
+
+/**
+ * 定向重试参数：去掉覆盖率与 JSON 报告开关，末尾追加失败测试文件路径，避免重跑整步覆盖完整报告。
+ * @param {string[]} args 原步骤参数
+ * @param {string[]} failedFiles 失败测试文件路径
+ * @return {string[]} 定向重试参数
+ */
+export function targetedRetryArgs(args, failedFiles) {
+  const kept = (args ?? []).filter(
+    (arg) => arg !== "--coverage" && !arg.startsWith("--coverage.") && arg !== "--reporter=json" && !arg.startsWith("--outputFile.json="),
+  )
+  return [...kept, ...failedFiles]
 }
 
 // 环境抖动特征：Windows 文件占用、杀软扫描与并行负载造成的瞬时失败，重试一次通常即过。

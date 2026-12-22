@@ -26,6 +26,7 @@ stages:
   - deploy
 
 test:
+  # 完整全量门禁：与 GitHub Actions 的 check 各自独立执行，不跨平台复用 artifact / receipt 或结果
   # 与 .node-version 对齐，避免与 GitHub Actions 两侧 node 版本漂移
   image:
     name: $CI_IMAGE

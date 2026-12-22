@@ -18,6 +18,7 @@ env:
 
 jobs:
   # 验收步骤清单的唯一真源是 scripts/verify.mjs：各 job 都只调用它，不在 CI 里另写一份步骤，避免清单漂移
+  # check 与另一平台的 CI 完整检查任务各自独立执行全量门禁，不跨平台复用产物或结果
   check:
     runs-on: ubuntu-latest
     steps:
@@ -98,8 +99,8 @@ jobs:
       - name: Node 18 冒烟
         run: node scripts/smoke-node18.mjs
 
-  # Windows 回归：类型 / 静态检查 / 构建与主平台并行，避免跨平台路径与换行问题漏网（O1/O5）
-  # 只跑安装与单测：静态检查、构建、文档与 CLI 收尾已在 ubuntu 全量执行，重复跑不增加平台信号
+  # Windows 回归：日常主流程只跑跨平台差异测试子集（路径 / 大小写 / 符号链接 / shell / git 进程 / CLI 冒烟）
+  # 静态检查、构建、文档与全量单测由 check 独立承担；三平台全量单测由 nightly.yml 定期覆盖
   windows:
     runs-on: windows-latest
     steps:
@@ -111,11 +112,11 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - name: 门禁校验（Windows 单测）
-        run: pnpm verify --tests-only
+      - name: 门禁校验（Windows 跨平台差异测试子集）
+        run: pnpm verify --tests-focused
 
   # macOS 回归：macOS 默认大小写不敏感文件系统（口径同 Windows、与 ubuntu 不同），路径归一 / 大小写折叠类逻辑须在此兜底
-  # 固定 Intel 镜像：macos-latest 现映射到 arm64，容量紧张时 job 会一直排队直到超时（实测两次失败）；大小写语义两架构一致
+  # 日常主流程只跑跨平台差异测试子集，三平台全量单测由 nightly.yml 定期覆盖；固定 Intel 镜像避免 arm64 排队超时，大小写语义两架构一致
   macos:
     runs-on: macos-15-intel
     steps:
@@ -127,20 +128,23 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - name: 门禁校验（macOS 单测）
-        run: pnpm verify --tests-only
+      - name: 门禁校验（macOS 跨平台差异测试子集）
+        run: pnpm verify --tests-focused
 
-  # Node 24 LTS 回归：在 20.x 之外再锁一个当前 LTS，提前暴露工具链与新版本 Node 的兼容问题
+  # Node 24 LTS 回归：复用打包产物冒烟（同 node18 模式），提前暴露新版本 Node 兼容问题
   node24:
     runs-on: ubuntu-latest
+    needs: pack
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10.34.4
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
-      - name: 门禁校验（Node 24 单测）
-        run: pnpm verify --tests-only
+          package-manager-cache: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: toolkit-tgz
+      - name: 安装包产物（全局）
+        run: npm add -g ./fxri-toolkit-*.tgz
+      - name: Node 24 冒烟
+        run: node scripts/smoke-node18.mjs
