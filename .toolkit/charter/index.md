@@ -82,6 +82,7 @@
 | C-89 | 子进程管道不继承 | 调用可能 fork 后台进程的命令时：子进程不得继承 stdout / stderr 管道，同步等待只等直接子进程退出 | common | [common.md](./common.md) |
 | C-90 | 发布面边界 | 写变更集与发布说明时：按读者分区，用户可见变化进用户分组，本仓开发侧变化进主日志「本仓变化」段；变更说明门按发布基线判定并豁免惰性面；细则见概念「发布面边界」 | common | [concepts/catalog.json](../../concepts/catalog.json)、`scripts/release-surface.mjs` |
 | C-91 | 发版证明与 CI | 发版前预检时：先推送后发版以同一提交全部 CI 平台 success 为全量门禁证明，先发版后推送才按本地凭证；细则见概念「发版链路」 | common | [common.md](./common.md)、`scripts/release-preflight.mjs` |
+| C-92 | 测试超时与耗时预算边界 | 写测试或调超时时：超时只作单个测试 / 钩子失败兜底，不负责性能预算也不强杀同步代码或外部子进程；慢测试由分层耗时预算门禁约束，子进程中断走显式超时 / AbortSignal 并遵守 C-88 | testing | [testing.md](./testing.md) |
 
 ## 三、用法说明
 

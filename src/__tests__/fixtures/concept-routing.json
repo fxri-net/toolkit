@@ -52,6 +52,8 @@
     { "text": "多版本测试", "expect": "version-matrix-testing" },
     { "text": "非 LTS 版本怎么测", "expect": "version-matrix-testing" },
     { "text": "只在 Windows 验证过", "expect": "cross-platform" },
+    { "text": "两个 CI 平台怎么分工", "expect": "ci-independence" },
+    { "text": "同一个检查跑了两遍", "expect": "gate-script-hygiene" },
     { "text": "参数不生效也不报错", "expect": "fail-loud" },
     { "text": "没装工具", "expect": "optional-accelerator" },
     { "text": "配置该放哪一层", "expect": "config-layers" },

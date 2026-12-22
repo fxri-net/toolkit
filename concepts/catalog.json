@@ -6,26 +6,31 @@
       "name": "测试分层",
       "aliases": ["测试策略"],
       "category": "engineering",
-      "summary": "契约、快照、真终端与运行时冒烟各守一层，单元测试作基线，按风险选择。",
-      "problem": "所有测试都写成单元测试，交互与契约问题漏检。",
-      "value": ["不同风险有对应测试", "测试运行时间可控"],
+      "summary": "按风险与成本给测试分层：契约、快照、真终端与运行时冒烟各守一层，单元测试作基线，预算与夹具成本可控。",
+      "problem": "所有测试都写成单元测试，交互与契约问题漏检；用例按进程成本堆叠，整体耗时失控。",
+      "value": ["不同风险有对应测试", "测试运行时间可控", "慢测试有预算约束"],
       "adoptionLevel": "tooling",
-      "triggers": ["交互路径没人测", "只测内部函数", "按风险分层测试", "补契约与真终端测试"],
-      "signals": ["交互路径无人测", "只测内部函数不测输出契约"],
+      "triggers": ["交互路径没人测", "只测内部函数", "按风险分层测试", "补契约与真终端测试", "测试越跑越慢", "按依赖与成本分层测试", "共享测试夹具"],
+      "signals": ["交互路径无人测", "只测内部函数不测输出契约", "单个测试文件或整层耗时持续上涨", "每个用例都新建仓库或拉起子进程"],
       "variants": [
         { "id": "contract", "name": "契约测试", "summary": "断言命令输出、结构化返回与退出码。" },
         { "id": "snapshot", "name": "快照", "summary": "锁定长文本与帮助输出。" },
         { "id": "tty", "name": "真终端", "summary": "用伪终端驱动交互路径，断言按键与落盘。" },
-        { "id": "test-runtime-smoke", "name": "运行时冒烟", "summary": "发布制品在目标运行时跑核心路径冒烟，不依赖开发测试框架。" }
+        { "id": "test-runtime-smoke", "name": "运行时冒烟", "summary": "发布制品在目标运行时跑核心路径冒烟，不依赖开发测试框架。" },
+        { "id": "cost-budget", "name": "成本分层与耗时预算", "summary": "按依赖与进程成本分 unit / integration / e2e 三层，目录归属结构强制；按层总量与单文件设耗时上限，只降不升，超限列出最慢文件。" },
+        { "id": "shared-fixture", "name": "共享测试夹具", "summary": "模板仓库建一次后复制，批量读写或合并子进程；保留真实进程边界，不为提速把边界全部替换成假实现。" }
       ],
-      "related": ["coverage-tiers", "quality-gate"],
+      "related": ["coverage-tiers", "quality-gate", "gate-script-hygiene"],
       "adoption": {
-        "prerequisites": ["识别交互与契约边界"],
-        "steps": [{ "title": "分层补测", "detail": "核心逻辑用单元测试，命令输出用契约测试，交互用终端测试；补测优先覆盖改动面，本地取未推送批次、CI 取事件 diff。" }],
+        "prerequisites": ["识别交互与契约边界", "能区分风险边界与成本层"],
+        "steps": [
+          { "title": "分层补测", "detail": "核心逻辑用单元测试，命令输出用契约测试，交互用终端测试；补测优先覆盖改动面，本地取未推送批次、CI 取事件 diff。" },
+          { "title": "控制成本", "detail": "按依赖与进程成本分层，共享模板与批量读取摊薄夹具开销；按层与单文件设耗时预算，只降不升，慢测试不靠调大超时掩盖。" }
+        ],
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["命令输出用契约测试，交互路径用真终端测试"]
+      "examples": ["命令输出用契约测试，交互路径用真终端测试", "按 unit / integration / e2e 分目录，预算只降不升，超限列出最慢文件"]
     },
     {
       "id": "single-source",
@@ -471,6 +476,36 @@
       "examples": ["日常改动只跑任务级，发布前才升级全量", "任务级暂缺的跨面检查登记为缺口并关联修复任务"]
     },
     {
+      "id": "gate-script-hygiene",
+      "name": "门禁脚本治理",
+      "aliases": ["门禁编排治理", "门禁脚本卫生", "门禁步骤去重", "本地与 CI 同口径"],
+      "category": "delivery",
+      "summary": "门禁脚本自身也要治理：本地与 CI 执行范围一致，步骤只注册一次，失败定向重试，避免重复步骤与整步重跑放大耗时。",
+      "problem": "门禁脚本里同一检查重复注册、本地与 CI 跳过条件不一致，或环境抖动时整步重跑，导致耗时成倍放大或门禁结论失真。",
+      "value": ["同一检查只有一个 owner", "本地与 CI 结论一致", "重试只重跑失败对象"],
+      "adoptionLevel": "tooling",
+      "triggers": ["同一个检查跑了两遍", "本地跑 CI 不跑", "CI 跑本地不跑", "重跑整个单测太慢", "门禁步骤重复", "瞬态失败重试"],
+      "signals": ["门禁日志里同一步骤出现两次", "本地与 CI 的步骤跳过条件不同", "瞬态失败后整步重跑耗时翻倍", "重复步骤未被登记校验发现"],
+      "variants": [
+        { "id": "local-ci-parity", "name": "本地与 CI 同口径", "summary": "本地与 CI 共用一份步骤清单；同一检查的执行或跳过条件保持一致，不在一边执行、一边静默跳过。" },
+        { "id": "single-registration", "name": "步骤只注册一次", "summary": "同一检查命令按标识与参数判重；重复定义在运行前失败并指出对象，校验不能只对 id 集合去重。" },
+        { "id": "targeted-retry", "name": "失败文件定向重试", "summary": "命中环境抖动特征时只重跑失败对象（如报告里的失败测试文件），非抖动不重试，重试对象与次数须输出。" }
+      ],
+      "related": ["quality-gate", "single-source", "fail-loud", "ci-independence"],
+      "adoption": {
+        "prerequisites": ["步骤清单有单一真源", "测试步骤能产出结构化报告"],
+        "steps": [
+          { "title": "单源步骤", "detail": "本地与 CI 只读同一份步骤清单，跳过条件写在同一处，不按环境各写一份。" },
+          { "title": "去重守卫", "detail": "按步骤标识与参数判重，发现重复定义在运行前失败，不以 id 集合去重代替。" },
+          { "title": "定向重试", "detail": "瞬态失败只重跑失败对象；非瞬态不重试；报告不可用时回退整步重试并输出提示。" },
+          { "title": "核对面归属", "detail": "步骤与验证凭证的面对应关系保持一致，新增或合并步骤同步登记。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "low", "risk": "low", "reversible": true },
+      "examples": ["同一个文档检查只注册一个步骤，重复定义在运行前报错", "单测瞬时失败只重跑报告里的失败文件，不重跑整层"]
+    },
+    {
       "id": "derived-sync",
       "name": "派生内容同步",
       "aliases": ["派生点同步", "派生产物", "生成物同步", "改一处同步多处"],
@@ -640,7 +675,7 @@
         { "id": "typecheck-tests", "name": "测试纳入类型检查", "summary": "类型检查须覆盖测试文件：测试目录常被配置排除，改测试时容易落进盲区。" },
         { "id": "layered-run", "name": "分层与一次列全", "summary": "任务级检查互不短路、一次列全；分层执行、全量升级条件与缺口关联见「分层门禁」；运行时下限用发布制品验证，不用开发工具链判定；用户授权的一次性偏离登记后只提醒，硬门不放行。" }
       ],
-      "related": ["coverage-tiers", "docs-quality", "build-trigger", "tiered-gates"],
+      "related": ["coverage-tiers", "docs-quality", "build-trigger", "tiered-gates", "ci-independence", "gate-script-hygiene"],
       "adoption": {
         "prerequisites": ["确定可重复的验收命令"],
         "steps": [{ "title": "收敛入口", "detail": "把安装、静态检查、测试、构建收敛到一个脚本；CI 只调用该脚本。" }],
@@ -1558,6 +1593,38 @@
       "examples": ["低版本因开发依赖无法跑单测，但打包 CLI 在全部目标版本通过冒烟", "六个主版本实测后把环境要求从模糊的主版本改为具体补丁号", "构建打包一次，干净目录只装生产依赖，目标 Node 跑 CLI 冒烟"]
     },
     {
+      "id": "ci-independence",
+      "name": "多平台 CI 独立完整",
+      "aliases": ["CI 平台独立性", "多平台各自完整", "CI 矩阵分层"],
+      "category": "platform",
+      "summary": "每个 CI 平台各自独立执行完整全量门禁，不跨平台依赖产物或结论；平台内可优化矩阵并设夜间全量补回归。",
+      "problem": "把不同 CI 平台分工成一个整体，甲平台跑全量、乙平台跑子集或互相引用产物，平台结论不再独立可依赖。",
+      "value": ["每个平台都能独立证明全量通过", "平台内矩阵优化不削弱证明", "跨平台依赖在门禁中被拦截"],
+      "adoptionLevel": "tooling",
+      "triggers": ["两个 CI 平台怎么分工", "平台之间共享产物", "CI 矩阵优化", "夜间全平台回归", "平台结论互相依赖", "一个平台跑全量另一个跑子集"],
+      "signals": ["不同 CI 平台互相引用产物或结果", "某个平台只跑子集却承担该平台的全量证明", "平台矩阵优化后没有完整回归补口"],
+      "variants": [
+        { "id": "each-platform-full", "name": "各平台独立全量", "summary": "每个 CI 平台各自完整执行全量门禁，不用其它平台的结论替代自己的证明。" },
+        { "id": "within-platform-reuse", "name": "平台内复用产物", "summary": "同一平台内可共享构建或文档产物，不得跨平台引用产物、凭证或结果。" },
+        { "id": "platform-diff-subset", "name": "跨平台差异测试子集", "summary": "日常流程只跑与平台差异相关的测试子集，静态检查与全量由同平台完整任务承担。" },
+        { "id": "nightly-full", "name": "夜间三平台全量", "summary": "夜间定时在多个操作系统运行全量单测，补齐日常子集未覆盖的回归；不替代各平台的完整证明。" },
+        { "id": "auto-independence-check", "name": "独立性自动校验", "summary": "用脚本或测试检查各平台完整入口存在、未被裁剪且无跨平台引用，接入统一门禁。" }
+      ],
+      "related": ["cross-platform", "quality-gate", "gate-script-hygiene", "release-pipeline"],
+      "adoption": {
+        "prerequisites": ["明确有哪些 CI 平台与各自完整门禁入口", "能区分平台内产物复用与跨平台引用"],
+        "steps": [
+          { "title": "各自完整", "detail": "为每个 CI 平台保留独立的全量门禁入口，禁止用另一平台的结论或产物替代。" },
+          { "title": "平台内裁剪", "detail": "各平台内部可按改动面或平台差异测试子集优化矩阵，但同平台须有完整全量任务兜底。" },
+          { "title": "夜间补全", "detail": "把多平台全量回归放到夜间定时或手动入口，明确其不替代各平台的完整证明。" },
+          { "title": "机器校验", "detail": "用自动检查验证各平台完整入口存在且无跨平台引用，违规即失败。" }
+        ],
+        "files": []
+      },
+      "cost": { "effort": "medium", "risk": "low", "reversible": true },
+      "examples": ["GitHub Actions 与 GitLab CI 各自执行完整全量门禁，互不引用产物或结论", "日常平台任务只跑差异测试子集，夜间定时在多个平台运行全量单测"]
+    },
+    {
       "id": "cross-platform",
       "name": "多系统基线",
       "aliases": ["跨平台"],
@@ -1575,7 +1642,7 @@
         { "id": "path-identity", "name": "路径同一性", "summary": "同一磁盘资源两侧先取真实形态再比；测试用目录链接与短名别名覆盖，本地即可复现跨 runner 差异。" },
         { "id": "tty-noise", "name": "终端噪声", "summary": "交互测试处理不同终端的噪声差异。" }
       ],
-      "related": ["test-tiers", "quality-gate"],
+      "related": ["test-tiers", "quality-gate", "ci-independence"],
       "adoption": {
         "prerequisites": ["列出支持的平台"],
         "steps": [{ "title": "抽适配层", "detail": "把平台分支收进适配模块，业务逻辑不出现平台判断；同一磁盘资源两侧先取真实形态，测试期望同归一，并用目录链接别名在本地复现短名 / 软链差异。" }],
@@ -1593,12 +1660,13 @@
       "problem": "用户显式给出的值被悄悄忽略，实际用了默认值却无人知晓。",
       "value": ["失败可观测", "回落有据可查"],
       "adoptionLevel": "generic",
-      "triggers": ["参数不生效也不报错", "配置被静默忽略", "回落默认值没提示", "部分选项非法怎么处理"],
-      "signals": ["用户以为配置生效，实际用的是默认值", "非法值被悄悄剔除"],
+      "triggers": ["参数不生效也不报错", "配置被静默忽略", "回落默认值没提示", "部分选项非法怎么处理", "快路径绕过检查", "优化后诊断丢了"],
+      "signals": ["用户以为配置生效，实际用的是默认值", "非法值被悄悄剔除", "新增快速路径后诊断态消失或变成空结果"],
       "variants": [
         { "id": "warn-fallback", "name": "告警回落", "summary": "能继续执行时告警并说明回落目标。" },
         { "id": "hard-fail", "name": "报错退出", "summary": "无法继续时以非 0 退出，不假装成功。" },
-        { "id": "channel-split", "name": "通道分离", "summary": "诊断走 stderr，stdout 只留机器可读数据。" }
+        { "id": "channel-split", "name": "通道分离", "summary": "诊断走 stderr，stdout 只留机器可读数据。" },
+        { "id": "fast-path-parity", "name": "快速路径语义一致", "summary": "性能优化新增快速路径时，成功、失败、降级与不可用诊断须与原有完整路径一致；环境条件不满足时回退完整路径，不把故障静默成空结果。" }
       ],
       "related": ["output-contract", "config-layers"],
       "adoption": {
@@ -1607,7 +1675,7 @@
         "files": []
       },
       "cost": { "effort": "low", "risk": "low", "reversible": true },
-      "examples": ["未知选项值回落默认值时在 stderr 告警"]
+      "examples": ["未知选项值回落默认值时在 stderr 告警", "新增磁盘快速路径后保留环境不可用的诊断态，条件不满足回退原路径"]
     },
     {
       "id": "optional-accelerator",
@@ -1755,6 +1823,6 @@
     { "id": "safety-first", "name": "安全第一", "summary": "删除、回收站、迁移备份、脱敏与路径边界。", "concepts": ["safe-delete", "migration-backup", "privacy-redaction", "path-boundary"] },
     { "id": "multi-agent", "name": "多 agent 分发", "summary": "agent 清单、技能分发、作用域与配置分层。", "concepts": ["agent-catalog-adapters", "skill-distribution", "scope", "config-layers"] },
     { "id": "iteration-governance", "name": "迭代治理", "summary": "提交历史、文档排序、多版本验证与多面一致。", "concepts": ["history-compaction", "practicality-first", "version-matrix-testing", "three-way-consistency"] },
-    { "id": "ci-baseline", "name": "CI 基线", "summary": "统一门禁、跨平台路径、版本矩阵、降级不静默与发布前预检。", "concepts": ["quality-gate", "cross-platform", "version-matrix-testing", "fail-loud", "release-pipeline", "release-surface-boundary", "streaming-child-output"] }
+    { "id": "ci-baseline", "name": "CI 基线", "summary": "统一门禁、跨平台路径、多平台 CI 独立、版本矩阵、降级不静默与发布前预检。", "concepts": ["quality-gate", "cross-platform", "ci-independence", "version-matrix-testing", "fail-loud", "release-pipeline", "release-surface-boundary", "streaming-child-output"] }
   ]
 }

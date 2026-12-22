@@ -2,9 +2,11 @@
 import { defineConfig } from "vitest/config"
 import vue from "@vitejs/plugin-vue"
 
-// 三层共享配置：setup 兜底清理临时目录；超时阈值与分层预算门禁配套
+// 三层共享配置：setup 兜底清理临时目录
 const sharedTest = {
   setupFiles: ["./src/__tests__/setup-temp.ts"],
+  // 单个测试 / 钩子的失败兜底时限（分别计时，不强制中断同步代码或外部子进程）；
+  // 30s 用于适应 Windows 上 Git/Node 子进程较慢的现有环境，耗时成本由耗时预算门禁单独约束
   testTimeout: 30000,
   hookTimeout: 30000,
 }

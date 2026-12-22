@@ -147,6 +147,26 @@ describe("概念目录", () => {
     }
     expect(hits).toEqual([])
   })
+
+  it("多平台 CI 独立与门禁脚本治理概念及其变体已登记", () => {
+    const byId = new Map(catalog.concepts.map((concept) => [concept.id, concept]))
+    expect(byId.get("ci-independence")?.variants.map((variant) => variant.id)).toEqual([
+      "each-platform-full",
+      "within-platform-reuse",
+      "platform-diff-subset",
+      "nightly-full",
+      "auto-independence-check",
+    ])
+    expect(byId.get("gate-script-hygiene")?.variants.map((variant) => variant.id)).toEqual([
+      "local-ci-parity",
+      "single-registration",
+      "targeted-retry",
+    ])
+    expect(byId.get("test-tiers")?.variants.map((variant) => variant.id)).toContain("cost-budget")
+    expect(byId.get("test-tiers")?.variants.map((variant) => variant.id)).toContain("shared-fixture")
+    expect(byId.get("fail-loud")?.variants.map((variant) => variant.id)).toContain("fast-path-parity")
+    expect(catalog.bundles.find((bundle) => bundle.id === "ci-baseline")?.concepts).toContain("ci-independence")
+  })
 })
 
 describe("概念参考实现", () => {
@@ -160,6 +180,8 @@ describe("概念参考实现", () => {
   })
 
   it("参考实现引用的命令、技能、模板与检查均存在", () => {
+    expect(references.references["ci-independence"]?.checks).toContain("scripts/check-ci-independence.mjs")
+    expect(references.references["gate-script-hygiene"]?.checks).toContain("scripts/verify-logic.mjs")
     const commands = new Set(COMMAND_REGISTRY.map((entry) => `toolkit ${entry.path}`))
     const skills = new Set(
       readdirSync(join(root, "skills"), { withFileTypes: true })

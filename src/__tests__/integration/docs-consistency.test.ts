@@ -777,6 +777,7 @@ describe("文档一致性：版本登记", () => {
     expect(catalog.bundles.find((item) => item.id === "ci-baseline")?.concepts).toEqual([
       "quality-gate",
       "cross-platform",
+      "ci-independence",
       "version-matrix-testing",
       "fail-loud",
       "release-pipeline",
