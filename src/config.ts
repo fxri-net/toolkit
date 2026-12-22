@@ -197,7 +197,10 @@ function findUpward(fileName: string, startDir: string, options: { stopAtHome: b
 // 取某个能力域的配置段（对象）：不存在返回 undefined
 // 段值非对象已在 readLayer 的统一校验中告警并剔除，此处只需取对象段，不再重复告警
 export function getConfigSection(name: string): Record<string, unknown> | undefined {
-  const section = cachedLayers().merged?.[name]
+  const merged = cachedLayers().merged
+  // 只取自有属性段，避免从原型链读到注入的配置段（纵深防御，与 deepMergeConfig 的键过滤互补）
+  if (!merged || !Object.hasOwn(merged, name)) return undefined
+  const section = merged[name]
   return isPlainObject(section) ? section : undefined
 }
 
@@ -227,6 +230,14 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 // 判是否可采纳的叶子值：null 与 undefined 均视为未写（合并与来源判定共用同一判定，避免两处口径漂移）
 function isUsableLeaf(value: unknown): boolean {
   return value !== undefined && value !== null
+}
+
+// 深合并危险键：JSON.parse 会把 __proto__ 保留为自有键，赋值时会触发原型 setter；constructor / prototype 同样可能污染派生对象
+const UNSAFE_MERGE_KEYS = new Set(["__proto__", "constructor", "prototype"])
+
+// 判是否为深合并允许写入的键：危险键一律跳过，避免配置段注入到对象原型链
+function isSafeConfigKey(key: string): boolean {
+  return !UNSAFE_MERGE_KEYS.has(key)
 }
 
 // 配置路径拆分：点分路径 → 逐级字段名
@@ -287,7 +298,7 @@ export function deepMergeConfig(
   if (!overlay) return base
   const merged: Record<string, unknown> = base ? { ...base } : {}
   for (const [key, value] of Object.entries(overlay)) {
-    if (!isUsableLeaf(value)) continue
+    if (!isSafeConfigKey(key) || !isUsableLeaf(value)) continue
     const previous = merged[key]
     merged[key] = isPlainObject(value) && isPlainObject(previous) ? deepMergeConfig(previous, value) ?? {} : value
   }

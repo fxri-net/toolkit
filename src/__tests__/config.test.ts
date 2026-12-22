@@ -11,6 +11,7 @@ import {
   inspectConfigLayers,
   resolveLocalConfigPath,
   resolveLeafSource,
+  deepMergeConfig,
 } from "../config"
 import { tempDir } from "./helpers"
 
@@ -465,5 +466,39 @@ describe("本地配置层", () => {
     expect(resolveLeafSource(layers, "redact.enabled")).toBe("全局层")
     expect(resolveLeafSource(layers, "redact.disable")).toBe("本地层")
     expect(resolveLeafSource(layers, "updateCheck.enabled")).toBe("全局层")
+  })
+})
+
+describe("深合并原型污染防护", () => {
+  it("过滤 __proto__ / constructor / prototype 键，合法配置不受影响", () => {
+    // JSON.parse 会把 __proto__ 保留为自有可枚举键，模拟仓库配置文件里的恶意注入
+    const overlay = JSON.parse('{"__proto__":{"task":{"dir":"evil"}},"constructor":{"x":1},"prototype":{"y":2},"docs":{"dir":"ok"}}')
+    const merged = deepMergeConfig({ check: { up: true } }, overlay) as Record<string, unknown>
+    // 危险键未进入合并结果，也未污染合并对象的原型
+    expect(Object.hasOwn(merged, "__proto__")).toBe(false)
+    expect(Object.hasOwn(merged, "constructor")).toBe(false)
+    expect(Object.hasOwn(merged, "prototype")).toBe(false)
+    expect(merged.task).toBeUndefined()
+    expect((merged as { docs?: Record<string, unknown> }).docs?.dir).toBe("ok")
+    expect((merged as { check?: Record<string, unknown> }).check?.up).toBe(true)
+    // 全局 Object.prototype 未被污染
+    expect(({} as Record<string, unknown>).task).toBeUndefined()
+  })
+
+  it("getConfigSection 只取自有段，不从原型链读注入段", () => {
+    // 构造一个原型被注入 task 段的对象，验证 getConfigSection 不误读
+    const dir = tempDir("fxts-tk-proto-")
+    try {
+      writeFileSync(join(dir, ".toolkitrc.json"), JSON.stringify({ docs: { dir: "ok" } }), "utf8")
+      process.chdir(dir)
+      resetToolkitConfigCache()
+      // 手工污染缓存合并结果的原型，模拟绕过 deepMergeConfig 的路径
+      const merged = loadToolkitConfig() as Record<string, unknown>
+      Object.setPrototypeOf(merged, { check: { injected: true } })
+      expect(getConfigSection("check")).toBeUndefined()
+      expect(getConfigSection("docs")?.dir).toBe("ok")
+    } finally {
+      cleanupTmpDir(dir)
+    }
   })
 })
