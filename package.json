@@ -52,8 +52,8 @@
   ],
   "scripts": {
     "dev": "pnpm build:debug && node ./dist/cli.js",
-    "build": "cross-env NODE_ENV=production tsup",
-    "build:debug": "cross-env NODE_ENV=development tsup --config tsup.dev.config.ts",
+    "build": "cross-env-shell NODE_ENV=production tsup",
+    "build:debug": "cross-env-shell NODE_ENV=development tsup --config tsup.dev.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "typecheck:docs": "vue-tsc --noEmit -p docs/tsconfig.json",
     "lint": "eslint . --cache",
