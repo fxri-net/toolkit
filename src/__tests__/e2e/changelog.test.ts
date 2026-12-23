@@ -5,7 +5,14 @@ import { writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join, dirname } from "node:path"
 import { formatChangelog, formatChangelogs, localDate, countUntypedEntries, findUntypedChangesetEntries, findUnbulletedChangesetEntries } from "../../changelog/format"
 import { collectChangelogs } from "../../changelog/collect"
-import { checkReleaseChangelog, formatReleaseCheck, HIGHLIGHT_MAX, BLOCK_LINE_MAX } from "../../changelog/synthesize"
+import {
+  checkReleaseChangelog,
+  checkReleaseHistory,
+  formatReleaseCheck,
+  formatReleaseHistoryAudit,
+  HIGHLIGHT_MAX,
+  BLOCK_LINE_MAX,
+} from "../../changelog/synthesize"
 import { applyNotesToLatestBlock, buildAutoNotes, readChangelogPreamble, restoreChangelogPreamble, validateNotes } from "../../changelog/notes"
 import { syncDocAfterVersion } from "../../changelog/doc"
 import { languages, DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../../changelog/languages"
@@ -1120,13 +1127,22 @@ describe("checkReleaseChangelog", () => {
       },
     )
     withChangelog(
-      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 任务流程适用面统一为 scope.md 单源\n  - 规范载体与薄壳标记统一\n- 能力乙：说明\n- 能力丙：说明\n`,
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 任务流程适用面统一为 scope.md 单源\n  - 仓库自检与任务存档口径统一\n- 能力乙：说明\n- 能力丙：说明\n`,
       (file) => {
         expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("过程性内容")
       },
     )
     withChangelog(
       `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发布门禁：新增三段式校验\n- 能力乙：说明\n- 能力丙：说明\n`,
+      (file) => {
+        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      },
+    )
+  })
+
+  it("本仓产品能力词不按关键词误判为过程性内容", () => {
+    withChangelog(
+      `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 概念目录：查询支持触发词与别名匹配\n- 规范载体：索引表单元格自动归一\n- 规则快照：首行保留更新时间锚点\n- 薄壳入口：项目面分发只留入口文件\n`,
       (file) => {
         expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).not.toContain("过程性内容")
       },
@@ -1248,6 +1264,67 @@ describe("checkReleaseChangelog", () => {
         expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("破坏性缺迁移")
       })
     })
+  })
+})
+
+describe("checkReleaseHistory", () => {
+  it("逐版本返回问题与提示，保留通过块的结论", () => {
+    withChangelog(
+      [
+        "## 2.0.0",
+        "",
+        "> 2026-12-05 发布",
+        "",
+        "本次发布：示例版本。",
+        "",
+        "### ✨ 本次亮点",
+        "",
+        "- 能力甲：说明",
+        "- 能力乙：说明",
+        "- 能力丙：说明",
+        "",
+        "## 1.0.0",
+        "",
+        "> 2026-01-01 发布",
+        "",
+        "本次发布：历史版本。",
+        "",
+        "### 🚨 升级必读",
+        "",
+        "- 命令参数改名",
+        "",
+        "### ✨ 本次亮点",
+        "",
+        "- 补齐某能力",
+        "- 能力乙：说明",
+        "- 能力丙：说明",
+        "",
+      ].join("\n"),
+      (file) => {
+        const audit = checkReleaseHistory(file)
+        expect(audit.total).toBe(2)
+        expect(audit.ok).toBe(false)
+        expect(audit.problemCount).toBeGreaterThanOrEqual(2)
+        expect(audit.entries.find((entry) => entry.version === "2.0.0")?.ok).toBe(true)
+        const old = audit.entries.find((entry) => entry.version === "1.0.0")
+        expect(old?.problems.map((item) => item.kind)).toEqual(expect.arrayContaining(["破坏性缺迁移", "过程动词开头"]))
+        const text = formatReleaseHistoryAudit(audit)
+        expect(text).toContain("全历史检查未通过")
+        expect(text).toContain("1.0.0（问题")
+      },
+    )
+  })
+
+  it("全历史通过时报告版本块总数", () => {
+    withChangelog(
+      ["## 2.0.0", "", "> 2026-12-05 发布", "", "本次发布：示例版本。", "", "### ✨ 本次亮点", "", "- 能力甲：说明", "- 能力乙：说明", "- 能力丙：说明", ""].join("\n"),
+      (file) => {
+        const audit = checkReleaseHistory(file)
+        expect(audit.ok).toBe(true)
+        expect(audit.total).toBe(1)
+        expect(formatReleaseHistoryAudit(audit)).toContain("1 个版本块")
+      },
+    )
   })
 })
 
@@ -1375,6 +1452,77 @@ describe("本仓变化段", () => {
         expect(result.highlightCount).toBe(3)
       },
     )
+  })
+
+  it("本仓变化含内部规则编号、脚本步骤或调试输出时给出提示且仍通过", () => {
+    withChangelog(
+      [
+        "## 1.0.0",
+        "",
+        "> 2026-12-05 发布",
+        "",
+        "本次发布：示例。",
+        "",
+        "### ✨ 本次亮点",
+        "",
+        "- 能力甲：说明",
+        "- 能力乙：说明",
+        "- 能力丙：说明",
+        "",
+        "### 🏠 本仓变化",
+        "",
+        "- 补充 C-92 约束说明",
+        "- 同步 scripts/verify.mjs 校验脚本",
+        "- 删除临时调试输出",
+        "",
+      ].join("\n"),
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.ok).toBe(true)
+        const details = result.hints.filter((hint) => hint.kind === "本仓变化内部细节")
+        expect(details).toHaveLength(3)
+        const text = details.map((hint) => hint.detail).join("\n")
+        expect(text).toContain("内部规则编号")
+        expect(text).toContain("内部脚本或步骤")
+        expect(text).toContain("一次性调试输出")
+      },
+    )
+  })
+
+  it("本仓变化保留具体技术变化与带口径耗时对比时不误报", () => {
+    withChangelog(
+      [
+        "## 1.0.0",
+        "",
+        "> 2026-12-05 发布",
+        "",
+        "本次发布：示例。",
+        "",
+        "### ✨ 本次亮点",
+        "",
+        "- 能力甲：说明",
+        "- 能力乙：说明",
+        "- 能力丙：说明",
+        "",
+        "### 🏠 本仓变化",
+        "",
+        "- 测试体系：按 unit / integration / e2e 三层划分，全量单测由约 160.9s 降至约 69s",
+        "- CI 流水线：GitHub Actions 与 GitLab CI 各自执行全量并复用产物",
+        "",
+      ].join("\n"),
+      (file) => {
+        const result = checkReleaseChangelog(file)
+        expect(result.ok).toBe(true)
+        expect(result.hints.filter((hint) => hint.kind === "本仓变化内部细节")).toEqual([])
+      },
+    )
+  })
+
+  it("载体校验对本仓变化内部细节给出提示但不阻断", () => {
+    const content = "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：说明\n- 能力乙：说明\n- 能力丙：说明\n\n### 🏠 本仓变化\n\n- 补充 C-92 约束说明\n"
+    const result = validateNotes(content)
+    expect(result.problems).toEqual([])
+    expect(result.hints.some((hint) => hint.kind === "本仓变化内部细节")).toBe(true)
   })
 
   it("只有「本仓变化」段的版本块可通过校验", () => {

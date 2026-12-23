@@ -9,7 +9,9 @@ import {
   HIGHLIGHT_MAX,
   HIGHLIGHT_MIN,
   MIGRATION_WORDS,
+  REPO_TITLES,
   findProcessContents,
+  findRepoDetailHints,
   findStyleBlockers,
   findStyleHints,
   latestBlock,
@@ -75,6 +77,10 @@ export function validateNotes(content: string): NotesCheckResult {
   for (const hit of findProcessContents(highlights?.lines ?? [])) {
     problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
   }
+  const repoChanges = sections
+    .filter((section) => REPO_TITLES.has(section.title))
+    .flatMap((section) => section.lines)
+  hints.push(...findRepoDetailHints(repoChanges))
   return { problems, hints, themeCount: themes.length }
 }
 

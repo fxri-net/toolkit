@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.77"
+  version: "1.4.78"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.77（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.78（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -104,4 +104,6 @@ metadata:
 | 发版后历史块内出现多余空行（`自举一致性` 类零改动用例失败） | `release bump` 已默认归一；仍出现时（旧版本、手工 `changeset version` 或手改）跑 `toolkit release changelog --history`，再补跑 `release mirror` |
 | 格式化时 stderr 报「归类后条目数由 N 降为 M，疑似丢失内容」 | 归类只应搬移条目，减少即疑似丢内容：核对该版本块是否含非纯条目分组（标题下先出现正文）或被保留分组；若已在流程第 2 步按净变更合并，条目减少属预期，对照折叠清单确认后忽略，否则按 references 的归类规则修回 |
 | 同一版本块同时出现「新增 X / 修改 X / 修复 X」，用户只需知道最终能力 | 按流程第 2 步做净变更合并：只折叠上一版不存在的能力；上一版已存在行为的修改 / 修复必须体现在最终条目中；输出折叠清单后再格式化 |
+| 亮点写成内部维护动作，或「本仓变化」堆内部编号、调试输出等细节 | 按 `references/release-synthesis.md` 读者分层与细节边界改写：亮点留具体能力与可验证对比，本仓变化留技术细节与带口径数据，删内部编号与调试输出等细节；`release check` 会提示 |
+| 历史日志要按新口径统一 | 按 `references/changelog-format.md` §3「一次性口径对齐」执行：用户确认、只改分区与措辞、保留事实与标签；用 `release check --all` 验收 |
 | 一批改动含新增能力 / 参数，却整批按 `修复：` 前缀登记（整块落 `问题修复` 组） | 前缀按变更性质逐条定：新增命令 / 参数 / 产物用 `新增：`，缺陷纠正用 `修复：`；分组只看前缀、与 bump 正交，patch 也可挂 `新增：`（口径见 references「版本口径」） |

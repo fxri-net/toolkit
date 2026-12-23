@@ -7,7 +7,15 @@ import { DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../changelog/
 import { countUntypedEntries, formatChangelogs, localDate } from "../changelog/format"
 import type { CollectOptions } from "../changelog/collect"
 import { auditChangesets, formatAuditReport, formatChangesetSummaries, readChangesetSummaries } from "../changelog/audit"
-import { checkReleaseChangelog, checkVersionIntent, formatReleaseCheck, formatSynthesisDraft, synthesizeDraft } from "../changelog/synthesize"
+import {
+  checkReleaseChangelog,
+  checkReleaseHistory,
+  checkVersionIntent,
+  formatReleaseCheck,
+  formatReleaseHistoryAudit,
+  formatSynthesisDraft,
+  synthesizeDraft,
+} from "../changelog/synthesize"
 import { applyNotesToLatestBlock, buildAutoNotes, checkNotesFile, latestBlockOf, readChangelogPreamble, resolveNotesFile, restoreChangelogPreamble } from "../changelog/notes"
 import { readTextFile } from "../read-text"
 import { checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion } from "../changelog/doc"
@@ -230,8 +238,14 @@ export function registerChangelogCommands(program: Command): void {
     console.log(formatSynthesisDraft(synthesizeDraft(".changeset")))
   }
 
-  // 门禁：检查最新版本块的结构、版本意图与过程性内容，失败设退出码
-  function runChangelogCheck(): void {
+  // 门禁：检查最新版本块的结构、版本意图与过程性内容；--all 改为全历史只读审计，失败设退出码
+  function runChangelogCheck(options: { all?: boolean } = {}): void {
+    if (options.all) {
+      const audit = checkReleaseHistory("CHANGELOG.md")
+      console.log(formatReleaseHistoryAudit(audit))
+      if (!audit.ok) process.exitCode = 1
+      return
+    }
     // 首个版本标题即最新块（块本身不含标题行，故从全文取）
     const version = /^## (\d+\.\d+\.\d+)/m.exec(readTextFile("CHANGELOG.md").replace(/\r\n/g, "\n"))?.[1]
     // 已发布块（存在 v<版本> 标签）跳过过程性内容与载体比对：新门禁只面向待发布块
@@ -341,9 +355,10 @@ export function registerChangelogCommands(program: Command): void {
   changelogCmd
     .command("check")
     .description("检查最新版本块的结构、版本意图与过程性内容（只读）")
-    .action(async () => {
+    .option("--all", "审计全部历史版本块（含已发布块），不看版本意图与发布说明载体")
+    .action(async (options: { all?: boolean }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
-      runChangelogCheck()
+      runChangelogCheck(options)
     })
 
   // 变更集组：add / status 透传给 changesets，list 为只读简表

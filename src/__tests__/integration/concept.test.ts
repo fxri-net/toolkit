@@ -167,6 +167,26 @@ describe("概念目录", () => {
     expect(byId.get("fail-loud")?.variants.map((variant) => variant.id)).toContain("fast-path-parity")
     expect(catalog.bundles.find((bundle) => bundle.id === "ci-baseline")?.concepts).toContain("ci-independence")
   })
+
+  it("发布面边界概念包含发布说明读者分层与细节边界", () => {
+    const concept = catalog.concepts.find((item) => item.id === "release-surface-boundary")
+    expect(concept?.summary).toContain("具体变化与可验证数据")
+    expect(concept?.summary).toContain("无价值内部信息")
+    expect(concept?.variants.map((variant) => variant.id)).toEqual([
+      "surface-from-manifest",
+      "mixed-change",
+      "repo-changes",
+      "reverse-gate",
+      "release-batch-gate",
+      "inert-release-commit",
+    ])
+    const steps = concept?.adoption.steps as Array<{ title: string; detail: string }>
+    const detailStep = steps.find((step) => step.title === "控细节噪音")
+    expect(detailStep?.detail).toContain("带口径数据")
+    expect(detailStep?.detail).toContain("一次性调试输出")
+    const repoVariant = concept?.variants.find((variant) => variant.id === "repo-changes") as { summary?: string } | undefined
+    expect(repoVariant?.summary).toContain("具体技术变化")
+  })
 })
 
 describe("概念参考实现", () => {
@@ -182,6 +202,12 @@ describe("概念参考实现", () => {
   it("参考实现引用的命令、技能、模板与检查均存在", () => {
     expect(references.references["ci-independence"]?.checks).toContain("scripts/check-ci-independence.mjs")
     expect(references.references["gate-script-hygiene"]?.checks).toContain("scripts/verify-logic.mjs")
+    expect(references.references["release-surface-boundary"]?.skills).toContain("fxri-release-changelog")
+    expect(references.references["release-surface-boundary"]?.checks).toContain(
+      "skills/fxri-release-changelog/references/release-synthesis.md",
+    )
+    expect(references.references["release-surface-boundary"]?.checks).toContain("src/changelog/notes.ts")
+    expect(references.references["release-surface-boundary"]?.checks).toContain("src/changelog/synthesize.ts")
     const commands = new Set(COMMAND_REGISTRY.map((entry) => `toolkit ${entry.path}`))
     const skills = new Set(
       readdirSync(join(root, "skills"), { withFileTypes: true })

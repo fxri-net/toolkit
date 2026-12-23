@@ -80,7 +80,7 @@
 | C-87 | 交付资产命名与体量治理 | 处理任务文件名或技能入口时：任务名按码点截断 24 字符并告警，技能入口超 8000 字符须整节下沉 references 不压缩词句并递增版本 | hygiene | [hygiene.md](./hygiene.md) |
 | C-88 | 长耗时子进程输出流式化 | 启动长耗时子进程时：默认实时转发、边转发边捕获；长任务默认不设绝对超时，超时仅用于网络 / 后台可选请求或显式 opt-in，不得静默当作无数据；CLI 进度走 stderr、JSON 纯净，并行不交织，长任务静默给心跳 | common | [common.md](./common.md)、`scripts/child-process.mjs`、`src/child-process.ts` |
 | C-89 | 子进程管道不继承 | 调用可能 fork 后台进程的命令时：子进程不得继承 stdout / stderr 管道，同步等待只等直接子进程退出 | common | [common.md](./common.md) |
-| C-90 | 发布面边界 | 写变更集与发布说明时：按读者分区，用户可见变化进用户分组，本仓开发侧变化进主日志「本仓变化」段；变更说明门按发布基线判定并豁免惰性面；细则见概念「发布面边界」 | common | [concepts/catalog.json](../../concepts/catalog.json)、`scripts/release-surface.mjs` |
+| C-90 | 发布面边界 | 写变更集与发布说明时：按读者分区，亮点保留具体能力、对象、机制与可验证对比，本仓变化保留技术细节与带口径数据，只限制内部编号、脚本步骤堆砌与调试输出；变更说明门按发布基线判定并豁免惰性面；细则见概念「发布面边界」 | common | [concepts/catalog.json](../../concepts/catalog.json)、`scripts/release-surface.mjs` |
 | C-91 | 发版证明与 CI | 发版前预检时：先推送后发版以同一提交全部 CI 平台 success 为全量门禁证明，先发版后推送才按本地凭证；细则见概念「发版链路」 | common | [common.md](./common.md)、`scripts/release-preflight.mjs` |
 | C-92 | 测试超时与耗时预算边界 | 写测试或调超时时：超时只作单个测试 / 钩子失败兜底，不负责性能预算也不强杀同步代码或外部子进程；慢测试由分层耗时预算门禁约束，子进程中断走显式超时 / AbortSignal 并遵守 C-88 | testing | [testing.md](./testing.md) |
 

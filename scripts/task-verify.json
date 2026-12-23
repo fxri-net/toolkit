@@ -87,6 +87,7 @@
     "src/task/validate-file.ts": ["src/__tests__/integration/validate-line.test.ts"],
     "src/commands/task.ts": ["src/__tests__/e2e/cli-golden.test.ts"],
     "src/cli-main.ts": ["src/__tests__/unit/command-registry.test.ts"],
+    "src/command-registry.ts": ["src/__tests__/unit/command-registry.test.ts"],
     "src/task/import.ts": ["src/__tests__/integration/template-residue.test.ts"],
     "src/task/archive-block.ts": ["src/__tests__/integration/normalize.test.ts"],
     "src/config-keys.ts": ["src/__tests__/integration/config.test.ts", "src/__tests__/e2e/options-matrix.test.ts"],

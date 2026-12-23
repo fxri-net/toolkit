@@ -33,12 +33,12 @@ const PROCESS_MARKERS = [
   "frontmatter", "YAML", "快照", "门禁", "自检", "fixture", "mock",
 ]
 
-// 主日志过程性内容：窄口径短语，避免误伤「发布门禁」这类正常能力
+// 主日志过程性内容：只收明确的仓库工程短语；概念目录 / 规范载体 / 规则快照等产品能力词按对象归属与语义判断，不在此列
 export const PROCESS_LOG_MARKERS = [
-  "变更集登记", "仓库规则", "源仓库", "概念变体", "概念命名", "概念目录",
-  "版本面", "版本增量", "门禁登记", "自检", "快照", "scripts/", "AGENTS.md",
+  "变更集登记", "仓库规则", "源仓库", "版本面", "版本增量", "门禁登记",
+  "仓库自检", "派生自检", "本地自检", "快照用例", "scripts/", "AGENTS.md",
   ".trae/rules", "单测", "回归测试", "fixture", "mock",
-  "scope.md", "Task:", "薄壳", "载体标记", "规范载体", "规则锚点", "归档口径", "任务存档",
+  "scope.md", "Task:", "载体标记", "归档口径", "任务存档",
 ]
 
 // 绝对风格：主题固定单行、主题行提示上限、技术细节提示；不以任何上一版本为基准
@@ -71,6 +71,24 @@ export function findStyleHints(lines: string[]): Array<{ kind: "主题行过长"
   return hints
 }
 
+// 「本仓变化」内部细节提示：只盯无价值内部信息，不限制具体技术变化与带口径数据
+export const REPO_DETAIL_MARKERS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "内部规则编号", pattern: /\bC-\d+\b/ },
+  { label: "内部脚本或步骤", pattern: /scripts\/|\.github\/|\.gitlab-ci\.yml|\bdocs-check\b/ },
+  { label: "一次性调试输出", pattern: /临时调试|调试输出|控制台打印|\bTODO\b/i },
+]
+
+// 扫描「本仓变化」段顶层条目，命中内部细节时给出提示（不阻断）
+export function findRepoDetailHints(lines: string[]): Array<{ kind: "本仓变化内部细节"; detail: string }> {
+  const hints: Array<{ kind: "本仓变化内部细节"; detail: string }> = []
+  for (const line of lines) {
+    if (!line.startsWith("- ")) continue
+    const hit = REPO_DETAIL_MARKERS.find((item) => item.pattern.test(line))
+    if (hit) hints.push({ kind: "本仓变化内部细节", detail: `${hit.label}：${line}` })
+  }
+  return hints
+}
+
 // 过程动词开头：亮点区禁止以此类词开头，须改写成用户视角
 const PROCESS_VERB = /^- (补齐|收敛|调整|完善|补充|重构|修改|优化|修复)([：:]|\s|[\u4e00-\u9fa5A-Za-z])/u
 
@@ -83,7 +101,7 @@ const SEMANTIC_TITLES = new Set(
   Object.values(languages).flatMap((lang) => (lang.groups ?? []).map((group) => group.title)),
 )
 // 本仓变化段标题：不参与用户亮点 / 升级必读的角色判定（呈现层段落，不属语义分组）
-const REPO_TITLES = new Set(["### 🏠 本仓变化", "### 🏠 Repo Changes"])
+export const REPO_TITLES = new Set(["### 🏠 本仓变化", "### 🏠 Repo Changes"])
 
 export interface DraftEntry {
   file: string
@@ -214,7 +232,7 @@ export interface ReleaseCheckProblem {
 }
 
 export interface ReleaseCheckHint {
-  kind: "亮点不足" | "主题行过长" | "技术细节偏多"
+  kind: "亮点不足" | "主题行过长" | "技术细节偏多" | "本仓变化内部细节"
   detail: string
 }
 
@@ -272,14 +290,23 @@ function sectionRoles(block: string[]): { breaking: string[][]; highlights: stri
   return { breaking: [], highlights: only.lines }
 }
 
+// 切分全部版本块：返回版本号与块正文（不含版本标题行），顺序与文件一致
+export function versionBlocksOf(text: string): Array<{ version: string; lines: string[] }> {
+  const lines = text.replace(/\r\n/g, "\n").split("\n")
+  const starts: Array<{ version: string; index: number }> = []
+  for (let i = 0; i < lines.length; i++) {
+    const matched = /^## (\d+\.\d+\.\d+)/.exec(lines[i] ?? "")
+    if (matched?.[1]) starts.push({ version: matched[1], index: i })
+  }
+  return starts.map((start, idx) => {
+    const end = idx + 1 < starts.length ? starts[idx + 1]!.index : lines.length
+    return { version: start.version, lines: lines.slice(start.index + 1, end) }
+  })
+}
+
 // 定位最新版本块：从首个版本标题起，到下一个版本标题或文件末尾
 export function latestBlock(text: string): string[] {
-  const lines = text.replace(/\r\n/g, "\n").split("\n")
-  const start = lines.findIndex((line) => /^## \d+\.\d+\.\d+/.test(line))
-  if (start < 0) return []
-  const rest = lines.slice(start + 1)
-  const end = rest.findIndex((line) => /^## \d+\.\d+\.\d+/.test(line))
-  return end < 0 ? rest : rest.slice(0, end)
+  return versionBlocksOf(text)[0]?.lines ?? []
 }
 
 // 概述行：本次发布：…，句末句号，不超过 80 字
@@ -342,11 +369,10 @@ export interface ReleaseCheckOptions {
   style?: boolean
 }
 
-export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions = {}): ReleaseCheckResult {
+// 单个版本块的检查：概述、亮点、过程性内容、风格、破坏性迁移与行数；不校验版本意图与发布说明载体
+function checkReleaseBlock(block: string[], options: ReleaseCheckOptions, label = "最新版本块"): ReleaseCheckResult {
   const problems: ReleaseCheckProblem[] = []
   const hints: ReleaseCheckHint[] = []
-  if (!existsSync(file)) return { ok: true, problems, hints, highlightCount: 0 }
-  const block = latestBlock(readTextFile(file))
   const sections = sectionsOf(block)
   const styleA = sections.length >= 2 && sections.every((section) => SEMANTIC_TITLES.has(section.title))
   if (!styleA) checkOverview(block, problems)
@@ -356,10 +382,10 @@ export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions
     .filter((line) => line.startsWith("- "))
     .filter((line) => !line.startsWith("- Updated dependencies") && !line.startsWith("- 更新依赖"))
   if (highlights.length > HIGHLIGHT_MAX) {
-    problems.push({ kind: "亮点超限", detail: `最新版本块 ${highlights.length} 个主题，上限 ${HIGHLIGHT_MAX}` })
+    problems.push({ kind: "亮点超限", detail: `${label} ${highlights.length} 个主题，上限 ${HIGHLIGHT_MAX}` })
   }
   if (highlights.length > 0 && highlights.length < HIGHLIGHT_MIN) {
-    hints.push({ kind: "亮点不足", detail: `最新版本块 ${highlights.length} 个主题，建议至少 ${HIGHLIGHT_MIN} 个` })
+    hints.push({ kind: "亮点不足", detail: `${label} ${highlights.length} 个主题，建议至少 ${HIGHLIGHT_MIN} 个` })
   }
   for (const item of highlights) {
     if (PROCESS_VERB.test(item)) problems.push({ kind: "过程动词开头", detail: item })
@@ -372,6 +398,10 @@ export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions
   if (options.style !== false) {
     problems.push(...findStyleBlockers(roles.highlights))
     hints.push(...findStyleHints(roles.highlights))
+    const repoChanges = sections
+      .filter((section) => REPO_TITLES.has(section.title))
+      .flatMap((section) => section.lines)
+    hints.push(...findRepoDetailHints(repoChanges))
   }
 
   for (const lines of roles.breaking) {
@@ -383,11 +413,65 @@ export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions
   }
 
   if (block.length > BLOCK_LINE_MAX) {
-    problems.push({ kind: "主区超限", detail: `最新版本块 ${block.length} 行，上限 ${BLOCK_LINE_MAX}` })
+    problems.push({ kind: "主区超限", detail: `${label} ${block.length} 行，上限 ${BLOCK_LINE_MAX}` })
   }
-
-  problems.push(...checkVersionIntent(dirname(file), join(dirname(file), ".changeset")))
   return { ok: problems.length === 0, problems, hints, highlightCount: highlights.length }
+}
+
+export function checkReleaseChangelog(file: string, options: ReleaseCheckOptions = {}): ReleaseCheckResult {
+  if (!existsSync(file)) return { ok: true, problems: [], hints: [], highlightCount: 0 }
+  const block = latestBlock(readTextFile(file))
+  const result = checkReleaseBlock(block, options)
+  result.problems.push(...checkVersionIntent(dirname(file), join(dirname(file), ".changeset")))
+  result.ok = result.problems.length === 0
+  return result
+}
+
+export interface ReleaseHistoryEntry {
+  version: string
+  ok: boolean
+  problems: ReleaseCheckProblem[]
+  hints: ReleaseCheckHint[]
+  highlightCount: number
+}
+
+export interface ReleaseHistoryAuditResult {
+  ok: boolean
+  total: number
+  problemCount: number
+  hintCount: number
+  entries: ReleaseHistoryEntry[]
+}
+
+// 全历史审计：逐版本块按完整口径检查（过程性内容与风格均检查），不校验版本意图与发布说明载体
+export function checkReleaseHistory(file: string, options: ReleaseCheckOptions = {}): ReleaseHistoryAuditResult {
+  if (!existsSync(file)) return { ok: true, total: 0, problemCount: 0, hintCount: 0, entries: [] }
+  const entries: ReleaseHistoryEntry[] = versionBlocksOf(readTextFile(file)).map(({ version, lines }) => {
+    const result = checkReleaseBlock(lines, { processContent: true, style: true, ...options }, `版本块 ${version}`)
+    return { version, ...result }
+  })
+  const problemCount = entries.reduce((sum, entry) => sum + entry.problems.length, 0)
+  const hintCount = entries.reduce((sum, entry) => sum + entry.hints.length, 0)
+  return { ok: problemCount === 0, total: entries.length, problemCount, hintCount, entries }
+}
+
+// 渲染全历史审计结果：按版本列问题与提示，通过时给出总块数
+export function formatReleaseHistoryAudit(result: ReleaseHistoryAuditResult): string {
+  const lines = result.ok
+    ? [`CHANGELOG 全历史检查通过（${result.total} 个版本块）`]
+    : [`CHANGELOG 全历史检查未通过：${result.problemCount} 项问题，涉及 ${result.entries.filter((entry) => !entry.ok).length} 个版本块`]
+  for (const entry of result.entries) {
+    if (entry.problems.length === 0 && entry.hints.length === 0) continue
+    if (entry.problems.length > 0) {
+      lines.push(`  ${entry.version}（问题 ${entry.problems.length} 项）`)
+      for (const problem of entry.problems) lines.push(`    ${problem.kind}：${problem.detail}`)
+    }
+    if (entry.hints.length > 0) {
+      lines.push(`  ${entry.version}（提示 ${entry.hints.length} 项）`)
+      for (const hint of entry.hints) lines.push(`    ${hint.kind}：${hint.detail}`)
+    }
+  }
+  return lines.join("\n")
 }
 
 // 渲染门禁结果：通过给结论，失败列问题，提示单列不影响退出码

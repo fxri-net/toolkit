@@ -40,7 +40,7 @@
     "project-root": { "commands": ["toolkit status", "toolkit workspace"], "skills": [], "templates": [], "checks": [] },
     "quality-gate": { "commands": ["toolkit status"], "skills": [], "templates": [], "checks": ["scripts/verify.mjs", "scripts/verify-logic.mjs"] },
     "release-pipeline": { "commands": ["toolkit release"], "skills": ["fxri-release-changelog"], "templates": [], "checks": ["scripts/check-version-deltas.mjs", "scripts/ci-status.mjs", "scripts/release-preflight.mjs", "src/__tests__/e2e/version-deltas.test.ts"] },
-    "release-surface-boundary": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/release-surface.mjs", "scripts/check-derived.mjs", "scripts/version-baseline.mjs", "scripts/verify-receipt.mjs", "src/changelog/languages/index.ts", "src/__tests__/e2e/derived-points.test.ts"] },
+    "release-surface-boundary": { "commands": [], "skills": ["fxri-release-changelog"], "templates": [], "checks": ["scripts/release-surface.mjs", "scripts/check-derived.mjs", "scripts/version-baseline.mjs", "scripts/verify-receipt.mjs", "src/changelog/languages/index.ts", "src/changelog/notes.ts", "src/changelog/synthesize.ts", "skills/fxri-release-changelog/references/release-synthesis.md", "src/__tests__/e2e/derived-points.test.ts"] },
     "repo-charter": { "commands": ["toolkit workspace"], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
     "responsive-docs": { "commands": ["toolkit docs"], "skills": ["fxri-writing-docs"], "templates": ["templates/docs-theme"], "checks": ["src/__tests__/integration/docs-theme.test.ts"] },
     "root-cause-fix": { "commands": [], "skills": ["fxri-plan-review", "fxri-plan-task"], "templates": [], "checks": [] },

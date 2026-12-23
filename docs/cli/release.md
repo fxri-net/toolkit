@@ -17,6 +17,7 @@ toolkit release changelog --history  # 连带追溯改写历史版本块
 toolkit release audit                # 列出同对象净变更候选（只提示不改写）
 toolkit release synthesize --draft   # 按能力主题聚类输出主题与噪声草案（只读）
 toolkit release check                # 校验最新版本块的结构、版本意图与过程性内容（只读）
+toolkit release check --all          # 审计全部历史版本块的分区、风格与过程性内容（只读）
 toolkit release mirror               # 生成/更新文档站更新日志镜像
 toolkit release mirror --check       # 逐页比对（主页 + 归档页），不写文件
 toolkit release mirror --dry-run     # 只列出将写入与清理的文件
@@ -38,6 +39,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 | `--redact` / `--no-redact` | bump / changelog / mirror | 开启/关闭隐私脱敏（默认开启；作用于 CHANGELOG 终端展示与落盘） |
 | `--warn` / `--no-warn` | bump / changelog / mirror | 开启/关闭软告警（默认开启；作用于发版前未归档任务提醒与无类型前缀条目计数告警） |
 | `--history` | bump / changelog | `changelog`：追溯改写全部历史版本块（默认只处理 changesets 新写入块与无分组的最新版本块）；`bump`：只在归一被关闭的旧流程里有用，现已默认归一，传参仅为兼容 |
+| `--all` | check | 审计全部历史版本块（含已发布块），逐版本检查结构、过程性内容、风格与细节边界；不校验版本意图与发布说明载体，用于口径对齐验收 |
 | `--allow-auto` | bump | 无发布说明时生成最小风格 B 块并告警；默认缺载体即失败 |
 | `--exclude <dirs>` | bump / changelog | 额外跳过的目录，逗号分隔；默认已跳过依赖安装目录、构建产物与 gitignore 覆盖的目录 |
 | `--include <dirs>` | bump / changelog | 强制处理的目录，逗号分隔；优先于默认跳过名单 |
@@ -77,6 +79,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 - `check`：只读 `CHANGELOG.md` 最新版本块与发布说明载体。检查项一次列全不短路——概述行、亮点超限、破坏性缺迁移、过程动词开头、过程性内容、主区超限、版本意图不合规、载体结构不合规、说明与日志主题数不一致；「亮点不足」列为提示项、不影响退出码。失败时 stdout 给结论与全部问题、退出码非零；「本仓变化」段不参与亮点主题数、过程性内容与风格检查
 - `check` 的绝对风格：亮点含缩进子项失败；主题行 >100 字、技术密度偏高只提示
 - `check` 的已发布块（存在 `v<版本>` 标签）跳过过程性内容、风格与载体主题比对，只做结构检查
+- `check --all` 只读审计全部历史版本块，逐版本列出问题与提示并汇总；有错误时以 1 退出；不读版本意图与发布说明载体
 - `check` 的载体校验在载体存在时执行；缺失时跳过并提示，不阻断
 - 类型前缀只作归类信号：归类后条目已识别的 `类型：` 前缀被剥离（`- 修复：xxx` → `- xxx`），类型由分组标题承接，避免重复
   - 未识别的前缀（如正文里的 `说明：`）与依赖源条目 `- Updated dependencies`（续行承载包版本）原样保留

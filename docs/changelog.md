@@ -90,7 +90,7 @@ search: false
 
 - 发版预检：CI 双平台 success 即视作全量门禁证明，先推送后发版不再补跑本地全量；`--no-ci` 仍按本地五面凭证判定
 - 发布面反向门：CI 下按 diff 范围生效，已删除的变更集不再误报
-- 项目公约：新增 C-90 发布面边界与 C-91 发版证明与 CI，AGENTS.md 发版链路收为指针
+- 项目公约：新增发布面边界与发版证明约束，规则入口收为指针
 
 ## 2.0.32
 
@@ -156,8 +156,8 @@ search: false
 
 ### ✨ 本次亮点
 
-- 子进程执行：`runChild` 支持显式 `timeoutMs` 超时与 `AbortSignal` 取消，默认不设墙钟超时；触发时终止整个子进程树，Linux 缺少 `ps` 时也能清理孙进程，本地长任务不再被固定超时误杀
-- 任务验收：`task verify` 的仓库专属检查、规范一致性、覆盖率与补充测试映射改由项目声明 `task-verify.json` 驱动，未声明时对应步骤跳过；流式失败汇总不再重复整段日志，JSON 输出保留完整失败详情
+- 子进程执行：`runChild` 支持显式超时与 `AbortSignal` 取消，默认不设墙钟超时；触发时终止整个子进程树，Linux 缺少 `ps` 时也能清理孙进程，避免长任务被误杀
+- 任务验收：`task verify` 的仓库检查、规范一致性、覆盖率与测试映射改由 `task-verify.json` 驱动，未声明时跳过；流式失败不再重复整段日志，JSON 保留完整详情
 - 文档与概念：任务命令页把归档整理详细说明下沉到任务指南，并为「子进程流式输出」概念加入 CI 基线概念包，便于成组发现与采纳
 
 ## 2.0.27
@@ -316,7 +316,7 @@ search: false
 
 ### ✨ 本次亮点
 
-- 只读命令隔离：`skill status` 等只读 / 诊断命令不再自动修链，自愈只在 `setup`、`upgrade`、`skill install / uninstall / reconcile / mount` 等显式白名单命令触发
+- 只读命令隔离：`skill status` 等只读 / 诊断命令不再自动修链，自愈只在 `setup`、`upgrade`、`skill install` 等显式白名单命令触发
 - 载体形态检查：`task check` 与 `convention status` 新增纯指针告警，索引行写成「采用某概念 / 技能」时提示改写为「何时适用：一句话要求」
 - 任务粒度：多需求项计划须在任务正文写 `> 需求项：` 并与计划行需求 ID 一致，`task check` 与转进行中校验
 - 概念采纳：采纳技能新增「落到项目规范」，概念「概念分发」补「采纳落点」，明确索引路由句与载体落点
@@ -386,14 +386,14 @@ search: false
 ### ✨ 本次亮点
 
 - 概念与写作：新增收件人优先、准入优先、自举、分发优先、按面定序、派生点同步等概念，写作规范补「收件人与委托语」
-- 任务档迁移：`task normalize --fix` 与 `toolkit upgrade` 的 `project:task-field-legacy` 可一次性迁移 active 与 archive
+- 任务档迁移：`task normalize --fix` 与 `toolkit upgrade` 可一次性迁移新旧任务档字段
 - 归档操作：新增 `task archive merge` / `materialize` / `check`，合并记录由工具渲染、块序与落位可校验
-- 验证时序：全量门禁每任务一次、位置固定在归档之后，归档前只做秒级派生自检与任务档体检
 - 文档站：首页新增「按委托语找入口」，快速开始改为三句委托语，人工命令降为兜底通道
 
 ### 🏠 本仓变化
 
-- 顺序治理：新增排序台账 `scripts/order-policy.mjs` 驱动 `check-order`，`--fix` 自动修正确定性顺序且幂等
+- 验证时序：全量门禁每任务一次，固定在归档之后；归档前只做秒级派生自检与任务档体检
+- 顺序治理：新增排序台账驱动清单顺序检查，`--fix` 自动修正确定性顺序且幂等
 - 派生同步：新增 `pnpm check:derived`，按改动面列出未同步的生成物与人工确认项，`--fix` 直接补齐
 
 ## 2.0.15
@@ -439,10 +439,14 @@ search: false
 - 概念体系：契约 1.2 支持触发词与名称别名匹配，目录精简为 30 条，概念本体不写实现词汇，新增降级不静默
 - 文档站：响应式主题支持流式字号、卡片 1/2/4 列、宽窄开关与默认宽度、可选 heroAside，表格分桌面外壳与移动记录卡
 - 多仓与工作区：项目根解析收敛为唯一实现，按唯一信号自动选仓，`--workspace` 递归发现且与 `--project` 互斥
-- 协作纪律：授权模型改为默认拒绝加闸门确认，重复规划指令不累积授权；`AGENTS.md` 改薄壳，通用规则随包分发
+- 协作纪律：授权模型改为默认拒绝加闸门确认，重复规划指令不累积授权；通用规则随包分发，规则入口保持薄壳
 - 历史整理：默认只整理未推送历史，轻量配对为默认，整理前后校验树哈希与版本差异白名单
 - 统一口径：改动面口径贯穿质量门禁、构建触发、覆盖率与测试分层，规则清单与缓存统一 `schemaVersion: "1.0"`
 - 缺陷修复：JSON 信封版本写法、目录页链接尾斜杠与自锚点、768px 顶栏「更多」菜单横向溢出
+
+### 🏠 本仓变化
+
+- 规则入口：AGENTS.md 改为薄壳入口，通用规则改由随包分发
 
 ## 2.0.12
 
@@ -455,7 +459,7 @@ search: false
 - 提示口径：CLI 中文提示统一用中文显示名，层名、安装面与档位不再裸用英文取值，报错按「中文（原值）」列出可选值
 - 术语统一：「家目录」改为「用户主目录」，术语表补「用户主目录」与「档位」，随包技能同步
 - 概念分层：目录只保留可迁移的工程概念，本仓命令、技能与模板迁入 `concepts/reference.json`，契约升到 1.1
-- 文档站路由：概念页与一图看懂分离（`/concepts` 改 `/overview`），Agent 接入页改 `/usage/agent-integration`，避免与 `AGENTS.md` 同名被当作目录规则
+- 文档站路由：概念页与一图看懂分离（`/concepts` 改 `/overview`），Agent 接入页改 `/usage/agent-integration`，避免与规则文件同名冲突
 - 入门路径：首次使用统一为装 CLI、`toolkit setup`、进项目说需求；任务区初始化统一为技能自动初始化、手工兜底 `toolkit task init`
 
 ### 🏠 本仓变化
@@ -473,7 +477,7 @@ search: false
 - 对外 JSON 与数据文件的 `schemaVersion` / `formatVersion` 由整数迁移为 `MAJOR.MINOR` 两位字符串（如 `1.0`）；读取端仍兼容历史整数，写出端统一两位
 - 非交互执行 `toolkit upgrade` 须补 `--all --yes`，只给 `--yes` 会报错；原脚本迁移为 `upgrade --all --yes`
 - `toolkit status` 的区块机器 id 由 `migrate` 迁移为 `upgrade`，按 id 过滤 JSON 的脚本需同步
-- 非交互执行 `toolkit usage data purge` 的实际清理须加 `--yes`，否则报错退出 2
+- 非交互执行 `toolkit usage data purge` 清理 → 须显式加 `--yes`；迁移：在脚本或命令补 `--yes`，否则报错退出 2
 
 ### ✨ 本次亮点
 
@@ -481,8 +485,12 @@ search: false
 - 选择性迁移：`--skip-events` 跳过事件文件重写，`--all` 显式全选，`--all` 与 `--only` / `--skip` 互斥
 - 迁移安全：遇到无法解析或版本缺失的文件整项判人工，不做部分重写；清理含数据迁移的备份时额外提示回滚点消失
 - 任务告警处置：`fxri-plan-task` 与 `fxri-plan-recap` 接入 Tier 1 告警逐条确认后修复，映射统一在 `warning-actions.md`
-- 概念：新增极简入口 `minimal-entry`，规范索引补 C-62 指针
+- 概念：新增极简入口 `minimal-entry`
 - 契约治理：各契约独立声明版本常量、独立递增，不再共享同一版本号；运行时临时目录统一 `fxts-tk-` 前缀并补清理兜底
+
+### 🏠 本仓变化
+
+- 项目公约：规范索引补极简入口条目与指针
 
 ## 2.0.10
 
@@ -498,7 +506,7 @@ search: false
 ### ✨ 本次亮点
 
 - 授权判据：开工从关键词闭集改为「执行指向明确、范围唯一、方案已定稿」，补三类不构成授权、反问只问一次与只读诉求优先
-- 安全与回收站：新增 `fxri-base-safety` 核心技能与 `toolkit trash list|restore|prune|stats`，用户可见的删除默认进回收站，`--no-trash` 才永久删除
+- 安全与回收站：新增 `fxri-base-safety` 技能与 `toolkit trash`，用户可见的删除默认进回收站，`--no-trash` 才永久删除
 - 概念体系：新增概念目录与 `toolkit concept` 查询命令，配套 `fxri-base-adoption` 采纳引导
 - 任务区治理：`task check --staged` 拦截 active 入库，忽略片段按 gitignore 语义判定，项目根判定收敛为 git 根、项目配置与项目产物
 - 升级与清理：新增 `--prune-backups` / `--prune-legacy` 清理迁移备份与旧段，`--clean-backups` / `--drop-legacy` 随之改名
@@ -550,7 +558,7 @@ search: false
 
 - 接入向导：勾选「安装 AI 技能」「配置全局规则」后进入各自选择，上次结果只作默认勾选，确认后才执行，`--yes` 才按默认值直接执行
 - 交互基座：多选提示与取消文案统一，确认问句按动作区分，子流程菜单统一「…」后缀并写明结束后行为
-- 退出语义：`scope`、`rule compose`、`upgrade`、`usage setup init`、`task add`、`skill install` 等首步补齐退出项与 ESC 取消，ESC 按 `0` 结束，`130` 只留给 Ctrl+C
+- 退出语义：`scope`、`rule compose`、`upgrade`、`task add` 等首步补齐退出项与 ESC 取消，ESC 按 `0` 结束，`130` 只留给 Ctrl+C
 
 ## 2.0.5
 
@@ -570,7 +578,7 @@ search: false
 
 - 接入向导：`toolkit setup` 统一负责安装 AI 技能、配置全局规则与设置生效范围，四项勾选附「做什么、写到哪里」，已就绪项默认不勾
 - 试运行：`task init`、`privacy scan --fix`、`usage setup init` 补 `--dry-run`，输出与真实执行同构的动作清单且不写盘
-- 提交规则同步：`toolkit rule sync` 把提交信息规则同步到项目内 `.trae/rules/git-commit-message.md`，带生成版本与摘要，被手改时停在查看不覆盖
+- 提交规则同步：`toolkit rule sync` 把提交信息规则同步到项目内提交规则文件，带生成版本与摘要，被手改时停在查看不覆盖
 - 报告口径：`skill install` 与 `task init` 统一三段式报告——作用层、逐项动作、完成跳过失败汇总并给重试命令
 - 文档站：新增「一图看懂」「适用场景」「内部推广」三页，首页按场景进入，导航按实用性重排
 - 规则预设：显示名、模块清单与适用面统一由 `ruleset.json` 派生，模块改语义自述，单独复制即可读通
@@ -597,7 +605,7 @@ search: false
 ### ✨ 本次亮点
 
 - 分发形态：作用域策略新增 `delivery`（`full` / `gated` / `off`），同一规则同时给出生效结论与内容形态，可表达同一技能在 A 目录入口壳、在 B 目录全文
-- 隐私归一：新增 `privacy.localPaths` 档位，开启后任务写入把本机绝对路径归一为占位形态；`toolkit privacy scan [--fix]` 按档位扫描，任务与规范载体阻断、文档与技能只提示
+- 隐私归一：新增 `privacy.localPaths` 档位，任务写入把本机绝对路径归一为占位形态；`privacy scan` 按档位扫描，任务与规范载体阻断、文档与技能只提示
 - 产物对齐：作用域写命令执行后按矩阵自动收敛技能产物，写前预览、写后逐技能报告；新增 `toolkit skill reconcile` 一键对齐
 - 现状可视：新增 `skill list` 与 `skill status --matrix`，逐技能列出形态、当前目录形态与命中规则依据，支持 JSON
 - 选择体验：技能列表与选择列表共用简介、宽度截断与分组口径，中文按 2 列计算
