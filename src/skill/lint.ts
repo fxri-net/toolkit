@@ -860,7 +860,8 @@ function lintSkill(target: SkillTarget, options: LintRules, issues: SkillLintIss
   checkUnusedReferences(target, files, issues, overrides)
   checkOfflineSelfContained(target, files, issues, overrides, options.prefix, namespace)
   checkSensitive(target, files, issues, overrides)
-  checkRepoSpecific(files, issues, overrides)
+  // 本仓模式检查与命名门禁同一启用条件：只有声明了技能族表的检查根（本包 skills/）才启用，外部技能目录不强制
+  if (namespace) checkRepoSpecific(files, issues, overrides)
   checkTaskDirLiteral(files, issues, overrides)
   checkPlatformCount(files, issues, overrides)
   return files

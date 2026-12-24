@@ -283,41 +283,68 @@ describe("敏感信息", () => {
   })
 })
 
+// 声明技能族表：启用本包命名门禁与本仓模式检查（对应本包 skills/ 目录）
+function markAsPackageRoot(root: string): void {
+  writeFileSync(join(root, "namespaces.json"), JSON.stringify({ families: { alpha: { skills: ["fxri-alpha"] } } }), "utf8")
+}
+
 describe("通用技能不写本仓专有实现", () => {
   it("开发命令与源码路径命中即错误，生成物豁免", () => {
     const root = makeRoot()
+    markAsPackageRoot(root)
     writeSkill(root, "fxri-alpha", { extraBody: "运行 `pnpm verify --full`，见 `src/gate/registry.ts` 与 `scripts/verify.mjs`。" })
     const report = lintSkills({ dirs: [root] })
     expect(codes(report)).toEqual(expect.arrayContaining(["repo-command", "repo-path"]))
     expect(report.issues.filter((issue) => issue.code === "repo-command").length).toBeGreaterThan(0)
 
     const generated = makeRoot()
+    markAsPackageRoot(generated)
     writeSkill(generated, "fxri-beta", {
       extraReferences: { "references/skill-dirs.generated.md": "由 toolkit 生成，勿手改（生成器：`scripts/generate-skill-dirs.mjs`）" },
     })
     expect(codes(lintSkills({ dirs: [generated] }))).not.toContain("repo-path")
   })
 
+  it("外部技能目录不套本仓模式，通用检查照常生效", () => {
+    const root = makeRoot()
+    writeSkill(root, "fxri-alpha", {
+      extraBody: "运行 `pnpm build`，见 `scripts/build.mjs` 与 `src/app/main.ts`，行为由 `plan.ts` 决定。",
+    })
+    const report = lintSkills({ dirs: [root] })
+    expect(codes(report)).not.toContain("repo-command")
+    expect(codes(report)).not.toContain("repo-path")
+    expect(codes(report)).not.toContain("repo-file")
+
+    const sensitive = makeRoot()
+    writeSkill(sensitive, "fxri-beta", { extraBody: "token: ghp_abcdefghijklmnopqrstuvwxyz0123456789" })
+    expect(codes(lintSkills({ dirs: [sensitive] }))).toContain("secret-token")
+  })
+
   it("示例产物目录不误判为本仓专有实现", () => {
     const root = makeRoot()
+    markAsPackageRoot(root)
     writeSkill(root, "fxri-alpha", { extraBody: "示例：`demo-cli inspect --dir ./src/api/base`" })
     expect(codes(lintSkills({ dirs: [root] }))).not.toContain("repo-path")
   })
 
   it("裸源码文件名按分发面白名单判定", () => {
     const bad = makeRoot()
+    markAsPackageRoot(bad)
     writeSkill(bad, "fxri-alpha", { extraBody: "行为由 `plan.ts` 决定。" })
     expect(codes(lintSkills({ dirs: [bad] }))).toContain("repo-file")
 
     const template = makeRoot()
+    markAsPackageRoot(template)
     writeSkill(template, "fxri-beta", { extraBody: "主题文件 `theme/width-init.ts` 与 `components/WidthToggle.vue` 写入用户站点。" })
     expect(codes(lintSkills({ dirs: [template] }))).not.toContain("repo-file")
 
     const entry = makeRoot()
+    markAsPackageRoot(entry)
     writeSkill(entry, "fxri-gamma", { extraBody: "CLI 入口脚本如 `dist/cli.js`。" })
     expect(codes(lintSkills({ dirs: [entry] }))).not.toContain("repo-file")
 
     const ext = makeRoot()
+    markAsPackageRoot(ext)
     writeSkill(ext, "fxri-delta", { extraBody: "常规源码与文档扩展名：`.ts` / `.md`。" })
     expect(codes(lintSkills({ dirs: [ext] }))).not.toContain("repo-file")
   })
