@@ -136,22 +136,8 @@ function isWaived(step) {
   return Boolean(step.id) && gateWaivers.has(step.id)
 }
 const skipDocs = flags.has("--skip-docs")
-// --tests-only：跨平台 job 专用裁剪——只装依赖并跑单测；静态检查、构建、文档与 CLI 收尾由 ubuntu 全量承担
+// --tests-only：跨平台 job 专用口径——只装依赖并跑全量测试；静态检查、构建、文档与 CLI 收尾由 ubuntu 全量承担
 const testsOnly = flags.has("--tests-only")
-// --tests-focused：跨平台差异测试子集（路径 / 大小写 / 符号链接 / shell / git 进程 / CLI 冒烟），用于 Windows / macOS 专项回归
-const testsFocused = flags.has("--tests-focused")
-const PLATFORM_FOCUSED_TESTS = [
-  "src/__tests__/integration/safe-remove.test.ts",
-  "src/__tests__/integration/temp-prefix.test.ts",
-  "src/__tests__/integration/task-paths.test.ts",
-  "src/__tests__/integration/workspace-shell.test.ts",
-  "src/__tests__/integration/artifact-naming.test.ts",
-  "src/__tests__/integration/naming-prefix.test.ts",
-  "src/__tests__/integration/scope-cache-reset.test.ts",
-  "src/__tests__/e2e/child-process.test.ts",
-  "src/__tests__/e2e/workspace-infer.test.ts",
-  "src/__tests__/e2e/workspace-select-cli.test.ts",
-]
 // --local 强制本地口径：跳过覆盖率、按改动面裁剪并启用缓存；流水线判别只认 FX_TOOLKIT_PIPELINE，通用 CI 变量不参与
 // 全量口径由 CI 承担（推送后自动执行），本地 --local 只用于加速自检，裁剪口径不进入 CI。
 const forceLocal = flags.has("--local")
@@ -162,7 +148,7 @@ const hasOriginMain = spawnSync("git", ["rev-parse", "--verify", "origin/main"],
 // --preflight：只跑静态与仓库自检，不做安装 / 单测 / 构建 / 文档构建，用于归档前快速发现任务档与文档同步问题
 const preflight = flags.has("--preflight")
 // 覆盖率是门禁最重单项，本地口径默认跳过；CI 全量仍跑覆盖率（--full 优先）
-const skipCoverage = flags.has("--skip-coverage") || testsOnly || testsFocused || (forceLocal && !full)
+const skipCoverage = flags.has("--skip-coverage") || testsOnly || (forceLocal && !full)
 // 流水线判别用仓库专用变量：通用 CI 会被 IDE / 终端注入，误判会静默关停本地自动修复与改动面裁剪
 const pipelineValue = process.env.FX_TOOLKIT_PIPELINE ?? ""
 const isCI = !forceLocal && pipelineValue !== "" && pipelineValue !== "0"
@@ -320,7 +306,7 @@ const TEST_INERT_PREFIXES = [".tasks/", ".toolkit/task/", ".changeset/"]
  * @return {string} 空串表示需要执行；非空为跳过原因
  */
 function testSkipReason() {
-  if (isCI || full || testsOnly || testsFocused) return ""
+  if (isCI || full || testsOnly) return ""
   const names = changedFiles()
   // 拿不到改动面或工作区干净时保守执行
   if (names === null || names.size === 0) return ""
@@ -510,13 +496,15 @@ const parallelSteps = [
 const heavySteps = [
   {
     id: "unit-tests",
-    label: testSkip
-      ? "单元测试"
-      : coverageSkipReason
-        ? "单元测试（不含覆盖率）"
-        : scopedCoverage
-          ? `单元测试 + 覆盖率采集（仅改动 ${scopedCoverageFiles.length} 个文件）`
-          : "单元测试 + 覆盖率采集",
+    label: testsOnly
+      ? "全量测试（跨平台口径）"
+      : testSkip
+        ? "单元测试"
+        : coverageSkipReason
+          ? "单元测试（不含覆盖率）"
+          : scopedCoverage
+            ? `单元测试 + 覆盖率采集（仅改动 ${scopedCoverageFiles.length} 个文件）`
+            : "单元测试 + 覆盖率采集",
     tool: "vitest",
     // 覆盖率与单测合并为一次运行：同一批测试不再跑两遍；报告器由 vitest.config 决定（text / json / json-summary）
     args: [
@@ -529,7 +517,6 @@ const heavySteps = [
       "--outputFile.json=.toolkit/cache/test-timing.json",
       "--exclude",
       "src/__tests__/integration/warn-threshold.test.ts",
-      ...(testsFocused ? PLATFORM_FOCUSED_TESTS : []),
     ],
     env: { TZ: "UTC", ...(isCI ? { FX_TOOLKIT_KEEP_TEST_TEMP: "" } : {}) },
     skip: testSkip,
@@ -940,23 +927,18 @@ if (installNeeded) {
   console.log("\n⊘ 安装依赖（lockfile 未变化，跳过；--full 强制全量）")
 }
 
-// 跨平台 job 的裁剪口径：只跑安装与单测（或跨平台差异测试子集），其余步骤由各自平台的完整全量任务承担
-if (testsOnly || testsFocused) {
-  console.log(
-    testsFocused
-      ? "\n⊘ 跨平台差异测试口径（--tests-focused）：只跑跨平台差异测试子集与耗时预算门禁"
-      : "\n⊘ 仅单测口径（--tests-only）：跳过静态检查、构建、文档与收尾 CLI 步骤",
-  )
-  const testsFailures = await runTestsPhase(testsFocused ? "跨平台差异测试（子集口径）" : "单元测试（单测口径）", heavySteps)
-  const budgetFailures = await runSerialSteps({ steps: [testBudgetStep], runStep: runWithRetry, isWaived })
+// 跨平台 job 口径：只跑安装与全量测试，其余步骤由各自平台的完整全量任务承担
+// 耗时预算与覆盖率等指标只在口径一致的完整门禁平台测量，不随跨平台 job 执行，避免不同机器速度造成误报
+if (testsOnly) {
+  console.log("\n⊘ 跨平台全量测试口径（--tests-only）：跳过静态检查、构建、文档与收尾 CLI 步骤")
+  const testsFailures = await runTestsPhase("全量测试（跨平台口径）", heavySteps)
   const testsSeconds = ((Date.now() - startedAt) / 1000).toFixed(1)
-  const allFailures = [...testsFailures, ...budgetFailures]
-  if (allFailures.length > 0) {
-    console.error(`\n✖ 门禁未通过：${allFailures.length} 步失败（用时 ${testsSeconds}s）`)
-    for (const label of allFailures) console.error(`  - ${label}`)
+  if (testsFailures.length > 0) {
+    console.error(`\n✖ 门禁未通过：${testsFailures.length} 步失败（用时 ${testsSeconds}s）`)
+    for (const label of testsFailures) console.error(`  - ${label}`)
     process.exit(1)
   }
-  console.log(`\n✔ 门禁全部通过（${testsFocused ? "跨平台差异测试子集" : "仅单测口径"}，用时 ${testsSeconds}s）`)
+  console.log(`\n✔ 门禁全部通过（跨平台全量测试，用时 ${testsSeconds}s）`)
   process.exit(0)
 }
 

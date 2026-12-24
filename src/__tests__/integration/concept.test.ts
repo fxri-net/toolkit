@@ -153,8 +153,7 @@ describe("概念目录", () => {
     expect(byId.get("ci-independence")?.variants.map((variant) => variant.id)).toEqual([
       "each-platform-full",
       "within-platform-reuse",
-      "platform-diff-subset",
-      "nightly-full",
+      "push-full-gate",
       "auto-independence-check",
     ])
     expect(byId.get("gate-script-hygiene")?.variants.map((variant) => variant.id)).toEqual([

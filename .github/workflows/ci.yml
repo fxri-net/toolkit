@@ -39,21 +39,6 @@ jobs:
         env:
           VERIFY_DIFF_BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: pnpm verify
-      # 平台结论随流水线归档：本地发版预检下载后判定双平台结论，双平台 success 即视为全量门禁证明
-      - name: 记录 CI 凭证
-        if: always()
-        run: |
-          mkdir -p .toolkit/cache/verify/ci
-          printf '{"platform":"github","commit":"%s","result":"%s","at":"%s"}\n' \
-            "${{ github.sha }}" "${{ job.status }}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            > .toolkit/cache/verify/ci/github.json
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: verify-receipts
-          path: |
-            .toolkit/cache/verify/ci
-          retention-days: 7
 
   # 打包独立成 job：node18 冒烟不再等完整门禁跑完，可与 check 并行
   pack:
@@ -99,8 +84,8 @@ jobs:
       - name: Node 18 冒烟
         run: node scripts/smoke-node18.mjs
 
-  # Windows 回归：日常主流程只跑跨平台差异测试子集（路径 / 大小写 / 符号链接 / shell / git 进程 / CLI 冒烟）
-  # 静态检查、构建、文档与全量单测由 check 独立承担；三平台全量单测由 nightly.yml 定期覆盖
+  # Windows 回归：每次推送跑全量测试套件（--tests-only）
+  # 静态检查、构建、文档与覆盖率由 check 独立承担
   windows:
     runs-on: windows-latest
     steps:
@@ -112,11 +97,11 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - name: 门禁校验（Windows 跨平台差异测试子集）
-        run: pnpm verify --tests-focused
+      - name: 门禁校验（Windows 全量测试）
+        run: pnpm verify --tests-only
 
   # macOS 回归：macOS 默认大小写不敏感文件系统（口径同 Windows、与 ubuntu 不同），路径归一 / 大小写折叠类逻辑须在此兜底
-  # 日常主流程只跑跨平台差异测试子集，三平台全量单测由 nightly.yml 定期覆盖；固定 Intel 镜像避免 arm64 排队超时，大小写语义两架构一致
+  # 每次推送跑全量测试套件（--tests-only）；固定 Intel 镜像避免 arm64 排队超时，大小写语义两架构一致
   macos:
     runs-on: macos-15-intel
     steps:
@@ -128,8 +113,8 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - name: 门禁校验（macOS 跨平台差异测试子集）
-        run: pnpm verify --tests-focused
+      - name: 门禁校验（macOS 全量测试）
+        run: pnpm verify --tests-only
 
   # Node 24 LTS 回归：复用打包产物冒烟（同 node18 模式），提前暴露新版本 Node 兼容问题
   node24:
@@ -148,3 +133,28 @@ jobs:
         run: npm add -g ./fxri-toolkit-*.tgz
       - name: Node 24 冒烟
         run: node scripts/smoke-node18.mjs
+
+  # 聚合平台凭证：needs 覆盖本次推送全部质量门作业，仅全部成功时 result 为 success
+  # 本地发版预检下载后判定双平台结论，双平台 success 即视为全量门禁证明（C-91）
+  ci-gate:
+    runs-on: ubuntu-latest
+    needs: [check, pack, node18, windows, macos, node24]
+    if: always()
+    env:
+      CI_GATE_RESULT: ${{ (needs.check.result == 'success' && needs.pack.result == 'success' && needs.node18.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.node24.result == 'success') && 'success' || 'failed' }}
+    steps:
+      - name: 记录聚合 CI 凭证
+        run: |
+          mkdir -p .toolkit/cache/verify/ci
+          printf '{"platform":"github","commit":"%s","result":"%s","at":"%s"}\n' \
+            "${{ github.sha }}" "$CI_GATE_RESULT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > .toolkit/cache/verify/ci/github.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verify-receipts
+          path: |
+            .toolkit/cache/verify/ci
+          retention-days: 7
+      - name: 校验聚合结论
+        if: env.CI_GATE_RESULT != 'success'
+        run: exit 1

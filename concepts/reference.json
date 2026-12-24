@@ -8,7 +8,7 @@
     "authorized-waiver": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/__tests__/e2e/gate-waivers.test.ts"] },
     "build-trigger": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
     "charter": { "commands": ["toolkit charter"], "skills": ["fxri-base-charter", "fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
-    "ci-independence": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml", ".github/workflows/nightly.yml", ".gitlab-ci.yml", "scripts/check-ci-independence.mjs", "src/__tests__/integration/ci-independence.test.ts"] },
+    "ci-independence": { "commands": [], "skills": [], "templates": [], "checks": [".github/workflows/ci.yml", ".gitlab-ci.yml", "scripts/check-ci-independence.mjs", "src/__tests__/integration/ci-independence.test.ts"] },
     "concept-distribution": { "commands": ["toolkit concept"], "skills": ["fxri-writing-skill", "fxri-writing-docs", "fxri-plan-task", "fxri-base-adoption"], "templates": ["templates/rules"], "checks": ["src/__tests__/integration/concept.test.ts"] },
     "concept-evolution": { "commands": ["toolkit concept"], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": [], "checks": ["src/__tests__/integration/concept.test.ts", "scripts/check-order.mjs"] },
     "config-layers": { "commands": ["toolkit config"], "skills": [], "templates": [], "checks": [] },

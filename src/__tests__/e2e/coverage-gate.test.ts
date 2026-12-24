@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { tempDir } from "../helpers"
 
 const script = join(process.cwd(), "scripts", "check-coverage.mjs")
@@ -54,8 +54,17 @@ function createFixture(options: FixtureOptions): string {
   return root
 }
 
+// 隔离作业摘要：子进程显式写入夹具独立摘要文件，避免继承 CI 注入的真实 GITHUB_STEP_SUMMARY
+function isolatedSummaryEnv(root: string): NodeJS.ProcessEnv {
+  return { ...process.env, GITHUB_STEP_SUMMARY: join(root, "job-summary.md") }
+}
+
 function run(root: string) {
-  return spawnSync(process.execPath, [script, "--coverage", "coverage", "--diff", "diff.txt"], { cwd: root, encoding: "utf8" })
+  return spawnSync(process.execPath, [script, "--coverage", "coverage", "--diff", "diff.txt"], {
+    cwd: root,
+    encoding: "utf8",
+    env: isolatedSummaryEnv(root),
+  })
 }
 
 // 任务级调用：提示应指向 task verify，而不是全量覆盖率命令
@@ -63,11 +72,22 @@ function runTaskLevel(root: string) {
   return spawnSync(process.execPath, [script, "--coverage", "coverage", "--diff", "diff.txt", "--task-level"], {
     cwd: root,
     encoding: "utf8",
+    env: isolatedSummaryEnv(root),
   })
 }
 
+// 隔离外部作业摘要：测试期间移除 CI 注入的真实 GITHUB_STEP_SUMMARY，摘要用例显式注入夹具路径
+let externalStepSummary: string | undefined
+
+beforeEach(() => {
+  externalStepSummary = process.env.GITHUB_STEP_SUMMARY
+  delete process.env.GITHUB_STEP_SUMMARY
+})
+
 afterEach(() => {
   for (const dir of fixtures.splice(0)) rmSync(dir, { recursive: true, force: true })
+  if (externalStepSummary === undefined) delete process.env.GITHUB_STEP_SUMMARY
+  else process.env.GITHUB_STEP_SUMMARY = externalStepSummary
 })
 
 describe("覆盖率门禁：双轨判定", () => {
