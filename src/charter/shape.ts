@@ -294,6 +294,27 @@ function sourceSelfIdDefects(state: CarrierState): ShapeDefect[] {
   return defects
 }
 
+// S14：索引表之后不得再有其他章节或自由文本（旧版「用法说明」等）：读法统一写在标题下两行说明里、维护规则由技能承载
+function trailingIndexContentDefects(state: CarrierState): ShapeDefect[] {
+  if (!existsSync(state.indexFile)) return []
+  const lines = readTextFile(state.indexFile).split(/\r?\n/)
+  const table = findTable(lines, INDEX_ANCHOR_HEADER)
+  if (!table) return []
+  const end = table.rowLines[table.rowLines.length - 1] ?? table.separatorLine
+  for (let index = end + 1; index < lines.length; index++) {
+    const trimmed = (lines[index] ?? "").trim()
+    if (trimmed === "" || trimmed.startsWith("|")) continue
+    return [
+      {
+        file: state.indexFile,
+        line: index + 1,
+        message: `${INDEX_FILE} 索引表之后不应再有其他章节（如旧版「用法说明」）：读法已写在标题下的两行说明里，维护规则由技能承载；请确认后删除`,
+      },
+    ]
+  }
+  return []
+}
+
 // 公约表形态检测入口：无 index.md 一律无偏离；文风与列集合类只在当前形态校验，列数脱节对任何形态都校验
 export function detectShapeDefects(state: CarrierState): ShapeDefect[] {
   if (!state.hasIndex) return []
@@ -306,6 +327,7 @@ export function detectShapeDefects(state: CarrierState): ShapeDefect[] {
       ...historyWordingDefects(state),
       ...indexCellDefects(state),
       ...indexBreakDefects(state),
+      ...trailingIndexContentDefects(state),
       ...historyIndexDefects(state),
       ...sourceSelfIdDefects(state),
     )

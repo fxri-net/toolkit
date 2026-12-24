@@ -3,7 +3,7 @@ name: fxri-plan-recap
 description: 会话边界处理：用户表达会话收尾（今天先到这、收个尾）时使用本技能，补齐未建档与未归档的改动并归档；新会话开场表达接续（继续上次、上次做到哪）时，按任务区恢复现场；也可批量修正历史任务时间。不适用于：会话中途的常规流程。
 license: MIT
 metadata:
-  version: "1.8.29"
+  version: "1.8.30"
   tier: core
   previousNames: ["fxri-session-recap"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 会话归档、上下文恢复与历史修正
 
-> 本技能版本 1.8.29（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.8.30（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -69,10 +69,10 @@ created / completed / updated 一律按四级时间源取证，禁止估算、�
 
 ### R3 规范落点：项目公约 `.toolkit/charter/`
 
-- 唯一落点 `<项目根>/.toolkit/charter/`（固定项目根，与任务目录配置 `task.dir` 解耦）：`index.md` 唯一入口（首行形态标记 `<!-- toolkit-charter: v1.0 -->` + 端清单 + 活跃索引），`history.md` 语义演进（仅追加），`retired.md` 退休台账，`common.md`、端分册与主题分册承载条文。
+- 唯一落点 `<项目根>/.toolkit/charter/`（固定项目根，与任务目录配置 `task.dir` 解耦）：`index.md` 唯一入口（首行形态标记 `<!-- toolkit-charter: v1.0 -->` + 标题下的两行说明 + 端清单 + 活跃索引），`history.md` 语义演进（仅追加），`retired.md` 退休台账，`common.md`、端分册与主题分册承载条文。
 - 多层层级从目标路径祖先链继承（外层→内层叠加，冲突取最内层）。结构与分册表单见 `charter-spec.md`，读写细则见 `charter-maintenance.md`。只由显式 `toolkit charter init --dir <目录>` 或旧数据迁移创建，`task init` 不创建公约。
 - 两级沉淀同一公约：**任务级**（fxri-plan-task 归档时）只在单任务产出可升格规范时追加，无则静默。**会话级**（本技能）聚合全会话候选，与已有规范合并去重——跨任务重复模式在此补，用户明示规则兜底。
-- **归属判定**：先问「哪些任务会遇到这条」→ 跨面归 `common`，否则写入主题 / 端分册。禁止跨端合并；`common` 只放跨面原则、不是「不确定归哪」的暂存区。端名与 `scope` 取值逐字一致；`index.md` 顶部的端清单是端的唯一权威，不扫目录。
+- **归属判定**：先问「哪些任务会遇到这条」→ 跨面归 `common`，否则写入主题 / 端分册。禁止跨端合并；`common` 只放跨面原则、不是「不确定归哪」的暂存区。端名与 `scope` 取值逐字一致；`index.md` 标题下两行说明之后的端清单是端的唯一权威，不扫目录。
 - 读取优先 `toolkit charter context --path <目标> --format json` 获取生效链与索引。需要条文时加 `--topic <主题>` 按层读分册原文全文（标注层归属、不合并）；无 CLI 时按 `../fxri-base-charter/references/routing.md` 手工回退。按索引行适用面命中即读其归属分册或单一事实源，**无命中即止，不恒叠加 `common.md`**。
 - 写前**必须用户确认**；同义规范不重复记录，只补差异或合并增强。一次性决策留在任务正文（升格标准：重复出现 ≥2 次，或用户明确要求把该做法长期固定为规则，示例非穷举、按语义判定）。
 - 语义变更走「`history.md` 留痕 + 索引行更新」。条目作废走**迁出 + 三层清理**（索引行删并迁 `retired.md`、物理删除分册小节、外部单一事实源同步删改）。

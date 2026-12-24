@@ -15,7 +15,14 @@ import {
   resolveCharterLayers,
   upgradeCharter,
 } from "../../charter/core"
-import { LEGACY_MARKER_NAME } from "../../charter/format"
+import {
+  HISTORY_BOUNDARY_LINE,
+  HISTORY_INTRO_LINE,
+  INDEX_READING_LINES,
+  LEGACY_MARKER_NAME,
+  RETIRED_META_LINE,
+  readCarrier,
+} from "../../charter/format"
 import { resetToolkitConfigCache } from "../../config"
 import { cleanToolkit } from "../../clean/clean"
 import { tempDir } from "../helpers"
@@ -36,13 +43,52 @@ function writeCharter(dir: string, rows: string[], topics: Record<string, string
 }
 
 describe("项目公约路由与初始化", () => {
-  it("显式 init 只创建骨架且重复初始化或目录不存在时报错", () => {
+  it("显式 init 生成完整当前形态骨架且重复初始化或目录不存在时报错", () => {
     const root = tempDir("fxts-tk-charter-")
     expect(() => initCharter(join(root, "missing"))).toThrow("目标目录不存在")
     const report = initCharter(root)
     expect(report.created).toBe(true)
-    expect(readFileSync(report.indexFile, "utf8")).toContain(CHARTER_MARKER)
+    const indexText = readFileSync(report.indexFile, "utf8")
+    const historyText = readFileSync(join(root, ".toolkit", "charter", "history.md"), "utf8")
+    expect(indexText).toContain(CHARTER_MARKER)
+    for (const line of INDEX_READING_LINES) expect(indexText).toContain(`> ${line}`)
+    expect(indexText).toContain("## 一、端清单")
+    expect(indexText).toContain("## 二、索引")
+    expect(indexText).toContain("| ID | 规则 | 当前语义 | 归属 | 单一事实源 |")
+    expect(historyText).toContain(HISTORY_INTRO_LINE)
+    expect(historyText).toContain(HISTORY_BOUNDARY_LINE)
+    expect(historyText).toContain("| ID | 修订内容 | 修订来源任务 |")
+    expect(readCarrier(root).form).toBe("current")
+    expect(charterStatus(root).items).toEqual([])
     expect(() => initCharter(root)).toThrow("已存在")
+  })
+
+  it("init 在只缺 index.md 或 history.md 时拒绝且不产生半写文件", () => {
+    const root = tempDir("fxts-tk-charter-half-")
+    const dir = join(root, ".toolkit", "charter")
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "history.md"), "# 已存在\n", "utf8")
+    expect(() => initCharter(root)).toThrow("已存在")
+    expect(existsSync(join(dir, "index.md"))).toBe(false)
+  })
+
+  it("模板、规范、生成常量与本仓公约文案逐字一致", () => {
+    const spec = readFileSync("skills/fxri-plan-task/references/charter-spec.md", "utf8")
+    const templates = readFileSync("skills/fxri-plan-task/references/charter-templates.md", "utf8")
+    const index = readFileSync(".toolkit/charter/index.md", "utf8")
+    const history = readFileSync(".toolkit/charter/history.md", "utf8")
+    const retired = readFileSync(".toolkit/charter/retired.md", "utf8")
+    for (const line of INDEX_READING_LINES) {
+      expect(spec).toContain(`> ${line}`)
+      expect(templates).toContain(`> ${line}`)
+      expect(index).toContain(`> ${line}`)
+    }
+    expect(spec).toContain(HISTORY_INTRO_LINE)
+    expect(history).toContain(HISTORY_INTRO_LINE)
+    expect(spec).toContain(HISTORY_BOUNDARY_LINE)
+    expect(history).toContain(HISTORY_BOUNDARY_LINE)
+    expect(spec).toContain(RETIRED_META_LINE)
+    expect(retired).toContain(RETIRED_META_LINE)
   })
 
   it("祖先链按外层到内层收集全部公约，旧载体只读标记且按目标路径解析", () => {
@@ -206,9 +252,32 @@ describe("项目公约形态归一与体检", () => {
     expect(report.items.some((item) => item.scope === "旧入口壳" && item.message.includes("SKILL.md"))).toBe(true)
     expect(report.items.some((item) => item.message.includes("AGENTS.md"))).toBe(true)
     expect(report.items.some((item) => item.scope === "忽略规则")).toBe(true)
+    expect(report.items.some((item) => item.message.includes("链接目标不存在"))).toBe(true)
     const warnings = formatCharter(root).warnings
     expect(warnings.some((warning) => warning.includes("单一事实源不存在"))).toBe(true)
     expect(charterStatus(tempDir("fxts-tk-empty-")).summary).toBe("未找到项目公约")
+  })
+
+  it("charterStatus 报告缺入口与形态异常", () => {
+    const missingRoot = tempDir("fxts-tk-charter-status-missing-")
+    mkdirSync(join(missingRoot, ".toolkit", "charter"), { recursive: true })
+    expect(charterStatus(missingRoot).items.some((item) => item.message.includes("缺 index.md"))).toBe(true)
+    const abnormalRoot = tempDir("fxts-tk-charter-status-abnormal-")
+    writeCharter(abnormalRoot, ["| C-1 | 规则 | 语义 | common | [common.md](./common.md) |"], {})
+    expect(charterStatus(abnormalRoot).items.some((item) => item.message.includes("形态异常"))).toBe(true)
+  })
+
+  it("charterStatus 复用索引完整性、语义超长与形态偏离判据", () => {
+    const root = tempDir("fxts-tk-charter-status-findings-")
+    const long = "做某事前：" + "长".repeat(130)
+    writeCharter(root, [`| C-1 | 示例 | ${long} | common | [missing.md](./missing.md) |`], {})
+    const indexFile = join(root, ".toolkit", "charter", "index.md")
+    writeFileSync(join(root, ".toolkit", "charter", "history.md"), "# 规范演进记录\n\n| ID | 修订内容 | 修订来源任务 |\n| --- | --- | --- |\n", "utf8")
+    writeFileSync(indexFile, `${readFileSync(indexFile, "utf8")}\n## 三、用法说明\n\n- 旧说明\n`, "utf8")
+    const messages = charterStatus(root).items.map((item) => item.message).join("\n")
+    expect(messages).toContain("链接目标不存在")
+    expect(messages).toContain("上限 120")
+    expect(messages).toContain("索引表之后不应再有其他章节")
   })
 })
 

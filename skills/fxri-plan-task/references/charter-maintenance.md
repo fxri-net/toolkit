@@ -64,7 +64,7 @@
   2. **公约分册层**：物理删除 Z2 分册内该条的小节正文（不留占位、不留言「已废弃」）
   3. **外部单一事实源层**：若「单一事实源」指向外部规则层，同步删除或修正该处条文记录边界：退休留痕入 `retired.md`、**不入 `history.md`**（二者分工——history 记「语义怎么变的」，retired 记「哪条退休了、去哪了」）
 - 规则层源头变更（AGENTS / 全局规则 / skills 条文改了）：同步检查索引对应行当前语义是否需更新，随该变更同批落盘
-- **内部引用一律写 ID**：公约内部互引（用法说明、分册配套说明等）写 `` `C-<n>` ``，不写「第 N 条」——序号随插入重排漂移，ID 不会
+- **内部引用一律写 ID**：公约内部互引（标题下的两行说明、分册配套说明等）写 `` `C-<n>` ``，不写「第 N 条」——序号随插入重排漂移，ID 不会
 
 ## 9. 表格形态（紧凑为规范形态）
 
@@ -78,7 +78,7 @@
 - **存量归一**：`toolkit charter format [--path <目标>]` 对目标路径生效链各层的 `index.md`、主题分册、`history.md` 与 `retired.md` 把已存在的填充收敛回紧凑形态；`index.md` 另做索引表单元格归一。
 - 表格归一规则：只动单元格间距、分隔行横线长度与列对齐填充，**不改语义**；跳过 fenced code block（代码块内原样保留），保留对齐标记（`:---` / `---:`）与行尾符，**幂等**（已紧凑时原样返回并报 `already-compact`）。`--check` 只读校验（需归一时退出码 1）、`--dry-run` 只预览行号不写盘；不扫描任务区文件。
 - **索引单元格归一**：`index.md` 索引表按 `charter-spec.md` §2.2 自动归一可确定项——单一事实源可解析的具体 `.md` 转相对链接（反引号或裸写均转，通配与目标不可解析保持原样并告警），归属去反引号与链接包裹，规则去首尾引号；当前语义缺全角冒号只告警不改写，语义重写仍须人工确认。**形态归一律不入 `history.md`**——属形态变更、非规范语义变更。
-- **检出告警**：`toolkit charter format --check` 检出公约表格填充态与可确定单元格形态偏离（需归一时退出码 1）。`toolkit task check` 对索引表单元格与结构偏离逐文件告警，含「归属为单个主题分册时源列须指向该分册」的一致性核对与断链告警（只报不改，计 warn、不阻断）。`toolkit charter status` 负责层信息、旧版载体残留、旧版规范入口与忽略规则体检（只报不改、退出码恒 0）
+- **检出告警**：`toolkit charter format --check` 检出公约表格填充态与可确定单元格形态偏离（需归一时退出码 1）。`toolkit task check` 对索引表单元格与结构偏离逐文件告警，含「归属为单个主题分册时源列须指向该分册」的一致性核对与断链告警（只报不改，计 warn、不阻断）。`toolkit charter status` 复用同一组判据，输出层信息、索引完整性、语义超长、形态偏离、旧版载体残留、旧版规范入口与忽略规则体检（只报不改、退出码恒 0）
 
 ## 10. 存量迁移
 
@@ -88,7 +88,7 @@
 
 读取先找项目根 `.toolkit/charter/index.md`。未迁移项目可能残留旧载体（`conventions/` 目录或 `conventions.md` 单文件，含旧默认 `.tasks/` 与默认 `.toolkit/task/` 下同名载体）；命中时只读兼容并引导运行 `toolkit charter upgrade`，不向旧路径写入。新旧并存以 `.toolkit/charter/` 为准，旧载体只读告警、不混入同层生效链；不自动合并，目标已存在转人工；只读兼容在 2.1 移除。
 
-形态判据：首行 `<!-- toolkit-charter: v1.0 -->` 且含 `history.md` 与索引表首列 `ID` 为当前形态；缺标记为旧形态，标记与结构不一致为异常。`toolkit task check` 对形态异常给软告警，旧版任务区载体残留另有 `toolkit charter status` 告警，按 `charter-migration.md` 处置（可中断不丢内容）。
+形态判据：首行 `<!-- toolkit-charter: v1.0 -->` 且含 `history.md` 与索引表首列 `ID` 为当前形态；缺标记为旧形态，标记与结构不一致为异常。`toolkit charter status` 与 `toolkit task check` 均对形态异常给软告警，旧版任务区载体残留另有 `toolkit charter status` 告警，按 `charter-migration.md` 处置（可中断不丢内容）。
 
 ## 12. 自查清单
 
@@ -97,6 +97,7 @@
 - [ ] 索引表首列为 `ID`，取值为 `C-<n>`：去补零、无重复、退休条目不复用其 ID
 - [ ] 当前形态必有 `history.md`，表头为 `ID | 修订内容 | 修订来源任务`，首列均为行内代码包裹的裸 ID `` `C-<n>` ``，且不改旧行（表头首格非 `ID` 时 `toolkit task check` 检出并软告警）
 - [ ] `history.md`「修订内容」列无禁用语料：自指套话（「（本次起入表）」「新立条目：」）、重复索引列的条文去向（「条文全文落 X」）；`toolkit task check` 检出并软告警（见 §3.2）
+- [ ] `index.md` 标题下为两行说明，其后仅有端清单与索引两节，索引表之后无其他章节（旧版「用法说明」等按 `charter-migration.md` §10.2 人工清理；`toolkit charter status` / `toolkit task check` 软告警）
 - [ ] `index.md` 索引表列集合恰为五列 `ID | 规则 | 当前语义 | 归属 | 单一事实源`，列名与次序均无增删调换（`toolkit task check` 检出并软告警）
 - [ ]索引表不含「状态」「确立来源任务」两列（旧结构遗留，迁移时删除；`toolkit task check` 检出并软告警）
 - [ ]索引「当前语义」为路由写法（何时适用 + 一句话要求），超 120 字符时 `toolkit task check` 软告警提示改写
@@ -117,7 +118,7 @@
 
 ## 13. 项目公约文风与模板
 
-见 `charter-templates.md`（T1 索引头注、T2 用法说明骨架、T3 单一事实源列、T4 分册条文、T5 规范词、T6 标点与代码）。新建公约、归一存量文风或处置文风偏离告警时加载。
+见 `charter-templates.md`（T1 标题下说明、T2 索引分区骨架与禁止项、T3 单一事实源列、T4 分册条文、T5 规范词、T6 标点与代码、T7 沉淀判据）。新建公约、归一存量文风或处置文风偏离告警时加载。
 
 ## 14. 检测入口标注约定
 
@@ -132,13 +133,3 @@ const naked = scanChangesetLines(...)
 - `toolkit charter status` 反向统计：`checkCoverage.covered` / `uncovered` / `unknownIds`，一句话结论追加「其中 N 条无检测入口」；
 - 只作可见度统计，不阻断；语义类规范（文风、用词）允许长期无检测入口；
 - 引用索引中不存在的 ID（拼写错误、条目已退休）以 info 提示，由人工核对。
-
-## 规则模块与全局规则命令
-
-- `toolkit rule list`：列出模块、预设与缓存选择，并显示真源与各 Agent 落点状态。
-- `toolkit rule compose`：组合输出，锚点取所含模块的最大值；交互模式下复制文本并可选择同步到哪些 Agent，`--copy` 只复制、`--out` 只写文件。
-- `toolkit rule apply`：把用户级全局规则真源 `~/.agents/rules/toolkit-global-rules.md` 同步到所选 Agent，已配置替换、未配置新增。
-- `toolkit rule remove`：移除本工具写入的全局规则落点，默认保留真源；`--purge-source` 才删真源与状态。
-- `toolkit rule check`：校验模块与规则页的更新锚点。
-- `toolkit rule sync`：只同步项目内提交规则 `.trae/rules/git-commit-message.md`，与用户级全局规则无关。
-- 修改规则模块后先 `compose` 再 `check`：项目内提交规则用 `sync`，用户级全局规则用 `apply`；未变更模块不刷新锚点。

@@ -62,6 +62,40 @@ export const INDEX_TABLE_LINES = tableLines(INDEX_COLUMNS)
 
 // index.md 标题归一目标
 export const INDEX_TITLE = "# 项目协作规范索引"
+// 标题下两行说明：入口定位与命中规则、跨层冲突优先级、归档文件的读取时机；固定放在标题与端清单之间
+export const INDEX_READING_LINES = [
+  "本文件为项目公约唯一入口与唯一权威：按索引「当前语义」判断是否命中，命中即读归属分册或「单一事实源」，无命中即止；同一条文跨层冲突以最内层为准。",
+  "`history.md` / `retired.md` 属归档面，仅审计 / 恢复时读。",
+] as const
+// 索引两节固定标题：端清单 → 索引；索引表之后不再设其他章节
+export const ENDPOINT_SECTION_HEADER = "## 一、端清单"
+export const INDEX_SECTION_HEADER = "## 二、索引"
+export const ENDPOINT_NOTE_LINE = "> 端名与任务 frontmatter 的 `scope` 取值共用同一套词表；保留字 `index` / `common` 不得作端名。"
+// 端清单表列名集合（端名 + 说明），与索引表同为派生行
+export const ENDPOINT_COLUMNS = [ENDPOINT_ANCHOR_HEADER, "说明"]
+export const ENDPOINT_TABLE_LINES = tableLines(ENDPOINT_COLUMNS)
+
+// index.md 完整骨架：init 与形态检测共用单源，避免生成物与规范示例漂移
+export function renderIndexSkeleton(): string {
+  return [
+    CHARTER_MARKER,
+    "",
+    INDEX_TITLE,
+    "",
+    ...INDEX_READING_LINES.map((line) => `> ${line}`),
+    "",
+    ENDPOINT_SECTION_HEADER,
+    "",
+    ENDPOINT_NOTE_LINE,
+    "",
+    ENDPOINT_TABLE_LINES,
+    "",
+    INDEX_SECTION_HEADER,
+    "",
+    INDEX_TABLE_LINES,
+    "",
+  ].join("\n")
+}
 
 // 公约形态：current 当前良构 / legacy 无标记旧形态 / abnormal 形态异常（拒绝自动处理） / none 未初始化
 export type ConventionsForm = "current" | "legacy" | "abnormal" | "none"
@@ -378,12 +412,12 @@ export const HISTORY_ANCHOR_HEADER = "修订来源任务"
 // 演进记录表列名集合：表头行与分隔行由此单源派生，首格与索引表同为稳定 ID；导出供形态检测逐格比对
 export const HISTORY_COLUMNS = [ID_HEADER, REVISION_HEADER, HISTORY_ANCHOR_HEADER]
 export const HISTORY_TABLE_HEADER = headerRow(HISTORY_COLUMNS)
-// 表语义边界：只记规范语义变更，公约结构升级、旧入口壳清理与条目退休均不入表（退休见 retired.md）
+// 表语义边界：只记规范语义变更；结构升级、旧入口清理与条目退休均不入表（退休见 retired.md）
 export const HISTORY_BOUNDARY_LINE =
-  "> 表语义边界：本表只记**规范语义变更**；公约结构升级、旧入口壳清理、条目退休均不入表（退休见 `retired.md`）。"
-// 元规则引语：留痕与源头变更同步机制（与公约规格模板同源）
+  "> 表语义边界：本表只记**规范语义变更**；结构升级、旧入口清理、条目退休均不入表（退休见 `retired.md`）。"
+// 元规则引语：留痕与源头变更同步机制（自包含中性文案，不引用工具源仓路径）
 export const HISTORY_INTRO_LINE =
-  "> 元规则：规则语义变更时不得覆盖旧语义直接丢史——在「演进记录」追加一条（规则 ID → 修订内容 → 修订来源任务；修订内容新立条目直接写其语义、语义变更写「旧语义」→「新语义」），`index.md` 索引表只保留当前语义；规则层源头变更（`AGENTS.md` / `docs/rules/ai.md` / skills 条文）随该变更同批落盘。"
+  "> 元规则：规则语义变更时不得覆盖旧语义直接丢史——在「演进记录」追加一条（规则 ID → 修订内容 → 修订来源任务；新立条目直接写其语义、语义变更写「旧语义」→「新语义」），`index.md` 只保留当前语义；规则层源头（项目规则文件、全局规则与技能条文）随该变更同批落盘。"
 
 // 演进记录骨架（新建项目与无演进记录节时升级共用）
 export const HISTORY_SKELETON = `${HISTORY_TITLE}
@@ -397,7 +431,7 @@ ${tableLines(HISTORY_COLUMNS)}
 // 退休台账标题、元规则与表头（独立成文件，属 Z3 归档、不进常规读面）
 export const RETIRED_TITLE = "# 规范退休记录"
 export const RETIRED_META_LINE =
-  "> 元规则：条目作废即从 `index.md` 迁出至本表并冻结退休时语义；编号不回收（见项目公约规格 §8）。本表属 Z3 归档、不进常规读面。"
+  "> 元规则：条目作废即从 `index.md` 迁出至本表并冻结退休时语义；ID 不复用、不回收；本表属归档面，仅审计 / 恢复时读。"
 // 退休台账表列名集合：表头行与分隔行由此单源派生；导出供形态检测逐格比对
 export const RETIRED_COLUMNS = [ID_HEADER, NAME_HEADER, RETIRED_ANCHOR_HEADER, OWNER_HEADER, SUCCESSOR_HEADER, RETIRED_TASK_HEADER, TEXT_DEST_HEADER]
 export const RETIRED_TABLE_HEADER = headerRow(RETIRED_COLUMNS)

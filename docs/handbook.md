@@ -63,14 +63,14 @@
 
 | 场景 | 你该说 | 会发生什么 |
 | --- | --- | --- |
-| 新建项目公约 | 「给这个项目建项目公约」 | 显式运行 `toolkit charter init --dir <项目目录>` 建 `.toolkit/charter/index.md` 与五列索引表；不在任意目录自动创建 |
+| 新建项目公约 | 「给这个项目建项目公约」 | 显式运行 `toolkit charter init --dir <项目目录>` 建 `.toolkit/charter/index.md`（标题下的两行说明、端清单与五列索引表）与 `history.md`；不在任意目录自动创建 |
 | 旧数据迁移（v1 单文件 / v2-v3 目录） | 「把项目里的旧公约迁到新形态」 | 运行 `toolkit charter upgrade`：迁到 `.toolkit/charter/`，保留条目、历史与退休记录，清理旧版规范入口壳与 AGENTS 指针块；`--dry-run` 预演、幂等、异常拒绝写盘 |
 | 只修订内容（不换形态） | 「第 3 条规范改成 …」 | 语义变更：`history.md` 追加留痕、更新 `index.md`「当前语义」；规则作废走迁出 + 三层清理：索引行迁入 `retired.md`，删分册小节与外部单一事实源 |
 
 规则作废时 `retired.md` 冻结退休时语义并记后继与条文去向，旧留痕只追加、不改旧行。
 
-- **入口**：`toolkit charter status` 查公约生效链与体检现场；`toolkit task check` 报旧任务区公约残留或形态异常时按提示处理；`toolkit charter context --path <目标>` 按祖先链读取生效链与条目。
-- **端名与读法**：端名与任务 `scope` 逐字一致（`web+server` → `web.md` + `server.md`），端清单以 `index.md` 顶部声明为准。旧载体（目录或单文件，含旧默认 `.tasks/` 与新默认 `.toolkit/task/` 下同名载体）只读兼容并提示迁移；新旧并存以 `.toolkit/charter/` 为准，旧载体不混入同层生效链。公约不自动合并，目标已存在转人工，只读兼容在 2.1 移除；表格填充槽用 `toolkit charter format` 归一。
+- **入口**：`toolkit charter status` 查公约生效链、索引完整性、形态偏离与旧任务区残留；`toolkit task check` 报旧任务区公约残留或形态异常时按提示处理；`toolkit charter context --path <目标>` 按祖先链读取生效链与条目。
+- **端名与读法**：端名与任务 `scope` 逐字一致（`web+server` → `web.md` + `server.md`），端清单以 `index.md` 标题下两行说明之后的声明为准。旧载体（目录或单文件，含旧默认 `.tasks/` 与新默认 `.toolkit/task/` 下同名载体）只读兼容并提示迁移；新旧并存以 `.toolkit/charter/` 为准，旧载体不混入同层生效链。公约不自动合并，目标已存在转人工，只读兼容在 2.1 移除；表格填充态用 `toolkit charter format` 归一。
 
 三分区、祖先链分层与表格形态的机制见 [完整攻略 · 项目公约沉淀地](./guide/sessions#项目公约沉淀地)，命令契约见 [项目公约](./cli/charter)。
 

@@ -9,18 +9,21 @@ import {
   CHARTER_MARKER,
   CHARTER_MARKER_RE,
   CHARTER_MARKER_VERSION,
+  HISTORY_SKELETON,
   INDEX_ANCHOR_HEADER,
-  INDEX_COLUMNS,
   LEGACY_MARKER_RE,
   buildOutsideFenceMask,
   findTable,
   isTableRow,
+  readCarrier,
+  renderIndexSkeleton,
   splitRow,
 } from "./format"
 import { normalizeIndexCells } from "./cells"
 import { findMissingSourceRefs, parseSourceRefs, resolveSourceRef } from "./source-refs"
 import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
-import { resolveCarrierRoot } from "./status"
+import { detectShapeDefects } from "./shape"
+import { SEMANTIC_MAX_CHARS, collectIndexFindings, findSemanticOverLimit, resolveCarrierRoot } from "./status"
 import { inspectCharterPointers, type CharterPointerInspectReport } from "./pointer"
 import { resolveTaskDirInfo, resolveTaskPath } from "../task/paths"
 import { isProjectRoot } from "../scope/project-root"
@@ -233,22 +236,15 @@ export function initCharter(targetDir: string): CharterInitReport {
   const abs = resolve(targetDir)
   const dir = join(abs, ".toolkit", "charter")
   const indexFile = join(dir, "index.md")
-  if (existsSync(indexFile)) throw new Error(`项目公约已存在：${indexFile}`)
+  const historyFile = join(dir, "history.md")
   if (!existsSync(abs)) throw new Error(`目标目录不存在：${abs}`)
   if (!statSync(abs).isDirectory()) throw new Error(`目标不是目录：${abs}`)
+  // 先判后写：任一当前形态文件已存在即拒绝，避免半写覆盖
+  const existing = [indexFile, historyFile].find((file) => existsSync(file))
+  if (existing) throw new Error(`项目公约已存在：${existing}`)
   mkdirSync(dir, { recursive: true })
-  const lines = [
-    CHARTER_MARKER,
-    "",
-    "# 项目协作规范索引",
-    "",
-    "> 本文件为项目公约唯一入口与权威：只凭本表判断适用哪些条文，再按归属读分册。",
-    "",
-    `| ${INDEX_COLUMNS.join(" | ")} |`,
-    `| ${INDEX_COLUMNS.map(() => "---").join(" | ")} |`,
-    "",
-  ]
-  writeFileSync(indexFile, lines.join("\n"), "utf8")
+  writeFileSync(indexFile, renderIndexSkeleton(), "utf8")
+  writeFileSync(historyFile, HISTORY_SKELETON, "utf8")
   return { dir, indexFile, created: true }
 }
 
@@ -375,7 +371,49 @@ function ancestors(start: string): string[] {
   return out
 }
 
-// 只读体检：公约层、旧载体残留、旧入口壳与 AGENTS 指针块、gitignore 覆盖
+// 当前形态层的索引 / 形态 / 语义体检：与 task check 共用同一组判据，不另写规则
+function layerStateItems(layer: CharterLayer): CharterStatusItem[] {
+  // 非 legacy 层即当前 .toolkit/charter 载体；以结构标记判定，避免别名 / 大小写路径比较导致静默跳过
+  if (layer.legacy) return []
+  const state = readCarrier(layer.root)
+  const items: CharterStatusItem[] = []
+  if (state.form === "abnormal") {
+    items.push({
+      level: "warn",
+      scope: "形态",
+      message:
+        state.markerVersion === CHARTER_MARKER_VERSION
+          ? `项目公约形态异常：标为 v${CHARTER_MARKER_VERSION} 但缺 history.md 或索引表首列非 ID，请补齐或人工确认`
+          : `项目公约形态异常（形态标记 ${state.markerVersion ?? "无"}、history.md 存在性与索引表首列不一致），请人工确认`,
+    })
+  } else if (state.form === "legacy") {
+    items.push({
+      level: "warn",
+      scope: "形态",
+      message: `项目公约缺少形态标记：首行补 v${CHARTER_MARKER_VERSION} 标记（<!-- toolkit-charter: v${CHARTER_MARKER_VERSION} -->），或人工确认后重新升级`,
+    })
+  }
+  const findings = collectIndexFindings(state)
+  items.push(...findings.integrity, ...findings.advisory)
+  for (const item of findSemanticOverLimit(state)) {
+    items.push({
+      level: "warn",
+      scope: "索引",
+      message: `条目 ${item.id} 的「当前语义」${item.length} 字符（上限 ${SEMANTIC_MAX_CHARS}）：改写为「何时适用 + 一句话要求」，细节移入归属分册（改写措辞须人工核对）；属语义变更时在 history.md 追加一行`,
+    })
+  }
+  for (const defect of detectShapeDefects(state)) {
+    const file = relative(process.cwd(), defect.file).split(sep).join("/")
+    items.push({
+      level: "warn",
+      scope: "形态",
+      message: defect.line === undefined ? `${file}：${defect.message}` : `${file}:${defect.line}：${defect.message}`,
+    })
+  }
+  return items
+}
+
+// 只读体检：公约层、索引与形态、旧载体残留、旧入口壳与 AGENTS 指针块、gitignore 覆盖
 export function charterStatus(target = process.cwd()): CharterStatusReport {
   const layers = resolveCharterLayers(target)
   const items: CharterStatusItem[] = []
@@ -388,9 +426,18 @@ export function charterStatus(target = process.cwd()): CharterStatusReport {
         message: `发现旧版公约载体 ${layer.dir}：运行 toolkit charter upgrade 迁移到 .toolkit/charter/（旧载体只读兼容将在 ${LEGACY_TASK_REMOVE_RELEASE} 移除）`,
       })
     }
+    items.push(...layerStateItems(layer))
     dirs.add(layer.root)
   }
   for (const dir of ancestors(resolveStartDir(target))) {
+    const charterDir = join(dir, CHARTER_DIR)
+    if (existsSync(charterDir) && !existsSync(join(charterDir, "index.md"))) {
+      items.push({
+        level: "warn",
+        scope: "形态",
+        message: `${relative(process.cwd(), charterDir).split(sep).join("/") || CHARTER_DIR} 缺 index.md（唯一入口与唯一权威），请补齐`,
+      })
+    }
     for (const rel of PROJECT_SKILL_DIRS) {
       const shell = join(dir, rel, LEGACY_SHELL_NAME, "SKILL.md")
       if (existsSync(shell)) {
@@ -427,7 +474,9 @@ export function charterStatus(target = process.cwd()): CharterStatusReport {
   }))
   const summary =
     layers.length === 0
-      ? "未找到项目公约"
+      ? warnings === 0
+        ? "未找到项目公约"
+        : `项目公约 ${warnings} 项待处理`
       : `项目公约 ${layers.length} 层，共 ${views.reduce((sum, view) => sum + view.entries, 0)} 条，${warnings === 0 ? "无待处理项" : `${warnings} 项待处理`}`
   return { initialized: layers.length > 0, target: resolve(target), layers: views, items, warnings, summary, pointer }
 }

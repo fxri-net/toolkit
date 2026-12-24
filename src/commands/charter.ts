@@ -214,7 +214,7 @@ export function registerCharterCommands(program: Command): void {
 
   charter
     .command("status")
-    .description("只读体检：公约层、旧载体残留、旧入口壳与忽略规则；--path 输出生效链")
+    .description("只读体检：公约层、索引与形态、旧载体残留、旧入口壳与忽略规则；--path 输出生效链")
     .option("--path <path>", "目标路径（默认当前目录）")
     .option("--format <format>", "输出格式（json，输出到 stdout）")
     .action(async (options: { path?: string; format?: string }) => {

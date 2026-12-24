@@ -228,6 +228,19 @@ describe("detectShapeDefects 表形态偏离", () => {
     makeCharter(root)
     expect(detectShapeDefects(readCarrier(root))).toEqual([])
   })
+
+  it("索引表之后有其他章节时给出删除提示", () => {
+    const root = makeRoot("fxts-tk-charter-legacy-section-")
+    makeCharter(root)
+    writeCharter(
+      root,
+      INDEX_FILE,
+      `${indexDoc(["| C-1 | 示例 | 做示例时：写清条件 | common | [common.md](./common.md) |"])}\n## 三、用法说明\n\n- **读写与维护**：见 skills/fxri-plan-task/references/charter-spec.md\n`,
+    )
+    const messages = detectShapeDefects(readCarrier(root)).map((defect) => defect.message).join("\n")
+    expect(messages).toContain("索引表之后不应再有其他章节")
+    expect(messages).toContain("请确认后删除")
+  })
 })
 
 describe("validateConventions 任务体检", () => {
@@ -236,6 +249,18 @@ describe("validateConventions 任务体检", () => {
     makeCharter(root)
     const issues = validateConventions(join(root, ".tasks"), root)
     expect(issues.filter((issue) => issue.file.includes(".toolkit/charter"))).toEqual([])
+  })
+
+  it("任务体检对索引表之后的其他章节软告警", () => {
+    const root = makeRoot("fxts-tk-charter-legacy-section-task-")
+    makeCharter(root)
+    writeCharter(
+      root,
+      INDEX_FILE,
+      `${indexDoc(["| C-1 | 示例 | 做示例时：写清条件 | common | [common.md](./common.md) |"])}\n## 三、用法说明\n\n- 读写判定见技能\n`,
+    )
+    const issues = validateConventions(join(root, ".tasks"), root)
+    expect(issues.some((issue) => issue.level === "warn" && issue.message.includes("索引表之后不应再有其他章节"))).toBe(true)
   })
 
   it("旧存储载体残留提示迁移到 .toolkit/charter", () => {

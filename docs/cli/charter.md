@@ -9,10 +9,10 @@ title: 项目公约（charter）
 ```bash
 toolkit charter context --path . --format json # 只读：解析生效链与索引条目（JSON 输出）
 toolkit charter context --path src/app.ts --topic docs # 只读：返回各层命中的 docs 分册原文
-toolkit charter init --dir ./repo     # 显式初始化：在指定项目目录建 .toolkit/charter/index.md 骨架
+toolkit charter init --dir ./repo     # 显式初始化：在指定项目目录建 .toolkit/charter/ 的 index.md 与 history.md 骨架
 toolkit charter format --check        # 只读校验形态与单元格；需归一时退出码 1
 toolkit charter format --dry-run      # 预演：只报告将归一的文件与行数
-toolkit charter status --path ./repo  # 只读体检：公约层、旧任务区公约残留、旧版规范入口壳与忽略规则
+toolkit charter status --path ./repo  # 只读体检：公约层、索引与形态、旧任务区公约残留、旧版规范入口壳与忽略规则
 toolkit charter status --format json  # JSON 输出：层、条目、主题分册、体检项与结论
 toolkit charter sync --agent claude-code --yes # 可选：为指定 agent 写入只读兜底指针
 toolkit charter sync --check          # 只读检测已启用兜底指针的漂移
@@ -25,16 +25,16 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 | 子命令 | 行为 |
 | --- | --- |
 | `context` | 按目标路径解析生效链与索引条目，`--topic` 返回各层命中分册原文；默认只读 |
-| `init` | 显式初始化 `.toolkit/charter/index.md` 骨架；必须用 `--dir` 指定目标目录 |
+| `init` | 显式初始化 `.toolkit/charter/` 的 `index.md`（标题下的两行说明、端清单与索引）与 `history.md` 骨架；必须用 `--dir` 指定目标目录 |
 | `format` | 归一公约表格紧凑形态与索引表可确定单元格（链接化 / 去包裹 / 去引号）；`--check` 只读校验，`--dry-run` 只报告不写盘 |
-| `status` | 只读体检：公约层、旧任务区公约残留、旧版规范入口壳、AGENTS 指针块、gitignore 覆盖与兜底指针状态 |
+| `status` | 只读体检：公约层、索引与形态、旧任务区公约残留、旧版规范入口壳、AGENTS 指针块、gitignore 覆盖与兜底指针状态 |
 | `sync` | 可选：为指定 agent 写入项目公约只读兜底指针；不自动创建，不默认全写；`--check` 只读检测漂移 |
 | `upgrade` | 把旧任务区公约迁移到 `.toolkit/charter/` 并清理旧版规范入口壳；`--check` 与 `--dry-run` 只读 |
 
 ## 数据模型
 
 - **固定位置**：项目公约在项目根的 `.toolkit/charter/` 下，与任务区目录配置 `task.dir` 解耦。公约是项目数据，应由 git 跟踪；被 `.gitignore` 覆盖时 `status` 会告警。
-- **入口文件**：`index.md` 是唯一入口与权威，首行形态标记为 `<!-- toolkit-charter: v1.0 -->`。只凭索引表判断适用哪些条文，再按归属读分册。
+- **入口文件**：`index.md` 是唯一入口与权威，首行形态标记为 `<!-- toolkit-charter: v1.0 -->`。标题下固定两行说明（命中即读、无命中即止、跨层冲突取最内层，以及 `history.md` / `retired.md` 仅在审计或恢复时读），其后只设端清单与索引两节，索引表之后不设其他章节；只凭索引表判断适用哪些条文，再按归属读分册或单一事实源。
 - **分册**：`common.md` 承载跨主题通用原则，其余按主题命名的 `.md` 为分册；分册名即归属名。索引表列固定为 `ID`、`规则`、`当前语义`、`归属`、`单一事实源`。
 - **归档面**：`history.md` 记录语义演进，只追加、不改旧行。`retired.md` 是退休台账，冻结已作废条文退休时的语义与去向。
 - **不自动生成**：`toolkit task init` 与 `toolkit init` 只建任务区，不创建项目公约，也不生成旧版规范入口壳或 AGENTS.md 指针块。公约只在显式 `toolkit charter init --dir <目录>` 或旧数据迁移时创建。
@@ -59,8 +59,8 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 ### 显式初始化（init）
 
 - 参数：`--dir <path>` 必填，指定目标项目目录；省略时直接报错退出，不默认作用于当前目录或会话根。
-- 在目标目录下创建 `.toolkit/charter/index.md` 骨架（含首行形态标记与五列空索引表），返回 `dir`、`indexFile` 与 `created`。
-- 目标目录不存在、目标不是目录或项目公约已存在时，在写盘前报错退出。
+- 在目标目录下创建完整的当前形态骨架：`index.md`（首行形态标记、标题、两行说明、端清单空表与五列空索引表）与 `history.md`（标题、元规则与演进记录表头）；返回 `dir`、`indexFile` 与 `created`。
+- 目标目录不存在、目标不是目录或 `index.md` / `history.md` 已存在时，在写盘前报错退出，不覆盖、不半写。
 
 ### 形态归一（format）
 
@@ -74,9 +74,9 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 ### 只读体检（status）
 
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--format json` 输出统一信封。
-- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；新旧载体并存时提示旧载体待清理。单一事实源的链接、行内代码与裸路径沿用 `format` 的来源判活口径，真实缺失的相对来源会告警。
+- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；索引完整性（ID 形态与重复、归属悬空、分册孤立、退休重叠、单一事实源断链）、`history.md` / `retired.md` 表头与单元格形态偏离、「当前语义」超长与索引表之后的其他章节与 `toolkit task check` 共用同一判据；新旧载体并存时提示旧载体待清理。
 - `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings`、`summary` 与 `pointer`（`enabled`、`agents[]`、`drift[]`）。
-- 文本首行给一句话结论，再列生效链、指针状态与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约时只回单条结论。
+- 文本首行给一句话结论，再列生效链、指针状态与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约且无待处理项时只回单条结论。
 
 ### 只读兜底指针（sync）
 
