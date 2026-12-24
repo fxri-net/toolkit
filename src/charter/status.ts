@@ -1,11 +1,13 @@
 // 项目公约只读完整性判据：索引 ID / 归属 / 孤立分册 / 退休台账 / 单一事实源断链 / 语义路由长度
 // 判据全部走 format.ts 的既有实现，不在本模块另写一份结构解析
-import { basename, dirname, isAbsolute, join, resolve } from "node:path"
-import { findMissingSourceRefs } from "./source-refs"
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { findMissingSourceRefs, parseSourceRefs, resolveSourceRef } from "./source-refs"
+import { volumeOrderIssues } from "./compact"
 import { existsSync } from "node:fs"
 import { readTextFile } from "../read-text"
 import { resolveProject } from "../scope/project-root"
 import {
+  CHARTER_DIR,
   ENDPOINT_ANCHOR_HEADER,
   HISTORY_FILE,
   ID_HEADER,
@@ -137,6 +139,8 @@ export function collectIndexFindings(state: CarrierState): IndexFindings {
     }
   }
   checkSourceLinks(state, items)
+  checkSourceBody(state, items)
+  checkVolumeOrder(state, items)
   return { integrity, advisory }
 }
 
@@ -173,6 +177,58 @@ function checkSourceLinks(state: CarrierState, items: ConventionsStatusItem[]): 
         message: `条目 ${entry.id} 的「${SOURCE_HEADER}」链接目标不存在：${ref.target}（改为存在的相对路径，或补建该文件）`,
       })
     }
+  }
+}
+
+// 单一事实源条文可定位：指向本仓分册时须含对应 `## <ID>.` 标题；通用条目不得再指向 AGENTS.md（精简后易悬空）
+function checkSourceBody(state: CarrierState, items: ConventionsStatusItem[]): void {
+  const sourceIdx = columnIndex(state.header, SOURCE_HEADER)
+  if (sourceIdx === -1) return
+  const baseDir = dirname(state.indexFile)
+  const repoRoot = resolveCarrierRoot(baseDir, dirname(dirname(baseDir)))
+  for (const entry of state.entries) {
+    if (!isIdCell(entry.id)) continue
+    const cell = entry.cells[sourceIdx] ?? ""
+    const targets = new Set<string>()
+    for (const ref of parseSourceRefs(cell)) {
+      const resolved = resolveSourceRef(ref, baseDir, repoRoot)
+      if (resolved) targets.add(resolved)
+    }
+    for (const target of targets) {
+      const rel = relative(repoRoot, target).replace(/\\/g, "/")
+      if (rel.startsWith(`${CHARTER_DIR}/`) && target.endsWith(".md") && basename(target) !== INDEX_FILE) {
+        if (!new RegExp(`^##\\s+${entry.id}\\.`, "m").test(readTextFile(target))) {
+          items.push({
+            level: "warn",
+            scope: "索引",
+            message: `条目 ${entry.id} 的「${SOURCE_HEADER}」指向 ${rel}，但分册缺少对应条文标题「## ${entry.id}.」（补条文标题，或把单一事实源改到承载正文的文件）`,
+          })
+        }
+      }
+      if (basename(target) === "AGENTS.md") {
+        items.push({
+          level: "warn",
+          scope: "索引",
+          message: `条目 ${entry.id} 的「${SOURCE_HEADER}」仍指向 AGENTS.md：通用条文正文应落归属分册，避免精简 AGENTS 后悬空`,
+        })
+      }
+    }
+  }
+}
+
+// 分册条文顺序：按 C-id 数值升序；乱序提示用 charter format 归一（与 format 共用同一解析）
+function checkVolumeOrder(state: CarrierState, items: ConventionsStatusItem[]): void {
+  for (const file of carrierFiles(state)) {
+    const name = basename(file)
+    if (file === state.indexFile || name === HISTORY_FILE || name === RETIRED_FILE) continue
+    const issues = volumeOrderIssues(readTextFile(file))
+    if (issues.length === 0) continue
+    const sample = issues[0]
+    items.push({
+      level: "warn",
+      scope: "索引",
+      message: `分册 ${name} 的条文顺序未按 ID 升序（${sample?.prev} 在 ${sample?.next} 之前，共 ${issues.length} 处）：运行 toolkit charter format 归一`,
+    })
   }
 }
 

@@ -24,7 +24,7 @@
 | C-14 | 路径书写 | 写仓库引用时：用仓库根相对路径；本机绝对路径仅 active 暂留、归档归一 | common | [common.md](./common.md) |
 | C-15 | 规则层更新锚点 | 改规则层：同步锚点、同批同时间、发版不抬；发布规范正文不设维护锚点 | common | [common.md](./common.md)、`templates/rules/*.md`、`docs/rules/*.md` |
 | C-16 | 提交规则单一真源 | 改提交信息规则时：真源为 `templates/rules/commit.md`，两处投影逐字同步 | common | [commit.md](../../templates/rules/commit.md) 及两处投影 |
-| C-17 | 测试不复刻实现 | 写派生 / 镜像逻辑测试时：期望直接调用真实实现，不在测试内重写 | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
+| C-17 | 测试不复刻实现 | 写派生 / 镜像逻辑测试时：期望直接调用真实实现，不在测试内重写 | common | [common.md](./common.md) |
 | C-22 | 门禁单源与时点 | 改验收或发版：任务级只跑改动面、检查一次列全、失败只复测失败项，全量只在不可逆流程前跑一次；细则见技能 fxri-plan-task | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md)、`scripts/verify.mjs` |
 | C-23 | 测试现场形态 | 写模拟现场的测试时：每种真实现场形态都要有用例，不得只造一种（路径写法含真实路径与链接别名）；实现返回真实形态时期望值同归一 | testing | [testing.md](./testing.md) |
 | C-25 | 版本括注 | 写文档时：本仓采用「版本括注只标单一能力点首次引入且紧邻对象」，项目自有习惯优先；细则见技能 fxri-writing-docs | docs | [docs.md](./docs.md)、[fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md) |
@@ -33,7 +33,7 @@
 | C-29 | 门禁环境无关 | 新增或改门禁步骤时：固定时区等环境变量，合成数据 UTC、真实任务数据东八区 | common | [common.md](./common.md) |
 | C-30 | 配置分层 | 读写配置时：三层（全局→项目→本地）深合并（对象递归、数组与标量整体替换、`null` 与未写等价），`config status` 只列来源不打印值；可写键与默认值以 `src/config-keys.ts` 为单源 | common | [config.md](../../docs/config.md)、[cli.md](../../docs/cli.md)、`src/config-keys.ts` |
 | C-32 | 路径归一适用范围 | 判断磁盘同一性时：取真实形态再比（同一路径两侧都要先取真实形态）；用户规则匹配时：只用字符串归一，不解析符号链接 | platform | [platform.md](./platform.md) |
-| C-33 | 类型检查覆盖测试 | 配置类型检查时：测试文件须纳入，走放开排除项的 `tsconfig.typecheck.json` | common | [AGENTS.md](../../AGENTS.md) 验收方式 |
+| C-33 | 类型检查覆盖测试 | 配置类型检查时：测试文件须纳入，走放开排除项的 `tsconfig.typecheck.json` | common | [common.md](./common.md) |
 | C-38 | 任务区不写外仓名 | 写任务区文本时：指称外部仓库用通用措辞，不写实名；「只记本仓内容」与「不写他仓名」是两条独立判据，条文同在本条 | hygiene | [hygiene.md](./hygiene.md) |
 | C-40 | 文档信息架构 | 写文档页面时：按读者任务组织、单页体量有上限、四段模板；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md)、[docs.md](./docs.md) |
 | C-41 | AI 优先 | 设计输出与文档时：先保证可解析、可自动化，再兼顾人的可读性；每项能力过「发现 / 解析 / 兜底」三问，各留一条 AI 路径与人工兜底 | common | [common.md](./common.md) |
@@ -54,7 +54,7 @@
 | C-57 | 测试临时目录前缀与入口 | 建测试临时目录时：只能走 `helpers.tempDir` / `tempPath`，前缀须为 `fxts-tk-`，不得直接引用系统临时目录 | testing | [testing.md](./testing.md) |
 | C-58 | 使用者文案口径 | 写使用者页面时：主语是工具、单页单一收件人、以委托语组织；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md)、[docs.md](./docs.md) |
 | C-59 | 规则文本收件人 | 写规则模块或规则页可复制块时：收件人是 AI，凡指向用户的授权、确认与选择一律写「用户」，`你` 只用于给 AI 定角色 | common | [common.md](./common.md) |
-| C-60 | 能力变更多面一致 | 能力变更归档前：按面清单逐面核对并标注已同步 / 无触达；最少两方即成立，本仓面含能力自身、文档、skills、concepts、变更集、规则锚点、conventions | common | [common.md](./common.md) |
+| C-60 | 能力变更多面一致 | 能力变更归档前：按本仓 8 面清单逐面核对并标注已同步 / 无触达；最少两方即成立，面清单见 common.md | common | [common.md](./common.md) |
 | C-61 | 契约版本格式 | 写契约与结构判别位时：版本统一 MAJOR.MINOR 两位、用 schemaVersion、不跳级；三段式逐次递增，两段式按批次净增（见 C-82）；细则见 common.md | common | [common.md](./common.md) |
 | C-62 | 单一主入口与批量有界 | 设计命令入口时：同一能力尽量只留一条主入口；批量动作先预览，交互时通常多选且默认不全选，脚本场景再用 `--all --yes`；语义真源见概念 `minimal-entry` | common | [concepts/catalog.json](../../concepts/catalog.json) |
 | C-63 | 安装口径全局优先 | 写安装说明时：显眼位置只写 `pnpm add -g`；项目内安装受支持、官方推荐全局；版本一致锁全局安装版本并由团队统一升级；两者并存时项目内优先，技能探测先项目内后全局 | common | [common.md](./common.md) |
@@ -63,7 +63,7 @@
 | C-68 | 分发依赖边界 | 新增或修改跨仓分发产物时：源码只导入接收方已声明的直接依赖与相对模块，不得依赖其传递依赖，并补导入面守卫 | common | [common.md](./common.md) |
 | C-69 | 文档索引分层 | 写高层文档索引时：只收无标识入口页，行序取侧栏顺序；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md)、[docs.md](./docs.md) |
 | C-70 | 清单排序 | 写清单或新增条目时：参考面按稳定键升序、发现面按任务分组、主题面组序声明、相关度面按声明维度、生成物交生成器；同一对象跨面同序，命令域序取 `DOMAIN_ORDER`，豁免登记台账 | common | 概念「清单排序」（`concepts/catalog.json`）、`scripts/order-policy.mjs`、`scripts/check-order.mjs` |
-| C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判三问，替代物须可被任务触发加载，概念不算载体，索引保留路由句 | common | [common.md](./common.md) |
+| C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判三问，替代物须可被任务触发加载，概念不算载体，索引保留路由句；指针须可解析 | common | [common.md](./common.md) |
 | C-72 | 规则通用性与可选标注 | 写规则文本时：只写判据与指针，不写机制已强制行为、实现细节与一次性理由，写入前过四问；部分项目步骤标【可选】 | common | [common.md](./common.md) |
 | C-73 | 分发技能实现中立 | 写随包技能时：入口与 references 只写角色、判据与占位符，不写本仓源码标识与参数开关；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skill/lint.ts` |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [common.md](./common.md) |

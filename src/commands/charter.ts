@@ -198,7 +198,7 @@ export function registerCharterCommands(program: Command): void {
 
   charter
     .command("format")
-    .description("归一公约表格形态；--check 只读校验（需归一时退出码 1）")
+    .description("归一公约表格与分册条文顺序；--check 只读校验（需归一时退出码 1）")
     .option("--path <path>", "目标路径（默认当前目录）")
     .option("--check", "只读校验，不写盘")
     .option("--dry-run", "预演，只报告不写盘")

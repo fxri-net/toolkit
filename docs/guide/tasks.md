@@ -224,9 +224,10 @@ toolkit task commit <键> -m "类型：描述"
     "coverage": ["node", "scripts/coverage-repo.mjs", "--task-level"]
   },
   "passWaivers": true,
+  "repoCheckTests": ["src/__tests__/docs.test.ts"],
   "testAliases": { "src/a.ts": ["src/__tests__/a.test.ts"] },
   "testTriggers": [{ "prefix": "docs/", "tests": ["src/__tests__/docs.test.ts"] }]
 }
 ```
 
-字段含义见 [CLI 参考 · 任务验收](../cli/task#任务验收-verify)；`passWaivers` 默认关闭，只有自检命令支持 `--exclude` 与 `--waive` 时再打开。
+字段含义见 [CLI 参考 · 任务验收](../cli/task#任务验收-verify)；`passWaivers` 默认关闭，只有自检命令支持 `--exclude` 与 `--waive` 时再打开；`repoCheckTests` 列出由仓库契约步骤覆盖的测试文件，不进入映射测试。

@@ -20,6 +20,7 @@ import {
   splitRow,
 } from "./format"
 import { normalizeIndexCells } from "./cells"
+import { sortVolumeSections } from "./compact"
 import { findMissingSourceRefs, parseSourceRefs, resolveSourceRef } from "./source-refs"
 import { PROJECT_SKILL_DIRS } from "../skill/project-dirs"
 import { detectShapeDefects } from "./shape"
@@ -251,6 +252,8 @@ export function initCharter(targetDir: string): CharterInitReport {
 export interface CharterFormatChange {
   file: string
   lines: number
+  // 分册条文重排时移动的标题原 1 基行号（仅分册顺序变动时出现）
+  reordered?: number[]
 }
 
 export interface CharterFormatReport {
@@ -263,7 +266,7 @@ export interface CharterFormatReport {
   warnings: string[]
 }
 
-// 形态归一：索引、分册、演进记录与退休台账的表格行压成紧凑形态；--check 只读报出需修改项
+// 形态归一：索引、分册、演进记录与退休台账的表格行压成紧凑形态；分册条文按 ID 升序重排；--check 只读报出需修改项
 export function formatCharter(
   target = process.cwd(),
   options: { dryRun?: boolean; check?: boolean } = {},
@@ -294,6 +297,15 @@ export function formatCharter(
         text = normalized.content
         warnings.push(...normalized.warnings)
       }
+      let movedTitles: number[] = []
+      if (!["index.md", "history.md", "retired.md"].includes(relative(layer.dir, file))) {
+        // 分册条文按 ID 数值升序重排：只搬整节，保留前言与代码块
+        const sorted = sortVolumeSections(text)
+        if (sorted.moved.length > 0) {
+          text = sorted.content
+          movedTitles = sorted.moved
+        }
+      }
       if (text !== original) {
         const before = original.split(/\r?\n/)
         const after = text.split(/\r?\n/)
@@ -301,7 +313,7 @@ export function formatCharter(
         for (let i = 0; i < Math.max(before.length, after.length); i += 1) {
           if ((before[i] ?? "") !== (after[i] ?? "")) count += 1
         }
-        changes.push({ file: rel, lines: count })
+        changes.push({ file: rel, lines: count, ...(movedTitles.length > 0 ? { reordered: movedTitles } : {}) })
         changedLines += count
         pending.push({ file, text })
       }

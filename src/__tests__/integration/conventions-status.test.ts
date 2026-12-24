@@ -164,6 +164,37 @@ describe("collectIndexFindings 索引完整性", () => {
     expect(missing.join("\n")).toContain("缺失规范.md")
   })
 
+  it("分册条文未按 ID 升序时告警", () => {
+    const root = makeRoot("fxts-tk-charter-volume-order-")
+    makeCharter(root, {
+      rows: [
+        "| C-1 | 甲 | 做甲时：要求 | common | [common.md](./common.md) |",
+        "| C-2 | 乙 | 做乙时：要求 | common | [common.md](./common.md) |",
+      ],
+      history: ["| `C-1` | 初版 | 任务甲 |", "| `C-2` | 初版 | 任务乙 |"],
+      volumes: { "common.md": "# 通用规范\n\n## C-2. 乙\n\n乙\n\n## C-1. 甲\n\n甲\n" },
+    })
+    const messages = collectIndexFindings(readCarrier(root)).integrity.map((item) => item.message).join("\n")
+    expect(messages).toContain("分册 common.md 的条文顺序未按 ID 升序")
+  })
+
+  it("单一事实源指向分册缺条文标题或仍指向 AGENTS.md 时告警", () => {
+    const root = makeRoot("fxts-tk-charter-source-body-")
+    writeFileSync(join(root, "AGENTS.md"), "# 规则\n")
+    makeCharter(root, {
+      rows: [
+        "| C-1 | 示例 | 做示例时：条件 | common | [common.md](./common.md) |",
+        "| C-2 | 旧条 | 做旧条时：条件 | common | [AGENTS.md](../../AGENTS.md) |",
+        "| C-3 | 缺标题 | 做缺标题时：条件 | common | [common.md](./common.md) |",
+      ],
+      volumes: { "common.md": "# 通用规范\n\n## C-1. 示例\n" },
+    })
+    const messages = collectIndexFindings(readCarrier(root)).integrity.map((item) => item.message).join("\n")
+    expect(messages).toContain("条目 C-3 的「单一事实源」指向 .toolkit/charter/common.md，但分册缺少对应条文标题")
+    expect(messages).toContain("条目 C-2 的「单一事实源」仍指向 AGENTS.md")
+    expect(messages).not.toContain("条目 C-1 的「单一事实源」")
+  })
+
   it("当前语义超长条目触发 findSemanticOverLimit", () => {
     const root = makeRoot("fxts-tk-charter-limit-")
     const long = "做某事时：" + "很长的要求".repeat(Math.ceil(SEMANTIC_MAX_CHARS / 5) + 1)

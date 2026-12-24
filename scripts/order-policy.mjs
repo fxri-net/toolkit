@@ -7,6 +7,7 @@ export const ORDER_POLICY = [
   { id: "concept-catalog", surface: "概念目录与概念页", dimension: "参考序", check: "auto", basis: "分类序 + 名称拼音序" },
   { id: "skill-tables", surface: "技能表两处", dimension: "参考序", check: "auto", basis: "按名称升序，两处同序" },
   { id: "charter-index", surface: "公约索引", dimension: "参考序", check: "auto", basis: "C-id 数值升序" },
+  { id: "charter-volumes", surface: "公约分册条文", dimension: "参考序", check: "manual", basis: "C-id 数值升序；由 charter status / task check 共用判据机检，check-order 不重复解析" },
   { id: "reference-registry", surface: "参考实现注册表", dimension: "参考序", check: "auto", basis: "按概念 id 升序" },
   { id: "config-keys", surface: "配置键表", dimension: "参考序", check: "auto", basis: "按域分组，组内键升序；默认值表与定义表同序" },
   { id: "env-vars", surface: "环境变量表", dimension: "参考序", check: "auto", basis: "按变量名升序" },

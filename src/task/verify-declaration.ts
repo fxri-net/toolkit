@@ -27,6 +27,8 @@ export interface VerifyDeclaration {
   consistencyOn: VerifyTriggerOn[]
   testAliases: Record<string, string[]>
   testTriggers: VerifyTrigger[]
+  // 由仓库契约步骤覆盖的测试文件：不进入映射测试（默认 Vitest 配置可能排除它们）
+  repoCheckTests: string[]
 }
 
 export interface VerifyDeclarationResult {
@@ -34,7 +36,7 @@ export interface VerifyDeclarationResult {
   error: string | null
 }
 
-const TOP_KEYS = ["checks", "passWaivers", "consistencyOn", "testAliases", "testTriggers"]
+const TOP_KEYS = ["checks", "passWaivers", "consistencyOn", "testAliases", "testTriggers", "repoCheckTests"]
 const CHECK_KEYS = ["consistency", "selfCheck", "coverage"]
 const TRIGGER_ON: VerifyTriggerOn[] = ["sources", "docs", "skills", "templates"]
 const DEFAULT_CONSISTENCY_ON: VerifyTriggerOn[] = ["skills", "docs", "templates"]
@@ -118,7 +120,15 @@ export function validateVerifyDeclaration(raw: unknown): VerifyDeclarationResult
     consistencyOn = consistencyOnRaw as VerifyTriggerOn[]
   }
 
-  return { declaration: { checks, passWaivers, consistencyOn, testAliases, testTriggers }, error: null }
+  const repoCheckTestsRaw = raw.repoCheckTests
+  let repoCheckTests: string[] = []
+  if (repoCheckTestsRaw !== undefined) {
+    const parsed = readStringList(repoCheckTestsRaw, "repoCheckTests")
+    if (typeof parsed === "string") return fail(parsed)
+    repoCheckTests = parsed
+  }
+
+  return { declaration: { checks, passWaivers, consistencyOn, testAliases, testTriggers, repoCheckTests }, error: null }
 }
 
 // 读取项目声明：文件不存在视为「未声明」（各声明步骤跳过），存在则必须可解析且结构合规

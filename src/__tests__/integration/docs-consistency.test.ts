@@ -108,9 +108,10 @@ describe("文档一致性：规划态与执行态分离", () => {
   })
 
   it("规则层与发版技能都写明「不可逆动作须指令明确且对象唯一」", () => {
-    for (const file of ["docs/rules/ai.md", "AGENTS.md", "skills/fxri-release-changelog/SKILL.md"]) {
+    for (const file of ["docs/rules/ai.md", "skills/fxri-plan-task/references/gate-auth.md", "skills/fxri-release-changelog/SKILL.md"]) {
       expect(readDoc(file), `${file} 缺少不可逆动作授权口径`).toMatch(/不可逆[\s\S]{0,120}(对象唯一|唯一确定)/)
     }
+    expect(readDoc("AGENTS.md"), "AGENTS 未指向 gate-auth").toContain("gate-auth")
   })
 
   // 整理历史走过「先评估、后批准执行」路径却未取概念步骤：评估与执行两段都要有硬检查，映射要指向真实落地技能
@@ -382,7 +383,7 @@ describe("文档一致性：规划态与执行态分离", () => {
     const auth = readDoc("skills/fxri-plan-task/references/gate-auth.md")
     expect(auth, "gate-auth 未写结构化授权原则").toContain("只用结构化信号判定")
     expect(auth, "gate-auth 未禁止关键词白名单").toContain("禁止关键词白名单")
-    expect(readDoc("AGENTS.md"), "AGENTS 未写授权闸门结构化").toContain("授权闸门结构化")
+    expect(readDoc("AGENTS.md"), "AGENTS 未指向 gate-auth").toContain("gate-auth")
     for (const file of ["skills/fxri-base-safety/SKILL.md", "skills/fxri-release-changelog/SKILL.md"]) {
       expect(readDoc(file), `${file} 未同步结构化授权原则`).toContain("不按关键词白名单")
     }
@@ -622,7 +623,6 @@ describe("文档一致性：可见输出收尾", () => {
       expect(readDoc(file), `${file} 未同步不可逆动作回显口径`).toContain(phrase)
     }
     const agents = readDoc("AGENTS.md")
-    expect(agents, "AGENTS 未保留不可逆动作判据").toMatch(/不可逆[\s\S]{0,120}(对象唯一|唯一确定)/)
     expect(agents, "AGENTS 未指向 gate-auth").toContain("gate-auth")
     expect(agents, "AGENTS 仍在逐字复述回显细节").not.toContain(phrase)
   })

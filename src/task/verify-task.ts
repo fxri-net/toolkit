@@ -199,6 +199,7 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
   const { declaration } = loadVerifyDeclaration(cwd)
   const aliases = declaration?.testAliases ?? {}
   const triggers = declaration?.testTriggers ?? []
+  const repoCheckTests = new Set(declaration?.repoCheckTests ?? [])
   const index = testFileIndex(cwd)
   const sources = paths.filter((p) => /^src\/.+\.(ts|tsx)$/.test(p) && !/^src\/__tests__\//.test(p) && !/\.test\./.test(p))
   const tests = new Set<string>()
@@ -239,6 +240,8 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
       if (existsSync(`${cwd}/${test}`)) tests.add(test)
     }
   }
+  // 仓库契约测试由仓库契约步骤覆盖，不进入映射测试（默认 Vitest 配置可能排除它们，单独作为 filter 会报无测试文件）
+  for (const test of repoCheckTests) tests.delete(test)
   return { sources, tests: [...tests], docs, skills, templates, unmatched }
 }
 

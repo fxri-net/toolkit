@@ -18,6 +18,11 @@
     ]
   },
   "passWaivers": true,
+  "repoCheckTests": [
+    "src/__tests__/integration/docs-consistency.test.ts",
+    "src/__tests__/integration/concept-reference.test.ts",
+    "src/__tests__/integration/mapping-coverage.test.ts"
+  ],
   "testAliases": {
     "src/charter/cells.ts": [
       "src/__tests__/integration/charter.test.ts",
@@ -328,6 +333,13 @@
       "on": "skills",
       "tests": [
         "src/__tests__/integration/naming-prefix.test.ts"
+      ]
+    },
+    {
+      "prefix": "concepts/",
+      "tests": [
+        "src/__tests__/integration/concept.test.ts",
+        "src/__tests__/integration/concept-routing.test.ts"
       ]
     },
     {

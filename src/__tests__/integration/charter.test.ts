@@ -153,6 +153,23 @@ describe("项目公约路由与初始化", () => {
 })
 
 describe("项目公约形态归一与体检", () => {
+  it("format 按 ID 升序重排分册条文，报告记录移动标题行号", () => {
+    const root = tempDir("fxts-tk-charter-order-")
+    writeCharter(
+      root,
+      ["| C-1 | 甲 | 做甲时：要求 | common | [common.md](./common.md) |", "| C-2 | 乙 | 做乙时：要求 | common | [common.md](./common.md) |"],
+      { "common.md": ["# 通用", "", "## C-2. 乙", "", "乙", "", "## C-1. 甲", "", "甲", ""].join("\n") },
+    )
+    const check = formatCharter(root, { check: true })
+    expect(check.status).toBe("needs-format")
+    const formatted = formatCharter(root)
+    expect(formatted.status).toBe("formatted")
+    expect(formatted.changes.find((item) => item.file.endsWith("common.md"))?.reordered).toEqual([3, 7])
+    const after = readFileSync(join(root, ".toolkit", "charter", "common.md"), "utf8")
+    expect(after.indexOf("## C-1. 甲")).toBeLessThan(after.indexOf("## C-2. 乙"))
+    expect(formatCharter(root).status).toBe("already-compact")
+  })
+
   it("format --check 只读报出需归一项，format 写回紧凑表格后再次检查通过", () => {
     const root = tempDir("fxts-tk-charter-")
     writeCharter(root, ["|  C-1  |  规则  |  语义  |  common  |  -  |"], { "common.md": "正文\n" })

@@ -3,7 +3,7 @@
 import { describe, it, expect, afterAll } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
-import { compactMarkdown, compactTableLine, filledTableLines, listMarkdownFiles } from "../../charter/compact"
+import { compactMarkdown, compactTableLine, filledTableLines, listMarkdownFiles, sortVolumeSections, volumeOrderIssues } from "../../charter/compact"
 import { tempDir } from "../helpers"
 
 // 各用例独立建临时目录，结束后统一清理
@@ -121,6 +121,18 @@ describe("filledTableLines 填充态检出", () => {
   it("分隔行横线偏离紧凑形态时命中", () => {
     expect(filledTableLines("| a | b |\n| ---- | -------- |")).toEqual([2])
     expect(filledTableLines("| a | b |\n| --- | --- |")).toEqual([])
+  })
+})
+
+describe("分册条文顺序", () => {
+  it("乱序分册按 ID 数值升序重排，保留前言与代码块并返回移动标题行号", () => {
+    const src = ["# 通用规范", "", "> 归属：common", "", "## C-3. 丙", "", "丙正文", "", "## C-1. 甲", "", "甲正文", "", "```md", "## C-9. 示例", "```", "", "## C-2. 乙", "", "乙正文", ""].join("\n")
+    expect(volumeOrderIssues(src).length).toBeGreaterThan(0)
+    const sorted = sortVolumeSections(src)
+    expect(sorted.content).toBe(["# 通用规范", "", "> 归属：common", "", "## C-1. 甲", "", "甲正文", "", "```md", "## C-9. 示例", "```", "", "## C-2. 乙", "", "乙正文", "", "## C-3. 丙", "", "丙正文", ""].join("\n"))
+    expect(sorted.moved).toEqual([5, 9, 17])
+    expect(volumeOrderIssues(sorted.content)).toEqual([])
+    expect(sortVolumeSections(sorted.content)).toEqual({ content: sorted.content, moved: [] })
   })
 })
 

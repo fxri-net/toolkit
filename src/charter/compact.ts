@@ -75,3 +75,51 @@ export function listMarkdownFiles(root: string): string[] {
   walk(root)
   return files.sort()
 }
+
+// 分册条文小节：`## C-<n>. 名称` 独占一行；start / end 为行下标（end 不含）
+export interface VolumeSection {
+  id: string
+  start: number
+  end: number
+}
+
+const VOLUME_HEADING_RE = /^##\s+(C-\d+)\.\s/
+
+// 解析分册内条文小节：忽略 fenced code block 与前言；按出现顺序返回
+export function volumeSections(content: string): VolumeSection[] {
+  const lines = content.split(/\r?\n/)
+  const mask = buildOutsideFenceMask(lines)
+  const heads: Array<{ id: string; start: number }> = []
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!mask[i]) continue
+    const matched = VOLUME_HEADING_RE.exec(lines[i] ?? "")
+    if (matched) heads.push({ id: matched[1] ?? "", start: i })
+  }
+  return heads.map((head, index) => ({ id: head.id, start: head.start, end: heads[index + 1]?.start ?? lines.length }))
+}
+
+// 分册条文顺序缺陷：相邻小节的 ID 数值未严格递增（如 C-88 在 C-26 之前）
+export function volumeOrderIssues(content: string): Array<{ prev: string; next: string }> {
+  const sections = volumeSections(content)
+  const issues: Array<{ prev: string; next: string }> = []
+  for (let i = 1; i < sections.length; i += 1) {
+    const prev = sections[i - 1]
+    const next = sections[i]
+    if (!prev || !next) continue
+    if (Number(prev.id.slice(2)) > Number(next.id.slice(2))) issues.push({ prev: prev.id, next: next.id })
+  }
+  return issues
+}
+
+// 分册条文按 ID 数值升序重排：只搬整节（标题 + 正文 + 尾随空行），保留前言与代码块；moved 为位置变化的标题原 1 基行号
+export function sortVolumeSections(content: string): { content: string; moved: number[] } {
+  const sections = volumeSections(content)
+  if (sections.length <= 1 || volumeOrderIssues(content).length === 0) return { content, moved: [] }
+  const lines = content.split(/\r?\n/)
+  const eol = content.includes("\r\n") ? "\r\n" : "\n"
+  const prefix = lines.slice(0, sections[0]?.start ?? 0)
+  const sorted = [...sections].sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)))
+  const moved = sections.filter((section, index) => sorted[index]?.start !== section.start).map((section) => section.start + 1)
+  const body = sorted.flatMap((section) => lines.slice(section.start, section.end))
+  return { content: [...prefix, ...body].join(eol), moved }
+}

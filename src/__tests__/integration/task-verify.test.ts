@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { canonicalCwdPath, createDefaultRunner, defaultRunner, formatVerifySummaryLine, hasLocalBin, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../../task/verify-task"
+import { validateVerifyDeclaration } from "../../task/verify-declaration"
 import { verifyNoticeLines } from "../../task/verify-notice"
 import { markPlanShown } from "../../task/plan"
 import { tempDir } from "../helpers"
@@ -49,6 +50,23 @@ describe("改动面验收", () => {
     const plan = planAffected(["src/__tests__/missing.test.ts"], dir)
     expect(plan.tests).toEqual([])
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("声明的仓库契约测试不进入映射测试", () => {
+    const dir = tempDir("fxts-tk-affected-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    writeFileSync(join(dir, "src", "__tests__", "repo.test.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "only.test.ts"), "")
+    writeDeclaration(dir, { repoCheckTests: ["src/__tests__/repo.test.ts"] })
+    expect(planAffected(["src/__tests__/repo.test.ts"], dir).tests).toEqual([])
+    expect(planAffected(["src/__tests__/repo.test.ts", "src/__tests__/only.test.ts"], dir).tests).toEqual(["src/__tests__/only.test.ts"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("repoCheckTests 非法形态使声明校验失败", () => {
+    const result = validateVerifyDeclaration({ repoCheckTests: [] })
+    expect(result.declaration).toBeNull()
+    expect(result.error).toContain("repoCheckTests")
   })
 
   it("config-plan 按别名映射到 upgrade 测试，不列 unmatched", () => {

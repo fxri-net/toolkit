@@ -67,14 +67,16 @@ toolkit charter upgrade               # 执行旧数据迁移（保留条目、�
 - 扫描各生效层的 `index.md`、主题分册、`history.md` 与 `retired.md`（跳过 fenced code block），把表格行压成紧凑形态（单元格间单空格）。
 - 索引表另做可确定单元格归一：单一事实源的可解析 `.md` 转为相对链接，归属去反引号与链接包裹，规则列去首尾引号；当前语义缺全角冒号或写成纯指针只告警不改写。
 - 单一事实源支持 Markdown 链接、行内代码、裸路径及 `+`、顿号、逗号分隔的多个来源。链接目标相对索引所在目录解析；裸路径先按显式 `./`、`../`，再按项目根与公约目录兼容查找。链接显示文字不重复作为路径，同一目标只告警一次。
+- 分册条文按 C-id 数值升序重排：只搬 `## C-<n>.` 整节（保留前言与代码块），幂等；`--check` 检出需重排时退出 1；`changes[]` 的 `reordered` 记录移动的条文标题原行号。
 - 远端地址、页内锚点、通配符、绝对路径与 `<组织>/<项目>` 这类未填写占位符不做本地存在性检查；其他相对来源不存在时列入 `warnings` 只报不改，不写出死链。`history.md`、`retired.md` 与分册只做表格紧凑，不改单元格语义。
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--check` 只读校验（需归一时退出码 1），`--dry-run` 预演，`--format json` 输出统一信封。
-- `data` 含 `status`（`already-compact` / `needs-format` / `formatted`）、`target`、`files`、`changedFiles`、`changedLines`、`changes[]`（`file`、`lines`）与 `warnings[]`。
+- `data` 含 `status`（`already-compact` / `needs-format` / `formatted`）、`target`、`files`、`changedFiles`、`changedLines`、`changes[]`（`file`、`lines`、可选 `reordered`）与 `warnings[]`。
 
 ### 只读体检（status）
 
 - 参数：`--path <path>` 指定目标路径（默认当前目录），`--format json` 输出统一信封。
-- 体检项覆盖：旧任务区公约残留（告警含运行 `toolkit charter upgrade` 迁移与 2.1 移除说明）、旧版规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；索引完整性（ID 形态与重复、归属悬空、分册孤立、退休重叠、单一事实源断链）、`history.md` / `retired.md` 表头与单元格形态偏离、「当前语义」超长与索引表之后的其他章节与 `toolkit task check` 共用同一判据；新旧载体并存时提示旧载体待清理。
+- 体检项覆盖：旧任务区公约残留（含 `toolkit charter upgrade` 迁移与 2.1 移除提示）、旧规范入口壳残留、`AGENTS.md` 旧指针块残留、`index.md` 缺失或形态异常、`.gitignore` 覆盖 `.toolkit/charter/`；索引完整性（ID 形态与重复、归属悬空、分册孤立、退休重叠、单一事实源断链、指向分册缺条文标题、通用条目仍指向 AGENTS.md）、`history.md` / `retired.md` 形态偏离、「当前语义」超长与索引表之后的其他章节与 `toolkit task check` 共用同一判据；新旧载体并存时提示。
+- 分册条文顺序按 C-id 数值升序检查：乱序由 `charter status` 与 `task check` 软告警，`charter format` 可归一。
 - `data` 含 `initialized`、`target`、`layers[]`（`dir`、`legacy`、`markerVersion`、`entries`、`topics[]`）、`items[]`（`level`、`scope`、`message`）、`warnings`、`summary` 与 `pointer`（`enabled`、`agents[]`、`drift[]`）。
 - 文本首行给一句话结论，再列生效链、指针状态与逐条体检项；JSON 的体检项同时映射到顶层 `issues`。体检只读、不阻断，未找到公约且无待处理项时只回单条结论。
 

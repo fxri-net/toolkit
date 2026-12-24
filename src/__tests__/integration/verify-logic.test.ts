@@ -1,12 +1,25 @@
 // 构建触发面：测试文件不触发构建，源码、构建配置与 tsconfig 仍触发
 import { describe, expect, it } from "vitest"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, canonicalCwdPath, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesRepoCheckSurface, touchesSurface } from "../../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, canonicalCwdPath, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, REPO_CHECK_FILES, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesRepoCheckSurface, touchesSurface } from "../../../scripts/verify-logic.mjs"
 import { canonicalCwdPath as taskCanonicalCwdPath, localNodeToolEntry, runAffected, type Runner } from "../../task/verify-task"
 import { tempDir } from "../helpers"
 
 describe("task verify 映射测试调用", () => {
+  it("仓库契约测试声明与 REPO_CHECK_FILES 的测试文件项一致", () => {
+    const declaration = JSON.parse(readFileSync(join(process.cwd(), "scripts", "task-verify.json"), "utf8")) as { repoCheckTests?: string[] }
+    expect(declaration.repoCheckTests ?? []).toEqual(REPO_CHECK_FILES.filter((file: string) => file.endsWith(".test.ts")))
+  })
+
+  it("concepts 改动映射到概念测试与路由测试", () => {
+    const declaration = JSON.parse(readFileSync(join(process.cwd(), "scripts", "task-verify.json"), "utf8")) as {
+      testTriggers?: Array<{ prefix?: string; tests: string[] }>
+    }
+    const trigger = (declaration.testTriggers ?? []).find((item) => item.prefix === "concepts/")
+    expect(trigger?.tests ?? []).toEqual(["src/__tests__/integration/concept.test.ts", "src/__tests__/integration/concept-routing.test.ts"])
+  })
+
   it("存在本地 vitest 入口时以 node 直启并保留覆盖率与套件参数", async () => {
     const dir = tempDir("fxts-tk-verify-runner-")
     try {
