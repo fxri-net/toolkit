@@ -1,5 +1,6 @@
 // 验证凭证：面归属、惰性面、指纹与可复用判定；期望值直接调用真实实现，不复刻转换逻辑
 import { join } from "node:path"
+import { existsSync, readdirSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { isVersionOnlyPackageChange } from "../../../scripts/release-surface.mjs"
 import {
@@ -38,6 +39,7 @@ describe("验证凭证面归属", () => {
     // 更新日志属版本产物（惰性面），不参与 docs 面指纹
     expect(faceOf("CHANGELOG.md")).toBe("release")
     expect(faceOf("docs/changelog.md")).toBe("release")
+    expect(faceOf("docs/changelog/1.x.md")).toBe("release")
     expect(faceOf("src/__tests__/a.test.ts")).toBe("code")
   })
 
@@ -50,8 +52,21 @@ describe("验证凭证面归属", () => {
     expect(isLazyPath("package.json")).toBe(true)
     expect(isLazyPath("CHANGELOG.md")).toBe(true)
     expect(isLazyPath("docs/changelog.md")).toBe(true)
+    expect(isLazyPath("docs/changelog/1.x.md")).toBe(true)
     expect(isLazyPath(".changeset/a.md")).toBe(true)
     expect(isLazyPath("src/cli.ts")).toBe(false)
+  })
+
+  it("镜像归档目录下的全部文件均归入 release 惰性面", () => {
+    const dir = "docs/changelog"
+    expect(existsSync(dir)).toBe(true)
+    const files = readdirSync(dir).filter((name) => name.endsWith(".md"))
+    expect(files.length).toBeGreaterThan(0)
+    for (const name of files) {
+      const rel = `${dir}/${name}`
+      expect(faceOf(rel)).toBe("release")
+      expect(isLazyPath(rel)).toBe(true)
+    }
   })
 })
 

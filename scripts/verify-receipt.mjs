@@ -12,7 +12,7 @@ export const FACES = [
   { id: "docs", prefixes: ["docs/"], files: ["README.md", "AGENTS.md"] },
   { id: "skills", prefixes: ["skills/"] },
   { id: "templates", prefixes: ["templates/"] },
-  { id: "release", prefixes: [".changeset/"], files: ["CHANGELOG.md", "docs/changelog.md"] },
+  { id: "release", prefixes: [".changeset/", "docs/changelog/"], files: ["CHANGELOG.md", "docs/changelog.md"] },
 ]
 
 // 面归属：只给纯面步骤打标，跨面与秒级检查保持每次执行；步骤受多面影响时列出全部面，全部可复用才跳过

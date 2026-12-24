@@ -133,6 +133,19 @@ const ciCommit = requireCi ? picked.commit : ""
 const dirty = requireCi ? workingTreeDirty() : []
 const verdict = evaluatePreflight({ faceState, ci, dirty })
 
+// 发布产物一致性：镜像归档页与根 CHANGELOG 不一致时阻断，避免依赖 CI 事后发现
+const mirrorCheck = spawnSync(process.execPath, [join(root, "dist", "cli.js"), "release", "mirror", "--check"], {
+  cwd: root,
+  encoding: "utf8",
+})
+if (mirrorCheck.status !== 0) {
+  console.log("发布产物一致性：CHANGELOG 镜像不一致")
+  const detail = `${mirrorCheck.stdout ?? ""}${mirrorCheck.stderr ?? ""}`.trim()
+  if (detail) console.log(detail)
+  process.exit(1)
+}
+console.log("发布产物一致性：CHANGELOG 镜像一致")
+
 console.log("发版预检：")
 for (const face of FACES) {
   const state = faceState.get(face.id)
