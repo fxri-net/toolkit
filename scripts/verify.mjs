@@ -6,14 +6,15 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { runChild } from "./child-process.mjs"
-import { blockingOnlyActiveTasks, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { blockingOnlyActiveTasks, canonicalCwdPath, duplicateStepDefinitions, ensureCanonicalCwd, failedTestFilesFromReport, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
 // 单一门禁真源：本仓库全部验收步骤由本脚本定义并按序执行，本地与各 CI 平台（GitHub Actions / GitLab CI）共用同一份清单。
 // 目的：消除「各写一份步骤清单、彼此漂移」的结构性问题，使「本地自检通过、CI 才暴露」在清单层面不可能发生。
 // 本文件不入 npm 包（files 白名单不含 scripts）
-const root = dirname(dirname(fileURLToPath(import.meta.url)))
+ensureCanonicalCwd()
+const root = canonicalCwdPath(dirname(dirname(fileURLToPath(import.meta.url))))
 const isWindows = process.platform === "win32"
 const require = createRequire(import.meta.url)
 
@@ -448,6 +449,8 @@ const parallelSteps = [
   // 派生点自检：生成器清单与自动修复共用 scripts/derived-points.mjs，避免步骤枚举两处维护
   { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
   { id: "ci-independence", label: "CI 双平台独立性", args: ["scripts/check-ci-independence.mjs"] },
+  // 仓库契约检查：文档一致性 / 概念参考路径校验（从产品单测迁出，由 verify 静态步骤单次执行）
+  { id: "docs-consistency", label: "仓库契约检查（文档一致性 / 概念参考）", tool: "vitest", args: ["run", "--config", "vitest.repo.config.ts"], skip: touched(["docs/", "skills/", "templates/", "concepts/"], ["README.md"]) ? undefined : "未触及文档 / 技能 / 模板 / 概念" },
   // 仓库自检：文本落盘形态（无 BOM、LF 行尾、末尾恰好一个换行）；不按改动面裁剪，逐文件读盘开销为毫秒级
   { id: "text-form", label: "文本形态（BOM / 行尾 / 末尾换行）", args: ["scripts/check-text-form.mjs"] },
   { id: "version-markers", label: "版本标记统一两段式", args: ["scripts/check-version-markers.mjs"] },

@@ -330,3 +330,18 @@ export function preflightWorktreeGuard(before, after) {
   if (before === after) return { ok: true, detail: "预检期间工作区受控文件未变化" }
   return { ok: false, detail: "预检期间工作区受控文件发生变化（请检查预检步骤是否含 --fix / --ignore 等写副作用参数或外部工具自动回写）" }
 }
+
+// Windows 工作目录盘符大小写规范化：Vite/Vitest/VitePress 按 cwd 解析模块 ID，小写盘符会让 mock 与临时模块解析失配
+export function canonicalCwdPath(dir, platform = process.platform) {
+  if (platform !== "win32") return dir
+  const matched = /^([a-z]):/.exec(dir)
+  return matched ? `${matched[1].toUpperCase()}:${dir.slice(2)}` : dir
+}
+
+// 把当前进程工作目录的盘符统一为大写；仅调整盘符大小写，不解析符号链接，避免改变用户路径语义
+export function ensureCanonicalCwd() {
+  const current = process.cwd()
+  const canonical = canonicalCwdPath(current)
+  if (canonical !== current) process.chdir(canonical)
+  return process.cwd()
+}

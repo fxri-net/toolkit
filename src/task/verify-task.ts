@@ -133,18 +133,26 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
   return { sources, tests: [...tests], docs, skills, templates, unmatched }
 }
 
+// Windows 工作目录盘符大小写规范化：Vite/Vitest/VitePress 按 cwd 解析模块 ID，小写盘符会让 mock 与临时模块解析失配
+export function canonicalCwdPath(dir: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== "win32") return dir
+  const matched = /^([a-z]):/.exec(dir)
+  return matched ? `${matched[1]!.toUpperCase()}:${dir.slice(2)}` : dir
+}
+
 // 默认执行器工厂：stream 为真时实时转发并带心跳，否则只捕获，供 JSON 模式与测试使用
 export function createDefaultRunner(options: VerifyStreamOptions = {}, stream = false): Runner {
   return async (command, args, cwd, meta) => {
+    const workdir = canonicalCwdPath(cwd)
     const bare = !/[/\\]/.test(command)
     const name = command.replace(/\.(cmd|bat)$/i, "")
-    const local = process.platform === "win32" ? join(cwd, "node_modules", ".bin", `${name}.cmd`) : join(cwd, "node_modules", ".bin", name)
+    const local = process.platform === "win32" ? join(workdir, "node_modules", ".bin", `${name}.cmd`) : join(workdir, "node_modules", ".bin", name)
     const finalCommand = bare && existsSync(local) ? local : command
     const needsShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(finalCommand)
     const result = await runChild({
       command: finalCommand,
       args,
-      cwd,
+      cwd: workdir,
       shell: needsShell,
       mode: stream ? "live" : "capture",
       stdoutSink: options.stdoutSink,

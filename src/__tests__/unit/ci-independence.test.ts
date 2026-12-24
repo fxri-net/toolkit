@@ -1,6 +1,4 @@
-// CI 双平台独立性校验：两个平台各自在每次推送执行完整门禁，不允许跨平台依赖产物或结果
-import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+// CI 双平台独立性校验器单测：只用固定样例验证检查逻辑，真实仓库配置由 scripts/check-ci-independence.mjs 步骤单次校验
 import { describe, expect, it } from "vitest"
 import { checkCiIndependenceContent } from "../../../scripts/check-ci-independence.mjs"
 
@@ -28,20 +26,9 @@ pages:
     - echo pages
 `
 
-// 读取仓库当前全部 GitHub 工作流文本，供独立性与禁定时补全量校验使用
-function readWorkflows() {
-  const dir = ".github/workflows"
-  return readdirSync(dir)
-    .filter((name) => /\.ya?ml$/i.test(name))
-    .map((name) => ({ name, content: readFileSync(join(dir, name), "utf8") }))
-}
-
 describe("CI 双平台独立性校验", () => {
-  it("两个平台各自完整执行 pnpm verify 时通过，仓库当前配置也通过", () => {
+  it("两个平台各自完整执行 pnpm verify 时通过", () => {
     expect(checkCiIndependenceContent({ github: okGithub, gitlab: okGitlab })).toEqual([])
-    const github = readFileSync(".github/workflows/ci.yml", "utf8")
-    const gitlab = readFileSync(".gitlab-ci.yml", "utf8")
-    expect(checkCiIndependenceContent({ github, gitlab, workflows: readWorkflows() })).toEqual([])
   })
 
   it("缺少完整全量或裁剪为子集时报错", () => {
@@ -95,14 +82,5 @@ describe("CI 双平台独立性校验", () => {
       gitlab: okGitlab,
     })
     expect(missingNeeds.join("\n")).toContain("凭证作业 ci-gate 的 needs 未覆盖 windows")
-  })
-
-  it("每次推送在三个平台执行完整测试矩阵，仓库无夜间测试工作流", () => {
-    const github = readFileSync(".github/workflows/ci.yml", "utf8")
-    expect(github).not.toContain("--tests-focused")
-    expect(github.match(/pnpm verify --tests-only/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
-    expect(github).toContain("needs: [check, pack, node18, windows, macos, node24]")
-    const names = readWorkflows().map((workflow) => workflow.name)
-    expect(names).not.toContain("nightly.yml")
   })
 })

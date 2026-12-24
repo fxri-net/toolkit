@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createDefaultRunner, defaultRunner, formatVerifySummaryLine, hasLocalBin, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../../task/verify-task"
+import { canonicalCwdPath, createDefaultRunner, defaultRunner, formatVerifySummaryLine, hasLocalBin, planAffected, runAffected, verifyTask, type Runner, type StepProgressEvent } from "../../task/verify-task"
 import { verifyNoticeLines } from "../../task/verify-notice"
 import { markPlanShown } from "../../task/plan"
 import { tempDir } from "../helpers"
@@ -777,5 +777,12 @@ describe("改动面验收", () => {
     const targets = new Set<string>([...Object.values(raw.testAliases).flat(), ...raw.testTriggers.flatMap((item) => item.tests)])
     expect(targets.size).toBeGreaterThan(0)
     for (const target of targets) expect(existsSync(target), target).toBe(true)
+  })
+})
+
+describe("任务验收执行器工作目录规范化", () => {
+  it("win32 下把子进程 cwd 盘符统一为大写，避免 Vite 系工具模块解析失配", () => {
+    expect(canonicalCwdPath("d://repo//dir", "win32")).toBe("D://repo//dir")
+    expect(canonicalCwdPath("/repo/dir", "linux")).toBe("/repo/dir")
   })
 })

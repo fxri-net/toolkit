@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "../../../scripts/verify-logic.mjs"
+import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, canonicalCwdPath, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "../../../scripts/verify-logic.mjs"
 import { localNodeToolEntry, runAffected, type Runner } from "../../task/verify-task"
 import { tempDir } from "../helpers"
 
@@ -414,5 +414,13 @@ describe("提交归档路径判定", () => {
   it("自定义任务区不把旧默认路径当归档", () => {
     expect(hasArchiveChange([".tasks/archive/202612/20261216.md"], "custom/tasks")).toBe(false)
     expect(hasArchiveChange(["skills/README.md"], ".toolkit/task")).toBe(false)
+  })
+})
+
+describe("Windows 工作目录盘符规范化", () => {
+  it("win32 下仅把盘符小写转大写，其余路径字符保持原样", () => {
+    expect(canonicalCwdPath("d://repo//dir", "win32")).toBe("D://repo//dir")
+    expect(canonicalCwdPath("C://repo//Dir", "win32")).toBe("C://repo//Dir")
+    expect(canonicalCwdPath("d://repo//dir", "linux")).toBe("d://repo//dir")
   })
 })
