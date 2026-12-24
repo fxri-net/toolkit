@@ -38,7 +38,7 @@ title: 退出码与解析错误
 
 toolkit 不注册 SIGTERM / SIGKILL 等信号处理器：进程被外部终止时退出码不由 toolkit 决定，由 shell 按「128 + 信号编号」呈现（SIGTERM → `143`、SIGKILL → `137`）。`timeout` 命令超时返回的 `124` 同样属其自身约定，不是 toolkit 的输出。`130` 只代表「在交互提示中按 Ctrl+C」，不代表任何 SIGINT 都会被转换成 `130`。
 
-`release publish` 与 `release changeset add / status / pre / tag / init` 透传 changesets：子进程退出码原样返回，子进程被信号终止时返回 `128 + 信号编号`，不再一律包装成 `1`。
+`release publish` 优先执行项目声明的发布脚本（经 shell 调用，退出码原样返回，子进程被信号终止时返回 `128 + 信号编号`）；未声明时与 `release changeset add / status / pre / tag / init` 一样透传 changesets，退出码口径相同，不再一律包装成 `1`。
 
 标准输出管道被下游提前关闭（如 `toolkit --help | head -1`）时按断管处理，静默以 `0` 退出，不打印堆栈。
 

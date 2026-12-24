@@ -46,6 +46,41 @@ const runChangeset = (cmd: string[]) => {
   if (code !== EXIT.OK) process.exit(code)
 }
 
+// 读取项目清单：发布入口解析用（scripts 与 packageManager 声明），缺失或解析失败按未声明处理
+function readProjectManifest(): { packageManager?: string; scripts?: Record<string, string> } {
+  try {
+    return JSON.parse(readTextFile(join(process.cwd(), "package.json")).replace(/^\uFEFF/, "")) as {
+      packageManager?: string
+      scripts?: Record<string, string>
+    }
+  } catch {
+    return {}
+  }
+}
+
+// 项目声明的发布脚本：优先 release 聚合脚本，其次 publish 脚本；未声明返回 null
+function resolvePublishScript(manifest: { scripts?: Record<string, string> }): string | null {
+  const scripts = manifest.scripts ?? {}
+  for (const name of ["release", "publish"]) {
+    if (typeof scripts[name] === "string" && scripts[name].trim() !== "") return name
+  }
+  return null
+}
+
+// 包管理器名取自 packageManager 声明（pnpm@10.34.4 → pnpm）；缺省或未知用 npm
+function resolvePackageManager(manifest: { packageManager?: string }): string {
+  const name = manifest.packageManager?.split("@")[0]
+  return name === "pnpm" || name === "yarn" || name === "npm" ? name : "npm"
+}
+
+// 经 shell 执行项目声明的发布脚本：Windows 走 cmd，避免 Node 直接 spawn 裸 pnpm 时 corepack shim 相对路径解析失败
+function runProjectPublish(script: string, pm: string, args: string[]): void {
+  const runArgs = args.length > 0 ? ["run", script, "--", ...args] : ["run", script]
+  const res = spawnSync(pm, runArgs, { stdio: "inherit", shell: true })
+  const code = childExitCode(res)
+  if (code !== EXIT.OK) process.exit(code)
+}
+
 // 检测 active 是否有未归档任务：任务区可外置或改名，按配置解析；未迁移旧目录同样计入
 function hasActiveTasks(dirs = resolveTaskReadDirs()): boolean {
   return dirs.some((dir) => listTaskFiles(join(dir, "active")).length > 0)
@@ -325,15 +360,21 @@ export function registerChangelogCommands(program: Command): void {
       runChangelogMirror(options)
     })
 
-  // 发布：显式命令即授权，参数原样透传 changesets
+  // 发布：显式命令即授权；优先执行项目声明的发布脚本，未声明时透传 changesets
   changelogCmd
     .command("publish")
-    .description("发布已升版产物（透传给 changesets publish）")
+    .description("发布已升版产物（优先执行项目声明的 release / publish 脚本，未声明时透传给 changesets publish）")
     .allowUnknownOption(true)
     .allowExcessArguments(true)
-    .argument("[args...]", "透传给 changesets 的参数")
+    .argument("[args...]", "透传给发布入口的参数")
     .action(async (args: string[]) => {
       if (!(await ensureProjectSelected())) return
+      const manifest = readProjectManifest()
+      const script = resolvePublishScript(manifest)
+      if (script !== null) {
+        runProjectPublish(script, resolvePackageManager(manifest), args ?? [])
+        return
+      }
       runChangeset(["publish", ...(args ?? [])])
     })
 

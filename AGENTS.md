@@ -24,10 +24,12 @@
 - 全量门禁的真正源是 `scripts/verify.mjs`，本地调用为 `pnpm verify --full`，放行参数与缺口说明见脚本帮助；步骤定义、裁剪参数与流水线判别以本脚本为准。
 - 全量门禁只在发版等不可逆流程前跑一次；任务循环只跑 `task verify`，归档前只做秒级自检（`pnpm check:derived` 与 `node dist/cli.js task check`）。
 - 业务面提交必须走 `node dist/cli.js task commit`；任务流程适用面以 `skills/fxri-plan-task/references/scope.md` 为唯一判定。
-- 门禁默认阻断；豁免须在任务档写入用户原句与授权；类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免；检查项以 `src/gate/registry.ts` 为单一真源。
+- 门禁默认阻断；豁免须在任务档写入用户原句与授权；类型 / 单测 / 覆盖率 / 隐私 / 破坏性删除等硬门不可豁免。
+- 检查项以 `src/gate/registry.ts` 为单一真源。
 - 类型检查与静态检查属门禁步骤，不得用 lint / build 替代（C-13）。
 - 派生点在动手阶段一次补齐（C-61 / C-82）。
-- 检查一次列全、修复一次改完；验收与提交用 `&&` 串联失败即止，只报首个问题或逐条试错视为流程缺陷；环境抖动重试一次再判。
+- 检查一次列全、修复一次改完；验收与提交用 `&&` 串联失败即止，只报首个问题或逐条试错视为流程缺陷。
+- 环境抖动重试一次再判。
 - 门禁步骤的跳过与触达条件单源等要求见 C-93。
 - 长耗时子进程输出与超时边界遵循 C-88。
 - 覆盖率阈值、多版本矩阵入口与验证凭证分别以 `scripts/check-coverage.mjs`、`node scripts/smoke-versions.mjs`、`scripts/verify.mjs --status` 为准。

@@ -21,7 +21,7 @@ toolkit release check --all          # 审计全部历史版本块的分区、�
 toolkit release mirror               # 生成/更新文档站更新日志镜像
 toolkit release mirror --check       # 逐页比对（主页 + 归档页），不写文件
 toolkit release mirror --dry-run     # 只列出将写入与清理的文件
-toolkit release publish              # 发布已升版产物（透传给 changesets）
+toolkit release publish              # 优先执行项目声明的 release / publish 脚本，未声明时透传给 changesets
 toolkit release changeset add        # 创建变更集（透传给 changesets）
 toolkit release changeset list       # 待发布变更集只读简表
 toolkit release changeset status     # 待发布变更集状态（透传给 changesets）
@@ -30,6 +30,8 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 `status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写；`check` 只读校验最新版本块的结构（三段式 + 可选本仓变化段）、版本意图与体量，失败设非零退出码，「亮点不足」只提示、不影响退出码。
 
 `changeset add` / `changeset status` 的参数原样透传给 changesets；`changeset list` 为只读简表，与 `status` 概览同源。`status` / `changeset list` 的 `--format json` 走统一信封（`data` 内含 `total` / `changesets`）；`changeset add` / `status` 属透传数据流，保持 changesets 自身的输出格式，不套信封。
+
+`release publish` 优先读取项目 `package.json` 的 `release` / `publish` 脚本，按 `packageManager` 声明的包管理器经 shell 执行并透传参数与退出码；未声明发布脚本时回退 changesets publish 透传。
 
 `release status` 现为只读概览，不再是 changesets 透传；旧写法 `changelog version` / `format` / `doc` / `add` 仍可用，命中时 stderr 给出弃用提示，后续版本移除。
 

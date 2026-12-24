@@ -641,3 +641,68 @@ describe("顶层命令与外部域", () => {
     expect(text).toContain("软链落点")
   })
 })
+
+// release publish 优先执行项目声明的发布脚本：经 shell 调用本机包管理器，避免 Windows 下直接 spawn 裸 pnpm 失败
+describe("release publish 项目声明入口", () => {
+  const publishProject = join(sandbox, "publish-project")
+
+  async function inProject(run: () => Promise<void>): Promise<void> {
+    const cwd = process.cwd()
+    process.chdir(publishProject)
+    try {
+      await run()
+    } finally {
+      process.chdir(cwd)
+    }
+  }
+
+  it("声明 release 脚本时经 shell 执行并透传参数", async () => {
+    rmSync(publishProject, { recursive: true, force: true })
+    mkdirSync(publishProject, { recursive: true })
+    writeFileSync(
+      join(publishProject, "package.json"),
+      JSON.stringify({ packageManager: "pnpm@10.34.4", scripts: { release: "pnpm build && pnpm publish" } }),
+      "utf8",
+    )
+    const { spawnSync } = await import("node:child_process")
+    const mocked = vi.mocked(spawnSync)
+    mocked.mockClear()
+    await inProject(async () => {
+      await runCli(["release", "publish", "--dry-run"])
+    })
+    expect(mocked).toHaveBeenCalledWith("pnpm", ["run", "release", "--", "--dry-run"], expect.objectContaining({ shell: true, stdio: "inherit" }))
+  })
+
+  it("未声明发布脚本时回退透传 changesets publish", async () => {
+    rmSync(publishProject, { recursive: true, force: true })
+    mkdirSync(publishProject, { recursive: true })
+    writeFileSync(join(publishProject, "package.json"), JSON.stringify({ name: "no-publish-script" }), "utf8")
+    const { spawnSync } = await import("node:child_process")
+    const mocked = vi.mocked(spawnSync)
+    mocked.mockClear()
+    await inProject(async () => {
+      await runCli(["release", "publish"])
+    })
+    const call = mocked.mock.calls.at(-1)
+    expect(call?.[0]).toBe(process.execPath)
+    expect(call?.[1]).toContain("publish")
+  })
+
+  it("声明脚本退出码与信号退出原样透传", async () => {
+    rmSync(publishProject, { recursive: true, force: true })
+    mkdirSync(publishProject, { recursive: true })
+    writeFileSync(join(publishProject, "package.json"), JSON.stringify({ scripts: { release: "x" } }), "utf8")
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never)
+    harness.childState.spawnSync = { status: 7, signal: null }
+    await inProject(async () => {
+      await runCli(["release", "publish"])
+    })
+    expect(exit).toHaveBeenCalledWith(7)
+    exit.mockClear()
+    harness.childState.spawnSync = { status: null, signal: "SIGTERM" }
+    await inProject(async () => {
+      await runCli(["release", "publish"])
+    })
+    expect(exit).toHaveBeenCalledWith(143)
+  })
+})
