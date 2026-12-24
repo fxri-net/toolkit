@@ -48,7 +48,8 @@
         { "id": "generated-mirror", "name": "生成物镜像", "summary": "由单源生成文档或数据块，并用检查模式防漂移。" },
         { "id": "exhaustive-classification", "name": "穷尽分类", "summary": "枚举的多种分类由单一真源集中声明并派生，须穷尽且互斥；成员未分类即失败，禁止各模块内联子集。" },
         { "id": "declared-entry", "name": "声明式入口", "summary": "可变流程的入口与派生由项目声明集中给出，通用规范只写读取顺序与优先级，不写死具体命令。" },
-        { "id": "shared-predicate", "name": "共享判定", "summary": "同一判定被多个分支复用时只保留一个函数或常量，验证范围与未覆盖结论由同一结果派生；禁止复制条件后只改一处。" }
+        { "id": "shared-predicate", "name": "共享判定", "summary": "同一判定被多个分支复用时只保留一个函数或常量，验证范围与未覆盖结论由同一结果派生；禁止复制条件后只改一处。" },
+        { "id": "enforced-not-restated", "name": "已强制不复述", "summary": "脚本、测试、类型、lint 或门禁已强制的行为，规则只留触发面与指针，不复述判定条件与实现细节。" }
       ],
       "related": ["three-way-consistency", "quality-gate", "gate-script-hygiene"],
       "adoption": {

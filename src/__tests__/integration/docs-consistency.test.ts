@@ -612,16 +612,19 @@ describe("文档一致性：可见输出收尾", () => {
     expect(readDoc("skills/fxri-plan-task/references/report.md"), "report 未承接长任务播报口径").toContain("长任务中间只报关键节点")
   })
 
-  it("不可逆动作回显口径在闸门、AGENTS、发版与收尾技能一致", () => {
+  it("不可逆动作回显口径在闸门、发版与收尾技能一致，AGENTS 只留判据与指针", () => {
     const phrase = "已授权时直接执行，回显随本轮结果在末尾展示；未授权时回显后结束本轮等待确认"
     for (const file of [
       "skills/fxri-plan-task/references/gate-auth.md",
-      "AGENTS.md",
       "skills/fxri-release-changelog/SKILL.md",
       "skills/fxri-plan-recap/SKILL.md",
     ]) {
       expect(readDoc(file), `${file} 未同步不可逆动作回显口径`).toContain(phrase)
     }
+    const agents = readDoc("AGENTS.md")
+    expect(agents, "AGENTS 未保留不可逆动作判据").toMatch(/不可逆[\s\S]{0,120}(对象唯一|唯一确定)/)
+    expect(agents, "AGENTS 未指向 gate-auth").toContain("gate-auth")
+    expect(agents, "AGENTS 仍在逐字复述回显细节").not.toContain(phrase)
   })
 
   it("计划表与闸门参考写明展示不是新闸门、不因展示结束本轮", () => {
