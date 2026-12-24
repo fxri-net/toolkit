@@ -4,17 +4,13 @@ import { rmSync } from "node:fs"
 import { setHomeDirForTest } from "../../config"
 import { askWithBack, exitOnPromptCancel, exitWithCancel, isPromptCancel } from "../../prompts"
 import { runScopeInteractive } from "../../scope/interactive"
+import { promptStub, resetPromptStub } from "../support/prompt-stub"
 import { tempDir } from "../helpers"
 
 let home = ""
 
-// 交互应答队列：按调用顺序消费；throwAt 指定第几次 select 抛取消
-const answers = vi.hoisted(() => ({
-  select: [] as unknown[],
-  selectCalls: [] as unknown[],
-  throwAt: 0,
-  cancelName: "ExitPromptError",
-}))
+// 交互取消场景：按调用序号在第 N 次 select 抛取消错误
+const cancelGate = { throwAt: 0, cancelName: "ExitPromptError" }
 
 // 构造 inquirer 风格的取消错误
 function cancelError(name = "ExitPromptError"): Error {
@@ -23,20 +19,8 @@ function cancelError(name = "ExitPromptError"): Error {
 
 vi.mock("../../prompts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../prompts")>()
-  return {
-    ...actual,
-    loadPrompts: async () =>
-      ({
-        select: async (options: unknown) => {
-          answers.selectCalls.push(options)
-          if (answers.throwAt > 0 && answers.selectCalls.length === answers.throwAt) throw cancelError(answers.cancelName)
-          return answers.select.shift()
-        },
-        checkbox: async () => [],
-        confirm: async () => true,
-        input: async () => "",
-      }) as unknown as Awaited<ReturnType<typeof actual.loadPrompts>>,
-  }
+  const stub = await import("../support/prompt-stub")
+  return { ...actual, loadPrompts: async () => stub.createPromptStubModule() as unknown as Awaited<ReturnType<typeof actual.loadPrompts>> }
 })
 
 // 伪 TTY：设置生效范围要求 stdin / stdout 均为终端
@@ -48,10 +32,13 @@ function setTty(value: boolean): void {
 beforeEach(() => {
   home = tempDir("fxts-tk-scope-cancel-")
   setHomeDirForTest(home)
-  answers.select.length = 0
-  answers.selectCalls.length = 0
-  answers.throwAt = 0
-  answers.cancelName = "ExitPromptError"
+  resetPromptStub()
+  cancelGate.throwAt = 0
+  cancelGate.cancelName = "ExitPromptError"
+  promptStub.handlers.select = (options) => {
+    if (cancelGate.throwAt > 0 && promptStub.selectCalls.length === cancelGate.throwAt) throw cancelError(cancelGate.cancelName)
+    return promptStub.select.shift() ?? Promise.resolve(options?.default)
+  }
   setTty(true)
   vi.spyOn(console, "log").mockImplementation(() => {})
 })
@@ -121,33 +108,33 @@ describe("ESC 返回", () => {
 
 describe("作用域向导取消与返回", () => {
   it("层选择按 ESC 返回并结束向导", async () => {
-    answers.cancelName = "CancelPromptError"
-    answers.throwAt = 1
+    cancelGate.cancelName = "CancelPromptError"
+    cancelGate.throwAt = 1
     await expect(runScopeInteractive()).resolves.toBeUndefined()
-    expect(answers.selectCalls).toHaveLength(1)
+    expect(promptStub.selectCalls).toHaveLength(1)
   })
 
   it("首步层选择带「退出」项，选中后不再进入菜单", async () => {
-    answers.select.push("exit")
+    promptStub.select.push("exit")
     await expect(runScopeInteractive()).resolves.toBeUndefined()
-    const first = answers.selectCalls[0] as { choices: Array<{ name: string; value: string }> }
+    const first = promptStub.selectCalls[0] as { choices: Array<{ name: string; value: string }> }
     expect(first.choices.some((choice) => choice.value === "exit")).toBe(true)
-    expect(answers.selectCalls).toHaveLength(1)
+    expect(promptStub.selectCalls).toHaveLength(1)
     expect(process.exitCode).toBe(0)
   })
 
   it("层选择 Ctrl+C 向外抛出", async () => {
-    answers.cancelName = "ExitPromptError"
-    answers.throwAt = 1
+    cancelGate.cancelName = "ExitPromptError"
+    cancelGate.throwAt = 1
     await expect(runScopeInteractive()).rejects.toMatchObject({ name: "ExitPromptError" })
-    expect(answers.selectCalls).toHaveLength(1)
+    expect(promptStub.selectCalls).toHaveLength(1)
   })
 
   it("主菜单取消只发起两次提示并向外抛出", async () => {
-    answers.select.push("global")
-    answers.cancelName = "ExitPromptError"
-    answers.throwAt = 2
+    promptStub.select.push("global")
+    cancelGate.cancelName = "ExitPromptError"
+    cancelGate.throwAt = 2
     await expect(runScopeInteractive()).rejects.toMatchObject({ name: "ExitPromptError" })
-    expect(answers.selectCalls).toHaveLength(2)
+    expect(promptStub.selectCalls).toHaveLength(2)
   })
 })

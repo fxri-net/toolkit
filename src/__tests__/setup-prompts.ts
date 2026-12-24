@@ -16,5 +16,12 @@ vi.mock("@inquirer/prompts", () => ({
   search: () => blocked("search"),
   editor: () => blocked("editor"),
   expand: () => blocked("expand"),
-  Separator: class Separator {},
+  // 与 inquirer Separator 形态一致：分组标题行带 type 与 separator 文本
+  Separator: class Separator {
+    type = "separator"
+    separator: string
+    constructor(separator = "") {
+      this.separator = separator
+    }
+  },
 }))

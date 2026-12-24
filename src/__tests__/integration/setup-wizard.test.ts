@@ -6,25 +6,16 @@ import { setHomeDirForTest } from "../../config"
 import { runSetupWizard } from "../../setup"
 import { inspectSetupSteps } from "../../setup/steps"
 import { readSetupSelection, setupSelectionPath, writeSetupSelection } from "../../setup/selection"
+import { promptStub, resetPromptStub } from "../support/prompt-stub"
 import { tempDir } from "../helpers"
 
-// 交互应答与调用记录：picks 按调用顺序消费，prompts 留存每次勾选页选项
-const harness = vi.hoisted(() => ({
-  picks: [] as (string[] | null)[],
-  prompts: [] as Array<{ choices: Array<{ value: string; checked?: boolean }> }>,
-  steps: [] as string[][],
-}))
+// 步骤执行记录：不真装技能或写作用域
+const harness = vi.hoisted(() => ({ steps: [] as string[][] }))
 
-// 勾选页替身：只记录选项并返回预设应答，不进入真实终端
-vi.mock("../../cli-ui", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../cli-ui")>()
-  return {
-    ...actual,
-    askCheckbox: (async (options: { choices: Array<{ value: string; checked?: boolean }> }) => {
-      harness.prompts.push(options)
-      return harness.picks.shift() ?? null
-    }) as unknown as typeof actual.askCheckbox,
-  }
+vi.mock("../../prompts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../prompts")>()
+  const stub = await import("../support/prompt-stub")
+  return { ...actual, loadPrompts: async () => stub.createPromptStubModule() as unknown as Awaited<ReturnType<typeof actual.loadPrompts>> }
 })
 
 // 步骤执行替身：只记录参数，避免用例真的安装技能或写作用域
@@ -59,7 +50,7 @@ function capture(): { logs: string[]; restore: () => void } {
 
 // 取最近一次勾选页的初始勾选状态
 function checkedOfPrompt(): Record<string, boolean | undefined> {
-  const prompt = harness.prompts.at(-1)
+  const prompt = promptStub.checkboxCalls.at(-1) as { choices: Array<{ value: string; checked?: boolean }> } | undefined
   if (!prompt) throw new Error("未进入勾选页")
   return Object.fromEntries(prompt.choices.map((choice) => [choice.value, choice.checked]))
 }
@@ -68,8 +59,8 @@ beforeEach(() => {
   home = tempDir("fxts-tk-setup-")
   setHomeDirForTest(home)
   setTty(false)
-  harness.picks.length = 0
-  harness.prompts.length = 0
+  resetPromptStub()
+  promptStub.handlers.checkbox = () => promptStub.checkbox.shift() ?? null
   harness.steps.length = 0
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
@@ -181,7 +172,7 @@ describe("setup 勾选记忆", () => {
   it("交互勾选页以上次记忆为初始勾选，确认后写入新选择", async () => {
     setTty(true)
     writeSetupSelection(["scope"])
-    harness.picks.push(["skills", "scope"])
+    promptStub.checkbox.push(["skills", "scope"])
     capture()
     await runSetupWizard({})
     expect(checkedOfPrompt()).toEqual({ skills: false, rules: false, scope: true, usage: false })
@@ -192,11 +183,11 @@ describe("setup 勾选记忆", () => {
   it("dry-run 与 ESC 取消不更新记忆", async () => {
     setTty(true)
     writeSetupSelection(["skills"])
-    harness.picks.push(["skills", "scope"])
+    promptStub.checkbox.push(["skills", "scope"])
     capture()
     await runSetupWizard({ dryRun: true })
     expect(readSetupSelection()).toEqual({ skills: true, rules: false, scope: false, usage: false })
-    harness.picks.push(null)
+    promptStub.checkbox.push(null)
     await runSetupWizard({})
     expect(readSetupSelection()).toEqual({ skills: true, rules: false, scope: false, usage: false })
   })
@@ -204,7 +195,7 @@ describe("setup 勾选记忆", () => {
   it("显式参数覆盖记忆勾选", async () => {
     setTty(true)
     writeSetupSelection(["skills", "scope", "usage"])
-    harness.picks.push([])
+    promptStub.checkbox.push([])
     capture()
     await runSetupWizard({ skills: "project", scope: false, usage: false })
     expect(checkedOfPrompt()).toEqual({ skills: true, rules: false, scope: false, usage: false })

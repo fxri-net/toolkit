@@ -143,10 +143,16 @@ describe("概念目录", () => {
       "local-ci-parity",
       "single-registration",
       "targeted-retry",
+      "self-covering-gate",
     ])
+    expect(byId.get("single-source")?.variants.map((variant) => variant.id)).toContain("shared-predicate")
+    expect(byId.get("root-cause-fix")?.variants.map((variant) => variant.id)).toContain("falsifiable-guard")
     expect(byId.get("test-tiers")?.variants.map((variant) => variant.id)).toContain("cost-budget")
     expect(byId.get("test-tiers")?.variants.map((variant) => variant.id)).toContain("shared-fixture")
     expect(byId.get("fail-loud")?.variants.map((variant) => variant.id)).toContain("fast-path-parity")
+    const lifecycle = byId.get("task-lifecycle")
+    expect(lifecycle?.summary).toContain("完成结论须与最终代码一致")
+    expect((lifecycle?.adoption.steps as Array<{ detail?: string }>).map((step) => step.detail ?? "").join("\n")).toContain("修订记录")
     expect(catalog.bundles.find((bundle) => bundle.id === "ci-baseline")?.concepts).toContain("ci-independence")
   })
 

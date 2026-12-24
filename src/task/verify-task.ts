@@ -1,8 +1,8 @@
 // 任务级改动面验收：一次覆盖改动面全部检查（lint、映射测试、文档、技能、规范一致性与任务档体检），
 // 全部通过后写验收戳；task commit 据此拒绝「验收后又改文件」的提交。
 // 仓库扩展（补充命令与测试映射）来自项目声明 scripts/task-verify.json，未声明时只跑通用能力探测。
-import { existsSync, readFileSync } from "node:fs"
-import { basename, dirname, join, resolve } from "node:path"
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { basename, dirname, join, relative, resolve } from "node:path"
 import { runChild, type OutputSink } from "../child-process"
 import { findActiveTask } from "./edit"
 import { findTaskContent, parseRegisteredPaths } from "./commit"
@@ -13,7 +13,7 @@ import { inspectTaskCompleteness } from "./completeness"
 import { waivedGateIds } from "./waivers"
 import { startStateIssue } from "./start-state"
 import { parseFrontmatter } from "./parse"
-import { loadVerifyDeclaration, type VerifyTriggerOn } from "./verify-declaration"
+import { loadVerifyDeclaration, type VerifyTrigger, type VerifyTriggerOn } from "./verify-declaration"
 
 export interface AffectedPlan {
   sources: string[]
@@ -76,31 +76,144 @@ export interface RunAffectedOptions {
   onStep?: (event: StepProgressEvent) => void
 }
 
-// 测试映射候选：项目声明的显式别名优先，其次同名测试；任务域的模块额外推导 task- 前缀命名（含 `x-task.ts → task-x.test.ts`）
-// `task-` 前缀只对 src/task/ 生效：其他目录的同名模块（如 skills/source/paths.ts）不得吸附任务区用例
-function testCandidates(source: string, aliases: Record<string, string[]>): string[] {
-  const key = source.replace(/\\/g, "/")
-  const name = basename(key).replace(/\.(ts|tsx)$/, "")
-  const candidates = [`src/__tests__/${name}.test.ts`]
-  if (key.startsWith("src/task/")) {
-    candidates.push(`src/__tests__/task-${name}.test.ts`)
-    if (name.endsWith("-task")) candidates.push(`src/__tests__/task-${name.slice(0, -"-task".length)}.test.ts`)
-  }
-  return [...(aliases[key] ?? []), ...candidates]
+// 源码模块键：统一为仓库根相对 posix 路径并去掉 TS 扩展名
+function sourceKey(cwd: string, file: string): string {
+  return relative(cwd, file).replace(/\\/g, "/").replace(/\.(ts|tsx)$/, "")
 }
 
-// 改动面映射：源码按测试命名候选推导测试；项目声明补齐路径别名与触发式套件；技能 / 文档 / 模板触达各自置位；
-// 推导不到测试的源码列入 unmatched 供提示
+// 解析测试里的相对引用：支持无扩展名、`.js` 指向 `.ts` 与目录 index 模块
+function resolveLocalModule(cwd: string, fromFile: string, spec: string): string | null {
+  const raw = resolve(cwd, dirname(fromFile), spec)
+  const candidates = [raw, raw.replace(/\.js$/, ".ts"), raw.replace(/\.js$/, ".tsx")]
+  for (const candidate of candidates) {
+    try {
+      if (statSync(candidate).isFile()) return sourceKey(cwd, candidate)
+    } catch {
+      // 候选不存在时继续尝试扩展名与目录入口
+    }
+  }
+  for (const ext of [".ts", ".tsx"]) {
+    const candidate = `${raw}${ext}`
+    try {
+      if (statSync(candidate).isFile()) return sourceKey(cwd, candidate)
+    } catch {
+      // 无该扩展名时继续
+    }
+  }
+  for (const ext of [".ts", ".tsx"]) {
+    const candidate = join(raw, `index${ext}`)
+    try {
+      if (statSync(candidate).isFile()) return sourceKey(cwd, candidate)
+    } catch {
+      // 非目录入口时继续
+    }
+  }
+  return null
+}
+
+// 测试文件索引：扫描 src/__tests__ 下全部测试，并按相对导入反查被测源码，供自动映射使用
+function testFileIndex(cwd: string): { imports: Map<string, Set<string>> } {
+  const imports = new Map<string, Set<string>>()
+  const root = join(cwd, "src", "__tests__")
+  if (!existsSync(root)) return { imports }
+  const files: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (/\.test\.ts$/.test(entry.name)) files.push(relative(cwd, full).replace(/\\/g, "/"))
+    }
+  }
+  walk(root)
+  for (const test of files) {
+    const content = readFileSync(join(cwd, test), "utf8")
+    for (const matched of content.matchAll(/(?:from\s+|import\()\s*["']([^"']+)["']/g)) {
+      const spec = matched[1] ?? ""
+      if (!spec.startsWith(".")) continue
+      const resolved = resolveLocalModule(cwd, test, spec)
+      if (!resolved || !resolved.startsWith("src/") || resolved.startsWith("src/__tests__/")) continue
+      if (!imports.has(resolved)) imports.set(resolved, new Set())
+      imports.get(resolved)!.add(test)
+    }
+  }
+  return { imports }
+}
+
+// 类型声明文件：只有 type / interface 与 import type，不要求独立行为测试
+function isTypeOnlySource(content: string): boolean {
+  const code = content.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")
+  if (!/\b(?:export\s+(?:type|interface)|(?:type|interface)\s+[A-Za-z_$])/.test(code)) return false
+  if (/\b(?:const|let|var|function|class|enum)\b/.test(code)) return false
+  return !/\b(?:import|export)\s+(?!type\b|interface\b)/.test(code)
+}
+
+// 纯再导出 barrel：只有 `export ... from` 语句，行为由再导出目标与类型检查覆盖
+function isPureBarrelSource(content: string): boolean {
+  const code = content.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")
+  if (!/\bexport\b/.test(code)) return false
+  const rest = code
+    .replace(/export\s+(?:\*(?:\s+as\s+[A-Za-z_$][\w$]*)?|\{[\s\S]*?\})\s+from\s+["'][^"']+["']\s*;?/g, "")
+    .trim()
+  return rest === ""
+}
+
+// 测试映射候选：自动引入关系与分层同名优先，显式别名仅作异名补充；任务域额外推导 task- 前缀命名
+function testCandidates(source: string, aliases: Record<string, string[]>, index: { imports: Map<string, Set<string>> }): string[] {
+  const posixSource = source.replace(/\\/g, "/")
+  const key = posixSource.replace(/\.(ts|tsx)$/, "")
+  const name = basename(key)
+  const candidates = new Set<string>([...(aliases[posixSource] ?? []), ...(index.imports.get(key) ?? [])])
+  candidates.add(`src/__tests__/${name}.test.ts`)
+  if (key.startsWith("src/task/")) {
+    candidates.add(`src/__tests__/task-${name}.test.ts`)
+    if (name.endsWith("-task")) candidates.add(`src/__tests__/task-${name.slice(0, -"-task".length)}.test.ts`)
+  }
+  for (const tier of ["unit", "integration", "e2e"]) {
+    candidates.add(`src/__tests__/${tier}/${name}.test.ts`)
+    if (key.startsWith("src/task/")) {
+      candidates.add(`src/__tests__/${tier}/task-${name}.test.ts`)
+      if (name.endsWith("-task")) candidates.add(`src/__tests__/${tier}/task-${name.slice(0, -"-task".length)}.test.ts`)
+    }
+  }
+  return [...candidates]
+}
+
+// 单个源码路径命中的触发式测试：与全局触发共用同一套 on / prefix / file 判定语义
+function triggerTestsForSource(source: string, triggers: VerifyTrigger[], cwd: string): string[] {
+  const posix = source.replace(/\\/g, "/")
+  const flags: Record<string, boolean> = { sources: true, docs: false, skills: posix.startsWith("src/skill/"), templates: false }
+  const hits = new Set<string>()
+  for (const trigger of triggers ?? []) {
+    const hit = trigger.on ? flags[trigger.on] === true : trigger.prefix ? posix.startsWith(trigger.prefix) : posix === trigger.file
+    if (!hit) continue
+    for (const test of trigger.tests) {
+      if (existsSync(`${cwd}/${test}`)) hits.add(test)
+    }
+  }
+  return [...hits]
+}
+
+// 改动面映射：源码按导入关系、分层同名候选、显式别名与触发式套件统一推导测试；技能 / 文档 / 模板触达各自置位；
+// 推导不到测试且非类型声明 / barrel 的源码列入 unmatched（src/__tests__ 下的测试支撑文件不按源码要求映射）
 export function planAffected(paths: string[], cwd: string): AffectedPlan {
   const { declaration } = loadVerifyDeclaration(cwd)
   const aliases = declaration?.testAliases ?? {}
-  const sources = paths.filter((p) => /^src\/.+\.(ts|tsx)$/.test(p) && !/\.test\./.test(p))
+  const triggers = declaration?.testTriggers ?? []
+  const index = testFileIndex(cwd)
+  const sources = paths.filter((p) => /^src\/.+\.(ts|tsx)$/.test(p) && !/^src\/__tests__\//.test(p) && !/\.test\./.test(p))
   const tests = new Set<string>()
   const unmatched: string[] = []
+  const docs = paths.some((p) => p.startsWith("docs/") || p === "README.md")
+  const skills = paths.some((p) => p.startsWith("skills/") || p.startsWith("src/skill/"))
+  const templates = paths.some((p) => p.startsWith("templates/"))
+  const flags: Record<string, boolean> = { sources: sources.length > 0, docs, skills, templates }
   for (const source of sources) {
-    const matched = testCandidates(source, aliases).filter((candidate) => existsSync(`${cwd}/${candidate}`))
+    const candidates = [...new Set([...testCandidates(source, aliases, index), ...triggerTestsForSource(source, triggers, cwd)])]
+    const matched = candidates.filter((candidate) => existsSync(`${cwd}/${candidate}`))
     if (matched.length === 0) {
-      unmatched.push(source)
+      const sourcePath = join(cwd, source)
+      const content = existsSync(sourcePath) ? readFileSync(sourcePath, "utf8") : null
+      if (content === null || (!isTypeOnlySource(content) && !isPureBarrelSource(content))) unmatched.push(source)
       continue
     }
     for (const test of matched) tests.add(test)
@@ -110,18 +223,14 @@ export function planAffected(paths: string[], cwd: string): AffectedPlan {
     const posix = path.replace(/\\/g, "/")
     if (/^src\/__tests__\/.+\.test\.ts$/.test(posix) && existsSync(`${cwd}/${posix}`)) tests.add(posix)
   }
-  // 项目声明的路径别名：脚本与异名模块按声明带出对应测试
+  // 项目声明的路径别名：脚本与异名模块按声明带出对应测试（兼容 Windows 反斜杠写法）
   for (const path of paths) {
-    for (const test of aliases[path] ?? []) {
+    for (const test of aliases[path] ?? aliases[path.replace(/\\/g, "/")] ?? []) {
       if (existsSync(`${cwd}/${test}`)) tests.add(test)
     }
   }
-  const docs = paths.some((p) => p.startsWith("docs/") || p === "README.md")
-  const skills = paths.some((p) => p.startsWith("skills/") || p.startsWith("src/skill/"))
-  const templates = paths.some((p) => p.startsWith("templates/"))
-  const flags: Record<string, boolean> = { sources: sources.length > 0, docs, skills, templates }
   // 项目声明的触发式套件：按改动面标志、路径前缀或单文件命中后补跑
-  for (const trigger of declaration?.testTriggers ?? []) {
+  for (const trigger of triggers) {
     const prefix = trigger.prefix
     const file = trigger.file
     const hit = trigger.on ? flags[trigger.on] === true : prefix ? paths.some((p) => p.startsWith(prefix)) : paths.some((p) => p === file)
@@ -230,11 +339,6 @@ export function hasLocalBin(cwd: string, name: string): boolean {
   return localBinPath(cwd, name) !== null
 }
 
-// 文档站标记：存在 VitePress 配置才跑文档校验与构建
-function hasDocsSite(cwd: string): boolean {
-  return ["ts", "mts", "js", "mjs"].some((ext) => existsSync(join(cwd, "docs", ".vitepress", `config.${ext}`)))
-}
-
 // 套件只保留真实存在的测试文件，避免项目没有该测试时 vitest 报「No test files」
 function existingSuites(cwd: string, suites: Iterable<string>): string[] {
   return [...suites].filter((suite) => existsSync(join(cwd, suite)))
@@ -311,22 +415,17 @@ export async function runAffected(
       consistencyRan = true
     }
   }
+  // 文档校验与文档站构建由推送 CI 与发版前全量门禁承担：任务级只保留受影响静态检查与映射测试
   if (plan.docs || plan.templates) {
-    if (hasDocsSite(cwd)) {
-      const result = await execute("文档校验", process.execPath, [cli, "docs", "check"])
-      push("文档校验", result, "四项通过", "docs-check")
-      // 文档站构建补在任务级：死链与构建失败不再留到全量才暴露
-      const vitepress = localBinPath(cwd, "vitepress")
-      if (vitepress) {
-        const build = await execute("文档站构建", vitepress, ["build", "docs"])
-        push("文档站构建", build, "通过")
-      } else {
-        steps.push({ name: "文档站构建", ok: true, detail: "跳过：未检测到本地 vitepress（只认本地安装，含工作区根）" })
-      }
-    } else {
-      steps.push({ name: "文档校验", ok: true, detail: "跳过：未检测到 VitePress 站点" })
-      steps.push({ name: "文档站构建", ok: true, detail: "跳过：未检测到 VitePress 站点" })
-    }
+    steps.push({ name: "文档校验与构建", ok: true, detail: "跳过：任务级默认不跑，由推送 CI 与发版前全量承担" })
+  }
+  // 未映射硬门：源码改动找不到任何映射测试时直接失败，避免静默少跑测试
+  if (plan.unmatched.length > 0) {
+    steps.push({
+      name: "源码测试映射",
+      ok: false,
+      detail: `未映射到测试：${plan.unmatched.join("、")}（请补充对应测试，或在 scripts/task-verify.json 登记 testAliases）`,
+    })
   }
   // 仓库静态自检：命令与参数来自项目声明，复用全量门禁的 preflight 单一步骤清单；
   // 已在上面执行的 lint / 规范一致性按 --exclude 跳过，避免同一次验收重复跑；

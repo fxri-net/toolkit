@@ -41,6 +41,7 @@ export const GATE_CHECKS: readonly GateCheck[] = [
   { id: "release-check", label: "发布门禁（release check）", waivable: true },
   { id: "derived-sync", label: "派生内容同步（生成物）", waivable: true },
   { id: "ci-independence", label: "CI 双平台独立性", waivable: true },
+  { id: "docs-consistency", label: "仓库契约检查（文档一致性 / 概念参考）", waivable: true },
   { id: "text-form", label: "文本形态（BOM / 行尾 / 末尾换行）", waivable: true },
   { id: "audit", label: "依赖漏洞审计（pnpm audit --prod）", waivable: true },
   { id: "exit-codes", label: "退出码单一真源", waivable: true },

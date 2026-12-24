@@ -31,6 +31,33 @@ export function touchesSurface(full, diffPaths, prefixes, files = []) {
   return diffPaths.some((path) => files.includes(path) || prefixes.some((prefix) => path.startsWith(prefix)))
 }
 
+// 仓库契约检查触达面（单源，不写盘副作用）：包含文档 / 概念输入与契约测试、配置、映射实现自身，
+// 保证改门禁自身不会跳过契约检查
+export const REPO_CHECK_PREFIXES = ["docs/", "skills/", "templates/", "concepts/"]
+export const REPO_CHECK_FILES = [
+  "README.md",
+  "scripts/verify.mjs",
+  "scripts/verify-logic.mjs",
+  "scripts/task-verify.json",
+  "src/task/verify-task.ts",
+  "vitest.config.ts",
+  "vitest.shared.ts",
+  "vitest.repo.config.ts",
+  "src/__tests__/integration/docs-consistency.test.ts",
+  "src/__tests__/integration/concept-reference.test.ts",
+  "src/__tests__/integration/mapping-coverage.test.ts",
+]
+
+/**
+ * 判断改动面是否触及仓库契约检查；步骤跳过条件与预检裁剪共用此判定，避免两处条件漂移。
+ * @param {boolean} full 是否 --full 口径
+ * @param {string[]|null} diffPaths 改动面
+ * @return {boolean} true 表示需要执行仓库契约检查
+ */
+export function touchesRepoCheckSurface(full, diffPaths) {
+  return touchesSurface(full, diffPaths, REPO_CHECK_PREFIXES, REPO_CHECK_FILES)
+}
+
 /**
  * 从 Vitest JSON 报告提取失败测试文件（仓库根相对 posix 路径），供单测步骤定向重试使用。
  * @param {string} text JSON 报告文本

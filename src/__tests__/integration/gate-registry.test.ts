@@ -18,6 +18,7 @@ const NO_FACE = new Set([
   "charter-history",
   "ci-independence",
   "derived-sync",
+  "docs-consistency",
   "docs-generic",
   "lint",
   "order",

@@ -26,6 +26,7 @@
 - 任一步失败即不得交付；`pnpm lint` 不做类型检查、`pnpm build` 不拦类型错误，均不能替代门禁；类型检查覆盖面见 `tsconfig.typecheck.json`。
 - 版本增量由 `scripts/check-version-deltas.mjs` 挂 `pnpm verify` 校验（只报不改）；派生点在动手阶段一次补齐，本地 `pnpm verify` 先跑自动修复，`--full` 与流水线只读。
 - 检查一次列全、修复一次改完；验收与提交用 `&&` 串联失败即止，只报首个问题或逐条试错视为流程缺陷；环境抖动重试一次再判。
+- 门禁步骤的跳过与触达条件只定义一处，步骤自身的实现、测试与配置改动必须命中该步骤触达面；覆盖断言须对全量对象可失败，归档完成结论失效须同批更正（项目公约 C-93）。
 - 长耗时子进程输出遵循项目公约 C-88：统一走 `scripts/child-process.mjs` 或 `src/child-process.ts`，默认实时流式转发，需捕获时边转发边收集。默认不设绝对墙钟超时，超时仅用于网络 / 后台可选请求或显式 opt-in，且不得把超时静默当作无数据；CLI 进度走 stderr，stdout 只放结果与 JSON；并行输出不得交织，长任务静默给心跳。
 - 覆盖率阈值、多版本矩阵入口与验证凭证分别以 `scripts/check-coverage.mjs`、`node scripts/smoke-versions.mjs`、`scripts/verify.mjs --status` 为准。
 - 测试按 `src/__tests__/{unit,integration,e2e}` 三层目录组织（Vitest projects）；`unit` 层禁止导入 `node:child_process` 与 `node:fs`；耗时预算门禁以 `scripts/check-test-budget.mjs` 为阈值单一真源，只降不升。

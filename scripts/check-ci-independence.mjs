@@ -34,6 +34,26 @@ function jobNamesOf(text) {
   return names
 }
 
+// GitLab 顶层作业名：跳过保留关键字与隐藏模板（点开头）
+function gitlabJobNamesOf(text) {
+  const reserved = new Set([
+    "include",
+    "variables",
+    "workflow",
+    "stages",
+    "default",
+    "image",
+    "services",
+    "before_script",
+    "after_script",
+    "cache",
+  ])
+  return text
+    .split(/\r?\n/)
+    .map((line) => /^([A-Za-z0-9][A-Za-z0-9_.-]*):\s*$/.exec(line)?.[1] ?? "")
+    .filter((name) => name !== "" && !reserved.has(name))
+}
+
 // 解析 needs：支持行内数组与块状列表两种写法，去引号与空白
 function parseNeeds(block) {
   const inline = /^ *needs:\s*\[([^\]]*)\]\s*$/m.exec(block)
@@ -114,6 +134,19 @@ export function checkCiIndependenceContent({ github, gitlab, workflows = [] }) {
   if (/gitlab/i.test(github)) problems.push("GitHub Actions 工作流不得引用 GitLab 结果或产物")
   if (/actions\/(download|upload)-artifact|verify-receipts|toolkit-tgz/i.test(gitlab)) {
     problems.push("GitLab CI 工作流不得引用 GitHub Actions 产物")
+  }
+  // 作业安全上限：每个 GitHub 作业须声明正整数 timeout-minutes，GitLab 作业须声明 timeout
+  for (const name of jobNames) {
+    const block = jobBlock(github, name) ?? ""
+    if (!/^ {4}timeout-minutes:\s*[1-9]\d*\s*$/m.test(block)) {
+      problems.push(`GitHub Actions 的 ${name} job 缺少 timeout-minutes 安全上限`)
+    }
+  }
+  for (const name of gitlabJobNamesOf(gitlab)) {
+    const block = jobBlock(gitlab, name) ?? ""
+    if (!/^ {2}timeout:\s*\S+/m.test(block)) {
+      problems.push(`GitLab CI 的 ${name} job 缺少 timeout 安全上限`)
+    }
   }
   const gitlabTest = jobBlock(gitlab, "test")
   if (!gitlabTest || !/^\s*-\s*pnpm verify\s*$/m.test(gitlabTest)) {

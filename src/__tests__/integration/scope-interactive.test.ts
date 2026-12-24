@@ -6,28 +6,13 @@ import { setHomeDirForTest } from "../../config"
 import { buildLayerChoices, runScopeInteractive, scanRangeChoices } from "../../scope/interactive"
 import { toTreePattern } from "../../scope/paths"
 import * as skills from "../../skill"
+import { promptStub, resetPromptStub } from "../support/prompt-stub"
 import { tempDir } from "../helpers"
-
-// 提示应答队列：按调用顺序消费
-const answers = vi.hoisted(() => ({
-  select: [] as unknown[],
-  checkbox: [] as unknown[],
-  input: [] as unknown[],
-  confirm: [] as unknown[],
-}))
 
 vi.mock("../../prompts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../prompts")>()
-  return {
-    ...actual,
-    loadPrompts: async () =>
-      ({
-        select: async () => answers.select.shift(),
-        checkbox: async () => answers.checkbox.shift(),
-        input: async () => answers.input.shift(),
-        confirm: async () => answers.confirm.shift(),
-      }) as unknown as Awaited<ReturnType<typeof actual.loadPrompts>>,
-  }
+  const stub = await import("../support/prompt-stub")
+  return { ...actual, loadPrompts: async () => stub.createPromptStubModule() as unknown as Awaited<ReturnType<typeof actual.loadPrompts>> }
 })
 
 let home = ""
@@ -61,10 +46,7 @@ beforeEach(() => {
   configFile = join(home, ".toolkitrc.json")
   setHomeDirForTest(home)
   seed({ mode: "all", include: [], exclude: [] })
-  answers.select.length = 0
-  answers.checkbox.length = 0
-  answers.input.length = 0
-  answers.confirm.length = 0
+  resetPromptStub()
   setTty(true)
   vi.spyOn(console, "log").mockImplementation(() => {})
 })
@@ -100,14 +82,14 @@ describe("层选择项", () => {
 
 describe("作用域向导菜单", () => {
   it("顶层退出不写任何配置", async () => {
-    answers.select.push("global", "exit")
+    promptStub.select.push("global", "exit")
     await runScopeInteractive()
     expect(readActivation().mode).toBe("all")
     expect(readActivation().include).toEqual([])
   })
 
   it("高级规则只读展示，不写配置", async () => {
-    answers.select.push("global", "advanced", "exit")
+    promptStub.select.push("global", "advanced", "exit")
     const log = vi.spyOn(console, "log")
     await runScopeInteractive()
     expect(log.mock.calls.flat().join("\n")).toContain("高级规则只读")
@@ -134,8 +116,8 @@ describe("扫描范围选项", () => {
 
 describe("名单写入", () => {
   it("加入白名单并切换默认值", async () => {
-    answers.select.push("global", "add-include", "cwd", "dir", "exit")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "add-include", "cwd", "dir", "exit")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     const activation = readActivation()
     expect(activation.mode).toBe("allowlist")
@@ -143,8 +125,8 @@ describe("名单写入", () => {
   })
 
   it("加入黑名单保持默认值", async () => {
-    answers.select.push("global", "add-exclude", "cwd", "dir", "exit")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "add-exclude", "cwd", "dir", "exit")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     const activation = readActivation()
     expect(activation.mode).toBe("all")
@@ -152,8 +134,8 @@ describe("名单写入", () => {
   })
 
   it("选择覆盖子目录时写入 /**", async () => {
-    answers.select.push("global", "add-include", "cwd", "tree", "exit")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "add-include", "cwd", "tree", "exit")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     expect(readActivation().include).toEqual([toTreePattern(process.cwd())])
   })
@@ -164,9 +146,9 @@ describe("条目管理与默认值", () => {
     const target = join(home, "work")
     mkdirSync(target, { recursive: true })
     seed({ mode: "all", include: [target], exclude: [] })
-    answers.select.push("global", "manage", "flip", "exit")
-    answers.checkbox.push([`include::${target}`])
-    answers.confirm.push(true)
+    promptStub.select.push("global", "manage", "flip", "exit")
+    promptStub.checkbox.push([`include::${target}`])
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     const activation = readActivation()
     expect(activation.include).toEqual([])
@@ -174,16 +156,16 @@ describe("条目管理与默认值", () => {
   })
 
   it("切换为仅名单内生效", async () => {
-    answers.select.push("global", "default", "off", "exit")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "default", "off", "exit")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     expect(readActivation().mode).toBe("allowlist")
   })
 
   it("清除限制清空两列表", async () => {
     seed({ mode: "allowlist", include: ["/a"], exclude: ["/b"] })
-    answers.select.push("global", "reset", "exit")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "reset", "exit")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     const activation = readActivation()
     expect(activation.mode).toBe("all")
@@ -201,10 +183,10 @@ describe("技能矩阵", () => {
   }
 
   it("只允许模式写入 allowlist 技能策略", async () => {
-    answers.select.push("global", "matrix", "cwd", "allowlist", "exit")
-    answers.checkbox.push(["skill::fxri-plan-review"])
-    answers.input.push("", "")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "matrix", "cwd", "allowlist", "exit")
+    promptStub.checkbox.push(["skill::fxri-plan-review"])
+    promptStub.input.push("", "")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     const policy = matrixPolicy()
     expect(policy.name).toBe("技能矩阵")
@@ -214,10 +196,10 @@ describe("技能矩阵", () => {
   })
 
   it("全部允许模式只收集排除项", async () => {
-    answers.select.push("global", "matrix", "cwd", "denylist", "exit")
-    answers.checkbox.push(["skill::fxri-base-encoding"])
-    answers.input.push("", "")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "matrix", "cwd", "denylist", "exit")
+    promptStub.checkbox.push(["skill::fxri-base-encoding"])
+    promptStub.input.push("", "")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     expect(matrixPolicy().skills).toEqual({ mode: "denylist", deny: ["fxri-base-encoding"] })
   })
@@ -227,10 +209,10 @@ describe("技能矩阵", () => {
       activation: { mode: "all", include: [], exclude: [] },
       skillProfiles: { front: { allow: ["fxri-*"] } },
     })
-    answers.select.push("global", "matrix", "cwd", "allowlist", "exit")
-    answers.checkbox.push(["profile::front", "skill::fxri-plan-review"])
-    answers.input.push("", "")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "matrix", "cwd", "allowlist", "exit")
+    promptStub.checkbox.push(["profile::front", "skill::fxri-plan-review"])
+    promptStub.input.push("", "")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     expect(matrixPolicy().skills).toEqual({
       mode: "allowlist",
@@ -240,10 +222,10 @@ describe("技能矩阵", () => {
   })
 
   it("高级条件写入标记与远端", async () => {
-    answers.select.push("global", "matrix", "cwd", "allowlist", "exit")
-    answers.checkbox.push(["skill::fxri-plan-review"])
-    answers.input.push("AGENTS.md", "github.com/acme/**")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "matrix", "cwd", "allowlist", "exit")
+    promptStub.checkbox.push(["skill::fxri-plan-review"])
+    promptStub.input.push("AGENTS.md", "github.com/acme/**")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     expect(matrixPolicy().when).toEqual({
       paths: [process.cwd()],
@@ -254,7 +236,7 @@ describe("技能矩阵", () => {
 
   it("空场景给出提示且不写空规则", async () => {
     vi.spyOn(skills, "listPackageSkills").mockReturnValue([])
-    answers.select.push("global", "matrix", "cwd", "allowlist", "exit")
+    promptStub.select.push("global", "matrix", "cwd", "allowlist", "exit")
     const log = vi.spyOn(console, "log")
     await runScopeInteractive()
     expect(log.mock.calls.flat().join("\n")).toContain("没有可用技能或档案")
@@ -262,23 +244,23 @@ describe("技能矩阵", () => {
   })
 
   it("ESC 从范围选择返回主菜单，不写配置", async () => {
-    answers.select.push("global", "matrix", "back", "exit")
+    promptStub.select.push("global", "matrix", "back", "exit")
     await runScopeInteractive()
     expect(readConfig().policies).toBeUndefined()
   })
 
   it("ESC 从模式选择返回上一层，可重新选择后继续写入", async () => {
-    answers.select.push("global", "matrix", "cwd", "back", "cwd", "allowlist", "exit")
-    answers.checkbox.push(["skill::fxri-plan-review"])
-    answers.input.push("", "")
-    answers.confirm.push(true)
+    promptStub.select.push("global", "matrix", "cwd", "back", "cwd", "allowlist", "exit")
+    promptStub.checkbox.push(["skill::fxri-plan-review"])
+    promptStub.input.push("", "")
+    promptStub.confirm.push(true)
     await runScopeInteractive()
     expect(matrixPolicy().skills).toEqual({ mode: "allowlist", allow: ["fxri-plan-review"] })
   })
 
   it("未勾选技能时取消，不写配置", async () => {
-    answers.select.push("global", "matrix", "cwd", "allowlist", "exit")
-    answers.checkbox.push([])
+    promptStub.select.push("global", "matrix", "cwd", "allowlist", "exit")
+    promptStub.checkbox.push([])
     await runScopeInteractive()
     expect(readConfig().policies).toBeUndefined()
   })

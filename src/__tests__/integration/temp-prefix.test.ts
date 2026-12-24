@@ -10,14 +10,14 @@ import { tempDir } from "../helpers"
 const TEST_DIR = join(process.cwd(), "src", "__tests__")
 const ALLOW_FILES = new Set(["helpers.ts", "temp-registry.ts", "setup-temp.ts", "temp-prefix.test.ts"])
 // vi.hoisted 场景无法调用 helpers（导入尚未初始化），这些文件只能用 TEMP / TMP 拼沙箱；
-// 新增文件不在名单内，仍会被守卫拦下
+// 新增文件不在名单内，仍会被守卫拦下；options-matrix 拆分后的沙箱由共享夹具承接
 const ALLOW_TEMP_FILES = new Set([
   "e2e/cli-golden.test.ts",
   "e2e/env-override-effect.test.ts",
-  "e2e/options-matrix.test.ts",
   "e2e/update-check.test.ts",
   "integration/skills-check-cli.test.ts",
   "integration/version-status.test.ts",
+  "support/options-matrix-fixtures.ts",
 ])
 
 export interface Violation {

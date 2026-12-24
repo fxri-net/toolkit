@@ -2,37 +2,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { rmSync } from "node:fs"
 import { setHomeDirForTest } from "../../config"
+import { promptStub, resetPromptStub } from "../support/prompt-stub"
 import { tempDir } from "../helpers"
 
-const ui = vi.hoisted(() => ({
-  selects: [] as unknown[],
-  inputs: [] as unknown[],
-  confirms: [] as unknown[],
-  selectCalls: 0,
-  inputCalls: 0,
-  cancelled: 0,
-}))
+const ui = vi.hoisted(() => ({ cancelled: 0 }))
 
-vi.mock("../../cli-ui", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../cli-ui")>()
-  return {
-    ...actual,
-    askSelectOrExit: async () => {
-      ui.selectCalls += 1
-      return ui.selects.shift()
-    },
-    askInput: async () => {
-      ui.inputCalls += 1
-      return ui.inputs.shift()
-    },
-    confirmWrite: async () => ui.confirms.shift(),
-  }
-})
-
+// 交互提示共用 prompt-stub；仅保留非交互环境放行与取消统计的必要替身
 vi.mock("../../prompts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../prompts")>()
+  const stub = await import("../support/prompt-stub")
   return {
     ...actual,
+    loadPrompts: async () => stub.createPromptStubModule() as unknown as Awaited<ReturnType<typeof actual.loadPrompts>>,
     requireInteractive: () => true,
     reportCancelled: () => {
       ui.cancelled += 1
@@ -53,11 +34,7 @@ let home = ""
 beforeEach(() => {
   home = tempDir("fxts-tk-upload-")
   setHomeDirForTest(home)
-  ui.selects.length = 0
-  ui.inputs.length = 0
-  ui.confirms.length = 0
-  ui.selectCalls = 0
-  ui.inputCalls = 0
+  resetPromptStub()
   ui.cancelled = 0
   updateSpy.mockReset()
   vi.spyOn(console, "log").mockImplementation(() => {})
@@ -72,28 +49,28 @@ afterEach(() => {
 
 describe("上传向导的返回与取消", () => {
   it("第 2、3 步按 ESC 退回上一步，确认拒绝后不写配置", async () => {
-    ui.selects.push("file", "webhook")
-    ui.inputs.push(null, "https://a.example", null, "https://b.example", "{}")
-    ui.confirms.push(false)
+    promptStub.select.push("file", "webhook")
+    promptStub.input.push(null, "https://a.example", null, "https://b.example", "{}")
+    promptStub.confirm.push(false)
     await runUploadSetup({})
-    expect(ui.selectCalls).toBe(2)
-    expect(ui.inputCalls).toBe(5)
+    expect(promptStub.selectCalls).toHaveLength(2)
+    expect(promptStub.inputCalls).toHaveLength(5)
     expect(ui.cancelled).toBe(1)
     expect(updateSpy).not.toHaveBeenCalled()
   })
 
   it("首步取消即整体退出，不再问后续步骤", async () => {
-    ui.selects.push(null)
+    promptStub.select.push(null)
     await runUploadSetup({})
-    expect(ui.inputCalls).toBe(0)
+    expect(promptStub.inputCalls).toHaveLength(0)
     expect(ui.cancelled).toBe(1)
     expect(updateSpy).not.toHaveBeenCalled()
   })
 
   it("完整走完三步并确认后写入配置", async () => {
-    ui.selects.push("file")
-    ui.inputs.push("out.jsonl", "{}")
-    ui.confirms.push(true)
+    promptStub.select.push("file")
+    promptStub.input.push("out.jsonl", "{}")
+    promptStub.confirm.push(true)
     await runUploadSetup({})
     expect(updateSpy).toHaveBeenCalledTimes(1)
     expect(updateSpy.mock.calls[0]?.[0]).toMatchObject({ upload: { enabled: true, protocol: "file", endpoint: "out.jsonl" } })

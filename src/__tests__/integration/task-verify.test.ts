@@ -183,7 +183,7 @@ describe("改动面验收", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("文档触达且存在文档站时补文档站构建", async () => {
+  it("文档触达时任务级显式跳过文档校验与站点构建，由推送 CI 与发版全量承担", async () => {
     const dir = tempDir("fxts-tk-affected-")
     mkdirSync(join(dir, "docs", ".vitepress"), { recursive: true })
     writeFileSync(join(dir, "docs", ".vitepress", "config.ts"), "")
@@ -193,12 +193,13 @@ describe("改动面验收", () => {
       flat.push([command, ...args].join(" "))
       return { status: 0, stdout: "", stderr: "" }
     }
-    await runAffected({ sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] }, dir, runner)
-    expect(flat.some((line) => line.includes("vitepress") && line.includes("build docs"))).toBe(true)
+    const steps = await runAffected({ sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] }, dir, runner)
+    expect(steps.find((step) => step.name === "文档校验与构建")?.detail).toContain("跳过")
+    expect(flat.some((line) => line.includes("vitepress") && line.includes("build docs"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("文档触达但没有文档站时显式跳过文档校验与构建", async () => {
+  it("文档触达但没有文档站时同样跳过且不调用文档工具", async () => {
     const dir = tempDir("fxts-tk-affected-")
     const flat: string[] = []
     const runner = (command: string, args: string[]) => {
@@ -206,8 +207,7 @@ describe("改动面验收", () => {
       return { status: 0, stdout: "", stderr: "" }
     }
     const steps = await runAffected({ sources: [], tests: [], docs: true, skills: false, templates: false, unmatched: [] }, dir, runner)
-    expect(steps.find((step) => step.name === "文档校验")?.detail).toContain("跳过")
-    expect(steps.find((step) => step.name === "文档站构建")?.detail).toContain("跳过")
+    expect(steps.find((step) => step.name === "文档校验与构建")?.detail).toContain("跳过")
     expect(flat.some((line) => line.includes("vitepress"))).toBe(false)
     rmSync(dir, { recursive: true, force: true })
   })
@@ -407,8 +407,9 @@ describe("改动面验收", () => {
     const dir = tempDir("fxts-tk-affected-")
     const taskDir = join(dir, ".tasks")
     mkdirSync(join(taskDir, "active", "202612"), { recursive: true })
-    mkdirSync(join(dir, "src"), { recursive: true })
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
     writeFileSync(join(dir, "src", "alpha.ts"), "")
+    writeFileSync(join(dir, "src", "__tests__", "alpha.test.ts"), "")
     const body = [
       "---",
       "owner: 测试",
@@ -596,7 +597,7 @@ describe("改动面验收", () => {
       dir,
       runner,
     )
-    for (const name of ["改动文件 lint", "技能规范 lint", "规范一致性", "文档校验", "映射测试", "任务档体检"]) {
+    for (const name of ["改动文件 lint", "技能规范 lint", "规范一致性", "映射测试", "任务档体检"]) {
       expect(steps.find((step) => step.name === name)?.ok).toBe(false)
     }
     rmSync(dir, { recursive: true, force: true })
@@ -784,5 +785,74 @@ describe("任务验收执行器工作目录规范化", () => {
   it("win32 下把子进程 cwd 盘符统一为大写，避免 Vite 系工具模块解析失配", () => {
     expect(canonicalCwdPath("d://repo//dir", "win32")).toBe("D://repo//dir")
     expect(canonicalCwdPath("/repo/dir", "linux")).toBe("/repo/dir")
+  })
+})
+
+describe("自动推导测试映射", () => {
+  it("按测试文件的相对导入自动推导映射，无需手工别名", () => {
+    const dir = tempDir("fxts-tk-auto-map-")
+    mkdirSync(join(dir, "src", "__tests__", "integration"), { recursive: true })
+    writeFileSync(join(dir, "src", "feature.ts"), "export const value = 1\n", "utf8")
+    writeFileSync(
+      join(dir, "src", "__tests__", "integration", "feature-behavior.test.ts"),
+      'import { value } from "../../feature"\n',
+      "utf8",
+    )
+    const plan = planAffected(["src/feature.ts"], dir)
+    expect(plan.tests).toContain("src/__tests__/integration/feature-behavior.test.ts")
+    expect(plan.unmatched).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("目录索引导入与 .js 指向 .ts 的引用都能反查源码", () => {
+    const dir = tempDir("fxts-tk-auto-map-index-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    mkdirSync(join(dir, "src", "usage"), { recursive: true })
+    writeFileSync(join(dir, "src", "usage", "index.ts"), 'export * from "./config"\n', "utf8")
+    writeFileSync(join(dir, "src", "usage", "config.ts"), "export const a = 1\n", "utf8")
+    writeFileSync(join(dir, "src", "__tests__", "usage.test.ts"), 'import { a } from "../usage"\nimport { a as b } from "../usage/config.js"\n', "utf8")
+    expect(planAffected(["src/usage/index.ts", "src/usage/config.ts"], dir).unmatched).toEqual([])
+    expect(planAffected(["src/usage/index.ts"], dir).tests).toEqual(["src/__tests__/usage.test.ts"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("仅由 testTriggers 覆盖的源码也视为已映射，不落入 unmatched", () => {
+    const dir = tempDir("fxts-tk-auto-map-trigger-")
+    mkdirSync(join(dir, "src", "__tests__"), { recursive: true })
+    mkdirSync(join(dir, "src", "commands"), { recursive: true })
+    writeFileSync(join(dir, "src", "commands", "shared.ts"), "export const shared = 1\n", "utf8")
+    writeFileSync(join(dir, "src", "__tests__", "cli-golden.test.ts"), "")
+    writeDeclaration(dir, { testTriggers: [{ prefix: "src/commands/", tests: ["src/__tests__/cli-golden.test.ts"] }] })
+    const plan = planAffected(["src/commands/shared.ts"], dir)
+    expect(plan.unmatched).toEqual([])
+    expect(plan.tests).toEqual(["src/__tests__/cli-golden.test.ts"])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("纯类型声明与纯再导出 barrel 不要求和行为测试，普通空文件仍报未映射", () => {
+    const dir = tempDir("fxts-tk-auto-map-type-barrel-")
+    mkdirSync(join(dir, "src"), { recursive: true })
+    writeFileSync(join(dir, "src", "types.ts"), "export interface Shape {\n  id: string\n}\n", "utf8")
+    writeFileSync(join(dir, "src", "barrel.ts"), 'export { Shape } from "./types"\n', "utf8")
+    writeFileSync(join(dir, "src", "runtime.ts"), "", "utf8")
+    const plan = planAffected(["src/types.ts", "src/barrel.ts", "src/runtime.ts"], dir)
+    expect(plan.unmatched).toEqual(["src/runtime.ts"])
+    expect(plan.tests).toEqual([])
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
+
+describe("未映射硬门", () => {
+  it("源码改动未映射到测试时返回失败步骤并指出模块", async () => {
+    const dir = tempDir("fxts-tk-unmatched-")
+    const steps = await runAffected(
+      { sources: ["src/orphan.ts"], tests: [], docs: false, skills: false, templates: false, unmatched: ["src/orphan.ts"] },
+      dir,
+      () => ({ status: 0, stdout: "", stderr: "" }),
+    )
+    const gate = steps.find((step) => step.name === "源码测试映射")
+    expect(gate?.ok).toBe(false)
+    expect(gate?.detail).toContain("src/orphan.ts")
+    rmSync(dir, { recursive: true, force: true })
   })
 })

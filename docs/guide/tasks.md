@@ -209,10 +209,10 @@ toolkit task commit <键> -m "类型：描述"
 | 检查 | 何时开启 | 怎么开 |
 | --- | --- | --- |
 | 改动文件 lint | 源码改动 | 项目本地安装 eslint |
-| 映射测试与改动行覆盖率 | 源码或测试改动 | 本地安装 vitest，在声明 `testAliases` / `testTriggers` 登记映射，`checks.coverage` 声明覆盖率命令 |
-| 文档校验与文档站构建 | 文档 / 模板改动 | 项目有 VitePress 站点（`docs/.vitepress/config.*`） |
+| 映射测试与改动行覆盖率 | 源码或测试改动 | 安装 vitest；测试导入、同名与 `testTriggers` 推导映射，异名用 `testAliases`；未映射且非纯类型 / barrel 时阻断，`checks.coverage` 声明覆盖率命令 |
+| 文档校验与文档站构建 | 推送 CI 与发版前全量门禁 | 项目有 VitePress 站点（`docs/.vitepress/config.*`）；任务级默认跳过，不重复构建 |
 | 技能规范 lint | 技能改动 | 项目有 `skills/` 目录 |
-| 规范一致性与仓库静态自检 | 按声明触达面 | 在声明 `checks.consistency` / `checks.selfCheck` 登记命令 |
+| 规范一致性与仓库静态自检 | 按声明触达面 | 在声明 `checks.consistency` / `checks.selfCheck` 登记命令；任务级自检建议带 `--preflight --task-scope`，只跑与改动面相交步骤 |
 
 项目声明放在 `scripts/task-verify.json`，最小示例：
 

@@ -49,6 +49,9 @@ describe("概念参考实现", () => {
   it("参考实现引用的命令、技能、模板与检查均存在", () => {
     expect(references.references["ci-independence"]?.checks).toContain("scripts/check-ci-independence.mjs")
     expect(references.references["gate-script-hygiene"]?.checks).toContain("scripts/verify-logic.mjs")
+    expect(references.references["gate-script-hygiene"]?.checks).toContain("src/__tests__/integration/mapping-coverage.test.ts")
+    expect(references.references["root-cause-fix"]?.checks).toContain("src/__tests__/integration/mapping-coverage.test.ts")
+    expect(references.references["single-source"]?.checks).toContain("scripts/verify-logic.mjs")
     expect(references.references["release-surface-boundary"]?.skills).toContain("fxri-release-changelog")
     expect(references.references["release-surface-boundary"]?.checks).toContain(
       "skills/fxri-release-changelog/references/release-synthesis.md",

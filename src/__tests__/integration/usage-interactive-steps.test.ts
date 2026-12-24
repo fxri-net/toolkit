@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../../config"
 import { loadUsageConfig } from "../../usage/config"
 import { runUsageInitInteractive, runUsageInteractive } from "../../usage/interactive"
+import { promptStub, resetPromptStub } from "../support/prompt-stub"
 import { tempDir } from "../helpers"
 
 // 调用计数：用于断言某一步被重新提问
@@ -31,28 +32,8 @@ function pendingConfirm(): Promise<boolean> {
 
 vi.mock("../../prompts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../prompts")>()
-  return {
-    ...actual,
-    loadPrompts: async () =>
-      ({
-        select: async (options: { message?: string; default?: unknown; choices?: Array<{ value: unknown }> }) => {
-          calls.selectMessages.push(String(options.message ?? ""))
-          // 顶层菜单选「退出」，避免用例里循环回菜单
-          if (String(options.message ?? "") === "技能使用情况") return "exit"
-          return options.default ?? options.choices?.[0]?.value
-        },
-        checkbox: async () => [],
-        input: async (options: { default?: unknown }) => String(options.default ?? ""),
-        confirm: (options: { message?: string; default?: unknown }) => {
-          if (String(options.message ?? "").includes("采集触发词")) {
-            calls.trigger += 1
-            // 用例显式要求时，第一次按 ESC 退出该步
-            if (calls.backOnTrigger && calls.trigger === 1) return pendingConfirm()
-          }
-          return Promise.resolve(Boolean(options.default))
-        },
-      }) as unknown as Awaited<ReturnType<typeof actual.loadPrompts>>,
-  }
+  const stub = await import("../support/prompt-stub")
+  return { ...actual, loadPrompts: async () => stub.createPromptStubModule() as unknown as Awaited<ReturnType<typeof actual.loadPrompts>> }
 })
 
 let home = ""
@@ -70,6 +51,24 @@ beforeEach(() => {
   calls.trigger = 0
   calls.backOnTrigger = false
   calls.selectMessages.length = 0
+  resetPromptStub()
+  promptStub.handlers.select = (options) => {
+    const message = String((options as { message?: string }).message ?? "")
+    calls.selectMessages.push(message)
+    if (message === "技能使用情况") return "exit"
+    const opts = options as { default?: unknown; choices?: Array<{ value: unknown }> }
+    return opts.default ?? opts.choices?.[0]?.value
+  }
+  promptStub.handlers.checkbox = () => []
+  promptStub.handlers.input = (options) => String((options as { default?: unknown }).default ?? "")
+  promptStub.handlers.confirm = (options) => {
+    const opts = options as { message?: string; default?: unknown }
+    if (String(opts.message ?? "").includes("采集触发词")) {
+      calls.trigger += 1
+      if (calls.backOnTrigger && calls.trigger === 1) return pendingConfirm()
+    }
+    return Promise.resolve(Boolean(opts.default))
+  }
   setTty(true)
   vi.spyOn(console, "log").mockImplementation(() => {})
 })

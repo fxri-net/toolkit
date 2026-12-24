@@ -6,7 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isTouchPath } from "./touch-surface.mjs"
 import { runChild } from "./child-process.mjs"
-import { blockingOnlyActiveTasks, canonicalCwdPath, duplicateStepDefinitions, ensureCanonicalCwd, failedTestFilesFromReport, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "./verify-logic.mjs"
+import { blockingOnlyActiveTasks, canonicalCwdPath, duplicateStepDefinitions, ensureCanonicalCwd, failedTestFilesFromReport, fullRunIntentProblem, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesRepoCheckSurface, touchesSurface } from "./verify-logic.mjs"
 import { FACES, STEP_FACES, collectRepoEntries, evaluateFaces, statusRows, writeReceipt } from "./verify-receipt.mjs"
 import { DEFAULT_MAX_AGE_MINUTES, listTempDirs, sweepTempDirs } from "./clean-temp-residue.mjs"
 
@@ -148,6 +148,8 @@ const full = flags.has("--full")
 const hasOriginMain = spawnSync("git", ["rev-parse", "--verify", "origin/main"], { cwd: root, stdio: "pipe" }).status === 0
 // --preflight：只跑静态与仓库自检，不做安装 / 单测 / 构建 / 文档构建，用于归档前快速发现任务档与文档同步问题
 const preflight = flags.has("--preflight")
+// --task-scope：任务级增量预检口径——只保留与改动面相交的仓库静态步骤，全量口径步骤留给推送 CI 与发版前全量
+const taskScope = flags.has("--task-scope")
 // 覆盖率是门禁最重单项，本地口径默认跳过；CI 全量仍跑覆盖率（--full 优先）
 const skipCoverage = flags.has("--skip-coverage") || testsOnly || (forceLocal && !full)
 // 流水线判别用仓库专用变量：通用 CI 会被 IDE / 终端注入，误判会静默关停本地自动修复与改动面裁剪
@@ -244,6 +246,11 @@ const diffPaths = currentDiffPaths()
 // 改动面是否触及给定前缀 / 文件：--full 忽略改动面，diffPaths 未知时保守返回 true
 function touched(prefixes, files = []) {
   return touchesSurface(full, diffPaths, prefixes, files)
+}
+
+// 仓库契约检查触达：条件与 --task-scope 预检裁剪共用 verify-logic 的单源判定
+function repoCheckTouched() {
+  return touchesRepoCheckSurface(full, diffPaths)
 }
 
 /**
@@ -450,7 +457,7 @@ const parallelSteps = [
   { id: "derived-sync", label: "派生点自检（生成物同步）", args: ["scripts/check-derived.mjs", "--quiet"] },
   { id: "ci-independence", label: "CI 双平台独立性", args: ["scripts/check-ci-independence.mjs"] },
   // 仓库契约检查：文档一致性 / 概念参考路径校验（从产品单测迁出，由 verify 静态步骤单次执行）
-  { id: "docs-consistency", label: "仓库契约检查（文档一致性 / 概念参考）", tool: "vitest", args: ["run", "--config", "vitest.repo.config.ts"], skip: touched(["docs/", "skills/", "templates/", "concepts/"], ["README.md"]) ? undefined : "未触及文档 / 技能 / 模板 / 概念" },
+  { id: "docs-consistency", label: "仓库契约检查（文档一致性 / 概念参考）", tool: "vitest", args: ["run", "--config", "vitest.repo.config.ts"], skip: repoCheckTouched() ? undefined : "未触及文档 / 技能 / 模板 / 概念 / 仓库契约" },
   // 仓库自检：文本落盘形态（无 BOM、LF 行尾、末尾恰好一个换行）；不按改动面裁剪，逐文件读盘开销为毫秒级
   { id: "text-form", label: "文本形态（BOM / 行尾 / 末尾换行）", args: ["scripts/check-text-form.mjs"] },
   { id: "version-markers", label: "版本标记统一两段式", args: ["scripts/check-version-markers.mjs"] },
@@ -493,6 +500,16 @@ const parallelSteps = [
     args: [".", "--max-warnings", "0", ...(isCI || full ? ["--no-cache"] : ["--cache"])],
   },
 ]
+
+// 任务级增量预检：跳过与改动面无关的全局步骤（版本增量、提交归档、文档契约按触达过滤）
+const preflightSteps = taskScope
+  ? parallelSteps.filter((step) => {
+      if (step.id === "version-deltas") return touched(["package.json", "pnpm-lock.yaml", ".changeset/", "CHANGELOG.md", "docs/changelog/"])
+      if (step.id === "commit-archive") return false
+      // 其余步骤的跳过条件只在步骤自身 skip 声明，不在预检裁剪里复制第二份
+      return true
+    })
+  : parallelSteps
 
 // 阶段二：单测独占。覆盖率插桩 + 真实 git 操作用例对 CPU / 磁盘敏感，与构建、文档构建并发会触发随机超时（实测 15s 上限被打穿），
 // 因此单测不与其它重步骤并发；构建、文档构建、仓库自检互不依赖，放到下一阶段并发。
@@ -899,7 +916,7 @@ if ((allowFull || full) && !isCI && !preflight) {
 if (preflight) {
   console.log("\n⊘ 预检口径（--preflight）：只跑静态与仓库自检，跳过安装、单测、构建、文档构建与收尾步骤")
   const beforeSnapshot = worktreeSnapshot()
-  const preflightFailures = await runPhase("预检", parallelSteps)
+  const preflightFailures = await runPhase("预检", preflightSteps)
   const guard = preflightWorktreeGuard(beforeSnapshot, worktreeSnapshot())
   if (!guard.ok) {
     console.error(`\n✖ ${guard.detail}`)

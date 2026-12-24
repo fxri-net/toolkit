@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, canonicalCwdPath, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesSurface } from "../../../scripts/verify-logic.mjs"
-import { localNodeToolEntry, runAffected, type Runner } from "../../task/verify-task"
+import { archivePrefixes, blockingOnlyActiveTasks, blockingWorkingTreeChanges, canonicalCwdPath, duplicateStepDefinitions, failedTestFilesFromReport, fullRunIntentProblem, hasArchiveChange, isTransientFailure, parsePorcelainZ, preflightWorktreeGuard, runPhaseSteps, runSerialSteps, shouldBlockFullRun, targetedRetryArgs, touchesBuild, touchesRepoCheckSurface, touchesSurface } from "../../../scripts/verify-logic.mjs"
+import { canonicalCwdPath as taskCanonicalCwdPath, localNodeToolEntry, runAffected, type Runner } from "../../task/verify-task"
 import { tempDir } from "../helpers"
 
 describe("task verify 映射测试调用", () => {
@@ -422,5 +422,36 @@ describe("Windows 工作目录盘符规范化", () => {
     expect(canonicalCwdPath("d://repo//dir", "win32")).toBe("D://repo//dir")
     expect(canonicalCwdPath("C://repo//Dir", "win32")).toBe("C://repo//Dir")
     expect(canonicalCwdPath("d://repo//dir", "linux")).toBe("d://repo//dir")
+  })
+
+  it("verify-logic 与 verify-task 的盘符规范化结果一致", () => {
+    for (const [dir, platform] of [
+      ["d://repo//dir", "win32"],
+      ["C://repo//Dir", "win32"],
+      ["/repo/dir", "linux"],
+    ] as const) {
+      expect(taskCanonicalCwdPath(dir, platform)).toBe(canonicalCwdPath(dir, platform))
+    }
+  })
+})
+
+describe("仓库契约检查触达面", () => {
+  it("自身测试、配置与映射实现改动都命中触达面，无关源码不命中", () => {
+    const ownPaths = [
+      "docs/cli/task.md",
+      "src/task/verify-task.ts",
+      "scripts/task-verify.json",
+      "scripts/verify.mjs",
+      "vitest.config.ts",
+      "vitest.shared.ts",
+      "vitest.repo.config.ts",
+      "src/__tests__/integration/docs-consistency.test.ts",
+      "src/__tests__/integration/concept-reference.test.ts",
+      "src/__tests__/integration/mapping-coverage.test.ts",
+    ]
+    for (const path of ownPaths) expect(touchesRepoCheckSurface(false, [path]), path).toBe(true)
+    expect(touchesRepoCheckSurface(false, ["src/task/commit.ts"])).toBe(false)
+    expect(touchesRepoCheckSurface(true, ["src/task/commit.ts"])).toBe(true)
+    expect(touchesRepoCheckSurface(false, null)).toBe(true)
   })
 })
