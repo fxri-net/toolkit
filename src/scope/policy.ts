@@ -299,7 +299,13 @@ interface MatchResult {
 function matchPathField(matchers: PathMatcher[], targets: string[]): number | null {
   let best: number | null = null
   for (const matcher of matchers) {
-    const hit = targets.some((target) => matcher.test(target))
+    let hit = false
+    for (const target of targets) {
+      if (matcher.test(target)) {
+        hit = true
+        break
+      }
+    }
     if (hit && (best === null || matcher.source.length > best)) best = matcher.source.length
   }
   return best
@@ -325,28 +331,34 @@ function matchSkillSelector(matchers: CompiledPattern[], skill: string | undefin
 }
 
 // 单条策略匹配：跨字段 AND；子目录规则在项目根执行时 allow 失败关闭、deny 不适用
-function matchPolicy(policy: CompiledPolicy, view: DecisionView): MatchResult | null {
-  let length = 0
+// 结果写入复用的 out，避免判定期为每条策略分配临时对象
+function matchPolicy(policy: CompiledPolicy, view: DecisionView, out: MatchResult): boolean {
+  out.failClosed = false
+  out.length = 0
+  out.selectorTier = 0
   if (policy.paths.length > 0) {
     const hit = matchPathField(policy.paths, view.baseTargets)
-    if (hit === null) return null
-    length = Math.max(length, hit)
+    if (hit === null) return false
+    out.length = hit
   }
-  if (policy.markers.length > 0 && !policy.markers.some((marker) => view.markers.has(marker))) return null
-  if (policy.remotes.length > 0 && !matchRemoteField(policy.remotes, view.remote)) return null
+  if (policy.markers.length > 0 && !policy.markers.some((marker) => view.markers.has(marker))) return false
+  if (policy.remotes.length > 0 && !matchRemoteField(policy.remotes, view.remote)) return false
   const selectorTier = policy.skillMatch ? matchSkillSelector(policy.skillMatch, view.skill) : 0
-  if (selectorTier === null) return null
+  if (selectorTier === null) return false
+  out.selectorTier = selectorTier
   if (policy.subpaths.length > 0) {
     if (view.atRoot) {
       // 子目录条件在项目根无法满足：allow 按拒绝参与竞争，deny 视为不适用
-      if (policy.effect === "deny") return null
-      return { failClosed: true, length: policy.pathLength, selectorTier }
+      if (policy.effect === "deny") return false
+      out.failClosed = true
+      out.length = policy.pathLength
+      return true
     }
     const hit = matchPathField(policy.subpaths, view.cwdTargets)
-    if (hit === null) return null
-    length = Math.max(length, hit)
+    if (hit === null) return false
+    if (hit > out.length) out.length = hit
   }
-  return { failClosed: false, length, selectorTier }
+  return true
 }
 
 interface Rank {
@@ -361,16 +373,7 @@ interface Rank {
 }
 
 // 优先级比较：层 → 角色层级 → 具体度（子目录 > 路径 / 技能精确 > glob / 条件数 / 路径长度）→ deny → 后写
-function outranks(left: Rank, right: Rank): boolean {
-  if (left.layerRank !== right.layerRank) return left.layerRank > right.layerRank
-  if (left.tier !== right.tier) return left.tier > right.tier
-  if (left.pathTier !== right.pathTier) return left.pathTier > right.pathTier
-  if (left.selectorTier !== right.selectorTier) return left.selectorTier > right.selectorTier
-  if (left.conditionCount !== right.conditionCount) return left.conditionCount > right.conditionCount
-  if (left.pathLength !== right.pathLength) return left.pathLength > right.pathLength
-  if (left.deny !== right.deny) return left.deny
-  return left.order >= right.order
-}
+// 判定期内联在 decidePolicy 的扫描循环里，避免每条命中的策略都走一次函数调用
 
 // 技能名单判定：allowlist 需命中 profiles / allow 且不在 deny；denylist 与 all 仅 deny 排除
 function evaluateSkills(
@@ -417,26 +420,46 @@ export function decidePolicy(set: CompiledPolicySet, context: ScopeContext): Pol
   }
   let winner: CompiledPolicy | null = null
   let winnerRank: Rank | null = null
-  let winnerMatch: MatchResult | null = null
-  for (const policy of set.policies) {
-    const match = matchPolicy(policy, view)
-    if (!match) continue
-    const rank: Rank = {
-      layerRank: policy.layerRank,
-      tier: policy.tier,
-      pathTier: policy.pathTier,
-      selectorTier: match.selectorTier,
-      conditionCount: policy.conditionCount,
-      pathLength: match.length,
-      deny: policy.effect === "deny",
-      order: policy.order,
-    }
-    if (winnerRank && !outranks(rank, winnerRank)) continue
-    winner = policy
-    winnerRank = rank
-    winnerMatch = match
+  let winnerFailClosed = false
+  const scratchMatch: MatchResult = { failClosed: false, length: 0, selectorTier: 0 }
+  const scratchRank: Rank = {
+    layerRank: 0,
+    tier: 0,
+    pathTier: 0,
+    selectorTier: 0,
+    conditionCount: 0,
+    pathLength: 0,
+    deny: false,
+    order: 0,
   }
-  if (!winner || !winnerMatch) {
+  for (const policy of set.policies) {
+    if (!matchPolicy(policy, view, scratchMatch)) continue
+    scratchRank.layerRank = policy.layerRank
+    scratchRank.tier = policy.tier
+    scratchRank.pathTier = policy.pathTier
+    scratchRank.selectorTier = scratchMatch.selectorTier
+    scratchRank.conditionCount = policy.conditionCount
+    scratchRank.pathLength = scratchMatch.length
+    scratchRank.deny = policy.effect === "deny"
+    scratchRank.order = policy.order
+    if (winnerRank) {
+      // 优先级比较内联：层 → 角色层级 → 具体度 → deny → 后写
+      let better: boolean
+      if (scratchRank.layerRank !== winnerRank.layerRank) better = scratchRank.layerRank > winnerRank.layerRank
+      else if (scratchRank.tier !== winnerRank.tier) better = scratchRank.tier > winnerRank.tier
+      else if (scratchRank.pathTier !== winnerRank.pathTier) better = scratchRank.pathTier > winnerRank.pathTier
+      else if (scratchRank.selectorTier !== winnerRank.selectorTier) better = scratchRank.selectorTier > winnerRank.selectorTier
+      else if (scratchRank.conditionCount !== winnerRank.conditionCount) better = scratchRank.conditionCount > winnerRank.conditionCount
+      else if (scratchRank.pathLength !== winnerRank.pathLength) better = scratchRank.pathLength > winnerRank.pathLength
+      else if (scratchRank.deny !== winnerRank.deny) better = scratchRank.deny
+      else better = scratchRank.order >= winnerRank.order
+      if (!better) continue
+    }
+    winner = policy
+    winnerFailClosed = scratchMatch.failClosed
+    winnerRank = { ...scratchRank }
+  }
+  if (!winner) {
     return {
       active: true,
       matchedRule: null,
@@ -446,7 +469,7 @@ export function decidePolicy(set: CompiledPolicySet, context: ScopeContext): Pol
     }
   }
   const label = policyLabel(winner)
-  if (winnerMatch.failClosed) {
+  if (winnerFailClosed) {
     return {
       active: false,
       matchedRule: policyKey(winner),

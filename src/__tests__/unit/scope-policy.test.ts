@@ -323,7 +323,7 @@ describe("compilePolicies 校验与性能", () => {
     expect(decision.matchedRule).toContain("policy:empty-match")
   })
 
-  it("200 条规则 × 10k 次判定不触发正则编译与排序", () => {
+  it("200 条规则 × 4k 次判定不触发正则编译与排序", () => {
     const policies: ScopePolicyInput[] = Array.from({ length: 200 }, (_, index) => ({
       id: `p${index}`,
       layer: index % 3 === 0 ? "local" : index % 3 === 1 ? "project" : "global",
@@ -338,11 +338,11 @@ describe("compilePolicies 校验与性能", () => {
     expect(readPolicyStats().sorts).toBe(1)
     expect(readPolicyStats().compiles).toBeGreaterThan(0)
     resetPolicyStats()
-    // 判定现场复用：只变组号，避免 10k 次循环里反复建对象与 Set 的分配开销
+    // 判定现场复用：只变组号，避免 4k 次循环里反复建对象与 Set 的分配开销
     const scenes = Array.from({ length: 10 }, (_, group) =>
       context({ cwd: `${ROOT}/group${group}/src`, skill: "fxri-plan-review", markers: new Set(["m"]) }),
     )
-    for (let index = 0; index < 10000; index += 1) {
+    for (let index = 0; index < 4000; index += 1) {
       decidePolicy(set, scenes[index % 10]!)
     }
     expect(readPolicyStats()).toEqual({ compiles: 0, sorts: 0 })

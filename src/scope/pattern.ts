@@ -37,7 +37,33 @@ export function compilePattern(source: string, caseInsensitive = true): CompileR
   }
   const globGuard = validateGlobPattern(source)
   if (!globGuard.ok) return { ok: false, reason: globGuard.reason ?? "模式过于复杂" }
+  // 无通配符的规则退化为字符串比较，避免判定期逐次跑正则
+  if (!source.includes("*") && !source.includes("?")) {
+    const expected = caseInsensitive ? source.toLowerCase() : source
+    const test = caseInsensitive
+      ? (value: string) => value.toLowerCase() === expected
+      : (value: string) => value === source
+    return { ok: true, pattern: { source, kind: "glob", test } }
+  }
   const regexp = globToRegExp(source, caseInsensitive)
+  // 含通配符的规则先做字面前缀快速拒绝：目标连固定前缀都不满足时不必进入正则
+  const wildcardIndex = source.search(/[*?]/)
+  if (wildcardIndex > 0) {
+    const literal = source.endsWith("/**") ? source.slice(0, -3) : source.slice(0, wildcardIndex)
+    const lowered = caseInsensitive ? literal.toLowerCase() : literal
+    return {
+      ok: true,
+      pattern: {
+        source,
+        kind: "glob",
+        test: (value) => {
+          if (value.length < literal.length) return false
+          const head = caseInsensitive ? value.slice(0, literal.length).toLowerCase() : value.slice(0, literal.length)
+          return head === lowered && regexp.test(value)
+        },
+      },
+    }
+  }
   return { ok: true, pattern: { source, kind: "glob", test: (value) => regexp.test(value) } }
 }
 
