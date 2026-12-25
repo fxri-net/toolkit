@@ -38,6 +38,8 @@ function tier(name: "unit" | "integration" | "e2e") {
 export default defineConfig({
   plugins: [vue()],
   test: {
+    // 子进程密集（e2e / integration 反复起 CLI 与 git）：并发封顶避免 CPU 过载把单文件耗时放大数倍，耗时预算才反映真实成本
+    maxWorkers: 4,
     // 覆盖率统计面保持全 src，不因分层改变口径
     coverage: {
       provider: "v8",

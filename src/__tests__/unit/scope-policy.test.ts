@@ -338,11 +338,12 @@ describe("compilePolicies 校验与性能", () => {
     expect(readPolicyStats().sorts).toBe(1)
     expect(readPolicyStats().compiles).toBeGreaterThan(0)
     resetPolicyStats()
+    // 判定现场复用：只变组号，避免 10k 次循环里反复建对象与 Set 的分配开销
+    const scenes = Array.from({ length: 10 }, (_, group) =>
+      context({ cwd: `${ROOT}/group${group}/src`, skill: "fxri-plan-review", markers: new Set(["m"]) }),
+    )
     for (let index = 0; index < 10000; index += 1) {
-      decidePolicy(
-        set,
-        context({ cwd: `${ROOT}/group${index % 10}/src`, skill: "fxri-plan-review", markers: new Set(["m"]) }),
-      )
+      decidePolicy(set, scenes[index % 10]!)
     }
     expect(readPolicyStats()).toEqual({ compiles: 0, sorts: 0 })
   })
