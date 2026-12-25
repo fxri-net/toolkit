@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.81"
+  version: "1.4.82"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.81（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.82（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -73,6 +73,7 @@ metadata:
    - **归属**：变更集必须可归属到任务；允许同一发布主题的多个任务共用一个变更集（在条目或批次映射中列出任务键），同一任务也可有多条变更集。默认一任务一变更集，同主题优先合并（任务粒度见 `fxri-plan-task`）
    - **早期自查**：写完可跑 `toolkit task check`，它扫 `.changeset/` 下待发布变更集，逐文件报出缺前缀条目与未加 `- ` 的裸行及条数（免得到发版、变更集源被消费删除后才由 changelog 侧兜底告警）
 2. 发布前综合与润色：按 `references/release-synthesis.md` 评估「上一 tag → 当前 HEAD」终态产物，变更集只作线索；只留用户可见终态，按升级用户视角重写（能力主题、剔除过程性内容、破坏性附迁移；本仓变化归入「本仓变化」段）。先跑 `release audit` 与 `release synthesize --draft`（只提示），再写发布说明（默认 `.toolkit/cache/release/release-notes.md`）。**发布说明贴入回复供用户确认后再 `release bump`**；评估类请求先出清单，删除 / 合并须二次确认。
+   - 草稿先跑 `release check --notes` 校验载体，0 阻断项再贴入回复确认；主题写法与读者分区自检见 `references/release-synthesis.md` 第三节
    - ⚠️ **润色在各自文件内完成**：改写 / 删除条目只作用于原文件，禁止合并成 `consolidated-*` 聚合文件；`release audit`、变更集概览与 `task check` 遇到聚合文件直接报错
    - 判定基准、归并类型、边界与折叠清单留痕按 `references/changelog-format.md` §3 执行；无法确认是否同源时保留原条目，不猜
    - 删除或改写被覆盖的变更集文件后，按净变更重新核对 bump：新能力被整体回退时，相应的 minor 不再成立

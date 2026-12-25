@@ -18,6 +18,7 @@ toolkit release audit                # 列出同对象净变更候选（只提�
 toolkit release synthesize --draft   # 按能力主题聚类输出主题、噪声草案与建议去向（只读）
 toolkit release check                # 校验最新版本块的结构、版本意图与内容规则（只读）
 toolkit release check --all          # 审计全部历史版本块的分区、风格与过程性内容（只读）
+toolkit release check --notes        # 只校验发布说明载体（只读）
 toolkit release mirror               # 生成/更新文档站更新日志镜像
 toolkit release mirror --check       # 逐页比对（主页 + 归档页），不写文件
 toolkit release mirror --dry-run     # 只列出将写入与清理的文件
@@ -29,7 +30,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 
 `status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写，有发布面来源时逐条给出「亮点 / 本仓变化 / 丢弃」的建议去向。
 
-`check` 只读校验最新版本块的结构（三段式 + 可选本仓变化段）、版本意图、体量与内容规则，失败设非零退出码。
+`check` 只读校验最新版本块的结构（三段式 + 可选本仓变化段）、版本意图、体量与内容规则，失败设非零退出码；`check --notes` 只校验发布说明载体，供草稿阶段在贴出确认前单独运行。
 
 内容规则（`process-record` / `repo-asset` / `internal-detail` / `theme-length`）的级别由 `changelog.lint` 的「规则 → 级别」对象决定，缺省全部只提示；结构项（概述行、主题数、子项、破坏性迁移、主区行数）始终阻断。个别误伤可在条目末尾写 `<!-- lint-ignore: 规则名 -->` 豁免。
 
@@ -48,6 +49,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 | `--warn` / `--no-warn` | bump / changelog / mirror | 开启/关闭软告警（默认开启；作用于发版前未归档任务提醒与无类型前缀条目计数告警） |
 | `--history` | bump / changelog | `changelog`：追溯改写全部历史版本块（默认只处理 changesets 新写入块与无分组的最新版本块）；`bump`：只在归一被关闭的旧流程里有用，现已默认归一，传参仅为兼容 |
 | `--all` | check | 审计全部历史版本块（含已发布块），逐版本检查结构、过程性内容、风格与细节边界；不校验版本意图与发布说明载体，用于口径对齐验收 |
+| `--notes` | check | 只校验发布说明载体（默认 `.toolkit/cache/release/release-notes.md`），不读 `CHANGELOG.md`；载体缺失或不合规以 1 退出；与 `--all` 互斥 |
 | `--allow-auto` | bump | 无发布说明时生成最小风格 B 块并告警；默认缺载体即失败 |
 | `--exclude <dirs>` | bump / changelog | 额外跳过的目录，逗号分隔；默认已跳过依赖安装目录、构建产物与 gitignore 覆盖的目录 |
 | `--include <dirs>` | bump / changelog | 强制处理的目录，逗号分隔；优先于默认跳过名单 |
@@ -91,6 +93,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 - `check` 的已发布块（按 `release.tagFormat` 拼出的标签存在，默认 `v{version}`）跳过内容规则、风格与载体主题比对，只做结构检查；`release.tagFormat` 缺 `{version}` 占位时告警并回落默认
 - `check --all` 只读审计全部历史版本块，逐版本列出问题与提示并汇总；有错误时以 1 退出。不读版本意图与发布说明载体，内容规则最高只到提示（已发布块是不可变快照，审计只暴露口径偏差，不改历史版本块）
 - `check` 的载体校验在载体存在时执行；缺失时跳过并提示，不阻断；内容规则与日志块共用同一判定实现
+- `check --notes` 只校验发布说明载体，复用载体结构与内容规则（级别取 `changelog.lint`）；载体缺失以 1 退出并提示路径；与 `--all` 同时传参时报错
 - 类型前缀只作归类信号：归类后条目已识别的 `类型：` 前缀被剥离（`- 修复：xxx` → `- xxx`），类型由分组标题承接，避免重复
   - 未识别的前缀（如正文里的 `说明：`）与依赖源条目 `- Updated dependencies`（续行承载包版本）原样保留
   - 语言未声明 `groups` 时不改分组、只剥离可识别前缀

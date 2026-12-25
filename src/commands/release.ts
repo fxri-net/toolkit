@@ -352,9 +352,27 @@ export function registerChangelogCommands(program: Command): void {
     console.log(formatSynthesisDraft(synthesizeDraft(".changeset"), resolveLintInput()))
   }
 
-  // 门禁：检查最新版本块的结构、版本意图与过程性内容；--all 改为全历史只读审计，失败设退出码
-  function runChangelogCheck(options: { all?: boolean } = {}): void {
+  // 门禁：检查最新版本块的结构、版本意图与过程性内容；--all 改为全历史只读审计，--notes 只校验发布说明载体，失败设退出码
+  function runChangelogCheck(options: { all?: boolean; notes?: boolean } = {}): void {
+    if (options.all && options.notes) {
+      console.error("⚠️ --all 与 --notes 不能同时使用")
+      process.exitCode = 1
+      return
+    }
     const lint = resolveLintInput()
+    if (options.notes) {
+      const notesFile = resolveNotesFile(process.cwd())
+      const notesCheck = checkNotesFile(notesFile, lint)
+      if (!notesCheck) {
+        console.error(`⚠️ 未找到发布说明 ${notesFile}`)
+        process.exitCode = 1
+        return
+      }
+      const result = { ok: notesCheck.problems.length === 0, problems: notesCheck.problems, hints: notesCheck.hints, highlightCount: notesCheck.themeCount }
+      console.log(formatReleaseCheck(result, "发布说明载体"))
+      if (!result.ok) process.exitCode = 1
+      return
+    }
     if (options.all) {
       const audit = checkReleaseHistory("CHANGELOG.md", { policy: lint.policy, surface: lint.surface })
       console.log(formatReleaseHistoryAudit(audit))
@@ -497,7 +515,8 @@ export function registerChangelogCommands(program: Command): void {
     .command("check")
     .description("检查最新版本块的结构、版本意图与过程性内容（只读）")
     .option("--all", "审计全部历史版本块（含已发布块），不看版本意图与发布说明载体")
-    .action(async (options: { all?: boolean }) => {
+    .option("--notes", "只校验发布说明载体（不读 CHANGELOG；与 --all 互斥）")
+    .action(async (options: { all?: boolean; notes?: boolean }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       runChangelogCheck(options)
     })

@@ -691,10 +691,10 @@ export function formatReleaseHistoryAudit(result: ReleaseHistoryAuditResult): st
 }
 
 // 渲染门禁结果：通过给结论，失败列问题，提示单列不影响退出码
-export function formatReleaseCheck(result: ReleaseCheckResult): string {
+export function formatReleaseCheck(result: ReleaseCheckResult, subject = "CHANGELOG 版本块"): string {
   const lines = result.ok
-    ? ["CHANGELOG 版本块检查通过"]
-    : [`CHANGELOG 版本块检查未通过：${result.problems.length} 项`]
+    ? [`${subject}检查通过`]
+    : [`${subject}检查未通过：${result.problems.length} 项`]
   for (const problem of result.problems) lines.push(`  ${problem.kind}：${problem.detail}`)
   if (result.hints.length > 0) {
     lines.push(`提示：${result.hints.length} 项（不影响通过）`)

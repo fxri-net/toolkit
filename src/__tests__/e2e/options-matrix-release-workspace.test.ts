@@ -782,3 +782,66 @@ describe("release publish 项目声明入口", () => {
     expect(exit).toHaveBeenCalledWith(143)
   })
 })
+
+describe("release check --notes 发布说明载体校验", () => {
+  const notesProject = join(sandbox, "notes-project")
+
+  async function inNotesProject<T>(run: () => Promise<T>): Promise<T> {
+    const cwd = process.cwd()
+    process.chdir(notesProject)
+    try {
+      return await run()
+    } finally {
+      process.chdir(cwd)
+    }
+  }
+
+  function writeNotes(content: string) {
+    rmSync(notesProject, { recursive: true, force: true })
+    mkdirSync(join(notesProject, ".toolkit", "cache", "release"), { recursive: true })
+    writeFileSync(join(notesProject, ".toolkitrc.json"), "{}", "utf8")
+    writeFileSync(join(notesProject, ".toolkit", "cache", "release", "release-notes.md"), content, "utf8")
+  }
+
+  const validNotes = `本次发布：新增发布说明载体校验。\n\n### ✨ 本次亮点\n\n- 能力甲：说明\n- 能力乙：说明\n- 能力丙：说明\n`
+
+  it("合规载体通过，不要求 CHANGELOG 存在", async () => {
+    writeNotes(validNotes)
+    const r = await inNotesProject(() => runCli(["release", "check", "--notes"]))
+    expect(r.code).toBe(0)
+    expect(r.log.join("\n")).toContain("发布说明载体检查通过")
+  })
+
+  it("载体缺失以 1 退出并提示路径", async () => {
+    writeNotes(validNotes)
+    rmSync(join(notesProject, ".toolkit", "cache", "release", "release-notes.md"))
+    const r = await inNotesProject(() => runCli(["release", "check", "--notes"]))
+    expect(r.code).toBe(1)
+    expect(r.err.join("\n")).toContain("未找到发布说明")
+  })
+
+  it("结构违规与严格策略下的内容违规均以 1 退出", async () => {
+    writeNotes(`本次发布：缺主题冒号。\n\n### ✨ 本次亮点\n\n- 无冒号主题\n`)
+    const bad = await inNotesProject(() => runCli(["release", "check", "--notes"]))
+    expect(bad.code).toBe(1)
+    expect(bad.log.join("\n")).toContain("发布说明载体检查未通过")
+
+    writeNotes(validNotes)
+    writeFileSync(join(notesProject, ".toolkitrc.json"), JSON.stringify({ changelog: { lint: { "process-record": "error" } } }), "utf8")
+    writeFileSync(
+      join(notesProject, ".toolkit", "cache", "release", "release-notes.md"),
+      "本次发布：含过程记录。\n\n### ✨ 本次亮点\n\n- 能力甲：调整 `fxri-plan-task` 升至 1.14.179\n- 能力乙：说明\n- 能力丙：说明\n",
+      "utf8",
+    )
+    const strict = await inNotesProject(() => runCli(["release", "check", "--notes"]))
+    expect(strict.code).toBe(1)
+    expect(strict.log.join("\n")).toContain("过程性内容")
+  })
+
+  it("--all 与 --notes 互斥", async () => {
+    writeNotes(validNotes)
+    const r = await inNotesProject(() => runCli(["release", "check", "--all", "--notes"]))
+    expect(r.code).toBe(1)
+    expect(r.err.join("\n")).toContain("--all 与 --notes 不能同时使用")
+  })
+})
