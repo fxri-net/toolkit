@@ -646,11 +646,11 @@ describe("顶层命令与外部域", () => {
 describe("release publish 项目声明入口", () => {
   const publishProject = join(sandbox, "publish-project")
 
-  async function inProject(run: () => Promise<void>): Promise<void> {
+  async function inProject<T>(run: () => Promise<T>): Promise<T> {
     const cwd = process.cwd()
     process.chdir(publishProject)
     try {
-      await run()
+      return await run()
     } finally {
       process.chdir(cwd)
     }
@@ -670,13 +670,88 @@ describe("release publish 项目声明入口", () => {
     await inProject(async () => {
       await runCli(["release", "publish", "--dry-run"])
     })
-    expect(mocked).toHaveBeenCalledWith("pnpm", ["run", "release", "--", "--dry-run"], expect.objectContaining({ shell: true, stdio: "inherit" }))
+    expect(mocked).toHaveBeenCalledWith("pnpm run release -- --dry-run", expect.objectContaining({ shell: true, stdio: "inherit" }))
+  })
+
+  it("配置声明发布命令时优先执行，非 Node 项目无需 package.json", async () => {
+    rmSync(publishProject, { recursive: true, force: true })
+    mkdirSync(publishProject, { recursive: true })
+    writeFileSync(join(publishProject, ".toolkitrc.json"), JSON.stringify({ release: { publish: "make publish" } }), "utf8")
+    const { spawnSync } = await import("node:child_process")
+    const { resetToolkitConfigCache } = await import("../../config")
+    const { shellQuoteArg } = await import("../../commands/release")
+    const mocked = vi.mocked(spawnSync)
+    mocked.mockClear()
+    resetToolkitConfigCache()
+    await inProject(async () => {
+      await runCli(["release", "publish", "--tag", "a b"])
+    })
+    expect(mocked).toHaveBeenCalledWith(`make publish --tag ${shellQuoteArg("a b")}`, expect.objectContaining({ shell: true, stdio: "inherit" }))
+    resetToolkitConfigCache()
+  })
+
+  it("未声明配置与脚本且无 .changeset 时以 1 退出并给声明指引", async () => {
+    rmSync(publishProject, { recursive: true, force: true })
+    mkdirSync(publishProject, { recursive: true })
+    writeFileSync(join(publishProject, ".toolkitrc.json"), JSON.stringify({}), "utf8")
+    const { resetToolkitConfigCache } = await import("../../config")
+    resetToolkitConfigCache()
+    const r = await inProject(async () => {
+      const result = await runCli(["release", "publish"])
+      return result
+    })
+    expect(r.code).toBe(1)
+    expect([...r.log, ...r.err].join("\n")).toContain("release.publish")
+    resetToolkitConfigCache()
+  })
+
+  it("已发布标签格式：缺占位符或非字符串时告警并回落默认", async () => {
+    const { resolveTagFormat } = await import("../../commands/release")
+    expect(resolveTagFormat(undefined)).toBe("v{version}")
+    expect(resolveTagFormat("{version}")).toBe("{version}")
+    expect(resolveTagFormat("release-{version}")).toBe("release-{version}")
+    expect(resolveTagFormat("v1.0.0")).toBe("v{version}")
+    expect(resolveTagFormat("")).toBe("v{version}")
+    expect(resolveTagFormat(42)).toBe("v{version}")
+  })
+
+  it("bump 缺 .changeset 时前置报错并提示依赖 changesets", async () => {
+    rmSync(publishProject, { recursive: true, force: true })
+    mkdirSync(publishProject, { recursive: true })
+    writeFileSync(join(publishProject, ".toolkitrc.json"), JSON.stringify({}), "utf8")
+    const { resetToolkitConfigCache } = await import("../../config")
+    resetToolkitConfigCache()
+    const r = await inProject(async () => runCli(["release", "bump"]))
+    expect(r.code).toBe(1)
+    expect([...r.log, ...r.err].join("\n")).toContain(".changeset")
+    resetToolkitConfigCache()
+  })
+
+  it("发版配置按项目根读取，自定义标签格式在 changeset tag 前告警", async () => {
+    const { resolveReleaseConfig } = await import("../../commands/release")
+    rmSync(publishProject, { recursive: true, force: true })
+    mkdirSync(join(publishProject, "sub"), { recursive: true })
+    writeFileSync(
+      join(publishProject, ".toolkitrc.json"),
+      JSON.stringify({ release: { publish: "make publish", tagFormat: "release-{version}" } }),
+      "utf8",
+    )
+    const config = resolveReleaseConfig(publishProject)
+    expect(config.release.publish).toBe("make publish")
+    expect(config.release.tagFormat).toBe("release-{version}")
+    const { spawnSync } = await import("node:child_process")
+    vi.mocked(spawnSync).mockClear()
+    const r = await inProject(async () => runCli(["release", "changeset", "tag"]))
+    expect(r.warn.join("\n")).toContain("release.tagFormat")
   })
 
   it("未声明发布脚本时回退透传 changesets publish", async () => {
     rmSync(publishProject, { recursive: true, force: true })
-    mkdirSync(publishProject, { recursive: true })
+    mkdirSync(join(publishProject, ".changeset"), { recursive: true })
     writeFileSync(join(publishProject, "package.json"), JSON.stringify({ name: "no-publish-script" }), "utf8")
+    writeFileSync(join(publishProject, ".toolkitrc.json"), JSON.stringify({}), "utf8")
+    const { resetToolkitConfigCache } = await import("../../config")
+    resetToolkitConfigCache()
     const { spawnSync } = await import("node:child_process")
     const mocked = vi.mocked(spawnSync)
     mocked.mockClear()
@@ -686,6 +761,7 @@ describe("release publish 项目声明入口", () => {
     const call = mocked.mock.calls.at(-1)
     expect(call?.[0]).toBe(process.execPath)
     expect(call?.[1]).toContain("publish")
+    resetToolkitConfigCache()
   })
 
   it("声明脚本退出码与信号退出原样透传", async () => {

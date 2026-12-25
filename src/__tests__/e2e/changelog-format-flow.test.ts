@@ -12,12 +12,17 @@ import { checkReleaseChangelog, checkReleaseHistory, formatReleaseHistoryAudit, 
 
 import { applyNotesToLatestBlock, buildAutoNotes, readChangelogPreamble, restoreChangelogPreamble, validateNotes } from "../../changelog/notes"
 
-import { syncDocAfterVersion } from "../../changelog/doc"
+import { syncDocAfterVersion, frontmatterDefault } from "../../changelog/doc"
 import { languages, DEFAULT_LANG, type ChangelogLanguage } from "../../changelog/languages"
 
 import { tempDir, tempPath } from "../helpers"
 
 const zh = languages[DEFAULT_LANG]!
+
+// 全规则阻断策略：用于验证级别调高后的拦截行为（缺省全部只提示）
+const strictPolicy = {
+  levels: { "process-record": "error" as const, "repo-asset": "error" as const, "internal-detail": "error" as const, "theme-length": "error" as const },
+}
 
 // 造临时 CHANGELOG 样本并在用例结束后清理（新增用例统一走此入口）
 function withChangelog(content: string, run: (file: string, dir: string) => void) {
@@ -363,9 +368,52 @@ describe("release notes", () => {
     }
   })
 
+  it("frontmatter 默认值按目标目录站点探测：VitePress 才默认写", () => {
+    const site = tempDir("fxts-tk-fm-site-")
+    const plain = tempDir("fxts-tk-fm-plain-")
+    try {
+      mkdirSync(join(site, "docs", ".vitepress"), { recursive: true })
+      expect(frontmatterDefault(join(site, "docs", "changelog.md"))).toBe(true)
+      mkdirSync(join(plain, "docs"), { recursive: true })
+      expect(frontmatterDefault(join(plain, "docs", "changelog.md"))).toBe(false)
+      expect(frontmatterDefault(join(plain, "missing", "changelog.md"))).toBe(false)
+    } finally {
+      rmSync(site, { recursive: true, force: true })
+      rmSync(plain, { recursive: true, force: true })
+    }
+  })
+
   it("过程性内容在写入前即被拦截", () => {
-    const content = "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：说明\n  - 仓库规则改由生成能力维护\n- 能力乙：说明\n- 能力丙：说明\n"
-    expect(validateNotes(content).problems.map((item) => item.kind)).toContain("过程性内容")
+    const content = "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：仓库规则改由生成能力维护\n- 能力乙：说明\n- 能力丙：说明\n"
+    // 缺省只提示；项目把规则调为 error 时才阻断写入
+    expect(validateNotes(content).problems).toEqual([])
+    expect(validateNotes(content).hints.map((item) => item.kind)).toContain("过程性内容")
+    expect(validateNotes(content, { policy: strictPolicy }).problems.map((item) => item.kind)).toContain("过程性内容")
+  })
+
+  it("规则级别可关闭：off 时不再提示", () => {
+    const content = "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：仓库规则改由生成能力维护\n- 能力乙：说明\n- 能力丙：说明\n"
+    const off = { levels: { ...strictPolicy.levels, "process-record": "off" as const } }
+    const result = validateNotes(content, { policy: off })
+    expect(result.problems).toEqual([])
+    expect(result.hints.map((item) => item.kind)).not.toContain("过程性内容")
+  })
+
+  it("行内豁免：条目末尾标注后不判该规则", () => {
+    const content =
+      "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：说明 <!-- lint-ignore: process-record -->\n- 能力乙：说明\n- 能力丙：说明\n"
+    const strict = validateNotes(content, { policy: strictPolicy })
+    expect(strict.problems).toEqual([])
+  })
+
+  it("发布面归属：路径对象在发布面外时按规则级别报出", () => {
+    const content =
+      "本次发布：示例。\n\n### ✨ 本次亮点\n\n- 能力甲：说明 `src/app/main.ts`\n- 能力乙：说明\n- 能力丙：说明\n"
+    const surface = { files: new Set<string>(), prefixes: ["docs/"] }
+    expect(validateNotes(content, { policy: strictPolicy, surface }).problems.map((item) => item.kind)).toContain("仓库资产混入")
+    expect(validateNotes(content, { policy: strictPolicy, surface: { files: new Set<string>(), prefixes: ["src/"] } }).problems).toEqual([])
+    // 无发布面来源时跳过该规则，不臆判
+    expect(validateNotes(content, { policy: strictPolicy }).problems).toEqual([])
   })
 
   it("buildAutoNotes 生成概述与至多 7 个主题", () => {

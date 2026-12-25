@@ -10,12 +10,12 @@ import {
   HIGHLIGHT_MIN,
   MIGRATION_WORDS,
   REPO_TITLES,
-  findProcessContents,
-  findRepoDetailHints,
   findStyleBlockers,
   findStyleHints,
   latestBlock,
+  lintReleaseSections,
   sectionsOf,
+  type LintInput,
   type ReleaseCheckHint,
   type ReleaseCheckProblem,
 } from "./synthesize"
@@ -37,7 +37,7 @@ export function resolveNotesFile(root = process.cwd()): string {
 }
 
 // 校验载体结构：概述行、升级必读逐条迁移、亮点主题数上限与主题行格式
-export function validateNotes(content: string): NotesCheckResult {
+export function validateNotes(content: string, lint: LintInput = {}): NotesCheckResult {
   const problems: ReleaseCheckProblem[] = []
   const hints: ReleaseCheckHint[] = []
   const lines = content.replace(/\r\n/g, "\n").split("\n")
@@ -72,22 +72,23 @@ export function validateNotes(content: string): NotesCheckResult {
       problems.push({ kind: "载体结构不合规", detail: `主题行须为「能力名：说明」：${theme}` })
     }
   }
-  problems.push(...findStyleBlockers(highlights?.lines ?? []))
-  hints.push(...findStyleHints(highlights?.lines ?? []))
-  for (const hit of findProcessContents(highlights?.lines ?? [])) {
-    problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
-  }
+  const highlightLines = highlights?.lines ?? []
+  problems.push(...findStyleBlockers(highlightLines))
+  hints.push(...findStyleHints(highlightLines))
   const repoChanges = sections
     .filter((section) => REPO_TITLES.has(section.title))
     .flatMap((section) => section.lines)
-  hints.push(...findRepoDetailHints(repoChanges))
+  // 与日志块校验共用同一规则实现：级别、行内豁免与发布面归属只在这里判一次
+  const linted = lintReleaseSections({ highlights: highlightLines, repo: repoChanges }, lint)
+  problems.push(...linted.problems)
+  hints.push(...linted.hints)
   return { problems, hints, themeCount: themes.length }
 }
 
 // 读取并校验载体；文件不存在返回 null（未使用载体）
-export function checkNotesFile(file: string): NotesCheckResult | null {
+export function checkNotesFile(file: string, lint: LintInput = {}): NotesCheckResult | null {
   if (!existsSync(file)) return null
-  return validateNotes(readTextFile(file))
+  return validateNotes(readTextFile(file), lint)
 }
 
 // 读取首个版本标题之前的前言（标题与说明），供发版链路在 changesets 写入前后保留

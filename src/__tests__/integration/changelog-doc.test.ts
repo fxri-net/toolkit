@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, vi } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { resetToolkitConfigCache, setHomeDirForTest } from "../../config"
-import { ARCHIVE_MARKER, buildDocPage, buildDocPages, checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion, type DocOptions } from "../../changelog/doc"
+import { ARCHIVE_MARKER, buildDocPage, buildDocPages, checkDoc, formatDocCheckProblems, frontmatterDefault, resolveDocOptions, syncDoc, syncDocAfterVersion, type DocOptions } from "../../changelog/doc"
 import { tempDir } from "../helpers"
 
 // 最小合法 CHANGELOG：H1 标题 + 一个版本块
@@ -356,9 +356,19 @@ describe("resolveDocOptions：split 配置", () => {
     writeConfig(undefined)
     writeFileSync(join(project, ".toolkitrc.json"), JSON.stringify({ changelogDoc: { frontmatter: "yes" } }), "utf8")
     resetToolkitConfigCache()
-    expect(resolveDocOptions().frontmatter).toBe(true)
+    const opts = resolveDocOptions()
+    // 默认值按目标目录站点探测推导（期望直接取真实实现，不写死常量）
+    expect(opts.frontmatter).toBe(frontmatterDefault(opts.target))
     expect(warn.mock.calls.map((call) => String(call[0])).join("\n")).toContain("须为布尔值")
     warn.mockRestore()
+  })
+
+  it("frontmatter 默认值随目标目录站点探测变化：检测到 VitePress 站点默认写", () => {
+    writeConfig(undefined)
+    mkdirSync(join(project, "docs", ".vitepress"), { recursive: true })
+    writeFileSync(join(project, ".toolkitrc.json"), JSON.stringify({}), "utf8")
+    resetToolkitConfigCache()
+    expect(resolveDocOptions().frontmatter).toBe(true)
   })
 
   it("镜像目标目录缺失时告警并跳过", () => {

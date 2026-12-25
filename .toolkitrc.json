@@ -1,5 +1,9 @@
 {
   "privacy": { "localPaths": "error" },
+  "changelog": {
+    "lint": { "process-record": "error", "repo-asset": "error" },
+    "surface": ["src", "docs"]
+  },
   "docs": {
     "nav": { "itemFormat": "compact" },
     "pages": { "exclude": ["changelog.md", "changelog/", "concepts.md"] },

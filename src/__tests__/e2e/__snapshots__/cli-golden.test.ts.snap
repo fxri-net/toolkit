@@ -186,9 +186,9 @@ exports[`各域行为与错误路径 > changelog mirror 校验 1`] = `
 
 --- stderr ---
 ⚠️ CHANGELOG 镜像不一致：1 项问题
-  - 第 1 行内容差异：docs/changelog.md
-      期望：---
-      实际：# 更新日志
+  - 第 3 行内容差异：docs/changelog.md
+      期望：> 完整变更历史以根 \`CHANGELOG.md\` 为准，本页由 toolkit 同步，勿手改（更新请运行 \`toolkit release mirror\`）。
+      实际：
   缺页 0 个、多页 0 个、内容差异 1 个"
 `;
 
@@ -281,6 +281,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   workspace.agent：未配置
   activation.mode：未配置（默认 all）
   changelog.notesFile：未配置（默认 .toolkit/cache/release/release-notes.md）
+  changelog.surface：未配置（默认 []）
   docs.dir：未配置（默认 docs）
   docs.nav.firstItem：未配置（默认 快速开始）
   docs.nav.helpChildren：未配置（默认 常见问题、更新日志）
@@ -295,6 +296,8 @@ exports[`各域行为与错误路径 > config list 1`] = `
   docs.dist.sitemap：未配置（默认 error）
   docs.titles.exclude：未配置（默认 []）
   docs.titles.extraFiles：未配置（默认 []）
+  release.publish：未配置
+  release.tagFormat：未配置（默认 v{version}）
   usage.capture.outcome：未配置（默认 false）
   usage.capture.skillArgs：未配置（默认 false）
   usage.capture.triggerPrompt：未配置（默认 false）
@@ -314,7 +317,7 @@ exports[`各域行为与错误路径 > config list 1`] = `
   usage.upload.enabled：未配置（默认 false）
   usage.upload.endpoint：未配置
   usage.upload.protocol：未配置（默认 webhook）
-共 52 个可写键；写入用 toolkit config set <key> <value>
+共 55 个可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;
@@ -446,6 +449,12 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "source": null
       },
       {
+        "key": "changelog.surface",
+        "type": "stringList",
+        "summary": "发布面路径清单（与 package.json files 合并，缺省只用 files）",
+        "source": null
+      },
+      {
         "key": "docs.dir",
         "type": "string",
         "summary": "文档目录（相对项目根）",
@@ -527,6 +536,18 @@ exports[`各域行为与错误路径 > config list JSON 1`] = `
         "key": "docs.titles.extraFiles",
         "type": "stringList",
         "summary": "额外扫描的文件（相对仓库根，逗号分隔）",
+        "source": null
+      },
+      {
+        "key": "release.publish",
+        "type": "string",
+        "summary": "发布命令（经 shell 执行，参数追加）",
+        "source": null
+      },
+      {
+        "key": "release.tagFormat",
+        "type": "string",
+        "summary": "已发布标签格式（默认 v{version}）",
         "source": null
       },
       {
@@ -673,6 +694,7 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   skill.install.project.targets：未写
   activation.mode：未写
   changelog.notesFile：未写
+  changelog.surface：未写
   docs.dir：未写
   docs.nav.firstItem：未写
   docs.nav.helpChildren：未写
@@ -687,7 +709,9 @@ exports[`各域行为与错误路径 > config list 按层过滤 1`] = `
   docs.dist.sitemap：未写
   docs.titles.exclude：未写
   docs.titles.extraFiles：未写
-共 29 个项目层可写键；写入用 toolkit config set <key> <value>
+  release.publish：未写
+  release.tagFormat：未写
+共 32 个项目层可写键；写入用 toolkit config set <key> <value>
 --- stderr ---
 "
 `;

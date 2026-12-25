@@ -1,5 +1,6 @@
 // changelog 命令：多语言 CHANGELOG 的注册入口、changesets 透传与打印
 import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import { join } from "node:path"
 import type { Command } from "commander"
@@ -14,8 +15,13 @@ import {
   formatReleaseCheck,
   formatReleaseHistoryAudit,
   formatSynthesisDraft,
+  resolveLintPolicy,
+  resolveSurface,
   synthesizeDraft,
+  type LintInput,
 } from "../changelog/synthesize"
+import { inspectConfigLayers } from "../config"
+import { resolveProject } from "../scope/project-root"
 import { applyNotesToLatestBlock, buildAutoNotes, checkNotesFile, latestBlockOf, readChangelogPreamble, resolveNotesFile, restoreChangelogPreamble } from "../changelog/notes"
 import { readTextFile } from "../read-text"
 import { checkDoc, formatDocCheckProblems, resolveDocOptions, syncDoc, syncDocAfterVersion } from "../changelog/doc"
@@ -46,10 +52,15 @@ const runChangeset = (cmd: string[]) => {
   if (code !== EXIT.OK) process.exit(code)
 }
 
+// 项目根：发布入口解析与清单读取以项目根为准，与工作区选仓同一真源
+function releaseProjectRoot(): string {
+  return resolveProject(process.cwd()).root
+}
+
 // 读取项目清单：发布入口解析用（scripts 与 packageManager 声明），缺失或解析失败按未声明处理
-function readProjectManifest(): { packageManager?: string; scripts?: Record<string, string> } {
+function readProjectManifest(root: string): { packageManager?: string; scripts?: Record<string, string> } {
   try {
-    return JSON.parse(readTextFile(join(process.cwd(), "package.json")).replace(/^\uFEFF/, "")) as {
+    return JSON.parse(readTextFile(join(root, "package.json")).replace(/^\uFEFF/, "")) as {
       packageManager?: string
       scripts?: Record<string, string>
     }
@@ -67,18 +78,80 @@ function resolvePublishScript(manifest: { scripts?: Record<string, string> }): s
   return null
 }
 
-// 包管理器名取自 packageManager 声明（pnpm@10.34.4 → pnpm）；缺省或未知用 npm
+// 包管理器名取自 packageManager 声明（pnpm@10.34.4 → pnpm）；缺省或未知告警后回落 npm
 function resolvePackageManager(manifest: { packageManager?: string }): string {
-  const name = manifest.packageManager?.split("@")[0]
-  return name === "pnpm" || name === "yarn" || name === "npm" ? name : "npm"
+  const declared = manifest.packageManager?.split("@")[0]
+  if (declared === "pnpm" || declared === "yarn" || declared === "npm") return declared
+  if (declared) console.warn(`⚠️ 未识别的 packageManager「${declared}」，已回落 npm`)
+  return "npm"
 }
 
-// 经 shell 执行项目声明的发布脚本：Windows 走 cmd，避免 Node 直接 spawn 裸 pnpm 时 corepack shim 相对路径解析失败
-function runProjectPublish(script: string, pm: string, args: string[]): void {
-  const runArgs = args.length > 0 ? ["run", script, "--", ...args] : ["run", script]
-  const res = spawnSync(pm, runArgs, { stdio: "inherit", shell: true })
+// 参数转义：拼进 shell 命令串时保持为单个参数，避免空格与元字符被二次解析；平台差异只在本函数内
+export function shellQuoteArg(arg: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform === "win32") {
+    if (!/[\s"&|<>^()]/.test(arg)) return arg
+    return `"${arg.replace(/"/g, '\\"')}"`
+  }
+  if (!/[^\w@%+=:,./-]/.test(arg)) return arg
+  return `'${arg.replace(/'/g, `'\\''`)}'`
+}
+
+// 拼接发布命令串：命令本身可含空格与管道（项目声明入口），转发参数逐个转义后追加
+function buildPublishCommand(command: string, args: string[]): string {
+  return args.length > 0 ? `${command} ${args.map((arg) => shellQuoteArg(arg)).join(" ")}` : command
+}
+
+// 经 shell 执行发布命令：Windows 走 cmd，避免 Node 直接 spawn 裸 pnpm 时 corepack shim 相对路径解析失败
+function runShellPublish(command: string, args: string[]): void {
+  const res = spawnSync(buildPublishCommand(command, args), { stdio: "inherit", shell: true })
   const code = childExitCode(res)
   if (code !== EXIT.OK) process.exit(code)
+}
+
+// 发布前置校验：入口缺失与缺变更集共用同一出口，文案只写一处
+function releasePreflightProblem(kind: "publish-entry" | "changeset"): string {
+  if (kind === "changeset") {
+    return "未找到 .changeset 目录：release bump 依赖 changesets 与待发布变更集，请先运行 toolkit release changeset add"
+  }
+  return "未找到发布入口：在项目配置声明 release.publish（命令字符串），或在 package.json 声明 release / publish 脚本"
+}
+
+// 已发布标签格式：默认 v{version}；缺占位符或非字符串告警并回落默认
+const DEFAULT_TAG_FORMAT = "v{version}"
+export function resolveTagFormat(raw?: unknown): string {
+  if (raw === undefined) return DEFAULT_TAG_FORMAT
+  if (typeof raw !== "string" || raw.trim() === "" || !raw.includes("{version}")) {
+    console.warn(`⚠️ release.tagFormat 须为含 {version} 的字符串，已回落 ${DEFAULT_TAG_FORMAT}`)
+    return DEFAULT_TAG_FORMAT
+  }
+  return raw.trim()
+}
+
+// 已发布判定：按配置的标签格式拼出标签名再查 git；标签名原样比对，不做前缀猜测
+function isVersionReleased(version: string): boolean {
+  const { release } = resolveReleaseConfig(releaseProjectRoot())
+  const tag = resolveTagFormat(release.tagFormat).replace("{version}", version)
+  return spawnSync("git", ["tag", "--list", tag], { encoding: "utf8" }).stdout.trim() !== ""
+}
+
+// 发版相关配置段：按项目根现算三层配置（不读 cwd 缓存），与清单、.changeset 同一基准
+export function resolveReleaseConfig(root: string): { release: Record<string, unknown>; changelog: Record<string, unknown> } {
+  const merged = inspectConfigLayers(root).merged ?? {}
+  const section = (name: string): Record<string, unknown> => {
+    const value = merged[name]
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+  }
+  return { release: section("release"), changelog: section("changelog") }
+}
+
+// 发布说明检查策略：规则级别与发布面来源取自项目配置；发布面以项目根为基准
+function resolveLintInput(): LintInput {
+  const root = releaseProjectRoot()
+  const { changelog } = resolveReleaseConfig(root)
+  return {
+    policy: resolveLintPolicy(changelog.lint),
+    surface: resolveSurface(changelog.surface, root),
+  }
 }
 
 // 检测 active 是否有未归档任务：任务区可外置或改名，按配置解析；未迁移旧目录同样计入
@@ -148,6 +221,12 @@ export function registerChangelogCommands(program: Command): void {
   function runChangelogBump(options: ChangelogOptions & { history?: boolean; syncDoc?: boolean; allowAuto?: boolean; exclude?: string; include?: string }): void {
     const ctx = resolveChangelogContext(options)
     const collect: CollectOptions = { exclude: splitDirs(options.exclude), include: splitDirs(options.include) }
+    // 发布前置校验：bump 依赖 changesets 与待发布变更集，缺目录时先给可执行指引
+    if (!existsSync(".changeset")) {
+      console.error(`⚠️ ${releasePreflightProblem("changeset")}`)
+      process.exitCode = 1
+      return
+    }
     // 软告警：发版前存在未归档任务
     if (ctx.warn && hasActiveTasks()) {
       console.warn("⚠️ 存在未归档的 active 任务，建议先归档再发版")
@@ -162,7 +241,7 @@ export function registerChangelogCommands(program: Command): void {
     }
     // 发布说明门：默认必须有载体；显式 --allow-auto 才允许按变更集生成最小块
     const notesFile = resolveNotesFile(process.cwd())
-    const notesCheck = checkNotesFile(notesFile)
+    const notesCheck = checkNotesFile(notesFile, resolveLintInput())
     if (notesCheck && notesCheck.problems.length > 0) {
       console.error(`⚠️ 发布说明校验未通过：${notesCheck.problems.length} 项`)
       for (const problem of notesCheck.problems) console.error(`  ${problem.kind}：${problem.detail}`)
@@ -270,23 +349,24 @@ export function registerChangelogCommands(program: Command): void {
 
   // 综合：从变更集生成主题草案，只提示不改写（--draft 为默认且唯一形态）
   function runChangelogSynthesize(): void {
-    console.log(formatSynthesisDraft(synthesizeDraft(".changeset")))
+    console.log(formatSynthesisDraft(synthesizeDraft(".changeset"), resolveLintInput()))
   }
 
   // 门禁：检查最新版本块的结构、版本意图与过程性内容；--all 改为全历史只读审计，失败设退出码
   function runChangelogCheck(options: { all?: boolean } = {}): void {
+    const lint = resolveLintInput()
     if (options.all) {
-      const audit = checkReleaseHistory("CHANGELOG.md")
+      const audit = checkReleaseHistory("CHANGELOG.md", { policy: lint.policy, surface: lint.surface })
       console.log(formatReleaseHistoryAudit(audit))
       if (!audit.ok) process.exitCode = 1
       return
     }
     // 首个版本标题即最新块（块本身不含标题行，故从全文取）
     const version = /^## (\d+\.\d+\.\d+)/m.exec(readTextFile("CHANGELOG.md").replace(/\r\n/g, "\n"))?.[1]
-    // 已发布块（存在 v<版本> 标签）跳过过程性内容与载体比对：新门禁只面向待发布块
-    const released = version ? spawnSync("git", ["tag", "--list", `v${version}`], { encoding: "utf8" }).stdout.trim() !== "" : false
-    const result = checkReleaseChangelog("CHANGELOG.md", { processContent: !released, style: !released })
-    const notesCheck = released ? null : checkNotesFile(resolveNotesFile(process.cwd()))
+    // 已发布块（按 release.tagFormat 拼出的标签存在）跳过过程性内容与载体比对：新门禁只面向待发布块
+    const released = version ? isVersionReleased(version) : false
+    const result = checkReleaseChangelog("CHANGELOG.md", { processContent: !released, style: !released, policy: lint.policy, surface: lint.surface })
+    const notesCheck = released ? null : checkNotesFile(resolveNotesFile(process.cwd()), lint)
     if (notesCheck) {
       result.problems.push(...notesCheck.problems)
       result.hints.push(...notesCheck.hints)
@@ -369,13 +449,33 @@ export function registerChangelogCommands(program: Command): void {
     .argument("[args...]", "透传给发布入口的参数")
     .action(async (args: string[]) => {
       if (!(await ensureProjectSelected())) return
-      const manifest = readProjectManifest()
-      const script = resolvePublishScript(manifest)
-      if (script !== null) {
-        runProjectPublish(script, resolvePackageManager(manifest), args ?? [])
+      const root = releaseProjectRoot()
+      const forwarded = args ?? []
+      // 项目配置声明的发布命令优先：语言中立，非 Node 项目同样适用
+      const configured = resolveReleaseConfig(root).release.publish
+      if (configured !== undefined && typeof configured !== "string") {
+        console.warn("⚠️ release.publish 须为字符串命令，已忽略")
+      }
+      if (typeof configured === "string" && configured.trim() !== "") {
+        runShellPublish(configured.trim(), forwarded)
         return
       }
-      runChangeset(["publish", ...(args ?? [])])
+      // Node 便利路径：package.json 声明的 release / publish 脚本
+      const manifest = readProjectManifest(root)
+      const script = resolvePublishScript(manifest)
+      if (script !== null) {
+        const pm = resolvePackageManager(manifest)
+        const command = forwarded.length > 0 ? `${pm} run ${script} --` : `${pm} run ${script}`
+        runShellPublish(command, forwarded)
+        return
+      }
+      // 无入口：有 .changeset 才回退 changesets，否则给可执行指引
+      if (existsSync(join(root, ".changeset"))) {
+        runChangeset(["publish", ...forwarded])
+        return
+      }
+      console.error(`⚠️ ${releasePreflightProblem("publish-entry")}`)
+      process.exitCode = 1
     })
 
   addChangelogCommonOptions(changelogCmd.command("audit").description("审计待发布变更集，列出需要合并的候选（只提示不改写）"))
@@ -430,6 +530,13 @@ export function registerChangelogCommands(program: Command): void {
       .argument("[args...]", "透传给 changesets 的参数")
       .action(async (args: string[]) => {
         if (!(await ensureProjectSelected({ readOnly }))) return
+        // 自定义标签格式与 changesets 打标签规则可能不一致：透传前提示一次，不阻断
+        if (name === "tag") {
+          const configured = resolveReleaseConfig(releaseProjectRoot()).release.tagFormat
+          if (configured !== undefined && resolveTagFormat(configured) !== DEFAULT_TAG_FORMAT) {
+            console.warn("⚠️ 已自定义 release.tagFormat，changesets 打标签仍按其自身规则；两者不一致时 release check 会判未发布")
+          }
+        }
         runChangeset([name, ...(args ?? [])])
       })
   }

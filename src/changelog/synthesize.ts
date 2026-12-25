@@ -45,6 +45,183 @@ export const PROCESS_LOG_MARKERS = [
 const THEME_LINE_MAX = 100
 const IMPLEMENTATION_TOKEN = /`--[a-z]|\.(json|ya?ml)\b|schemas\/|canonical|surfaceAudit|COPILOT_HOME/i
 
+// 发布说明检查规则：结构项固定阻断；内容项按规则级别生效，缺省全部提示，项目可按规则调级
+export const LINT_RULES = ["process-record", "repo-asset", "internal-detail", "theme-length"] as const
+export type LintRule = (typeof LINT_RULES)[number]
+export type LintLevel = "off" | "warn" | "error"
+const LINT_LEVELS: readonly string[] = ["off", "warn", "error"]
+
+export interface LintPolicy {
+  levels: Record<LintRule, LintLevel>
+}
+
+// 发布面：文件精确匹配 + 目录前缀匹配；null 表示无来源，repo-asset 规则跳过
+export interface SurfaceRules {
+  files: Set<string>
+  prefixes: string[]
+}
+
+// 规则输入：策略与发布面由调用方从项目配置解析，纯函数便于测试
+export interface LintInput {
+  policy?: LintPolicy
+  surface?: SurfaceRules | null
+  // 过程记录与仓库资产 / 内部细节是否检查（已发布块可关）；主题行长度由 style 控制
+  process?: boolean
+  style?: boolean
+}
+
+export function defaultLintPolicy(): LintPolicy {
+  return { levels: { "process-record": "warn", "repo-asset": "warn", "internal-detail": "warn", "theme-length": "warn" } }
+}
+
+// 解析 changelog.lint：规则名 → 级别的对象映射；未知规则、非法级别或非对象均告警后忽略（C-26）
+export function resolveLintPolicy(raw?: unknown): LintPolicy {
+  const policy = defaultLintPolicy()
+  if (raw === undefined) return policy
+  if (Array.isArray(raw) || typeof raw !== "object" || raw === null) {
+    console.warn("⚠️ changelog.lint 须为「规则: 级别」对象，已按缺省级别处理")
+    return policy
+  }
+  for (const [rule, level] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(LINT_RULES as readonly string[]).includes(rule)) {
+      console.warn(`⚠️ 未知发布说明检查规则「${rule}」，已忽略（可用：${LINT_RULES.join(" / ")}）`)
+      continue
+    }
+    if (typeof level !== "string" || !LINT_LEVELS.includes(level)) {
+      console.warn(`⚠️ 规则「${rule}」的级别不合法，已忽略（可用：off / warn / error）`)
+      continue
+    }
+    policy.levels[rule as LintRule] = level as LintLevel
+  }
+  return policy
+}
+
+// 发布面来源：配置条目与 package.json files 合并（配置用于非 Node 项目与补充源码 / 文档目录）；都无则返回 null
+export function resolveSurface(configured: unknown, root: string): SurfaceRules | null {
+  const entries: string[] = []
+  if (configured !== undefined) {
+    if (Array.isArray(configured)) entries.push(...configured.filter((item): item is string => typeof item === "string"))
+    else console.warn("⚠️ changelog.surface 须为字符串数组，已忽略")
+  }
+  const manifest = join(root, "package.json")
+  if (existsSync(manifest)) {
+    try {
+      const parsed = JSON.parse(readTextFile(manifest).replace(/^\uFEFF/, "")) as { files?: unknown }
+      if (Array.isArray(parsed.files)) entries.push(...parsed.files.filter((item): item is string => typeof item === "string"))
+    } catch {
+      // 清单损坏不阻断：只按配置条目判定
+    }
+  }
+  const files = new Set<string>()
+  const prefixes: string[] = []
+  for (const raw of entries) {
+    const entry = String(raw).replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "").trim()
+    if (!entry) continue
+    if (/\.[^/]+$/.test(entry)) files.add(entry)
+    else prefixes.push(`${entry}/`)
+  }
+  if (files.size === 0 && prefixes.length === 0) return null
+  return { files, prefixes }
+}
+
+// 行内豁免：条目末尾 <!-- lint-ignore: 规则名[,规则名] -->，写入与展示前剥离；* 表示整行豁免
+const LINT_IGNORE_RE = /<!--\s*lint-ignore:\s*([^>]+?)\s*-->\s*$/
+
+export function stripLintIgnore(line: string): { text: string; ignored: Set<string> } {
+  const matched = LINT_IGNORE_RE.exec(line)
+  if (!matched) return { text: line, ignored: new Set() }
+  const ignored = new Set((matched[1] ?? "").split(/[,\s]+/).filter(Boolean))
+  return { text: line.slice(0, matched.index).trimEnd(), ignored }
+}
+
+// 过程记录形态：锚定一次性产物对象（提交 / 变更集 / 版本块 / 归档块 / 日志块 / 任务档）与过程动作
+// 动作按方向分两组：反向组合只保留不含产品能力语义的动作，「合并」「迁移」仅参与正向组合，避免「变更集的净变更合并」这类产品能力句被误判
+const DISPOSABLE_OBJECTS = ["提交", "变更集", "版本块", "归档块", "日志块", "任务档"]
+const FORWARD_ACTIONS = ["整理", "压缩", "合并", "重写", "拆分", "迁移"]
+const REVERSE_ACTIONS = ["整理", "压缩", "重写", "拆分"]
+const alt = (items: string[]) => items.join("|")
+const PROCESS_RECORD_PATTERNS: Array<{ label: string; re: RegExp }> = [
+  { label: "内部技能版本号", re: /`fxri-[a-z0-9-]+`[^。；]{0,24}\d+\.\d+\.\d+/ },
+  { label: "一次性对象计数", re: new RegExp(`\\d+\\s*(?:条|个|次)\\s*(?:${alt(FORWARD_ACTIONS)}|${alt(DISPOSABLE_OBJECTS)})`) },
+  { label: "一次性产物整理", re: new RegExp(`(?:${alt(FORWARD_ACTIONS)})\\s*(?:${alt(DISPOSABLE_OBJECTS)})`) },
+  { label: "一次性产物整理", re: new RegExp(`(?:${alt(DISPOSABLE_OBJECTS)})[^。；]{0,4}(?:${alt(REVERSE_ACTIONS)})`) },
+]
+
+// 条目中的路径形态对象：反引号内且含路径分隔符，用于发布面归属判定
+function pathTokens(text: string): string[] {
+  const tokens: string[] = []
+  for (const matched of text.matchAll(/`([^`\n]+)`/g)) {
+    const token = (matched[1] ?? "").trim().replace(/^\.\//, "")
+    if (!token.includes("/") || /^[a-z]+:\/\//i.test(token)) continue
+    tokens.push(token)
+  }
+  return tokens
+}
+
+// 发布面归属：文件精确匹配或目录前缀匹配
+function inSurface(token: string, surface: SurfaceRules): boolean {
+  return surface.files.has(token) || surface.prefixes.some((prefix) => token.startsWith(prefix))
+}
+
+// 统一判定入口：亮点段与本仓变化段共用同一规则实现，载体校验与日志块校验都调用这里
+export function lintReleaseSections(
+  sections: { highlights: string[]; repo: string[] },
+  input: LintInput = {},
+): { problems: ReleaseCheckProblem[]; hints: ReleaseCheckHint[] } {
+  const policy = input.policy ?? defaultLintPolicy()
+  const problems: ReleaseCheckProblem[] = []
+  const hints: ReleaseCheckHint[] = []
+  type LintKind = "过程性内容" | "仓库资产混入" | "本仓变化内部细节" | "主题行过长"
+  const emit = (rule: LintRule, kind: LintKind, detail: string): void => {
+    const level = policy.levels[rule]
+    if (level === "off") return
+    if (level === "error") problems.push({ kind, detail: `${rule}：${detail}` })
+    else hints.push({ kind, detail: `${rule}：${detail}` })
+  }
+  // 过程记录：结构化形态优先，旧词表保留为补充
+  const processHit = (body: string): string | null => {
+    const hit = PROCESS_RECORD_PATTERNS.find((item) => item.re.test(body))
+    if (hit) return `${hit.label}：${body}`
+    const marker = PROCESS_LOG_MARKERS.find((item) => body.includes(item))
+    return marker ? `过程性关键词（${marker}）：${body}` : null
+  }
+  const process = input.process !== false
+  const style = input.style !== false
+  for (const raw of sections.highlights) {
+    const { text, ignored } = stripLintIgnore(raw)
+    const body = text.replace(/^- /, "").trim()
+    if (!body || ignored.has("*")) continue
+    if (process && !ignored.has("process-record")) {
+      const detail = processHit(body)
+      if (detail) emit("process-record", "过程性内容", detail)
+    }
+    if (process && input.surface && !ignored.has("repo-asset")) {
+      const outside = pathTokens(body).find((token) => !inSurface(token, input.surface!))
+      if (outside) emit("repo-asset", "仓库资产混入", `${outside}：${body}`)
+    }
+    if (style && raw.startsWith("- ") && !ignored.has("theme-length") && body.length > THEME_LINE_MAX) {
+      emit("theme-length", "主题行过长", `${body.length} 字：${body}`)
+    }
+  }
+  if (process) {
+    for (const raw of sections.repo) {
+      const { text, ignored } = stripLintIgnore(raw)
+      const body = text.replace(/^- /, "").trim()
+      if (!body || ignored.has("*")) continue
+      if (!ignored.has("process-record")) {
+        // 本仓变化允许技术细节与脚本对象，过程记录只认一次性产物的形态，不套用户亮点的词表
+        const hit = PROCESS_RECORD_PATTERNS.find((item) => item.re.test(body))
+        if (hit) emit("process-record", "过程性内容", `${hit.label}：${body}`)
+      }
+      if (!ignored.has("internal-detail")) {
+        const hit = REPO_DETAIL_MARKERS.find((item) => item.pattern.test(body))
+        if (hit) emit("internal-detail", "本仓变化内部细节", `${hit.label}：${body}`)
+      }
+    }
+  }
+  return { problems, hints }
+}
+
 // 扫描给定行中的过程性内容，返回全部命中项
 export function findProcessContents(lines: string[]): Array<{ line: string; marker: string }> {
   const hits: Array<{ line: string; marker: string }> = []
@@ -60,12 +237,11 @@ export function findStyleBlockers(lines: string[]): Array<{ kind: "亮点含子�
   return lines.filter((line) => /^\s{2,}- /.test(line)).map((line) => ({ kind: "亮点含子项", detail: line.trim() }))
 }
 
-// 绝对风格提示：主题行超过 100 字、技术细节偏多（命令 / 配置键作对象时保留，不判失败）
-export function findStyleHints(lines: string[]): Array<{ kind: "主题行过长" | "技术细节偏多"; detail: string }> {
-  const hints: Array<{ kind: "主题行过长" | "技术细节偏多"; detail: string }> = []
+// 绝对风格提示：技术细节偏多（命令 / 配置键作对象时保留，不判失败）；主题行长度由 theme-length 规则负责
+export function findStyleHints(lines: string[]): Array<{ kind: "技术细节偏多"; detail: string }> {
+  const hints: Array<{ kind: "技术细节偏多"; detail: string }> = []
   for (const line of lines.filter((item) => item.startsWith("- "))) {
     const text = line.replace(/^- /, "")
-    if (text.length > THEME_LINE_MAX) hints.push({ kind: "主题行过长", detail: `${text.length} 字：${text}` })
     if (IMPLEMENTATION_TOKEN.test(text)) hints.push({ kind: "技术细节偏多", detail: text })
   }
   return hints
@@ -205,8 +381,16 @@ export function synthesizeDraft(dir = ".changeset"): SynthesisDraft {
   }
 }
 
+// 条目建议去向：有发布面时按路径对象归属给建议，无发布面不臆判
+function suggestionOf(text: string, surface?: SurfaceRules | null): string {
+  if (!surface) return ""
+  const tokens = pathTokens(text)
+  if (tokens.length === 0) return "｜建议：亮点（待综合）"
+  return tokens.every((token) => inSurface(token, surface)) ? "｜建议：亮点" : "｜建议：本仓变化"
+}
+
 // 渲染综合草案：主题 + 噪声候选 + 超限提示，全部只提示不改文件
-export function formatSynthesisDraft(draft: SynthesisDraft): string {
+export function formatSynthesisDraft(draft: SynthesisDraft, lint: LintInput = {}): string {
   if (draft.themes.length === 0 && draft.noise.length === 0) return "未发现需要综合的候选"
   const lines: string[] = [`综合草案：${draft.totalEntries} 条变更集条目（只提示，不自动改写）`]
   lines.push("")
@@ -214,11 +398,11 @@ export function formatSynthesisDraft(draft: SynthesisDraft): string {
   if (draft.themes.length === 0) lines.push("  （无）")
   for (const theme of draft.themes) {
     lines.push(`- ${theme.scope}（${theme.entries.length} 条）`)
-    for (const entry of theme.entries) lines.push(`  - ${entry.text}（${entry.file}｜${entry.type}）`)
+    for (const entry of theme.entries) lines.push(`  - ${entry.text}（${entry.file}｜${entry.type}${suggestionOf(entry.text, lint.surface)}）`)
   }
   lines.push("")
   lines.push(`噪声候选（过程性，不进主日志）：${draft.noise.length} 条`)
-  for (const item of draft.noise) lines.push(`  ${item.file}｜${item.reason}：${item.text}`)
+  for (const item of draft.noise) lines.push(`  ${item.file}｜${item.reason}：${item.text}（建议：丢弃）`)
   if (draft.overLimit) {
     lines.push("")
     lines.push(`⚠️ 主题候选超过 ${HIGHLIGHT_MAX} 个，须合并为能力主题后再发版`)
@@ -227,12 +411,26 @@ export function formatSynthesisDraft(draft: SynthesisDraft): string {
 }
 
 export interface ReleaseCheckProblem {
-  kind: "亮点超限" | "亮点不足" | "破坏性缺迁移" | "过程动词开头" | "过程性内容" | "亮点含子项" | "主区超限" | "概述行不合规" | "版本意图不合规" | "载体结构不合规" | "说明与日志不一致"
+  kind:
+    | "亮点超限"
+    | "亮点不足"
+    | "破坏性缺迁移"
+    | "过程动词开头"
+    | "过程性内容"
+    | "仓库资产混入"
+    | "亮点含子项"
+    | "主区超限"
+    | "概述行不合规"
+    | "版本意图不合规"
+    | "载体结构不合规"
+    | "说明与日志不一致"
+    | "主题行过长"
+    | "本仓变化内部细节"
   detail: string
 }
 
 export interface ReleaseCheckHint {
-  kind: "亮点不足" | "主题行过长" | "技术细节偏多" | "本仓变化内部细节"
+  kind: "亮点不足" | "主题行过长" | "技术细节偏多" | "本仓变化内部细节" | "过程性内容" | "仓库资产混入"
   detail: string
 }
 
@@ -367,6 +565,10 @@ export interface ReleaseCheckOptions {
   processContent?: boolean
   // 是否执行绝对风格检查：已发布块跳过，新块按规范判定
   style?: boolean
+  // 规则级别：缺省全部提示；项目按 changelog.lint 调级
+  policy?: LintPolicy
+  // 发布面：缺省不判仓库资产归属（非 Node 项目与无清单项目不臆判）
+  surface?: SurfaceRules | null
 }
 
 // 单个版本块的检查：概述、亮点、过程性内容、风格、破坏性迁移与行数；不校验版本意图与发布说明载体
@@ -390,18 +592,25 @@ function checkReleaseBlock(block: string[], options: ReleaseCheckOptions, label 
   for (const item of highlights) {
     if (PROCESS_VERB.test(item)) problems.push({ kind: "过程动词开头", detail: item })
   }
-  if (options.processContent !== false) {
-    for (const hit of findProcessContents(roles.highlights)) {
-      problems.push({ kind: "过程性内容", detail: `${hit.marker}：${hit.line}` })
-    }
+  const repoChanges = sections
+    .filter((section) => REPO_TITLES.has(section.title))
+    .flatMap((section) => section.lines)
+  if (options.processContent !== false || options.style !== false) {
+    const linted = lintReleaseSections(
+      { highlights: roles.highlights, repo: repoChanges },
+      {
+        policy: options.policy,
+        surface: options.surface,
+        process: options.processContent !== false,
+        style: options.style !== false,
+      },
+    )
+    problems.push(...linted.problems)
+    hints.push(...linted.hints)
   }
   if (options.style !== false) {
     problems.push(...findStyleBlockers(roles.highlights))
     hints.push(...findStyleHints(roles.highlights))
-    const repoChanges = sections
-      .filter((section) => REPO_TITLES.has(section.title))
-      .flatMap((section) => section.lines)
-    hints.push(...findRepoDetailHints(repoChanges))
   }
 
   for (const lines of roles.breaking) {
@@ -443,11 +652,18 @@ export interface ReleaseHistoryAuditResult {
   entries: ReleaseHistoryEntry[]
 }
 
+// 全历史审计的规则级别：内容规则最高只到提示——已发布块是不可变快照，审计只暴露口径偏差，不为历史事实改写版本块
+function capContentPolicy(policy?: LintPolicy): LintPolicy {
+  const levels = { ...(policy ?? defaultLintPolicy()).levels }
+  for (const rule of LINT_RULES) if (levels[rule] === "error") levels[rule] = "warn"
+  return { levels }
+}
+
 // 全历史审计：逐版本块按完整口径检查（过程性内容与风格均检查），不校验版本意图与发布说明载体
 export function checkReleaseHistory(file: string, options: ReleaseCheckOptions = {}): ReleaseHistoryAuditResult {
   if (!existsSync(file)) return { ok: true, total: 0, problemCount: 0, hintCount: 0, entries: [] }
   const entries: ReleaseHistoryEntry[] = versionBlocksOf(readTextFile(file)).map(({ version, lines }) => {
-    const result = checkReleaseBlock(lines, { processContent: true, style: true, ...options }, `版本块 ${version}`)
+    const result = checkReleaseBlock(lines, { processContent: true, style: true, ...options, policy: capContentPolicy(options.policy) }, `版本块 ${version}`)
     return { version, ...result }
   })
   const problemCount = entries.reduce((sum, entry) => sum + entry.problems.length, 0)

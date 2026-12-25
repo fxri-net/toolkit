@@ -15,8 +15,8 @@ toolkit release bump --history       # 兼容旧写法：现已默认归一，�
 toolkit release changelog            # 默认只剥离类型前缀并格式化；--history 追溯归组
 toolkit release changelog --history  # 连带追溯改写历史版本块
 toolkit release audit                # 列出同对象净变更候选（只提示不改写）
-toolkit release synthesize --draft   # 按能力主题聚类输出主题与噪声草案（只读）
-toolkit release check                # 校验最新版本块的结构、版本意图与过程性内容（只读）
+toolkit release synthesize --draft   # 按能力主题聚类输出主题、噪声草案与建议去向（只读）
+toolkit release check                # 校验最新版本块的结构、版本意图与内容规则（只读）
 toolkit release check --all          # 审计全部历史版本块的分区、风格与过程性内容（只读）
 toolkit release mirror               # 生成/更新文档站更新日志镜像
 toolkit release mirror --check       # 逐页比对（主页 + 归档页），不写文件
@@ -27,11 +27,17 @@ toolkit release changeset list       # 待发布变更集只读简表
 toolkit release changeset status     # 待发布变更集状态（透传给 changesets）
 ```
 
-`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写；`check` 只读校验最新版本块的结构（三段式 + 可选本仓变化段）、版本意图与体量，失败设非零退出码，「亮点不足」只提示、不影响退出码。
+`status` 为默认命令，只读概览；`bump` / `changelog` / `mirror` / `audit` / `synthesize` / `check` 为本包自处理子命令，选项写在各自子命令之后（`release changelog --history`、`release bump --lang en`）。`synthesize` 默认即草案模式（`--draft` 为兼容写法），与 `audit` 一样只提示不改写，有发布面来源时逐条给出「亮点 / 本仓变化 / 丢弃」的建议去向。
+
+`check` 只读校验最新版本块的结构（三段式 + 可选本仓变化段）、版本意图、体量与内容规则，失败设非零退出码。
+
+内容规则（`process-record` / `repo-asset` / `internal-detail` / `theme-length`）的级别由 `changelog.lint` 的「规则 → 级别」对象决定，缺省全部只提示；结构项（概述行、主题数、子项、破坏性迁移、主区行数）始终阻断。个别误伤可在条目末尾写 `<!-- lint-ignore: 规则名 -->` 豁免。
+
+归属判定用 `changelog.surface` 与项目清单的发布文件列表推导发布面（Node 项目默认取 `package.json` 的 `files`），两者都不可得时跳过该规则；`repo-asset` 只判含 `/` 的路径形态对象，自然语言资产由综合与人工确认。
 
 `changeset add` / `changeset status` 的参数原样透传给 changesets；`changeset list` 为只读简表，与 `status` 概览同源。`status` / `changeset list` 的 `--format json` 走统一信封（`data` 内含 `total` / `changesets`）；`changeset add` / `status` 属透传数据流，保持 changesets 自身的输出格式，不套信封。
 
-`release publish` 优先读取项目 `package.json` 的 `release` / `publish` 脚本，按 `packageManager` 声明的包管理器经 shell 执行并透传参数与退出码；未声明发布脚本时回退 changesets publish 透传。
+`release publish` 优先执行项目配置声明的 `release.publish`（命令字符串，转发参数按平台转义后追加）；未配置时读取项目根 `package.json` 的 `release` / `publish` 脚本，按 `packageManager` 声明的包管理器经 shell 执行；两者皆无时，项目根存在 `.changeset` 才回退 changesets publish，否则非零退出并提示声明方式。项目没有可识别的清单时，用 `release.publish` 声明入口即可。
 
 `release status` 现为只读概览，不再是 changesets 透传；旧写法 `changelog version` / `format` / `doc` / `add` 仍可用，命中时 stderr 给出弃用提示，后续版本移除。
 
@@ -50,7 +56,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 | `--dry-run` | mirror | 只列出将写入与清理的文件清单，不写盘 |
 | `--from <path>` / `--to <path>` | mirror | 根 CHANGELOG 与镜像页路径，默认 `CHANGELOG.md` / `docs/changelog.md` |
 | `--title <text>` / `--outline <value>` | mirror | 镜像页标题与 frontmatter outline |
-| `--no-frontmatter` | mirror | 不写 VitePress frontmatter |
+| `--no-frontmatter` | mirror | 不写 frontmatter（默认按目标目录站点探测：检测到 VitePress 站点才默认写） |
 
 行为细节：
 
@@ -65,7 +71,8 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
   - 归档页带生成标记，同步只删除带标记且本次不再生成的页；无标记的多余页保留并提示人工处理
   - `--dry-run` 只打印将写入与清理的文件清单，不写盘；`--check` 逐页比对并以 1 退出表示待同步
   - `bump` 成功后自动执行一次（`--no-sync-doc` 关闭）；根文件或目标目录缺失只告警，内容同步失败（含标题前言缺失）以非零退出
-- `bump`：先校验版本意图。默认 patch；minor / major 须在 `.toolkit/cache/release/version-intent.json` 写明 `reason` / `migration` / `deprecation`，缺项即失败、不消费变更集。再校验发布说明载体：默认 `.toolkit/cache/release/release-notes.md`，缺失即失败；显式 `--allow-auto` 才生成最小风格 B 块。再透传 changesets 消费变更集，再对历史块做归一与格式化。语义分组只作草案中间产物。
+- `bump`：项目根缺 `.changeset` 时前置报错并提示依赖 changesets，不把原始异常抛给用户。
+- `bump` 流程：先校验版本意图（默认 patch，minor / major 须在 `.toolkit/cache/release/version-intent.json` 写明 `reason` / `migration` / `deprecation`，缺项即失败且不消费变更集），再校验发布说明载体（默认 `.toolkit/cache/release/release-notes.md`，缺失即失败，显式 `--allow-auto` 才生成最小风格 B 块），随后透传 changesets 消费变更集并做历史块归一与格式化。语义分组只作草案中间产物。
   - 写入前后保留首个版本标题之前的前言（标题与说明），changesets 丢弃时自动补回
   - 改写范围只覆盖本仓自身的包：跳过依赖安装目录（`vendor`、`node_modules`、`.venv` 等，含 composer `config.vendor-dir` 自定义目录）与构建产物目录、gitignore 覆盖的目录。判据不看文件是否被 git 跟踪，把 `vendor` 提交进版本库的项目同样不会改写第三方日志
   - 归类信号：`类型：` 前缀归入「新增功能 / 问题修复 / …」等分组；含英文源组的块内条目按前缀纠正到正确分组。以下归类只作用于历史块，新版本块来自发布说明载体
@@ -78,15 +85,17 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
   - 自检与告警：归类前后做条目数自检。归类只应搬移条目、不应减少，减少即 stderr 告警提示人工核对；相邻重复条目保留并告警，不静默合并
   - 存在未归档 active 任务时软告警，变更集条目缺 `类型：` 前缀时计数软告警
 - `changelog`：默认只剥离类型前缀并格式化；加 `--history` 才追溯改写历史版本块并做语义分组归组；遍历范围与 `bump` 相同，变更集条目缺类型前缀时同样计数软告警
-- `check`：只读 `CHANGELOG.md` 最新版本块与发布说明载体。检查项一次列全不短路——概述行、亮点超限、破坏性缺迁移、过程动词开头、过程性内容、主区超限、版本意图不合规、载体结构不合规、说明与日志主题数不一致；「亮点不足」列为提示项、不影响退出码。失败时 stdout 给结论与全部问题、退出码非零；「本仓变化」段不参与亮点主题数、过程性内容与风格检查
-- `check` 的绝对风格：亮点含缩进子项失败；主题行 >100 字、技术密度偏高只提示
-- `check` 的已发布块（存在 `v<版本>` 标签）跳过过程性内容、风格与载体主题比对，只做结构检查
-- `check --all` 只读审计全部历史版本块，逐版本列出问题与提示并汇总；有错误时以 1 退出；不读版本意图与发布说明载体
-- `check` 的载体校验在载体存在时执行；缺失时跳过并提示，不阻断
+- `check`：只读 `CHANGELOG.md` 最新版本块与发布说明载体。检查项一次列全不短路——概述行、亮点超限、破坏性缺迁移、过程动词开头、内容规则（按 `changelog.lint` 级别）、主区超限、版本意图不合规、载体结构不合规、说明与日志主题数不一致；「亮点不足」列为提示项、不影响退出码。失败时 stdout 给结论与全部问题、退出码非零；「本仓变化」段不参与亮点主题数，内容规则只判一次性过程记录与内部细节
+- `check` 的结构风格：亮点含缩进子项始终失败；主题行 >100 字归入 `theme-length` 规则，级别由 `changelog.lint` 决定（缺省提示），技术密度偏高只提示
+- `check` 的规则输入：`process-record` 按一次性操作对象（提交 / 归档块 / 变更集 / 内部技能版本号）判过程记录，`repo-asset` 按发布面判亮点里的仓库资产，`internal-detail` 判「本仓变化」的内部编号 / 脚本 / 调试输出，`theme-length` 判主题行长度；条目末尾的 `<!-- lint-ignore: 规则名 -->` 在判定与展示前剥离
+- `check` 的已发布块（按 `release.tagFormat` 拼出的标签存在，默认 `v{version}`）跳过内容规则、风格与载体主题比对，只做结构检查；`release.tagFormat` 缺 `{version}` 占位时告警并回落默认
+- `check --all` 只读审计全部历史版本块，逐版本列出问题与提示并汇总；有错误时以 1 退出。不读版本意图与发布说明载体，内容规则最高只到提示（已发布块是不可变快照，审计只暴露口径偏差，不改历史版本块）
+- `check` 的载体校验在载体存在时执行；缺失时跳过并提示，不阻断；内容规则与日志块共用同一判定实现
 - 类型前缀只作归类信号：归类后条目已识别的 `类型：` 前缀被剥离（`- 修复：xxx` → `- xxx`），类型由分组标题承接，避免重复
   - 未识别的前缀（如正文里的 `说明：`）与依赖源条目 `- Updated dependencies`（续行承载包版本）原样保留
   - 语言未声明 `groups` 时不改分组、只剥离可识别前缀
 - 其余子命令（`changeset add` / `changeset status` / `publish` / `changeset pre|tag|init`）原样透传给 changesets
+- 发版相关配置（`release.*` 与 `changelog.*`）按项目根读取，与清单、`.changeset` 同一基准；`release changeset tag` 仍按 changesets 自身标签规则，自定义 `release.tagFormat` 与默认不一致时执行前告警
 - `changeset add` 为 changesets 的交互式命令：非 TTY 下打印交互界面并以 0 结束、不创建变更集，请在真实终端运行
 - 透传子命令的退出码原样返回，子进程被信号终止时按 `128 + 信号编号`（见 [退出码](./exit-codes)）
 - 透传子命令以 changesets 2.27 为准；运行时下限 Node.js >= 18.17.0（Node 18 已 EOL，仅保证可运行）

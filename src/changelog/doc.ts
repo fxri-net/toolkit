@@ -7,6 +7,7 @@ import { getConfigSection } from "../config"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 import { DEFAULT_LANG } from "./languages"
+import { detectDocsSite } from "../docs/site"
 import { line, style } from "../term-style"
 
 // 镜像页默认页头文案：与既有项目页面保持一致，迁移时只变化来源说明中的命令名
@@ -211,16 +212,22 @@ export function syncDocAfterVersion(lang: string = DEFAULT_LANG, options: DocOpt
   if (result.changed) console.log(line.ok(`CHANGELOG 镜像已更新：${style.accent(options.target)}`))
 }
 
+// frontmatter 默认值：按目标所在目录的站点探测推导——检测到文档站（VitePress）才默认写，普通 docs 目录默认不写
+export function frontmatterDefault(target: string): boolean {
+  return detectDocsSite(dirname(target)).present
+}
+
 // 解析镜像参数：CLI 显式值 > changelogDoc 配置段 > 默认值；非法配置按默认处理并告警
 export function resolveDocOptions(cli: DocCliOptions = {}): DocOptions {
   const section = getConfigSection("changelogDoc") ?? {}
   const suffix = cli.lang && cli.lang !== DEFAULT_LANG ? `.${cli.lang}` : ""
+  const target = pickString(cli.to, section.target, `docs/changelog${suffix}.md`, "changelogDoc.target")
   return {
     source: pickString(cli.from, section.source, `CHANGELOG${suffix}.md`, "changelogDoc.source"),
-    target: pickString(cli.to, section.target, `docs/changelog${suffix}.md`, "changelogDoc.target"),
+    target,
     title: pickString(cli.title, section.title, DEFAULT_TITLE, "changelogDoc.title"),
     outline: pickString(cli.outline, section.outline, DEFAULT_OUTLINE, "changelogDoc.outline"),
-    frontmatter: pickBoolean(cli.frontmatter, section.frontmatter, true, "changelogDoc.frontmatter"),
+    frontmatter: pickBoolean(cli.frontmatter, section.frontmatter, frontmatterDefault(target), "changelogDoc.frontmatter"),
     note: pickString(undefined, section.note, DEFAULT_NOTE, "changelogDoc.note"),
     split: pickSplit(section.split),
   }

@@ -3,13 +3,18 @@ import { writeFileSync, mkdirSync, rmSync } from "node:fs"
 
 import { join, dirname } from "node:path"
 import { countUntypedEntries, findUnbulletedChangesetEntries } from "../../changelog/format"
-import { checkReleaseChangelog, formatReleaseCheck, HIGHLIGHT_MAX, BLOCK_LINE_MAX } from "../../changelog/synthesize"
+import { checkReleaseChangelog, formatReleaseCheck, resolveLintPolicy, resolveSurface, HIGHLIGHT_MAX, BLOCK_LINE_MAX } from "../../changelog/synthesize"
 
 import { languages, DEFAULT_LANG, resolveLang, type ChangelogLanguage } from "../../changelog/languages"
 
 import { tempDir, tempPath } from "../helpers"
 
 const zh = languages[DEFAULT_LANG]!
+
+// 全规则阻断策略：用于验证级别调高后的拦截行为（缺省全部只提示）
+const strictPolicy = {
+  levels: { "process-record": "error" as const, "repo-asset": "error" as const, "internal-detail": "error" as const, "theme-length": "error" as const },
+}
 
 // 造临时 CHANGELOG 样本并在用例结束后清理（新增用例统一走此入口）
 function withChangelog(content: string, run: (file: string, dir: string) => void) {
@@ -321,19 +326,21 @@ describe("checkReleaseChangelog", () => {
     withChangelog(
       `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 变更集登记口径收敛\n- 能力乙：说明\n- 能力丙：说明\n`,
       (file) => {
-        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("过程性内容")
+        // 缺省只提示；项目把规则调为 error 时阻断
+        expect(checkReleaseChangelog(file).hints.map((item) => item.kind)).toContain("过程性内容")
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).toContain("过程性内容")
       },
     )
     withChangelog(
       `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明\n  - 任务流程适用面统一为 scope.md 单源\n  - 仓库自检与任务存档口径统一\n- 能力乙：说明\n- 能力丙：说明\n`,
       (file) => {
-        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("过程性内容")
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).toContain("过程性内容")
       },
     )
     withChangelog(
       `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发布门禁：新增三段式校验\n- 能力乙：说明\n- 能力丙：说明\n`,
       (file) => {
-        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).not.toContain("过程性内容")
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("过程性内容")
       },
     )
   })
@@ -373,8 +380,8 @@ describe("checkReleaseChangelog", () => {
     withChangelog(
       `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 任务级验收：任务流程适用面统一为 scope.md 单源\n- 能力乙：说明\n- 能力丙：说明\n`,
       (file) => {
-        expect(checkReleaseChangelog(file).problems.map((item) => item.kind)).toContain("过程性内容")
-        expect(checkReleaseChangelog(file, { processContent: false }).problems.map((item) => item.kind)).not.toContain("过程性内容")
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).toContain("过程性内容")
+        expect(checkReleaseChangelog(file, { processContent: false, policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("过程性内容")
       },
     )
     withChangelog(
@@ -412,6 +419,78 @@ describe("checkReleaseChangelog", () => {
         expect(checkReleaseChangelog(file).ok).toBe(true)
       },
     )
+  })
+
+  describe("发布说明检查策略", () => {
+    it("缺省级别只提示，error 阻断，off 关闭", () => {
+      const content = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🏠 本仓变化\n\n- 技能 \`fxri-plan-task\` 升至 1.14.176，待发变更集合并为三条\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+      withChangelog(content, (file) => {
+        expect(checkReleaseChangelog(file).problems).toEqual([])
+        expect(checkReleaseChangelog(file).hints.map((item) => item.kind)).toContain("过程性内容")
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).toContain("过程性内容")
+        const off = { levels: { ...strictPolicy.levels, "process-record": "off" as const } }
+        expect(checkReleaseChangelog(file, { policy: off }).hints.map((item) => item.kind)).not.toContain("过程性内容")
+      })
+    })
+
+    it("行内豁免在日志块同样生效", () => {
+      const content = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：仓库规则改由生成能力维护 <!-- lint-ignore: process-record -->\n- 能力乙：说明\n- 能力丙：说明\n`
+      withChangelog(content, (file) => {
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      })
+    })
+
+    it("仓库资产：发布面外路径按级别报出，本仓变化段不判", () => {
+      const surface = { files: new Set<string>(), prefixes: ["docs/"] }
+      const content = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 能力甲：说明 \`scripts/check-x.mjs\`\n- 能力乙：说明\n- 能力丙：说明\n\n### 🏠 本仓变化\n\n- 调整 scripts/check-x.mjs 校验步骤\n`
+      withChangelog(content, (file) => {
+        const problems = checkReleaseChangelog(file, { policy: strictPolicy, surface }).problems
+        expect(problems.filter((item) => item.kind === "仓库资产混入")).toHaveLength(1)
+        expect(problems[0]?.detail).toContain("scripts/check-x.mjs")
+        // 无发布面来源时跳过该规则
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("仓库资产混入")
+      })
+    })
+
+    it("过程记录判据只认一次性产物：产品能力里的变更集合并不算过程记录", () => {
+      const capability = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发版：支持同版本变更集的净变更合并，并新增 \`changelog --audit-net\` 列出同对象候选\n- 能力乙：说明\n- 能力丙：说明\n`
+      withChangelog(capability, (file) => {
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      })
+      const process = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🏠 本仓变化\n\n- 历史整理：默认按中粒度主题块合并相邻提交，归档块按组综合重写\n- 技能 \`fxri-plan-task\` 升至 1.14.176，待发变更集合并为三条\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+      withChangelog(process, (file) => {
+        const problems = checkReleaseChangelog(file, { policy: strictPolicy }).problems.filter((item) => item.kind === "过程性内容")
+        expect(problems.length).toBeGreaterThanOrEqual(2)
+      })
+    })
+
+    it("resolveLintPolicy 读规则映射对象，未知项与旧数组写法告警后回落", () => {
+      const policy = resolveLintPolicy({ "process-record": "error", unknown: "error", "repo-asset": "loud" })
+      expect(policy.levels["process-record"]).toBe("error")
+      expect(policy.levels["repo-asset"]).toBe("warn")
+      // 旧数组写法与非对象值告警并回落缺省
+      expect(resolveLintPolicy(["process-record=error"]).levels["process-record"]).toBe("warn")
+      expect(resolveLintPolicy("process-record=error").levels["process-record"]).toBe("warn")
+    })
+
+    it("resolveSurface 合并配置与清单，都无来源时返回 null", () => {
+      const dir = tempDir("fxts-tk-surface-")
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ files: ["dist", "README.md"] }), "utf8")
+      try {
+        const surface = resolveSurface(["src"], dir)
+        expect(surface?.files.has("README.md")).toBe(true)
+        expect(surface?.prefixes).toContain("dist/")
+        expect(surface?.prefixes).toContain("src/")
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+      const empty = tempDir("fxts-tk-surface-none-")
+      try {
+        expect(resolveSurface(undefined, empty)).toBeNull()
+      } finally {
+        rmSync(empty, { recursive: true, force: true })
+      }
+    })
   })
 
   describe("版本意图", () => {

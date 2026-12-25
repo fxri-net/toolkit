@@ -128,6 +128,13 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     defaultLayer: "project",
     writableLayers: ALL_LAYERS,
   },
+  {
+    key: "changelog.surface",
+    type: "stringList",
+    summary: "发布面路径清单（与 package.json files 合并，缺省只用 files）",
+    defaultLayer: "project",
+    writableLayers: ALL_LAYERS,
+  },
   // 文档站根目录
   { key: "docs.dir", type: "string", summary: "文档目录（相对项目根）", defaultLayer: "project", writableLayers: ALL_LAYERS },
   // 文档站导航
@@ -192,6 +199,10 @@ const CONFIG_KEY_DEFINITIONS: readonly ConfigKeySpec[] = [
     defaultLayer: "project",
     writableLayers: ALL_LAYERS,
   },
+  // 发布入口（语言中立：命令字符串，项目未声明时回退 Node 脚本与 changesets）
+  { key: "release.publish", type: "string", summary: "发布命令（经 shell 执行，参数追加）", defaultLayer: "project", writableLayers: ALL_LAYERS },
+  // 已发布判定：标签格式，{version} 为版本占位
+  { key: "release.tagFormat", type: "string", summary: "已发布标签格式（默认 v{version}）", defaultLayer: "project", writableLayers: ALL_LAYERS },
   // 使用情况（仅全局层，避免克隆仓库被动开启采集）
   { key: "usage.capture.outcome", type: "boolean", summary: "采集执行结果", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
   { key: "usage.capture.skillArgs", type: "boolean", summary: "采集技能参数", defaultLayer: "global", writableLayers: GLOBAL_ONLY },
@@ -256,6 +267,7 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
   "workspace.agent": undefined,
   "activation.mode": "all",
   "changelog.notesFile": RELEASE_NOTES_DEFAULT,
+  "changelog.surface": [],
   "docs.dir": DEFAULT_DOCS_DIR,
   "docs.nav.firstItem": DEFAULT_DOCS_NAV.firstItem,
   "docs.nav.helpChildren": [...DEFAULT_DOCS_NAV.helpChildren],
@@ -270,6 +282,8 @@ const CONFIG_KEY_DEFAULTS: Readonly<Record<string, ConfigKeySpec["default"]>> = 
   "docs.dist.sitemap": DEFAULT_DOCS_DIST.sitemap,
   "docs.titles.exclude": [...DEFAULT_DOCS_TITLES.exclude],
   "docs.titles.extraFiles": [...DEFAULT_DOCS_TITLES.extraFiles],
+  "release.publish": undefined,
+  "release.tagFormat": "v{version}",
   "usage.capture.outcome": DEFAULT_USAGE_CONFIG.capture.outcome,
   "usage.capture.skillArgs": DEFAULT_USAGE_CONFIG.capture.skillArgs,
   "usage.capture.triggerPrompt": DEFAULT_USAGE_CONFIG.capture.triggerPrompt,

@@ -84,6 +84,7 @@ export const CONFIG_KNOWN_SECTIONS: readonly string[] = [
   "activation",
   "policies",
   "skillProfiles",
+  "release",
 ]
 const KNOWN_SECTIONS = new Set(CONFIG_KNOWN_SECTIONS)
 
