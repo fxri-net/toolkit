@@ -3,7 +3,7 @@ name: fxri-release-changelog
 description: 发版产物：本次交付物落在变更集、更新日志、版本号、标签或发布与推送时，使用本技能，按链路完成记录、发版与发布边界；没有变更集的手工模式同样适用。不适用于：日常提交与不涉及发布产物的改动。
 license: MIT
 metadata:
-  version: "1.4.79"
+  version: "1.4.80"
   tier: optional
   type: practice
   scope: general
@@ -14,7 +14,7 @@ metadata:
 
 # 发版与 CHANGELOG
 
-> 本技能版本 1.4.79（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.4.80（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -49,8 +49,8 @@ metadata:
 - **发版入口以项目声明为唯一判据**：先读项目规则与项目公约里声明的发版入口与派生同步步骤，聚合脚本优先；项目未声明时再读项目清单里的脚本；两者都取不到才用本包工具兜底，并向用户说明依据。技能正文不写死具体命令名；声明与实际可执行命令不一致时以声明为准，停下回报差异、不自行拼装
 - 任务区 `active/` 存在未归档任务 → 发版前须已归档，归档方式按仓库既有约定（无专用流程时用 `toolkit task archive`，口径见 `fxri-plan-task`）；无任务区则跳过
 - **覆盖核对**：本次待发布的改动逐项确认已有归档块；出现「有改动却无归档块」→ 先补归档再发版（同上，方式按仓库约定，`toolkit task` 可完成建档与归档）
-- 项目根存在 `.changeset/` 目录 → 走「changesets 流程」
-- 不存在 → 走「手工模式」（规范见 `references/changelog-format.md`）
+- 项目已有变更说明机制（默认实现为 `.changeset/` 目录）→ 走「changesets 流程」
+- 项目没有变更说明机制 → 走「手工模式」（规范见 `references/changelog-format.md`）
 
 ## 发布与推送的授权边界
 

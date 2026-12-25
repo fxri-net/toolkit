@@ -36,11 +36,11 @@ git diff --name-only "<基线>" HEAD
 ## 3. 字段级核对
 
 ```bash
-git diff "<基线>" HEAD -- package.json
+git diff "<基线>" HEAD -- "<项目清单文件>"
 git diff "<基线>" HEAD -- "skills/*/SKILL.md"
 ```
 
-- 版本号文件只允许版本字段变化。
+- 版本号文件只允许版本字段变化（清单文件名按项目生态替换，如 Node 项目的 `package.json`）。
 - 技能入口只允许 frontmatter 与正文两处版本行变化。
 
 ## 4. 已发布版本
