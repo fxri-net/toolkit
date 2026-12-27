@@ -10,7 +10,7 @@
     {
       "id": "core",
       "title": "代码规范",
-      "summary": "代码规范：注释语言、复用、风格、验收与文本编码纪律",
+      "summary": "代码规范：注释语言、复用、风格、验收、最短路径与安装授权纪律",
       "file": "core.md"
     },
     {
@@ -21,15 +21,9 @@
     },
     {
       "id": "workflow",
-      "title": "工作流与方案落盘",
-      "summary": "方案先行、只读判定、默认拒绝与闸门确认、技能描述主路由与辅助自检兜底、未安装降级、作用域查询",
+      "title": "工作流",
+      "summary": "通用红线：先复述再行动、建议与加固须有触发证据",
       "file": "workflow.md"
-    },
-    {
-      "id": "preferences",
-      "title": "可裁剪偏好",
-      "summary": "个人可裁剪偏好：只放真正个性化的取舍，不承载通用纪律与能力说明",
-      "file": "preferences.md"
     },
     {
       "id": "commit",
@@ -45,24 +39,19 @@
     }
   ],
   "presets": {
-    "minimal": {
-      "label": "极简",
-      "summary": "已有自己的代码规范，只想补授权、落盘与可裁剪偏好",
-      "modules": ["workflow", "preferences"]
-    },
     "recommended": {
       "label": "推荐",
-      "summary": "多数项目从零起步：角色定位、代码规范、输出、工作流、可裁剪偏好与提交信息",
-      "modules": ["role", "core", "output", "workflow", "preferences", "commit"]
+      "summary": "多数项目从零起步：角色定位、代码规范、输出、工作流与提交信息",
+      "modules": ["role", "core", "output", "workflow", "commit"]
     },
     "full": {
       "label": "全量",
       "summary": "已启用 toolkit 技能统计，需要连同上报纪律一并下发",
-      "modules": ["role", "core", "output", "workflow", "preferences", "commit", "usage"]
+      "modules": ["role", "core", "output", "workflow", "commit", "usage"]
     }
   },
   "pages": [
-    { "page": "ai", "modules": ["role", "core", "output", "workflow", "preferences"] },
+    { "page": "ai", "modules": ["role", "core", "output", "workflow"] },
     { "page": "commit", "modules": ["commit"] },
     { "page": "usage", "modules": ["usage"] }
   ]

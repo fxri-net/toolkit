@@ -1,5 +1,5 @@
 // 规则模块化单测：清单校验、组合顺序、锚点取值、缓存与剪贴板
-import { describe, expect, it, beforeEach, afterEach } from "vitest"
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { setHomeDirForTest } from "../../config"
@@ -43,11 +43,11 @@ describe("规则落点注册表", () => {
 })
 
 describe("规则清单与模块", () => {
-  it("清单包含 7 个模块，id 唯一且首行锚点合法", () => {
+  it("清单包含 6 个模块，id 唯一且首行锚点合法", () => {
     const ruleset = loadRuleset()
     const modules = loadRuleModules()
-    expect(ruleset.modules.map((mod) => mod.id)).toEqual(["role", "core", "output", "workflow", "preferences", "commit", "usage"])
-    expect(modules).toHaveLength(7)
+    expect(ruleset.modules.map((mod) => mod.id)).toEqual(["role", "core", "output", "workflow", "commit", "usage"])
+    expect(modules).toHaveLength(6)
     for (const mod of modules) {
       expect(mod.anchor, `${mod.id} 锚点格式`).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
       expect(mod.body.length).toBeGreaterThan(0)
@@ -84,10 +84,11 @@ describe("规则清单与模块", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("极简预设含工作流与可裁剪偏好，推荐预设含可裁剪偏好与提交信息", () => {
+  it("推荐与全量预设组成固定，极简预设已移除", () => {
     const ruleset = loadRuleset()
-    expect(ruleset.presets.minimal?.modules).toEqual(["workflow", "preferences"])
-    expect(ruleset.presets.recommended?.modules).toEqual(["role", "core", "output", "workflow", "preferences", "commit"])
+    expect(ruleset.presets.minimal).toBeUndefined()
+    expect(ruleset.presets.recommended?.modules).toEqual(["role", "core", "output", "workflow", "commit"])
+    expect(ruleset.presets.full?.modules).toEqual(["role", "core", "output", "workflow", "commit", "usage"])
     expect(ruleset.presets.complete).toBeUndefined()
     // 预设说明供交互与文档派生：显示名非空，说明写清适合谁
     for (const [name, preset] of Object.entries(ruleset.presets)) {
@@ -124,19 +125,16 @@ describe("规则清单与模块", () => {
     expect(text.startsWith("## 代码规范")).toBe(true)
   })
 
-  it("可裁剪偏好单独组合以二级标题开头，旧 id practices 仍可用", () => {
-    expect(composeRules(["preferences"], { anchor: false }).startsWith("## 可裁剪偏好")).toBe(true)
-    expect(composeRules(["practices"], { anchor: false }).startsWith("## 可裁剪偏好")).toBe(true)
+  it("工作流单独组合以二级标题开头", () => {
+    expect(composeRules(["workflow"], { anchor: false }).startsWith("## 工作流")).toBe(true)
   })
 
   it("listRules 返回预设归属与当前锚点", () => {
     const listed = listRules()
     const workflow = listed.modules.find((mod) => mod.id === "workflow")
-    const preferences = listed.modules.find((mod) => mod.id === "preferences")
     const core = listed.modules.find((mod) => mod.id === "core")
     const coreAnchor = loadRuleModules().find((mod) => mod.id === "core")?.anchor
-    expect(workflow?.presets).toEqual(expect.arrayContaining(["minimal", "recommended", "full"]))
-    expect(preferences?.presets).toEqual(expect.arrayContaining(["minimal", "recommended", "full"]))
+    expect(workflow?.presets).toEqual(expect.arrayContaining(["recommended", "full"]))
     expect(core?.presets).toEqual(expect.arrayContaining(["recommended", "full"]))
     expect(core?.anchor).toBe(coreAnchor)
   })
@@ -163,17 +161,20 @@ describe("规则组合缓存", () => {
     expect(readRulesSelection(["core", "output"])).toEqual({ schemaVersion: "1.0", modules: ["core"] })
   })
 
-  it("旧模块 id practices 自动迁移为 preferences 并回写缓存", () => {
+  it("已废弃模块 id 不保留兼容迁移，按未知 id 忽略并告警", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     mkdirSync(dirname(rulesSelectionPath()), { recursive: true })
     writeFileSync(rulesSelectionPath(), JSON.stringify({ schema: 1, modules: ["workflow", "practices"] }), "utf8")
-    expect(readRulesSelection(["workflow", "preferences"])).toEqual({ schemaVersion: "1.0", modules: ["workflow", "preferences"] })
+    expect(readRulesSelection(["workflow", "core"])).toEqual({ schemaVersion: "1.0", modules: ["workflow"] })
+    expect(warn).toHaveBeenCalled()
     const persisted = JSON.parse(readFileSync(rulesSelectionPath(), "utf8")) as { modules: string[] }
-    expect(persisted.modules).toEqual(["workflow", "preferences"])
+    expect(persisted.modules).toEqual(["workflow"])
+    warn.mockRestore()
   })
 
   it("记录预设名，自定义组合不残留旧预设", () => {
-    writeRulesSelection(["workflow"], "minimal")
-    expect(readRulesSelection()).toEqual({ schemaVersion: "1.0", modules: ["workflow"], preset: "minimal" })
+    writeRulesSelection(["workflow"], "recommended")
+    expect(readRulesSelection()).toEqual({ schemaVersion: "1.0", modules: ["workflow"], preset: "recommended" })
     writeRulesSelection(["workflow", "core"])
     expect(readRulesSelection()).toEqual({ schemaVersion: "1.0", modules: ["workflow", "core"] })
   })
@@ -181,11 +182,11 @@ describe("规则组合缓存", () => {
   it("交互默认预设：缓存预设仍存在时沿用，否则自定义或推荐", () => {
     const presets = loadRuleset().presets
     const custom = { modules: ["workflow"] }
-    const withPreset = { modules: ["workflow"], preset: "minimal" }
+    const withPreset = { modules: ["workflow"], preset: "recommended" }
     const stalePreset = { modules: ["workflow"], preset: "absent" }
     expect(defaultPreset(null, presets)).toBe("recommended")
     expect(defaultPreset(custom, presets)).toBe(CUSTOM_PRESET)
-    expect(defaultPreset(withPreset, presets)).toBe("minimal")
+    expect(defaultPreset(withPreset, presets)).toBe("recommended")
     // 预设已从清单移除时回落到自定义
     expect(defaultPreset(stalePreset, presets)).toBe(CUSTOM_PRESET)
   })

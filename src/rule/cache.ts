@@ -4,7 +4,6 @@ import { dirname } from "node:path"
 import { getHomeDir } from "../config"
 import { singletonPath } from "../runtime-artifacts"
 import { isContractVersion, type ContractVersion } from "../contract-version"
-import { normalizeRuleModuleId } from "./core"
 import { readTextFile } from "../read-text"
 import { writeFileAtomic } from "../write-atomic"
 
@@ -36,16 +35,14 @@ export function readRulesSelection(validIds?: string[]): RulesSelection | null {
     if (!isRecord(parsed) || (!isContractVersion(parsed.schemaVersion, RULES_SELECTION_VERSION) && !legacy) || !Array.isArray(parsed.modules)) {
       throw new Error("结构不兼容")
     }
-    const raw = [...new Set(parsed.modules.filter((item): item is string => typeof item === "string" && item !== ""))]
-    // 旧模块 id 自动迁移：practices → preferences，并回写缓存；迁移成功即自愈，不再提示
-    const migrated = raw.some((id) => normalizeRuleModuleId(id) !== id)
-    const ids = raw.map((id) => normalizeRuleModuleId(id))
+    // 未知模块 id 忽略并告警；已废弃的旧 id 不再保留兼容迁移
+    const ids = [...new Set(parsed.modules.filter((item): item is string => typeof item === "string" && item !== ""))]
     const unknown = validIds ? ids.filter((id) => !validIds.includes(id)) : []
     if (unknown.length > 0) console.warn(`⚠️ 规则组合缓存含未知模块 id（${unknown.join("、")}），已忽略`)
     const modules = validIds ? ids.filter((id) => validIds.includes(id)) : ids
     if (modules.length === 0) throw new Error("模块列表为空")
     const preset = typeof parsed.preset === "string" && parsed.preset !== "" ? parsed.preset : undefined
-    if (migrated || legacy) writeRulesSelection(modules, preset)
+    if (legacy) writeRulesSelection(modules, preset)
     return preset ? { schemaVersion: RULES_SELECTION_VERSION, modules, preset } : { schemaVersion: RULES_SELECTION_VERSION, modules }
   } catch (error) {
     console.warn(`⚠️ 忽略规则组合缓存 ${file}：${(error as Error).message}，已回落推荐预设`)

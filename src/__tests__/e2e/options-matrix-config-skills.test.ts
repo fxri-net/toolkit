@@ -289,29 +289,27 @@ describe("rules 命令参数边界", () => {
     const cache = join(homeDir, ".toolkit", "cache", "rules-selection.json")
     rmSync(cache, { force: true })
     const out = join(sandbox, "rules-remember.md")
-    const exportRun = await runCli(["rule", "compose", "--preset", "minimal", "--out", out])
+    const exportRun = await runCli(["rule", "compose", "--preset", "full", "--out", out])
     expect(exportRun.code).toBe(0)
     expect(exportRun.err.join("\n")).toContain("已记住本次组合")
     expect(existsSync(cache)).toBe(true)
-    // 裸 compose 按本次导出写入的 minimal（工作流 + 可裁剪偏好）输出，证明导出已改默认组合
+    // 裸 compose 按本次导出写入的 full（含 usage）输出，证明导出已改默认组合
     const bare = await runCli(["rule", "compose", "--no-anchor"])
-    expect(bare.log.join("\n")).toContain("## 工作流")
-    expect(bare.log.join("\n")).toContain("## 可裁剪偏好")
-    expect(bare.log.join("\n")).not.toContain("## 输出要求")
+    expect(bare.log.join("\n")).toContain("## 技能使用情况")
     rmSync(cache, { force: true })
   })
 
   it("list 标注上次预设，自定义组合不残留预设", async () => {
     const cache = join(homeDir, ".toolkit", "cache", "rules-selection.json")
     rmSync(cache, { force: true })
-    expect((await runCli(["rule", "compose", "--preset", "minimal"])).code).toBe(0)
+    expect((await runCli(["rule", "compose", "--preset", "full"])).code).toBe(0)
     const text = await runCli(["rule", "list"])
-    expect(text.log.join("\n")).toContain("当前缓存：预设 minimal（workflow → preferences）")
+    expect(text.log.join("\n")).toContain("当前缓存：预设 full（role → core → output → workflow → commit → usage）")
     const payload = JSON.parse((await runCli(["rule", "list", "--format", "json"])).log.join("\n")) as {
       data: { selection: string[]; selectionPreset: string | null }
     }
-    expect(payload.data.selection).toEqual(["workflow", "preferences"])
-    expect(payload.data.selectionPreset).toBe("minimal")
+    expect(payload.data.selection).toEqual(["role", "core", "output", "workflow", "commit", "usage"])
+    expect(payload.data.selectionPreset).toBe("full")
     // 自定义组合：不再保留预设标记
     expect((await runCli(["rule", "compose", "--module", "core"])).code).toBe(0)
     expect((await runCli(["rule", "list"])).log.join("\n")).toContain("当前缓存：自定义（core）")
@@ -338,7 +336,7 @@ describe("rules 命令参数边界", () => {
 
   it("--out 自动创建父目录", async () => {
     const out = join(sandbox, "rules-out", "nested", "rules.md")
-    const result = await runCli(["rule", "compose", "--preset", "minimal", "--out", out, "--no-cache"])
+    const result = await runCli(["rule", "compose", "--preset", "recommended", "--out", out, "--no-cache"])
     expect(result.code).toBe(0)
     expect(existsSync(out)).toBe(true)
     expect(readFileSync(out, "utf8")).toContain("## 工作流")

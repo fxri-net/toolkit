@@ -59,7 +59,7 @@ describe("全局规则真源同步", () => {
 
   it("显式预设组合覆盖推荐组合，未知预设报错", () => {
     const full = resolveRuleComposition({ preset: "full" })
-    expect(full.ids).toEqual(["role", "core", "output", "workflow", "preferences", "commit", "usage"])
+    expect(full.ids).toEqual(["role", "core", "output", "workflow", "commit", "usage"])
     expect(() => resolveRuleComposition({ preset: "absent" })).toThrow("未知预设")
   })
 

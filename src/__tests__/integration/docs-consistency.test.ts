@@ -452,8 +452,8 @@ describe("文档一致性：收尾链单一真源", () => {
 
   it("收尾链只在任务规格定义一次，其他文档不以提交结尾", () => {
     const spec = readDoc(SPEC)
-    expect(spec, "task-spec 缺少收尾链唯一定义").toContain("验收 → 归档 → 简报确认 → 沉淀")
-    expect(spec, "task-spec 未声明提交不是必经步骤").toContain("不是必经步骤")
+    expect(spec, "task-spec 缺少收尾链唯一定义").toContain("验收 → 归档 → 简报确认 → 沉淀 → 提交")
+    expect(spec, "task-spec 未声明版本动作独立授权").toContain("推送、发版、打标签属独立版本动作")
 
     const files = [...collectMarkdown("docs", []), ...collectMarkdown("skills", [])]
     const offenders: string[] = []
@@ -467,9 +467,9 @@ describe("文档一致性：收尾链单一真源", () => {
     }
     expect(offenders, `收尾链应指向 ${SPEC}，以下位置仍以提交结尾：${offenders.join("、")}`).toEqual([])
 
-    // 定义文件自身也不得以提交结尾：允许描述版本动作，不允许把它接进箭头链
-    const specOffenders = spec.split("\n").filter((line) => chainEndsWithCommit(line))
-    expect(specOffenders, "任务规格的定义句不应以提交结尾").toEqual([])
+    // 定义句本身是唯一允许把提交接进箭头链的位置
+    const specChains = spec.split("\n").filter((line) => chainEndsWithCommit(line))
+    expect(specChains, "任务规格应且只应定义一次含提交的收尾链").toHaveLength(1)
 
     // 散文变体：不允许把沉淀写成提交之前的步骤
     const prose: string[] = []
@@ -484,9 +484,9 @@ describe("文档一致性：收尾链单一真源", () => {
     expect(prose, `以下位置把沉淀写在提交之前：${prose.join("、")}`).toEqual([])
   })
 
-  it("合规范本保留「提交可选、链止于沉淀」的表述", () => {
-    expect(readDoc("docs/overview.md"), "overview 未写提交可选").toContain("不是必经环节")
-    expect(readDoc("docs/getting-started.md"), "getting-started 未写提交可选").toContain("不是必经步骤")
+  it("合规范本保留「提交随收尾自带执行、版本动作独立授权」的表述", () => {
+    expect(readDoc("docs/overview.md"), "overview 未写提交自带执行").toContain("项目支持提交时提交随收尾自带执行")
+    expect(readDoc("docs/getting-started.md"), "getting-started 未写提交自带执行").toContain("在项目支持提交时自带提交")
     expect(readDoc("docs/index.md"), "index 收尾链未止于沉淀").toContain("验收 → 归档 → 沉淀")
   })
 })

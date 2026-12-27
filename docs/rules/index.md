@@ -11,12 +11,11 @@ title: 全局规则
 ## 用途与场景
 
 - 全局规则会整段进入 Agent 上下文：只选当前需要的模块，避免无关纪律占用上下文。
-- 三个预设的显示名、模块清单与适用面随包分发（`toolkit rule list` 可查），命令行交互与下方组合器同源：
+- 预设的显示名、模块清单与适用面随包分发（`toolkit rule list` 可查），命令行交互与下方组合器同源：
 
 | 预设 | 包含模块 | 适合谁 |
 | --- | --- | --- |
-| `minimal`（极简） | `workflow` + `preferences` | 已有自己的代码规范，只想补授权、落盘与可裁剪偏好 |
-| `recommended`（推荐，默认） | `role` + `core` + `output` + `workflow` + `preferences` + `commit` | 多数项目从零起步 |
+| `recommended`（推荐，默认） | `role` + `core` + `output` + `workflow` + `commit` | 多数项目从零起步 |
 | `full`（全量） | 推荐组合 + `usage` | 已启用 toolkit 技能统计，需连同上报纪律一并下发 |
 
 - `commit` 与既有 Conventional Commits / commitlint 互斥；`usage` 仅在启用使用统计时参考。
@@ -30,14 +29,14 @@ title: 全局规则
 
 | 模块 | 内容 | 预设 |
 | --- | --- | --- |
-| `core` | 角色定位与代码规范 | 推荐 / 全量 |
+| `role` | 角色定位 | 推荐 / 全量 |
+| `core` | 代码规范 | 推荐 / 全量 |
 | `output` | 输出要求 | 推荐 / 全量 |
-| `workflow` | 工作流与方案落盘 | 极简 / 推荐 / 全量 |
-| `preferences` | 可裁剪偏好 | 极简 / 推荐 / 全量 |
+| `workflow` | 工作流 | 推荐 / 全量 |
 | `commit` | 提交信息规则 | 推荐 / 全量 |
 | `usage` | 技能使用情况 | 全量 |
 
-- 组合更新时间取所选模块的**最新锚点**；`recommended` 默认不含 `usage`，`full` 为全部 7 个模块。
+- 组合更新时间取所选模块的**最新锚点**；`recommended` 默认不含 `usage`，`full` 为全部 6 个模块。
 - 点预设会直接切换为该预设的选择与顺序（与 CLI `rule compose --preset` 一致），手动勾选或排序后视为自定义组合并显示「当前：自定义」。
 - 「全部取消」清空选择且不写入记忆，刷新回落 `recommended`；空态下该按钮禁用。
 - 清空全部模块不会持久化，刷新回落 `recommended`。
@@ -48,7 +47,7 @@ title: 全局规则
 
 | 规则 | 适用对象 | 复制方式 |
 | --- | --- | --- |
-| [AI 全局规则](./ai) | 通用 AI 协作纪律：代码规范、输出要求、方案落盘与可裁剪偏好 | 复制「规则全文」代码块 |
+| [AI 全局规则](./ai) | 通用 AI 协作纪律：角色定位、代码规范、输出要求与工作流 | 复制「规则全文」代码块 |
 | [提交信息规则](./commit) | 统一 git 提交信息格式与语义 | 复制「规则全文」代码块；与 Conventional Commits / commitlint 互斥 |
 | [技能使用情况规则](./usage) | 启用 toolkit 技能使用统计后，约束 AI 不重复补记、不外传数据 | 可选；复制「规则全文」代码块，或执行 `toolkit rule compose --module usage --no-cache` |
 

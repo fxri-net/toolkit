@@ -3,7 +3,7 @@
 exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-08 12:03
+> 规则更新时间 2026-12-27 12:21
 
 ## 代码规范
 - 所有代码注释必须使用中文
@@ -12,10 +12,11 @@ exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 - 开发过程中不要留下因需求来回改动产生的过程性解释注释，只保留描述最终代码逻辑的必要说明
 - 改动完成后跑项目既有的汇总验收命令（若有），失败先修复再交付——不要只挑其中几步跑
 - 面向用户的命令、表单与流程：先保证无参默认路径可用，能交互补齐或自动推断的不要求用户手填；给出的操作指引一律写成最短可执行形式
-- 脚本与文本文件按**读取方**确定字节形态（BOM / 行尾 / 非 ASCII 传递），遵循 \`fxri-base-encoding\` 技能；未装时按读取方要求手工核对，写盘后复核首三字节与行尾
 - 面向用户与 AI 的说明文本优先用常用词，避免生造词；确需自造术语时，首次出现给出定义并登记术语表
 - 数据文件保持既有紧凑格式：短数组与纯标量对象写一行；格式化只改必要处，不整文件重排
 - 命令行输出出现「会话上下文可能已过期」提示时必须转告用户，不静默继续；先按提示跑 \`toolkit skill status --session\`，重读落后技能即可继续，用户仍选择开新会话时再开
+- **不自行安装**：任何安装动作（全局包、项目依赖、系统工具）都须先获用户明确授权
+- **安装需求进方案**：交付需要安装或额外环境才能验证时，在方案里一次列清装什么、装在哪、验完怎么清理，随方案一并确认，不留到交付后补申请
 --- stderr ---
 将记住本次组合（core）；--dry-run 未写入缓存"
 `;
@@ -44,14 +45,13 @@ exports[`写盘产物 > setup 在非 TTY 无 --yes 时不写盘 2`] = `
 exports[`各域行为与错误路径 > capability 简报 1`] = `
 "退出码：0
 --- stdout ---
-能力简报：规则模块 7、技能 11、概念 61、命令组 18
+能力简报：规则模块 6、技能 11、概念 61、命令组 18
 
-规则模块（7）：
+规则模块（6）：
   role｜角色定位
   core｜代码规范
   output｜输出要求
-  workflow｜工作流与方案落盘
-  preferences｜可裁剪偏好
+  workflow｜工作流
   commit｜提交信息规则
   usage｜技能使用情况
 
@@ -1024,7 +1024,7 @@ exports[`各域行为与错误路径 > rules compose 单模块 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 未知规则模块「common」，可选：role / core / output / workflow / preferences / commit / usage"
+⚠️ 未知规则模块「common」，可选：role / core / output / workflow / commit / usage"
 `;
 
 exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
@@ -1032,13 +1032,13 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 --- stdout ---
 
 --- stderr ---
-⚠️ 未知预设「bogus」，可选：minimal / recommended / full"
+⚠️ 未知预设「bogus」，可选：recommended / full"
 `;
 
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2026-12-16 05:12
+> 规则更新时间 2026-12-27 12:21
 
 ## 角色定位
 
@@ -1077,10 +1077,11 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 - 开发过程中不要留下因需求来回改动产生的过程性解释注释，只保留描述最终代码逻辑的必要说明
 - 改动完成后跑项目既有的汇总验收命令（若有），失败先修复再交付——不要只挑其中几步跑
 - 面向用户的命令、表单与流程：先保证无参默认路径可用，能交互补齐或自动推断的不要求用户手填；给出的操作指引一律写成最短可执行形式
-- 脚本与文本文件按**读取方**确定字节形态（BOM / 行尾 / 非 ASCII 传递），遵循 \`fxri-base-encoding\` 技能；未装时按读取方要求手工核对，写盘后复核首三字节与行尾
 - 面向用户与 AI 的说明文本优先用常用词，避免生造词；确需自造术语时，首次出现给出定义并登记术语表
 - 数据文件保持既有紧凑格式：短数组与纯标量对象写一行；格式化只改必要处，不整文件重排
 - 命令行输出出现「会话上下文可能已过期」提示时必须转告用户，不静默继续；先按提示跑 \`toolkit skill status --session\`，重读落后技能即可继续，用户仍选择开新会话时再开
+- **不自行安装**：任何安装动作（全局包、项目依赖、系统工具）都须先获用户明确授权
+- **安装需求进方案**：交付需要安装或额外环境才能验证时，在方案里一次列清装什么、装在哪、验完怎么清理，随方案一并确认，不留到交付后补申请
 
 ## 输出要求
 - 回答直奔主题，结尾不添加客套话、无信息增量的复述或万能兜底句
@@ -1092,44 +1093,8 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 
 ## 工作流
 
-### 技能触发：主路由与兜底边界
-
-- 触发优先级：用户点名技能 > 技能描述语义命中 > 本段兜底索引（已装）> 项目文档（未装）；命中即加载，不重复判。
-- 主依据是各 fxri-* 技能自带的描述与触发词；本段不重复其细节，只在描述容易漏掉的时点补自检。
-- 自检时点：出方案前、写第一处交付物前、会话收尾前、提交 / 发版 / 删除等不可逆动作前。
-- 自检问法：本次要产出什么？属于下面哪个域？现有技能是否覆盖？复合任务按产物逐域过一遍。
-- 隐性产物也算：用户没提文档 / 技能 / 发版，但改动必然产生这些产物时，同样按域触发。
-- 兜底索引（fxri-* 系列；拿不准时按此找）：
-  - 改动留痕：建档 / 计划 / 状态 / 归档 → \`fxri-plan-task\`；收尾恢复 → \`fxri-plan-recap\`；计划复核 → \`fxri-plan-review\`
-  - 技能与文档：SKILL.md / references → \`fxri-writing-skill\`；文档页 / 导航 / 站内链接 → \`fxri-writing-docs\`
-  - 字节形态：\`fxri-base-encoding\`；交互式 CLI / 真终端：\`fxri-test-tty\`
-  - 发布链路：\`fxri-release-changelog\`；不可逆动作：\`fxri-base-safety\`；做法采纳：\`fxri-base-adoption\`
-- 触发后按其首屏分诊取用；技能明确不覆盖当前场景时直接退出，不硬套。
-- 加载前能说出属于该域的一句理由；说不出来就按兜底索引找，或先看已装技能与技能源路径（\`toolkit skill status\`）。
-- 拿不准某个技能是否覆盖当前场景时，可跑 \`toolkit skill route\` 看路由卡（技能 → 能力首句 / 触发词 / 不用于）；只读参考，看完仍按触发判定加载。
-- 发现漏触发：当场补加载并回补该做的处理（建档、归档、校验），不推到下次。
-- 边界：\`docs/\` 下计划 / 规格 / 笔记不加载文档技能；他包 \`skills/\` 不套用本工具版本规则。
-- 技能未装：按本规则与项目文档执行，不按技能名硬找、不阻塞；不自行安装。
-
-### 稳态红线（技能未装时同样执行）
-
-- 方案先行：出方案前先读项目既有规范（规则文件 / 项目公约 / 约定文档），方案写明命中项与结论；动手前给方案（目标 / 步骤 / 影响 / 验证与回滚），说明是否开始、如何建档归档。
-- **规范前置**：在任何项目内做任何读写前，先按目标路径加载该项目的项目公约（Charter，\`.toolkit/charter/\`，由全局技能 \`fxri-base-charter\` 路由：外层到内层逐层读取祖先目录，冲突取最内层，只读不自动初始化）；技能不可用时，才直接读目标路径各祖先目录的 \`.toolkit/charter/index.md\` 并按索引路由。同一会话同一路径只读一次，无命中即止。跨项目操作按被操作对象所属项目的公约执行，不把一个项目的公约套到另一个项目。
 - **先复述再行动**：动手前复述需求理解，放在计划表前；分析类请求同样先校准真实目标——表述与目标可能不一致时，先用一句「你要的是 X」复述目标，再围绕目标展开，不按字面直接回答。
-- **会话预检触发**：会话开始或使用技能前，若看到版本提示或不确定技能上下文是否为最新，跑一次 \`toolkit skill status --session\`；出现落后项时重读技能源目录下的同名 \`SKILL.md\`，不必开新会话。
-- **方案确认不等于开工授权**：逐字记录用户原话，由 AI 判定意图；综合需求按主导语气与显式指令判定执行或讨论，混合时先出拆分并确认。
 - 建议与加固须有触发证据；无证据的扩面只提示。
-- 写操作默认不执行，只认对当前闸门的肯定答复；对象、方案与确认三者缺一即停在闸门。
-- 只读型请求按意图判定（示例非穷举），只输出结论，不改仓库与远端。
-- 不可逆动作（任何不可恢复或作用于远端 / 全局的动作，如发布、推送、打远端标签、删除、迁移、改写历史、全局安装、覆盖主目录或全局配置文件）须用户指令明确、对象唯一（闸门写明或仓库唯一确定）；对象不唯一或跨任务 / 会话时另起闸门，不继承。
-- 项目聚合验收命令必须通过；工具不可用或命令不存在时按项目文档执行。
-
-## 可裁剪偏好
-
-- 任务收尾的提交自动执行（覆写提交授权默认）：只提交归档与代码，active 默认不入库（要求才例外）。
-- **不自行安装**：任何安装动作（全局包、项目依赖、系统工具）都须先获用户明确授权。
-- **安装需求进方案**：交付需要安装或额外环境才能验证时，在方案里一次列清装什么、装在哪、验完怎么清理，随方案一并确认，不留到交付后补申请。
-- **破坏性操作先限定范围并预览**：删除 / 清理 / 覆盖前列出目标，能预览就先预览；可恢复优先，不可恢复部分须事前披露并确认。
 
 ## 提交信息规则
 
@@ -1187,13 +1152,12 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 --- stdout ---
 规则模块：
     role     2026-12-08 12:03  角色定位（recommended / full）
-    core     2026-12-08 12:03  代码规范（recommended / full）
+    core     2026-12-27 12:21  代码规范（recommended / full）
     output   2026-12-03 15:13  输出要求（recommended / full）
-    workflow 2026-12-16 05:12  工作流与方案落盘（minimal / recommended / full）
-    preferences 2026-11-30 05:14  可裁剪偏好（minimal / recommended / full）
+    workflow 2026-12-27 12:21  工作流（recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
     usage    2026-11-27 04:21  技能使用情况（full）
-预设：minimal=workflow+preferences；recommended=role+core+output+workflow+preferences+commit；full=role+core+output+workflow+preferences+commit+usage
+预设：recommended=role+core+output+workflow+commit；full=role+core+output+workflow+commit+usage
 当前缓存：无（默认推荐组合 recommended）
 真源：<SANDBOX>/home/.agents/rules/toolkit-global-rules.md（尚未生成）
 --- stderr ---
@@ -1210,23 +1174,14 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
   "message": "成功",
   "data": {
     "presets": {
-      "minimal": {
-        "label": "极简",
-        "summary": "已有自己的代码规范，只想补授权、落盘与可裁剪偏好",
-        "modules": [
-          "workflow",
-          "preferences"
-        ]
-      },
       "recommended": {
         "label": "推荐",
-        "summary": "多数项目从零起步：角色定位、代码规范、输出、工作流、可裁剪偏好与提交信息",
+        "summary": "多数项目从零起步：角色定位、代码规范、输出、工作流与提交信息",
         "modules": [
           "role",
           "core",
           "output",
           "workflow",
-          "preferences",
           "commit"
         ]
       },
@@ -1238,7 +1193,6 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
           "core",
           "output",
           "workflow",
-          "preferences",
           "commit",
           "usage"
         ]
@@ -1251,8 +1205,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
           "role",
           "core",
           "output",
-          "workflow",
-          "preferences"
+          "workflow"
         ]
       },
       {
@@ -1283,9 +1236,9 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
       {
         "id": "core",
         "title": "代码规范",
-        "summary": "代码规范：注释语言、复用、风格、验收与文本编码纪律",
+        "summary": "代码规范：注释语言、复用、风格、验收、最短路径与安装授权纪律",
         "file": "core.md",
-        "anchor": "2026-12-08 12:03",
+        "anchor": "2026-12-27 12:21",
         "presets": [
           "recommended",
           "full"
@@ -1304,24 +1257,11 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
       },
       {
         "id": "workflow",
-        "title": "工作流与方案落盘",
-        "summary": "方案先行、只读判定、默认拒绝与闸门确认、技能描述主路由与辅助自检兜底、未安装降级、作用域查询",
+        "title": "工作流",
+        "summary": "通用红线：先复述再行动、建议与加固须有触发证据",
         "file": "workflow.md",
-        "anchor": "2026-12-16 05:12",
+        "anchor": "2026-12-27 12:21",
         "presets": [
-          "minimal",
-          "recommended",
-          "full"
-        ]
-      },
-      {
-        "id": "preferences",
-        "title": "可裁剪偏好",
-        "summary": "个人可裁剪偏好：只放真正个性化的取舍，不承载通用纪律与能力说明",
-        "file": "preferences.md",
-        "anchor": "2026-11-30 05:14",
-        "presets": [
-          "minimal",
           "recommended",
           "full"
         ]
@@ -2657,7 +2597,7 @@ Usage: toolkit rule compose [options]
 组合规则模块并输出（TTY 无参时交互选择；非 TTY 按缓存 > 推荐组合 recommended）
 
 Options:
-  --preset <name>   预设：极简（minimal） / 推荐（recommended） / 全量（full）
+  --preset <name>   预设：推荐（recommended） / 全量（full）
   --module <id...>  模块 id（可重复，也可逗号分隔）
   --no-anchor       不输出首行更新时间锚点
   --out <file>      写入文件（stdout 为空）
@@ -2703,7 +2643,7 @@ Usage: toolkit setup [options]
 Options:
   --yes             非交互：按默认值执行（设置生效范围与开启使用统计不执行）
   --dry-run         只预览将执行的动作，不写盘
-  --rules <preset>  全局规则预设：minimal / recommended / full
+  --rules <preset>  全局规则预设：recommended / full
   --skills <scope>  技能分发范围：全局面（global）/ 项目面（project）/ 全部（all）
   --no-scope        不设置生效范围
   --no-usage        不开启使用统计

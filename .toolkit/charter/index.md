@@ -18,7 +18,7 @@
 | ID | 规则 | 当前语义 | 归属 | 单一事实源 |
 | --- | --- | --- | --- | --- |
 | C-2 | 能力终点与授权 | 授权与任务收尾：写操作默认拒绝、只认闸门确认，不可逆动作须指令明确且对象唯一；细则见技能 fxri-plan-task | common | [fxri-plan-task](../../skills/fxri-plan-task/SKILL.md)、[ai.md](../../docs/rules/ai.md) |
-| C-6 | 细节只进 skills | 写全局规则快照时：只做薄引用，可变流程细节只进 skills；`preferences` 只收真正个性化、可整体删除的偏好，仅明确覆盖时才成对，不为每条默认值造第二条 | common | [common.md](./common.md) |
+| C-6 | 细节只进 skills | 写全局规则快照时：只做薄引用，可变流程细节只进 skills；规则快照与规则模块不写流程步骤、参数枚举与实现细节，改为指向技能或单一真源 | common | [common.md](./common.md) |
 | C-7 | 触达核对前置 | 改能力或措辞前：先 grep 全仓定位触达点并另列仓库外平台侧（仓库简介 / social preview / npm 页），影响范围逐篇核对；触达面清单以 `scripts/touch-surface.mjs` 为单源 | common | [common.md](./common.md)、`scripts/touch-surface.mjs` |
 | C-13 | 验收含类型与静态检查 | 定验收时：类型检查与静态检查属 `pnpm verify` 步骤，不得用 lint / build 替代 | common | [common.md](./common.md) |
 | C-14 | 路径书写 | 写仓库引用时：用仓库根相对路径；本机绝对路径仅 active 暂留、归档归一 | common | [common.md](./common.md) |
