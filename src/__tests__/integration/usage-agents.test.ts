@@ -35,7 +35,7 @@ function makeEvent(overrides: Partial<SkillUsageEvent> = {}): SkillUsageEvent {
 }
 
 describe("多 Agent 适配", () => {
-  it("Cursor / Codex / Copilot 的 camelCase 与 snake_case 均可解析", () => {
+  it("Grok Build / Codex / Copilot 的 camelCase 与 snake_case 均可解析", () => {
     const cursor = cursorAdapter.parseHookEvent(JSON.parse(readFileSync(fixture("cursor-post-tool-use.json"), "utf8")))
     expect(cursor).toMatchObject({ agent: "cursor", sessionId: "cursor-session-1", toolUseId: "cursor-1", toolName: "Skill" })
     const codex = codexAdapter.parseHookEvent(JSON.parse(readFileSync(fixture("codex-post-tool-use.json"), "utf8")))

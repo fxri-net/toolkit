@@ -1264,3 +1264,20 @@ describe("文档一致性：项目内安装优先与可选加速标准块", () =
     }
   })
 })
+
+describe("文档一致性：Agent 规则落点适配概念与术语", () => {
+  it("概念与参考实现覆盖规则落点适配，术语表列出全部落点形态", () => {
+    const catalog = JSON.parse(readDoc("concepts/catalog.json")) as {
+      concepts: Array<{ id: string; variants: Array<{ id: string; summary: string }> }>
+    }
+    const concept = catalog.concepts.find((item) => item.id === "agent-catalog-adapters")
+    expect(concept?.variants.some((variant) => variant.id === "rule-landing"), "概念缺少规则落点适配变体").toBe(true)
+    const reference = JSON.parse(readDoc("concepts/reference.json")) as {
+      references: Record<string, { commands: string[] }>
+    }
+    expect(reference.references["agent-catalog-adapters"]?.commands).toContain("toolkit rule")
+    const glossary = readDoc("docs/glossary.md")
+    expect(glossary).toContain("link / import / render / block / frontmatter / copy / manual")
+    expect(glossary).toContain("| 托管区块 |")
+  })
+})

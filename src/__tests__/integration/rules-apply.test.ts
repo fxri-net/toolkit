@@ -198,7 +198,7 @@ describe("全局规则真源同步", () => {
     expect(existsSync(join(result.backupDir, "codex", "AGENTS.md"))).toBe(true)
   })
 
-  it("CodeBuddy 保留应用 frontmatter，只替换规则正文", () => {
+  it("WorkBuddy Code 保留应用 frontmatter，只替换规则正文", () => {
     const home = tempDir("fxts-tk-rule-frontmatter-")
     setHomeDirForTest(home)
     mkdirSync(join(home, ".codebuddy", "rules"), { recursive: true })
@@ -228,7 +228,7 @@ describe("全局规则真源同步", () => {
     expect(content).not.toContain("## 输出要求")
   })
 
-  it("CodeBuddy frontmatter 落点移除只删本工具文件", () => {
+  it("WorkBuddy Code frontmatter 落点移除只删本工具文件", () => {
     const home = tempDir("fxts-tk-rule-frontmatter-remove-")
     setHomeDirForTest(home)
     mkdirSync(join(home, ".codebuddy", "rules"), { recursive: true })
@@ -239,7 +239,7 @@ describe("全局规则真源同步", () => {
     expect(existsSync(file)).toBe(false)
   })
 
-  it("CodeBuddy 旧规则带 frontmatter 时接管并保留 frontmatter", () => {
+  it("WorkBuddy Code 旧规则带 frontmatter 时接管并保留 frontmatter", () => {
     const home = tempDir("fxts-tk-rule-frontmatter-adopt-")
     setHomeDirForTest(home)
     mkdirSync(join(home, ".codebuddy", "rules"), { recursive: true })
@@ -533,7 +533,7 @@ describe("全局规则真源同步", () => {
     expect(broken.items[0]?.action).toBe("conflict")
   })
 
-  it("CodeBuddy 正文被手改或非本工具产物时冲突，--force 备份后接管", () => {
+  it("WorkBuddy Code 正文被手改或非本工具产物时冲突，--force 备份后接管", () => {
     const home = tempDir("fxts-tk-rule-frontmatter-conflict-")
     setHomeDirForTest(home)
     mkdirSync(join(home, ".codebuddy", "rules"), { recursive: true })
@@ -566,7 +566,7 @@ describe("全局规则真源同步", () => {
     expect(removeRules({ agents: ["codebuddy"] }).items[0]?.action).toBe("missing")
   })
 
-  it("CodeBuddy 移除遇手改默认冲突，--force 备份后移除", () => {
+  it("WorkBuddy Code 移除遇手改默认冲突，--force 备份后移除", () => {
     const home = tempDir("fxts-tk-rule-frontmatter-remove-conflict-")
     setHomeDirForTest(home)
     mkdirSync(join(home, ".codebuddy", "rules"), { recursive: true })

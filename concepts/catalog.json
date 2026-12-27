@@ -1548,16 +1548,17 @@
       "name": "agent 清单与适配器",
       "aliases": ["多 agent 适配"],
       "category": "distribution",
-      "summary": "维护 agent 的全局与项目目录清单，并用适配器处理配置差异。",
+      "summary": "维护 agent 的全局与项目目录及落点清单，并用适配器处理配置差异。",
       "problem": "每个 agent 目录与配置格式不同，能力分发靠手工复制。",
-      "value": ["一处安装多处可用", "新 agent 可渐进接入"],
+      "value": ["一处安装多处可用", "新 agent 可渐进接入", "落点差异由适配器收敛"],
       "adoptionLevel": "tooling",
       "triggers": ["换 agent 要重配", "技能目录不一样", "维护 agent 清单", "适配新工具"],
       "signals": ["团队混用多个 agent", "技能要复制到多个目录"],
       "variants": [
         { "id": "global-dir", "name": "全局目录", "summary": "按 agent 维护全局技能目录与环境变量。" },
         { "id": "project-dir", "name": "项目目录", "summary": "项目级目录随仓库入库，团队共享。" },
-        { "id": "hook", "name": "Hook 适配", "summary": "按 agent 的 hook 配置格式写入与备份。" }
+        { "id": "hook", "name": "Hook 适配", "summary": "按 agent 的 hook 配置格式写入与备份。" },
+        { "id": "rule-landing", "name": "规则落点适配", "summary": "按目标形态选择链接、引用、渲染或托管区块；改写前备份，保留用户内容。" }
       ],
       "related": ["skill-distribution", "scope"],
       "adoption": {
@@ -1566,7 +1567,7 @@
         "files": []
       },
       "cost": { "effort": "medium", "risk": "low", "reversible": true },
-      "examples": ["同一份技能内容链接到多个 agent 目录"]
+      "examples": ["同一份技能内容链接到多个 agent 目录", "同一份规则按 Agent 形态以链接、引用或托管区块落地，改写前先备份"]
     },
     {
       "id": "version-matrix-testing",

@@ -4,7 +4,7 @@
   "references": {
     "addressee-first": { "commands": [], "skills": ["fxri-writing-docs"], "templates": [], "checks": ["src/__tests__/integration/docs-narrative.test.ts"] },
     "admission-first": { "commands": [], "skills": ["fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
-    "agent-catalog-adapters": { "commands": ["toolkit skill"], "skills": [], "templates": [], "checks": [] },
+    "agent-catalog-adapters": { "commands": ["toolkit rule", "toolkit skill"], "skills": [], "templates": [], "checks": [] },
     "authorized-waiver": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["src/__tests__/e2e/gate-waivers.test.ts"] },
     "build-trigger": { "commands": [], "skills": [], "templates": [], "checks": ["scripts/verify.mjs"] },
     "charter": { "commands": ["toolkit charter"], "skills": ["fxri-base-charter", "fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
