@@ -24,7 +24,7 @@ describe("全局规则真源同步", () => {
 
     const result = applyRules({ agents: ["trae-cn", "claude-code"], modules: ["output"] })
     expect(result.failed).toBe(false)
-    expect(readRulesSource()).toContain("## 输出要求")
+    expect(readRulesSource()).toContain("## 输出与表达")
     expect(existsSync(ruleStateFile())).toBe(true)
 
     const traeTarget = join(home, ".trae-cn", "user_rules", "toolkit-global-rules.md")
@@ -151,7 +151,7 @@ describe("全局规则真源同步", () => {
     expect(content).toContain("# 我的规则")
     expect(content).toContain("- 保留我")
     expect(content).toContain("<!-- toolkit-rules:start -->")
-    expect(content).toContain("## 输出要求")
+    expect(content).toContain("## 输出与表达")
     expect(listRuleStatus().find((item) => item.agent === "codex")?.status).toBe("current")
     expect(applyRules({ agents: ["codex"], modules: ["output"] }).items[0]?.action).toBe("current")
 
@@ -177,7 +177,7 @@ describe("全局规则真源同步", () => {
     expect(result.items[0]?.action).toBe("replace")
     const content = readFileSync(target, "utf8")
     expect(content).toContain("<!-- toolkit-rules:start -->")
-    expect(content).toContain("## 输出要求")
+    expect(content).toContain("## 输出与表达")
     expect(readFileSync(ruleSourceFile(), "utf8")).not.toContain("<!-- toolkit-rules:start -->")
   })
 
@@ -193,7 +193,7 @@ describe("全局规则真源同步", () => {
     expect(result.items[0]?.action).toBe("adopt")
     const content = readFileSync(file, "utf8")
     expect(content).toContain("<!-- toolkit-rules:start -->")
-    expect(content).toContain("## 输出要求")
+    expect(content).toContain("## 输出与表达")
     expect(content).not.toContain("## 角色定位")
     expect(existsSync(join(result.backupDir, "codex", "AGENTS.md"))).toBe(true)
   })
@@ -208,7 +208,7 @@ describe("全局规则真源同步", () => {
     expect(created.failed).toBe(false)
     expect(created.items[0]?.action).toBe("create")
     expect(readFileSync(file, "utf8")).toContain("alwaysApply: true")
-    expect(readFileSync(file, "utf8")).toContain("## 输出要求")
+    expect(readFileSync(file, "utf8")).toContain("## 输出与表达")
 
     // 模拟应用改写 frontmatter 易变字段，正文不变时应判为最新并保留应用字段
     const rewritten = readFileSync(file, "utf8").replace("alwaysApply: true", "alwaysApply: false\nupdatedAt: 2026-12-27T15:00:33.587+08:00\nprovider: ")
@@ -224,8 +224,8 @@ describe("全局规则真源同步", () => {
     const content = readFileSync(file, "utf8")
     expect(content).toContain("alwaysApply: false")
     expect(content).toContain("updatedAt: 2026-12-27T15:00:33.587+08:00")
-    expect(content).toContain("## 代码规范")
-    expect(content).not.toContain("## 输出要求")
+    expect(content).toContain("## 代码与数据规范")
+    expect(content).not.toContain("## 输出与表达")
   })
 
   it("WorkBuddy Code frontmatter 落点移除只删本工具文件", () => {
@@ -251,7 +251,7 @@ describe("全局规则真源同步", () => {
     expect(result.items[0]?.action).toBe("adopt")
     const content = readFileSync(file, "utf8")
     expect(content).toContain("enabled: false")
-    expect(content).toContain("## 输出要求")
+    expect(content).toContain("## 输出与表达")
     expect(content).not.toContain("## 角色定位")
     expect(existsSync(join(result.backupDir, "codebuddy", "toolkit-global-rules.md"))).toBe(true)
   })
@@ -470,13 +470,13 @@ describe("全局规则真源同步", () => {
     const file = join(home, ".codex", "AGENTS.md")
     const created = applyRules({ agents: ["codex"], modules: ["output"] })
     expect(created.items[0]?.action).toBe("create")
-    expect(readFileSync(file, "utf8")).toContain("## 输出要求")
+    expect(readFileSync(file, "utf8")).toContain("## 输出与表达")
     expect(listRuleStatus().find((item) => item.agent === "codex")?.status).toBe("current")
 
     const updated = applyRules({ agents: ["codex"], modules: ["core"] })
     expect(updated.items[0]?.action).toBe("replace")
-    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
-    expect(readFileSync(file, "utf8")).not.toContain("## 输出要求")
+    expect(readFileSync(file, "utf8")).toContain("## 代码与数据规范")
+    expect(readFileSync(file, "utf8")).not.toContain("## 输出与表达")
 
     const removed = removeRules({ agents: ["codex"] })
     expect(removed.failed).toBe(false)
@@ -546,7 +546,7 @@ describe("全局规则真源同步", () => {
     expect(forced.failed).toBe(false)
     expect(forced.items[0]?.action).toBe("replace")
     expect(readFileSync(file, "utf8")).toContain("enabled: true")
-    expect(readFileSync(file, "utf8")).toContain("## 输出要求")
+    expect(readFileSync(file, "utf8")).toContain("## 输出与表达")
 
     // 已登记后手改正文：默认冲突，force 备份后替换
     writeFileSync(file, "---\nenabled: false\n---\n\n手改正文\n", "utf8")
@@ -555,7 +555,7 @@ describe("全局规则真源同步", () => {
     expect(edited.failed).toBe(true)
     const editedForced = applyRules({ agents: ["codebuddy"], modules: ["core"], force: true })
     expect(editedForced.items[0]?.action).toBe("replace")
-    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
+    expect(readFileSync(file, "utf8")).toContain("## 代码与数据规范")
     expect(readFileSync(file, "utf8")).toContain("enabled: false")
 
     // 状态：手改正文漂移，删除文件缺失
@@ -613,7 +613,7 @@ describe("全局规则真源同步", () => {
     expect(forced.failed).toBe(false)
     expect(forced.items[0]?.backup).toBeTruthy()
     expect(readFileSync(forced.items[0]!.backup!, "utf8")).toBe("手改内容\n")
-    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
+    expect(readFileSync(file, "utf8")).toContain("## 代码与数据规范")
   })
 
   it("旧规则严格匹配拒绝标题前正文、无标题与未知标题", () => {
@@ -639,7 +639,7 @@ describe("全局规则真源同步", () => {
     const replaced = applyRules({ agents: ["cursor"], modules: ["core"] })
     expect(replaced.failed).toBe(false)
     expect(replaced.items[0]?.action).toBe("replace")
-    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
+    expect(readFileSync(file, "utf8")).toContain("## 代码与数据规范")
   })
 
   it("托管区块漂移与无登记区块默认冲突，--force 备份后替换", () => {
@@ -657,7 +657,7 @@ describe("全局规则真源同步", () => {
     expect(forced.failed).toBe(false)
     expect(forced.items[0]?.action).toBe("replace")
     expect(forced.items[0]?.backup).toBeTruthy()
-    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
+    expect(readFileSync(file, "utf8")).toContain("## 代码与数据规范")
     expect(readFileSync(file, "utf8")).toContain("用户段落")
 
     // 无登记状态时区块与真源不一致同样默认冲突

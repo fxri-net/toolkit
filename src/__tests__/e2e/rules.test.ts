@@ -111,15 +111,15 @@ describe("规则清单与模块", () => {
       .map((mod) => mod.anchor)
       .sort()
     expect(lines[0]).toContain(anchors[anchors.length - 1])
-    expect(text.indexOf("## 技能使用情况")).toBeLessThan(text.indexOf("## 代码规范"))
+    expect(text.indexOf("## 技能使用情况")).toBeLessThan(text.indexOf("## 代码与数据规范"))
     // 锚点与顺序无关
     expect(composeRules(["core", "usage"]).split("\n")[0]).toBe(lines[0])
   })
 
   it("重复模块保留首次位置，空选择与未知模块报错", () => {
     const text = composeRules(["output", "core", "output"])
-    expect(text.indexOf("## 输出要求")).toBeLessThan(text.indexOf("## 代码规范"))
-    expect(text.match(/## 输出要求/g)).toHaveLength(1)
+    expect(text.indexOf("## 输出与表达")).toBeLessThan(text.indexOf("## 代码与数据规范"))
+    expect(text.match(/## 输出与表达/g)).toHaveLength(1)
     expect(() => composeRules([])).toThrow("至少选择一个规则模块")
     expect(() => composeRules(["absent"])).toThrow("未知规则模块「absent」")
   })
@@ -127,7 +127,7 @@ describe("规则清单与模块", () => {
   it("--no-anchor 等价只输出正文", () => {
     const text = composeRules(["core"], { anchor: false })
     expect(text.startsWith("> 规则更新时间")).toBe(false)
-    expect(text.startsWith("## 代码规范")).toBe(true)
+    expect(text.startsWith("## 代码与数据规范")).toBe(true)
   })
 
   it("工作流单独组合以二级标题开头", () => {

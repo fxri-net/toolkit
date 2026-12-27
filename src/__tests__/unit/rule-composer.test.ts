@@ -95,7 +95,7 @@ describe("RuleComposer 交互", () => {
     const wrapper = mount(RuleComposer)
     const second = wrapper.findAll(".rc-order li")[1]
     await second!.find("button").trigger("click")
-    expect(wrapper.findAll(".rc-order li")[0]!.text()).toContain("代码规范")
+    expect(wrapper.findAll(".rc-order li")[0]!.text()).toContain("代码与数据规范")
   })
 
   it("拖拽排序与上移结果一致", async () => {
@@ -103,7 +103,7 @@ describe("RuleComposer 交互", () => {
     const items = wrapper.findAll(".rc-order li")
     await items[0]!.trigger("dragstart")
     await items[1]!.trigger("drop")
-    expect(wrapper.findAll(".rc-order li")[0]!.text()).toContain("代码规范")
+    expect(wrapper.findAll(".rc-order li")[0]!.text()).toContain("代码与数据规范")
   })
 
   it("复制调用剪贴板并写入 localStorage", async () => {
@@ -113,7 +113,7 @@ describe("RuleComposer 交互", () => {
     await wrapper.find(".rc-primary").trigger("click")
     await flushPromises()
     expect(writeText).toHaveBeenCalledTimes(1)
-    expect(writeText.mock.calls[0]?.[0]).toContain("## 代码规范")
+    expect(writeText.mock.calls[0]?.[0]).toContain("## 代码与数据规范")
     expect(wrapper.find(".rc-primary").text()).toBe("已复制")
   })
 
@@ -149,7 +149,7 @@ describe("RuleComposer 交互", () => {
     await flushPromises()
     const order = wrapper.findAll(".rc-order li").map((item) => item.text())
     expect(order[0]).toContain("技能使用情况")
-    expect(order[1]).toContain("代码规范")
+    expect(order[1]).toContain("代码与数据规范")
   })
 
   it("兼容旧 schema 写法的本地记忆", async () => {
@@ -158,7 +158,7 @@ describe("RuleComposer 交互", () => {
     await flushPromises()
     const order = wrapper.findAll(".rc-order li").map((item) => item.text())
     expect(order[0]).toContain("技能使用情况")
-    expect(order[1]).toContain("代码规范")
+    expect(order[1]).toContain("代码与数据规范")
   })
 
   it("本地存储被禁用时仍可用", async () => {

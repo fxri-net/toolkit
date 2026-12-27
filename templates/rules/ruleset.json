@@ -4,25 +4,25 @@
     {
       "id": "role",
       "title": "角色定位",
-      "summary": "跨域协作身份、七项通用能力、三条红线、工作环路与交付契约",
+      "summary": "跨域协作身份、七项通用能力、工作环路与交付契约",
       "file": "role.md"
     },
     {
       "id": "core",
-      "title": "代码规范",
-      "summary": "代码规范：注释语言、复用、风格、验收、最短路径与安装授权纪律",
+      "title": "代码与数据规范",
+      "summary": "代码与数据规范：注释、复用、风格、验收与数据文件格式",
       "file": "core.md"
     },
     {
       "id": "output",
-      "title": "输出要求",
-      "summary": "回答风格：直奔主题、不写客套话、代码附中文注释",
+      "title": "输出与表达",
+      "summary": "回答与面向用户的表达：结论先行、常用词术语、默认路径与最短指引",
       "file": "output.md"
     },
     {
       "id": "workflow",
       "title": "工作流",
-      "summary": "通用红线：先复述再行动、建议与加固须有触发证据",
+      "summary": "通用工作纪律：先复述再行动、方案先行、默认拒绝、证据优先与安装授权",
       "file": "workflow.md"
     },
     {
@@ -41,7 +41,7 @@
   "presets": {
     "recommended": {
       "label": "推荐",
-      "summary": "多数项目从零起步：角色定位、代码规范、输出、工作流与提交信息",
+      "summary": "多数项目从零起步：角色定位、代码与数据规范、输出与表达、工作流与提交信息",
       "modules": ["role", "core", "output", "workflow", "commit"]
     },
     "full": {

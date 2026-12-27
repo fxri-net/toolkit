@@ -1102,6 +1102,35 @@ describe("文档一致性：规则层更新锚点", () => {
     }
   })
 
+  it("规则模块职责边界：core 只留代码与数据，workflow 承载通用纪律，output 承载表达与默认路径", () => {
+    const role = composeRules(["role"])
+    const core = composeRules(["core"])
+    const output = composeRules(["output"])
+    const workflow = composeRules(["workflow"])
+    expect(role, "角色定位不应再含三条红线").not.toContain("三条红线")
+    for (const phrase of [
+      "先复述再行动",
+      "方案先行",
+      "默认拒绝",
+      "证据优先",
+      "建议与加固须有触发证据",
+      "不自行安装",
+      "安装需求进方案",
+      "会话上下文可能已过期",
+    ]) {
+      expect(workflow, `工作流缺少通用纪律：${phrase}`).toContain(phrase)
+    }
+    for (const phrase of ["结论先行，给判断，不复述过程", "面向用户的命令、表单与流程", "面向用户与 AI 的说明文本"]) {
+      expect(output, `输出与表达缺少：${phrase}`).toContain(phrase)
+    }
+    for (const phrase of ["所有代码注释必须使用中文", "关键逻辑须有注释说明", "数据文件保持既有紧凑格式"]) {
+      expect(core, `代码与数据规范缺少：${phrase}`).toContain(phrase)
+    }
+    for (const phrase of ["面向用户的命令、表单与流程", "面向用户与 AI 的说明文本", "不自行安装", "会话上下文可能已过期"]) {
+      expect(core, `代码与数据规范不应混入：${phrase}`).not.toContain(phrase)
+    }
+  })
+
   it("组合输出首行为纯更新时间锚点，快照同步说明不进块内", () => {
     // 首行只留时间戳：同步说明属于规则页读者，留在围栏外
     const rule = composeRules(["core"])
