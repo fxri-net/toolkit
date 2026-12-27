@@ -484,9 +484,9 @@ describe("文档一致性：收尾链单一真源", () => {
     expect(prose, `以下位置把沉淀写在提交之前：${prose.join("、")}`).toEqual([])
   })
 
-  it("合规范本保留「提交随收尾自带执行、版本动作独立授权」的表述", () => {
-    expect(readDoc("docs/overview.md"), "overview 未写提交自带执行").toContain("项目支持提交时提交随收尾自带执行")
-    expect(readDoc("docs/getting-started.md"), "getting-started 未写提交自带执行").toContain("在项目支持提交时自带提交")
+  it("合规范本保留「提交随收尾执行、版本动作独立授权」的表述", () => {
+    expect(readDoc("docs/overview.md"), "overview 未写提交随收尾执行").toContain("提交随收尾执行（项目支持提交时）")
+    expect(readDoc("docs/getting-started.md"), "getting-started 未写提交随收尾执行").toContain("项目支持提交时，提交随收尾执行")
     expect(readDoc("docs/index.md"), "index 收尾链未止于沉淀").toContain("验收 → 归档 → 沉淀")
   })
 })

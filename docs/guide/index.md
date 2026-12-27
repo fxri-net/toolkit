@@ -18,10 +18,10 @@ title: 完整攻略
         → 规范沉淀(项目公约 .toolkit/charter/，能力终点)
 ```
 
-后续动作（项目支持提交时提交随收尾自带执行；发版等是否执行取决于全局 / 个人 / 项目规则约定）：
+后续动作（项目支持提交时，提交随收尾执行；发版等是否执行取决于全局 / 个人 / 项目规则约定）：
 
 ```
-提交代码与归档（先归档与沉淀、后提交，同一提交；active 默认不入库） → release changeset add → release bump → tag → publish
+提交代码与归档（同一提交内先归档与沉淀、再提交；active 默认不入库） → release changeset add → release bump → tag → publish
 ```
 
 人可以直接执行命令；装了技能包后这些步骤都由 AI 按流程执行，通常不需要你手工跑（见 [AI 技能包](./skills#ai-技能包-skills)）。
