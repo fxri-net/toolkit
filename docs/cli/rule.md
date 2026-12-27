@@ -31,11 +31,15 @@ title: 全局规则（rule）
 | --- | --- | --- | --- |
 | `link` | 有专用规则文件的 Agent | 目标是指向真源的链接；POSIX 软链，Windows 先试软链再硬链 | 改真源即生效 |
 | `import` | 支持 `@path` 的共享记忆文件 | 共享文件里一行 `@../.agents/rules/toolkit-global-rules.md` | 改真源即生效 |
-| `render` | 必须带 frontmatter 的规则文件 | 带 frontmatter 的副本（如 Grok Build 桌面版 `.mdc`） | `rule apply` 刷新 |
+| `render` | 必须带 frontmatter 的规则文件 | 带固定 frontmatter 的副本（如 Grok Build 桌面版 `.mdc`） | `rule apply` 刷新 |
+| `block` | 固定共享入口文件 | 入口文件内的 `toolkit-rules` 托管区块，保留区块外用户内容 | `rule apply` 刷新区块 |
+| `frontmatter` | 应用会改写 frontmatter 的专用规则文件 | 保留目标现有 frontmatter，只替换规则正文（如 WorkBuddy Code） | `rule apply` 刷新正文 |
 | `copy` | 链接与引用都不可用的专用文件 | 内容副本 | `rule apply` 刷新 |
 | `manual` | GUI 设置、数据库或未核实入口 | 不写文件，只给入口 | `rule compose --copy` 手动粘贴 |
 
-首批已核实的 Agent：Trae、Trae CN、Claude Code、Gemini CLI、Qwen Code、Codex、OpenCode、Cline、Kiro、WorkBuddy Code、Copilot CLI。Grok Build 桌面版（原 Cursor）待实测，按渲染副本处理。Devin Desktop（原 Windsurf）走单文件链接，规则正文超过 6000 字符时阻断，不截断。WorkBuddy 全局规则面暂无已核实文件入口，列手动。完整清单与手动入口见 [全局规则 · 怎么落地](../rules/#怎么落地)。
+首批已核实的 Agent：Trae、Trae CN、Claude Code、Gemini CLI、Qwen Code、Codex、OpenCode、Cline、Kiro、WorkBuddy Code、Copilot CLI。Grok Build 桌面版（原 Cursor）待实测，按渲染副本处理。Devin Desktop（原 Windsurf）走单文件托管区块，规则正文超过 6000 字符时阻断，不截断。
+
+WorkBuddy 全局规则面暂无已核实文件入口，列手动。Cline、Kiro 按公开配置登记，未实测；Qwen Code 的 `@` 引用已在官方记忆文档核实。完整清单与手动入口见 [全局规则 · 怎么落地](../rules/#怎么落地)。
 
 ## 常用命令
 
@@ -86,7 +90,7 @@ toolkit rule sync   # 只同步项目内提交规则 .trae/rules/git-commit-mess
 - 组合取值：显式 `--module` > `--preset` > 组合缓存 > 推荐组合 `recommended`；`--module` 与 `--preset` 不能同时使用。
 - 目标取值：TTY 交互可多选，默认只勾已配置落点。非交互必须显式给出 `--agent` / `--all-agents` 并加 `--yes`；`--agent` 指定单个或多个，`--all-agents` 处理本机已检测到的全部可写落点。
 - 默认只勾选已配置落点，新增落点默认不勾；`--force` 才接管链接指向别处、渲染副本被手改等已登记冲突，非本工具产物仍列冲突、不覆盖。
-- 预览逐个列出真源路径与动作：新增、替换、接管、追加引用、已是最新、跳过（含用户内容）、跳过（超限）或冲突。
+- 预览逐个列出真源路径与动作：新增、替换、接管、追加引用、追加区块、已是最新、跳过（含用户内容）、跳过（超限）或冲突。
 - 非 TTY 必须同时给出 `--yes` 与 `--agent` / `--all-agents`，否则按无交互退出码结束；`--dry-run` 只预览，不写盘。
 - 真源先写；单个落点失败逐项告警并以非 0 退出，其余落点保留，可重跑。真源内容未变、链接正确、引用行已存在或副本哈希一致时跳过写入。
 

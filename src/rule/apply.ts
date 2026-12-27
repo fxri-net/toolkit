@@ -9,15 +9,16 @@ import { writeFileAtomic } from "../write-atomic"
 import { loadRuleset, composeRules, moduleHeadings } from "./index"
 import { readRulesSelection } from "./cache"
 import { buildImportLine, ensureImportLine, isImportLinePresent } from "./import-line"
+import { readRuleBlockFromText, ruleBlockContent, upsertRuleBlock } from "./block"
 import { classifyRuleArtifact, createRuleLink, removeRuleArtifact } from "./link"
 import { acquireRulesLock } from "./lock"
 import { backupRuleFile, findLegacyRuleFiles, isLegacyRulesContent, ruleBackupPath } from "./migrate"
-import { readRenderedRule, renderRuleContent, writeRenderedRule } from "./render"
+import { canonicalRuleBody, readFrontmatterRule, readRenderedRule, renderFrontmatterRule, renderRuleContent, writeRenderedRule } from "./render"
 import { ruleLockFile, ruleSourceFile, ruleStateFile, sourceHash, writeRulesSource } from "./source"
 import { emptyRulesState, readRulesState, stateTargetMap, writeRulesState, type RuleArtifactMode, type RuleLinkKind, type RulesState, type RulesStateTarget } from "./state"
 import { fromHomeRelative, resolveRuleTargets, toHomeRelative, type RuleTarget, type RuleTargetType } from "./targets"
 
-export type RuleApplyAction = "create" | "replace" | "append" | "current" | "adopt" | "conflict" | "manual" | "blocked"
+export type RuleApplyAction = "create" | "replace" | "append" | "append-block" | "current" | "adopt" | "conflict" | "manual" | "blocked"
 
 export interface RuleApplyOptions {
   preset?: string
@@ -44,6 +45,7 @@ export interface RuleApplyItem {
   importLine?: string
   contentHash?: string
   header?: string
+  preservedHeader?: string
   backup?: string
   removePath?: string
   reason?: string
@@ -91,7 +93,7 @@ function planOne(target: RuleTarget, sourcePath: string, sourceText: string, kno
     labels: target.labels,
     shared: target.shared,
     type: target.type,
-    mode: (target.type === "render" ? "render" : target.type) as RuleArtifactMode,
+    mode: target.type as RuleArtifactMode,
     header: target.header,
   }
   if (target.maxChars && sourceText.length > target.maxChars) {
@@ -159,6 +161,51 @@ function planOne(target: RuleTarget, sourcePath: string, sourceText: string, kno
       return { ...base, path: file, action: "adopt", importLine: line, reason: "共享文件全是旧规则，改为引用行" }
     }
     return { ...base, path: file, action: "append", importLine: line }
+  }
+  if (target.type === "block") {
+    const file = target.absolutePath
+    const expected = ruleBlockContent(sourceText)
+    const contentHash = sourceHash(expected)
+    if (!existsSync(file)) return { ...base, path: file, action: "create", contentHash }
+    const kind = classifyRuleArtifact(file, sourcePath)
+    if (kind === "link-ok" || kind === "hardlink-ok" || kind === "dangling") {
+      return { ...base, path: file, action: "replace", contentHash, reason: "链接落点迁移为托管区块" }
+    }
+    if (kind === "link-elsewhere") return { ...base, path: file, action: force ? "replace" : "conflict", contentHash, reason: "链接指向其他位置" }
+    if (kind === "dir") return { ...base, path: file, action: "conflict", contentHash, reason: "目标是目录" }
+    const text = readTextFile(file)
+    let block: string | null
+    try {
+      block = readRuleBlockFromText(text)
+    } catch (error) {
+      return { ...base, path: file, action: "conflict", contentHash, reason: (error as Error).message }
+    }
+    if (block !== null) {
+      return block === expected ? { ...base, path: file, action: "current", contentHash } : { ...base, path: file, action: "replace", contentHash }
+    }
+    if (isLegacyRulesContent(text, knownHeadings)) {
+      return { ...base, path: file, action: "adopt", contentHash, reason: "接管旧规则文件并写入托管区块" }
+    }
+    return { ...base, path: file, action: "append-block", contentHash }
+  }
+  if (target.type === "frontmatter") {
+    const file = target.absolutePath
+    const expectedBody = canonicalRuleBody(sourceText)
+    const contentHash = sourceHash(expectedBody)
+    const existing = readFrontmatterRule(file)
+    if (existing === null) return { ...base, path: file, action: "create", contentHash }
+    const body = canonicalRuleBody(existing.body)
+    if (body === expectedBody) return { ...base, path: file, action: "current", contentHash, preservedHeader: existing.header || undefined }
+    if (previous?.contentHash && previous.contentHash === sourceHash(body)) {
+      return { ...base, path: file, action: "replace", contentHash, preservedHeader: existing.header || undefined }
+    }
+    if (previous?.contentHash && previous.contentHash !== sourceHash(body)) {
+      return { ...base, path: file, action: force ? "replace" : "conflict", contentHash, preservedHeader: existing.header || undefined, reason: "渲染副本被手改" }
+    }
+    if (isLegacyRulesContent(existing.body, knownHeadings)) {
+      return { ...base, path: file, action: "adopt", contentHash, preservedHeader: existing.header || undefined, reason: "接管旧规则文件并保留 frontmatter" }
+    }
+    return { ...base, path: file, action: force ? "replace" : "conflict", contentHash, preservedHeader: existing.header || undefined, reason: "目标已存在且非本工具产物" }
   }
   const content = renderRuleContent(sourceText, target.header)
   const contentHash = sourceHash(content)
@@ -278,6 +325,19 @@ export function applyRules(options: RuleApplyOptions = {}): RuleApplyResult {
             ensureImportLine(item.path, line)
             item.importLine = line
           }
+        } else if (item.mode === "block") {
+          if (item.action === "create" || item.action === "replace" || item.action === "adopt" || item.action === "append-block") {
+            const current = existsSync(item.path) ? readTextFile(item.path) : ""
+            const block = ruleBlockContent(plan.sourceText)
+            upsertRuleBlock(item.path, current, block)
+            item.contentHash = sourceHash(block)
+          }
+        } else if (item.mode === "frontmatter") {
+          if (item.action === "create" || item.action === "replace" || item.action === "adopt") {
+            const content = renderFrontmatterRule(plan.sourceText, item.preservedHeader ?? item.header)
+            writeRenderedRule(item.path, content)
+            item.contentHash = sourceHash(canonicalRuleBody(plan.sourceText))
+          }
         } else if (item.mode === "copy") {
           if (item.action === "create" || item.action === "replace" || item.action === "adopt") {
             writeFileAtomic(item.path, plan.sourceText)
@@ -339,7 +399,7 @@ export function listRuleStatus(): RuleStatusItem[] {
         labels: target.labels,
         shared: target.shared,
         path: target.absolutePath,
-        mode: target.type === "render" ? "render" : target.type,
+        mode: target.type as RuleArtifactMode,
         status: "unconfigured",
       })
       continue
@@ -355,6 +415,24 @@ export function listRuleStatus(): RuleStatusItem[] {
     } else if (recorded.mode === "import") {
       if (!existsSync(path)) status = "missing"
       else if (!recorded.importLine || !isImportLinePresent(path, recorded.importLine)) status = "missing"
+    } else if (recorded.mode === "block") {
+      if (!existsSync(path)) status = "missing"
+      else {
+        let block: string | null = null
+        try {
+          block = readRuleBlockFromText(readTextFile(path))
+        } catch {
+          block = null
+        }
+        if (block === null) status = "missing"
+        else if (recorded.contentHash && sourceHash(block) !== recorded.contentHash) status = "drift"
+        else status = "current"
+      }
+    } else if (recorded.mode === "frontmatter") {
+      const parts = readFrontmatterRule(path)
+      if (parts === null) status = "missing"
+      else if (recorded.contentHash && sourceHash(canonicalRuleBody(parts.body)) !== recorded.contentHash) status = "drift"
+      else status = "current"
     } else {
       const current = readRenderedRule(path)
       if (current === null) status = "missing"

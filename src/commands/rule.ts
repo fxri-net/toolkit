@@ -94,6 +94,7 @@ function applyActionText(action: RuleApplyResult["items"][number]["action"]): st
   if (action === "replace") return "替换"
   if (action === "adopt") return "接管"
   if (action === "append") return "追加引用"
+  if (action === "append-block") return "追加区块"
   if (action === "manual") return "跳过（含用户内容）"
   if (action === "blocked") return "跳过（超限）"
   return "冲突"

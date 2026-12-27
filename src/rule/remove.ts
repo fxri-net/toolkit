@@ -2,12 +2,15 @@
 import { existsSync } from "node:fs"
 import { getHomeDir } from "../config"
 import { entityDirPath, hash12 } from "../runtime-artifacts"
+import { readTextFile } from "../read-text"
 import { trashAwareRemove } from "../trash/store"
+import { writeFileAtomic } from "../write-atomic"
+import { readRuleBlockFromText, removeRuleBlockText } from "./block"
 import { classifyRuleArtifact, removeRuleArtifact } from "./link"
 import { acquireRulesLock } from "./lock"
 import { backupRuleFile } from "./migrate"
 import { removeImportLine } from "./import-line"
-import { readRenderedRule } from "./render"
+import { canonicalRuleBody, readFrontmatterRule, readRenderedRule } from "./render"
 import { ruleLockFile, ruleStateFile, ruleSourceFile, sourceHash } from "./source"
 import { readRulesState, writeRulesState, type RulesStateTarget } from "./state"
 import { fromHomeRelative } from "./targets"
@@ -91,6 +94,62 @@ export function removeRules(options: RuleRemoveOptions = {}): RuleRemoveResult {
             backupRuleFile(path, backupDir, target.agent)
             removeImportLine(path, target.importLine, true)
           }
+          items.push({ ...base, action: "remove" })
+          continue
+        }
+        if (target.mode === "block") {
+          if (!existsSync(path)) {
+            items.push({ ...base, action: "missing" })
+            continue
+          }
+          const text = readTextFile(path)
+          let block: string | null
+          try {
+            block = readRuleBlockFromText(text)
+          } catch (error) {
+            failed = true
+            items.push({ ...base, action: "conflict", reason: (error as Error).message })
+            continue
+          }
+          if (block === null) {
+            items.push({ ...base, action: "missing" })
+            continue
+          }
+          const drifted = Boolean(target.contentHash && sourceHash(block) !== target.contentHash)
+          if (drifted && !options.force) {
+            failed = true
+            items.push({ ...base, action: "conflict", reason: "规则区块被手改，需人工确认或 --force" })
+            continue
+          }
+          if (!options.dryRun) {
+            backupRuleFile(path, backupDir, target.agent)
+            const removed = removeRuleBlockText(text)
+            if (removed.content.trim() === "") trashAwareRemove(path, getHomeDir())
+            else writeFileAtomic(path, removed.content)
+          }
+          items.push({ ...base, action: "remove", reason: drifted ? "--force 备份后移除" : undefined })
+          continue
+        }
+        if (target.mode === "frontmatter") {
+          const parts = readFrontmatterRule(path)
+          if (parts === null) {
+            items.push({ ...base, action: "missing" })
+            continue
+          }
+          if (!target.contentHash || sourceHash(canonicalRuleBody(parts.body)) !== target.contentHash) {
+            if (!options.force) {
+              failed = true
+              items.push({ ...base, action: "conflict", reason: "渲染副本被手改，需人工确认或 --force" })
+              continue
+            }
+            if (!options.dryRun) {
+              backupRuleFile(path, backupDir, target.agent)
+              trashAwareRemove(path, getHomeDir())
+            }
+            items.push({ ...base, action: "remove", reason: "--force 备份后移除" })
+            continue
+          }
+          if (!options.dryRun) removeRuleArtifact(path)
           items.push({ ...base, action: "remove" })
           continue
         }

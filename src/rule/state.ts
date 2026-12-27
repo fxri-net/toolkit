@@ -10,7 +10,7 @@ import { ruleStateFile } from "./source"
 export const RULE_STATE_FORMAT = "fxri.toolkit.rules-state"
 export const RULE_STATE_VERSION: ContractVersion = "1.0"
 
-export type RuleArtifactMode = "link" | "import" | "render" | "copy"
+export type RuleArtifactMode = "link" | "import" | "render" | "block" | "frontmatter" | "copy"
 export type RuleLinkKind = "symlink" | "hardlink" | "copy"
 
 export interface RulesStateTarget {
@@ -64,7 +64,7 @@ export function readRulesState(): RulesState | null {
     for (const item of parsed.targets) {
       if (!isRecord(item) || typeof item.agent !== "string" || typeof item.path !== "string") continue
       const mode = item.mode
-      if (mode !== "link" && mode !== "import" && mode !== "render" && mode !== "copy") continue
+      if (mode !== "link" && mode !== "import" && mode !== "render" && mode !== "block" && mode !== "frontmatter" && mode !== "copy") continue
       const linkKind = item.linkKind === "symlink" || item.linkKind === "hardlink" || item.linkKind === "copy" ? item.linkKind : undefined
       targets.push({
         agent: item.agent,

@@ -186,6 +186,9 @@
     "src/rule/render.ts": [
       "src/__tests__/integration/rules-apply.test.ts"
     ],
+    "src/rule/block.ts": [
+      "src/__tests__/integration/rules-apply.test.ts"
+    ],
     "src/rule/migrate.ts": [
       "src/__tests__/integration/rules-apply.test.ts"
     ],

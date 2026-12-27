@@ -4,12 +4,12 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { getHomeDir } from "../config"
 import { agentLabel, listTargets, type RuleAdapter } from "../agent/registry"
 
-export type RuleTargetType = "link" | "import" | "render"
+export type RuleTargetType = "link" | "import" | "render" | "block" | "frontmatter"
 
 export interface RuleTargetDef {
   // 支持的 agent 名（引用 schemas/agents.json）
   agents: string[]
-  // link：专用文件链接；import：共享文件引用行；render：带 frontmatter 的副本
+  // link：专用文件链接；import：共享文件引用行；render：带固定头的副本；block：入口文件内托管区块；frontmatter：保留应用 frontmatter 的副本
   type: RuleTargetType
   // 相对用户主目录；首段可被 dirEnv 改写
   path: string

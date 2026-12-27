@@ -39,6 +39,11 @@ describe("规则落点注册表", () => {
     expect(RULE_LOCK_FILE.startsWith(".toolkit-")).toBe(true)
     expect(defs.some((def) => def.agents.includes("codebuddy"))).toBe(true)
     expect(defs.some((def) => def.agents.includes("workbuddy"))).toBe(false)
+    const byAgent = new Map(defs.map((def) => [def.agents[0], def]))
+    expect(byAgent.get("codebuddy")?.type).toBe("frontmatter")
+    for (const agent of ["codex", "opencode", "github-copilot", "windsurf"]) {
+      expect(byAgent.get(agent)?.type, `${agent} 规则落点应为托管区块`).toBe("block")
+    }
   })
 })
 

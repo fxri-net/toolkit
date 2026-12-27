@@ -23,7 +23,7 @@ export interface SkillProjectAdapter {
 }
 
 export interface RuleAdapter {
-  type: "link" | "import" | "render"
+  type: "link" | "import" | "render" | "block" | "frontmatter"
   dirEnv?: string
   detect?: string[]
   adoptDir?: string
@@ -101,8 +101,8 @@ function validateAdapter(adapter: AdapterName, config: unknown, label: string, p
   if (adapter === "skillProject" && type !== "source" && type !== "shell") {
     problems.push(`${label} 的 skillProject.type 须为 source / shell`)
   }
-  if (adapter === "rule" && type !== "link" && type !== "import" && type !== "render") {
-    problems.push(`${label} 的 rule.type 须为 link / import / render`)
+  if (adapter === "rule" && type !== "link" && type !== "import" && type !== "render" && type !== "block" && type !== "frontmatter") {
+    problems.push(`${label} 的 rule.type 须为 link / import / render / block / frontmatter`)
   }
   if (adapter === "charterPointer" && type !== "block" && type !== "file" && type !== "render" && type !== "manual") {
     problems.push(`${label} 的 charterPointer.type 须为 block / file / render / manual`)

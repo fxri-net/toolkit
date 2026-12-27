@@ -595,10 +595,11 @@
       "shared": false,
       "adapters": {
         "rule": {
-          "type": "link",
+          "type": "frontmatter",
           "detect": [
             ".codebuddy"
-          ]
+          ],
+          "header": "---\ndescription: FXRI toolkit 全局规则\nalwaysApply: true\nenabled: true\n---"
         }
       }
     },
@@ -624,7 +625,7 @@
       "shared": false,
       "adapters": {
         "rule": {
-          "type": "link",
+          "type": "block",
           "detect": [
             ".codeium/windsurf"
           ],
@@ -681,7 +682,7 @@
       "shared": false,
       "adapters": {
         "rule": {
-          "type": "link",
+          "type": "block",
           "dirEnv": "CODEX_HOME",
           "detect": [
             ".codex"
@@ -779,7 +780,7 @@
       "shared": false,
       "adapters": {
         "rule": {
-          "type": "link",
+          "type": "block",
           "dirEnv": "XDG_CONFIG_HOME",
           "detect": [
             ".config/opencode"
@@ -823,7 +824,7 @@
       "shared": false,
       "adapters": {
         "rule": {
-          "type": "link",
+          "type": "block",
           "dirEnv": "COPILOT_HOME",
           "detect": [
             ".copilot"

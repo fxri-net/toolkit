@@ -67,12 +67,13 @@ toolkit rule remove --agent trae-cn   # 移除本工具写入的落点，默认�
 | --- | --- | --- |
 | Trae / Trae CN | `link` | 接管 `~/.trae*/user_rules/` 下的旧规则文件，保留原文件名；无旧文件时新建 `toolkit-global-rules.md` |
 | Claude Code / Gemini CLI / Qwen Code | `import` | 在 `CLAUDE.md` / `GEMINI.md` / `QWEN.md` 加一行 `@../.agents/rules/toolkit-global-rules.md` |
-| Codex / OpenCode / Copilot CLI / Devin Desktop（原 Windsurf） | `link` | 指向真源；Agent 固定入口名不改（如 `AGENTS.md`、`copilot-instructions.md`、`global_rules.md`） |
-| Cline / Kiro / WorkBuddy Code | `link` | 专用规则目录下写入 `toolkit-global-rules.md` 链接 |
+| Codex / OpenCode / Copilot CLI / Devin Desktop（原 Windsurf） | `block` | 在固定入口文件内维护 `toolkit-rules` 区块，保留区块外用户内容 |
+| Cline / Kiro | `link` | 专用规则目录下写入 `toolkit-global-rules.md` 链接；按公开配置登记，未实测 |
+| WorkBuddy Code | `frontmatter` | 保留应用 frontmatter，只替换规则正文（`~/.codebuddy/rules/toolkit-global-rules.md`） |
 | Grok Build 桌面版（原 Cursor） | `render` | 生成带 frontmatter 的 `toolkit-global-rules.mdc`，由 `rule apply` 刷新；待实测 |
 | WorkBuddy | `manual` | 全局规则面暂无已核实文件入口（技能面走 `.workbuddy/skills`），需手动粘贴 |
 
-边界：WorkBuddy Code 使用 `~/.codebuddy/rules/` 用户规则目录，可自动同步；WorkBuddy 若实测与 WorkBuddy Code 共用该目录才可复用同一落点，否则保持手动。Devin Desktop（原 Windsurf）单文件上限 6000 字符，超限时 `rule apply` 阻断并提示，不截断。
+边界：WorkBuddy Code 使用 `~/.codebuddy/rules/` 用户规则目录，应用改写 frontmatter 后仍可更新正文；WorkBuddy 若实测与 WorkBuddy Code 共用该目录才可复用同一落点，否则保持手动。Devin Desktop（原 Windsurf）单文件上限 6000 字符，超限时 `rule apply` 阻断并提示，不截断；共享入口已改为托管区块，避免整文件链接被用户内容挡住。Qwen Code 的 `@` 引用已在官方记忆文档核实。
 
 GUI-only 或未核实文件入口的 Agent 仍用手动入口：
 
