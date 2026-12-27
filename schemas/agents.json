@@ -63,7 +63,7 @@
     },
     {
       "name": "codebuddy",
-      "label": "CodeBuddy"
+      "label": "WorkBuddy Code"
     },
     {
       "name": "codemaker",
@@ -102,7 +102,7 @@
     },
     {
       "name": "cursor",
-      "label": "Cursor"
+      "label": "Grok Build 桌面版"
     },
     {
       "name": "deepagents",
@@ -170,7 +170,7 @@
     },
     {
       "name": "grok",
-      "label": "Grok Build",
+      "label": "Grok Build 终端版",
       "dirEnv": "GROK_HOME"
     },
     {
@@ -227,7 +227,7 @@
     },
     {
       "name": "lingma",
-      "label": "Lingma"
+      "label": "Qoder CN（Lingma）"
     },
     {
       "name": "loaf",
@@ -389,7 +389,7 @@
     },
     {
       "name": "windsurf",
-      "label": "Windsurf"
+      "label": "Devin Desktop"
     },
     {
       "name": "workbuddy",

@@ -31,11 +31,11 @@ title: 全局规则（rule）
 | --- | --- | --- | --- |
 | `link` | 有专用规则文件的 Agent | 目标是指向真源的链接；POSIX 软链，Windows 先试软链再硬链 | 改真源即生效 |
 | `import` | 支持 `@path` 的共享记忆文件 | 共享文件里一行 `@../.agents/rules/toolkit-global-rules.md` | 改真源即生效 |
-| `render` | 必须带 frontmatter 的规则文件 | 带 frontmatter 的副本（如 Cursor `.mdc`） | `rule apply` 刷新 |
+| `render` | 必须带 frontmatter 的规则文件 | 带 frontmatter 的副本（如 Grok Build 桌面版 `.mdc`） | `rule apply` 刷新 |
 | `copy` | 链接与引用都不可用的专用文件 | 内容副本 | `rule apply` 刷新 |
 | `manual` | GUI 设置、数据库或未核实入口 | 不写文件，只给入口 | `rule compose --copy` 手动粘贴 |
 
-首批已核实的 Agent：Trae、Trae CN、Claude Code、Gemini CLI、Qwen Code、Codex、OpenCode、Cline、Kiro、CodeBuddy、Copilot CLI。Cursor 待实测，按渲染副本处理。Windsurf 走单文件链接，规则正文超过 6000 字符时阻断，不截断。WorkBuddy 全局规则面暂无已核实文件入口，列手动。完整清单与手动入口见 [全局规则 · 怎么落地](../rules/#怎么落地)。
+首批已核实的 Agent：Trae、Trae CN、Claude Code、Gemini CLI、Qwen Code、Codex、OpenCode、Cline、Kiro、WorkBuddy Code、Copilot CLI。Grok Build 桌面版（原 Cursor）待实测，按渲染副本处理。Devin Desktop（原 Windsurf）走单文件链接，规则正文超过 6000 字符时阻断，不截断。WorkBuddy 全局规则面暂无已核实文件入口，列手动。完整清单与手动入口见 [全局规则 · 怎么落地](../rules/#怎么落地)。
 
 ## 常用命令
 
@@ -116,7 +116,7 @@ toolkit rule sync   # 只同步项目内提交规则 .trae/rules/git-commit-mess
 
 - **Windows**：文件软链需开发者模式或管理员权限，失败自动转硬链；硬链要求同卷，跨卷或不支持时降级副本并告警。编辑器原子替换会断开硬链，`rule apply` 检测 inode 不一致后修复。
 - **共享文件**：只加一行精确引用，保留 BOM、行尾与用户内容；引用路径按落点文件到真源计算相对路径，跨盘符用绝对路径；`remove` 只删该行。
-- **上限**：逐 Agent 的字符上限写入落点注册表（如 Windsurf 6000 字符），超限阻断并提示，不静默截断。
+- **上限**：逐 Agent 的字符上限写入落点注册表（如 Devin Desktop 6000 字符），超限阻断并提示，不静默截断。
 - **手改**：真源、渲染副本或副本被手改时先备份再覆盖；链接本身不复制内容，无手改问题。
 - **安全**：只写注册表登记的 Agent 路径，拒绝目录当文件与路径穿越，不删除未登记文件。
 - **落点合并与备注**：同路径落点按路径合并为一条，选项文案为 `<路径>（<支持 agent 的显示名>）`；`--agent <name>` 按 agent 名解析到对应落点。

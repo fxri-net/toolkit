@@ -59,6 +59,11 @@ describe("统一 agent 注册表", () => {
     expect(names).toContain("opencode")
     expect(names).toContain("workbuddy")
     expect(agentLabel("codex")).toBe("Codex")
+    expect(agentLabel("codebuddy")).toBe("WorkBuddy Code")
+    expect(agentLabel("cursor")).toBe("Grok Build 桌面版")
+    expect(agentLabel("grok")).toBe("Grok Build 终端版")
+    expect(agentLabel("windsurf")).toBe("Devin Desktop")
+    expect(agentLabel("lingma")).toBe("Qoder CN（Lingma）")
     expect(agentLabel("unknown")).toBe("unknown")
   })
 

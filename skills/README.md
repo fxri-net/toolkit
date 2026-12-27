@@ -2,7 +2,7 @@
 
 零依赖 AI 技能包：纯 Markdown 规范 + 流程指令，不绑定编程语言、框架或任何工具，AI 仅凭文件读写即可完整执行；`@fxri/toolkit` 仅作为可选加速器出现（各技能内的「可选加速（不构成依赖）」节，部分在 `references/tooling.md`）。
 
-遵循 [Agent Skills 开放标准](https://agentskills.io)（`SKILL.md` = YAML frontmatter + Markdown 正文），可被 Claude Code、 Cursor、Codex、Gemini CLI 等兼容 agent 按需加载。
+遵循 [Agent Skills 开放标准](https://agentskills.io)（`SKILL.md` = YAML frontmatter + Markdown 正文），可被 Claude Code、 Grok Build、Codex、Gemini CLI 等兼容 agent 按需加载。
 
 ## 技能列表
 

@@ -271,7 +271,7 @@ describe("skillTargetLabel 反查显示名", () => {
     expect(skillTargetLabel(primaryDir())).toBe(resolveSkillTargets()[0]!.label)
     const cursor = AGENT_SKILL_DIRS.find((a) => a.name === "cursor")
     if (!cursor) throw new Error("内置快照表缺少 agent：cursor")
-    expect(skillTargetLabel(agentDir("cursor"))).toBe(".cursor/skills（Cursor）")
+    expect(skillTargetLabel(agentDir("cursor"))).toBe(".cursor/skills（Grok Build 桌面版）")
     expect(skillTargetLabel(join(home, "custom-skills"))).toBeNull()
   })
 })

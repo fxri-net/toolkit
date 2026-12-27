@@ -186,7 +186,7 @@ describe("工作区根路由壳：agent 检测", () => {
 
   it("非法与暂不支持的 agent 报错", () => {
     expect(() => detectWorkspaceAgent("/tmp", "bogus")).toThrow("不支持的 agent")
-    expect(() => detectWorkspaceAgent("/tmp", "cursor")).toThrow("暂不支持 Cursor")
+    expect(() => detectWorkspaceAgent("/tmp", "cursor")).toThrow("暂不支持 Grok Build 桌面版")
     expect(pointerForAgent("unknown")).toEqual({ file: null, label: "unknown" })
   })
 })

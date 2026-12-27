@@ -60,7 +60,7 @@ title: 术语表（glossary）
 | 真源 | 全局规则的唯一正文文件 `~/.agents/rules/toolkit-global-rules.md`，各 Agent 落点指向它 | `rule apply`、`rule compose` |
 | 落点 | 某 Agent 的全局规则入口文件及形态（link / import / render / copy / manual） | `rule apply`、`rule remove`、`rule list` |
 | 引用行 | `import` 形态写入共享记忆文件的一行 `@../.agents/rules/toolkit-global-rules.md` | `rule apply` |
-| 渲染副本 | 带 frontmatter 的规则副本（如 Cursor `.mdc`），由 `rule apply` 刷新 | `rule apply` |
+| 渲染副本 | 带 frontmatter 的规则副本（如 Grok Build 桌面版 `.mdc`），由 `rule apply` 刷新 | `rule apply` |
 | 剪贴板复制 | 把组合文本写入系统剪贴板、不写文件；与 `copy` 落点的文件副本区分 | `rule compose`、`rule compose --copy` |
 | 移除 | `rule remove` 摘除本工具写入的落点，不等于删除用户文件；默认保留真源 | `rule remove` |
 | 范围 | 按上下文区分：作用域命中范围（scope）或技能统计范围（usage） | `scope` / `usage config scope` |

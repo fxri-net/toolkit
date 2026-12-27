@@ -1,19 +1,19 @@
-// Cursor 适配器：全局 Hook 配置位于 ~/.cursor/hooks.json
+// Grok Build（原 Cursor）适配器：全局 Hook 配置位于 ~/.cursor/hooks.json
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { getHomeDir } from "../../config"
 import { installStandardHooks, parseStandardEvent, standardHookStatus, uninstallStandardHooks } from "./standard"
 import type { AgentAdapter, HookInstallResult, HookStatus } from "./types"
 
-// Cursor 配置路径
+// Grok Build 配置路径
 function cursorHooksFile(): string {
   return join(getHomeDir(), ".cursor", "hooks.json")
 }
 
-// Cursor 适配器：事件结构按标准 Hook 解析，字段兼容 snake_case / camelCase
+// Grok Build（原 Cursor）适配器：事件结构按标准 Hook 解析，字段兼容 snake_case / camelCase
 export const cursorAdapter: AgentAdapter = {
   id: "cursor",
-  displayName: "Cursor",
+  displayName: "Grok Build",
   capabilities: ["sessionId", "toolName", "toolInput", "triggerPrompt", "outcome"],
   configPath: cursorHooksFile,
   detect(): boolean {

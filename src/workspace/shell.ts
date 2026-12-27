@@ -179,7 +179,7 @@ export function upsertBlock(
 // 归一显式 agent 取值：非法值给出完整候选，不静默回落
 function normalizeAgent(value: string): WorkspaceAgent {
   const key = value.trim().toLowerCase()
-  if (key === "cursor") throw new WorkspaceShellError("暂不支持 Cursor 规则格式（需要 .mdc frontmatter），可先用 generic 只写 AGENTS.md")
+  if (key === "cursor") throw new WorkspaceShellError("暂不支持 Grok Build 桌面版规则格式（需要 .mdc frontmatter），可先用 generic 只写 AGENTS.md")
   const agent = WORKSPACE_AGENT_ALIASES[key]
   if (!agent) throw new WorkspaceShellError(`不支持的 agent「${value}」；可选：${WORKSPACE_AGENT_VALUES.join(" / ")}`)
   return agent

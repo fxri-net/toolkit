@@ -195,7 +195,7 @@ function readString(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined
 }
 
-// 标准事件解析：Trae / Claude 用 snake_case，Cursor / Codex / Copilot 可能用 camelCase
+// 标准事件解析：Trae / Claude 用 snake_case，Grok Build / Codex / Copilot 可能用 camelCase
 export function parseStandardEvent(agent: string, adapterId: string, raw: unknown): NormalizedHookEvent | null {
   if (!isPlainObject(raw)) return null
   const sessionId =

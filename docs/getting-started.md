@@ -153,7 +153,7 @@ GitHub 拉不下来？国内网络走 [Gitee 镜像渠道](./faq/install#国内�
 
 | 术语 | 说人话 |
 | --- | --- |
-| AI 编程助手 | 装在编辑器里能帮你写代码的工具，如 Trae、Claude Code、Cursor |
+| AI 编程助手 | 装在编辑器里能帮你写代码的工具，如 Trae、Claude Code、Grok Build |
 | agent | 能自己读文件、跑命令、多步干活的 AI 助手（不是一问一答的聊天机器人） |
 | skills（技能） | 给 agent 看的「岗位说明书」：一份 Markdown 文件，写清楚某类工作该怎么做。agent 遇到对应任务时自动照着执行 |
 | MCP | agent 连接外部工具的通用插口（本工具不依赖它，知道有这回事即可） |
@@ -195,7 +195,7 @@ toolkit rule remove          # 无参 TTY 多选移除本工具落点，默认�
 
 - 预设：`recommended`（推荐，默认）/ `full`（全量）；也可选「自定义」逐项勾选
 - 非交互环境（脚本 / CI）用 `--preset` 或 `--module`；`toolkit rule list` 查看模块、真源与落点状态
-- `rule compose` 交互模式默认先复制文本，再让你选择同步到哪些 Agent；不选即仅复制，可粘贴到 GUI-only Agent 的全局规则入口（如 Trae 的规则设置、Cursor 的全局 Rules），入口以各工具官方文档为准
+- `rule compose` 交互模式默认先复制文本，再让你选择同步到哪些 Agent；不选即仅复制，可粘贴到 GUI-only Agent 的全局规则入口（如 Trae 的规则设置、Grok Build 的全局 Rules），入口以各工具官方文档为准
 - 后续更新运行 `toolkit rule apply`；`rule remove` 只摘除本工具写入的落点，不删用户文件
 - 也可在文档站 [规则组合器](./rules/) 里勾选模块后一键复制
 

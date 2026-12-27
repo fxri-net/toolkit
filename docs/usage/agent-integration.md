@@ -53,7 +53,7 @@ title: Agent 接入
 | Trae | 已验证（需在 IDE 内启用） | `~/.trae-cn/hooks.json`（回退 `~/.trae/hooks.json`） | `PostToolUse` / `UserPromptSubmit` |
 | DeepSeek Harness | 已接入，需实测 | `~/.dsh/hooks.json` + 各 profile 的 `cordis.patch.yml` | `PostToolUse` / `UserPromptSubmit` |
 | Claude Code | 已接入，需实测 | `~/.claude/settings.json`（`CLAUDE_CONFIG_DIR` 可改写） | `PostToolUse` / `UserPromptSubmit` |
-| Cursor | 已接入，需实测 | `~/.cursor/hooks.json` | `PostToolUse` |
+| Grok Build（原 Cursor） | 已接入，需实测 | `~/.cursor/hooks.json` | `PostToolUse` |
 | Codex CLI | 已接入，需实测 | `$CODEX_HOME/hooks.json`（缺省 `~/.codex/hooks.json`） | `PostToolUse` |
 | GitHub Copilot CLI | 已接入，需实测 | `$COPILOT_HOME/hooks.json`（缺省 `~/.copilot/hooks.json`） | `PostToolUse` |
 
@@ -76,7 +76,7 @@ toolkit config set usage.enabled true           # 才打开采集总开关
 
 未开启总开关时，Hook 即使被调用也直接退出，不写文件。`usage setup hooks install` 支持 `--dry-run` 预览，写前打印预览并确认，写前自动备份原配置；配置无法解析时不覆盖。`usage setup hooks install` / `usage setup hooks remove` / `usage setup uninstall` 在 CI、脚本等无终端环境需显式加 `--yes`，否则按无交互退出码提示非交互用法（见 [退出码](../cli/exit-codes)）。
 
-`usage setup hooks install` 只处理**本机已检测到**的 Agent：Trae 看 `~/.trae-cn` 或 `~/.trae`，DeepSeek Harness 看 `~/.dsh`， Claude Code 看 `CLAUDE_CONFIG_DIR` 或 `~/.claude`，Cursor 看 `~/.cursor`，Codex 看 `CODEX_HOME` 或 `~/.codex`， Copilot 看 `COPILOT_HOME` 或 `~/.copilot`。
+`usage setup hooks install` 只处理**本机已检测到**的 Agent：Trae 看 `~/.trae-cn` 或 `~/.trae`，DeepSeek Harness 看 `~/.dsh`， Claude Code 看 `CLAUDE_CONFIG_DIR` 或 `~/.claude`，Grok Build（原 Cursor）看 `~/.cursor`，Codex 看 `CODEX_HOME` 或 `~/.codex`， Copilot 看 `COPILOT_HOME` 或 `~/.copilot`。
 
 显式 `--agent` 但本机未检测到时告警跳过，全部跳过时以非 0 退出，不会凭空创建配置；工具卸载后残留的 Hook 用 `usage setup hooks remove` / `usage setup uninstall` 清理，这两个命令不要求 Agent 仍在本机。
 
@@ -128,7 +128,7 @@ profile 级提示（桥接条目 / 插件缺失）只在 Hook 已安装时出现
 - **Trae**：在**设置 > Hooks** 停用或删除该全局 Hook；只跑 `usage setup hooks remove` 不在 IDE 里停用时，Trae 仍会调用。
 - **DeepSeek Harness**：`usage setup hooks remove --agent dsh` 会删 `~/.dsh/hooks.json` 的本包命令并移除各 profile 的标记块（文件恢复为 `[]`）；桥接插件不自动卸载，可在**设置 → Plugins** 卸载，或退出桌面版后 `dsh plugin --profile desktop remove @deepseek-ai/dsh-hooks-claude-code`。
 - **Claude Code**：无独立开关，Hook 随 `settings.json` 生效；关闭用 `usage setup hooks remove --agent claude`（或手工删掉其中的 `hooks` 段），重启后不再调用。
-- **Cursor / Codex CLI / GitHub Copilot CLI**：配置即刻写入各自 `hooks.json`，关闭用 `usage setup hooks remove` 后重启工具或开新会话；工具自带 Hook 管理界面时以其界面为准。
+- **Grok Build（原 Cursor）/ Codex CLI / GitHub Copilot CLI**：配置即刻写入各自 `hooks.json`，关闭用 `usage setup hooks remove` 后重启工具或开新会话；工具自带 Hook 管理界面时以其界面为准。
 
 彻底清理顺序：先在工具侧停用或删除 Hook（如有独立开关）→ `usage setup hooks remove` 或 `usage setup uninstall` → 需要时 `usage setup uninstall --purge` 删除事件。
 

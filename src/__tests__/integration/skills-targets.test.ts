@@ -111,7 +111,7 @@ describe("全局目标选择", () => {
     const cursor = choices.find((choice) => choice.value === "cursor")
     // 分组改用分隔标题，标签只留显示名；原因只由禁用文案承载
     expect(cursor?.group).toBe("agent")
-    expect(cursor?.label).toBe(".cursor/skills（Cursor）")
+    expect(cursor?.label).toBe(".cursor/skills（Grok Build 桌面版）")
     expect(String(cursor?.disabled)).toContain("未检测到该 agent")
     expect(cursor?.checked).toBe(false)
   })
