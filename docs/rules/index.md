@@ -73,7 +73,9 @@ toolkit rule remove --agent trae-cn   # 移除本工具写入的落点，默认�
 | Grok Build 桌面版（原 Cursor） | `render` | 生成带 frontmatter 的 `toolkit-global-rules.mdc`，由 `rule apply` 刷新；待实测 |
 | WorkBuddy | `manual` | 全局规则面暂无已核实文件入口（技能面走 `.workbuddy/skills`），需手动粘贴 |
 
-边界：WorkBuddy Code 使用 `~/.codebuddy/rules/` 用户规则目录，应用改写 frontmatter 后仍可更新正文；WorkBuddy 若实测与 WorkBuddy Code 共用该目录才可复用同一落点，否则保持手动。Devin Desktop（原 Windsurf）单文件上限 6000 字符，超限时 `rule apply` 阻断并提示，不截断；共享入口已改为托管区块，避免整文件链接被用户内容挡住。Qwen Code 的 `@` 引用已在官方记忆文档核实。
+边界：WorkBuddy Code 使用 `~/.codebuddy/rules/` 用户规则目录，应用改写 frontmatter 后仍可更新正文；WorkBuddy 若实测与 WorkBuddy Code 共用该目录才可复用同一落点，否则保持手动。Devin Desktop（原 Windsurf）单文件上限 6000 字符，超限时 `rule apply` 阻断并提示，不截断。
+
+共享入口已改为托管区块，避免整文件链接被用户内容挡住。Qwen Code 的 `@` 引用已在官方记忆文档核实。旧规则接管按已知模块正文逐段严格匹配，用户追加内容不会被自动接管；显式 `--force` 接管前会备份原文件。
 
 GUI-only 或未核实文件入口的 Agent 仍用手动入口：
 

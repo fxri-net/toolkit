@@ -150,7 +150,8 @@ function planOne(target: RuleTarget, sourcePath: string, sourceText: string, kno
     if (kind === "link-elsewhere") return { ...base, path: effectivePath, action: force ? "replace" : "conflict", reason: "链接指向其他位置" }
     if (kind === "dir") return { ...base, path: effectivePath, action: "conflict", reason: "目标是目录" }
     if (isLegacyRulesContent(readTextFile(effectivePath), knownHeadings)) return { ...base, path: effectivePath, action: "adopt", reason: "接管旧规则文件" }
-    return { ...base, path: effectivePath, action: "manual", reason: "目标含用户内容，未覆盖" }
+    if (force) return { ...base, path: effectivePath, action: "replace", reason: "强制接管含用户内容的目标（写入前备份）" }
+    return { ...base, path: effectivePath, action: "manual", reason: "目标含用户内容，未覆盖；可加 --force 备份后接管或先 rule remove" }
   }
   if (target.type === "import") {
     const file = target.absolutePath
@@ -181,7 +182,14 @@ function planOne(target: RuleTarget, sourcePath: string, sourceText: string, kno
       return { ...base, path: file, action: "conflict", contentHash, reason: (error as Error).message }
     }
     if (block !== null) {
-      return block === expected ? { ...base, path: file, action: "current", contentHash } : { ...base, path: file, action: "replace", contentHash }
+      if (block === expected) return { ...base, path: file, action: "current", contentHash }
+      if (previous?.contentHash && previous.contentHash === sourceHash(block)) {
+        return { ...base, path: file, action: "replace", contentHash }
+      }
+      if (previous?.contentHash && previous.contentHash !== sourceHash(block)) {
+        return { ...base, path: file, action: force ? "replace" : "conflict", contentHash, reason: "规则区块被手改" }
+      }
+      return { ...base, path: file, action: force ? "replace" : "conflict", contentHash, reason: "目标区块与真源不一致且无登记" }
     }
     if (isLegacyRulesContent(text, knownHeadings)) {
       return { ...base, path: file, action: "adopt", contentHash, reason: "接管旧规则文件并写入托管区块" }
@@ -212,13 +220,14 @@ function planOne(target: RuleTarget, sourcePath: string, sourceText: string, kno
   const current = readRenderedRule(target.absolutePath)
   if (current === null) return { ...base, path: target.absolutePath, action: "create", contentHash }
   if (current === content.trim() + "\n" || current === content) return { ...base, path: target.absolutePath, action: "current", contentHash }
-  if (isLegacyRulesContent(readTextFile(target.absolutePath), knownHeadings)) {
-    return { ...base, path: target.absolutePath, action: "adopt", contentHash, reason: "接管旧规则文件并渲染" }
-  }
   if (previous?.contentHash && previous.contentHash !== sourceHash(current)) {
     return { ...base, path: target.absolutePath, action: force ? "replace" : "conflict", contentHash, reason: "渲染副本被手改" }
   }
-  return { ...base, path: target.absolutePath, action: previous?.contentHash ? "replace" : "conflict", contentHash, reason: previous?.contentHash ? undefined : "目标已存在且非本工具产物" }
+  if (isLegacyRulesContent(readTextFile(target.absolutePath), knownHeadings)) {
+    return { ...base, path: target.absolutePath, action: "adopt", contentHash, reason: "接管旧规则文件并渲染" }
+  }
+  if (previous?.contentHash) return { ...base, path: target.absolutePath, action: "replace", contentHash }
+  return { ...base, path: target.absolutePath, action: force ? "replace" : "conflict", contentHash, reason: "目标已存在且非本工具产物" }
 }
 
 export function planRuleApply(options: RuleApplyOptions = {}): RuleApplyPlan {
@@ -235,6 +244,12 @@ export function planRuleApply(options: RuleApplyOptions = {}): RuleApplyPlan {
   const backupDir = entityDirPath(getHomeDir(), "rule-target", hash12(text))
   for (const item of items) {
     if (item.action === "adopt") item.backup = ruleBackupPath(item.path, backupDir, item.agent)
+    else if (item.action === "replace") {
+      const kind = classifyRuleArtifact(item.path, sourcePath)
+      if (kind !== "absent" && kind !== "link-ok" && kind !== "hardlink-ok" && kind !== "dangling") {
+        item.backup = ruleBackupPath(item.path, backupDir, item.agent)
+      }
+    }
   }
   return { sourcePath, sourceText: text, sourceHash: sourceHash(text), modules: ids, items, invalid: resolved.invalid, unavailable: resolved.unavailable, stateFile, backupDir }
 }
@@ -303,6 +318,8 @@ export function applyRules(options: RuleApplyOptions = {}): RuleApplyResult {
           item.backup = backupRuleFile(item.path, plan.backupDir, item.agent)
           removeRuleArtifact(item.path)
           if (item.removePath && existsSync(item.removePath)) removeRuleArtifact(item.removePath)
+        } else if (item.action === "replace" && item.backup) {
+          backupRuleFile(item.path, plan.backupDir, item.agent)
         }
         if (item.action === "replace" && existsSync(item.path) && item.mode === "link") {
           removeRuleArtifact(item.path)

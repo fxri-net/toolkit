@@ -4,7 +4,8 @@ import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } 
 import { join } from "node:path"
 import { setHomeDirForTest } from "../../config"
 import { applyRules, listRuleStatus, planRuleApply, resolveRuleComposition, ruleApplyPreviewLines } from "../../rule/apply"
-import { composeRules } from "../../rule"
+import { composeRules, moduleHeadings } from "../../rule"
+import { isLegacyRulesContent } from "../../rule/migrate"
 import { classifyRuleArtifact } from "../../rule/link"
 import { removeRules } from "../../rule/remove"
 import { readRulesSource, ruleSourceFile, ruleStateFile, sourceHash, writeRulesSource } from "../../rule/source"
@@ -128,7 +129,7 @@ describe("全局规则真源同步", () => {
     setHomeDirForTest(home)
     mkdirSync(join(home, ".claude"), { recursive: true })
     const file = join(home, ".claude", "CLAUDE.md")
-    writeFileSync(file, "> 规则更新时间 2026-12-08 12:00\n\n## 输出要求\n- 旧规则\n", "utf8")
+    writeFileSync(file, composeRules(["output"]), "utf8")
 
     const result = applyRules({ agents: ["claude-code"], modules: ["output"] })
     expect(result.failed).toBe(false)
@@ -185,14 +186,15 @@ describe("全局规则真源同步", () => {
     setHomeDirForTest(home)
     mkdirSync(join(home, ".codex"), { recursive: true })
     const file = join(home, ".codex", "AGENTS.md")
-    writeFileSync(file, "> 规则更新时间 2026-12-08 12:00\n\n## 输出要求\n- 旧规则\n", "utf8")
+    writeFileSync(file, composeRules(["role", "output"]), "utf8")
 
     const result = applyRules({ agents: ["codex"], modules: ["output"] })
     expect(result.failed).toBe(false)
     expect(result.items[0]?.action).toBe("adopt")
     const content = readFileSync(file, "utf8")
     expect(content).toContain("<!-- toolkit-rules:start -->")
-    expect(content).not.toContain("- 旧规则")
+    expect(content).toContain("## 输出要求")
+    expect(content).not.toContain("## 角色定位")
     expect(existsSync(join(result.backupDir, "codex", "AGENTS.md"))).toBe(true)
   })
 
@@ -242,7 +244,7 @@ describe("全局规则真源同步", () => {
     setHomeDirForTest(home)
     mkdirSync(join(home, ".codebuddy", "rules"), { recursive: true })
     const file = join(home, ".codebuddy", "rules", "toolkit-global-rules.md")
-    writeFileSync(file, "---\ndescription: \nenabled: false\n---\n\n> 规则更新时间 2026-12-08 12:00\n\n## 输出要求\n- 旧规则\n", "utf8")
+    writeFileSync(file, `---\ndescription: \nenabled: false\n---\n\n${composeRules(["role", "output"])}`, "utf8")
 
     const result = applyRules({ agents: ["codebuddy"], modules: ["output"] })
     expect(result.failed).toBe(false)
@@ -250,7 +252,7 @@ describe("全局规则真源同步", () => {
     const content = readFileSync(file, "utf8")
     expect(content).toContain("enabled: false")
     expect(content).toContain("## 输出要求")
-    expect(content).not.toContain("- 旧规则")
+    expect(content).not.toContain("## 角色定位")
     expect(existsSync(join(result.backupDir, "codebuddy", "toolkit-global-rules.md"))).toBe(true)
   })
 
@@ -259,7 +261,7 @@ describe("全局规则真源同步", () => {
     setHomeDirForTest(home)
     const rulesDir = join(home, ".trae-cn", "user_rules")
     mkdirSync(rulesDir, { recursive: true })
-    const content = "> 规则更新时间 2026-12-08 12:00\n\n## 输出要求\n- 旧规则\n"
+    const content = composeRules(["output"])
     writeFileSync(join(rulesDir, "rule-1.md"), content, "utf8")
     writeFileSync(join(rulesDir, "rule-2.md"), content, "utf8")
 
@@ -366,7 +368,7 @@ describe("全局规则真源同步", () => {
     const rulesDir = join(home, ".trae-cn", "user_rules")
     mkdirSync(rulesDir, { recursive: true })
     const legacy = join(rulesDir, "rule-1.md")
-    writeFileSync(legacy, "> 规则更新时间 2026-12-08 12:00\n\n## 输出要求\n- 旧规则\n", "utf8")
+    writeFileSync(legacy, composeRules(["output"]), "utf8")
 
     const result = applyRules({ agents: ["trae-cn"], modules: ["output"] })
     expect(result.failed).toBe(false)
@@ -383,7 +385,7 @@ describe("全局规则真源同步", () => {
     const legacy = join(rulesDir, "rule-old.md")
     writeFileSync(
       legacy,
-      "> 规则更新时间 2026-12-01 10:00\n\n## 工作流\n- 旧规则\n\n## 技能使用情况（必做）\n- 旧规则\n",
+      composeRules(["workflow", "usage"]),
       "utf8",
     )
 
@@ -401,7 +403,7 @@ describe("全局规则真源同步", () => {
     const rulesDir = join(home, ".trae-cn", "user_rules")
     mkdirSync(rulesDir, { recursive: true })
     const legacy = join(rulesDir, "rule-old.md")
-    writeFileSync(legacy, "> 规则更新时间 2026-12-01 10:00\n\n## 工作流\n- 旧规则\n", "utf8")
+    writeFileSync(legacy, composeRules(["workflow"]), "utf8")
 
     const plan = planRuleApply({ agents: ["trae-cn"], modules: ["workflow"] })
     expect(plan.items).toHaveLength(1)
@@ -420,7 +422,7 @@ describe("全局规则真源同步", () => {
     const rulesDir = join(home, ".trae-cn", "user_rules")
     mkdirSync(rulesDir, { recursive: true })
     const legacy = join(rulesDir, "rule-old.md")
-    writeFileSync(legacy, "> 规则更新时间 2026-12-01 10:00\n\n## 工作流\n- 旧规则\n", "utf8")
+    writeFileSync(legacy, composeRules(["workflow"]), "utf8")
     const sourceText = "> 规则更新时间 2026-12-01 10:00\n\n## 工作流\n- 新规则\n"
     writeRulesSource(sourceText)
     const newLink = join(rulesDir, "toolkit-global-rules.md")
@@ -448,7 +450,7 @@ describe("全局规则真源同步", () => {
     const rulesDir = join(home, ".trae-cn", "user_rules")
     mkdirSync(rulesDir, { recursive: true })
     const legacy = join(rulesDir, "rule-old.md")
-    writeFileSync(legacy, "> 规则更新时间 2026-12-01 10:00\n\n## 工作流\n- 旧规则\n", "utf8")
+    writeFileSync(legacy, composeRules(["workflow"]), "utf8")
     const sourceText = "> 规则更新时间 2026-12-01 10:00\n\n## 工作流\n- 新规则\n"
     writeRulesSource(sourceText)
     writeFileSync(join(rulesDir, "toolkit-global-rules.md"), "用户内容", "utf8")
@@ -577,5 +579,90 @@ describe("全局规则真源同步", () => {
     const forced = removeRules({ agents: ["codebuddy"], force: true })
     expect(forced.failed).toBe(false)
     expect(existsSync(file)).toBe(false)
+  })
+
+  it("旧规则章节内追加用户内容不判为旧规则，默认跳过且 --force 备份后接管", () => {
+    const home = tempDir("fxts-tk-rule-legacy-user-")
+    setHomeDirForTest(home)
+    const rulesDir = join(home, ".trae-cn", "user_rules")
+    mkdirSync(rulesDir, { recursive: true })
+    const legacy = join(rulesDir, "toolkit-global-rules.md")
+    const withUser = `${composeRules(["output"])}\n- 我的自定义要求\n`
+    writeFileSync(legacy, withUser, "utf8")
+
+    const skipped = applyRules({ agents: ["trae-cn"], modules: ["output"] })
+    expect(skipped.failed).toBe(true)
+    expect(skipped.items[0]?.action).toBe("manual")
+    expect(readFileSync(legacy, "utf8")).toBe(withUser)
+
+    const forced = applyRules({ agents: ["trae-cn"], modules: ["output"], force: true })
+    expect(forced.failed).toBe(false)
+    expect(forced.items[0]?.action).toBe("replace")
+    expect(existsSync(join(forced.backupDir, "trae-cn", "toolkit-global-rules.md"))).toBe(true)
+    expect(readFileSync(join(forced.backupDir, "trae-cn", "toolkit-global-rules.md"), "utf8")).toContain("我的自定义要求")
+  })
+
+  it("渲染副本 --force 覆盖前备份原内容", () => {
+    const home = tempDir("fxts-tk-rule-render-backup-")
+    setHomeDirForTest(home)
+    mkdirSync(join(home, ".cursor"), { recursive: true })
+    const file = join(home, ".cursor", "rules", "toolkit-global-rules.mdc")
+    applyRules({ agents: ["cursor"], modules: ["output"] })
+    writeFileSync(file, "手改内容\n", "utf8")
+    const forced = applyRules({ agents: ["cursor"], modules: ["core"], force: true })
+    expect(forced.failed).toBe(false)
+    expect(forced.items[0]?.backup).toBeTruthy()
+    expect(readFileSync(forced.items[0]!.backup!, "utf8")).toBe("手改内容\n")
+    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
+  })
+
+  it("旧规则严格匹配拒绝标题前正文、无标题与未知标题", () => {
+    const headings = moduleHeadings()
+    const output = composeRules(["output"])
+    expect(isLegacyRulesContent(`> 规则更新时间 2026-12-01 10:00\n正文\n\n${output}`, headings)).toBe(false)
+    expect(isLegacyRulesContent("> 规则更新时间 2026-12-01 10:00\n", headings)).toBe(false)
+    expect(isLegacyRulesContent(`${output}\n\n## 未知章节\n- 用户内容\n`, headings)).toBe(false)
+    expect(isLegacyRulesContent(`${output}\n- 我的自定义要求\n`, headings)).toBe(false)
+  })
+
+  it("渲染落点旧规则接管与真源变化替换", () => {
+    const home = tempDir("fxts-tk-rule-render-legacy-")
+    setHomeDirForTest(home)
+    mkdirSync(join(home, ".cursor", "rules"), { recursive: true })
+    const file = join(home, ".cursor", "rules", "toolkit-global-rules.mdc")
+    writeFileSync(file, composeRules(["output"]), "utf8")
+    const adopted = applyRules({ agents: ["cursor"], modules: ["output"] })
+    expect(adopted.failed).toBe(false)
+    expect(adopted.items[0]?.action).toBe("adopt")
+    expect(readFileSync(file, "utf8")).toContain("alwaysApply: true")
+
+    const replaced = applyRules({ agents: ["cursor"], modules: ["core"] })
+    expect(replaced.failed).toBe(false)
+    expect(replaced.items[0]?.action).toBe("replace")
+    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
+  })
+
+  it("托管区块漂移与无登记区块默认冲突，--force 备份后替换", () => {
+    const home = tempDir("fxts-tk-rule-block-drift-")
+    setHomeDirForTest(home)
+    mkdirSync(join(home, ".codex"), { recursive: true })
+    const file = join(home, ".codex", "AGENTS.md")
+    applyRules({ agents: ["codex"], modules: ["output"] })
+    writeFileSync(file, "用户段落\n\n<!-- toolkit-rules:start -->\n手改区块\n<!-- toolkit-rules:end -->\n", "utf8")
+    const conflicted = applyRules({ agents: ["codex"], modules: ["core"] })
+    expect(conflicted.failed).toBe(true)
+    expect(conflicted.items[0]?.action).toBe("conflict")
+    expect(readFileSync(file, "utf8")).toContain("手改区块")
+    const forced = applyRules({ agents: ["codex"], modules: ["core"], force: true })
+    expect(forced.failed).toBe(false)
+    expect(forced.items[0]?.action).toBe("replace")
+    expect(forced.items[0]?.backup).toBeTruthy()
+    expect(readFileSync(file, "utf8")).toContain("## 代码规范")
+    expect(readFileSync(file, "utf8")).toContain("用户段落")
+
+    // 无登记状态时区块与真源不一致同样默认冲突
+    writeFileSync(file, "<!-- toolkit-rules:start -->\n未知区块\n<!-- toolkit-rules:end -->\n", "utf8")
+    writeRulesState(emptyRulesState({ path: ".agents/rules/toolkit-global-rules.md", sha256: sourceHash("x"), version: "2.0.43", modules: ["output"] }))
+    expect(planRuleApply({ agents: ["codex"], modules: ["output"] }).items[0]?.action).toBe("conflict")
   })
 })

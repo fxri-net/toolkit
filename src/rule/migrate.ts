@@ -2,17 +2,45 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import { readTextFile } from "../read-text"
+import { loadRuleModules } from "./index"
 
 const ANCHOR_RE = /^>\s*规则更新时间\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
 
-// 旧 compose 产物签名：首行锚点 + 所有二级标题都属于模块正文标题
+// 旧 compose 产物签名：首行锚点 + 各二级标题段与已知模块正文逐段一致（含标题与正文），
+// 用户追加或改写任意章节都会失配，避免被当成纯旧规则接管
 export function isLegacyRulesContent(content: string, knownHeadings: string[]): boolean {
   const lines = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n")
-  const first = lines.find((line) => line.trim() !== "")?.trim() ?? ""
-  if (!ANCHOR_RE.test(first)) return false
+  const firstIndex = lines.findIndex((line) => line.trim() !== "")
+  if (firstIndex === -1 || !ANCHOR_RE.test(lines[firstIndex]?.trim() ?? "")) return false
+  const sections: Array<{ heading: string; lines: string[] }> = []
+  let current: { heading: string; lines: string[] } | null = null
+  for (let i = firstIndex + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? ""
+    if (line.startsWith("## ")) {
+      current = { heading: line.slice(3).trim(), lines: [] }
+      sections.push(current)
+      continue
+    }
+    if (!current) {
+      if (line.trim() !== "") return false
+      continue
+    }
+    current.lines.push(line)
+  }
+  if (sections.length === 0) return false
   const known = new Set(knownHeadings)
-  const headings = lines.filter((line) => line.startsWith("## ")).map((line) => line.slice(3).trim())
-  return headings.length > 0 && headings.every((heading) => known.has(heading))
+  const bodies = new Map(loadRuleModules().map((mod) => {
+    const heading = /^## (.+)$/m.exec(mod.body)?.[1]?.trim() ?? ""
+    return [heading, mod.body.replace(/\r\n?/g, "\n").trim()] as const
+  }))
+  const seen = new Set<string>()
+  for (const section of sections) {
+    if (!known.has(section.heading) || seen.has(section.heading)) return false
+    seen.add(section.heading)
+    const normalized = `## ${section.heading}\n${section.lines.join("\n")}`.trim()
+    if (bodies.get(section.heading) !== normalized) return false
+  }
+  return true
 }
 
 // 目录内命中旧规则的 .md 文件；.bak 与其它扩展名忽略
