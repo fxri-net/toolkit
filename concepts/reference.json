@@ -56,7 +56,7 @@
     "test-tiers": { "commands": [], "skills": ["fxri-test-tty"], "templates": [], "checks": ["vitest.config.ts", "scripts/check-test-budget.mjs", "src/__tests__/support/git-fixtures.ts"] },
     "three-way-consistency": { "commands": ["toolkit skill lint", "toolkit task check"], "skills": ["fxri-plan-review"], "templates": [], "checks": ["scripts/check-version-deltas.mjs", "src/__tests__/e2e/version-deltas.test.ts"] },
     "tiered-gates": { "commands": ["toolkit task"], "skills": ["fxri-plan-task"], "templates": [], "checks": ["scripts/verify.mjs"] },
-    "trigger-routing": { "commands": [], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": ["templates/rules"], "checks": [] },
+    "trigger-routing": { "commands": [], "skills": ["fxri-writing-skill", "fxri-plan-task"], "templates": [], "checks": [] },
     "version-matrix-testing": { "commands": [], "skills": ["fxri-base-adoption"], "templates": [], "checks": [".github/workflows/ci.yml"] }
   }
 }
