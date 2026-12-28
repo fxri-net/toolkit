@@ -228,14 +228,11 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const { file, content, active } = findTaskContent(input.taskDir, input.key)
   // 任务键：active 取文件名；归档取块首 `## {唯一键}`，避免把归档日期文件名当成任务键
   const taskKey = active ? basename(file, ".md") : /^## (.+)$/m.exec(content)?.[1]?.trim() || basename(file, ".md")
-  // 计划租约只作提醒：收尾阶段再阻断没有意义；其余预检仍一次性聚合后统一抛出
+  // 计划租约只作提醒：收尾阶段再阻断没有意义；计划一致性校验对 active 与归档提交同样生效
   const warnings: string[] = []
-  let planConsistency: { ok: boolean; detail?: string } = { ok: true }
-  if (active) {
-    const lease = checkPlanLease({ cwd, taskDir: input.taskDir, content })
-    if (!lease.ok) warnings.push(lease.detail ?? "计划表租约已过期")
-    planConsistency = checkPlanConsistency({ cwd, taskDir: input.taskDir, content })
-  }
+  const lease = checkPlanLease({ cwd, taskDir: input.taskDir, content })
+  if (!lease.ok) warnings.push(lease.detail ?? "计划表租约已过期")
+  const planConsistency = checkPlanConsistency({ cwd, taskDir: input.taskDir, content })
   const paths = parseRegisteredPaths(content)
   const gitRoot = findGitRoot(cwd) ?? cwd
   // 从归档块提交时自动带上归档文件本身：作者可能忘记登记，归档必须与代码同提交；

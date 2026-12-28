@@ -364,6 +364,27 @@ describe("任务级提交隔离：提交与边界", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("归档提交仍校验计划表一致性", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    const plan = "20261201-abcdef123456"
+    writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"], "进行中", plan)
+    const planDir = join(dir, ".toolkit", "cache", "plan")
+    mkdirSync(planDir, { recursive: true })
+    writeFileSync(
+      join(planDir, `${plan}.md`),
+      [
+        "| 顺序 | 需求 ID | 工作项 | 原始指令 | 类型 | 授权 | 状态 |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| 1 | R1 | 20261201-测试-任务甲 | 原句 | 任务 | 待授权 | 进行中 |",
+      ].join("\n") + "\n",
+    )
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
+    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("计划表与任务档不一致")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("多条提交信息按顺序拼成标题与正文", () => {
     expect(joinMessages(["修改：调整流程", "- 第一步", "- 第二步"])).toBe("修改：调整流程\n\n- 第一步\n\n- 第二步")
     expect(joinMessages(["修改：单条"])).toBe("修改：单条")
