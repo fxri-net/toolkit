@@ -211,7 +211,7 @@ export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options:
 
   // 逐任务提交的配套提示：一次归档多个任务容易顺手合成一个提交，只提示不阻断
   if (warn && !options.task && doneTasks.length > 1) {
-    warnings.push(`本次同时归档 ${doneTasks.length} 个任务，建议按任务逐个归档（tasks archive --task <唯一键>），以匹配逐任务提交`)
+    warnings.push(`本次同时归档 ${doneTasks.length} 个任务，建议按任务逐个归档（tasks archive --task <唯一键>）以匹配逐任务提交；同日归档块混在一份文件时 task commit 会拒绝跨任务提交`)
   }
 
   // 软告警：完成时间与创建日不一致（日期漂移）、晚于系统时间（时间源错误）、恰为零点整（疑似只填日期被补零）、

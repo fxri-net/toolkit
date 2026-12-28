@@ -365,11 +365,10 @@ export function registerTasksCommands(program: Command): void {
       console.log(line.hint("非交互环境：本次继续归档，未提交块请在提交前处理"))
       return true
     }
-    const choice = await askSelect<"merge" | "split" | "skip">({
+    const choice = await askSelect<"merge" | "skip">({
       message: "如何处置未提交的归档块？",
       choices: [
         { name: "合并同类需求的归档块", value: "merge" },
-        { name: "按任务拆分提交", value: "split" },
         { name: "暂不处理，继续归档（默认）", value: "skip" },
       ],
       default: "skip",
@@ -1528,37 +1527,6 @@ export function registerTasksCommands(program: Command): void {
     .action(async (key: string, options: TasksCommonOptions & { message: string[]; format?: string }) => {
       if (!(await ensureProjectSelected())) return
       const dir = resolveTaskPath(options.dir)
-      // 提交前提示暂存区多块候选：TTY 让用户选择，选合并 / 拆分则停下执行命令，不自动改写
-      const archiveDir = join(dir, "archive").replace(/\\/g, "/")
-      const candidates = checkStagedArchiveCandidates(process.cwd(), archiveDir)
-      if (candidates.length > 0) {
-        console.warn(`⚠️ 暂存区单提交新增多个归档块：${candidates.length} 项`)
-        for (const candidate of candidates) {
-          console.warn(`  ${candidate.file}：${candidate.blocks.join("、")}`)
-          renderArchiveCandidateOptions(candidate)
-        }
-        if (isInteractive()) {
-          const choice = await askSelect<"merge" | "split" | "skip">({
-            message: "如何处置这些归档块？",
-            choices: [
-              { name: "合并同类需求的归档块（推荐）", value: "merge" },
-              { name: "按任务拆分提交", value: "split" },
-              { name: "暂不处理，继续提交", value: "skip" },
-            ],
-            default: "merge",
-          })
-          if (choice === null) {
-            reportCancelled()
-            return
-          }
-          if (choice !== "skip") {
-            console.log(line.hint("请先执行上面的命令处理归档块，再重新提交"))
-            return
-          }
-        } else {
-          console.log(line.hint("非交互环境：默认推荐合并同类需求的归档块；本次继续提交，请在提交前处理"))
-        }
-      }
       try {
         const result = commitTask({ taskDir: dir, key, message: joinMessages(options.message) })
         if (options.format === "json") {

@@ -487,9 +487,9 @@ export function checkArchiveCandidates(cwd: string, range: string, archiveDir = 
     }))
 }
 
-// 整理候选的处置选项：合并同类需求归档块默认推荐，拆分与暂不处理由用户改选
+// 整理候选的处置选项：合并同类需求归档块默认推荐，暂不处理由用户改选
 export interface ArchiveCandidateOption {
-  id: "merge" | "split" | "skip"
+  id: "merge" | "skip"
   label: string
   command: string
   effect: string
@@ -507,13 +507,12 @@ export function archiveCandidateOptions(candidate: ArchiveHistoryCandidate): Arc
       recommended: true,
     },
     {
-      id: "split",
-      label: "按任务拆分提交",
-      command: `git add ${candidate.file} && git commit -m "<任务标题>"`,
-      effect: "每个任务各提交一次，各带一个归档块",
+      id: "skip",
+      label: "暂不处理",
+      command: "",
+      effect: `保留现状并记录原因；若需逐任务提交，先撤回归档改动再按任务逐个 task archive --task 与 task commit（${candidate.file} 无法按文件自动拆分块）`,
       recommended: false,
     },
-    { id: "skip", label: "暂不处理", command: "", effect: "保留现状并记录原因，不进入整理", recommended: false },
   ]
 }
 

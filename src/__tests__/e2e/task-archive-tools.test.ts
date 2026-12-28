@@ -347,9 +347,9 @@ describe("历史落位校验", () => {
     expect(candidates[0]).toMatchObject({ kind: "multi-block", blocks: [NEWER, NEW] })
   })
 
-  it("候选处置选项默认推荐合并，拆分与暂不处理随后", () => {
+  it("候选处置选项默认推荐合并，暂不处理随后", () => {
     const options = archiveCandidateOptions({ commit: null, file: REL, kind: "pending", blocks: [NEW, OLD] })
-    expect(options.map((item) => item.id)).toEqual(["merge", "split", "skip"])
+    expect(options.map((item) => item.id)).toEqual(["merge", "skip"])
     expect(options[0]?.recommended).toBe(true)
     expect(options[0]?.command).toContain("task archive merge")
     expect(options.slice(1).every((item) => !item.recommended)).toBe(true)
