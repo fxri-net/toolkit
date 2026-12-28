@@ -7,7 +7,7 @@ import { runChild, type OutputSink } from "../child-process"
 import { findActiveTask } from "./edit"
 import { findTaskContent, parseRegisteredPaths } from "./commit"
 import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
-import { stampVerified, clearVerifyStamp } from "./verify-stamp"
+import { deliverableFiles, hashFiles, readVerifyStamp, stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
 import { inspectTaskCompleteness } from "./completeness"
 import { waivedGateIds } from "./waivers"
@@ -557,10 +557,22 @@ export async function verifyTask(input: TaskVerifyInput): Promise<TaskVerifyResu
     content = found.content
   }
   if (archived) {
-    stampVerified(cwd, input.key, parseRegisteredPaths(content), input.taskDir)
+    const paths = parseRegisteredPaths(content)
+    const stamp = readVerifyStamp(cwd, input.key)
+    const currentFiles = deliverableFiles(paths, input.taskDir, cwd)
+    const verified = new Set(stamp?.files ?? [])
+    // 归档后不得免检重验：旧戳覆盖文件须未变，当前登记文件须均曾被验收；允许仅缩减错误登记或元数据修正
+    if (!stamp || hashFiles(stamp.files, cwd) !== stamp.hash) {
+      throw new Error("归档后交付文件已变化：不得重新验收；请恢复 active 任务档后重跑 task verify，或新建任务")
+    }
+    const unverifiedNew = currentFiles.filter((file) => !verified.has(file))
+    if (unverifiedNew.length > 0) {
+      throw new Error(`归档后登记范围含未验收文件：${unverifiedNew.join("、")}；不得重新验收，请恢复 active 任务档补齐后重跑 task verify`)
+    }
+    stampVerified(cwd, input.key, paths, input.taskDir)
     return {
       plan: { sources: [], tests: [], docs: false, skills: false, templates: false, unmatched: [] },
-      steps: [{ name: "归档任务验收戳", ok: true, detail: "已按当前登记刷新" }],
+      steps: [{ name: "归档任务验收戳", ok: true, detail: "交付文件与旧戳一致，已按当前登记续用验收戳" }],
       warnings: [],
       ok: true,
     }

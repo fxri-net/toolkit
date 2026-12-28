@@ -326,6 +326,44 @@ describe("任务级提交隔离：提交与边界", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("归档后交付文件内容变化时拒绝免检刷新验收戳", async () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务丁", ["a.txt"], "进行中")
+    stamp(dir, taskDir, "任务丁", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务丁")
+    writeFileSync(join(dir, "a.txt"), "changed\n")
+    await expect(verifyTask({ taskDir, key: "任务丁", cwd: dir })).rejects.toThrow("归档后交付文件已变化")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档后新增未验收登记文件时拒绝刷新验收戳", async () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务丁", ["a.txt"], "进行中")
+    stamp(dir, taskDir, "任务丁", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务丁")
+    const archiveFile = join(taskDir, "archive", "202612", "20261201.md")
+    writeFileSync(archiveFile, readFileSync(archiveFile, "utf8").replace("- 文件：a.txt", "- 文件：a.txt、b.txt"))
+    writeFileSync(join(dir, "b.txt"), "b\n")
+    await expect(verifyTask({ taskDir, key: "任务丁", cwd: dir })).rejects.toThrow("未验收文件")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档后仅元数据变化时可续用验收戳", async () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务丁", ["a.txt"], "进行中")
+    stamp(dir, taskDir, "任务丁", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务丁")
+    const archiveFile = join(taskDir, "archive", "202612", "20261201.md")
+    writeFileSync(archiveFile, `${readFileSync(archiveFile, "utf8")}\n- 元数据修正\n`)
+    const result = await verifyTask({ taskDir, key: "任务丁", cwd: dir })
+    expect(result.ok).toBe(true)
+    expect(result.steps[0]?.detail).toContain("续用验收戳")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("多条提交信息按顺序拼成标题与正文", () => {
     expect(joinMessages(["修改：调整流程", "- 第一步", "- 第二步"])).toBe("修改：调整流程\n\n- 第一步\n\n- 第二步")
     expect(joinMessages(["修改：单条"])).toBe("修改：单条")
