@@ -13,6 +13,7 @@ import { commitTask } from "../../task/commit"
 import { stampVerified } from "../../task/verify-stamp"
 import { markPlanShown } from "../../task/plan"
 import { tempDir } from "../helpers"
+import { archiveTask } from "../support/task-commit-fixtures"
 
 const PLAN = "> 计划：20261202-abcdef123456"
 const POSITION = "> 计划位置：第 1 个（共 1 个）"
@@ -136,6 +137,7 @@ describe("豁免生效", () => {
     writeFileSync(join(dir, "a.txt"), "a\n")
     markPlanShown(dir, "20261202-abcdef123456")
     stampVerified(dir, "豁免提交", ["a.txt"], taskDir)
+    archiveTask(taskDir, "20261201-测试-豁免提交")
     commitTask({ taskDir, key: "豁免提交", message: "修改：提交豁免", cwd: dir })
     expect(git(["log", "-1", "--format=%B"])).toContain("Gate-Waiver: docs-readability")
   })
@@ -218,6 +220,7 @@ describe("提交豁免分支", () => {
     writeFileSync(join(dir, "a.txt"), "a\n")
     markPlanShown(dir, "20261202-abcdef123456")
     stampVerified(dir, "豁免提交", ["a.txt"], taskDir)
+    archiveTask(taskDir, "20261201-测试-豁免提交")
     return { dir, taskDir, key: "豁免提交" }
   }
 

@@ -21,6 +21,7 @@ import { parseRegisteredPaths } from "./registered-paths"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { cacheKeyFor } from "./cache-key"
 import { advanceBase, assertParentUnchanged } from "./commit-guard"
+import { parseArchiveBlocks, renderBlock } from "./archive-block"
 
 export interface TaskCommitInput {
   taskDir: string
@@ -180,6 +181,28 @@ function hasExternalDeliverable(content: string): boolean {
     .some((line) => EXTERNAL_DELIVERABLE_RE.test(line))
 }
 
+// 归档文件与 HEAD 对比的块级变化：本任务归档块是否实际变更，以及是否混入其它任务的增改删
+function analyzeArchiveChange(cwd: string, archiveRel: string, taskKey: string): { ownChanged: boolean; foreignTitles: string[] } {
+  const abs = join(cwd, archiveRel)
+  if (!existsSync(abs)) return { ownChanged: false, foreignTitles: [] }
+  const currentBlocks = parseArchiveBlocks(readFileSync(abs, "utf8")).blocks
+  const head = git(cwd, ["show", `HEAD:${archiveRel}`])
+  const beforeBlocks = head.status === 0 ? parseArchiveBlocks(head.stdout ?? "").blocks : []
+  const before = new Map(beforeBlocks.map((block) => [block.title, renderBlock(block)]))
+  const current = new Map(currentBlocks.map((block) => [block.title, renderBlock(block)]))
+  const changedTitles = new Set<string>()
+  for (const [title, rendered] of current) {
+    if (before.get(title) !== rendered) changedTitles.add(title)
+  }
+  for (const title of before.keys()) {
+    if (!current.has(title)) changedTitles.add(title)
+  }
+  return {
+    ownChanged: changedTitles.has(taskKey),
+    foreignTitles: [...changedTitles].filter((title) => title !== taskKey),
+  }
+}
+
 // 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；active 标记供计划租约判断
 export function findTaskContent(taskDir: string, key: string): { file: string; content: string; active: boolean } {
   try {
@@ -249,22 +272,30 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const { valid: waivers, problems: waiverProblems } = validateGateWaivers(content)
   if (waiverProblems.length > 0) issues.push(...waiverProblems.map((problem) => problem.message))
   const waived = waivedGateIds(content)
-  // 本次提交的归档一致性：含业务面文件时须同时含任务区 archive/ 变更；O(登记路径)，不扫历史。
+  // 本次提交的归档一致性：按实际改动判定，任务区外的登记交付物有改动时须同提交本任务归档块；
   // 绕过 task commit 的手工提交由 CI 的推送范围校验兜底
-  const ARCHIVE_BUSINESS_PREFIXES = ["src/", "skills/", "templates/", "concepts/"]
   const tasksRel = relative(cwd, input.taskDir).split(sep).join("/")
   const isArchivePath = (path: string) => Boolean(tasksRel) && path.startsWith(`${tasksRel}/archive/`)
-  if (!external) {
-    const hasBusiness = scoped.some((path) => ARCHIVE_BUSINESS_PREFIXES.some((prefix) => path.startsWith(prefix)))
-    const hasArchive = scoped.some((path) => isArchivePath(path))
-    if (hasBusiness && !hasArchive) {
-      issues.push("本次提交含业务面文件但没有归档变更：先运行 toolkit task archive，或确认只改文档 / 变更集")
-    }
-    // 仅归档提交：多半是把「过程动作」标成了任务；外部交付物登记后可放行
-    const changed = changedScoped
-    if (tasksRel && changed.length > 0 && changed.every((path) => isArchivePath(path)) && !hasExternalDeliverable(content)) {
-      if (waived.has("archive-only-commit")) warnings.push("已按授权豁免：archive-only-commit")
-      else issues.push("本次提交只有归档变更：无可核验交付物的动作请改用计划表的「过程」行（不建档、不提交）；外部交付物请补一行 - 外部交付物：<平台> / <对象> / <回滚>")
+  // 非 git 项目交给下方 git 状态读取统一归因，避免用空的 git 改动清单误判缺归档
+  if (statusResult.status === 0) {
+    if (active) issues.push("任务尚未归档：先运行 toolkit task archive 再提交")
+    if (!external) {
+      const deliverableChanged = deliverableFiles(changedScoped, input.taskDir, cwd)
+      const archiveChanged = changedScoped.filter(isArchivePath)
+      const deltas = archiveChanged.map((path) => analyzeArchiveChange(cwd, path, taskKey))
+      const hasOwnArchiveChange = deltas.some((delta) => delta.ownChanged)
+      const foreignTitles = [...new Set(deltas.flatMap((delta) => delta.foreignTitles))]
+      if (deliverableChanged.length > 0 && !hasOwnArchiveChange) {
+        issues.push("本次提交没有归档变更：任务归档块须与交付物放在同一提交")
+      }
+      if (foreignTitles.length > 0) {
+        issues.push(`本次提交的归档文件同时变更了其它任务块：${foreignTitles.join("、")}；一次交付提交只带本任务归档与代码，请合并同需求归档或撤回归档后按任务逐个归档提交`)
+      }
+      // 仅归档提交：多半是把「过程动作」标成了任务；外部交付物登记后可放行
+      if (changedScoped.length > 0 && changedScoped.every((path) => isArchivePath(path)) && !hasExternalDeliverable(content)) {
+        if (waived.has("archive-only-commit")) warnings.push("已按授权豁免：archive-only-commit")
+        else issues.push("本次提交只有归档变更：无可核验交付物的动作请改用计划表的「过程」行（不建档、不提交）；外部交付物请补一行 - 外部交付物：<平台> / <对象> / <回滚>")
+      }
     }
   }
   // 开工状态：active 任务已有登记文件改动却仍是待办 / 搁置时阻断；从归档块提交（active=false）跳过

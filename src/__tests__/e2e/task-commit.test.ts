@@ -60,15 +60,15 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("未确认展示")
   })
 
-  it("计划已展示但租约缺失时只提示，不阻断提交", () => {
+  it("计划已展示但租约缺失时归档后提交放行", () => {
     const { dir, taskDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
     markPlanShown(dir, "20261202-abcdef123456")
     stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
-    expect(result.paths).toEqual(["a.txt"])
-    expect(result.warnings.join("\n")).toContain("task plan --show")
+    expect(result.paths).toContain("a.txt")
     // 提交不再产出简报：待交付记录为空
     expect(readPendingReports(dir)).toEqual([])
   })
@@ -81,8 +81,9 @@ describe("任务级提交隔离", () => {
     writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
     markPlanShown(dir, "20261202-abcdef123456")
     stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
-    expect(result.paths).toEqual(["a.txt"])
+    expect(result.paths).toContain("a.txt")
   })
 
   it("交互时保留 commit.gpgsign 配置", () => {
@@ -93,6 +94,7 @@ describe("任务级提交隔离", () => {
     writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"], "进行中", "20261202-abcdef123456")
     markPlanShown(dir, "20261202-abcdef123456")
     stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     vi.mocked(isInteractive).mockReturnValueOnce(true)
     expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow(/gpg|sign|提交失败/i)
   })
@@ -159,7 +161,6 @@ describe("任务级提交隔离", () => {
     writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"])
     writeTask(taskDir, "20261201-测试-任务乙", ["b.txt"])
     const plan = "20261201-abcdef123456"
-    archiveDone(taskDir, "20261201-测试-任务甲", 1, 3, plan, ["a.txt"])
     archiveDone(taskDir, "20261201-测试-任务乙", 2, 3, plan, ["b.txt"])
     const planDir = join(dir, ".toolkit", "cache", "plan")
     mkdirSync(planDir, { recursive: true })
@@ -198,7 +199,7 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("计划表与任务档不一致")
   })
 
-  it("单任务仍在进行中时提交只返回提交摘要，不产出简报", () => {
+  it("单任务归档后提交只返回提交摘要，不产出简报", () => {
     const { dir, taskDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"])
@@ -206,9 +207,10 @@ describe("任务级提交隔离", () => {
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n> 计划：20261201-abcdef123456\n`, "utf8")
     markPlanShown(dir, "20261201-abcdef123456")
     stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.commit).toMatch(/^[0-9a-f]{7,}$/)
-    expect(result.paths).toEqual(["a.txt"])
+    expect(result.paths).toContain("a.txt")
     expect(readPendingReports(dir)).toEqual([])
   })
 

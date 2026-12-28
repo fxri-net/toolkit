@@ -10,7 +10,7 @@ import { cacheKeyFor } from "../../task/cache-key"
 import { readVerifyStamp } from "../../task/verify-stamp"
 import { verifyTask } from "../../task/verify-task"
 import { tempDir } from "../helpers"
-import { makeRepo, stamp, writeTask } from "../support/task-commit-fixtures"
+import { archiveTask, makeRepo, stamp, writeTask } from "../support/task-commit-fixtures"
 
 vi.mock("../../prompts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../prompts")>()
@@ -29,6 +29,7 @@ describe("任务级提交隔离：提交与边界", () => {
     const file = join(taskDir, "active", "202612", "20261201-测试-任务甲.md")
     writeFileSync(file, `${readFileSync(file, "utf8")}\n> 计划位置：第 1 个（共 1 个）；前置：无；后继：无\n`, "utf8")
     stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(readPendingReports(dir)).toEqual([])
     expect(() => assertNoPendingReports(dir)).not.toThrow()
@@ -118,6 +119,7 @@ describe("任务级提交隔离：提交与边界", () => {
       "utf8",
     )
     stamp(dir, taskDir, "任务甲", ["a.txt", ".changeset/demo.md"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
     expect(result.paths).toContain(".changeset/demo.md")
   })
@@ -128,14 +130,78 @@ describe("任务级提交隔离：提交与边界", () => {
     writeFileSync(join(dir, "src", "a.ts"), "export const a = 1\n")
     writeTask(taskDir, "20261201-测试-任务甲", ["src/a.ts"])
     stamp(dir, taskDir, "任务甲", ["src/a.ts"])
-    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("没有归档变更")
+    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("任务尚未归档")
 
-    mkdirSync(join(taskDir, "archive", "202612"), { recursive: true })
-    writeFileSync(join(taskDir, "archive", "202612", "20261201.md"), "# 归档\n")
-    const file = join(taskDir, "active", "202612", "20261201-测试-任务甲.md")
-    writeFileSync(file, readFileSync(file, "utf8").replace("- 文件：src/a.ts", "- 文件：src/a.ts、.tasks/archive/202612/20261201.md"))
-    stamp(dir, taskDir, "任务甲", ["src/a.ts"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     expect(commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir }).paths).toContain(".tasks/archive/202612/20261201.md")
+  })
+
+  it("目录白名单外的登记交付物也须归档后提交", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"])
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("任务尚未归档")
+
+    archiveTask(taskDir, "20261201-测试-任务甲")
+    expect(commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir }).paths).toContain("a.txt")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档先入库后只提交交付物时拒绝", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"])
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
+    commitTask({ taskDir, key: "任务甲", message: "修改：首次提交", cwd: dir })
+
+    writeFileSync(join(dir, "a.txt"), "changed\n")
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：仅交付物", cwd: dir })).toThrow("没有归档变更")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档文件只变更其它任务块时不计入本任务归档变更", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    mkdirSync(join(taskDir, "archive", "202612"), { recursive: true })
+    const archiveFile = join(taskDir, "archive", "202612", "20261201.md")
+    const block = (name: string, file: string, extra = "") =>
+      [`## ${name}`, "", "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00:00", "", `# ${name}`, "", `- 文件：${file}`, extra]
+        .filter((line) => line !== "")
+        .join("\n")
+    writeFileSync(
+      archiveFile,
+      ["# 20261201 归档", "", block("20261201-测试-任务甲", "a.txt"), "", "---", "", block("20261201-测试-任务乙", "b.txt"), ""].join("\n"),
+    )
+    execFileSync("git", ["add", ".tasks/archive/202612/20261201.md"], { cwd: dir })
+    execFileSync("git", ["commit", "-q", "-m", "初始归档"], { cwd: dir })
+
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    writeFileSync(
+      archiveFile,
+      ["# 20261201 归档", "", block("20261201-测试-任务甲", "a.txt"), "", "---", "", block("20261201-测试-任务乙", "b.txt", "\n- 其它变更"), ""].join("\n"),
+    )
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("没有归档变更")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("归档文件同时新增本任务与其它任务块时拒绝提交", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    mkdirSync(join(taskDir, "archive", "202612"), { recursive: true })
+    const archiveFile = join(taskDir, "archive", "202612", "20261201.md")
+    const block = (name: string, file: string) =>
+      [`## ${name}`, "", "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00:00", "", `# ${name}`, "", `- 文件：${file}`].join("\n")
+    writeFileSync(
+      archiveFile,
+      ["# 20261201 归档", "", block("20261201-测试-任务甲", "a.txt"), "", "---", "", block("20261201-测试-任务乙", "b.txt"), ""].join("\n"),
+    )
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("其它任务块")
+    rmSync(dir, { recursive: true, force: true })
   })
 
   it("只提交登记文件，其余改动留在工作区", () => {
@@ -144,8 +210,9 @@ describe("任务级提交隔离：提交与边界", () => {
     writeFileSync(join(dir, "b.txt"), "b\n")
     writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"])
     stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
-    expect(result.paths).toEqual(["a.txt"])
+    expect(result.paths).toEqual(expect.arrayContaining(["a.txt", ".tasks/archive/202612/20261201.md"]))
     expect(result.excluded).toBeGreaterThan(0)
     // 提交成功即删戳
     expect(readVerifyStamp(dir, "任务甲")).toBeNull()
@@ -158,14 +225,15 @@ describe("任务级提交隔离：提交与边界", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("待办任务登记同一文件不阻断提交，进行中任务仍中止", () => {
+  it("待办任务登记同一文件不阻断归档任务提交，进行中任务仍中止", () => {
     const { dir, taskDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(taskDir, "20261201-测试-任务甲", ["a.txt"], "进行中")
     writeTask(taskDir, "20261201-测试-任务乙", ["a.txt"], "待办")
     stamp(dir, taskDir, "任务甲", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务甲")
     const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
-    expect(result.paths).toEqual(["a.txt"])
+    expect(result.paths).toContain("a.txt")
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -195,6 +263,7 @@ describe("任务级提交隔离：提交与边界", () => {
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(taskDir, "20261201-测试-任务丁", ["a.txt"])
     stamp(dir, taskDir, "任务丁", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务丁")
     const result = commitTask({ taskDir, key: "任务丁", message: "修改：提交丁", cwd: dir })
     expect(result.external).toBe(true)
     expect(result.paths).toEqual(["a.txt"])
@@ -282,6 +351,7 @@ describe("任务级提交隔离：提交与边界", () => {
     writeFileSync(join(dir, "a.txt"), "a\n")
     writeTask(taskDir, "20261201-测试-任务己", ["a.txt"])
     stamp(dir, taskDir, "任务己", ["a.txt"])
+    archiveTask(taskDir, "20261201-测试-任务己")
     const result = commitTask({ taskDir, key: "任务己", message: "新增：首次提交", cwd: dir })
     expect(result.commit).toBeTruthy()
     expect(git(["log", "--oneline"]).trim().split("\n")).toHaveLength(1)

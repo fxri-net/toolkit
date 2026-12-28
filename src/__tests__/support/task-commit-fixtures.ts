@@ -75,15 +75,19 @@ export function archiveDone(taskDir: string, name: string, current: number, tota
     "",
   ].join("\n")
   const file = join(taskDir, "archive", "202612", "20261201.md")
-  const previous = existsSync(file) ? readFileSync(file, "utf8") : ""
-  writeFileSync(file, `${previous}\n${body}\n`, "utf8")
+  const previous = existsSync(file) ? readFileSync(file, "utf8").trimEnd() : "# 20261201 归档"
+  writeFileSync(file, `${previous}\n\n---\n\n${body}\n`, "utf8")
 }
 
 // 归档：把 active 任务移到 archive 块，模拟真实收尾顺序（归档后提交）
 export function archiveTask(taskDir: string, name: string): void {
   const active = join(taskDir, "active", "202612", `${name}.md`)
   const content = readFileSync(active, "utf8")
+  const body = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim()
   rmSync(active)
   mkdirSync(join(taskDir, "archive", "202612"), { recursive: true })
-  writeFileSync(join(taskDir, "archive", "202612", "20261201.md"), `## ${name}\n\n${content}\n`)
+  writeFileSync(
+    join(taskDir, "archive", "202612", "20261201.md"),
+    `# 20261201 归档\n\n## ${name}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00:00\n\n${body}\n`,
+  )
 }
