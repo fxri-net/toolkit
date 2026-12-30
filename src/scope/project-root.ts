@@ -273,7 +273,7 @@ export function inferWorkspaceProject(info: ProjectInfo): WorkspaceChoice | null
 }
 
 // 工作区候选清单文案：写命令拒绝与只读提示共用，避免两处措辞漂移
-// detailed 时附未提交改动数与是否已初始化，供 AI 一轮选定（每仓起一次 git）
+// detailed 时附未提交改动数与是否已初始化，供 AI 一轮选定（每个仓库起一次 git）
 export function workspaceRepoLines(repos: WorkspaceRepo[], detailed = false): string[] {
   return repos.map((repo) => {
     const mark = detailed

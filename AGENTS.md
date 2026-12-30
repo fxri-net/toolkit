@@ -4,7 +4,7 @@
 
 ## 能力变更多面真实一致（强制质量门）
 
-任何影响对外行为的变更——新增 / 修改 / 删除 CLI 命令、参数、输出与告警口径、skills 与 concepts 内容、文档中对其的结构性描述——在任务归档前必须完成多面复核（最少两个面即成立），与 `node dist/cli.js task check` 同为不可绕过的质量门。面清单与每面的操作细节见项目公约 C-60（`.toolkit/charter/common.md`），本文件只留要求与指针。
+任何影响对外行为的变更——新增 / 修改 / 删除 CLI 命令、参数、输出与告警口径、skills 与 concepts 内容、文档中对其的结构性描述——在任务归档前必须完成多面复核（最少两个面即成立），与 `node dist/cli.js task check` 同为不可绕过的质量门。面清单与逐面的操作细节见项目公约 C-60（`.toolkit/charter/common.md`），本文件只留要求与指针。
 
 项目公约同步：修改 AGENTS、`docs/rules/` 或 skills 条文时，同步检查 `.toolkit/charter/index.md` 索引行与 `.toolkit/charter/history.md` 留痕；读取与写入细则见 `skills/fxri-plan-task/references/charter-maintenance.md`，本文件不复述读取路径。
 

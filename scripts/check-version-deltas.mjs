@@ -39,7 +39,7 @@ function git(...params) {
     return null
   }
 }
-// 同一版本修订内的文件内容与提交说明在一次检查内只读一次；修订内容按树一次性批量读取，避免每面各起 git show
+// 同一版本修订内的文件内容与提交说明在一次检查内只读一次；修订内容按树一次性批量读取，避免逐面各起 git show
 const treeCache = new Map()
 const commitCache = new Map()
 function loadRevision(rev) {
