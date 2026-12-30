@@ -3,7 +3,7 @@ name: fxri-plan-task
 description: 改动留痕：本次任务需要出计划表或会产生真实改动（文件、平台配置、数据、文档）时，在出表或动手前使用本技能，用任务档记录方案、计划与归档，单文件小改走轻量档。不适用于：只读查询、纯问答、没有交付物改动的讨论。
 license: MIT
 metadata:
-  version: "1.14.184"
+  version: "1.14.185"
   tier: core
   previousNames: ["fxri-plan-to-task"]
   type: practice
@@ -15,7 +15,7 @@ metadata:
 
 # 方案落盘：任务建档与归档
 
-> 本技能版本 1.14.184（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
+> 本技能版本 1.14.185（随 @fxri/toolkit 同批分发）。被问版本时即报此值（不读磁盘、不跑 CLI）；与 `toolkit skill status --session` 的预检结果不一致时重读技能正文（技能源见 `toolkit skill status`）。
 
 ## 何时使用
 
@@ -76,7 +76,7 @@ metadata:
 
 ### 展示协议与方案态
 
-- 展示协议与计划表见 `references/plan-table.md` 与 `references/report.md`：讨论表不替代本表，方案确认后、建档前必须重出，任务粒度不约束发版范围；未贴不得确认，已展示不得重贴，贴完表不得结束本轮。
+- 展示协议、任务分解与计划表见 `references/plan-table.md` 与 `references/report.md`：讨论表不替代本表，方案确认后、建档前必须重出，任务粒度不约束发版范围；未贴不得确认，已展示不得重贴，贴完表不得结束本轮。
 - 方案态决策点推荐表见 `references/plan-modes.md`：不确定项给「项 | 推荐 | 理由」，不把开放问题原样抛回。
 
 ### 1. 动手前置：全部任务建档（所有交付物改动前必做）
@@ -131,8 +131,7 @@ metadata:
 
 ### 5.5 任务级规范沉淀（归档后执行）
 
-- 读项目公约（只读 `index.md`，按命中归属读分册；多层层级从目标路径祖先链叠加，冲突取最内层），判断是否产出可升格规范：用户明确要求把某做法长期固定为规则的（示例非穷举，按语义判定）、与既有规范重复印证的决策；无候选 → **完全静默**
-- 有候选 → 先问「哪些任务会遇到这条」（跨面归 `common`，否则归主题 / 端分册，`common` 不作暂存区）→ 输出给用户确认 → 写索引行（稳定 ID `C-<n>`）并把条文归位；语义修订、退休与存量迁移按 `charter-maintenance.md` / `charter-migration.md`，一次性决策留在任务正文
+见 `references/charter-maintenance.md`「任务级规范沉淀」；无候选完全静默。
 
 ### 6. 收尾边界
 

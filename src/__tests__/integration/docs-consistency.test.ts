@@ -638,6 +638,16 @@ describe("文档一致性：可见输出收尾", () => {
     expect(readDoc("skills/fxri-plan-task/SKILL.md"), "SKILL 入口未写贴完表不得结束本轮").toContain("贴完表不得结束本轮")
   })
 
+  it("技能入口保留任务分解指针且 5.5 整节下沉不丢失", () => {
+    const skill = readDoc("skills/fxri-plan-task/SKILL.md")
+    expect(skill, "SKILL 入口未恢复任务分解指针").toContain("展示协议、任务分解与计划表见")
+    expect(skill, "SKILL 入口仍承载 5.5 详情").not.toContain("哪些任务会遇到这条")
+    expect(skill, "SKILL 入口缺少 5.5 下沉指针").toContain("references/charter-maintenance.md`「任务级规范沉淀」")
+    const maintenance = readDoc("skills/fxri-plan-task/references/charter-maintenance.md")
+    expect(maintenance, "charter-maintenance 未承接 5.5 原文").toContain("哪些任务会遇到这条")
+    expect(maintenance, "charter-maintenance 未承接完全静默").toContain("完全静默")
+  })
+
   it("展示协议同类措辞不再指示贴后停轮或放本轮末尾", () => {
     const taskCmd = readDoc("src/commands/task.ts")
     expect(taskCmd, "task add 提示仍在指示贴后停轮").not.toContain("贴后不得再调工具")
