@@ -65,7 +65,7 @@ export function resolveTaskDirInfo(cliValue?: string, cwd = process.cwd()): Task
   return { dir, projectRoot: project.root, configured: setting.configured, legacyDir, legacyExists }
 }
 
-// 旧目录兼容提示：每个旧目录每进程只提示一次，走 stderr 避免污染 JSON 标准输出
+// 旧目录兼容提示：每个旧目录每个进程只提示一次，走 stderr 避免污染 JSON 标准输出
 const warnedLegacy = new Set<string>()
 function emitLegacyTasksNotice(legacyDir: string | null, legacyExists: boolean): void {
   if (!legacyDir || !legacyExists || warnedLegacy.has(legacyDir)) return

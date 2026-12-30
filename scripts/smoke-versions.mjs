@@ -209,7 +209,7 @@ async function smoke(version, tarball) {
   if (!node) return { ok: false, error: `未找到 Node ${version} 可执行文件（检查各版本管理器安装目录）` }
   const dir = mkdtempSync(join(tmpdir(), `fxts-matrix-${version}-`))
   try {
-    // 每版本独立临时 HOME：不读用户 .toolkitrc.json 与用户级技能缓存，并行运行也不争用同一份缓存
+    // 每个版本独立临时 HOME：不读用户 .toolkitrc.json 与用户级技能缓存，并行运行也不争用同一份缓存
     // 关闭更新检查：后台 worker 会在 CLI 退出后写缓存，与临时目录清理竞争导致删除失败
     const home = join(dir, "home")
     mkdirSync(home)

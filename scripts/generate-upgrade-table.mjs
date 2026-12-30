@@ -10,7 +10,7 @@ const REGISTRY = "src/command-registry.ts"
 // 已移除命令无别名，单独放在升级页置顶表，不混入「已改名」生成段
 const REMOVED = new Set(["usage rule"])
 
-// 从注册表源码提取旧路径与弃用目标：每条目一行，按行解析比整体求值更稳。
+// 从注册表源码提取旧路径与弃用目标：每个条目一行，按行解析比整体求值更稳。
 // 不变量：解析条数（含 REMOVED 跳过项）必须等于源码中 deprecatesTo: 的出现次数——换行或调序时显式报错而非静默少行
 function readMigrationRows(text = readFileSync(REGISTRY, "utf8")) {
   const rows = []

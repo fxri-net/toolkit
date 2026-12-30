@@ -495,7 +495,11 @@ describe("文档一致性：单次交付提交口径", () => {
   it("现行载体不再残留允许多次提交的旧口径", () => {
     const spec = readDoc("skills/fxri-plan-task/references/task-spec.md")
     expect(spec, "task-spec 仍残留允许多次").not.toContain("提交随收尾执行，允许多次")
-    expect(spec, "task-spec 缺跨任务的单次口径").toContain("每任务一次交付提交，跨任务可多次")
+    expect(spec, "task-spec 缺跨任务的单次口径").toContain("每个任务一次交付提交，跨任务可多次")
+    expect(spec, "task-spec 仍写每任务").not.toContain("每任务")
+    expect(spec, "task-spec 仍写每计划").not.toContain("每计划")
+    expect(spec, "task-spec 缺每个任务表述").toContain("每个任务完成")
+    expect(spec, "task-spec 缺每个计划表述").toContain("每个计划从 R1 起")
     const recap = readDoc("skills/fxri-plan-recap/SKILL.md")
     expect(recap, "recap 仍残留至少一次提交、允许多次").not.toContain("至少一次提交、允许多次")
     expect(recap, "recap 缺单次交付提交口径").toContain("一个任务一次交付提交")
