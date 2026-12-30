@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
+  REVISION_LINE_RE,
   isRecognizableCompleted,
   normalizeBlockBody,
   normalizeCompleted,
@@ -31,8 +32,6 @@ export interface MergeResult {
 
 // 过程摘要小节标题；块内只允许这一节由工具渲染追加
 const SUMMARY_HEADING = "## 过程摘要"
-// 事实更正追加行：归档块不可变，唯一例外是正文末尾追加此形态的修订记录（与任务规范一致）
-const REVISION_LINE_RE = /^-\s*修订记录：/
 // 完成时间与提交时间允许的时钟漂移（秒）：秒级取值仍可能有对齐误差，10 分钟内的偏差不判为未来记录
 const COMPLETED_SKEW_SECONDS = 600
 // 条目形态：`{结论}：{被吸收完整标题} → {终态完整标题}`

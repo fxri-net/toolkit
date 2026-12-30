@@ -21,7 +21,7 @@ import { parseRegisteredPaths } from "./registered-paths"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { cacheKeyFor } from "./cache-key"
 import { advanceBase, assertParentUnchanged } from "./commit-guard"
-import { parseArchiveBlocks, renderBlock } from "./archive-block"
+import { isRevisionOnlyAppend, parseArchiveBlocks, renderBlock } from "./archive-block"
 
 export interface TaskCommitInput {
   taskDir: string
@@ -181,21 +181,29 @@ function hasExternalDeliverable(content: string): boolean {
     .some((line) => EXTERNAL_DELIVERABLE_RE.test(line))
 }
 
-// 归档文件与 HEAD 对比的块级变化：本任务归档块是否实际变更，以及是否混入其它任务的增改删
+// 归档文件与 HEAD 对比的块级变化：本任务归档块是否实际变更，以及是否混入其它任务的增改删；
+// 其它任务既有块仅向正文末尾追加修订记录（事实更正）不计入混入，其余任何改动仍拒绝
 function analyzeArchiveChange(cwd: string, archiveRel: string, taskKey: string): { ownChanged: boolean; foreignTitles: string[] } {
   const abs = join(cwd, archiveRel)
   if (!existsSync(abs)) return { ownChanged: false, foreignTitles: [] }
   const currentBlocks = parseArchiveBlocks(readFileSync(abs, "utf8")).blocks
   const head = git(cwd, ["show", `HEAD:${archiveRel}`])
   const beforeBlocks = head.status === 0 ? parseArchiveBlocks(head.stdout ?? "").blocks : []
-  const before = new Map(beforeBlocks.map((block) => [block.title, renderBlock(block)]))
-  const current = new Map(currentBlocks.map((block) => [block.title, renderBlock(block)]))
+  const beforeByTitle = new Map(beforeBlocks.map((block) => [block.title, block]))
+  const currentByTitle = new Map(currentBlocks.map((block) => [block.title, block]))
   const changedTitles = new Set<string>()
-  for (const [title, rendered] of current) {
-    if (before.get(title) !== rendered) changedTitles.add(title)
+  for (const [title, block] of currentByTitle) {
+    const prev = beforeByTitle.get(title)
+    if (!prev) {
+      changedTitles.add(title)
+      continue
+    }
+    if (renderBlock(prev) === renderBlock(block)) continue
+    if (title !== taskKey && isRevisionOnlyAppend(prev, block)) continue
+    changedTitles.add(title)
   }
-  for (const title of before.keys()) {
-    if (!current.has(title)) changedTitles.add(title)
+  for (const title of beforeByTitle.keys()) {
+    if (!currentByTitle.has(title)) changedTitles.add(title)
   }
   return {
     ownChanged: changedTitles.has(taskKey),

@@ -244,6 +244,22 @@ export function normalizeBlockBody(body: string, title?: string): string {
   return normalizeMetadataBlockquote(normalizeHeadingSpacing(body.replace(/\r\n/g, "\n")), title).trim()
 }
 
+// 事实更正追加行：归档块不可变，唯一例外是正文末尾追加此形态的修订记录（与任务规范一致）
+export const REVISION_LINE_RE = /^-\s*修订记录：/
+
+// 既有块是否仅在正文末尾追加了修订记录行（标题与元数据行未变、其余正文未改），供提交门禁与归档维护共用
+export function isRevisionOnlyAppend(before: ArchiveBlockInfo, after: ArchiveBlockInfo): boolean {
+  if (before.title !== after.title) return false
+  if ((before.metaLine ?? "") !== (after.metaLine ?? "")) return false
+  const oldBody = normalizeBlockBody(before.body, before.title)
+  const newBody = normalizeBlockBody(after.body, after.title)
+  if (newBody === oldBody) return false
+  if (!newBody.startsWith(oldBody)) return false
+  const rest = newBody.slice(oldBody.length).trim()
+  if (!rest) return false
+  return rest.split("\n").every((line) => line.trim() === "" || REVISION_LINE_RE.test(line.trim()))
+}
+
 // 组装块文本（无元数据行且无可识别完成时间时，保持无元数据行的原始结构，避免为垃圾串生成伪造元数据行）；
 // 既有元数据行的完成时间随本次重写归一为秒，写入即自愈，不额外全量扫描
 export function renderBlock(b: ArchiveBlockInfo): string {
