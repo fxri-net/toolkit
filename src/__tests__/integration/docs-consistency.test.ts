@@ -105,6 +105,12 @@ describe("文档一致性：规划态与执行态分离", () => {
       expect(text, `${file} 缺少讨论框架优先`).toContain("讨论框架优先")
       expect(text, `${file} 缺少混合需求默认讨论或拆分确认`).toMatch(/混合[\s\S]{0,40}(默认讨论|拆分)/)
     }
+    const gate = readDoc("skills/fxri-plan-task/references/gate-auth.md")
+    expect(gate, "gate-auth 未承接开工记录形态表").toContain("原话只保留 frontmatter 上方一行")
+    expect(gate, "gate-auth 形态表缺无需执行行").toContain("意图判定：无需执行")
+    const spec = readDoc("skills/fxri-plan-task/references/task-spec.md")
+    expect(spec, "task-spec 仍重复开工记录形态表").not.toContain("意图判定：无需执行")
+    expect(spec, "task-spec 缺开工记录指针").toContain("开工记录的形态表与要求见 `gate-auth.md` §六")
   })
 
   it("规则层与发版技能都写明「不可逆动作须指令明确且对象唯一」", () => {
