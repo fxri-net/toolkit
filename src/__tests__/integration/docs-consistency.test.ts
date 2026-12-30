@@ -491,6 +491,17 @@ describe("文档一致性：收尾链单一真源", () => {
   })
 })
 
+describe("文档一致性：单次交付提交口径", () => {
+  it("现行载体不再残留允许多次提交的旧口径", () => {
+    const spec = readDoc("skills/fxri-plan-task/references/task-spec.md")
+    expect(spec, "task-spec 仍残留允许多次").not.toContain("提交随收尾执行，允许多次")
+    expect(spec, "task-spec 缺跨任务的单次口径").toContain("每任务一次交付提交，跨任务可多次")
+    const recap = readDoc("skills/fxri-plan-recap/SKILL.md")
+    expect(recap, "recap 仍残留至少一次提交、允许多次").not.toContain("至少一次提交、允许多次")
+    expect(recap, "recap 缺单次交付提交口径").toContain("一个任务一次交付提交")
+  })
+})
+
 describe("文档一致性：进度汇报", () => {
   it("技能入口与 report 参考写死进度汇报的三种形态，并只指向单一交付规则", () => {
     for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/report.md"]) {
