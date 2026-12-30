@@ -38,7 +38,7 @@
 | C-40 | 文档信息架构 | 写文档页面时：按读者任务组织、单页体量有上限、四段模板；细则见技能 fxri-writing-docs | docs | [fxri-writing-docs](../../skills/fxri-writing-docs/SKILL.md)、[docs.md](./docs.md) |
 | C-41 | AI 优先 | 设计输出与文档时：先保证可解析、可自动化，再兼顾人的可读性；每项能力过「发现 / 解析 / 兜底」三问，各留一条 AI 路径与人工兜底 | common | [common.md](./common.md) |
 | C-42 | 多系统与多 Shell | 写命令或平台分支时：平台差异只进适配层，两平台各有单测，文档给多平台写法 | platform | [platform.md](./platform.md) |
-| C-43 | 段落级可读性 | 写正文段落时：一段一行、渲染段与逻辑句分号上限指向 `scripts/check-docs-readability.mjs` 常量、中文排版不留多余空格且链接与中英边界留空格、并列 ≥5 改列表 | docs | [docs.md](./docs.md) |
+| C-43 | 段落级可读性 | 写正文段落时：一段一行、渲染段与逻辑句分号上限指向 `scripts/check-docs-readability.mjs` 常量、中文排版不留多余空格且链接与中英边界留空格、并列 ≥5 改列表、正文不用省略量词的压缩写法（引文与反例除外） | docs | [docs.md](./docs.md) |
 | C-44 | 自检脚本配假现场 | 改 `scripts/check-*.mjs` 时：每个新增或修改的校验都要有假现场用例（合规通过 / 违规报出），容错分支同样要锁 | testing | [testing.md](./testing.md) |
 | C-45 | 命名与封装统一 | 写代码或命名时：能力模块单数、层 / 集合与语义复数，JSON 数组复数非数组对象单数；内部改名不留旧名，用户配置改名须兼容迁移并告警、写明移除版本且不无限期保留；细则见 common.md | common | [common.md](./common.md) |
 | C-46 | 运行时版本基线 | 写代码时：以 engines 为唯一基线、只用基线已稳定 API、最低版本须有 CI 回归入口、类型声明与基线一致 | platform | [platform.md](./platform.md) |
@@ -65,7 +65,7 @@
 | C-70 | 清单排序 | 写清单或新增条目时：参考面按稳定键升序、发现面按任务分组、主题面组序声明、相关度面按声明维度、生成物交生成器；同一对象跨面同序，命令域序取 `DOMAIN_ORDER`，豁免登记台账 | common | 概念「清单排序」（`concepts/catalog.json`）、`scripts/order-policy.mjs`、`scripts/check-order.mjs` |
 | C-71 | 分发音源与本仓薄壳 | 退役本仓内部复述时：先判三问，替代物须可被任务触发加载，概念不算载体，索引保留路由句；指针须可解析 | common | [common.md](./common.md) |
 | C-72 | 规则通用性与可选标注 | 写规则文本时：只写判据与指针，不写机制已强制行为、实现细节与一次性理由，写入前过四问；部分项目步骤标【可选】 | common | [common.md](./common.md) |
-| C-73 | 分发技能实现中立 | 写随包技能时：入口与 references 只写角色、判据与占位符，不写本仓源码标识与参数开关；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skill/lint.ts` |
+| C-73 | 分发技能实现中立 | 写随包技能时：入口与 references 只写角色、判据与占位符，不写本仓源码标识、参数开关与单一宿主系统约束（宿主专用技能不受限）；细则见技能 fxri-writing-skill | common | [fxri-writing-skill](../../skills/fxri-writing-skill/SKILL.md)、`src/skill/lint.ts` |
 | C-74 | 命令归属 | 新增概念配套能力时：一级命令只留工具主业务，概念配套工具统一进 `toolkit concept run <id> <action>`；只读动作直接执行，写动作默认预览并需 `--write` | common | [common.md](./common.md) |
 | C-75 | 本仓技能使用 | 维护本仓技能安装或执行命令时：以 skills/ 为唯一真源，全局安装，本仓内用 node dist/cli.js 执行；细则见 hygiene.md | hygiene | [hygiene.md](./hygiene.md) |
 | C-76 | 任务状态分类单源与穷尽 | 改任务状态或分类时：全部维度只在 `src/task/types.ts` 的 `STATUS_TRAITS` 单源声明并派生具名集合，新增状态不补分类编译失败；业务模块禁内联状态分类，穷尽 / 互斥 / 禁内联由机检守护 | common | `src/task/types.ts`、`src/__tests__/integration/status-classification.test.ts` |

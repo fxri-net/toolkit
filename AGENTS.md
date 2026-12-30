@@ -43,7 +43,7 @@
 技能以仓库 `skills/` 为唯一真源；本仓开发时统一装到全局技能目录，不维护项目面副本。项目公约数据在 `.toolkit/charter/`，由全局技能 `fxri-base-charter` 按目标路径祖先链路由读取，不由 `task init` 自动创建。
 
 - 会话开始或使用技能前跑 `node dist/cli.js skill status --session`；会话已加载版本低于仓库版本时重读 `skills/<name>/SKILL.md`。
-- 技能新增、删除、改名或 description 变更后，用 `pnpm dev skill install` 安装到全局技能目录。
+- 技能内容或元数据变更后，用 `pnpm dev skill install` 同步到全局技能目录，并用 `node dist/cli.js skill status --session` 核对（用户明确要求不装全局或环境不可写时除外，在回报中说明）。
 - 规则：`.trae/rules/git-commit-message.md` 由规则同步生成，勿手改；`.trae/rules/agents.md` 是指向本文件的薄壳。
 - CLI：技能正文与全局规则里的 `toolkit <子命令>` 在本仓一律替换为 `node dist/cli.js <子命令>`；改 `src/` 后先 `pnpm build`。
 
