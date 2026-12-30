@@ -502,6 +502,21 @@ describe("文档一致性：单次交付提交口径", () => {
   })
 })
 
+describe("文档一致性：展示确认措辞不自证已贴", () => {
+  it("CLI 与文档统一为标记已确认口径，不再声称已贴入回复正文", () => {
+    const taskCmd = readDoc("src/commands/task.ts")
+    expect(taskCmd, "task.ts 帮助仍声称已贴入回复正文").not.toContain("标记计划表已贴入回复正文")
+    expect(taskCmd, "task.ts 回显仍声称已标记已展示").not.toContain("已标记已展示")
+    expect(taskCmd, "task.ts 缺少标记已确认口径").toContain("标记计划表已确认")
+    const cliDoc = readDoc("docs/cli/task.md")
+    expect(cliDoc, "docs/cli/task.md 仍写标记已展示").not.toContain("标记已展示")
+    expect(cliDoc, "docs/cli/task.md 仍声称已贴入回复正文").not.toContain("确认已贴入回复正文")
+    const guide = readDoc("docs/guide/tasks.md")
+    expect(guide, "任务指南仍写已展示，待确认").not.toContain("已展示，待确认")
+    expect(guide, "任务指南仍写不自动标记已展示").not.toContain("不自动标记已展示")
+  })
+})
+
 describe("文档一致性：进度汇报", () => {
   it("技能入口与 report 参考写死进度汇报的三种形态，并只指向单一交付规则", () => {
     for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-task/references/report.md"]) {

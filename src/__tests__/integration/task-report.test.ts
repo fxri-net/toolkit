@@ -77,7 +77,7 @@ describe("待交付汇报交付", () => {
     seed(dir, "20261201-测试-任务甲", [line], "2026-12-01T01:00:00.000Z")
     presentPendingReport(dir)
     expect(() => markReportShown(dir)).toThrow("缺少 --pasted")
-    expect(() => markReportShown(dir, undefined, "进度：2/2")).toThrow("未完整贴出")
+    expect(() => markReportShown(dir, undefined, "进度：2/2")).toThrow("与打印不一致")
     expect(readPendingReports(dir)).toHaveLength(1)
   })
 

@@ -1080,12 +1080,12 @@ export function registerTasksCommands(program: Command): void {
   // 计划表：固定列渲染到 .toolkit/cache/plan，保留 24 小时供校验；--show 重印并续租
   tasksCmd
     .command("plan")
-    .description("渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show / resume 只重印不标记已展示；JSON 含 notePath（便笺）")
+    .description("渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show / resume 只重印不标记已确认；JSON 含 notePath（便笺）")
     .option("--row <row>", "计划行（可重复）：需求ID|工作项|原始指令|类型|授权|状态", collectRow, [])
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
-    .option("--shown <hash>", "标记计划表已贴入回复正文：须同时提供 --pasted <表格原文>，与缓存表逐字一致")
-    .option("--pasted <text>", "确认展示时必填：已贴入回复的完整计划表原文，须与打印表格逐字一致")
-    .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用；不自动标记已展示）")
+    .option("--shown <hash>", "标记计划表已确认：须同时提供 --pasted <表格原文>，与缓存表逐字一致（只证文本一致、不证已贴入回复）")
+    .option("--pasted <text>", "确认时必填：与打印表格逐字一致的完整计划表原文")
+    .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用；不自动标记已确认）")
     .option("--revise <hash>", "修订已有计划：沿用计划标识重写表格；非状态列变化时作废展示标记，仅状态变化保留确认")
     .option("--merge-into <hash>", "合并计划：把 --from 的计划行并入目标计划（标题须唯一）")
     .option("--from <hash>", "被合并的来源计划（可重复，与 --merge-into 配合）", collectValue, [])
@@ -1106,14 +1106,14 @@ export function registerTasksCommands(program: Command): void {
             throw new Error(`计划表 --shown 须同时提供 --pasted <表格原文>：先贴出完整表格，再原样传入`)
           }
           if (!samePlanPasted(table, options.pasted)) {
-            throw new Error(`--pasted 与计划表不一致：先原样贴出完整表格再运行 --shown --pasted，未标记已展示`)
+            throw new Error(`--pasted 与计划表不一致：先原样贴出完整表格再运行 --shown --pasted，未标记已确认`)
           }
           markPlanShown(cwd, hash)
           if (options.format === "json") {
             printJson(jsonEnvelope({ command: "task plan", data: { shown: true, hash, id: planIdFor(cwd, hash) } }))
             return
           }
-          console.log(line.ok(`已标记已展示：${planIdFor(cwd, hash)}`))
+          console.log(line.ok(`已标记已确认：${planIdFor(cwd, hash)}`))
           return
         }
         if (options.show) {
@@ -1190,7 +1190,7 @@ export function registerTasksCommands(program: Command): void {
         }
         // 同一计划已贴过正文时只提示，不再重复打印；机器读取不受抑制
         if (!options.revise && options.format !== "json" && isPlanShown(cwd, hash)) {
-          console.log(line.hint(`已展示：${planIdFor(cwd, hash)}（如需重印用 toolkit task plan --show <hash>）`))
+          console.log(line.hint(`已确认：${planIdFor(cwd, hash)}（如需重印用 toolkit task plan --show <hash>）`))
           return
         }
         sweepPlanTemps(cwd, collectReferencedPlanHashes(dir))
@@ -1544,9 +1544,9 @@ export function registerTasksCommands(program: Command): void {
       }
     })
 
-  addTasksCommonOptions(tasksCmd.command("report [task]").description("汇报：打印待交付汇报；贴入回复正文后 --shown 删除记录"))
-    .option("--shown [task]", "确认已贴入回复正文并删除待交付记录（须先打印；只有一个时可省略任务键）")
-    .option("--pasted <text>", "确认展示时必填：已贴入回复的完整正文，须与打印正文逐字一致")
+  addTasksCommonOptions(tasksCmd.command("report [task]").description("汇报：打印待交付汇报；贴入回复正文后 --shown 标记确认并删除记录"))
+    .option("--shown [task]", "标记已确认并删除待交付记录（须先打印；只校验传入正文与打印逐字一致；只有一个时可省略任务键）")
+    .option("--pasted <text>", "确认时必填：与打印正文逐字一致的完整正文")
     .option("--format <format>", "输出格式（json，输出到 stdout；返回 data.items）")
     .action((task: string | undefined, options: TasksCommonOptions & { shown?: string | boolean; pasted?: string; format?: string }) => {
       const cwd = process.cwd()
@@ -1556,7 +1556,7 @@ export function registerTasksCommands(program: Command): void {
         process.exitCode = 1
         return
       }
-      // 标记已展示：确认已贴入回复正文后才删除；未打印过拒绝
+      // 标记已确认：传入正文与打印逐字一致后删除待交付记录；未打印过拒绝
       if (options.shown !== undefined) {
         const shownKey = typeof options.shown === "string" ? options.shown : task
         try {
@@ -1566,7 +1566,7 @@ export function registerTasksCommands(program: Command): void {
           } else if (shown.length === 0) {
             console.log("无待交付汇报")
           } else {
-            console.log(`已确认展示并清除待交付：${shown.join("、")}`)
+            console.log(`已标记已确认并清除待交付：${shown.join("、")}`)
           }
         } catch (e) {
           console.error(`⚠️ ${(e as Error).message}`)
@@ -1593,7 +1593,7 @@ export function registerTasksCommands(program: Command): void {
         }
         // 同一记录已打印过：不再重复输出正文，只提示等待确认
         if (presented.alreadyPrinted) {
-          console.error(`【提示】已展示，待确认：${presented.task}；确认后运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`)
+          console.error(`【提示】已打印，待确认：${presented.task}；确认后运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`)
           return
         }
         console.log(formatReportText(presented.reportText))

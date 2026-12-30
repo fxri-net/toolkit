@@ -2797,8 +2797,8 @@ Commands:
                                刷新钩子；项目公约由 toolkit charter init 显式创建）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   plan [options]               渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show /
-                               resume 只重印不标记已展示；JSON 含 notePath（便笺）
-  report [options] [task]      汇报：打印待交付汇报；贴入回复正文后 --shown 删除记录
+                               resume 只重印不标记已确认；JSON 含 notePath（便笺）
+  report [options] [task]      汇报：打印待交付汇报；贴入回复正文后 --shown 标记确认并删除记录
   resume [options] <key>       恢复执行：重印任务登记的计划表并续租
   review [options]             任务取证：只读输出重复候选 / 校验证据 / 计划一致性 / 触达面命中，供复核与建档使用
   stats [options]              任务统计：周期 / 滞留 / 吞吐

@@ -1,4 +1,4 @@
-// 待交付汇报的展示与确认：归档后打印并标记已打印，贴入回复正文后 --shown 才删除记录
+// 待交付汇报的展示与确认：归档后打印并标记已打印，确认正文与打印逐字一致后 --shown 才删除记录
 import { rmSync } from "node:fs"
 import { markPendingReportPrinted, readPendingReports, writePendingReport, type PendingReportRecord } from "./commit"
 import { buildReport, renderReport } from "./brief"
@@ -26,11 +26,11 @@ function selectPendingReports(items: PendingReportRecord[], key?: string): Pendi
 export interface PresentedReport {
   task: string
   reportText: string[]
-  // true 表示此前已打印过：本次只提示「已展示，待确认」，不重复输出正文
+  // true 表示此前已打印过：本次只提示「已打印，待确认」，不重复输出正文
   alreadyPrinted: boolean
 }
 
-// 展示待交付汇报：首次打印并标记已打印，不删除；重复调用只返回已展示标记
+// 展示待交付汇报：首次打印并标记已打印，不删除；重复调用只返回已打印标记
 export function presentPendingReport(cwd: string, key?: string): PresentedReport | null {
   const items = readPendingReports(cwd)
   if (items.length === 0) return null
@@ -40,7 +40,7 @@ export function presentPendingReport(cwd: string, key?: string): PresentedReport
   return { task: target.task, reportText: target.reportText, alreadyPrinted }
 }
 
-// 确认已贴入回复正文：必须已打印，且 pasted 与记录正文逐字一致；一致才删除记录
+// 标记已确认：必须已打印，且 pasted 与打印正文逐字一致；一致才删除记录
 export function markReportShown(cwd: string, key?: string, pasted?: string): string[] {
   const items = readPendingReports(cwd)
   if (items.length === 0) return []
@@ -51,14 +51,14 @@ export function markReportShown(cwd: string, key?: string, pasted?: string): str
   }
   const expectedLines = targets[0]!.reportText.length
   if (pasted === undefined || normalizePasted(pasted) === "") {
-    throw new Error(`缺少 --pasted：把已贴入回复的完整正文原样传入（共 ${expectedLines} 行）后再确认`)
+    throw new Error(`缺少 --pasted：把与打印正文逐字一致的完整正文原样传入（共 ${expectedLines} 行）后再确认`)
   }
   for (const item of targets) {
     const expected = normalizePasted(item.reportText.join("\n\n"))
     if (normalizePasted(pasted) !== expected) {
       const last = item.reportText.at(-1) ?? ""
       throw new Error(
-        `汇报正文未完整贴出：${item.task} 共 ${item.reportText.length} 行，最后一行以「${last.slice(0, 6)}…」开头；把完整正文原样传入 --pasted 后重试，记录未删除`,
+        `汇报正文与打印不一致：${item.task} 共 ${item.reportText.length} 行，最后一行以「${last.slice(0, 6)}…」开头；把完整正文原样传入 --pasted 后重试，记录未删除`,
       )
     }
   }

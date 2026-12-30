@@ -48,7 +48,7 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 | `list` | 待完成看板（等价于裸 `task`；隐式子命令，帮助中不展示；工作区根自动逐项目聚合） |
 | `init` | 初始化任务区：目录骨架、忽略片段与 prepare 钩子（幂等；不创建项目公约；显式 `--dir` 默认写入项目层配置，`--no-save` 可关闭） |
 | `add` | 按模板建档；TTY 无参交互补齐，非 TTY 须 `--title` 与 `--yes`；非 `--dry-run` 须带 `--plan-hash`（超 24 小时需重印续租） |
-| `plan` | 七列计划表；修订用 `--revise`、合并用 `--merge-into` / `--from`；`task plan --show <hash>` 重印、`--shown` 标记已展示 |
+| `plan` | 七列计划表；修订用 `--revise`、合并用 `--merge-into` / `--from`；`task plan --show <hash>` 重印、`--shown` 标记已确认 |
 | `update <key>` | 改状态 / 负责人 / 范围 / 依赖；终态须 `--completed`，非终态清空；转 `进行中` / `阻塞` 校验计划哈希、用户原话 / 意图判定，`--user-message` 与 `--intent` 必填，搁置转出删节 |
 | `archive` | 把终结态任务按完成日期聚合归档；`--task` 只归档指定任务，`--dry-run` 预演；已完成任务缺完整用户原话与意图判定时拒绝归档；子命令 merge / materialize / render / check 见归档整理 |
 | `check` / `review` | `check` 校验任务区；`review` 只读取证四组证据，只扫 active，不写盘 |
@@ -146,11 +146,11 @@ toolkit task commit <键> -m "类型：描述" -m "- 变更点一" -m "- 变更�
 toolkit task report <键>           # 打印该条汇报（stdout 正文 / stderr 提示；不删除记录）
 toolkit task report                # 只有一条待交付时打印
 toolkit task report --format json  # 机器可读：data.items（只列出、不删除）
-toolkit task report <键> --shown   # 确认已贴入回复正文并删除记录
+toolkit task report <键> --shown   # 标记已确认并删除记录
 ```
 
 - `task archive` 成功即把简报正文打到 stdout，提示走 stderr；正文贴一次后 `--shown --pasted`。
-- `--pasted` 不一致或缺失即拒绝并保留记录；重复运行只返回「已展示，待确认」，未打印直接 `--shown` 被拒。
+- `--pasted` 不一致或缺失即拒绝并保留记录；重复运行只返回「已打印，待确认」，未打印直接 `--shown` 被拒。
 - 多条待交付须指定任务键；未确认前阻断写命令与新建计划，详见 [任务指南](../guide/tasks#计划表与进度汇报)。
 
 ### 任务体检（check）
