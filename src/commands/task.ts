@@ -1069,7 +1069,7 @@ export function registerTasksCommands(program: Command): void {
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))
           console.log(line.hint("下一步：补齐背景 / 实施方案 / 影响范围 / 验证方式，再运行 toolkit task check"))
-          console.log(line.hint("计划表已在上一步生成；确认回复正文已贴表一次，不要重复；贴后不得再调工具，已授权时先执行、展示放本轮末尾。"))
+          console.log(line.hint("计划表已在上一步生成；确认回复正文已贴表一次，不要重复；贴表确认后继续补齐任务档、转进行中并执行，不得因展示结束本轮。"))
         }
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
