@@ -78,8 +78,12 @@ export function validateNotes(content: string, lint: LintInput = {}): NotesCheck
   const repoChanges = sections
     .filter((section) => REPO_TITLES.has(section.title))
     .flatMap((section) => section.lines)
-  // 与日志块校验共用同一规则实现：级别、行内豁免与发布面归属只在这里判一次
-  const linted = lintReleaseSections({ highlights: highlightLines, repo: repoChanges }, lint)
+  const breakingLines = sections.filter((item) => /升级|重大|破坏性/.test(item.title)).flatMap((item) => item.lines)
+  // 与日志块校验共用同一规则实现：级别、行内豁免、分区角色与发布面归属只在这里判一次
+  const linted = lintReleaseSections(
+    { overview: overview ? [overview] : [], highlights: highlightLines, repo: repoChanges, breaking: breakingLines },
+    lint,
+  )
   problems.push(...linted.problems)
   hints.push(...linted.hints)
   return { problems, hints, themeCount: themes.length }

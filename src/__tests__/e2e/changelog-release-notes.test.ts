@@ -452,16 +452,56 @@ describe("checkReleaseChangelog", () => {
       })
     })
 
-    it("过程记录判据只认一次性产物：产品能力里的变更集合并不算过程记录", () => {
-      const capability = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发版：支持同版本变更集的净变更合并，并新增 \`changelog --audit-net\` 列出同对象候选\n- 能力乙：说明\n- 能力丙：说明\n`
+    it("过程记录判据只认一次性实例：能力描述里的变更集合并与归档块重写不算过程记录", () => {
+      const capability = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n- 发版：支持同版本变更集的净变更合并，并新增 \`changelog --audit-net\` 列出同对象候选\n- 能力乙：说明\n- 能力丙：说明\n\n### 🏠 本仓变化\n\n- 历史整理：默认按中粒度主题块合并相邻提交，归档块按组综合重写\n`
       withChangelog(capability, (file) => {
         expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("过程性内容")
       })
-      const process = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🏠 本仓变化\n\n- 历史整理：默认按中粒度主题块合并相邻提交，归档块按组综合重写\n- 技能 \`fxri-plan-task\` 升至 1.14.176，待发变更集合并为三条\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+      const process = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🏠 本仓变化\n\n- 历史整理把本轮 4 个本地提交收敛为 3 个\n- 技能 \`fxri-plan-task\` 升至 1.14.176\n\n### ✨ 本次亮点\n\n${threeHighlights}`
       withChangelog(process, (file) => {
         const problems = checkReleaseChangelog(file, { policy: strictPolicy }).problems.filter((item) => item.kind === "过程性内容")
-        expect(problems.length).toBeGreaterThanOrEqual(2)
+        expect(problems).toHaveLength(2)
       })
+    })
+
+    it("概述行、亮点与本仓变化共用一套判定：一次性过程与验证结果一律拦下", () => {
+      const content = `## 1.0.0\n\n> 2026-12-05 发布\n\n本次发布：清理历史日志并把本轮 4 个本地提交收敛为 3 个。\n\n### 🏠 本仓变化\n\n- 门禁步骤归面白名单补 \`audit\`（审计已不属 \`deps\` 面），\`gate-registry\` 断言与全量 232 个测试文件通过。\n- 历史整理把本轮 4 个本地提交收敛为 3 个，审计任务链的终态提交吸收被替代的定时方案。\n\n### ✨ 本次亮点\n\n- 质量门禁判据：全量 232 个测试文件通过\n- 能力乙：说明\n- 能力丙：说明\n`
+      withChangelog(content, (file) => {
+        const kinds = checkReleaseChangelog(file, { policy: strictPolicy }).problems.filter((item) => item.kind === "过程性内容")
+        expect(kinds).toHaveLength(4)
+      })
+    })
+
+    it("升级必读只拦一次性对象计数，用户迁移里的脚本与断言不误伤", () => {
+      const content = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🚨 升级必读\n\n- 迁移：更新匹配旧文本的脚本与断言，覆盖 12 条用例\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+      withChangelog(content, (file) => {
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      })
+    })
+
+    it("能力、终态、实质产物与可验证结果数据不误伤", () => {
+      const content = `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🏠 本仓变化\n\n- 归档候选收敛：未提交归档块处置仅保留合并与暂不处理\n- 任务提交单次口径：任务规范明确「每个任务一次交付提交、跨任务可多次」\n- 发版证明：发版链路概念与发版技能补记 CI 通过结果作为全量门禁证明\n- 任务档迁移：\`task normalize --fix\` 与 \`toolkit upgrade\` 可一次性迁移新旧任务档字段\n- 任务级验收：按改动面映射测试并采集改动行覆盖率\n- 行为守护：命令顺序、help 文案、退出码与输出逐字不变，新增 81 条 CLI 行为基线快照用例\n- 补齐归档修订放行与展示确认断言的回归用例\n- 测试：changelog 域补充单测\n- 测试耗时：测试并发限制为 4 并复用判定现场，分层耗时预算稳定在阈值内\n- 测试体系：测试按 unit / integration / e2e 三层划分，重构慢测试夹具并新增分层耗时预算门禁与失败文件定向重试，全量单测由 160.9s 降至约 69s\n- 结构拆分：CLI 按能力域拆为九个独立模块，\`cli.ts\` 由 2536 行收敛为 116 行\n- 覆盖率：改动行覆盖率由 78% 提升到 85%\n`
+      withChangelog(content, (file) => {
+        expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind)).not.toContain("过程性内容")
+      })
+    })
+
+    it("判据不依赖具体词：指标数字三段都不判过程，过程句三段都拦", () => {
+      const metricLine = "- 性能对比：全量单测由 160.9s 降至约 69s，产物体积下降 12%，覆盖率由 78% 提升到 85%"
+      const processLine = "- 历史整理把本轮 4 个本地提交收敛为 3 个"
+      const withLine = (section: string, line: string) => {
+        if (section === "概述行") return `## 1.0.0\n\n> 2026-12-05 发布\n\n本次发布：${line.replace(/^- /, "")}\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+        if (section === "✨ 本次亮点") return `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### ✨ 本次亮点\n\n${line}\n- 能力乙：说明\n- 能力丙：说明\n`
+        return `## 1.0.0\n\n> 2026-12-05 发布\n\n${overview}### 🏠 本仓变化\n\n${line}\n\n### ✨ 本次亮点\n\n${threeHighlights}`
+      }
+      for (const section of ["概述行", "✨ 本次亮点", "🏠 本仓变化"]) {
+        withChangelog(withLine(section, metricLine), (file) => {
+          expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind), section).not.toContain("过程性内容")
+        })
+        withChangelog(withLine(section, processLine), (file) => {
+          expect(checkReleaseChangelog(file, { policy: strictPolicy }).problems.map((item) => item.kind), section).toContain("过程性内容")
+        })
+      }
     })
 
     it("resolveLintPolicy 读规则映射对象，未知项与旧数组写法告警后回落", () => {

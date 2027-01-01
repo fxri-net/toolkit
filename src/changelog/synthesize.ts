@@ -33,11 +33,12 @@ const PROCESS_MARKERS = [
   "frontmatter", "YAML", "快照", "门禁", "自检", "fixture", "mock",
 ]
 
-// 主日志过程性内容：只收明确的仓库工程短语；概念目录 / 规范载体 / 规则快照等产品能力词按对象归属与语义判断，不在此列
+// 仓库过程短语：无一次性对象可辨、只在过程语境出现的工程短语，只作用于面向用户的概述行与亮点
+// 「单测」「回归测试」「快照用例」这类交付物词不入列——它们是升级后仍存在的交付，按判据允许
 export const PROCESS_LOG_MARKERS = [
   "变更集登记", "仓库规则", "源仓库", "版本面", "版本增量", "门禁登记",
-  "仓库自检", "派生自检", "本地自检", "快照用例", "scripts/", "AGENTS.md",
-  ".trae/rules", "单测", "回归测试", "fixture", "mock",
+  "仓库自检", "派生自检", "本地自检", "scripts/", "AGENTS.md",
+  ".trae/rules", "fixture", "mock",
   "scope.md", "Task:", "载体标记", "归档口径", "任务存档",
 ]
 
@@ -134,18 +135,62 @@ export function stripLintIgnore(line: string): { text: string; ignored: Set<stri
   return { text: line.slice(0, matched.index).trimEnd(), ignored }
 }
 
-// 过程记录形态：锚定一次性产物对象（提交 / 变更集 / 版本块 / 归档块 / 日志块 / 任务档）与过程动作
-// 动作按方向分两组：反向组合只保留不含产品能力语义的动作，「合并」「迁移」仅参与正向组合，避免「变更集的净变更合并」这类产品能力句被误判
-const DISPOSABLE_OBJECTS = ["提交", "变更集", "版本块", "归档块", "日志块", "任务档"]
-const FORWARD_ACTIONS = ["整理", "压缩", "合并", "重写", "拆分", "迁移"]
-const REVERSE_ACTIONS = ["整理", "压缩", "重写", "拆分"]
+// —— 过程判定声明块：判据、闭集与角色策略只在这里维护，判定函数不写特例 ——
+// 判据：日志只写升级后仍成立的持久事实（产物、指标、行为）；一次性对象及其加工、一次性状态属过程
+// 一次性对象：只在某一次操作里出现、终态产物中不保留的东西；量词取阿拉伯数字，避免把「一次 / 三条」这类口语计数当成实例
+// 「未提交」描述状态而非产物，用零宽断言排除
+const ONCE_OBJECTS = ["(?<!未)提交", "变更集", "版本块", "归档块", "日志块", "任务档"]
+// 加工动作：只收不会出现在能力描述里的词；合并 / 迁移 / 拆分在能力句里同样常见，不入列
+const ONCE_ACTIONS = ["整理", "压缩", "重写", "收敛", "整合", "重排"]
 const alt = (items: string[]) => items.join("|")
-const PROCESS_RECORD_PATTERNS: Array<{ label: string; re: RegExp }> = [
-  { label: "内部技能版本号", re: /`fxri-[a-z0-9-]+`[^。；]{0,24}\d+\.\d+\.\d+/ },
-  { label: "一次性对象计数", re: new RegExp(`\\d+\\s*(?:条|个|次)\\s*(?:${alt(FORWARD_ACTIONS)}|${alt(DISPOSABLE_OBJECTS)})`) },
-  { label: "一次性产物整理", re: new RegExp(`(?:${alt(FORWARD_ACTIONS)})\\s*(?:${alt(DISPOSABLE_OBJECTS)})`) },
-  { label: "一次性产物整理", re: new RegExp(`(?:${alt(DISPOSABLE_OBJECTS)})[^。；]{0,4}(?:${alt(REVERSE_ACTIONS)})`) },
+// 一次性状态：测试类主体的完成态；后接 文件 / 用例 / 项 时是名词短语，不算状态断言
+const STATE_SUBJECT = /(测试|单测|用例|断言)/
+const STATE_WORDS = /(通过|全绿|转绿)|失败(?!文件|用例|项)/
+// 量化证据：数字加通用量词或单位，指标与计数都适用，不枚举具体指标
+const QUANTITY = /\d+(?:\.\d+)?\s*(?:个|条|项|次|行|%|s|ms|秒|分钟|倍)|全量|全部/
+
+export interface ProcessSignal {
+  label: string
+  match: (body: string) => boolean
+}
+
+export const PROCESS_RECORD_SIGNALS: ProcessSignal[] = [
+  {
+    label: "一次性对象计数",
+    match: (body) =>
+      new RegExp(`\\d+\\s*(?:条|个|次)[^。；]{0,6}(?:${alt(ONCE_OBJECTS)})`).test(body) ||
+      new RegExp(`(?:${alt(ONCE_OBJECTS)})[^。；]{0,6}\\d+\\s*(?:条|个|次)`).test(body),
+  },
+  {
+    label: "一次性产物加工",
+    match: (body) =>
+      new RegExp(`(?:${alt(ONCE_ACTIONS)})[^。；]{0,2}(?:${alt(ONCE_OBJECTS)})`).test(body) ||
+      new RegExp(`(?:${alt(ONCE_OBJECTS)})[^。；]{0,2}(?:${alt(ONCE_ACTIONS)})`).test(body),
+  },
+  { label: "一次性状态", match: (body) => STATE_SUBJECT.test(body) && STATE_WORDS.test(body) && QUANTITY.test(body) },
+  { label: "内部技能版本号", match: (body) => /`fxri-[a-z0-9-]+`[^。；]{0,24}\d+\.\d+\.\d+/.test(body) },
+  { label: "仓库过程短语", match: (body) => PROCESS_LOG_MARKERS.some((item) => body.includes(item)) },
 ]
+
+// 分区角色：概述行、亮点、本仓变化共用同一信号目录；仓库过程短语只作用于面向用户的亮点（工程词不进用户段，
+// 概述行与本仓变化本就允许工程语汇）；升级必读写用户迁移动作（含脚本与断言），只判一次性对象计数与内部版本号
+export type LintRole = "overview" | "highlights" | "repo" | "breaking"
+const ALL_SIGNALS = PROCESS_RECORD_SIGNALS.map((signal) => signal.label)
+const WITHOUT_PHRASES = new Set(ALL_SIGNALS.filter((label) => label !== "仓库过程短语"))
+const ROLE_SIGNALS: Record<LintRole, Set<string>> = {
+  overview: WITHOUT_PHRASES,
+  highlights: new Set(ALL_SIGNALS),
+  repo: WITHOUT_PHRASES,
+  breaking: new Set(["一次性对象计数", "内部技能版本号"]),
+}
+
+function processDetail(body: string, role: LintRole): string | null {
+  for (const signal of PROCESS_RECORD_SIGNALS) {
+    if (!ROLE_SIGNALS[role].has(signal.label)) continue
+    if (signal.match(body)) return `${signal.label}：${body}`
+  }
+  return null
+}
 
 // 条目中的路径形态对象：反引号内且含路径分隔符，用于发布面归属判定
 function pathTokens(text: string): string[] {
@@ -163,9 +208,9 @@ function inSurface(token: string, surface: SurfaceRules): boolean {
   return surface.files.has(token) || surface.prefixes.some((prefix) => token.startsWith(prefix))
 }
 
-// 统一判定入口：亮点段与本仓变化段共用同一规则实现，载体校验与日志块校验都调用这里
+// 统一判定入口：概述行、亮点、本仓变化与升级必读共用同一套过程信号；载体校验与日志块校验都调用这里
 export function lintReleaseSections(
-  sections: { highlights: string[]; repo: string[] },
+  sections: { overview?: string[]; highlights?: string[]; repo?: string[]; breaking?: string[] },
   input: LintInput = {},
 ): { problems: ReleaseCheckProblem[]; hints: ReleaseCheckHint[] } {
   const policy = input.policy ?? defaultLintPolicy()
@@ -178,23 +223,23 @@ export function lintReleaseSections(
     if (level === "error") problems.push({ kind, detail: `${rule}：${detail}` })
     else hints.push({ kind, detail: `${rule}：${detail}` })
   }
-  // 过程记录：结构化形态优先，旧词表保留为补充
-  const processHit = (body: string): string | null => {
-    const hit = PROCESS_RECORD_PATTERNS.find((item) => item.re.test(body))
-    if (hit) return `${hit.label}：${body}`
-    const marker = PROCESS_LOG_MARKERS.find((item) => body.includes(item))
-    return marker ? `过程性关键词（${marker}）：${body}` : null
-  }
   const process = input.process !== false
   const style = input.style !== false
-  for (const raw of sections.highlights) {
+  const checkProcess = (raw: string, role: LintRole): void => {
+    if (!process) return
+    const { text, ignored } = stripLintIgnore(raw)
+    const body = text.replace(/^- /, "").trim()
+    if (!body || ignored.has("*") || ignored.has("process-record")) return
+    const detail = processDetail(body, role)
+    if (detail) emit("process-record", "过程性内容", detail)
+  }
+  for (const raw of sections.overview ?? []) checkProcess(raw, "overview")
+  for (const raw of sections.breaking ?? []) checkProcess(raw, "breaking")
+  for (const raw of sections.highlights ?? []) {
     const { text, ignored } = stripLintIgnore(raw)
     const body = text.replace(/^- /, "").trim()
     if (!body || ignored.has("*")) continue
-    if (process && !ignored.has("process-record")) {
-      const detail = processHit(body)
-      if (detail) emit("process-record", "过程性内容", detail)
-    }
+    checkProcess(raw, "highlights")
     if (process && input.surface && !ignored.has("repo-asset")) {
       const outside = pathTokens(body).find((token) => !inSurface(token, input.surface!))
       if (outside) emit("repo-asset", "仓库资产混入", `${outside}：${body}`)
@@ -204,15 +249,11 @@ export function lintReleaseSections(
     }
   }
   if (process) {
-    for (const raw of sections.repo) {
+    for (const raw of sections.repo ?? []) {
       const { text, ignored } = stripLintIgnore(raw)
       const body = text.replace(/^- /, "").trim()
       if (!body || ignored.has("*")) continue
-      if (!ignored.has("process-record")) {
-        // 本仓变化允许技术细节与脚本对象，过程记录只认一次性产物的形态，不套用户亮点的词表
-        const hit = PROCESS_RECORD_PATTERNS.find((item) => item.re.test(body))
-        if (hit) emit("process-record", "过程性内容", `${hit.label}：${body}`)
-      }
+      checkProcess(raw, "repo")
       if (!ignored.has("internal-detail")) {
         const hit = REPO_DETAIL_MARKERS.find((item) => item.pattern.test(body))
         if (hit) emit("internal-detail", "本仓变化内部细节", `${hit.label}：${body}`)
@@ -595,9 +636,10 @@ function checkReleaseBlock(block: string[], options: ReleaseCheckOptions, label 
   const repoChanges = sections
     .filter((section) => REPO_TITLES.has(section.title))
     .flatMap((section) => section.lines)
+  const overviewLines = block.filter((line) => line.startsWith("本次发布："))
   if (options.processContent !== false || options.style !== false) {
     const linted = lintReleaseSections(
-      { highlights: roles.highlights, repo: repoChanges },
+      { overview: overviewLines, highlights: roles.highlights, repo: repoChanges, breaking: roles.breaking.flat() },
       {
         policy: options.policy,
         surface: options.surface,
