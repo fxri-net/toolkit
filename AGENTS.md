@@ -18,6 +18,7 @@
 - 检查一次列全、修复一次改完；验收与提交用 `&&` 串联失败即止，只报首个问题或逐条试错视为流程缺陷。
 - 环境抖动重试一次再判。
 - 覆盖率阈值、多版本矩阵入口与验证凭证分别以 `scripts/check-coverage.mjs`、`node scripts/smoke-versions.mjs`、`scripts/verify.mjs --status` 为准。
+- 依赖审计不按改动面裁剪：每次 `pnpm verify` 与发版预检都现场执行 `pnpm audit --prod`；网络不可达按环境失败重试一次，仍失败或存在漏洞即阻断。
 - 测试分层、unit 层导入限制与耗时预算以 Vitest 配置、`eslint.config.mjs` 与 `scripts/check-test-budget.mjs` 为准。
 
 ## 协作流程约束

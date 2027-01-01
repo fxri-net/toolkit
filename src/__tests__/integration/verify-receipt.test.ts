@@ -4,6 +4,7 @@ import { existsSync, readdirSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { isVersionOnlyPackageChange } from "../../../scripts/release-surface.mjs"
 import {
+  classifyAuditOutcome,
   collectEntries,
   entryDigest,
   evaluateFaces,
@@ -354,5 +355,21 @@ describe("验证凭证读写", () => {
 
     writeReceipt(cacheRoot, { face: "code", fingerprint, result: "failed", platform, toolchain, at: new Date().toISOString() })
     expect(evaluateFaces({ ...base, reuse: true }).get("code")?.usable).toBe(false)
+  })
+})
+
+describe("依赖审计结果分类", () => {
+  it("退出码 0 判通过", () => {
+    expect(classifyAuditOutcome({ status: 0, output: "" })).toBe("passed")
+  })
+
+  it("漏洞输出判存在漏洞", () => {
+    expect(classifyAuditOutcome({ status: 1, output: "2 high\nSeverity: 2 high\njs-yaml" })).toBe("vulnerable")
+  })
+
+  it("网络不可达判环境失败", () => {
+    expect(classifyAuditOutcome({ status: 1, output: "ERR_PNPM_AUDIT_ENDPOINT_NOT_EXISTS" })).toBe("network")
+    expect(classifyAuditOutcome({ status: 1, output: "getaddrinfo ENOTFOUND registry.npmjs.org" })).toBe("network")
+    expect(classifyAuditOutcome({ status: 1, output: "fetch failed" })).toBe("network")
   })
 })

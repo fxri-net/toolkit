@@ -11,6 +11,7 @@ const verifyIds = [...new Set([...readFileSync("scripts/verify.mjs", "utf8").mat
 const NO_FACE = new Set([
   "archive-normalize",
   "archive-placement",
+  "audit",
   "command-docs",
   "commit-archive",
   "concept-history",

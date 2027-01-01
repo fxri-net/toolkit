@@ -26,7 +26,6 @@ export const STEP_FACES = {
   "docs-comments": ["docs"],
   "docs-runnable": ["docs"],
   "docs-headings": ["docs"],
-  audit: ["deps"],
   "unit-tests": ["code", "deps", "docs", "skills", "templates"],
   coverage: ["code", "deps", "docs", "skills", "templates"],
   build: ["code", "deps"],
@@ -359,6 +358,22 @@ export function recordCiReceipt(cacheRoot, receipt) {
   const dir = join(cacheRoot, "verify", "ci")
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, `${receipt.platform}.json`), `${JSON.stringify(receipt, null, 2)}\n`, "utf8")
+}
+
+// 审计结果分类：区分通过、确有漏洞与网络不可达（环境失败），供发版预检决定是否重试
+const AUDIT_NETWORK_PATTERNS = [/ERR_PNPM_AUDIT/i, /ENOTFOUND/i, /ECONNREFUSED/i, /ECONNRESET/i, /ETIMEDOUT/i, /EAI_AGAIN/i, /fetch failed/i, /network/i, /proxy/i]
+
+/**
+ * 判定一次依赖审计的结果：通过 / 存在漏洞 / 网络不可达。
+ * @param {object} input 判定输入
+ * @param {number} input.status pnpm audit 退出码
+ * @param {string} [input.output] 合并后的输出文本
+ * @return {"passed"|"vulnerable"|"network"} 分类结果
+ */
+export function classifyAuditOutcome({ status, output = "" }) {
+  if (status === 0) return "passed"
+  const text = String(output)
+  return AUDIT_NETWORK_PATTERNS.some((pattern) => pattern.test(text)) ? "network" : "vulnerable"
 }
 
 /**

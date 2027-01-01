@@ -10,6 +10,7 @@ import {
   FACES,
   PREFLIGHT_FACES,
   STEP_FACES,
+  classifyAuditOutcome,
   collectRepoEntries,
   evaluateFaces,
   evaluatePreflight,
@@ -145,6 +146,30 @@ if (mirrorCheck.status !== 0) {
   process.exit(1)
 }
 console.log("发布产物一致性：CHANGELOG 镜像一致")
+
+// 发版前现场审计：不读缓存、不看 CI 凭证；网络不可达重试一次，仍失败或存在漏洞即阻断
+function runAudit() {
+  const result = spawnSync("pnpm", ["audit", "--prod", "--registry=https://registry.npmjs.org/"], {
+    cwd: root,
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  })
+  return { status: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}` }
+}
+let auditRun = runAudit()
+if (classifyAuditOutcome(auditRun) === "network") auditRun = runAudit()
+const auditVerdict = classifyAuditOutcome(auditRun)
+if (auditVerdict === "passed") {
+  console.log("发版前现场审计：通过（pnpm audit --prod）")
+} else if (auditVerdict === "vulnerable") {
+  console.log("发版前现场审计：存在漏洞（pnpm audit --prod）")
+  console.log(auditRun.output.trim())
+  process.exit(1)
+} else {
+  console.log("发版前现场审计：审计无法执行（网络不可达，已重试一次）")
+  console.log(auditRun.output.trim())
+  process.exit(1)
+}
 
 console.log("发版预检：")
 for (const face of FACES) {
