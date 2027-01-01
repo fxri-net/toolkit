@@ -1029,7 +1029,7 @@ export function registerTasksCommands(program: Command): void {
       let planExternal = false
       if (!options.dryRun) {
         try {
-          const started = assertPlanStart({ cwd: process.cwd(), taskDir: dir, planId: options.planHash })
+          const started = assertPlanStart({ cwd: process.cwd(), taskDir: dir, planId: options.planHash, title })
           planId = started.planId
           planExternal = started.external
           if (started.external) console.warn("⚠️ 跨目录建档未找到计划缓存：仅校验哈希非空；建议先在目标任务项目内运行 task plan")

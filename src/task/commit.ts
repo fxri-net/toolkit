@@ -4,7 +4,8 @@ import { basename, join, relative, resolve, sep } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { findActiveTask } from "./edit"
-import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, collectReferencedPlanHashes, isExternalTaskDir } from "./plan-gate"
+import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, collectReferencedPlanHashes, isExternalTaskDir, planRowTypeForContent } from "./plan-gate"
+import { hasExternalDeliverable, hasVerifiableDeliverable } from "./deliverable"
 import { carrierRegistrationIssues, changesetRegistrationIssues } from "./validate-file"
 import { listTaskFiles } from "./scan"
 import { parseFrontmatter } from "./parse"
@@ -167,16 +168,6 @@ function findOverlap(taskDir: string, selfFile: string, paths: string[]): string
     }
   }
   return paths.filter((path) => owner.has(path)).map((path) => `${path}（${(owner.get(path) ?? []).join("、")}）`)
-}
-
-// 外部交付物登记：任务档「影响范围」里的一行，用于放行只改归档的提交
-const EXTERNAL_DELIVERABLE_RE = /^\s*[-*+]\s*外部交付物\s*[：:]/
-
-function hasExternalDeliverable(content: string): boolean {
-  return content
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .some((line) => EXTERNAL_DELIVERABLE_RE.test(line))
 }
 
 // 归档文件与 HEAD 对比的块级变化：本任务块是否实际变更，其它任务块分为新增 / 修订记录 / 改写删除
@@ -354,6 +345,10 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   if (changesetIssues.length > 0) issues.push(...changesetIssues.map((issue) => issue.message))
   const missing = registeredPathIssues(content, cwd, { checkExists: true }).filter((issue) => scoped.includes(issue.path) || paths.includes(issue.path))
   if (missing.length > 0) issues.push(...missing.map((issue) => issue.message))
+  const rowType = planRowTypeForContent({ cwd, taskDir: input.taskDir, content })
+  if (rowType === "任务" && !hasVerifiableDeliverable(content, input.taskDir, cwd)) {
+    issues.push("任务行无可核验交付物：补 - 文件：任务区外路径或 - 外部交付物：<平台> / <对象> / <回滚>；若本来无可核验交付物，请把计划行改为「过程」或「分析」")
+  }
 
   const overlap = findOverlap(input.taskDir, file, paths)
   if (overlap.length > 0) {

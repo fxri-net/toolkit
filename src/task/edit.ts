@@ -9,6 +9,7 @@ import { assertPlanStart } from "./plan-gate"
 import { isSingleSegmentName } from "../safe-remove"
 import { normalizeCompleted } from "./archive-block"
 import { inspectTaskCompleteness } from "./completeness"
+import { hasDeliverableRegistration } from "./deliverable"
 import { stripTemplateComments } from "./template-residue"
 import { normalizeMetadataBlockquote } from "./archive-block"
 import { assertGateWaivers, renderGateWaiver } from "./waivers"
@@ -317,7 +318,14 @@ export function updateTask(input: UpdateTaskInput): { file: string; content: str
 
   // 计划表执行门禁：转入进行中前必须已展示计划表并在档内登记哈希，防止授权后跳过出表直接开工
   if (input.status === "进行中" && previousStatus !== "进行中") {
-    assertPlanStart({ cwd: input.cwd ?? process.cwd(), taskDir: input.dir, planId: input.planId, content: raw })
+    const cwd = input.cwd ?? process.cwd()
+    const started = assertPlanStart({ cwd, taskDir: input.dir, planId: input.planId, content: raw })
+    if (started.rowType && started.rowType !== "任务") {
+      throw new Error(`计划行类型为「${started.rowType}」：仅建档行不进入执行；先用 task plan --revise 改为「任务」`)
+    }
+    if (started.rowType === "任务" && !hasDeliverableRegistration(raw, input.dir, cwd)) {
+      throw new Error("任务行未登记可核验交付物：补 - 文件：任务区外路径或 - 外部交付物：<平台> / <对象> / <回滚>；若本来无可核验交付物，请把计划行改为「过程」或「分析」")
+    }
   }
 
   const set = (key: string, value: string): void => {

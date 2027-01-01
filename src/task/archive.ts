@@ -20,6 +20,8 @@ import { hasHeldSection } from "./edit"
 import { findTemplatePlaceholders, stripTemplateComments } from "./template-residue"
 import { hashFiles, readVerifyStamp } from "./verify-stamp"
 import { registeredPathIssues } from "./registered-paths"
+import { planRowTypeForContent } from "./plan-gate"
+import { hasVerifiableDeliverable } from "./deliverable"
 import { DEFAULT_TASK_DIR } from "./defaults"
 
 // 删除空目录，并从父目录往上递归清理，直到 stopDir 或遇到非空目录（archive/normalize 共用，供错月迁移后清空目录）
@@ -53,7 +55,12 @@ export function parseArchiveTasks(file: string): ArchiveBlock[] {
 // 另做登记路径存在性校验：归档后无法修正，说明混入或路径缺失在此拦下
 export function precheckArchiveTask(file: string, taskDir: string, cwd = process.cwd()): string[] {
   const key = basename(file, ".md")
-  const issues = registeredPathIssues(readFileSync(file, "utf8"), cwd, { checkExists: true }).map((issue) => issue.message)
+  const content = readFileSync(file, "utf8")
+  const issues = registeredPathIssues(content, cwd, { checkExists: true }).map((issue) => issue.message)
+  const rowType = planRowTypeForContent({ cwd, taskDir, content })
+  if (rowType === "任务" && !hasVerifiableDeliverable(content, taskDir, cwd)) {
+    issues.push("任务行无可核验交付物：补 - 文件：任务区外路径或 - 外部交付物：<平台> / <对象> / <回滚>；若本来无可核验交付物，请把计划行改为「过程」或「分析」")
+  }
   const stamp = readVerifyStamp(cwd, key)
   if (!stamp) return [...issues, `尚未验收：先运行 toolkit task verify ${key}`]
   if (hashFiles(stamp.files, cwd) !== stamp.hash) return [...issues, `验收后又改了交付文件：重跑 toolkit task verify ${key} 再归档`]

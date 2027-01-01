@@ -18,6 +18,7 @@ import {
   requirementItemOf,
   showPlanTable,
   type PlanRow,
+  type PlanRowType,
 } from "./plan"
 import { collectPlanTasks, isResolved } from "./plan-progress"
 import { titleOf } from "./parse"
@@ -30,7 +31,7 @@ function planRowsOrThrow(table: string): PlanRow[] {
 }
 
 // 计划表授权列：只有用户确认后才写「已授权」；不可逆风险由表下披露块表达，不占授权列
-function assertPlanAuthorized(rows: PlanRow[], content: string): void {
+function assertPlanAuthorized(rows: PlanRow[], content: string): PlanRow {
   const title = titleOf(content)
   let matched = title ? rows.find((row) => row.task === title) : undefined
   if (!matched && title) matched = rows.find((row) => row.task.includes(title) || title.includes(row.task))
@@ -43,6 +44,7 @@ function assertPlanAuthorized(rows: PlanRow[], content: string): void {
   if (matched.authorization !== "已授权") {
     throw new Error(`计划表授权仍为「${matched.authorization || "待授权"}」：授权到达后先重出并在回复正文展示计划表，再转「进行中」`)
   }
+  return matched
 }
 
 // 整表预建档：任务 / 仅建档行必须已有任务档，active 档的哈希须与当前表一致；
@@ -115,10 +117,34 @@ export interface PlanStartInput {
   planId?: string
   // 已有任务档正文；建档时省略
   content?: string
+  // 建档时用于按标题定位计划行（校验类型是否允许建档）
+  title?: string
 }
 
-// 开始门禁：建档与转进行中共用；返回跨目录标记与带日期的计划标识
-export function assertPlanStart(input: PlanStartInput): { external: boolean; planId: string } {
+// 计划行类型定位：按任务档标题或建档标题在已缓存计划表里找唯一行；缓存缺失 / 外部任务区返回 undefined
+export function planRowTypeForTitle(input: { cwd: string; taskDir: string; planId: string; title?: string }): PlanRowType | undefined {
+  if (isExternalTaskDir(input.taskDir, input.cwd)) return undefined
+  const hash = normalizePlanHash(input.planId)
+  const table = hash ? readPlanTable(input.cwd, hash) : null
+  if (!table) return undefined
+  const parsed = parsePlanTable(table)
+  if (parsed.error) return undefined
+  const wanted = input.title?.trim()
+  if (!wanted) return undefined
+  const normalized = normalizeTaskTitle(wanted)
+  const matched = parsed.rows.filter((row) => normalizeTaskTitle(row.task) === normalized)
+  return matched.length === 1 ? matched[0]!.type : undefined
+}
+
+export function planRowTypeForContent(input: { cwd: string; taskDir: string; content: string }): PlanRowType | undefined {
+  const hash = parsePlanHash(input.content)
+  const title = titleOf(input.content)
+  if (!hash || !title) return undefined
+  return planRowTypeForTitle({ cwd: input.cwd, taskDir: input.taskDir, planId: hash, title })
+}
+
+// 开始门禁：建档与转进行中共用；返回跨目录标记、带日期的计划标识与命中的计划行类型
+export function assertPlanStart(input: PlanStartInput): { external: boolean; planId: string; rowType?: PlanRowType } {
   const raw = input.planId?.trim() ?? ""
   if (raw && !parsePlanId(raw)) throw new Error(`计划标识格式非法：${raw}；应为 YYYYMMDD-<hash>`)
   const provided = normalizePlanHash(raw)
@@ -133,6 +159,7 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
       throw new Error(`计划哈希与任务档不一致：--plan-hash ${provided}，任务档 ${planned}；确认展示的是同一张计划表`)
     }
   }
+  let rowType: PlanRowType | undefined
   if (!external) {
     const table = readPlanTable(input.cwd, provided)
     if (!table) {
@@ -141,7 +168,18 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
     const rows = planRowsOrThrow(table)
     // 建档只登记待授权表；转进行中要求本任务所在行已授权，且整表任务 / 仅建档行已建档；
     // 两种入口都要求计划表已在回复正文确认展示，覆盖全新开始与中断后重启
-    if (input.content !== undefined) assertPlanAuthorized(rows, input.content)
+    if (input.content !== undefined) {
+      rowType = assertPlanAuthorized(rows, input.content).type
+    } else if (input.title?.trim()) {
+      const normalized = normalizeTaskTitle(input.title)
+      const matched = rows.filter((row) => normalizeTaskTitle(row.task) === normalized)
+      if (matched.length === 1) {
+        rowType = matched[0]!.type
+        if (!planRowBehavior(rowType).hasTaskFile) {
+          throw new Error(`计划行类型为「${rowType}」：该类型不建档、不提交；确有交付物请先用 task plan --revise 改为「任务」`)
+        }
+      }
+    }
     if (!isPlanShown(input.cwd, provided)) {
       throw new Error(
         `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)} --pasted "<表格原文>"，再重试`,
@@ -154,7 +192,7 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
       assertPlanSerialOrder({ cwd: input.cwd, taskDir: input.taskDir, content: input.content })
     }
   }
-  return { external, planId: planIdFor(input.cwd, provided) }
+  return { external, planId: planIdFor(input.cwd, provided), rowType }
 }
 
 // 计划内串行门控：同一计划内更早的任务行未终结时，后项不得开工；并行请另建计划

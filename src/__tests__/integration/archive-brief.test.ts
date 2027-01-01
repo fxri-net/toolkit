@@ -59,6 +59,10 @@ function writeDoneTask(taskDir: string, key: string, title: string, current: num
       "> 用户原话：执行",
       "> 意图判定：执行",
       "",
+      "## 影响范围",
+      "",
+      "- 文件：a.txt",
+      "",
       "## 完成情况",
       "",
       "- 测试",
@@ -112,8 +116,9 @@ describe("归档简报", () => {
     try {
       seedPlan(dir, ["| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |"])
       writeDoneTask(taskDir, key, "任务甲", 1, 1)
+      writeFileSync(join(dir, "a.txt"), "x\n")
       // 归档前置校验读验收戳：在临时目录盖戳并通过 cwd 传入，避免写仓库缓存
-      stampVerified(dir, key, [], taskDir)
+      stampVerified(dir, key, ["a.txt"], taskDir)
       const result = archiveTasks(taskDir, false, { task: key, cwd: dir })
       expect(result.archivedTasks).toHaveLength(1)
       const briefs = emitArchiveBriefs(dir, taskDir, result.archivedTasks ?? [])

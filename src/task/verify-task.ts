@@ -7,7 +7,8 @@ import { runChild, type OutputSink } from "../child-process"
 import { findActiveTask } from "./edit"
 import { findTaskContent, parseRegisteredPaths } from "./commit"
 import { registeredPathIssues } from "./registered-paths"
-import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
+import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease, planRowTypeForContent } from "./plan-gate"
+import { hasVerifiableDeliverable } from "./deliverable"
 import { deliverableFiles, hashFiles, readVerifyStamp, stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
 import { inspectTaskCompleteness } from "./completeness"
@@ -593,8 +594,12 @@ export async function verifyTask(input: TaskVerifyInput): Promise<TaskVerifyResu
   const display = checkPlanDisplayed({ cwd, taskDir: input.taskDir, content })
   const completeness = inspectTaskCompleteness(content)
   // 登记路径存在性：说明混入 / 路径不存在在验收时拦下，避免坏登记进入归档
-  
   const pathIssues = registeredPathIssues(content, cwd, { checkExists: true })
+  const rowType = planRowTypeForContent({ cwd, taskDir: input.taskDir, content })
+  const deliverableIssue =
+    rowType === "任务" && !hasVerifiableDeliverable(content, input.taskDir, cwd)
+      ? "任务行无可核验交付物：补 - 文件：任务区外路径或 - 外部交付物：<平台> / <对象> / <回滚>；若本来无可核验交付物，请把计划行改为「过程」或「分析」"
+      : ""
   // 开工状态：登记文件已有改动却仍是待办 / 搁置，验收前必须先转进行中（硬门，不可豁免）
   const startIssue = startStateIssue({
     cwd,
@@ -614,6 +619,11 @@ export async function verifyTask(input: TaskVerifyInput): Promise<TaskVerifyResu
       name: "登记路径",
       ok: pathIssues.length === 0,
       detail: pathIssues.length === 0 ? "通过" : pathIssues.map((issue) => issue.message).join("；"),
+    },
+    {
+      name: "交付物登记",
+      ok: deliverableIssue === "",
+      detail: deliverableIssue || "通过",
     },
     {
       name: "开工状态",
