@@ -185,7 +185,7 @@ toolkit task archive check --range 基线..HEAD  # 可选：历史审计
 
 ## 提交与验收
 
-日常由 AI 完成验收、归档与沉淀；若提交代码，手工兜底时按下列顺序执行，提交前先跑 `task verify`，通过后归档，贴出归档生成的简报并 `--shown` 确认，再 `task commit`：
+日常由 AI 完成验收、归档与沉淀；若提交代码，手工兜底时按下列顺序执行，提交前先跑 `task verify`，通过后归档，先把归档输出正文贴入回复，再 `--shown` 确认，再 `task commit`：
 
 ```bash
 toolkit task verify <键>

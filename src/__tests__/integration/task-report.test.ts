@@ -1,6 +1,6 @@
 // 待交付汇报：先打印并标记已打印，贴入回复正文后 --shown 才删除；重复打印不输出正文
 import { describe, expect, it } from "vitest"
-import { readPendingReports, writePendingReport } from "../../task/commit"
+import { archiveReportHint, readPendingReports, writePendingReport } from "../../task/commit"
 import { markReportShown, presentPendingReport } from "../../task/report"
 import { tempDir } from "../helpers"
 
@@ -10,6 +10,13 @@ function seed(cwd: string, task: string, text: string[], createdAt: string): voi
 }
 
 describe("待交付汇报交付", () => {
+  it("归档提示明确先贴正文再确认", () => {
+    const hint = archiveReportHint("20261201-测试-任务甲")
+    expect(hint).toContain("先把上方正文贴入回复")
+    expect(hint).toContain("--shown --pasted")
+    expect(hint).toContain("未贴不得执行")
+  })
+
   it("给任务键时打印该条并标记已打印，不删除记录", () => {
     const dir = tempDir("fxts-tk-report-")
     seed(dir, "20261201-测试-任务甲", ["进度：1/2"], "2026-12-01T01:00:00.000Z")

@@ -68,7 +68,7 @@ export interface PendingReportRecord extends PendingReport {
 
 // 归档成功后的汇报提示：只给下一步命令，不输出正文；走 stderr，避免混入可贴正文
 export function archiveReportHint(task: string): string {
-  return `【提示】task report ${task} --shown --pasted "<正文>"（正文只贴一次）`
+  return `【提示】先把上方正文贴入回复，再运行 toolkit task report ${task} --shown --pasted "<正文>"（正文只贴一次；未贴不得执行）`
 }
 
 function pendingReportDir(cwd: string): string {

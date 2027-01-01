@@ -1642,11 +1642,11 @@ export function registerTasksCommands(program: Command): void {
         }
         // 同一记录已打印过：不再重复输出正文，只提示等待确认
         if (presented.alreadyPrinted) {
-          console.error(`【提示】已打印，待确认：${presented.task}；确认后运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`)
+          console.error(`【提示】正文已打印，待确认：${presented.task}；先贴入回复，再运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`)
           return
         }
         console.log(formatReportText(presented.reportText))
-        console.error(line.hint(`【提示】正文已打印；贴入回复一次后运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`))
+        console.error(line.hint(`【提示】正文已打印；先贴入回复一次，再运行 toolkit task report ${presented.task} --shown --pasted "<正文>"`))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1
