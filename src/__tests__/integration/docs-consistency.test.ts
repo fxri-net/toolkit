@@ -90,12 +90,17 @@ describe("文档一致性：任务粒度与发版范围条款", () => {
 })
 
 describe("文档一致性：规划态与执行态分离", () => {
-  it("规则层与建档技能都区分「方案确认」与「用户原话 / 意图判定」", () => {
-    for (const file of ["docs/rules/ai.md", "skills/fxri-plan-task/SKILL.md"]) {
+  it("建档技能区分方案确认与用户原话 / 意图判定，规则块不复述", () => {
+    for (const file of ["skills/fxri-plan-task/SKILL.md"]) {
       const text = readDoc(file)
       expect(text, `${file} 缺少方案确认的表述`).toContain("方案确认")
       expect(text, `${file} 缺少用户原话的表述`).toContain("用户原话")
       expect(text, `${file} 缺少意图判定的表述`).toContain("意图判定")
+    }
+    // 规则与技能各管各的：规则块不承载任务流程与授权判据
+    const ruleBlock = composeRules(["workflow"])
+    for (const phrase of ["方案确认", "用户原话", "意图判定"]) {
+      expect(ruleBlock, `规则块不应承载技能职责：${phrase}`).not.toContain(phrase)
     }
   })
 
@@ -113,10 +118,11 @@ describe("文档一致性：规划态与执行态分离", () => {
     expect(spec, "task-spec 缺开工记录指针").toContain("开工记录的形态表与要求见 `gate-auth.md` §六")
   })
 
-  it("规则层与发版技能都写明「不可逆动作须指令明确且对象唯一」", () => {
-    for (const file of ["docs/rules/ai.md", "skills/fxri-plan-task/references/gate-auth.md", "skills/fxri-release-changelog/SKILL.md"]) {
+  it("授权技能写明「不可逆动作须指令明确且对象唯一」，规则块不复述", () => {
+    for (const file of ["skills/fxri-plan-task/references/gate-auth.md", "skills/fxri-release-changelog/SKILL.md"]) {
       expect(readDoc(file), `${file} 缺少不可逆动作授权口径`).toMatch(/不可逆[\s\S]{0,120}(对象唯一|唯一确定)/)
     }
+    expect(composeRules(["workflow"]), "规则块不应复述不可逆动作的授权判据").not.toContain("对象唯一")
     expect(readDoc("AGENTS.md"), "AGENTS 未指向 gate-auth").toContain("gate-auth")
   })
 
@@ -434,13 +440,14 @@ describe("文档一致性：规划态与执行态分离", () => {
 
   // 只读判据此前只在技能里有、规则层缺位，且技能按触发匹配加载，纯检查请求未必加载到闸门所在技能：
   // 三处都锁死，防止只改一处（或后续被改回「按词表触发」）
-  it("规则层与建档 / 复核技能都写明「只读型请求默认只读」并按意图判定", () => {
-    for (const file of ["docs/rules/ai.md", "skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-review/SKILL.md"]) {
+  it("建档与复核技能写明「只读型请求默认只读」并按意图判定，规则块不复述", () => {
+    for (const file of ["skills/fxri-plan-task/SKILL.md", "skills/fxri-plan-review/SKILL.md"]) {
       const text = readDoc(file)
       expect(text, `${file} 缺少只读型请求的判据`).toContain("只读")
       expect(text, `${file} 未写明按意图与最终动作判定`).toContain("意图")
       expect(text, `${file} 未声明示例非穷举`).toContain("非穷举")
     }
+    expect(composeRules(["workflow"]), "规则块不应承载只读型请求的授权判据").not.toContain("非穷举")
   })
 })
 
@@ -1187,33 +1194,40 @@ describe("文档一致性：规则层更新锚点", () => {
     }
   })
 
-  it("规则模块职责边界：core 只留代码与数据，workflow 承载通用纪律，output 承载表达与默认路径", () => {
+  it("规则模块职责边界：规则只留自身纪律，技能流程纪律不再进规则块", () => {
     const role = composeRules(["role"])
     const core = composeRules(["core"])
     const output = composeRules(["output"])
     const workflow = composeRules(["workflow"])
     expect(role, "角色定位不应再含三条红线").not.toContain("三条红线")
-    for (const phrase of [
-      "先复述再行动",
-      "方案先行",
-      "默认拒绝",
-      "证据优先",
-      "建议与加固须有触发证据",
-      "不自行安装",
-      "安装需求进方案",
-      "会话上下文可能已过期",
-    ]) {
-      expect(workflow, `工作流缺少通用纪律：${phrase}`).toContain(phrase)
+    // 角色定位只留身份、决策权与分工声明，能力清单与工作环路已不再保留
+    expect(role, "角色定位仍保留能力清单").not.toContain("七项通用能力")
+    expect(role, "角色定位仍保留工作环路").not.toContain("工作环路")
+    expect(role, "角色定位缺少决策权归属").toContain("最终决策者")
+    expect(role, "角色定位缺少并列分工声明").toContain("各自独立安装")
+    for (const phrase of ["证据优先", "风险披露", "不自行安装", "安装需求进方案", "建议与加固须有触发证据", "会话上下文可能已过期", "未验证"]) {
+      expect(workflow, `工作流缺少规则自身纪律：${phrase}`).toContain(phrase)
     }
-    for (const phrase of ["结论先行，给判断，不复述过程", "面向用户的命令、表单与流程", "面向用户与 AI 的说明文本"]) {
+    // 技能职责条目不得回流规则块：任务流程与授权判据由技能承载
+    for (const phrase of ["先复述再行动", "方案先行", "默认拒绝", "闸门", "技能细则与项目公约优先", "规则兜底"]) {
+      expect(workflow, `规则块不应承载技能职责：${phrase}`).not.toContain(phrase)
+    }
+    for (const phrase of ["结论先行，给判断，不复述过程", "末尾综合只写前文没有的判断", "没有新判断就不写综合"]) {
       expect(output, `输出与表达缺少：${phrase}`).toContain(phrase)
     }
-    for (const phrase of ["所有代码注释必须使用中文", "关键逻辑须有注释说明", "数据文件保持既有紧凑格式"]) {
+    for (const phrase of ["面向用户的命令、表单与流程", "面向用户与 AI 的说明文本"]) {
+      expect(output, `输出与表达仍混入维护者约束：${phrase}`).not.toContain(phrase)
+    }
+    for (const phrase of ["所有代码注释必须使用中文", "关键逻辑须有注释说明", "数据文件保持既有紧凑格式", "以仓库 lint / 格式配置与相邻文件为准"]) {
       expect(core, `代码与数据规范缺少：${phrase}`).toContain(phrase)
     }
     for (const phrase of ["面向用户的命令、表单与流程", "面向用户与 AI 的说明文本", "不自行安装", "会话上下文可能已过期"]) {
       expect(core, `代码与数据规范不应混入：${phrase}`).not.toContain(phrase)
     }
+    // 移出的两条维护者约束保留在规则页正文，不随规则分发给 AI
+    const page = readDoc("docs/rules/ai.md")
+    expect(page, "规则页缺少维护者约束的承接说明").toContain("不进可复制块的设计约束")
+    expect(page).toContain("面向用户的命令、表单与流程")
   })
 
   it("组合输出首行为纯更新时间锚点，快照同步说明不进块内", () => {
@@ -1275,12 +1289,9 @@ describe("文档一致性：根描述文案单一真源", () => {
     expect(tagline?.startsWith(sharedPrefix)).toBe(true)
   })
 
-  it("工作流规则要求开工前先复述需求理解", () => {
-    const workflow = readDoc("templates/rules/workflow.md")
-    expect(workflow).toContain("先复述再行动")
-    expect(workflow).toContain("需求理解")
+  it("建档技能要求开工前先复述需求理解，规则块不复述", () => {
     expect(readDoc("skills/fxri-plan-task/references/plan-table.md")).toContain("一句自然语言需求理解")
-    expect(readDoc("docs/rules/ai.md")).toContain("先复述再行动")
+    expect(composeRules(["workflow"]), "规则块不应承载开工复述的技能纪律").not.toContain("先复述再行动")
   })
 
   it("随包文件不引用本仓根 scripts/，参考实现说明区分随包与不随包", () => {
