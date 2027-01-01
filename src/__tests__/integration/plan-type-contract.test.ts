@@ -4,9 +4,9 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { updateTask } from "../../task/edit"
 import { assertPlanStart } from "../../task/plan-gate"
-import { markPlanShown, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../../task/plan"
+import { markPlanShown, parsePlanRows, planHash, planIdFor, renderPlanTable } from "../../task/plan"
 import { hasDeliverableRegistration, hasVerifiableDeliverable } from "../../task/deliverable"
-import { tempDir } from "../helpers"
+import { tempDir, grantPlanTable } from "../helpers"
 
 const roots: string[] = []
 afterEach(() => {
@@ -18,9 +18,10 @@ function setup(type: string, title: string, deliverable = "- 文件：a.txt") {
   roots.push(root)
   writeFileSync(join(root, "package.json"), "{}\n")
   const taskDir = join(root, ".tasks")
-  const table = renderPlanTable(parsePlanRows([`R1|${title}|原句|${type}|已授权|待执行`]))
+  const table = renderPlanTable(parsePlanRows([`R1|${title}|原句|${type}|待授权|待执行`]))
   const hash = planHash(table)
-  writePlanTemp(root, hash, table)
+  // 执行态需要授权凭据：经 grant 流程生成已授权表，不预填授权列
+  grantPlanTable(root, hash, table)
   markPlanShown(root, hash)
   const id = planIdFor(root, hash)
   const file = join(taskDir, "active", "202612", `20261201-测试-${title}.md`)

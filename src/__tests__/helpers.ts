@@ -4,6 +4,7 @@ import { mkdtempSync, realpathSync, writeFileSync, mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { trackTempDir } from "./temp-registry"
+import { recordPlanGrant, writePlanTemp } from "../task/plan"
 
 // 临时目录主前缀：测试与生产共用同一前缀族，便于按前缀统一识别与回收
 export const TEMP_PREFIX = "fxts-tk-"
@@ -96,4 +97,12 @@ export function writeArchiveFile(dir: string, date: string, blocks: ArchiveBlock
   )
   writeFileSync(file, `${header}\n\n${parts.join("\n\n---\n\n")}\n`, "utf8")
   return file
+}
+
+// 测试专用：把计划表转为已授权并写入授权凭据（等价于真实流程的 --grant，避免测试预填授权列）
+export function grantPlanTable(root: string, hash: string, table: string, requirements: string[] = ["R1"], message = "执行"): string {
+  const authorized = table.replace(/\| 待授权 \|/g, "| 已授权 |")
+  writePlanTemp(root, hash, authorized)
+  for (const requirement of requirements) recordPlanGrant(root, hash, requirement, message)
+  return authorized
 }

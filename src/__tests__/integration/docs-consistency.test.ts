@@ -684,15 +684,14 @@ describe("文档一致性：可见输出收尾", () => {
     expect(agents, "AGENTS 仍在逐字复述回显细节").not.toContain(phrase)
   })
 
-  it("计划表与闸门参考写明展示不是新闸门、不因展示结束本轮", () => {
+  it("计划表与闸门参考写明展示不是新闸门、待授权时贴完停轮等授权", () => {
     const table = readDoc("skills/fxri-plan-task/references/plan-table.md")
     expect(table, "plan-table 未写展示计划表不是新闸门").toContain("展示计划表不是新闸门")
-    expect(table, "plan-table 未写不得因展示结束本轮").toContain("不得因展示结束本轮")
-    expect(table, "plan-table 未写贴表后不得结束本轮").toContain("贴表后不得结束本轮")
-    expect(table, "plan-table 未写同一轮继续").toContain("同一轮继续")
+    expect(table, "plan-table 未写待授权时结束本轮等授权").toContain("展示完结束本轮等用户对开工闸门的肯定答复")
+    expect(table, "plan-table 未写 --grant 授权入口").toContain("--grant")
+    expect(table, "plan-table 仍在无条件要求继续执行").not.toContain("不得因展示结束本轮")
     expect(readDoc("skills/fxri-plan-task/references/gate-auth.md"), "gate-auth 未写展示不是新闸门").toContain("展示不是新闸门")
-    expect(readDoc("skills/fxri-plan-task/references/gate-auth.md"), "gate-auth 未写已授权表不得因展示结束本轮").toContain("表为已授权时不得因展示结束本轮")
-    expect(readDoc("skills/fxri-plan-task/SKILL.md"), "SKILL 入口未写贴完表不得结束本轮").toContain("贴完表不得结束本轮")
+    expect(readDoc("skills/fxri-plan-task/references/gate-auth.md"), "gate-auth 未写 --grant 授权入口").toContain("--grant")
   })
 
   it("技能入口保留任务分解指针且 5.5 整节下沉不丢失", () => {
@@ -709,9 +708,10 @@ describe("文档一致性：可见输出收尾", () => {
     const taskCmd = readDoc("src/commands/task.ts")
     expect(taskCmd, "task add 提示仍在指示贴后停轮").not.toContain("贴后不得再调工具")
     expect(taskCmd, "task add 提示仍在指示展示放本轮末尾").not.toContain("展示放本轮末尾")
-    expect(taskCmd, "task add 提示未要求贴表确认后继续执行").toContain("贴表确认后继续补齐任务档、转进行中并执行")
-    expect(taskCmd, "task add 提示未保留确认正文已贴表的义务句").toContain("确认回复正文已贴表一次")
-    expect(taskCmd, "task add 提示仍在声称已确认展示").not.toContain("并确认展示")
+    // 建档后提示：待授权时贴完结束本轮等授权，授权走 --grant 重出
+    expect(taskCmd, "task add 提示仍在无条件催促继续执行").not.toContain("贴表确认后继续补齐任务档、转进行中并执行")
+    expect(taskCmd, "task add 提示未写贴表后结束本轮等授权").toContain("贴表后结束本轮")
+    expect(taskCmd, "task add 提示未写 --grant 授权入口").toContain("--grant")
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未写中间简报确认后不得结束本轮").toContain("不得因贴简报或确认结束本轮")
     expect(report, "report 未写中间简报 --shown 只解除交付阻断").toContain("中间简报的 `--shown` 只解除交付阻断")
@@ -1287,6 +1287,16 @@ describe("文档一致性：根描述文案单一真源", () => {
   it("docs/index.md 的 tagline 以 DESCRIPTION 主句开头", () => {
     const tagline = /^ {2}tagline: (.*)$/m.exec(readDoc("docs/index.md"))?.[1]
     expect(tagline?.startsWith(sharedPrefix)).toBe(true)
+  })
+
+  it("开工授权只走 grant，且写明接受方案不构成确认", () => {
+    const gate = readDoc("skills/fxri-plan-task/references/gate-auth.md")
+    expect(gate, "gate-auth 未写接受方案不构成开工确认").toContain("接受 / 认可方案")
+    expect(gate, "gate-auth 未写 --grant 授权入口").toContain("--grant")
+    const planTable = readDoc("skills/fxri-plan-task/references/plan-table.md")
+    expect(planTable, "plan-table 未写授权列不得预填").toContain("不得预填")
+    expect(planTable, "plan-table 未写 --grant 授权入口").toContain("--grant")
+    expect(readDoc("docs/guide/tasks.md"), "任务指南未同步 --grant 授权入口").toContain("--grant")
   })
 
   it("建档技能要求开工前先复述需求理解，规则块不复述", () => {

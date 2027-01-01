@@ -50,21 +50,21 @@ describe("计划位置匹配", () => {
 
 describe("计划表临时渲染", () => {
   it("渲染固定列并按传入顺序编号", () => {
-    const rows = parsePlanRows(["R1|任务甲|原句一|任务|已授权|待执行", "R2|任务乙|原句二|任务|待授权|待执行"])
+    const rows = parsePlanRows(["R1|任务甲|原句一|任务|待授权|待执行", "R2|任务乙|原句二|任务|待授权|待执行"])
     const table = renderPlanTable(rows)
     expect(table).toContain("| 顺序 | 需求 ID | 工作项 | 原始指令 | 类型 | 授权 | 状态 |")
-    expect(table).toContain("| 1 | R1 | 任务甲 | 原句一 | 任务 | 已授权 | 待执行 |")
+    expect(table).toContain("| 1 | R1 | 任务甲 | 原句一 | 任务 | 待授权 | 待执行 |")
     expect(table).toContain("| 2 | R2 | 任务乙 | 原句二 | 任务 | 待授权 | 待执行 |")
   })
 
   it("表体不含计划标识或哈希", () => {
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     expect(table).not.toContain("计划标识")
     expect(table).not.toMatch(/\d{8}-[0-9a-f]{12}/)
   })
 
   it("哈希稳定且只取 12 位", () => {
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     expect(planHash(table)).toMatch(/^[0-9a-f]{12}$/)
     expect(planHash(table)).toBe(planHash(table))
   })
@@ -73,7 +73,7 @@ describe("计划表临时渲染", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
     mkdirSync(join(dir, "docs"), { recursive: true })
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
     expect(file.replace(/\\/g, "/")).toMatch(/\/\.toolkit\/cache\/plan\/\d{8}-[0-9a-f]{12}\.md$/)
@@ -85,7 +85,7 @@ describe("计划表临时渲染", () => {
   it("计划便笺与计划表同键，扩展名为 note", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     const note = planNotePath(dir, hash)
@@ -98,17 +98,17 @@ describe("计划表临时渲染", () => {
   })
 
   it("类型只接受闭集，非法值报错", () => {
-    expect(() => parsePlanRows(["R1|任务|原句|随便|已授权|待执行"])).toThrow("类型非法")
-    expect(parsePlanRows(["R1|任务|原句|仅建档|已授权|待执行"])[0]?.type).toBe("仅建档")
+    expect(() => parsePlanRows(["R1|任务|原句|随便|待授权|待执行"])).toThrow("类型非法")
+    expect(parsePlanRows(["R1|任务|原句|仅建档|待授权|待执行"])[0]?.type).toBe("仅建档")
     expect(() => parsePlanRows(["R1|任务|原句|任务|用户已授权|待执行"])).toThrow("授权非法")
     expect(() => parsePlanRows(["R1|任务|原句|任务||待执行"])).toThrow("授权非法")
-    expect(() => parsePlanRows(["R1|任务|原句|任务|已授权|待办"])).toThrow("状态非法")
+    expect(() => parsePlanRows(["R1|任务|原句|任务|待授权|待办"])).toThrow("状态非法")
   })
 
   it("计划缓存可按哈希读取，过期后返回 null", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     expect(readPlanTable(dir, hash)).toBe(table.trim())
@@ -121,7 +121,7 @@ describe("计划表临时渲染", () => {
     writeFileSync(join(dir, "package.json"), "{}\n")
     const first = newPlanHash(dir)
     expect(first).toMatch(/^[0-9a-f]{12}$/)
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     writePlanTemp(dir, first, table)
     const second = newPlanHash(dir)
     expect(second).toMatch(/^[0-9a-f]{12}$/)
@@ -131,7 +131,7 @@ describe("计划表临时渲染", () => {
   it("未引用的计划表保留一个租约期，超期才清理；被引用的一直保留", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
     // 刚写入的表尚未建档，必须保留
@@ -149,7 +149,7 @@ describe("计划表临时渲染", () => {
   it("便笺租约跟随计划表，不按自身 mtime", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
     const note = planNotePath(dir, hash)
@@ -179,7 +179,7 @@ describe("计划表临时渲染", () => {
   it("计划结束清理表、展示标记与便笺", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     markPlanShown(dir, hash)
@@ -194,7 +194,7 @@ describe("计划表临时渲染", () => {
   it("重印读取忽略有效期并续租", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     const file = writePlanTemp(dir, hash, table)
     const stale = new Date(Date.now() - PLAN_TTL_MS - 1000)
@@ -215,7 +215,7 @@ describe("计划表临时渲染", () => {
   it("计划标识带日期，可按标识反查缓存", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     writePlanTemp(dir, hash, table)
     const id = planIdFor(dir, hash)
@@ -224,18 +224,18 @@ describe("计划表临时渲染", () => {
   })
 
   it("合并计划行时追加来源行并重新编号，标题冲突单独列出", () => {
-    const target = parsePlanRows(["R1|任务甲|甲|任务|已授权|待执行", "R2|任务乙|乙|任务|已授权|待执行"])
-    const source = parsePlanRows(["R1|任务甲|重复|任务|已授权|待执行", "R2|任务丙|丙|任务|已授权|待执行"])
+    const target = parsePlanRows(["R1|任务甲|甲|任务|待授权|待执行", "R2|任务乙|乙|任务|待授权|待执行"])
+    const source = parsePlanRows(["R1|任务甲|重复|任务|待授权|待执行", "R2|任务丙|丙|任务|待授权|待执行"])
     const merged = mergePlanRows(target, [source])
     expect(merged.conflicts).toEqual(["任务甲"])
     expect(merged.rows.map((row) => `${row.order}:${row.task}`)).toEqual(["1:任务甲", "2:任务乙", "3:任务丙"])
   })
 
   it("解析计划表时校验七列结构，旧结构被拒并提示重出", () => {
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const parsed = parsePlanTable(table)
     expect(parsed.error).toBeUndefined()
-    expect(parsed.rows[0]).toMatchObject({ order: 1, requirement: "R1", type: "任务", authorization: "已授权", status: "待执行" })
+    expect(parsed.rows[0]).toMatchObject({ order: 1, requirement: "R1", type: "任务", authorization: "待授权", status: "待执行" })
     const legacySix = ["| 顺序 | 需求 ID | 任务 | 原始指令 | 授权 | 状态 |", "| --- | --- | --- | --- | --- | --- |", "| 1 | R1 | 任务 | 原句 | 已授权 | 待办 |"].join("\n")
     expect(parsePlanTable(legacySix).error).toContain("列结构不符")
     const legacySeven = ["| 顺序 | 需求 ID | 任务 | 原始指令 | 执行方式 | 授权 | 状态 |", "| --- | --- | --- | --- | --- | --- | --- |", "| 1 | R1 | 任务 | 原句 | 执行 | 已授权 | 待办 |"].join("\n")
@@ -245,18 +245,18 @@ describe("计划表临时渲染", () => {
   it("重印时把任务档「待办」映射为状态列「待执行」", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|待授权|待执行"]))
     const hash = planHash(table)
     const file = join(dir, ".tasks", "active", "task.md")
     mkdirSync(join(dir, ".tasks", "active"), { recursive: true })
     writeFileSync(file, ["---", "status: 待办", "---", "", "# 任务甲", "", `> 计划：${planIdFor(dir, hash)}`].join("\n"))
-    expect(refreshPlanStatuses(table, join(dir, ".tasks"), planIdFor(dir, hash))).toContain("| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 待执行 |")
+    expect(refreshPlanStatuses(table, join(dir, ".tasks"), planIdFor(dir, hash))).toContain("| 1 | R1 | 任务甲 | 甲 | 任务 | 待授权 | 待执行 |")
   })
 
   it("状态变化后展示确认按刷新表通过，原始缓存仍为旧状态", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|待授权|待执行"]))
     const hash = planHash(table)
     const id = planIdFor(dir, hash)
     writePlanTemp(dir, hash, table)
@@ -264,7 +264,7 @@ describe("计划表临时渲染", () => {
     mkdirSync(join(taskDir, "active"), { recursive: true })
     writeFileSync(join(taskDir, "active", "task.md"), ["---", "status: 已完成", "---", "", "# 任务甲", "", `> 计划：${id}`].join("\n"))
     const refreshed = refreshedPlanTable(dir, hash, taskDir)
-    expect(refreshed).toContain("| 1 | R1 | 任务甲 | 甲 | 任务 | 已授权 | 已完成 |")
+    expect(refreshed).toContain("| 1 | R1 | 任务甲 | 甲 | 任务 | 待授权 | 已完成 |")
     // 旧实现直接拿原始缓存比较会误拒展示确认；刷新后的表与展示一致
     expect(samePlanPasted(readPlanTable(dir, hash) ?? "", refreshed ?? "")).toBe(false)
     expect(samePlanPasted(refreshedPlanTable(dir, hash, taskDir) ?? "", refreshed ?? "")).toBe(true)
@@ -273,7 +273,7 @@ describe("计划表临时渲染", () => {
   it("已展示标记按哈希记录，并与计划缓存一同过期", () => {
     const dir = tempDir("fxts-tk-plan-")
     writeFileSync(join(dir, "package.json"), "{}\n")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     expect(isPlanShown(dir, hash)).toBe(false)
     markPlanShown(dir, hash)
@@ -282,25 +282,31 @@ describe("计划表临时渲染", () => {
   })
 
   it("非任务行单行状态推进只改过程 / 分析行", () => {
-    const before = renderPlanTable(parsePlanRows(["R1|只读分析|原句|分析|已授权|待执行", "R2|任务甲|原句|任务|已授权|待执行"]))
+    const before = renderPlanTable(parsePlanRows(["R1|只读分析|原句|分析|待授权|待执行", "R2|任务甲|原句|任务|待授权|待执行"]))
     const result = applyRowStatusUpdates(before, [{ requirement: "R1", status: "已完成" }])
     expect(result.changed).toEqual([{ requirement: "R1", task: "只读分析", type: "分析", from: "待执行", to: "已完成" }])
-    expect(result.table).toContain("| 1 | R1 | 只读分析 | 原句 | 分析 | 已授权 | 已完成 |")
+    expect(result.table).toContain("| 1 | R1 | 只读分析 | 原句 | 分析 | 待授权 | 已完成 |")
     expect(samePlanExceptStatus(before, result.table)).toBe(true)
     expect(() => applyRowStatusUpdates(before, [{ requirement: "R2", status: "已完成" }])).toThrow("task update")
     expect(() => applyRowStatusUpdates(before, [{ requirement: "R1", status: "非法" }])).toThrow("状态值非法")
     expect(() => applyRowStatusUpdates(before, [{ requirement: "R9", status: "已完成" }])).toThrow("未找到需求 ID")
   })
 
+  it("出表禁止预填已授权，授权只能走 grant", () => {
+    expect(() => parsePlanRows(["R1|任务|原句|任务|已授权|待执行"])).toThrow("不能预填")
+    expect(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"])[0]?.authorization).toBe("待授权")
+  })
+
   it("计划修订只改状态列时视为状态推进", () => {
-    const before = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|已授权|待执行", "R2|任务乙|乙|任务|已授权|待执行"]))
-    const statusOnly = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|已授权|已完成", "R2|任务乙|乙|任务|已授权|进行中"]))
+    const before = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|待授权|待执行", "R2|任务乙|乙|任务|待授权|待执行"]))
+    const statusOnly = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|待授权|已完成", "R2|任务乙|乙|任务|待授权|进行中"]))
     expect(samePlanExceptStatus(before, statusOnly)).toBe(true)
-    const changedTask = renderPlanTable(parsePlanRows(["R1|任务丙|甲|任务|已授权|待执行", "R2|任务乙|乙|任务|已授权|待执行"]))
+    const changedTask = renderPlanTable(parsePlanRows(["R1|任务丙|甲|任务|待授权|待执行", "R2|任务乙|乙|任务|待授权|待执行"]))
     expect(samePlanExceptStatus(before, changedTask)).toBe(false)
-    const changedAuth = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|待授权|待执行", "R2|任务乙|乙|任务|已授权|待执行"]))
+    // 授权列变化属非状态列变化：经 grant 流程产生的已授权表与待授权表不同
+    const changedAuth = renderPlanTable(parsePlanRows(["R1|任务甲|甲|任务|待授权|待执行", "R2|任务乙|乙|任务|待授权|待执行"])).replace(/\| 待授权 \|/g, "| 已授权 |")
     expect(samePlanExceptStatus(before, changedAuth)).toBe(false)
-    const changedType = renderPlanTable(parsePlanRows(["R1|任务甲|甲|仅建档|已授权|待执行", "R2|任务乙|乙|任务|已授权|待执行"]))
+    const changedType = renderPlanTable(parsePlanRows(["R1|任务甲|甲|仅建档|待授权|待执行", "R2|任务乙|乙|任务|待授权|待执行"]))
     expect(samePlanExceptStatus(before, changedType)).toBe(false)
     expect(samePlanExceptStatus("不是计划表", before)).toBe(false)
   })
@@ -322,7 +328,7 @@ describe("计划表临时渲染", () => {
 
 // 需求项粒度：一条消息可含多个需求项，各自建任务；一个需求项不按完成面拆
 describe("需求项粒度", () => {
-  const multi = parsePlanRows(["R1|任务甲|原句|任务|已授权|待执行", "R2|任务乙|原句|任务|已授权|待执行"])
+  const multi = parsePlanRows(["R1|任务甲|原句|任务|待授权|待执行", "R2|任务乙|原句|任务|待授权|待执行"])
 
   it("解析 > 需求项 行的 ID 与用户可见结果", () => {
     expect(requirementItemOf("> 需求项：R1 用户可以导出报表")).toEqual({ id: "R1", outcome: "用户可以导出报表" })
@@ -330,7 +336,7 @@ describe("需求项粒度", () => {
   })
 
   it("单任务计划不要求需求项行", () => {
-    expect(checkPlanRequirements(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))).toEqual({ ok: true })
+    expect(checkPlanRequirements(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))).toEqual({ ok: true })
   })
 
   it("多需求项计划要求需求 ID 唯一且任务声明一致", () => {
@@ -342,8 +348,8 @@ describe("需求项粒度", () => {
   })
 
   it("需求 ID 重复或非法时报错", () => {
-    expect(checkPlanRequirements(parsePlanRows(["R1|任务甲|原句|任务|已授权|待执行", "R1|任务乙|原句|任务|已授权|待执行"])).ok).toBe(false)
-    expect(checkPlanRequirements(parsePlanRows(["A1|任务甲|原句|任务|已授权|待执行", "R2|任务乙|原句|任务|已授权|待执行"])).ok).toBe(false)
+    expect(checkPlanRequirements(parsePlanRows(["R1|任务甲|原句|任务|待授权|待执行", "R1|任务乙|原句|任务|待授权|待执行"])).ok).toBe(false)
+    expect(checkPlanRequirements(parsePlanRows(["A1|任务甲|原句|任务|待授权|待执行", "R2|任务乙|原句|任务|待授权|待执行"])).ok).toBe(false)
   })
 })
 
@@ -361,7 +367,7 @@ describe("计划表授权闭集", () => {
 
 describe("计划表贴出比对", () => {
   it("只容忍 CRLF / 行尾空白 / 首尾空行差异，内容不同即拒绝", () => {
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     expect(samePlanPasted(table, `${table.replace(/\n/g, "\r\n")}\r\n`)).toBe(true)
     expect(samePlanPasted(table, table.replace("任务", "任务甲"))).toBe(false)
   })
@@ -379,13 +385,13 @@ describe("类型行为派生", () => {
 describe("计划收口", () => {
   it("过程 / 分析行未终结时保留缓存，全部收口后允许清理", () => {
     const open = renderPlanTable(parsePlanRows([
-      "R1|任务|原句|任务|已授权|已完成",
-      "R2|过程|原句|过程|已授权|待执行",
+      "R1|任务|原句|任务|待授权|已完成",
+      "R2|过程|原句|过程|待授权|待执行",
     ]))
     expect(hasUnresolvedNonTaskRows(open)).toBe(true)
     const done = renderPlanTable(parsePlanRows([
-      "R1|任务|原句|任务|已授权|已完成",
-      "R2|过程|原句|过程|已授权|已完成",
+      "R1|任务|原句|任务|待授权|已完成",
+      "R2|过程|原句|过程|待授权|已完成",
     ]))
     expect(hasUnresolvedNonTaskRows(done)).toBe(false)
   })

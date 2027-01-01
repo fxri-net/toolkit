@@ -70,7 +70,7 @@ describe("CheckIssue.line 行号定位", () => {
     mkdirSync(join(taskDir, "active"), { recursive: true })
     mkdirSync(join(taskDir, "archive"), { recursive: true })
     const table = renderPlanTable(
-      parsePlanRows(["R1|任务甲|原句|任务|已授权|待执行", "R2|任务乙|原句|任务|已授权|待执行"]),
+      parsePlanRows(["R1|任务甲|原句|任务|待授权|待执行", "R2|任务乙|原句|任务|待授权|待执行"]),
     )
     const hash = planHash(table)
     writePlanTemp(root, hash, table)

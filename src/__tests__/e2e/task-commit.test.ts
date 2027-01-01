@@ -99,6 +99,13 @@ describe("任务级提交隔离", () => {
     expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow(/gpg|sign|提交失败/i)
   })
 
+  // 授权凭据：直接写计划缓存后补 grants 文件，等价于真实流程的 --grant
+  function grant(dir: string, plan: string, ids: string[]): void {
+    const data: Record<string, { message: string; at: string }> = {}
+    for (const id of ids) data[id] = { message: "执行", at: new Date().toISOString() }
+    writeFileSync(join(dir, ".toolkit", "cache", "plan", `${plan}.grants.json`), `${JSON.stringify(data, null, 2)}\n`, "utf8")
+  }
+
   it("计划内最后一个任务提交后清理计划缓存", () => {
     const { dir, taskDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
@@ -117,6 +124,7 @@ describe("任务级提交隔离", () => {
       ].join("\n") + "\n",
     )
     markPlanShown(dir, "20261201-abcdef123456")
+    grant(dir, "20261201-abcdef123456", ["R1"])
     stamp(dir, taskDir, "任务甲", ["a.txt"])
     archiveTask(taskDir, "20261201-测试-任务甲")
     commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
@@ -144,6 +152,7 @@ describe("任务级提交隔离", () => {
       ].join("\n") + "\n",
     )
     markPlanShown(dir, "20261201-abcdef123456")
+    grant(dir, "20261201-abcdef123456", ["R1", "R2"])
     stamp(dir, taskDir, "任务甲", ["a.txt"])
     archiveTask(taskDir, "20261201-测试-任务甲")
     commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
@@ -175,6 +184,7 @@ describe("任务级提交隔离", () => {
       ].join("\n") + "\n",
     )
     markPlanShown(dir, plan)
+    grant(dir, plan, ["R1", "R2", "R3"])
     stamp(dir, taskDir, "测试-任务乙", ["b.txt"])
     const result = commitTask({ taskDir, key: "测试-任务乙", message: "修改：提交乙", cwd: dir })
     expect(result.commit).toMatch(/^[0-9a-f]{7,}$/)

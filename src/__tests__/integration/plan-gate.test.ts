@@ -2,23 +2,33 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { isPlanShown, markPlanShown, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, renderPlanTable, writePlanTemp } from "../../task/plan"
+import { isPlanShown, markPlanShown, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, recordPlanGrant, renderPlanTable, writePlanTemp } from "../../task/plan"
 import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../../task/plan-gate"
 import { validateTasks } from "../../task/validate"
-import { tempDir, writeActiveTask, writeArchiveFile } from "../helpers"
+import { tempDir, grantPlanTable, writeActiveTask, writeArchiveFile } from "../helpers"
 
 // 项目根 + 任务区 + 计划缓存：门禁的三个前置条件一次备齐
 function setup() {
   const root = tempDir("fxts-tk-plan-gate-")
   writeFileSync(join(root, "package.json"), "{}\n")
   const taskDir = join(root, ".tasks")
-  const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
-  const hash = planHash(table)
-  const file = writePlanTemp(root, hash, table)
+  const draft = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
+  const hash = planHash(draft)
+  // 授权经 grant 流程记录：授权列与用户原话凭据同时就位
+  const table = grantPlanTable(root, hash, draft)
   markPlanShown(root, hash)
   const id = planIdFor(root, hash)
   writeActiveTask(taskDir, "20261202-唐启云-任务.md", { body: `> 计划：${id}` })
-  return { root, taskDir, table, hash, id, file }
+  return { root, taskDir, table, hash, id, file: writePlanTemp(root, hash, table) }
+}
+
+// 已授权计划：先渲染「待授权」表，再走 grant 流程写授权凭据（授权列不得由出表方预填）
+function authorizedPlan(root: string, rows: string[], shown = true, requirements: string[] = ["R1"]) {
+  const draft = renderPlanTable(parsePlanRows(rows))
+  const hash = planHash(draft)
+  const table = grantPlanTable(root, hash, draft, requirements)
+  if (shown) markPlanShown(root, hash)
+  return { table, hash }
 }
 
 describe("计划门禁：开始", () => {
@@ -46,10 +56,7 @@ describe("计划门禁：开始", () => {
     const root = tempDir("fxts-tk-plan-gate-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const taskDir = join(root, ".tasks")
-    const table = renderPlanTable(parsePlanRows(["R1|整理任务|原句|过程|已授权|待执行"]))
-    const hash = planHash(table)
-    writePlanTemp(root, hash, table)
-    markPlanShown(root, hash)
+    const { hash } = authorizedPlan(root, ["R1|整理任务|原句|过程|待授权|待执行"])
     const id = planIdFor(root, hash)
     expect(() => assertPlanStart({ cwd: root, taskDir, planId: id, content: `# 整理任务\n\n> 计划：${id}` })).toThrow("过程")
   })
@@ -61,6 +68,7 @@ describe("计划门禁：开始", () => {
     const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     writePlanTemp(root, hash, table)
+    markPlanShown(root, hash)
     const id = planIdFor(root, hash)
     expect(() => assertPlanStart({ cwd: root, taskDir, planId: id, content: `> 计划：${id}` })).toThrow("待授权")
   })
@@ -69,9 +77,9 @@ describe("计划门禁：开始", () => {
     const root = tempDir("fxts-tk-plan-gate-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const taskDir = join(root, ".tasks")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
-    const hash = planHash(table)
-    writePlanTemp(root, hash, table)
+    const draft = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
+    const hash = planHash(draft)
+    grantPlanTable(root, hash, draft)
     const id = planIdFor(root, hash)
     expect(() => assertPlanStart({ cwd: root, taskDir, planId: id })).toThrow("未确认展示")
     expect(() => assertPlanStart({ cwd: root, taskDir, planId: id, content: `> 计划：${id}` })).toThrow("未确认展示")
@@ -111,9 +119,10 @@ describe("恢复执行", () => {
     const root = tempDir("fxts-tk-plan-status-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const taskDir = join(root, ".tasks")
-    const table = renderPlanTable(parsePlanRows(["R1|任务一|原句一|任务|已授权|待执行", "R2|任务二|原句二|任务|已授权|待执行"]))
-    const hash = planHash(table)
-    writePlanTemp(root, hash, table)
+    const { hash } = authorizedPlan(root, [
+      "R1|任务一|原句一|任务|待授权|待执行",
+      "R2|任务二|原句二|任务|待授权|待执行",
+    ], true, ["R1", "R2"])
     const id = planIdFor(root, hash)
     writeActiveTask(taskDir, "20261202-唐启云-任务一.md", { status: "进行中", title: "任务一", body: `> 计划：${id}` })
     writeArchiveFile(taskDir, "2026-12-02", [{ title: "任务二", completed: "2026-12-02 10:00:00", body: `> 计划：${id}` }])
@@ -145,18 +154,18 @@ describe("计划门禁：最新哈希与整表预建档", () => {
     const root = tempDir("fxts-tk-plan-prefile-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const taskDir = join(root, ".tasks")
-    const table = renderPlanTable(
-      parsePlanRows(["R1|任务甲|原句一|任务|已授权|待执行", "R2|任务乙|原句二|任务|已授权|待执行"]),
+    const { table, hash } = authorizedPlan(
+      root,
+      ["R1|任务甲|原句一|任务|待授权|待执行", "R2|任务乙|原句二|任务|待授权|待执行"],
+      true,
+      ["R1", "R2"],
     )
-    const hash = planHash(table)
-    writePlanTemp(root, hash, table)
-    markPlanShown(root, hash)
     return { root, taskDir, table, hash, id: planIdFor(root, hash) }
   }
 
   it("多个计划可同时存在，旧计划不被新计划取代", () => {
     const ctx = setup()
-    const next = renderPlanTable(parsePlanRows(["R1|任务二|原句|任务|已授权|待执行"]))
+    const next = renderPlanTable(parsePlanRows(["R1|任务二|原句|任务|待授权|待执行"]))
     const nextHash = planHash(next)
     writePlanTemp(ctx.root, nextHash, next)
     markPlanShown(ctx.root, nextHash)
@@ -206,12 +215,12 @@ describe("计划门禁：错误分支与边界", () => {
     const root = tempDir("fxts-tk-plan-branch-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const taskDir = join(root, ".tasks")
-    const table = renderPlanTable(
-      parsePlanRows(["R1|任务甲|原句一|任务|已授权|待执行", "R2|任务乙|原句二|任务|已授权|待执行"]),
+    const { hash } = authorizedPlan(
+      root,
+      ["R1|任务甲|原句一|任务|待授权|待执行", "R2|任务乙|原句二|任务|待授权|待执行"],
+      true,
+      ["R1", "R2"],
     )
-    const hash = planHash(table)
-    writePlanTemp(root, hash, table)
-    markPlanShown(root, hash)
     return { root, taskDir, hash, id: planIdFor(root, hash) }
   }
 
@@ -322,12 +331,36 @@ describe("计划门禁：错误分支与边界", () => {
   })
 })
 
+describe("计划门禁：授权凭据", () => {
+  it("已授权但缺用户原话凭据时拒绝转进行中，记录后放行", () => {
+    const root = tempDir("fxts-tk-plan-grant-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const taskDir = join(root, ".tasks")
+    // 绕过 grant 直接写已授权表：没有授权凭据仍被拒
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"])).replace(/\| 待授权 \|/g, "| 已授权 |")
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    markPlanShown(root, hash)
+    const id = planIdFor(root, hash)
+    expect(() => assertPlanStart({ cwd: root, taskDir, planId: id, content: `> 计划：${id}` })).toThrow("缺少用户原话")
+    recordPlanGrant(root, hash, "R1", "执行")
+    expect(assertPlanStart({ cwd: root, taskDir, planId: id, content: `> 计划：${id}` }).external).toBe(false)
+  })
+
+  it("建档提示贴表后等授权，不再催促继续执行", () => {
+    const text = readFileSync(join(process.cwd(), "src", "commands", "task.ts"), "utf8")
+    expect(text).not.toContain("不得因展示结束本轮")
+    expect(text).toContain("贴表后结束本轮")
+    expect(text).toContain("--grant")
+  })
+})
+
 describe("计划门禁：重印不自动标记", () => {
   it("show 与 resume 只重印续租，不自动标记已展示", () => {
     const root = tempDir("fxts-tk-plan-reprint-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const taskDir = join(root, ".tasks")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
+    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
     const hash = planHash(table)
     writePlanTemp(root, hash, table)
     const id = planIdFor(root, hash)
@@ -357,9 +390,7 @@ describe("计划门禁：验收/提交一致性", () => {
     const root = tempDir("fxts-tk-plan-consistency-")
     writeFileSync(join(root, "package.json"), "{}\n")
     const taskDir = join(root, ".tasks")
-    const table = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|已授权|待执行"]))
-    const hash = planHash(table)
-    writePlanTemp(root, hash, table)
+    const { hash } = authorizedPlan(root, ["R1|任务|原句|任务|待授权|待执行"])
     const id = planIdFor(root, hash)
     expect(checkPlanConsistency({ cwd: root, taskDir, content: `# 任务\n\n> 计划：${id}` }).ok).toBe(true)
   })

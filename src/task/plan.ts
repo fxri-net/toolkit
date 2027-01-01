@@ -359,6 +359,38 @@ export function writePlanTemp(cwd: string, hash: string, table: string, now = ne
   return file
 }
 
+// 授权凭据：需求 ID → 用户开工授权原话与记录时间；不能由 --row 预填，只能经 --grant 落盘
+export interface PlanGrant {
+  message: string
+  at: string
+}
+
+// 授权凭据文件：与计划表同目录同键、.grants.json 后缀
+export function planGrantsFile(cwd: string, hash: string): string {
+  const planFile = findPlanTemp(cwd, hash) ?? planTempFile(cwd, hash)
+  return planFile.replace(/\.md$/, ".grants.json")
+}
+
+// 读取授权凭据；文件缺失或损坏时按空表处理
+export function readPlanGrants(cwd: string, hash: string): Record<string, PlanGrant> {
+  try {
+    const data = JSON.parse(readFileSync(planGrantsFile(cwd, hash), "utf8")) as Record<string, PlanGrant>
+    return data && typeof data === "object" ? data : {}
+  } catch {
+    return {}
+  }
+}
+
+// 记录某行的开工授权原话：只追加到本计划授权凭据，不改其它行
+export function recordPlanGrant(cwd: string, hash: string, requirement: string, message: string, now = new Date()): void {
+  const file = planGrantsFile(cwd, hash)
+  const all = readPlanGrants(cwd, hash)
+  all[requirement] = { message: message.trim(), at: now.toISOString() }
+  mkdirSync(join(file, ".."), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`, "utf8")
+}
+
+
 // 读取未过期的计划表；缺失或已过期返回 null
 export function readPlanTable(cwd: string, hash: string, now = Date.now()): string | null {
   const file = findPlanTemp(cwd, hash)
@@ -502,7 +534,7 @@ export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = ne
       rmSync(file, { force: true })
       continue
     }
-    const matched = /^\d{8}-([0-9a-f]{12})\.(md|shown|note)$/.exec(name)
+    const matched = /^\d{8}-([0-9a-f]{12})\.(md|shown|note|grants\.json)$/.exec(name)
     if (!matched || !matched[1]) continue
     const hash = matched[1]
     if (referenced.has(hash)) continue
@@ -510,13 +542,13 @@ export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = ne
       if (!planFiles.has(hash)) rmSync(file, { force: true })
       continue
     }
-    // 便笺依附计划表：表没了即删；表还在则按表的租约判断，不看便笺自身 mtime
-    if (matched[2] === "note") {
+    // 便笺与授权凭据依附计划表：表没了即删；表还在则按表的租约判断，不看自身 mtime
+    if (matched[2] === "note" || matched[2] === "grants.json") {
       if (!planFiles.has(hash)) {
         rmSync(file, { force: true })
         continue
       }
-      const tableFile = join(dir, name.replace(/\.note$/, ".md"))
+      const tableFile = join(dir, name.replace(/\.(note|grants\.json)$/, ".md"))
       try {
         if (now - statSync(tableFile).mtimeMs <= PLAN_TTL_MS) continue
       } catch {
@@ -536,7 +568,7 @@ export function sweepPlanTemps(cwd: string, referenced: ReadonlySet<string> = ne
   }
 }
 
-// 计划结束清理：删除该计划的表、展示标记与便笺
+// 计划结束清理：删除该计划的表、展示标记、便笺与授权凭据
 export function clearPlanCache(cwd: string, hash: string): void {
   const normalized = normalizePlanHash(hash)
   if (!normalized) return
@@ -548,7 +580,12 @@ export function clearPlanCache(cwd: string, hash: string): void {
     return
   }
   for (const name of names) {
-    if (name.endsWith(`-${normalized}.md`) || name.endsWith(`-${normalized}.shown`) || name.endsWith(`-${normalized}.note`)) {
+    if (
+      name.endsWith(`-${normalized}.md`) ||
+      name.endsWith(`-${normalized}.shown`) ||
+      name.endsWith(`-${normalized}.note`) ||
+      name.endsWith(`-${normalized}.grants.json`)
+    ) {
       rmSync(join(dir, name), { force: true })
     }
   }
@@ -597,6 +634,12 @@ export function parsePlanRows(values: string[]): PlanRow[] {
     }
     if (!PLAN_AUTHORIZATIONS.includes(authorization as (typeof PLAN_AUTHORIZATIONS)[number])) {
       throw new Error(`计划行授权非法：${authorization || "空"}；可选 ${PLAN_AUTHORIZATIONS.join(" / ")}（${value}）`)
+    }
+    // 授权列不得由出表方预填：先出「待授权」表展示，授权到达后经 --grant 记录用户原话再改列
+    if (authorization === "已授权") {
+      throw new Error(
+        `计划行授权不能预填「已授权」：先用「待授权」出表并展示，授权到达后运行 toolkit task plan --revise <计划标识> --grant ${requirement} --user-message "<用户原话>" 记录授权（${value}）`,
+      )
     }
     if (!PLAN_STATUSES.includes(status as (typeof PLAN_STATUSES)[number])) {
       throw new Error(`计划行状态非法：${status || "空"}；可选 ${PLAN_STATUSES.join(" / ")}（${value}）`)

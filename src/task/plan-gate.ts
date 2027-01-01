@@ -14,6 +14,7 @@ import {
   parsePlanTable,
   planIdFor,
   planRowBehavior,
+  readPlanGrants,
   readPlanTable,
   requirementItemOf,
   showPlanTable,
@@ -30,8 +31,9 @@ function planRowsOrThrow(table: string): PlanRow[] {
   return parsed.rows
 }
 
-// 计划表授权列：只有用户确认后才写「已授权」；不可逆风险由表下披露块表达，不占授权列
-function assertPlanAuthorized(rows: PlanRow[], content: string): PlanRow {
+// 计划表授权列：只有用户确认后才写「已授权」；不可逆风险由表下披露块表达，不占授权列。
+// 已授权行还必须带授权凭据（--grant 记录的用户原话），防止出表方自行填「已授权」
+function assertPlanAuthorized(rows: PlanRow[], content: string, cwd: string, planId: string): PlanRow {
   const title = titleOf(content)
   let matched = title ? rows.find((row) => row.task === title) : undefined
   if (!matched && title) matched = rows.find((row) => row.task.includes(title) || title.includes(row.task))
@@ -42,7 +44,13 @@ function assertPlanAuthorized(rows: PlanRow[], content: string): PlanRow {
     throw new Error(`计划行类型为「${matched.type}」：该类型不建档、不提交；请把该行改为「任务」，或删掉多余的任务档`)
   }
   if (matched.authorization !== "已授权") {
-    throw new Error(`计划表授权仍为「${matched.authorization || "待授权"}」：授权到达后先重出并在回复正文展示计划表，再转「进行中」`)
+    throw new Error(`计划表授权仍为「${matched.authorization || "待授权"}」：授权到达后运行 toolkit task plan --revise ${planId} --grant ${matched.requirement} --user-message "<用户原话>" 记录并重出计划表，再转「进行中」`)
+  }
+  const grant = readPlanGrants(cwd, normalizePlanHash(planId))[matched.requirement]
+  if (!grant || !grant.message.trim()) {
+    throw new Error(
+      `计划表本行已授权但缺少用户原话记录：运行 toolkit task plan --revise ${planId} --grant ${matched.requirement} --user-message "<用户原话>" 记录开工授权原话后再转「进行中」`,
+    )
   }
   return matched
 }
@@ -166,10 +174,15 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
       throw new Error(`计划表不存在或已过期：${provided}；先运行 toolkit task plan 重新出表（默认文本输出即展示位）`)
     }
     const rows = planRowsOrThrow(table)
-    // 建档只登记待授权表；转进行中要求本任务所在行已授权，且整表任务 / 仅建档行已建档；
-    // 两种入口都要求计划表已在回复正文确认展示，覆盖全新开始与中断后重启
+    // 展示确认先于授权：未贴出的表谈不上授权，错误提示先指向展示
+    if (!isPlanShown(input.cwd, provided)) {
+      throw new Error(
+        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)} --pasted "<表格原文>"，再重试`,
+      )
+    }
+    // 建档只登记待授权表；转进行中要求本任务所在行已授权且带用户原话凭据，且整表任务 / 仅建档行已建档
     if (input.content !== undefined) {
-      rowType = assertPlanAuthorized(rows, input.content).type
+      rowType = assertPlanAuthorized(rows, input.content, input.cwd, provided).type
     } else if (input.title?.trim()) {
       const normalized = normalizeTaskTitle(input.title)
       const matched = rows.filter((row) => normalizeTaskTitle(row.task) === normalized)
@@ -179,11 +192,6 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
           throw new Error(`计划行类型为「${rowType}」：该类型不建档、不提交；确有交付物请先用 task plan --revise 改为「任务」`)
         }
       }
-    }
-    if (!isPlanShown(input.cwd, provided)) {
-      throw new Error(
-        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)} --pasted "<表格原文>"，再重试`,
-      )
     }
     if (input.content !== undefined && titleOf(input.content)) {
       assertPlanPrefiled(rows, provided, input.taskDir)
@@ -280,6 +288,14 @@ export function checkPlanConsistency(input: { cwd: string; taskDir: string; cont
   const row = matched[0]!
   if (row.authorization !== "已授权") {
     return { ok: false, detail: `计划表本行仍为「${row.authorization}」：先完成授权并重出计划表，再验收或提交` }
+  }
+  // 授权须有用户原话凭据：出表方自行写「已授权」不构成授权
+  const grant = readPlanGrants(input.cwd, hash)[row.requirement]
+  if (!grant || !grant.message.trim()) {
+    return {
+      ok: false,
+      detail: `计划表本行缺少用户授权原话：运行 toolkit task plan --revise ${planIdFor(input.cwd, hash)} --grant ${row.requirement} --user-message "<用户原话>" 记录后再验收或提交`,
+    }
   }
   return { ok: true }
 }
