@@ -188,7 +188,7 @@ describe("任务级提交隔离：提交与边界", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("归档文件同时新增本任务与其它任务块时拒绝提交", () => {
+  it("归档文件同时新增本任务与其它任务块时只提交本任务块", () => {
     const { dir, taskDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")
     mkdirSync(join(taskDir, "archive", "202612"), { recursive: true })
@@ -200,7 +200,12 @@ describe("任务级提交隔离：提交与边界", () => {
       ["# 20261201 归档", "", block("20261201-测试-任务甲", "a.txt"), "", "---", "", block("20261201-测试-任务乙", "b.txt"), ""].join("\n"),
     )
     stamp(dir, taskDir, "任务甲", ["a.txt"])
-    expect(() => commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })).toThrow("其它任务块")
+    const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.warnings.join("\n")).toContain("未纳入其它未提交归档块")
+    const committed = execFileSync("git", ["show", "HEAD:.tasks/archive/202612/20261201.md"], { cwd: dir, encoding: "utf8" })
+    expect(committed).toContain("20261201-测试-任务甲")
+    expect(committed).not.toContain("20261201-测试-任务乙")
+    expect(readFileSync(archiveFile, "utf8")).toContain("20261201-测试-任务乙")
     rmSync(dir, { recursive: true, force: true })
   })
 

@@ -21,7 +21,8 @@ import { parseRegisteredPaths, registeredPathIssues } from "./registered-paths"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { cacheKeyFor } from "./cache-key"
 import { advanceBase, assertParentUnchanged } from "./commit-guard"
-import { isRevisionOnlyAppend, parseArchiveBlocks, renderBlock } from "./archive-block"
+import { isRevisionOnlyAppend, insertArchiveBlocks, parseArchiveBlocks, renderBlock } from "./archive-block"
+import type { ArchiveBlockInfo } from "./archive-block"
 
 export interface TaskCommitInput {
   taskDir: string
@@ -141,8 +142,14 @@ export function writePendingReport(cwd: string, payload: PendingReport): string 
   return file
 }
 
-const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
-  spawnSync("git", args, { cwd, encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] })
+const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env, input?: string) =>
+  spawnSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    env,
+    stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    ...(input === undefined ? {} : { input }),
+  })
 
 // 拥有未提交改动的任务：进行中 / 阻塞 / 已完成尚未提交；待办 / 搁置尚未动文件，不算冲突
 // 同一路径被两个及以上这类任务登记时冲突：临时索引按文件取内容，无法切分同一文件内的两方改动；
@@ -172,34 +179,60 @@ function hasExternalDeliverable(content: string): boolean {
     .some((line) => EXTERNAL_DELIVERABLE_RE.test(line))
 }
 
-// 归档文件与 HEAD 对比的块级变化：本任务归档块是否实际变更，以及是否混入其它任务的增改删；
-// 其它任务既有块仅向正文末尾追加修订记录（事实更正）不计入混入，其余任何改动仍拒绝
-function analyzeArchiveChange(cwd: string, archiveRel: string, taskKey: string): { ownChanged: boolean; foreignTitles: string[] } {
+// 归档文件与 HEAD 对比的块级变化：本任务块是否实际变更，其它任务块分为新增 / 修订记录 / 改写删除
+interface ArchiveChangeAnalysis {
+  ownChanged: boolean
+  foreignAdded: string[]
+  foreignRevision: string[]
+  foreignChanged: string[]
+}
+
+function analyzeArchiveChange(cwd: string, archiveRel: string, taskKey: string): ArchiveChangeAnalysis {
   const abs = join(cwd, archiveRel)
-  if (!existsSync(abs)) return { ownChanged: false, foreignTitles: [] }
+  if (!existsSync(abs)) return { ownChanged: false, foreignAdded: [], foreignRevision: [], foreignChanged: [] }
   const currentBlocks = parseArchiveBlocks(readFileSync(abs, "utf8")).blocks
   const head = git(cwd, ["show", `HEAD:${archiveRel}`])
   const beforeBlocks = head.status === 0 ? parseArchiveBlocks(head.stdout ?? "").blocks : []
   const beforeByTitle = new Map(beforeBlocks.map((block) => [block.title, block]))
   const currentByTitle = new Map(currentBlocks.map((block) => [block.title, block]))
-  const changedTitles = new Set<string>()
+  let ownChanged = false
+  const foreignAdded: string[] = []
+  const foreignRevision: string[] = []
+  const foreignChanged: string[] = []
   for (const [title, block] of currentByTitle) {
     const prev = beforeByTitle.get(title)
     if (!prev) {
-      changedTitles.add(title)
+      if (title === taskKey) ownChanged = true
+      else foreignAdded.push(title)
       continue
     }
     if (renderBlock(prev) === renderBlock(block)) continue
-    if (title !== taskKey && isRevisionOnlyAppend(prev, block)) continue
-    changedTitles.add(title)
+    if (title !== taskKey && isRevisionOnlyAppend(prev, block)) {
+      foreignRevision.push(title)
+      continue
+    }
+    if (title === taskKey) ownChanged = true
+    else foreignChanged.push(title)
   }
   for (const title of beforeByTitle.keys()) {
-    if (!currentByTitle.has(title)) changedTitles.add(title)
+    if (currentByTitle.has(title)) continue
+    if (title === taskKey) ownChanged = true
+    else foreignChanged.push(title)
   }
-  return {
-    ownChanged: changedTitles.has(taskKey),
-    foreignTitles: [...changedTitles].filter((title) => title !== taskKey),
-  }
+  return { ownChanged, foreignAdded, foreignRevision, foreignChanged }
+}
+
+// 提交归档内容隔离：以 HEAD 为基线插入本任务块与允许保留的其它块修订记录，其它新增未提交块留在工作区
+function isolateArchiveContent(cwd: string, archiveRel: string, taskKey: string, revisionTitles: string[]): string {
+  const working = readFileSync(join(cwd, archiveRel), "utf8")
+  const parsed = parseArchiveBlocks(working)
+  const own = parsed.blocks.find((block) => block.title === taskKey)
+  if (!own) throw new Error(`隔离提交失败：归档文件缺少本任务块「${taskKey}」`)
+  const head = git(cwd, ["show", `HEAD:${archiveRel}`])
+  const base = head.status === 0 ? head.stdout ?? "" : `${parsed.header}\n`
+  const extras: ArchiveBlockInfo[] = parsed.blocks.filter((block) => revisionTitles.includes(block.title))
+  const eol = working.includes("\r\n") ? "\r\n" : "\n"
+  return insertArchiveBlocks(base, [own, ...extras], eol).text
 }
 
 // 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；active 标记供计划租约判断
@@ -258,6 +291,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   // 验收戳：必须先通过 task verify，且验收后交付文件未再改动，否则提交会绕过「提交前一次验收」；
   // 仅登记任务区文件（如纯补录归档）时没有交付物，跳过验收戳与未登记检查
   const issues: string[] = []
+  let archiveAnalyses: Array<{ path: string } & ArchiveChangeAnalysis> = []
   // 计划展示是硬门：未确认展示的计划表不得进入提交，覆盖中断后直接继续的场景
   if (active) {
     const display = checkPlanDisplayed({ cwd, taskDir: input.taskDir, content })
@@ -278,19 +312,23 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     if (!external) {
       const deliverableChanged = deliverableFiles(changedScoped, input.taskDir, cwd)
       const archiveChanged = changedScoped.filter(isArchivePath)
-      const deltas = archiveChanged.map((path) => analyzeArchiveChange(cwd, path, taskKey))
-      const hasOwnArchiveChange = deltas.some((delta) => delta.ownChanged)
-      const foreignTitles = [...new Set(deltas.flatMap((delta) => delta.foreignTitles))]
+      archiveAnalyses = archiveChanged.map((path) => ({ path, ...analyzeArchiveChange(cwd, path, taskKey) }))
+      const hasOwnArchiveChange = archiveAnalyses.some((delta) => delta.ownChanged)
+      const foreignAdded = [...new Set(archiveAnalyses.flatMap((delta) => delta.foreignAdded))]
+      const foreignChanged = [...new Set(archiveAnalyses.flatMap((delta) => delta.foreignChanged))]
       if (deliverableChanged.length > 0 && !hasOwnArchiveChange) {
         issues.push("本次提交没有归档变更：任务归档块须与交付物放在同一提交")
       }
-      if (foreignTitles.length > 0) {
-        issues.push(`本次提交的归档文件同时变更了其它任务块：${foreignTitles.join("、")}；一次交付提交只带本任务归档与代码，请合并同需求归档或撤回归档后按任务逐个归档提交`)
+      if (foreignChanged.length > 0) {
+        issues.push(`本次提交的归档文件改写了其它任务块：${foreignChanged.join("、")}；既有归档块不可改写，请撤回归档改动或按事实更正追加修订记录`)
+      }
+      if (foreignAdded.length > 0) {
+        warnings.push(`本次提交未纳入其它未提交归档块：${foreignAdded.join("、")}；它们保留在工作区`)
       }
       // 仅归档提交：多半是把「过程动作」标成了任务；外部交付物登记后可放行
       if (changedScoped.length > 0 && changedScoped.every((path) => isArchivePath(path)) && !hasExternalDeliverable(content)) {
         if (waived.has("archive-only-commit")) warnings.push("已按授权豁免：archive-only-commit")
-        else issues.push("本次提交只有归档变更：无可核验交付物的动作请改用计划表的「过程」行（不建档、不提交）；外部交付物请补一行 - 外部交付物：<平台> / <对象> / <回滚>")
+        else issues.push("本次提交只有归档变更：无可核验交付物的动作请改用计划表的「过程」行（不建档、不提交）；外部交付物请补一行 - 外部交付物：<平台> / <对象> / <回滚>；确属无仓库交付物需豁免时，在任务档写 > 门禁豁免：archive-only-commit（用户原句「…」）")
       }
     }
   }
@@ -335,6 +373,13 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   }
   if (issues.length > 0) throw new Error(issues.join("\n"))
 
+  // 归档提交隔离：本次只写入本任务块与允许的其它块修订记录，其它新增未提交块保留在工作区
+  const isolatedArchives = new Map<string, string>()
+  for (const analysis of archiveAnalyses) {
+    if (analysis.foreignAdded.length === 0) continue
+    isolatedArchives.set(analysis.path, isolateArchiveContent(cwd, analysis.path, taskKey, analysis.foreignRevision))
+  }
+
   // 提交尾注：任务键用于追溯与归档一致性识别；授权豁免写入后流水线按提交范围读取命中项只提醒
   const trailers = [`Task: ${taskKey}`, ...waivers.map((waiver) => `Gate-Waiver: ${waiver.id}`)]
   const message = `${input.message.trimEnd()}\n\n${trailers.join("\n")}`
@@ -371,6 +416,14 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
       }
       const add = git(cwd, ["add", "--", ...scoped], env)
       if (add.status !== 0) throw new Error(add.stderr.trim() || "写入临时索引失败")
+      // 归档文件含其它新增未提交块时，用隔离后的 blob 覆盖临时索引，工作区保持原样
+      for (const [archiveRel, text] of isolatedArchives) {
+        const blob = git(cwd, ["hash-object", "-w", "--stdin"], env, text)
+        if (blob.status !== 0) throw new Error(blob.stderr.trim() || "写入归档隔离对象失败")
+        const sha = (blob.stdout ?? "").trim()
+        const update = git(cwd, ["update-index", "--add", "--cacheinfo", `100644,${sha},${archiveRel}`], env)
+        if (update.status !== 0) throw new Error(update.stderr.trim() || "更新临时索引归档条目失败")
+      }
       const currentResult = git(cwd, ["rev-parse", "--verify", "HEAD"])
       const current = currentResult.status === 0 ? (currentResult.stdout ?? "").trim() : ""
       if (current !== headAtStart) {
