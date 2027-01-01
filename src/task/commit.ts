@@ -17,7 +17,7 @@ import { clearVerifyStamp, deliverableFiles, hashFiles, readVerifyStamp } from "
 import { findUnregistered } from "./unregistered"
 import { validateGateWaivers, waivedGateIds } from "./waivers"
 import { startStateIssue } from "./start-state"
-import { parseRegisteredPaths } from "./registered-paths"
+import { parseRegisteredPaths, registeredPathIssues } from "./registered-paths"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { cacheKeyFor } from "./cache-key"
 import { advanceBase, assertParentUnchanged } from "./commit-guard"
@@ -143,15 +143,6 @@ export function writePendingReport(cwd: string, payload: PendingReport): string 
 
 const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
   spawnSync("git", args, { cwd, encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] })
-
-// 已登记但工作区不存在的路径：只有 git 确认是删除（暂存或未暂存）才放行，避免把漏建文件当成删除
-function isDeleted(cwd: string, path: string): boolean {
-  const result = git(cwd, ["status", "--porcelain", "--", path])
-  if (result.status !== 0) return false
-  return (result.stdout ?? "")
-    .split("\n")
-    .some((line) => line.length > 2 && (line[0] === "D" || line[1] === "D"))
-}
 
 // 拥有未提交改动的任务：进行中 / 阻塞 / 已完成尚未提交；待办 / 搁置尚未动文件，不算冲突
 // 同一路径被两个及以上这类任务登记时冲突：临时索引按文件取内容，无法切分同一文件内的两方改动；
@@ -323,8 +314,8 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   // 变更集登记：`- 变更集：` 的路径须同时写进 `- 文件：`，只跑 commit 时也拦下
   const changesetIssues = changesetRegistrationIssues(basename(file), content)
   if (changesetIssues.length > 0) issues.push(...changesetIssues.map((issue) => issue.message))
-  const missing = scoped.filter((path) => !existsSync(join(cwd, path)) && !isDeleted(cwd, path))
-  if (missing.length > 0) issues.push(`登记的文件不存在：${missing.join("、")}`)
+  const missing = registeredPathIssues(content, cwd, { checkExists: true }).filter((issue) => scoped.includes(issue.path) || paths.includes(issue.path))
+  if (missing.length > 0) issues.push(...missing.map((issue) => issue.message))
 
   const overlap = findOverlap(input.taskDir, file, paths)
   if (overlap.length > 0) {

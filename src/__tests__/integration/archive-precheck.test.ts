@@ -32,6 +32,22 @@ describe("归档前置校验", () => {
     expect(precheckArchiveTask(file, taskDir, root)[0]).toContain("重跑")
   })
 
+  it("登记行混入说明文字时归档前置直接报错", () => {
+    const dir = tempDir("fxts-tk-archive-gate-suspect-")
+    const dirTasks = join(dir, ".tasks")
+    mkdirSync(join(dirTasks, "active", "202612"), { recursive: true })
+    const badFile = join(dirTasks, "active", "202612", "20261215-测试-坏登记.md")
+    writeFileSync(
+      badFile,
+      ["---", "owner: 测试", "status: 已完成", "---", "", "# 坏登记", "", "## 影响范围", "", "- 文件：docs/a.md；说明文字", ""].join("\n"),
+      "utf8",
+    )
+    stampVerified(dir, "20261215-测试-坏登记", [], dirTasks)
+    const issues = precheckArchiveTask(badFile, dirTasks, dir)
+    expect(issues.some((issue) => issue.includes("说明文字"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("点名归档未验收任务时报错，批量归档时计入 blocked", () => {
     const dir = tempDir("fxts-tk-archive-gate-flow-")
     mkdirSync(join(dir, "active", "202612"), { recursive: true })

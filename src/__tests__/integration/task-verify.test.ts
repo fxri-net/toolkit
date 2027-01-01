@@ -545,7 +545,7 @@ describe("改动面验收", () => {
       "",
       "## 影响范围",
       "",
-      "- 文件：src/alpha.ts",
+      "- 文件：notes.txt",
       "",
       "## 验证方式",
       "",
@@ -557,6 +557,8 @@ describe("改动面验收", () => {
       "",
     ].join("\n")
     writeFileSync(join(taskDir, "active", "202612", "20261201-测试-任务甲.md"), body)
+    // 登记路径存在性门禁：验收样本须有真实交付文件（非源码，不触发映射要求）
+    writeFileSync(join(dir, "notes.txt"), "x\n")
     markPlanShown(dir, "20261201-abcdef123456")
     const result = await verifyTask({ taskDir, key: "任务甲", cwd: dir, runner: () => ({ status: 0, stdout: "", stderr: "" }) })
     expect(result.warnings.join("\n")).toContain("task plan --show")

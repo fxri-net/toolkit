@@ -517,7 +517,7 @@ describe("任务级提交隔离：提交与边界", () => {
     } catch (e) {
       message = (e as Error).message
     }
-    expect(message).toContain("登记的文件不存在")
+    expect(message).toContain("登记路径不存在")
     expect(message).toContain("尚未验收")
     expect(message).toContain("存在未登记的业务改动")
     rmSync(dir, { recursive: true, force: true })

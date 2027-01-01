@@ -12,7 +12,7 @@ import type { TaskFrontmatter, TaskStatus } from "./types"
 import type { CheckIssue } from "./validate"
 import { startProofHint, hasValidStartProof, hasExecutionStartProof, userMessageLines, intentLines, intentNoteLines, readStartProof, INTENTS } from "./auth"
 import { normalizeMetadataBlockquote } from "./archive-block"
-import { parseRegisteredPaths, parseTouchPaths, normalizePathToken } from "./registered-paths"
+import { parseRegisteredPaths, normalizePathToken, registeredPathIssues } from "./registered-paths"
 import { validateGateWaivers } from "./waivers"
 
 
@@ -423,14 +423,24 @@ export function changesetRegistrationIssues(name: string, content: string): Chec
 
 // 触达登记：`- 文档触达：` 的路径必须真实存在；归档前即可发现，避免归档后只能改历史
 export function touchRegistrationIssues(name: string, content: string, root: string): CheckIssue[] {
-  return parseTouchPaths(content)
-    .filter((rel) => !existsSync(join(root, rel)))
-    .map((rel) => ({
-      level: "error" as const,
-      file: name,
-      check: "touch-path-missing",
-      message: `文档触达指向不存在的路径：${rel}；修正路径后重跑 task check`,
-    }))
+  return registeredPathIssues(content, root, { checkExists: true, scope: "touch" }).map((issue) => ({
+    level: "error" as const,
+    file: name,
+    line: issue.line,
+    check: "touch-path-missing",
+    message: `${issue.message}；修正路径后重跑 task check`,
+  }))
+}
+
+// 登记行语法：`- 文件：` / `- 文档触达：` 只写纯路径，说明文字混入在归档前报出；不动存在性，避免误伤未创建的新文件
+export function registeredPathSyntaxIssues(name: string, content: string): CheckIssue[] {
+  return registeredPathIssues(content, process.cwd(), { checkExists: false }).map((issue) => ({
+    level: "error" as const,
+    file: name,
+    line: issue.line,
+    check: "registered-path-syntax",
+    message: `${issue.message}；修正登记行后重跑 task check`,
+  }))
 }
 
 // 阻塞节规范：三行固定（阻塞原因 / 解除条件 / 阻塞日期），解除后保留并追加解除记录

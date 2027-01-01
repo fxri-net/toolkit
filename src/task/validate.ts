@@ -10,7 +10,7 @@ import { parsePlanHash, parsePlanPositionLine, parsePlanTable, readPlanTable } f
 import { checkPlanPrefiling, checkPlanRequirements, isExternalTaskDir } from "./plan-gate"
 import { scanPrivacy } from "../privacy/scan"
 import { checkArchive } from "./normalize"
-import { changesetFaceIssues, charterTraceIssues, readDeclaredEndpoints, touchRegistrationIssues, validateTaskFile } from "./validate-file"
+import { changesetFaceIssues, charterTraceIssues, readDeclaredEndpoints, registeredPathSyntaxIssues, touchRegistrationIssues, validateTaskFile } from "./validate-file"
 import { parseGateWaivers } from "./waivers"
 import { startStateIssue } from "./start-state"
 // 单文件校验是公开 API 的一部分，从本文件统一出口转发
@@ -150,6 +150,8 @@ function validateTaskDir(taskDir: string, cwd: string, skipGlobalChecks: boolean
   for (const f of files) {
     issues.push(...validateTaskFile(f, endpoints, cwd))
     const content = readFileSync(f, "utf8")
+    // 登记行语法：文件 / 文档触达只写纯路径，说明混入在任务体检与归档前报出
+    issues.push(...registeredPathSyntaxIssues(basename(f), content))
     // 触达登记：文档触达路径须真实存在，归档前即报，避免归档后只能改历史
     issues.push(...touchRegistrationIssues(basename(f), content, cwd))
     // 变更集面结论：规范面必须对变更集下结论（已同步 / 不建（理由）/ 无触达（理由）），避免默认跳过

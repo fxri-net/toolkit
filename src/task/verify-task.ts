@@ -6,6 +6,7 @@ import { basename, dirname, join, relative, resolve } from "node:path"
 import { runChild, type OutputSink } from "../child-process"
 import { findActiveTask } from "./edit"
 import { findTaskContent, parseRegisteredPaths } from "./commit"
+import { registeredPathIssues } from "./registered-paths"
 import { checkPlanConsistency, checkPlanDisplayed, checkPlanLease } from "./plan-gate"
 import { deliverableFiles, hashFiles, readVerifyStamp, stampVerified, clearVerifyStamp } from "./verify-stamp"
 import { findUnregistered } from "./unregistered"
@@ -591,6 +592,9 @@ export async function verifyTask(input: TaskVerifyInput): Promise<TaskVerifyResu
   // 计划展示是硬门：全新开始、中断重启与中断继续都要求计划表已确认展示
   const display = checkPlanDisplayed({ cwd, taskDir: input.taskDir, content })
   const completeness = inspectTaskCompleteness(content)
+  // 登记路径存在性：说明混入 / 路径不存在在验收时拦下，避免坏登记进入归档
+  
+  const pathIssues = registeredPathIssues(content, cwd, { checkExists: true })
   // 开工状态：登记文件已有改动却仍是待办 / 搁置，验收前必须先转进行中（硬门，不可豁免）
   const startIssue = startStateIssue({
     cwd,
@@ -605,6 +609,11 @@ export async function verifyTask(input: TaskVerifyInput): Promise<TaskVerifyResu
       id: "task-structure",
       ok: completeness.complete,
       detail: completeness.complete ? "通过" : `缺少：${completeness.missing.join("、")}`,
+    },
+    {
+      name: "登记路径",
+      ok: pathIssues.length === 0,
+      detail: pathIssues.length === 0 ? "通过" : pathIssues.map((issue) => issue.message).join("；"),
     },
     {
       name: "开工状态",

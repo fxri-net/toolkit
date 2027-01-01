@@ -2,7 +2,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { parseRegisteredPaths, parseTouchPaths } from "../../task/registered-paths"
+import { parseRegisteredPaths, parseTouchPaths, registeredPathIssues } from "../../task/registered-paths"
 import { touchRegistrationIssues } from "../../task/validate-file"
 import { tempDir } from "../helpers"
 
@@ -41,5 +41,31 @@ describe("触达行解析", () => {
     const text = "- 文件：src/a.ts\n- 文档触达：docs/exists.md"
     expect(parseTouchPaths(text)).toEqual(["docs/exists.md"])
     expect(parseRegisteredPaths(text)).toEqual(["src/a.ts", "docs/exists.md"])
+  })
+})
+
+describe("登记路径统一校验", () => {
+  it("语法层报出说明文字混入，不判未创建文件", () => {
+    const text = taskWith("- 文件：src/new.ts、scripts/verify.mjs 未接入主门禁（评估见完成情况）")
+    const issues = registeredPathIssues(text, root)
+    expect(issues).toHaveLength(1)
+    expect(issues[0]?.kind).toBe("suspect")
+    expect(issues[0]?.message).toContain("说明文字")
+    expect(registeredPathIssues(taskWith("- 文件：src/new.ts"), root)).toEqual([])
+  })
+
+  it("存在层报出缺失路径，行号可定位", () => {
+    const text = taskWith("- 文件：docs/exists.md、src/missing.ts")
+    const issues = registeredPathIssues(text, root, { checkExists: true })
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ path: "src/missing.ts", kind: "missing" })
+    expect(issues[0]?.line).toBeGreaterThan(0)
+  })
+
+  it("分号连接的说明与缺失路径分别给出不同诊断", () => {
+    const text = taskWith("- 文件：src/missing.ts；说明文字")
+    const issues = registeredPathIssues(text, root, { checkExists: true })
+    expect(issues[0]?.kind).toBe("suspect")
+    expect(registeredPathIssues(taskWith("- 文件：src/missing.ts"), root, { checkExists: true })[0]?.kind).toBe("missing")
   })
 })
