@@ -348,6 +348,8 @@ describe("task 写确认的 TTY 判定", () => {
       const r = await runCli(["task", "update", file.replace(/\.md$/, ""), "--dir", dir, "--status", "进行中", "--plan-hash", "20261202-abcdef123456", "--user-message", "执行", "--intent", "执行"])
       expect(r.code).toBe(0)
       expect(r.err.join("\n")).not.toContain("--yes")
+      expect(r.log.join("\n")).not.toContain("重新打印")
+      expect(r.log.join("\n")).toContain("计划表已确认展示")
     } finally {
       restoreTty()
     }
