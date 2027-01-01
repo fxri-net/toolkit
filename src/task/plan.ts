@@ -269,37 +269,127 @@ function planDir(cwd: string): string {
   return artifactDir(findProjectRoot(cwd), "plan")
 }
 
-// 已展示标记：与计划表同款 `<YYYYMMDD>-<hash>.shown`，同一哈希在缓存有效期内只提示一次，显式重印走 --show
+// 展示凭据：确认绑定「表语义键 + 边界序号」；授权、重印、实质修订与合并都会递增边界序号，
+// 旧确认因此自动失效——失效由状态机统一产生，调用点不再各自清除标记。
+export interface PlanDisplayState {
+  schemaVersion: string
+  boundary: number
+  confirmed: { boundary: number; revision: string; at: number } | null
+}
+
+const DISPLAY_SCHEMA = "1.0"
+
+function emptyDisplay(): PlanDisplayState {
+  return { schemaVersion: DISPLAY_SCHEMA, boundary: 0, confirmed: null }
+}
+
+// 展示凭据文件：与计划表同款 `<YYYYMMDD>-<hash>.shown`，正文是状态 JSON
 function shownFile(cwd: string, hash: string): string {
   const planFile = findPlanTemp(cwd, hash)
   const id = planFile ? basename(planFile, ".md") : planIdFor(cwd, hash)
   return join(planDir(cwd), entityNameFromKey(id, "shown"))
 }
 
-// 标记计划表已在回复正文展示
-export function markPlanShown(cwd: string, hash: string): void {
+// 表语义键：除状态列外的全部列取哈希；状态列变化不产生需要重贴的新版本
+export function planSemanticKey(table: string): string {
+  const parsed = parsePlanTable(table)
+  const rows = parsed.error
+    ? [table.replace(/\r\n?/g, "\n").trim()]
+    : parsed.rows.map((row) => [row.order, row.requirement, row.task, row.instruction, row.type, row.authorization].join("|"))
+  return createHash("sha256").update(rows.join("\n")).digest("hex").slice(0, 12)
+}
+
+// 缓存表原文（不看租约）：语义键与贴出比对都按原文派生
+function rawCachedTable(cwd: string, hash: string): string | null {
+  const file = findPlanTemp(cwd, hash)
+  if (!file) return null
+  try {
+    const text = readFileSync(file, "utf8").trim()
+    return text || null
+  } catch {
+    return null
+  }
+}
+
+// 读取展示状态；旧版纯时间戳标记按「无语义键的旧确认」处理，有缓存表时需重新确认一次
+export function readPlanDisplay(cwd: string, hash: string): PlanDisplayState {
+  const normalized = normalizePlanHash(hash)
+  if (!normalized) return emptyDisplay()
+  try {
+    const raw = readFileSync(shownFile(cwd, normalized), "utf8").trim()
+    if (!raw) return emptyDisplay()
+    if (/^\d+$/.test(raw)) {
+      return { schemaVersion: DISPLAY_SCHEMA, boundary: 0, confirmed: { boundary: 0, revision: "", at: Number(raw) } }
+    }
+    const data = JSON.parse(raw) as Partial<PlanDisplayState>
+    const confirmed =
+      data.confirmed && typeof data.confirmed === "object"
+        ? {
+            boundary: Number(data.confirmed.boundary ?? 0) || 0,
+            revision: typeof data.confirmed.revision === "string" ? data.confirmed.revision : "",
+            at: Number(data.confirmed.at ?? 0) || 0,
+          }
+        : null
+    return { schemaVersion: DISPLAY_SCHEMA, boundary: Number(data.boundary ?? 0) || 0, confirmed }
+  } catch {
+    return emptyDisplay()
+  }
+}
+
+function writePlanDisplay(cwd: string, hash: string, state: PlanDisplayState): void {
   const normalized = normalizePlanHash(hash)
   if (!normalized) return
   mkdirSync(planDir(cwd), { recursive: true })
-  writeFileSync(shownFile(cwd, normalized), String(Date.now()), "utf8")
+  writeFileSync(shownFile(cwd, normalized), `${JSON.stringify(state, null, 2)}\n`, "utf8")
 }
 
-// 清除已展示标记：计划修订后强制重新贴表确认
-export function clearPlanShown(cwd: string, hash: string): void {
+// 递增边界序号：宣告新的展示边界（授权 / 重印 / 实质修订 / 合并），旧确认随之失效
+export function bumpPlanBoundary(cwd: string, hash: string): number {
+  const state = readPlanDisplay(cwd, hash)
+  state.boundary += 1
+  writePlanDisplay(cwd, hash, state)
+  return state.boundary
+}
+
+// 标记计划表已在回复正文展示：确认当前语义键与当前边界序号
+export function markPlanShown(cwd: string, hash: string): void {
   const normalized = normalizePlanHash(hash)
   if (!normalized) return
-  rmSync(shownFile(cwd, normalized), { force: true })
+  const state = readPlanDisplay(cwd, normalized)
+  const table = rawCachedTable(cwd, normalized)
+  state.confirmed = { boundary: state.boundary, revision: table ? planSemanticKey(table) : "", at: Date.now() }
+  writePlanDisplay(cwd, normalized, state)
 }
 
-// 是否已展示过；标记随计划缓存一同过期
+// 确认状态：confirmed 可继续；stale 已有确认因版本 / 边界变化或租约过期失效；none 从未确认
+export type PlanDisplayStatus = "confirmed" | "stale" | "none"
+
+export function planDisplayStatus(cwd: string, hash: string, now = Date.now()): PlanDisplayStatus {
+  const state = readPlanDisplay(cwd, hash)
+  if (!state.confirmed) return "none"
+  if (state.confirmed.boundary !== state.boundary) return "stale"
+  const table = rawCachedTable(cwd, hash)
+  const revision = table ? planSemanticKey(table) : ""
+  if (state.confirmed.revision !== revision) return "stale"
+  return now - state.confirmed.at <= PLAN_TTL_MS ? "confirmed" : "stale"
+}
+
+// 是否已展示过：确认与当前版本一致且在租约内
 export function isPlanShown(cwd: string, hash: string, now = Date.now()): boolean {
-  const normalized = normalizePlanHash(hash)
-  if (!normalized) return false
-  try {
-    return now - Number(readFileSync(shownFile(cwd, normalized), "utf8").trim()) <= PLAN_TTL_MS
-  } catch {
-    return false
-  }
+  return planDisplayStatus(cwd, hash, now) === "confirmed"
+}
+
+// 展示状态快照：JSON 输出与门禁提示共用，指明是否需要重贴
+export interface PlanDisplayInfo {
+  boundary: number
+  confirmed: boolean
+  needsDisplay: boolean
+}
+
+export function planDisplayInfo(cwd: string, hash: string): PlanDisplayInfo {
+  const state = readPlanDisplay(cwd, hash)
+  const status = planDisplayStatus(cwd, hash)
+  return { boundary: state.boundary, confirmed: status === "confirmed", needsDisplay: status !== "confirmed" }
 }
 
 // 计划标识：`YYYYMMDD-<hash>` 才算合法；任务档与 CLI 只接受这一种

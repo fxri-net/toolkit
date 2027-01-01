@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { isPlanShown, markPlanShown, PLAN_TTL_MS, parsePlanRows, planHash, planIdFor, recordPlanGrant, renderPlanTable, writePlanTemp } from "../../task/plan"
+import { bumpPlanBoundary, isPlanShown, markPlanShown, PLAN_TTL_MS, parsePlanRows, planDisplayStatus, planHash, planIdFor, recordPlanGrant, renderPlanTable, writePlanTemp } from "../../task/plan"
 import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../../task/plan-gate"
 import { validateTasks } from "../../task/validate"
 import { tempDir, grantPlanTable, writeActiveTask, writeArchiveFile } from "../helpers"
@@ -393,5 +393,75 @@ describe("计划门禁：验收/提交一致性", () => {
     const { hash } = authorizedPlan(root, ["R1|任务|原句|任务|待授权|待执行"])
     const id = planIdFor(root, hash)
     expect(checkPlanConsistency({ cwd: root, taskDir, content: `# 任务\n\n> 计划：${id}` }).ok).toBe(true)
+  })
+})
+
+describe("计划门禁：展示凭据绑定版本与边界", () => {
+  // 建一个未授权计划并写缓存，展示确认由调用方按需标记
+  function draftPlan(root: string, rows = ["R1|任务|原句|任务|待授权|待执行"]) {
+    const table = renderPlanTable(parsePlanRows(rows))
+    const hash = planHash(table)
+    writePlanTemp(root, hash, table)
+    return { table, hash }
+  }
+
+  it("授权态变化即新版本，旧确认不靠调用点清除也自动失效", () => {
+    const root = tempDir("fxts-tk-plan-display-version-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const { table, hash } = draftPlan(root)
+    markPlanShown(root, hash)
+    expect(isPlanShown(root, hash)).toBe(true)
+    writePlanTemp(root, hash, table.replace("| 待授权 |", "| 已授权 |"))
+    expect(isPlanShown(root, hash)).toBe(false)
+    expect(planDisplayStatus(root, hash)).toBe("stale")
+    markPlanShown(root, hash)
+    expect(isPlanShown(root, hash)).toBe(true)
+  })
+
+  it("状态列变化不产生新版本，确认保留", () => {
+    const root = tempDir("fxts-tk-plan-display-status-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const { table, hash } = draftPlan(root)
+    markPlanShown(root, hash)
+    writePlanTemp(root, hash, table.replace("| 待执行 |", "| 进行中 |"))
+    expect(isPlanShown(root, hash)).toBe(true)
+    expect(planDisplayStatus(root, hash)).toBe("confirmed")
+  })
+
+  it("边界事件递增序号后旧确认失效，重贴一次即恢复", () => {
+    const root = tempDir("fxts-tk-plan-display-boundary-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const { hash } = draftPlan(root)
+    markPlanShown(root, hash)
+    expect(bumpPlanBoundary(root, hash)).toBe(1)
+    expect(planDisplayStatus(root, hash)).toBe("stale")
+    expect(isPlanShown(root, hash)).toBe(false)
+    markPlanShown(root, hash)
+    expect(isPlanShown(root, hash)).toBe(true)
+  })
+
+  it("旧版纯时间戳标记不算确认，须重新贴表确认一次", () => {
+    const root = tempDir("fxts-tk-plan-display-legacy-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const { hash } = draftPlan(root)
+    writeFileSync(join(root, ".toolkit", "cache", "plan", `${planIdFor(root, hash)}.shown`), String(Date.now()), "utf8")
+    expect(isPlanShown(root, hash)).toBe(false)
+    expect(planDisplayStatus(root, hash)).toBe("stale")
+  })
+
+  it("授权后再转进行中：未重贴已授权表被拒，重贴后放行", () => {
+    const root = tempDir("fxts-tk-plan-display-gate-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const taskDir = join(root, ".tasks")
+    const draft = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
+    const hash = planHash(draft)
+    markPlanShown(root, hash)
+    const table = grantPlanTable(root, hash, draft)
+    const id = planIdFor(root, hash)
+    writeActiveTask(taskDir, "20261202-唐启云-任务.md", { title: "任务", body: `> 计划：${id}` })
+    expect(() => assertPlanStart({ cwd: root, taskDir, planId: id, content: `# 任务\n\n> 计划：${id}` })).toThrow("展示确认已失效")
+    markPlanShown(root, hash)
+    expect(assertPlanStart({ cwd: root, taskDir, planId: id, content: `# 任务\n\n> 计划：${id}` }).external).toBe(false)
+    expect(table).toContain("| 已授权 |")
   })
 })

@@ -67,7 +67,7 @@ describe("文档一致性：计划任务主入口的关键判据不可压缩", (
 
   it("任务指南与 CLI 页保留计划表恢复场景与重印命令", () => {
     const guide = readDoc("docs/guide/tasks.md")
-    for (const phrase of ["同一计划只展示一次", "覆盖全新开始、中断后重启与中断后继续"]) {
+    for (const phrase of ["展示单位是执行边界", "覆盖全新开始、中断后重启与中断后继续"]) {
       expect(guide, `任务指南缺少：${phrase}`).toContain(phrase)
     }
     expect(readDoc("docs/cli/task.md"), "CLI 页缺少完整重印命令").toContain("task plan --show <hash>")
@@ -1204,7 +1204,12 @@ describe("文档一致性：规则层更新锚点", () => {
     expect(role, "角色定位仍保留能力清单").not.toContain("七项通用能力")
     expect(role, "角色定位仍保留工作环路").not.toContain("工作环路")
     expect(role, "角色定位缺少决策权归属").toContain("最终决策者")
-    expect(role, "角色定位缺少并列分工声明").toContain("各自独立安装")
+    // 分工与安装独立性属维护者约束，留在规则页正文，不进规则模块
+    expect(role, "角色定位仍含维护者约束").not.toContain("各自独立安装")
+    expect(role, "角色定位仍含分工声明").not.toContain("分工：")
+    const indexPage = readDoc("docs/rules/index.md")
+    expect(indexPage, "规则页缺少维护者约束承接").toContain("维护者约束（不进规则模块）")
+    expect(indexPage, "规则页未承接安装独立性说明").toContain("各自独立安装")
     for (const phrase of ["证据优先", "风险披露", "不自行安装", "安装需求进方案", "建议与加固须有触发证据", "会话上下文可能已过期", "未验证"]) {
       expect(workflow, `工作流缺少规则自身纪律：${phrase}`).toContain(phrase)
     }
@@ -1297,6 +1302,16 @@ describe("文档一致性：根描述文案单一真源", () => {
     expect(planTable, "plan-table 未写授权列不得预填").toContain("不得预填")
     expect(planTable, "plan-table 未写 --grant 授权入口").toContain("--grant")
     expect(readDoc("docs/guide/tasks.md"), "任务指南未同步 --grant 授权入口").toContain("--grant")
+    // 展示按执行边界：旧「同一计划只展示一次」口径已废弃，四个文档面都不得保留
+    for (const file of ["skills/fxri-plan-task/references/plan-table.md", "skills/fxri-plan-task/references/gate-auth.md", "docs/guide/tasks.md", "docs/cli/task.md"]) {
+      const text = readDoc(file)
+      expect(text, `${file} 仍在写旧口径「同一计划只展示一次」`).not.toContain("同一计划只展示一次")
+      expect(text, `${file} 仍在写旧口径「不再重贴」`).not.toContain("不再重贴")
+    }
+    for (const phrase of ["展示单位是执行边界", "规划期展示一律不算", "同一执行边界内不重贴", "上一轮已出已授权表"]) {
+      expect(planTable, `plan-table 未写执行边界判据：${phrase}`).toContain(phrase)
+    }
+    expect(gate, "gate-auth 未写授权后重出已授权表").toContain("重出并贴出已授权版")
   })
 
   it("建档技能要求开工前先复述需求理解，规则块不复述", () => {

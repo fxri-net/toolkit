@@ -3,7 +3,7 @@
 exports[`写盘产物 > rules compose --dry-run 只预览，不写缓存 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2027-01-01 16:31
+> 规则更新时间 2027-01-01 17:19
 
 ## 代码与数据规范
 
@@ -1034,7 +1034,7 @@ exports[`各域行为与错误路径 > rules compose 未知预设 1`] = `
 exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 "退出码：0
 --- stdout ---
-> 规则更新时间 2027-01-01 17:18
+> 规则更新时间 2027-01-01 18:58
 
 ## 角色定位
 
@@ -1042,8 +1042,6 @@ exports[`各域行为与错误路径 > rules compose 预设 1`] = `
 
 - 用户是目标、取舍与验收的最终决策者；你负责方案、执行与校验。
 - 交付物可被下一个人或下一次会话直接接手；换会话按仓库记录恢复现场。
-- 分工：本规则管常驻的输出表达、代码与数据规范、使用上报与提交格式；任务流程、授权判据、发版与文档流程由已装技能与项目文档承载。
-- 规则与技能各自独立安装、各自自洽，不互相复述；两边能力互补，同一纪律只在一处展开。
 
 ## 代码与数据规范
 
@@ -1130,12 +1128,12 @@ exports[`各域行为与错误路径 > rules list 1`] = `
 "退出码：0
 --- stdout ---
 规则模块：
-    role     2027-01-01 17:18  角色定位（recommended / full）
-    core     2027-01-01 16:31  代码与数据规范（recommended / full）
-    output   2027-01-01 16:31  输出与表达（recommended / full）
-    workflow 2027-01-01 17:18  工作流（recommended / full）
+    role     2027-01-01 18:58  角色定位（recommended / full）
+    core     2027-01-01 17:19  代码与数据规范（recommended / full）
+    output   2027-01-01 17:19  输出与表达（recommended / full）
+    workflow 2027-01-01 17:19  工作流（recommended / full）
     commit   2026-11-27 07:27  提交信息规则（recommended / full）
-    usage    2027-01-01 16:31  技能使用情况（full）
+    usage    2027-01-01 18:58  技能使用情况（full）
 预设：recommended=role+core+output+workflow+commit；full=role+core+output+workflow+commit+usage
 当前缓存：无（默认推荐组合 recommended）
 真源：<SANDBOX>/home/.agents/rules/toolkit-global-rules.md（尚未生成）
@@ -1206,7 +1204,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "角色定位",
         "summary": "跨域协作身份、决策权归属与规则和技能的分工",
         "file": "role.md",
-        "anchor": "2027-01-01 17:18",
+        "anchor": "2027-01-01 18:58",
         "presets": [
           "recommended",
           "full"
@@ -1217,7 +1215,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "代码与数据规范",
         "summary": "代码与数据规范：注释、复用、风格、验收与数据文件格式",
         "file": "core.md",
-        "anchor": "2027-01-01 16:31",
+        "anchor": "2027-01-01 17:19",
         "presets": [
           "recommended",
           "full"
@@ -1228,7 +1226,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "输出与表达",
         "summary": "回答与面向用户的表达：结论先行、末尾综合判据、注意事项标记与两类收尾",
         "file": "output.md",
-        "anchor": "2027-01-01 16:31",
+        "anchor": "2027-01-01 17:19",
         "presets": [
           "recommended",
           "full"
@@ -1239,7 +1237,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "工作流",
         "summary": "通用工作纪律：证据与披露、安装授权与会话过期提示",
         "file": "workflow.md",
-        "anchor": "2027-01-01 17:18",
+        "anchor": "2027-01-01 17:19",
         "presets": [
           "recommended",
           "full"
@@ -1261,7 +1259,7 @@ exports[`各域行为与错误路径 > rules list JSON 1`] = `
         "title": "技能使用情况",
         "summary": "Skill 调用后的本机使用上报与回复前自检",
         "file": "usage.md",
-        "anchor": "2027-01-01 16:31",
+        "anchor": "2027-01-01 18:58",
         "presets": [
           "full"
         ]
@@ -2785,9 +2783,9 @@ Commands:
                                刷新钩子；项目公约由 toolkit charter init 显式创建）
   normalize [options]          任务区归一化：默认只读检查，--fix 修复（含去 BOM）
   plan [options]               渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show /
-                               resume 只重印不标记已确认；JSON 含 notePath（便笺）
+                               resume 只重印不标记已确认并作废旧确认；JSON 含 notePath（便笺）与展示状态
   report [options] [task]      汇报：打印待交付汇报；贴入回复正文后 --shown 标记确认并删除记录
-  resume [options] <key>       恢复执行：重印任务登记的计划表并续租
+  resume [options] <key>       恢复执行：重印任务登记的计划表并续租，作废旧展示确认
   review [options]             任务取证：只读输出重复候选 / 校验证据 / 计划一致性 / 触达面命中，供复核与建档使用
   stats [options]              任务统计：周期 / 滞留 / 吞吐
   update [options] <key>       更新任务字段与状态（非交互写入须 --yes）；转进行中须带 --plan-hash

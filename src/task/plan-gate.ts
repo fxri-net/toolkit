@@ -6,12 +6,12 @@ import { findProjectRoot } from "../scope/paths"
 import { isInside } from "../skill/source/paths"
 import {
   collectFiledPlanTasks,
-  isPlanShown,
   normalizePlanHash,
   normalizeTaskTitle,
   parsePlanHash,
   parsePlanId,
   parsePlanTable,
+  planDisplayStatus,
   planIdFor,
   planRowBehavior,
   readPlanGrants,
@@ -175,9 +175,11 @@ export function assertPlanStart(input: PlanStartInput): { external: boolean; pla
     }
     const rows = planRowsOrThrow(table)
     // 展示确认先于授权：未贴出的表谈不上授权，错误提示先指向展示
-    if (!isPlanShown(input.cwd, provided)) {
+    const display = planDisplayStatus(input.cwd, provided)
+    if (display !== "confirmed") {
+      const reason = display === "stale" ? "计划表展示确认已失效（授权 / 重印 / 修订后须重贴一次）" : "计划表未确认展示"
       throw new Error(
-        `计划表未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)} --pasted "<表格原文>"，再重试`,
+        `${reason}：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, provided)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, provided)} --pasted "<表格原文>"，再重试`,
       )
     }
     // 建档只登记待授权表；转进行中要求本任务所在行已授权且带用户原话凭据，且整表任务 / 仅建档行已建档
@@ -243,10 +245,12 @@ export function checkPlanDisplayed(input: { cwd: string; taskDir: string; conten
   const hash = parsePlanHash(input.content)
   if (!hash) return { ok: true }
   if (isExternalTaskDir(input.taskDir, input.cwd)) return { ok: true }
-  if (isPlanShown(input.cwd, hash)) return { ok: true }
+  const display = planDisplayStatus(input.cwd, hash)
+  if (display === "confirmed") return { ok: true }
+  const reason = display === "stale" ? "展示确认已失效（授权 / 重印 / 修订后须重贴一次）" : "未确认展示"
   return {
     ok: false,
-    detail: `未确认展示：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, hash)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, hash)} --pasted "<表格原文>"，再重试`,
+    detail: `${reason}：先运行 toolkit task resume <键> 或 toolkit task plan --show ${planIdFor(input.cwd, hash)} 重印，贴入回复正文后运行 toolkit task plan --shown ${planIdFor(input.cwd, hash)} --pasted "<表格原文>"，再重试`,
   }
 }
 

@@ -71,9 +71,9 @@ toolkit task check --strict       # 任务目录不存在时报错退出（默�
 ### 计划表（plan）
 
 - 渲染固定七列计划表并缓存到计划结束；类型 / 授权 / 状态各取闭集。
-- 输出含计划抬头与七列表格；贴入正文后同一轮 `task plan --shown <标识>`。同一计划只展示一次；`--format json` 另给 `notePath`（同键 `.note` 便笺，本地缓存、不入库）。
+- 输出含计划抬头与七列表格；贴入正文后同一轮 `task plan --shown <标识>`。展示按执行边界重印贴出；`--format json` 另给 `notePath` 便笺与 `display` 重贴标记。
 - 修订用 `--revise`；合并用 `--merge-into` / `--from`；`--expect-revision` 作乐观锁。
-- 未 `--shown` 时 `add` / 转进行中 / `verify` / `commit` 被拒；`task resume` 重印后仍需 `--shown`。
+- 未 `--shown` 时 `add` / 转进行中 / `verify` / `commit` 被拒；授权、重印、修订与合并作废旧确认。
 - 完整口径见 [任务指南](../guide/tasks#计划表与进度汇报)
 
 ### 初始化任务区（init）

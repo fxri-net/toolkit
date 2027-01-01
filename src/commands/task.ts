@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTaskDirOutsideRepo, taskDirOutsideRepo } 
 import { externalTaskDirNotice } from "../task/external-dir"
 import { checkArchive, fixArchive } from "../task/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../task/edit"
-import { applyRowStatusUpdates, clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, recordPlanGrant, refreshedPlanTable, refreshPlanStatuses, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
+import { applyRowStatusUpdates, bumpPlanBoundary, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planDisplayInfo, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, recordPlanGrant, refreshedPlanTable, refreshPlanStatuses, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../task/plan-gate"
 import { formatReportText } from "../task/brief"
 import { pairWaiverInputs } from "../task/waivers"
@@ -1069,7 +1069,7 @@ export function registerTasksCommands(program: Command): void {
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))
           console.log(line.hint("下一步：补齐背景 / 实施方案 / 影响范围 / 验证方式，再运行 toolkit task check"))
-          console.log(line.hint("计划表已在上一步生成，授权列为「待授权」：贴表后结束本轮，等用户对开工闸门的肯定答复；授权到达后运行 toolkit task plan --revise <计划标识> --grant <需求ID> --user-message \"<用户原话>\" 记录授权并重出计划表，再转进行中。"))
+          console.log(line.hint("计划表已在上一步生成，授权列为「待授权」：贴表后结束本轮，等用户对开工闸门的肯定答复；授权到达后运行 toolkit task plan --revise <计划标识> --grant <需求ID> --user-message \"<用户原话>\" 记录授权并重出已授权表，贴出并 --shown 确认后再转进行中。"))
         }
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
@@ -1080,14 +1080,14 @@ export function registerTasksCommands(program: Command): void {
   // 计划表：固定列渲染到 .toolkit/cache/plan，保留 24 小时供校验；--show 重印并续租
   tasksCmd
     .command("plan")
-    .description("渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show / resume 只重印不标记已确认；JSON 含 notePath（便笺）")
+    .description("渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show / resume 只重印不标记已确认并作废旧确认；JSON 含 notePath（便笺）与展示状态")
     .option("--row <row>", "计划行（可重复）：需求ID|工作项|原始指令|类型|授权|状态（授权列只填「待授权」，已授权须走 --grant）", collectRow, [])
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
-    .option("--grant <id>", "记录用户开工授权（可重复，需求 ID）：与 --revise、--user-message 同用；该行改为已授权并重出计划表", collectValue, [])
+    .option("--grant <id>", "记录用户开工授权（可重复，需求 ID）：与 --revise、--user-message 同用；该行改为已授权并重出计划表，旧展示确认随之失效", collectValue, [])
     .option("--user-message <text>", "开工授权原话：与 --grant 同用，逐字记录用户对开工闸门的肯定答复")
     .option("--shown <hash>", "标记计划表已确认：须同时提供 --pasted <表格原文>，与缓存表逐字一致（只证文本一致、不证已贴入回复）")
     .option("--pasted <text>", "确认时必填：与打印表格逐字一致的完整计划表原文")
-    .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用；不自动标记已确认）")
+    .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用；不自动标记已确认，且作废旧展示确认）")
     .option("--revise <hash>", "修订已有计划：沿用计划标识重写表格；省略 --row 时只刷新状态列；非状态列变化时作废展示标记，仅状态变化保留确认")
     .option("--row-status <pair>", "非任务行状态（可重复）：R<n>=状态；仅过程 / 分析行，配合 --revise", collectValue, [])
     .option("--merge-into <hash>", "合并计划：把 --from 的计划行并入目标计划（标题须唯一）")
@@ -1123,18 +1123,20 @@ export function registerTasksCommands(program: Command): void {
           const hash = normalizePlanHash(options.show)
           const table = showPlan(cwd, options.show, dir)
           if (!table) throw new Error(`计划表缓存不存在：${options.show}；用 --row 重新出表`)
+          // 重印即宣告新的展示边界：旧确认失效，贴出后必须重新确认
+          bumpPlanBoundary(cwd, hash)
           if (options.format === "json") {
             printJson(
               jsonEnvelope({
                 command: "task plan",
-                data: planPayload(table, hash, planIdFor(cwd, hash), planNotePath(cwd, hash)),
+                data: planPayload(table, hash, planIdFor(cwd, hash), planNotePath(cwd, hash), planDisplayInfo(cwd, hash)),
               }),
             )
             return
           }
           console.log(planHeading(planIdFor(cwd, hash), planHash(table), true))
           console.log(table)
-          console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --shown ${planIdFor(cwd, hash)} --pasted "<表格原文>" 解除阻断。`))
+          console.log(line.hint(`工具输出用户不可见，必须贴入回复正文；重印已作废旧确认，贴入后运行 toolkit task plan --shown ${planIdFor(cwd, hash)} --pasted "<表格原文>" 解除阻断。`))
           return
         }
         // 合并：把来源计划的行追加到目标计划，标题冲突直接拒绝
@@ -1158,10 +1160,15 @@ export function registerTasksCommands(program: Command): void {
           const merged = mergePlanRows(parsePlanTable(targetTable).rows, sourceRows)
           if (merged.conflicts.length > 0) throw new Error(`合并冲突：任务标题重复「${merged.conflicts.join("、")}」；先改名再合并`)
           const table = renderPlanTable(merged.rows)
-          clearPlanShown(cwd, targetHash)
           writePlanTemp(cwd, targetHash, table)
+          bumpPlanBoundary(cwd, targetHash)
           if (options.format === "json") {
-            printJson(jsonEnvelope({ command: "task plan", data: planPayload(table, targetHash, planIdFor(cwd, targetHash), planNotePath(cwd, targetHash)) }))
+            printJson(
+              jsonEnvelope({
+                command: "task plan",
+                data: planPayload(table, targetHash, planIdFor(cwd, targetHash), planNotePath(cwd, targetHash), planDisplayInfo(cwd, targetHash)),
+              }),
+            )
             return
           }
           console.log(planHeading(planIdFor(cwd, targetHash), planHash(table)))
@@ -1169,33 +1176,45 @@ export function registerTasksCommands(program: Command): void {
           console.log(line.hint(`来源计划保留：${(options.from ?? []).join("、") || "未指定"}；请把其任务改挂 ${planIdFor(cwd, targetHash)} 后重新展示。`))
           return
         }
-        // 记录用户开工授权：授权列由 --grant 改「已授权」并落盘用户原话，出表方无法预填
+        // 记录用户开工授权：授权列由 --grant 改「已授权」并落盘用户原话，出表方无法预填。
+        // 授权列变化即新版本：递增边界序号使旧确认失效，已授权版须贴出并重新确认。
         if ((options.grant ?? []).length > 0) {
-          if (!options.revise) throw new Error("--grant 只能与 --revise <计划标识> 一起使用：授权属于既有计划表")
-          const hash = normalizePlanHash(options.revise)
-          const current = hash ? readPlanTable(cwd, hash) : null
-          if (!current) throw new Error(`计划不存在或已过期：${options.revise}；用 --row 重新出表`)
           const message = options.userMessage?.trim() ?? ""
           if (!message) throw new Error('--grant 须同时提供 --user-message "<用户原话>"：逐字记录用户对开工闸门的肯定答复')
           const ids = (options.grant ?? []).map((item) => item.trim()).filter(Boolean)
           if (ids.length === 0) throw new Error("--grant 须提供需求 ID，如 --grant R1")
+          const hasRows = (options.row ?? []).length > 0
+          if (!options.revise && !hasRows) throw new Error("--grant 须配合 --revise <计划标识> 或 --row 使用")
+          const hash = options.revise ? normalizePlanHash(options.revise) : newPlanHash(cwd)
+          let current = readPlanTable(cwd, hash)
+          if (!current) {
+            if (!hasRows) throw new Error(`计划不存在或已过期：${options.revise}；用 --row 重新出表`)
+            // 首次出表即已获授权：内部先生成待授权表、再记录授权，对外只输出已授权表一次
+            writePlanTemp(cwd, hash, renderPlanTable(parsePlanRows(options.row ?? [])))
+            current = readPlanTable(cwd, hash)
+          }
+          if (!current) throw new Error("计划表写入失败：请重试")
           const parsed = parsePlanTable(current)
           if (parsed.error) throw new Error(parsed.error)
           const unknown = ids.filter((id) => !parsed.rows.some((row) => row.requirement === id))
           if (unknown.length > 0) throw new Error(`计划表中找不到需求 ID：${unknown.join("、")}`)
           const table = renderPlanTable(parsed.rows.map((row) => (ids.includes(row.requirement) ? { ...row, authorization: "已授权" } : row)))
-          // 授权列变化属非状态列变化：作废旧展示确认，必须重新贴出并 --shown 后才可转进行中
-          clearPlanShown(cwd, hash)
           writePlanTemp(cwd, hash, table)
           for (const id of ids) recordPlanGrant(cwd, hash, id, message)
+          bumpPlanBoundary(cwd, hash)
           const planId = planIdFor(cwd, hash)
           if (options.format === "json") {
-            printJson(jsonEnvelope({ command: "task plan", data: { ...planPayload(table, hash, planId, planNotePath(cwd, hash)), granted: ids } }))
+            printJson(
+              jsonEnvelope({
+                command: "task plan",
+                data: { ...planPayload(table, hash, planId, planNotePath(cwd, hash), planDisplayInfo(cwd, hash)), granted: ids },
+              }),
+            )
             return
           }
           console.log(planHeading(planId, planHash(table)))
           console.log(table)
-          console.log(line.hint(`已记录开工授权原话（${ids.join("、")}）：把表格贴入回复正文，再运行 toolkit task plan --shown ${planId} --pasted "<表格原文>"，确认后才可转进行中。`))
+          console.log(line.hint(`已记录开工授权原话（${ids.join("、")}）：授权列变化已作废旧确认，本表为已授权版，贴入回复正文后运行 toolkit task plan --shown ${planId} --pasted "<表格原文>" 重新确认。`))
           return
         }
         // 非任务行单行状态推进：只允许过程 / 分析行，保留展示确认且不重印表格
@@ -1220,7 +1239,7 @@ export function registerTasksCommands(program: Command): void {
             printJson(
               jsonEnvelope({
                 command: "task plan",
-                data: planPayload(result.table, hash, planId, planNotePath(cwd, hash)),
+                data: planPayload(result.table, hash, planId, planNotePath(cwd, hash), planDisplayInfo(cwd, hash)),
               }),
             )
             return
@@ -1248,7 +1267,7 @@ export function registerTasksCommands(program: Command): void {
             printJson(
               jsonEnvelope({
                 command: "task plan",
-                data: planPayload(table, hash, planId, planNotePath(cwd, hash)),
+                data: planPayload(table, hash, planId, planNotePath(cwd, hash), planDisplayInfo(cwd, hash)),
               }),
             )
             return
@@ -1278,7 +1297,8 @@ export function registerTasksCommands(program: Command): void {
             throw new Error(`计划修订不匹配：当前 ${planHash(current)}，期望 ${options.expectRevision}`)
           }
           statusOnly = samePlanExceptStatus(current, table)
-          if (!statusOnly) clearPlanShown(cwd, hash)
+          // 实质修订宣告新的展示边界；仅状态列推进不构成新的展示义务
+          if (!statusOnly) bumpPlanBoundary(cwd, hash)
         } else {
           hash = newPlanHash(cwd)
         }
@@ -1293,7 +1313,7 @@ export function registerTasksCommands(program: Command): void {
           printJson(
             jsonEnvelope({
               command: "task plan",
-              data: planPayload(table, hash, planIdFor(cwd, hash), planNotePath(cwd, hash)),
+              data: planPayload(table, hash, planIdFor(cwd, hash), planNotePath(cwd, hash), planDisplayInfo(cwd, hash)),
             }),
           )
           return
@@ -1312,7 +1332,7 @@ export function registerTasksCommands(program: Command): void {
     })
 
   // 恢复执行：按任务已登记的计划标识重印并续租，避免中断后忘记重印计划表
-  addTasksCommonOptions(tasksCmd.command("resume <key>").description("恢复执行：重印任务登记的计划表并续租"))
+  addTasksCommonOptions(tasksCmd.command("resume <key>").description("恢复执行：重印任务登记的计划表并续租，作废旧展示确认"))
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
     .action((key: string, options: TasksCommonOptions & { format?: string }) => {
       if (!assertJsonFormat(options.format)) return
@@ -1326,11 +1346,20 @@ export function registerTasksCommands(program: Command): void {
           process.exitCode = 1
           return
         }
+        const resumedHash = parsePlanHash(content)
+        // 恢复重印即宣告新的展示边界：继续执行前须重新贴出并确认
+        bumpPlanBoundary(process.cwd(), resumedHash)
         if (options.format === "json") {
           printJson(
             jsonEnvelope({
               command: "task resume",
-              data: planPayload(result.table ?? "", parsePlanHash(content), planIdFor(process.cwd(), parsePlanHash(content)), planNotePath(process.cwd(), parsePlanHash(content))),
+              data: planPayload(
+                result.table ?? "",
+                resumedHash,
+                planIdFor(process.cwd(), resumedHash),
+                planNotePath(process.cwd(), resumedHash),
+                planDisplayInfo(process.cwd(), resumedHash),
+              ),
             }),
           )
           return
@@ -1339,7 +1368,7 @@ export function registerTasksCommands(program: Command): void {
         console.log(result.table)
         console.log(
           line.hint(
-            `工具输出用户不可见，必须贴入回复正文；贴入后运行 toolkit task plan --shown ${planIdFor(process.cwd(), parsePlanHash(content))} --pasted "<表格原文>" 解除开工阻断。`,
+            `工具输出用户不可见，必须贴入回复正文；重印已作废旧确认，贴入后运行 toolkit task plan --shown ${planIdFor(process.cwd(), resumedHash)} --pasted "<表格原文>" 解除开工阻断。`,
           ),
         )
       } catch (e) {

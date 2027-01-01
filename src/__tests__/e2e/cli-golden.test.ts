@@ -506,4 +506,80 @@ describe("写盘产物", () => {
     expect(readFileSync(join(dir, ".toolkit", "cache", "plan", `${data.id}.md`), "utf8")).toContain("| 1 | R1 | 刷新任务 | 原句 | 任务 | 待授权 | 已完成 |")
     expect(existsSync(join(dir, ".toolkit", "cache", "plan", `${data.id}.shown`))).toBe(true)
   })
+
+  it("task plan 组合 --grant 一次输出已授权表，授权态变化后旧确认失效", async () => {
+    const dir = join(sandbox, "plan-grant-once")
+    putFile(dir, "package.json", "{}\n")
+    // 已知授权：--row 与 --grant 组合，内部先待授权再授权，对外只输出已授权表
+    const granted = await runCli(
+      ["task", "plan", "--row", "R1|授权任务|原句|任务|待授权|待执行", "--grant", "R1", "--user-message", "执行", "--format", "json"],
+      dir,
+    )
+    expect(granted.code, granted.stderr).toBe(0)
+    const data = JSON.parse(granted.stdout).data as { id: string; table: string; display: { needsDisplay: boolean } }
+    expect(data.table).toContain("| 1 | R1 | 授权任务 | 原句 | 任务 | 已授权 | 待执行 |")
+    expect(data.display.needsDisplay).toBe(true)
+    const cacheFile = join(dir, ".toolkit", "cache", "plan", `${data.id}.md`)
+    expect(readFileSync(cacheFile, "utf8")).toContain("| 已授权 |")
+    expect(existsSync(join(dir, ".toolkit", "cache", "plan", `${data.id}.grants.json`))).toBe(true)
+    const shown = await runCli(["task", "plan", "--shown", data.id, "--pasted", readFileSync(cacheFile, "utf8").trim()], dir)
+    expect(shown.code, shown.stderr).toBe(0)
+    // 授权列变化即新版本：再记录一次授权即作废旧确认，必须重贴
+    const again = await runCli(
+      ["task", "plan", "--revise", data.id, "--grant", "R1", "--user-message", "继续", "--format", "json"],
+      dir,
+    )
+    expect(again.code, again.stderr).toBe(0)
+    expect((JSON.parse(again.stdout).data as { display: { needsDisplay: boolean } }).display.needsDisplay).toBe(true)
+  })
+
+  it("task plan --show 重印作废旧确认，贴表并 --shown 后恢复", async () => {
+    const dir = join(sandbox, "plan-reprint")
+    putFile(dir, "package.json", "{}\n")
+    const planned = await runCli(["task", "plan", "--row", "R1|重印任务|原句|任务|待授权|待执行", "--format", "json"], dir)
+    const data = JSON.parse(planned.stdout).data as { id: string; table: string }
+    const cacheFile = join(dir, ".toolkit", "cache", "plan", `${data.id}.md`)
+    expect((await runCli(["task", "plan", "--shown", data.id, "--pasted", readFileSync(cacheFile, "utf8").trim()], dir)).code).toBe(0)
+    const reprint = await runCli(["task", "plan", "--show", data.id, "--format", "json"], dir)
+    expect(reprint.code, reprint.stderr).toBe(0)
+    const reprinted = JSON.parse(reprint.stdout).data as { table: string; display: { needsDisplay: boolean } }
+    expect(reprinted.display.needsDisplay).toBe(true)
+    // 贴出正文取缓存原文：JSON 输出经路径归一后换行转义会被折叠，不能直接回传
+    const reShown = await runCli(["task", "plan", "--shown", data.id, "--pasted", readFileSync(cacheFile, "utf8").trim()], dir)
+    expect(reShown.code, reShown.stderr).toBe(0)
+    // 仅状态列刷新不构成新版本：确认保留
+    const after = await runCli(["task", "plan", "--revise", data.id, "--format", "json"], dir)
+    expect((JSON.parse(after.stdout).data as { display: { confirmed: boolean } }).display.confirmed).toBe(true)
+  })
+
+  it("task resume 重印作废旧确认，贴表并 --shown 后恢复", async () => {
+    const dir = join(sandbox, "plan-resume")
+    putFile(dir, "package.json", "{}\n")
+    const planned = await runCli(["task", "plan", "--row", "R1|恢复任务|原句|任务|待授权|待执行", "--format", "json"], dir)
+    const data = JSON.parse(planned.stdout).data as { id: string; table: string }
+    const cacheFile = join(dir, ".toolkit", "cache", "plan", `${data.id}.md`)
+    const taskBody = [
+      "---",
+      "owner: 测试",
+      "status: 待办",
+      "created: 20261112",
+      "updated: 20261112",
+      "completed: ''",
+      "depends_on: []",
+      "scope: cli",
+      "---",
+      "",
+      "# 恢复任务",
+      "",
+      `> 计划：${data.id}`,
+    ].join("\n")
+    putFile(dir, ".toolkit/task/active/202611/20261112-测试-恢复任务.md", `${taskBody}\n`)
+    expect((await runCli(["task", "plan", "--shown", data.id, "--pasted", readFileSync(cacheFile, "utf8").trim()], dir)).code).toBe(0)
+    const resumed = await runCli(["task", "resume", "20261112-测试-恢复任务", "--format", "json"], dir)
+    expect(resumed.code, resumed.stderr).toBe(0)
+    const payload = JSON.parse(resumed.stdout).data as { table: string; display: { needsDisplay: boolean } }
+    expect(payload.display.needsDisplay).toBe(true)
+    const reShown = await runCli(["task", "plan", "--shown", data.id, "--pasted", readFileSync(cacheFile, "utf8").trim()], dir)
+    expect(reShown.code, reShown.stderr).toBe(0)
+  })
 })
