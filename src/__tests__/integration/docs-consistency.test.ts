@@ -592,6 +592,16 @@ describe("文档一致性：进度汇报", () => {
     expect(cli, "CLI 页仍要求取 data.table 贴正文").not.toContain("取 `data.table`")
   })
 
+  it("结束汇报后必须给出叙述性总结", () => {
+    const report = readDoc("skills/fxri-plan-task/references/report.md")
+    expect(report, "report 缺少叙述性总结").toContain("叙述性总结")
+    for (const phrase of ["改动结论", "关键文件与提交", "验证结果", "影响与风险", "下一步动作"]) {
+      expect(report, `report 叙述性总结缺少覆盖项：${phrase}`).toContain(phrase)
+    }
+    expect(report, "report 仍保留禁止小结的旧口径").not.toContain("不得另加「做了什么 / 验收」等小结")
+    expect(readDoc("docs/guide/tasks.md"), "任务指南缺少叙述性总结").toContain("叙述性总结")
+  })
+
   it("结束汇报作为本轮最后一次工具调用，中间简报确认后可继续", () => {
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未写结束汇报的交付时点").toContain("本轮最后一次工具调用")
