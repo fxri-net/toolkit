@@ -143,6 +143,46 @@ export function hasUnresolvedNonTaskRows(table: string): boolean {
   )
 }
 
+// 非任务行状态更新：只允许过程 / 分析行，按需求 ID 定位；任务 / 仅建档行状态真源在任务档，拒绝改写
+export interface PlanRowStatusUpdate {
+  requirement: string
+  status: string
+}
+
+export interface PlanRowStatusChange {
+  requirement: string
+  task: string
+  type: PlanRowType
+  from: string
+  to: string
+}
+
+export function applyRowStatusUpdates(
+  table: string,
+  updates: PlanRowStatusUpdate[],
+): { table: string; changed: PlanRowStatusChange[] } {
+  const parsed = parsePlanTable(table)
+  if (parsed.error) throw new Error(`${parsed.error}；先重出计划表`)
+  const changed: PlanRowStatusChange[] = []
+  for (const update of updates) {
+    const requirement = update.requirement.trim()
+    const status = update.status.trim()
+    if (!/^R\d+$/.test(requirement)) throw new Error(`需求 ID 非法：${requirement || "空"}；应为 R<n>`)
+    if (!(PLAN_STATUSES as readonly string[]).includes(status)) {
+      throw new Error(`状态值非法：${status || "空"}；可选 ${PLAN_STATUSES.join(" / ")}`)
+    }
+    const row = parsed.rows.find((item) => item.requirement === requirement)
+    if (!row) throw new Error(`计划表中未找到需求 ID：${requirement}`)
+    if (planRowBehavior(row.type).hasTaskFile) {
+      throw new Error(`计划行 ${requirement} 类型为「${row.type}」：状态真源在任务档，请用 task update 或 task plan --revise 刷新`)
+    }
+    const from = row.status
+    row.status = status
+    if (from !== status) changed.push({ requirement, task: row.task, type: row.type, from, to: status })
+  }
+  return { table: renderPlanTable(parsed.rows), changed }
+}
+
 // 计划修订比较：去掉「状态」列后逐格一致，视为仅状态推进；结构不合法按实质变更处理
 export function samePlanExceptStatus(before: string, after: string): boolean {
   const stripStatus = (table: string): string[] | null => {

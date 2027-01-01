@@ -466,6 +466,25 @@ describe("写盘产物", () => {
     expect(data.hash).toMatch(/^[0-9a-f]{12}$/)
   })
 
+  it("task plan --revise --row-status 只推进非任务行状态", async () => {
+    const dir = join(sandbox, "plan-row-status")
+    putFile(dir, "package.json", "{}\n")
+    const planned = await runCli(["task", "plan", "--row", "R1|只读分析|原句|分析|已授权|待执行", "--row", "R2|任务甲|原句|任务|已授权|待执行", "--format", "json"], dir)
+    const data = JSON.parse(planned.stdout).data as { id: string; hash: string }
+    const cacheFile = join(dir, ".toolkit", "cache", "plan", `${data.id}.md`)
+    const shown = await runCli(["task", "plan", "--shown", data.id, "--pasted", readFileSync(cacheFile, "utf8").trim()], dir)
+    expect(shown.code, shown.stderr).toBe(0)
+    const revised = await runCli(["task", "plan", "--revise", data.id, "--row-status", "R1=已完成"], dir)
+    expect(revised.code).toBe(0)
+    expect(revised.stdout).toContain("仅状态列变化")
+    expect(revised.stdout).not.toContain("| 顺序 |")
+    expect(readFileSync(cacheFile, "utf8")).toContain("| 1 | R1 | 只读分析 | 原句 | 分析 | 已授权 | 已完成 |")
+    expect(existsSync(join(dir, ".toolkit", "cache", "plan", `${data.id}.shown`))).toBe(true)
+    const rejected = await runCli(["task", "plan", "--revise", data.id, "--row-status", "R2=已完成"], dir)
+    expect(rejected.code).toBe(1)
+    expect(rejected.stderr).toContain("task update")
+  })
+
   it("task plan --revise 省略 --row 只刷新状态列并保留展示确认", async () => {
     const dir = join(sandbox, "plan-status-refresh")
     putFile(dir, "package.json", "{}\n")

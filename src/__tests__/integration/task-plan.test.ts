@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { PLAN_RESUME_HEADING, planHeading } from "../../commands/task"
 import {
   PLAN_TTL_MS,
+  applyRowStatusUpdates,
   clearPlanCache,
   hasUnresolvedNonTaskRows,
   isPlanShown,
@@ -278,6 +279,17 @@ describe("计划表临时渲染", () => {
     markPlanShown(dir, hash)
     expect(isPlanShown(dir, hash)).toBe(true)
     expect(isPlanShown(dir, hash, Date.now() + PLAN_TTL_MS + 1000)).toBe(false)
+  })
+
+  it("非任务行单行状态推进只改过程 / 分析行", () => {
+    const before = renderPlanTable(parsePlanRows(["R1|只读分析|原句|分析|已授权|待执行", "R2|任务甲|原句|任务|已授权|待执行"]))
+    const result = applyRowStatusUpdates(before, [{ requirement: "R1", status: "已完成" }])
+    expect(result.changed).toEqual([{ requirement: "R1", task: "只读分析", type: "分析", from: "待执行", to: "已完成" }])
+    expect(result.table).toContain("| 1 | R1 | 只读分析 | 原句 | 分析 | 已授权 | 已完成 |")
+    expect(samePlanExceptStatus(before, result.table)).toBe(true)
+    expect(() => applyRowStatusUpdates(before, [{ requirement: "R2", status: "已完成" }])).toThrow("task update")
+    expect(() => applyRowStatusUpdates(before, [{ requirement: "R1", status: "非法" }])).toThrow("状态值非法")
+    expect(() => applyRowStatusUpdates(before, [{ requirement: "R9", status: "已完成" }])).toThrow("未找到需求 ID")
   })
 
   it("计划修订只改状态列时视为状态推进", () => {

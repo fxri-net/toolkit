@@ -27,7 +27,7 @@ import { checkStagedActiveTasks, stagedTaskDirOutsideRepo, taskDirOutsideRepo } 
 import { externalTaskDirNotice } from "../task/external-dir"
 import { checkArchive, fixArchive } from "../task/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../task/edit"
-import { clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, refreshedPlanTable, refreshPlanStatuses, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
+import { applyRowStatusUpdates, clearPlanShown, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, refreshedPlanTable, refreshPlanStatuses, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
 import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../task/plan-gate"
 import { formatReportText } from "../task/brief"
 import { pairWaiverInputs } from "../task/waivers"
@@ -1087,10 +1087,11 @@ export function registerTasksCommands(program: Command): void {
     .option("--pasted <text>", "确认时必填：与打印表格逐字一致的完整计划表原文")
     .option("--show <hash>", "计划表标识（YYYYMMDD-<hash>）：重印已缓存计划并续租（恢复执行时用；不自动标记已确认）")
     .option("--revise <hash>", "修订已有计划：沿用计划标识重写表格；省略 --row 时只刷新状态列；非状态列变化时作废展示标记，仅状态变化保留确认")
+    .option("--row-status <pair>", "非任务行状态（可重复）：R<n>=状态；仅过程 / 分析行，配合 --revise", collectValue, [])
     .option("--merge-into <hash>", "合并计划：把 --from 的计划行并入目标计划（标题须唯一）")
     .option("--from <hash>", "被合并的来源计划（可重复，与 --merge-into 配合）", collectValue, [])
     .option("--expect-revision <hash>", "乐观锁：当前修订哈希与传入不一致时拒绝写入")
-    .action(async (options: { row?: string[]; show?: string; shown?: string; pasted?: string; revise?: string; mergeInto?: string; from?: string[]; expectRevision?: string; format?: string }) => {
+    .action(async (options: { row?: string[]; rowStatus?: string[]; show?: string; shown?: string; pasted?: string; revise?: string; mergeInto?: string; from?: string[]; expectRevision?: string; format?: string }) => {
       if (!(await ensureProjectSelected({ readOnly: true }))) return
       if (!assertJsonFormat(options.format)) return
       try {
@@ -1164,6 +1165,40 @@ export function registerTasksCommands(program: Command): void {
           console.log(planHeading(planIdFor(cwd, targetHash), planHash(table)))
           console.log(table)
           console.log(line.hint(`来源计划保留：${(options.from ?? []).join("、") || "未指定"}；请把其任务改挂 ${planIdFor(cwd, targetHash)} 后重新展示。`))
+          return
+        }
+        // 非任务行单行状态推进：只允许过程 / 分析行，保留展示确认且不重印表格
+        if ((options.rowStatus ?? []).length > 0) {
+          if (!options.revise) throw new Error("--row-status 只能与 --revise 一起使用")
+          if ((options.row ?? []).length > 0) throw new Error("--row-status 不能与 --row 同时使用")
+          const hash = normalizePlanHash(options.revise)
+          const current = hash ? readPlanTable(cwd, hash) : null
+          if (!current) throw new Error(`计划不存在或已过期：${options.revise}；用 --row 重新出表`)
+          if (options.expectRevision && planHash(current) !== normalizePlanHash(options.expectRevision)) {
+            throw new Error(`计划修订不匹配：当前 ${planHash(current)}，期望 ${options.expectRevision}`)
+          }
+          const updates = (options.rowStatus ?? []).map((raw) => {
+            const at = raw.indexOf("=")
+            if (at <= 0) throw new Error(`--row-status 格式非法：${raw}；应为 R<n>=状态`)
+            return { requirement: raw.slice(0, at).trim(), status: raw.slice(at + 1).trim() }
+          })
+          const planId = planIdFor(cwd, hash)
+          const result = applyRowStatusUpdates(current, updates)
+          if (result.changed.length > 0) writePlanTemp(cwd, hash, result.table)
+          if (options.format === "json") {
+            printJson(
+              jsonEnvelope({
+                command: "task plan",
+                data: planPayload(result.table, hash, planId, planNotePath(cwd, hash)),
+              }),
+            )
+            return
+          }
+          const summary =
+            result.changed.length > 0
+              ? result.changed.map((item) => `${item.requirement} ${item.type} ${item.from} → ${item.to}`).join("、")
+              : "状态已是最新"
+          console.log(line.hint(`仅状态列变化：${planId} 的展示确认已保留，无需重贴；${summary}`))
           return
         }
         // 仅修订且不给 --row：按任务档当前状态刷新状态列，保留展示确认且不重印表格
