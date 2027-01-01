@@ -76,6 +76,38 @@ describe("任务级提交隔离：提交与边界", () => {
     expect(() => readPendingReports(dir)).toThrow("待交付汇报文件损坏")
   })
 
+  it("同名不同计划的归档块互不干扰：归档提交只认本次任务块", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    const name = "20261201-测试-任务甲"
+    const archiveDir = join(taskDir, "archive", "202612")
+    mkdirSync(archiveDir, { recursive: true })
+    const archiveFile = join(archiveDir, "20261201.md")
+    // 历史里先有一块（计划 a），本轮同名任务计划 b：同名不同计划按身份键共存
+    writeFileSync(
+      archiveFile,
+      `# 20261201 归档\n\n## ${name}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 08:00:00\n\n> 计划：20261201-aaaa11111111\n\n# ${name}\n\n- 文件：a.txt\n`,
+      "utf8",
+    )
+    execFileSync("git", ["add", "."], { cwd: dir })
+    execFileSync("git", ["commit", "-q", "-m", "修改：初始归档"], { cwd: dir })
+    // 本轮交付物改动与归档块同批提交
+    writeFileSync(join(dir, "a.txt"), "a2\n")
+    writeTask(taskDir, name, ["a.txt"], "进行中", "20261201-bbbb22222222")
+    stamp(dir, taskDir, "任务甲", ["a.txt"])
+    // 本轮块写入工作区（模拟归档后 active 删除、块待提交）
+    writeFileSync(
+      archiveFile,
+      `${readFileSync(archiveFile, "utf8").trimEnd()}\n\n---\n\n## ${name}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00:00\n\n> 计划：20261201-bbbb22222222\n\n# ${name}\n\n- 文件：a.txt\n`,
+      "utf8",
+    )
+    rmSync(join(taskDir, "active", "202612", `${name}.md`))
+    commitTask({ taskDir, key: "任务甲", message: "修改：提交同名块任务", cwd: dir })
+    const committed = execFileSync("git", ["show", `HEAD:.tasks/archive/202612/20261201.md`], { cwd: dir, encoding: "utf8" })
+    expect(committed).toContain("20261201-aaaa11111111")
+    expect(committed).toContain("20261201-bbbb22222222")
+  })
+
   it("待办任务已有登记文件改动时拒绝提交并提示转进行中", () => {
     const { dir, taskDir } = makeRepo()
     writeFileSync(join(dir, "a.txt"), "a\n")

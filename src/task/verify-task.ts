@@ -552,7 +552,7 @@ export async function verifyTask(input: TaskVerifyInput): Promise<TaskVerifyResu
     content = readFileSync(file, "utf8")
   } catch {
     // 归档后修正登记元数据时 active 已不存在：按归档块重算验收戳，不再跑 active 专用门禁
-    const found = findTaskContent(input.taskDir, input.key)
+    const found = findTaskContent(input.taskDir, input.key, cwd)
     if (found.active) throw new Error(`未找到任务：${input.key}`)
     archived = true
     file = found.file

@@ -206,6 +206,28 @@ describe("历史落位校验", () => {
     expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
   })
 
+  // 带计划标识的归档块：同名不同计划属不同任务
+  function planBlock(title: string, time: string, plan: string, body = "正文"): string {
+    return [`## ${title}`, "", `> 负责人：甲　状态：已完成　范围：docs　完成时间：${time}`, "", `> 计划：${plan}`, "", body].join("\n")
+  }
+
+  it("同名不同计划的块按身份键配对：新增不算改写，旧块被改仍报错", () => {
+    const before = archive([planBlock(OLD, "2026-11-30 11:00:00", "20261130-aaaa11111111", "旧正文")])
+    const added = archive([
+      planBlock(OLD, "2026-11-30 12:00:00", "20261130-bbbb22222222", "新一轮正文"),
+      planBlock(OLD, "2026-11-30 11:00:00", "20261130-aaaa11111111", "旧正文"),
+    ])
+    const appended = repoWith(before, added, "2026-11-30T12:30:00+08:00")
+    expect(checkArchiveHistory(appended, "HEAD~1..HEAD")).toEqual([])
+    const rewritten = archive([
+      planBlock(OLD, "2026-11-30 12:00:00", "20261130-bbbb22222222", "新一轮正文"),
+      planBlock(OLD, "2026-11-30 11:00:00", "20261130-aaaa11111111", "被改写的旧正文"),
+    ])
+    const touched = repoWith(before, rewritten, "2026-11-30T12:30:00+08:00")
+    const issues = checkArchiveHistory(touched, "HEAD~1..HEAD")
+    expect(issues.some((issue) => issue.message.includes("正文被改写"))).toBe(true)
+  })
+
   it("新增块被插到旧块之后时报错", () => {
     const dir = repoWith(
       archive([block(OLD, "2026-11-30 11:00")]),

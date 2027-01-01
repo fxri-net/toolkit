@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 import {
+  blockIdentity,
   completeMetaLine,
   hasCompletedSeconds,
   isRecognizableCompleted,
@@ -36,7 +37,7 @@ function showAt(cwd: string, rev: string, rel: string): string {
   }
 }
 
-// 块标题 → 首次出现的提交时间（YYYY-MM-DD HH:mm:ss）；非 git 仓库或取不到时返回空表
+// 块身份键（标题 + 计划标识）→ 首次出现的提交时间（YYYY-MM-DD HH:mm:ss）；非 git 仓库或取不到时返回空表
 export function collectBlockIntroducedAt(taskDir: string, cwd = process.cwd()): Map<string, string> {
   const introduced = new Map<string, string>()
   for (const file of archiveFiles(taskDir)) {
@@ -61,11 +62,11 @@ export function collectBlockIntroducedAt(taskDir: string, cwd = process.cwd()): 
       .filter((commit) => commit.hash && commit.when)
     let seen = new Set<string>()
     for (const commit of commits) {
-      const titles = new Set(parseArchiveBlocks(showAt(cwd, commit.hash, rel)).blocks.map((block) => block.title))
-      for (const title of titles) {
-        if (!seen.has(title) && !introduced.has(title)) introduced.set(title, commit.when)
+      const identities = new Set(parseArchiveBlocks(showAt(cwd, commit.hash, rel)).blocks.map((block) => blockIdentity(block)))
+      for (const identity of identities) {
+        if (!seen.has(identity) && !introduced.has(identity)) introduced.set(identity, commit.when)
       }
-      seen = titles
+      seen = identities
     }
   }
   return introduced
@@ -105,7 +106,7 @@ export function fixArchiveCompletedPrecision(taskDir: string, cwd = process.cwd(
     let touched = 0
     for (const block of blocks) {
       if (!isRecognizableCompleted(block.completed) || hasCompletedSeconds(block.completed)) continue
-      block.completed = resolveCompletedSeconds(block.completed, introduced.get(block.title))
+      block.completed = resolveCompletedSeconds(block.completed, introduced.get(blockIdentity(block)))
       block.metaLine = completeMetaLine(block.title, block.completed, block.metaLine)
       touched++
     }

@@ -7,11 +7,12 @@ import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
 import { startProofHint, hasValidStartProof, hasExecutionStartProof, setStartProofInBody } from "./auth"
 import { assertPlanStart } from "./plan-gate"
 import { isSingleSegmentName } from "../safe-remove"
-import { normalizeCompleted } from "./archive-block"
+import { normalizeCompleted, normalizePlanHash } from "./archive-block"
 import { inspectTaskCompleteness } from "./completeness"
 import { hasDeliverableRegistration } from "./deliverable"
 import { stripTemplateComments } from "./template-residue"
 import { normalizeMetadataBlockquote } from "./archive-block"
+import { indexArchivedBlocks } from "./archive-index"
 import { assertGateWaivers, renderGateWaiver } from "./waivers"
 import { legacyTaskConflictHint } from "./paths"
 import { cleanTaskTitle, ownerNameIssues, taskBrief } from "./name"
@@ -156,8 +157,22 @@ export function createTask(input: AddTaskInput): { file: string; content: string
   if (!cleanTaskTitle(input.title)) throw new Error("任务标题无法生成合法简述")
   const { brief: slug, truncated } = taskBrief(input.title)
   const monthDir = join(input.dir, "active", stamp.slice(0, 6))
-  const file = join(monthDir, `${stamp}-${owner}-${slug}.md`)
+  const key = `${stamp}-${owner}-${slug}`
+  const file = join(monthDir, `${key}.md`)
   if (existsSync(file)) throw new Error(`任务档已存在：${file}`)
+  // 归档块身份是「标题 + 计划标识」：同名不同计划可共存；同名且同计划、或本次无计划标识（身份不明）才拒绝建档
+  const planIdentity = input.planId?.trim() ? normalizePlanHash(input.planId) : ""
+  const blocking = (indexArchivedBlocks(join(input.dir, "archive")).get(key) ?? []).filter(
+    (ref) => !planIdentity || !ref.planHash || ref.planHash === planIdentity,
+  )
+  if (blocking.length > 0) {
+    throw new Error(
+      `任务键与已归档块同名：${key}（已归档于 ${blocking.map((ref) => `${ref.file}${ref.planHash ? `（计划 ${ref.planHash}）` : ""}`).join("、")}）；` +
+        (planIdentity
+          ? "同名且计划标识相同或旧块缺计划标识会在归档时覆盖历史块，请改任务标题后再建档"
+          : "本次未给计划标识，无法与同名历史块区分；补 --plan-hash 或改任务标题后再建档"),
+    )
+  }
 
   let content = stripTemplateComments(readTemplate())
     .replace("<负责人 git 用户名>", owner)

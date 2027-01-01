@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   REVISION_LINE_RE,
+  blockIdentity,
   isRecognizableCompleted,
   normalizeBlockBody,
   normalizeCompleted,
@@ -116,6 +117,15 @@ function mergeRecordText(blocks: { body: string }[]): string {
     .join("\n")
 }
 
+// 按标题唯一定位归档块：同名多块（不同计划共存）时无法判定点名对象，明确报错
+function uniqueBlockByTitle(blocks: ArchiveBlockInfo[], title: string): ArchiveBlockInfo | undefined {
+  const hits = blocks.filter((b) => b.title === title)
+  if (hits.length > 1) {
+    throw new Error(`归档中存在 ${hits.length} 个同名块「${title}」：同名块按计划标识共存，整理命令无法按标题点名；请先区分标题后重试`)
+  }
+  return hits[0]
+}
+
 // 在给定归档文本上执行合并记录渲染，返回新文本与命中的块信息
 export function mergeArchiveContent(
   content: string,
@@ -123,7 +133,7 @@ export function mergeArchiveContent(
   dropAbsorbed = false,
 ): { text: string; target: ArchiveBlockInfo; added: string[]; dropped: string[] } {
   const { header, blocks } = parseArchiveBlocks(content)
-  const target = blocks.find((b) => b.title === input.target)
+  const target = uniqueBlockByTitle(blocks, input.target)
   if (!target) throw new Error(`归档中找不到终态任务「${input.target}」`)
   // 被吸收块可能已在上一轮合并中被删除：只要条目已记录在案，就不再要求块还在
   const known = summaryEntries(target.body)
@@ -306,16 +316,16 @@ function collectCommitDeltas(cwd: string, range: string, archiveDir: string): Co
     for (const file of item.files) {
       const before = parseArchiveBlocks(blobs.get(`${item.commit}^:${file}`) ?? "").blocks
       const after = parseArchiveBlocks(blobs.get(`${item.commit}:${file}`) ?? "").blocks
-      const oldTitles = new Set(before.map((b) => b.title))
-      const newTitles = new Set(after.map((b) => b.title))
+      const oldIds = new Set(before.map((b) => blockIdentity(b)))
+      const newIds = new Set(after.map((b) => blockIdentity(b)))
       deltas.push({
         commit: item.commit,
         when: item.when,
         file,
         before,
         after,
-        added: after.filter((b) => !oldTitles.has(b.title)),
-        removed: before.filter((b) => !newTitles.has(b.title)),
+        added: after.filter((b) => !oldIds.has(blockIdentity(b))),
+        removed: before.filter((b) => !newIds.has(blockIdentity(b))),
       })
     }
   }
@@ -330,12 +340,12 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = DEF
     const short = delta.commit.slice(0, 8)
     const { file, before, after, added } = delta
     // 新增块须占据最前的连续位置；同一分钟完成的多块可互换（块按完成时间降序，等值无先后语义）
-    const addedTitles = new Set(added.map((b) => b.title))
+    const addedIds = new Set(added.map((b) => blockIdentity(b)))
     after.forEach((block, index) => {
-      if (!addedTitles.has(block.title)) return
+      if (!addedIds.has(blockIdentity(block))) return
       const self = completedSeconds(normalizeCompleted(block.completed))
       const blocked = after.slice(0, index).some((prev) => {
-        if (addedTitles.has(prev.title)) return false
+        if (addedIds.has(blockIdentity(prev))) return false
         const older = completedSeconds(normalizeCompleted(prev.completed))
         return self === null || older === null || older < self
       })
@@ -355,7 +365,7 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = DEF
     // 既有块只允许追加合并记录，正文其余改动视为手改；带过程摘要的终态块可按最终产物重写
     const records = mergeRecordText(after)
     for (const b of after) {
-      const old = before.find((o) => o.title === b.title)
+      const old = before.find((o) => blockIdentity(o) === blockIdentity(b))
       if (!old) continue
       if (hasMergeSummary(b.body)) continue
       if (!isSummaryAppend(old.body, b.body, b.title)) {
@@ -408,15 +418,15 @@ export function checkWorkingTreeArchive(
       continue
     }
     const after = parseArchiveBlocks(current).blocks
-    const oldTitles = new Set(before.map((b) => b.title))
-    const addedTitles = new Set(after.filter((b) => !oldTitles.has(b.title)).map((b) => b.title))
+    const oldIds = new Set(before.map((b) => blockIdentity(b)))
+    const addedIds = new Set(after.filter((b) => !oldIds.has(blockIdentity(b))).map((b) => blockIdentity(b)))
 
     // 新增块须占据文件前部的连续位置（同一分钟等值可互换）
     after.forEach((block, index) => {
-      if (!addedTitles.has(block.title)) return
+      if (!addedIds.has(blockIdentity(block))) return
       const self = completedSeconds(normalizeCompleted(block.completed))
       const blocked = after.slice(0, index).some((prev) => {
-        if (addedTitles.has(prev.title)) return false
+        if (addedIds.has(blockIdentity(prev))) return false
         const older = completedSeconds(normalizeCompleted(prev.completed))
         return self === null || older === null || older < self
       })
@@ -425,7 +435,7 @@ export function checkWorkingTreeArchive(
 
     // 完成时间不得晚于当前系统时间（容忍分钟粒度与时钟漂移）
     for (const b of after) {
-      if (!addedTitles.has(b.title) || !isRecognizableCompleted(b.completed)) continue
+      if (!addedIds.has(blockIdentity(b)) || !isRecognizableCompleted(b.completed)) continue
       const completed = completedSeconds(normalizeCompleted(b.completed))
       if (completed !== null && completed > nowSeconds + COMPLETED_SKEW_SECONDS) {
         issues.push({ commit: "working", file, message: `新增块「${b.title}」完成时间 ${normalizeCompleted(b.completed)} 晚于当前时间` })
@@ -435,16 +445,16 @@ export function checkWorkingTreeArchive(
     // 既有块只允许追加合并记录或修订记录；带过程摘要的终态块可按最终产物重写
     const records = mergeRecordText(after)
     for (const b of after) {
-      const old = before.find((o) => o.title === b.title)
+      const old = before.find((o) => blockIdentity(o) === blockIdentity(b))
       if (old && !hasMergeSummary(b.body) && !isSummaryAppend(old.body, b.body, b.title)) {
         issues.push({ commit: "working", file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
       }
     }
 
     // 删除块须留合并记录：被删标题须出现在保留块的过程摘要里
-    const newTitles = new Set(after.map((b) => b.title))
+    const newIds = new Set(after.map((b) => blockIdentity(b)))
     for (const b of before) {
-      if (!newTitles.has(b.title) && !records.includes(b.title)) {
+      if (!newIds.has(blockIdentity(b)) && !records.includes(b.title)) {
         issues.push({ commit: "working", file, message: `块「${b.title}」被删除：删除须经 task archive merge --drop-absorbed 并留合并记录` })
       }
     }
@@ -535,8 +545,8 @@ export function checkStagedArchiveCandidates(cwd: string, archiveDir = DEFAULT_A
     } catch {
       // 新文件或不可读时按空内容处理，块全部视为新增
     }
-    const oldTitles = new Set(before.map((b) => b.title))
-    const added = parseArchiveBlocks(staged).blocks.filter((b) => !oldTitles.has(b.title))
+    const oldIds = new Set(before.map((b) => blockIdentity(b)))
+    const added = parseArchiveBlocks(staged).blocks.filter((b) => !oldIds.has(blockIdentity(b)))
     if (added.length > 1) candidates.push({ commit: "staged", file, kind: "multi-block", blocks: added.map((b) => b.title) })
   }
   return candidates
@@ -570,8 +580,8 @@ export function checkPendingArchiveCandidates(cwd: string, archiveDir = DEFAULT_
     } catch {
       // 删除的文件没有新增块，保持空内容
     }
-    const oldTitles = new Set(before.map((b) => b.title))
-    const added = parseArchiveBlocks(current).blocks.filter((b) => !oldTitles.has(b.title))
+    const oldIds = new Set(before.map((b) => blockIdentity(b)))
+    const added = parseArchiveBlocks(current).blocks.filter((b) => !oldIds.has(blockIdentity(b)))
     if (added.length === 0) continue
     candidates.push({ commit: null, file, kind: "pending", blocks: added.map((b) => b.title) })
   }

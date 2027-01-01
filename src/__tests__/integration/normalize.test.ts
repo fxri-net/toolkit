@@ -325,6 +325,33 @@ describe("同一归档文件内的重复任务块", () => {
     expect(issues.some((issue) => issue.message.includes("重复") && !issue.fixable)).toBe(true)
     rmSync(dir, { recursive: true, force: true })
   })
+
+  it("同名不同计划共存不算重复块，也不阻断格式归一", () => {
+    const dir = makeDir()
+    const month = join(dir, "archive", "202609")
+    mkdirSync(month, { recursive: true })
+    const makeBlock = (plan: string, time: string): string =>
+      [
+        "## 20260903-唐启云-dup",
+        "",
+        `> 负责人：唐启云　状态：已完成　范围：x　完成时间：${time}`,
+        "",
+        `> 计划：20260903-${plan}`,
+        "",
+        "正文",
+        "",
+        "---",
+        "",
+      ].join("\n")
+    writeFileSync(
+      join(month, "20260903.md"),
+      ["# 20260903 归档", "", makeBlock("aaaa11111111", "2026-09-03 10:00:00"), makeBlock("bbbb22222222", "2026-09-03 09:00:00")].join("\n"),
+      "utf8",
+    )
+    const issues = checkArchive(dir)
+    expect(issues.some((issue) => issue.message.includes("重复"))).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
+  })
 })
 
 describe("归档文件格式规范化", () => {
@@ -473,22 +500,130 @@ describe("archiveTasks 锁与 header（E1/E2）", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it("归档文件已存在同名块时发软告警但不阻断（F7）", () => {
-    const { dir } = withDone()
-    const month = join(dir, "archive", "202609")
-    mkdirSync(month, { recursive: true })
-    // 预置与待归档任务同名的块，模拟重复归档
+  // 建带计划标识的已完成任务；plan 为空串时不写计划行
+  function withPlan(name: string, plan: string, body = "新正文"): string {
+    const dir = makeDir()
+    mkdirSync(join(dir, "active", "202609"), { recursive: true })
+    const planLine = plan ? `> 计划：${plan}\n` : ""
     writeFileSync(
-      join(month, "20260904.md"),
-      "## 20260904-唐启云-done\n\n> 负责人：唐启云　状态：已完成　范围：x　完成时间：2026-09-04 08:00:00\n\n旧内容\n",
+      join(dir, "active", "202609", `${name}.md`),
+      `---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00:00'\ndepends_on: []\nscope: 测\n---\n\n# 任务\n\n> 计划位置：待排期\n${planLine}> 用户原话：执行\n> 意图判定：执行\n\n## 背景\n\n${body}\n`,
       "utf8",
     )
+    stampVerified(dir, name, [], dir)
+    return dir
+  }
+
+  // 预置归档块：plan 为空串时不写计划行
+  function seedArchive(dir: string, title: string, plan: string, body: string, date = "20260904"): string {
+    const month = join(dir, "archive", date.slice(0, 6))
+    mkdirSync(month, { recursive: true })
+    const planLine = plan ? `> 计划：${plan}\n` : ""
+    const file = join(month, `${date}.md`)
+    writeFileSync(
+      file,
+      `## ${title}\n\n> 负责人：唐启云　状态：已完成　范围：测　完成时间：${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} 08:00:00\n\n# 任务\n\n> 计划位置：已归档\n${planLine}\n${body}\n`,
+      "utf8",
+    )
+    return file
+  }
+
+  it("同名不同计划按身份键共存，旧块逐字保留", () => {
+    const name = "20260904-唐启云-回归验收"
+    const dir = withPlan(name, "20260904-bbbb22222222")
+    const file = seedArchive(dir, name, "20260904-aaaa11111111", "旧一轮正文")
+    const oldBlock = readFileSync(file, "utf8").trim()
     const res = archiveTasks(dir, true, { cwd: dir })
-    // 软告警不阻断，仍完成归档
     expect(res.archived).toBe(1)
-    const dups = res.warnings.filter((w) => w.includes("归档文件已存在同名任务"))
-    expect(dups).toHaveLength(1)
-    expect(dups[0]).toContain("20260904-唐启云-done")
+    expect(res.blocked).toEqual([])
+    const text = readFileSync(file, "utf8")
+    // 旧块逐字保留，新块按完成时间置顶共存
+    expect(text).toContain(oldBlock)
+    expect(text.startsWith(`## ${name}\n\n> 负责人：唐启云　状态：已完成　范围：测　完成时间：2026-09-04 09:00:00`)).toBe(true)
+    expect(parseArchiveBlocks(text).blocks.map((b) => b.title)).toEqual([name, name])
+    expect(res.warnings.some((w) => w.includes("同名块按身份键共存"))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("显式 --task 同名不同计划同样共存归档", () => {
+    const name = "20260904-唐启云-回归验收"
+    const dir = withPlan(name, "20260904-bbbb22222222")
+    const file = seedArchive(dir, name, "20260904-aaaa11111111", "旧一轮正文")
+    const oldBlock = readFileSync(file, "utf8").trim()
+    const res = archiveTasks(dir, true, { task: name, cwd: dir })
+    expect(res.archived).toBe(1)
+    const text = readFileSync(file, "utf8")
+    expect(text).toContain(oldBlock)
+    expect(parseArchiveBlocks(text).blocks).toHaveLength(2)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("同名一方缺计划标识时拒绝覆盖（身份不明）", () => {
+    const name = "20260904-唐启云-回归验收"
+    const dir = withPlan(name, "20260904-bbbb22222222")
+    const file = seedArchive(dir, name, "", "旧一轮正文")
+    const before = readFileSync(file, "utf8")
+    const res = archiveTasks(dir, true, { cwd: dir })
+    expect(res.archived).toBe(0)
+    expect(res.blocked).toContain(name)
+    expect(readFileSync(file, "utf8")).toBe(before)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("同名块同一计划同一文件允许幂等替换", () => {
+    const name = "20260904-唐启云-回归验收"
+    const dir = withPlan(name, "20260904-aaaa11111111", "补充后的新正文")
+    seedArchive(dir, name, "20260904-aaaa11111111", "旧正文")
+    const res = archiveTasks(dir, true, { cwd: dir })
+    expect(res.archived).toBe(1)
+    const text = readFileSync(join(dir, "archive", "202609", "20260904.md"), "utf8")
+    expect(text).toContain("补充后的新正文")
+    expect(text).not.toContain("旧正文")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("同名块落在另一归档文件时拒绝覆盖", () => {
+    const name = "20260904-唐启云-回归验收"
+    const dir = withPlan(name, "20260904-aaaa11111111")
+    const other = seedArchive(dir, name, "20260904-aaaa11111111", "另一文件旧块", "20260905")
+    const before = readFileSync(other, "utf8")
+    const res = archiveTasks(dir, true, { cwd: dir })
+    expect(res.archived).toBe(0)
+    expect(res.blocked).toContain(name)
+    expect(readFileSync(other, "utf8")).toBe(before)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("双方都缺计划标识且正文不同时拒绝覆盖", () => {
+    const name = "20260904-唐启云-无计划任务"
+    const dir = withPlan(name, "", "新正文")
+    const file = seedArchive(dir, name, "", "旧正文")
+    const before = readFileSync(file, "utf8")
+    const res = archiveTasks(dir, true, { cwd: dir })
+    expect(res.archived).toBe(0)
+    expect(res.blocked).toContain(name)
+    expect(readFileSync(file, "utf8")).toBe(before)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("双方都缺计划标识但渲染内容一致时按幂等重归档放行", () => {
+    const name = "20260904-唐启云-无计划任务"
+    const dir = withPlan(name, "")
+    const first = archiveTasks(dir, true, { cwd: dir })
+    expect(first.archived).toBe(1)
+    const file = join(dir, "archive", "202609", "20260904.md")
+    const snapshot = readFileSync(file, "utf8")
+    // 同内容重建同名任务档后再次归档：块内容一致，视为同一任务幂等替换
+    mkdirSync(join(dir, "active", "202609"), { recursive: true })
+    writeFileSync(
+      join(dir, "active", "202609", `${name}.md`),
+      `---\nowner: 唐启云\nstatus: 已完成\ncreated: 20260904\nupdated: 20260904\ncompleted: '2026-09-04 09:00:00'\ndepends_on: []\nscope: 测\n---\n\n# 任务\n\n> 计划位置：待排期\n> 用户原话：执行\n> 意图判定：执行\n\n## 背景\n\n新正文\n`,
+      "utf8",
+    )
+    stampVerified(dir, name, [], dir)
+    const second = archiveTasks(dir, true, { cwd: dir })
+    expect(second.archived).toBe(1)
+    expect(readFileSync(file, "utf8")).toBe(snapshot)
     rmSync(dir, { recursive: true, force: true })
   })
 

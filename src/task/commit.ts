@@ -22,7 +22,7 @@ import { parseRegisteredPaths, registeredPathIssues } from "./registered-paths"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { cacheKeyFor } from "./cache-key"
 import { advanceBase, assertParentUnchanged } from "./commit-guard"
-import { isRevisionOnlyAppend, insertArchiveBlocks, parseArchiveBlocks, renderBlock } from "./archive-block"
+import { isRevisionOnlyAppend, insertArchiveBlocks, blockIdentity, parseArchiveBlocks, renderBlock } from "./archive-block"
 import type { ArchiveBlockInfo } from "./archive-block"
 
 export interface TaskCommitInput {
@@ -178,69 +178,87 @@ interface ArchiveChangeAnalysis {
   foreignChanged: string[]
 }
 
-function analyzeArchiveChange(cwd: string, archiveRel: string, taskKey: string): ArchiveChangeAnalysis {
+function analyzeArchiveChange(cwd: string, archiveRel: string, ownIdentity: string): ArchiveChangeAnalysis {
   const abs = join(cwd, archiveRel)
   if (!existsSync(abs)) return { ownChanged: false, foreignAdded: [], foreignRevision: [], foreignChanged: [] }
   const currentBlocks = parseArchiveBlocks(readFileSync(abs, "utf8")).blocks
   const head = git(cwd, ["show", `HEAD:${archiveRel}`])
   const beforeBlocks = head.status === 0 ? parseArchiveBlocks(head.stdout ?? "").blocks : []
-  const beforeByTitle = new Map(beforeBlocks.map((block) => [block.title, block]))
-  const currentByTitle = new Map(currentBlocks.map((block) => [block.title, block]))
+  // 块按身份键（标题 + 计划标识）配对：同名不同计划的块互不干扰，本任务块不会被同名历史块误认
+  const beforeByIdentity = new Map(beforeBlocks.map((block) => [blockIdentity(block), block]))
+  const currentByIdentity = new Map(currentBlocks.map((block) => [blockIdentity(block), block]))
   let ownChanged = false
   const foreignAdded: string[] = []
   const foreignRevision: string[] = []
   const foreignChanged: string[] = []
-  for (const [title, block] of currentByTitle) {
-    const prev = beforeByTitle.get(title)
+  for (const [identity, block] of currentByIdentity) {
+    const prev = beforeByIdentity.get(identity)
     if (!prev) {
-      if (title === taskKey) ownChanged = true
-      else foreignAdded.push(title)
+      if (identity === ownIdentity) ownChanged = true
+      else foreignAdded.push(block.title)
       continue
     }
     if (renderBlock(prev) === renderBlock(block)) continue
-    if (title !== taskKey && isRevisionOnlyAppend(prev, block)) {
-      foreignRevision.push(title)
+    if (identity !== ownIdentity && isRevisionOnlyAppend(prev, block)) {
+      // 修订记录按身份键保留，同名块不被连带提交
+      foreignRevision.push(identity)
       continue
     }
-    if (title === taskKey) ownChanged = true
-    else foreignChanged.push(title)
+    if (identity === ownIdentity) ownChanged = true
+    else foreignChanged.push(block.title)
   }
-  for (const title of beforeByTitle.keys()) {
-    if (currentByTitle.has(title)) continue
-    if (title === taskKey) ownChanged = true
-    else foreignChanged.push(title)
+  for (const [identity, block] of beforeByIdentity) {
+    if (currentByIdentity.has(identity)) continue
+    if (identity === ownIdentity) ownChanged = true
+    else foreignChanged.push(block.title)
   }
   return { ownChanged, foreignAdded, foreignRevision, foreignChanged }
 }
 
 // 提交归档内容隔离：以 HEAD 为基线插入本任务块与允许保留的其它块修订记录，其它新增未提交块留在工作区
-function isolateArchiveContent(cwd: string, archiveRel: string, taskKey: string, revisionTitles: string[]): string {
+function isolateArchiveContent(cwd: string, archiveRel: string, ownIdentity: string, revisionIdentities: string[]): string {
   const working = readFileSync(join(cwd, archiveRel), "utf8")
   const parsed = parseArchiveBlocks(working)
-  const own = parsed.blocks.find((block) => block.title === taskKey)
-  if (!own) throw new Error(`隔离提交失败：归档文件缺少本任务块「${taskKey}」`)
+  const own = parsed.blocks.find((block) => blockIdentity(block) === ownIdentity)
+  if (!own) throw new Error(`隔离提交失败：归档文件缺少本任务块（${ownIdentity.split("\u0000")[0] ?? ""}）`)
   const head = git(cwd, ["show", `HEAD:${archiveRel}`])
   const base = head.status === 0 ? head.stdout ?? "" : `${parsed.header}\n`
-  const extras: ArchiveBlockInfo[] = parsed.blocks.filter((block) => revisionTitles.includes(block.title))
+  const extras: ArchiveBlockInfo[] = parsed.blocks.filter((block) => revisionIdentities.includes(blockIdentity(block)))
   const eol = working.includes("\r\n") ? "\r\n" : "\n"
   return insertArchiveBlocks(base, [own, ...extras], eol).text
 }
 
-// 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；active 标记供计划租约判断
-export function findTaskContent(taskDir: string, key: string): { file: string; content: string; active: boolean } {
+// 任务可能在归档后提交：active 找不到时从归档块按标题取登记内容；同名多块时取尚未进入 HEAD 的那块（本次刚归档）
+export function findTaskContent(taskDir: string, key: string, cwd = process.cwd()): { file: string; content: string; active: boolean } {
   try {
     const file = findActiveTask(taskDir, key)
     return { file, content: readFileSync(file, "utf8"), active: true }
   } catch {
+    const hits: Array<{ file: string; content: string; identity: string }> = []
     for (const file of listTaskFiles(join(taskDir, "archive"))) {
-      const content = readFileSync(file, "utf8")
-      // 归档块标题形如 `## {YYYYMMDD}-{负责人}-{简述}`：只按任务块标题切段，避免把正文小节当块边界
-      const sections = content.split(/\n(?=## \d{8}-)/)
-      const hit = sections.find((section) => (section.split("\n")[0] ?? "").includes(key))
-      if (hit) return { file, content: hit, active: false }
+      for (const block of parseArchiveBlocks(readFileSync(file, "utf8")).blocks) {
+        // 键可只写简述：按标题包含匹配，与 active 的关键字查找口径一致
+        if (!block.title.includes(key)) continue
+        hits.push({ file, content: `## ${block.title}\n\n${block.metaLine ?? ""}\n\n${block.body}`, identity: blockIdentity(block) })
+      }
     }
-    throw new Error(`未找到任务：${key}（active 与归档均无）`)
+    if (hits.length === 0) throw new Error(`未找到任务：${key}（active 与归档均无）`)
+    if (hits.length === 1) return { file: hits[0]!.file, content: hits[0]!.content, active: false }
+    // 同名多块：优先尚未入库的那块；仍不唯一时明确报错，避免提交到别的历史块
+    const pending = hits.filter((hit) => !archiveIdentityInHead(cwd, hit.file, hit.identity))
+    const picked = pending.length === 1 ? pending[0]! : undefined
+    if (!picked) throw new Error(`归档中存在 ${hits.length} 个同名块「${key}」且无法唯一定位本次任务块：先区分标题或用 task archive merge 合并`)
+    return { file: picked.file, content: picked.content, active: false }
   }
+}
+
+// 归档块身份是否已在 HEAD：同名多块时用于挑出本次刚归档、尚未入库的那块
+function archiveIdentityInHead(cwd: string, file: string, identity: string): boolean {
+  const rel = relative(findGitRoot(cwd) ?? cwd, resolve(file)).split(sep).join("/")
+  if (!rel || rel.startsWith("..")) return false
+  const shown = git(findGitRoot(cwd) ?? cwd, ["show", `HEAD:${rel}`])
+  if (shown.status !== 0) return false
+  return parseArchiveBlocks(shown.stdout ?? "").blocks.some((block) => blockIdentity(block) === identity)
 }
 
 // 按任务登记文件提交：临时索引只装登记路径，其余改动留在工作区
@@ -248,9 +266,11 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const cwd = input.cwd ?? process.cwd()
   if (!input.message.trim()) throw new Error("缺少提交信息：用 -m \"类型：描述\" 提供")
   assertNoPendingReports(cwd)
-  const { file, content, active } = findTaskContent(input.taskDir, input.key)
+  const { file, content, active } = findTaskContent(input.taskDir, input.key, cwd)
   // 任务键：active 取文件名；归档取块首 `## {唯一键}`，避免把归档日期文件名当成任务键
   const taskKey = active ? basename(file, ".md") : /^## (.+)$/m.exec(content)?.[1]?.trim() || basename(file, ".md")
+  // 本任务块身份 = 任务键 + 任务档计划标识：同名不同计划的历史块不参与本次提交判定
+  const taskIdentity = blockIdentity({ title: taskKey, body: content })
   // 计划租约只作提醒：收尾阶段再阻断没有意义；计划一致性校验对 active 与归档提交同样生效
   const warnings: string[] = []
   const lease = checkPlanLease({ cwd, taskDir: input.taskDir, content })
@@ -303,7 +323,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
     if (!external) {
       const deliverableChanged = deliverableFiles(changedScoped, input.taskDir, cwd)
       const archiveChanged = changedScoped.filter(isArchivePath)
-      archiveAnalyses = archiveChanged.map((path) => ({ path, ...analyzeArchiveChange(cwd, path, taskKey) }))
+      archiveAnalyses = archiveChanged.map((path) => ({ path, ...analyzeArchiveChange(cwd, path, taskIdentity) }))
       const hasOwnArchiveChange = archiveAnalyses.some((delta) => delta.ownChanged)
       const foreignAdded = [...new Set(archiveAnalyses.flatMap((delta) => delta.foreignAdded))]
       const foreignChanged = [...new Set(archiveAnalyses.flatMap((delta) => delta.foreignChanged))]
@@ -372,7 +392,7 @@ export function commitTask(input: TaskCommitInput): TaskCommitResult {
   const isolatedArchives = new Map<string, string>()
   for (const analysis of archiveAnalyses) {
     if (analysis.foreignAdded.length === 0) continue
-    isolatedArchives.set(analysis.path, isolateArchiveContent(cwd, analysis.path, taskKey, analysis.foreignRevision))
+    isolatedArchives.set(analysis.path, isolateArchiveContent(cwd, analysis.path, taskIdentity, analysis.foreignRevision))
   }
 
   // 提交尾注：任务键用于追溯与归档一致性识别；授权豁免写入后流水线按提交范围读取命中项只提醒

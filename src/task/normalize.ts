@@ -2,7 +2,7 @@
 // 供 tasks normalize --check（只读）与 --fix（补齐元数据 + 降序重排 + 漂移块迁移）使用
 import { readFileSync, unlinkSync, existsSync, mkdirSync, renameSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
-import { normalizeCompleted, isRecognizableCompleted, hasCompletedSeconds, parseArchiveBlocks, completeMetaLine, scanOrphanBlocks, renderArchiveFile, normalizeMetadataBlockquote, scanMetadataBlockquoteIssues } from "./archive-block"
+import { blockIdentity, normalizeCompleted, isRecognizableCompleted, hasCompletedSeconds, parseArchiveBlocks, completeMetaLine, scanOrphanBlocks, renderArchiveFile, normalizeMetadataBlockquote, scanMetadataBlockquoteIssues } from "./archive-block"
 import { collectBlockIntroducedAt, resolveCompletedSeconds } from "./archive-seconds"
 import { parseMetaSegments } from "./meta"
 import { removeEmptyDirs } from "./archive"
@@ -187,19 +187,24 @@ export function checkArchive(taskDir = DEFAULT_TASK_DIR): NormalizeIssue[] {
 
     const { header, blocks } = parseArchiveBlocks(content)
 
-    // 重复任务块：同一归档文件内同一任务标题出现多次（重复归档或手工合并残留），只报不自动删
-    const titleCounts = new Map<string, number>()
-    for (const block of blocks) titleCounts.set(block.title, (titleCounts.get(block.title) ?? 0) + 1)
+    // 重复任务块：同一归档文件内同一任务身份（标题 + 计划标识）出现多次（重复归档或手工合并残留），只报不自动删；
+    // 同名不同计划属不同任务，各自保留，不算重复
+    const identityGroups = new Map<string, string[]>()
+    for (const block of blocks) {
+      const id = blockIdentity(block)
+      identityGroups.set(id, [...(identityGroups.get(id) ?? []), block.title])
+    }
     let hasDuplicate = false
-    for (const [title, count] of titleCounts) {
-      if (count > 1) {
-        hasDuplicate = true
-        issues.push({
-          file: display,
-          message: `块「${title}」重复 ${count} 次（同一任务只应保留一份归档块，确认后手工删除其余块）`,
-          fixable: false,
-        })
-      }
+    for (const [id, titles] of identityGroups) {
+      if (titles.length <= 1) continue
+      hasDuplicate = true
+      const title = titles[0] ?? ""
+      const plan = id.split("\u0000")[1] ?? ""
+      issues.push({
+        file: display,
+        message: `块「${title}」重复 ${titles.length} 次${plan ? `（计划标识 ${plan}）` : ""}（同一任务只应保留一份归档块，确认后手工删除其余块）`,
+        fixable: false,
+      })
     }
 
     // 归档文件所在月份目录与文件名日期前缀不一致（如 archive/202608/20260903.md）
@@ -354,9 +359,9 @@ function migrateArchiveBlock(taskDir: string, block: ArchiveBlockInfo, targetDat
     if (parsed.header) header = parsed.header
     target.push(...parsed.blocks)
   }
-  // 目标文件已存在同名块时告警（写盘按标题去重，本次迁移块会覆盖目标同名块，供人工确认）
-  if (target.some((b) => b.title === block.title)) {
-    console.warn(`⚠️ 目标 ${targetDate}.md 已存在同名块「${block.title}」，迁移将以本次块覆盖同名块`)
+  // 目标文件已存在同身份块时告警（写盘按身份键去重，本次迁移块会覆盖同身份块，供人工确认）；同名不同计划可共存
+  if (target.some((b) => blockIdentity(b) === blockIdentity(block))) {
+    console.warn(`⚠️ 目标 ${targetDate}.md 已存在同身份块「${block.title}」，迁移将以本次块覆盖同身份块`)
   }
   target.push(block)
   const eol = existsSync(targetFile) && readFileSync(targetFile, "utf8").includes("\r\n") ? "\r\n" : "\n"
@@ -600,15 +605,16 @@ function fixArchiveFile(
   }
 
   // 格式规范化：无其他修复且无重复块时，渲染结果与原文不一致（多余空行或分隔符）则按规范重写；
-  // 重复块只报不删，不能借格式重写顺手去重，故存在重复块时跳过
-  const seenTitles = new Set<string>()
+  // 重复块（同身份）只报不删，不能借格式重写顺手去重，故存在重复块时跳过；同名不同计划不算重复
+  const seenIdentities = new Set<string>()
   let hasDuplicateBlock = false
   for (const b of keep) {
-    if (seenTitles.has(b.title)) {
+    const id = blockIdentity(b)
+    if (seenIdentities.has(id)) {
       hasDuplicateBlock = true
       break
     }
-    seenTitles.add(b.title)
+    seenIdentities.add(id)
   }
   const eol = content.includes("\r\n") ? "\r\n" : "\n"
   if (!changed && !hasDuplicateBlock && renderArchiveFile(header, keep, eol) !== content) {

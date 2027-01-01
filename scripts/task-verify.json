@@ -162,6 +162,10 @@
     "src/task/import.ts": [
       "src/__tests__/integration/template-residue.test.ts"
     ],
+    "src/task/archive-index.ts": [
+      "src/__tests__/integration/normalize.test.ts",
+      "src/__tests__/integration/task-edit.test.ts"
+    ],
     "src/config-keys.ts": [
       "src/__tests__/integration/config.test.ts",
       "src/__tests__/e2e/options-matrix.test.ts",

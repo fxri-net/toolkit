@@ -1,6 +1,6 @@
 // 任务建档与改字段：模板落盘、命名规则、终态 completed 约束与正文保留
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createTask, defaultOwner, findActiveTask, taskSlug, updateTask } from "../../task/edit"
 import { resetToolkitConfigCache } from "../../config"
@@ -51,6 +51,39 @@ describe("createTask：按模板建档", () => {
     expect(content).toContain("> 意图判定：（待补）")
     expect(content).toContain("## 实施方案")
     expect(content).toContain("## 完成情况")
+  })
+
+  it("与已归档块同名时拒绝建档并提示改名", () => {
+    const now = new Date("2026-11-21T10:00:00")
+    const month = join(dir, "archive", "202611")
+    mkdirSync(month, { recursive: true })
+    writeFileSync(
+      join(month, "20261121.md"),
+      "## 20261121-测试员-命令分组与低频下沉\n\n> 负责人：测试员　状态：已完成　范围：cli　完成时间：2026-11-21 08:00:00\n\n历史正文\n",
+      "utf8",
+    )
+    expect(() => createTask({ dir, title: "命令分组与低频下沉", owner: "测试员", scope: "cli", now })).toThrow("与已归档块同名")
+    expect(existsSync(join(dir, "active", "202611", "20261121-测试员-命令分组与低频下沉.md"))).toBe(false)
+  })
+
+  it("与已归档块同名但计划标识不同时允许建档", () => {
+    const now = new Date("2026-11-21T10:00:00")
+    const month = join(dir, "archive", "202611")
+    mkdirSync(month, { recursive: true })
+    writeFileSync(
+      join(month, "20261121.md"),
+      "## 20261121-测试员-命令分组与低频下沉\n\n> 负责人：测试员　状态：已完成　范围：cli　完成时间：2026-11-21 08:00:00\n\n# 命令分组与低频下沉\n\n> 计划：20261121-aaaa11111111\n\n历史正文\n",
+      "utf8",
+    )
+    const result = createTask({
+      dir,
+      title: "命令分组与低频下沉",
+      owner: "测试员",
+      scope: "cli",
+      planId: "20261121-bbbb22222222",
+      now,
+    })
+    expect(existsSync(result.file)).toBe(true)
   })
 
   it("--plan 纯文案自动补计划位置前缀，计划哈希可正常写入", () => {

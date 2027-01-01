@@ -12,6 +12,7 @@ import { writeFileAtomic } from "../write-atomic"
 import type { ArchiveBlock, ArchiveResult, ArchiveOptions } from "./types"
 import { hasCompletedSeconds, normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, renderBlock, renderArchiveFile, insertArchiveBlocks, removeArchiveBlock } from "./archive-block"
 import type { ArchiveBlockInfo } from "./archive-block"
+import { archiveIdentityConflict, blockIdentity, blockPlanHash, indexArchivedBlocks } from "./archive-index"
 import { parseMetaSegments } from "./meta"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
@@ -67,8 +68,8 @@ export function precheckArchiveTask(file: string, taskDir: string, cwd = process
   return issues
 }
 
-// 归档块是否已进入 git HEAD：只在已入库时拒绝还原；非 git / 未跟踪块按未入库处理
-function archiveBlockInHead(cwd: string, archiveFile: string, title: string): boolean {
+// 归档块是否已进入 git HEAD：只在已入库时拒绝还原；非 git / 未跟踪块按未入库处理（按身份键判定，同名块不互相干扰）
+function archiveBlockInHead(cwd: string, archiveFile: string, identity: string): boolean {
   const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
   if (top.status !== 0) return false
   const root = resolve((top.stdout ?? "").trim())
@@ -76,7 +77,7 @@ function archiveBlockInHead(cwd: string, archiveFile: string, title: string): bo
   if (!rel || rel.startsWith("..")) return false
   const shown = spawnSync("git", ["show", `HEAD:${rel}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
   if (shown.status !== 0) return false
-  return parseArchiveBlocks(shown.stdout ?? "").blocks.some((block) => block.title === title)
+  return parseArchiveBlocks(shown.stdout ?? "").blocks.some((block) => blockIdentity(block) === identity)
 }
 
 // 归档文件是否已在 git HEAD：还原后若块不再存在，已入库文件写回头部，未入库文件删除
@@ -120,7 +121,7 @@ export function restoreArchivedTask(
   if (candidates.length === 0) throw new Error(`未找到归档块：${trimmed}`)
   if (candidates.length > 1) throw new Error(`归档块不唯一：${trimmed}（${candidates.map((item) => item.file).join("、")}）`)
   const target = candidates[0]!
-  if (archiveBlockInHead(cwd, target.file, target.block.title)) {
+  if (archiveBlockInHead(cwd, target.file, blockIdentity(target.block))) {
     throw new Error(`已提交的归档块不可还原：${trimmed}；已入库的归档块按事实更正追加修订记录，或新建任务`)
   }
   const activeFile = join(taskDir, "active", trimmed.slice(0, 6), `${trimmed}.md`)
@@ -148,7 +149,7 @@ export function restoreArchivedTask(
     mkdirSync(dirname(activeFile), { recursive: true })
     writeFileAtomic(activeFile, content)
     const eol = target.content.includes("\r\n") ? "\r\n" : "\n"
-    const removed = removeArchiveBlock(target.content, target.block.title, eol)
+    const removed = removeArchiveBlock(target.content, blockIdentity(target.block), eol)
     if (!removed.removed) throw new Error(`归档块移除失败：${trimmed}；归档文件未被修改`)
     if (parseArchiveBlocks(removed.text).blocks.length === 0 && !archiveFileInHead(cwd, target.file)) {
       unlinkSync(target.file)
@@ -309,6 +310,37 @@ export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options:
     doneTasks.splice(0, doneTasks.length, ...matched)
   }
 
+  // 归档块身份校验（写盘前统一判定）：同名块只有「同一计划 + 同一文件」才允许覆盖，
+  // 显式 --task 直接报错，批量归档计入 blocked 并跳过该任务，旧块正文保持逐字不变
+  const archivedIndex = indexArchivedBlocks(archiveDir)
+  const builtBlocks = new Map<string, ArchiveBlockInfo>()
+  let normalizedPaths = 0
+  for (const t of [...doneTasks]) {
+    const built = buildArchiveBlock(t, redact)
+    const date = t.completed.replace(/-/g, "").slice(0, 8)
+    const targetFile = join(archiveDir, date.slice(0, 6), `${date}.md`)
+    const refs = archivedIndex.get(t.name) ?? []
+    const conflict = archiveIdentityConflict(built.block, targetFile, refs)
+    if (conflict) {
+      if (options.task === t.name) throw new Error(conflict)
+      blocked.push(t.name)
+      console.log(line.hint(`跳过 ${t.name}：${conflict}`))
+      doneTasks.splice(doneTasks.indexOf(t), 1)
+      continue
+    }
+    // 同名不同计划按身份键共存：软告警提示两块同时保留，不阻断
+    const incomingPlan = blockPlanHash(built.block)
+    const peers = refs.filter((ref) => ref.planHash && ref.planHash !== incomingPlan)
+    if (peers.length > 0) {
+      warnings.push(
+        `同名块按身份键共存：${t.name}（本次计划 ${incomingPlan || "无"}）与 ${peers.map((ref) => `${ref.planHash}（${ref.file}）`).join("、")} 标题相同但计划不同，两块同时保留`,
+      )
+    }
+    builtBlocks.set(t.name, built.block)
+    normalizedPaths += built.normalizedPaths
+  }
+  if (builtBlocks.size > 0) reportNormalizedPaths(normalizedPaths)
+
   if (doneTasks.length === 0) {
     console.log(line.hint("本次无可归档任务"))
     return { archived: 0, skipped, warnings, blocked }
@@ -402,25 +434,8 @@ export function archiveTasks(taskDir = DEFAULT_TASK_DIR, redact = true, options:
 
       // 归档只追加：读取既有归档原文与块集合；写入时保留既有块原文，只把新块插到完成时间降序位置
       const raw = existsSync(archiveFile) ? readFileSync(archiveFile, "utf8") : ""
-      const existing: ArchiveBlockInfo[] = raw ? parseArchiveBlocks(raw).blocks : []
 
-      // 软告警：归档文件已存在同名任务（本次写入会覆盖同名块，提示确认是否重复归档）；同名多个合并为一条
-      if (warn) {
-        const existingNames = new Set(existing.map((b) => b.title))
-        const dups = newTasks.filter((t) => existingNames.has(t.name)).map((t) => t.name)
-        if (dups.length > 0) {
-          warnings.push(`归档文件已存在同名任务，疑似重复归档、本次以新内容覆盖同名块的 ${dups.length} 个任务：${dups.join("、")}`)
-        }
-      }
-
-      let normalizedPaths = 0
-      const newBlocks: ArchiveBlockInfo[] = newTasks.map((t) => {
-        const built = buildArchiveBlock(t, redact)
-        normalizedPaths += built.normalizedPaths
-        return built.block
-      })
-      reportNormalizedPaths(normalizedPaths)
-
+      const newBlocks: ArchiveBlockInfo[] = newTasks.map((t) => builtBlocks.get(t.name)!)
       // 预演模式：只打印将要写入的内容，不落盘、不删除 active
       if (dryRun) {
         console.log(`[预演] 将归档 ${newTasks.length} 个任务 → ${date}.md`)

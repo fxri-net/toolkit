@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tempDir } from "../helpers"
 import { collectBlockIntroducedAt, fixArchiveCompletedPrecision, resolveCompletedSeconds, scanArchivePrecision } from "../../task/archive-seconds"
+import { blockIdentity } from "../../task/archive-block"
 
 const block = (title: string, time: string) =>
   `## ${title}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：${time}\n\n正文`
@@ -38,7 +39,10 @@ describe("归档完成时间秒位", () => {
     git(["commit", "-q", "-m", "乙"], { GIT_AUTHOR_DATE: "2026-12-01 10:00:53", GIT_COMMITTER_DATE: "2026-12-01 10:00:53" })
 
     expect(scanArchivePrecision(join(dir, ".tasks")).blocks).toBe(2)
-    expect(collectBlockIntroducedAt(join(dir, ".tasks"), dir).get("20261201-测试-甲")).toBe("2026-12-01 10:00:41")
+    // 引入时间按身份键（标题 + 计划标识）记录，无计划标识时退化为标题
+    expect(collectBlockIntroducedAt(join(dir, ".tasks"), dir).get(blockIdentity({ title: "20261201-测试-甲", body: "" }))).toBe(
+      "2026-12-01 10:00:41",
+    )
 
     fixArchiveCompletedPrecision(join(dir, ".tasks"), dir)
     const text = readFileSync(file, "utf8")

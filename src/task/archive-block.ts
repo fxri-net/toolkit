@@ -14,6 +14,29 @@ export interface ArchiveBlockInfo {
   body: string
 }
 
+// 计划标识行：正文元数据引用块里的 `> 计划：YYYYMMDD-<hash>`（历史裸 `<hash>` 写法同样识别）
+const PLAN_LINE_RE = /^\s*>\s*计划\s*[：:]\s*(\S+)\s*$/m
+const PLAN_HASH_RE = /^(?:\d{8}-)?([0-9a-fA-F]{6,})$/
+
+// 计划标识归一：带日期前缀与裸哈希统一取哈希段比较，无法识别的原样保留（空串代表缺少计划标识）
+export function normalizePlanHash(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ""
+  const matched = PLAN_HASH_RE.exec(trimmed)
+  return matched?.[1] ? matched[1].toLowerCase() : trimmed
+}
+
+// 块正文里的计划标识（正文无 `> 计划：` 行时返回空串，代表身份缺失）
+export function blockPlanHash(block: Pick<ArchiveBlockInfo, "body">): string {
+  const matched = PLAN_LINE_RE.exec(block.body)
+  return matched?.[1] ? normalizePlanHash(matched[1]) : ""
+}
+
+// 归档块身份键：标题 + 计划标识；计划标识缺失时退化为标题（身份缺失，由调用方按同名冲突处理）
+export function blockIdentity(block: Pick<ArchiveBlockInfo, "title" | "body">): string {
+  return `${block.title}\u0000${blockPlanHash(block)}`
+}
+
 // 完成时间识别正则：日期、日期+时分、日期+时分+秒；秒位可选，历史分钟精度数据读取时补 00
 const COMPLETED_DT_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/
 const COMPLETED_DATE_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/
@@ -274,16 +297,16 @@ export function renderBlock(b: ArchiveBlockInfo): string {
   return meta ? `## ${b.title}\n\n${meta}\n\n${body}` : `## ${b.title}\n\n${body}`
 }
 
-// 块集合写盘前的规范化：按块标题去重（同一日期文件内标题唯一，同标题以最后写入者为准，
-// 保证重复归档/重复导入幂等），再按完成时间降序排列（完成时间不可识别的块保持原相对顺序落到末尾）
+// 块集合写盘前的规范化：按块身份（标题 + 计划标识）去重（同身份以最后写入者为准，保证重复归档幂等；
+// 同名不同计划属不同任务，各自保留），再按完成时间降序排列（完成时间不可识别的块保持原相对顺序落到末尾）
 export function orderBlocks(blocks: ArchiveBlockInfo[]): ArchiveBlockInfo[] {
-  const byTitle = new Map<string, ArchiveBlockInfo>()
-  for (const b of blocks) byTitle.set(b.title, b)
-  const unique = [...byTitle.values()]
+  const byIdentity = new Map<string, ArchiveBlockInfo>()
+  for (const b of blocks) byIdentity.set(blockIdentity(b), b)
+  const unique = [...byIdentity.values()]
   const dated = unique.filter((b) => isRecognizableCompleted(b.completed))
   const undated = unique.filter((b) => !isRecognizableCompleted(b.completed))
-  // 完成时间降序；时间相同时按任务标题升序稳定定序，避免迁移/合并与目录遍历顺序相关
-  dated.sort((a, b) => normalizeCompleted(b.completed).localeCompare(normalizeCompleted(a.completed)) || a.title.localeCompare(b.title, "zh"))
+  // 完成时间降序；时间相同时按任务标题、再按身份键升序稳定定序，避免迁移/合并与目录遍历顺序相关
+  dated.sort((a, b) => normalizeCompleted(b.completed).localeCompare(normalizeCompleted(a.completed)) || a.title.localeCompare(b.title, "zh") || blockIdentity(a).localeCompare(blockIdentity(b)))
   return [...dated, ...undated]
 }
 
@@ -332,9 +355,9 @@ function renderArchiveEntries(header: string, entries: Array<{ raw: string[] }>,
   return `${text}\n`.replace(/\n/g, eol)
 }
 
-// 归档只追加：把新块插入既有归档原文，既有块正文保持原样（不改写、不统一格式），
-// 插入位置按完成时间降序确定；同名块以新块替换，完成时间不可识别的块与新块落到末尾。
-// 返回替换过的同名块标题，供调用方告警。
+// 归档只追加：把新块插入既有归档原文，既有块正文保持原样（不改写、不统一格式）；
+// 插入位置按完成时间降序确定（同时间按标题与身份键定序）；只有身份键相同才替换（同一任务幂等重归档），
+// 同名不同计划的块作为独立块插入共存。返回替换过的同名块标题，供调用方告警。
 export function insertArchiveBlocks(
   content: string,
   newBlocks: ArchiveBlockInfo[],
@@ -344,7 +367,8 @@ export function insertArchiveBlocks(
   const replaced: string[] = []
   for (const block of newBlocks) {
     const rendered = renderBlock(block).split("\n")
-    const same = entries.findIndex((entry) => entry.info?.title === block.title)
+    const identity = blockIdentity(block)
+    const same = entries.findIndex((entry) => entry.info && blockIdentity(entry.info) === identity)
     if (same >= 0) {
       const entry = entries[same]
       if (entry) entry.raw = rendered
@@ -357,7 +381,10 @@ export function insertArchiveBlocks(
       const target = normalizeCompleted(block.completed)
       const found = entries.findIndex((entry) => {
         if (!entry.info || !isRecognizableCompleted(entry.info.completed)) return true
-        return normalizeCompleted(entry.info.completed) < target
+        const time = normalizeCompleted(entry.info.completed)
+        if (time !== target) return time < target
+        // 同一完成时间：按标题与身份键升序，与 orderBlocks 的排序口径保持一致
+        return entry.info.title.localeCompare(block.title, "zh") > 0 || (entry.info.title === block.title && blockIdentity(entry.info).localeCompare(identity) > 0)
       })
       if (found >= 0) at = found
     }
@@ -366,9 +393,9 @@ export function insertArchiveBlocks(
   return { text: renderArchiveEntries(header, entries, eol), replaced }
 }
 
-// 移除归档块：只删目标块，其它块原文保持逐字不变；供未提交归档块还原回任务档
-export function removeArchiveBlock(content: string, title: string, eol = "\n"): { text: string; removed: boolean } {
+// 移除归档块：只删身份键命中的块，其它块原文保持逐字不变；供未提交归档块还原回任务档
+export function removeArchiveBlock(content: string, identity: string, eol = "\n"): { text: string; removed: boolean } {
   const { header, entries } = parseArchiveEntries(content)
-  const kept = entries.filter((entry) => entry.info?.title !== title)
+  const kept = entries.filter((entry) => !entry.info || blockIdentity(entry.info) !== identity)
   return { text: renderArchiveEntries(header, kept, eol), removed: kept.length !== entries.length }
 }
