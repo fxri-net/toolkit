@@ -295,14 +295,8 @@ export function renderArchiveFile(header: string, blocks: ArchiveBlockInfo[], eo
   return text.replace(/\n/g, eol)
 }
 
-// 归档只追加：把新块插入既有归档原文，既有块正文保持原样（不改写、不统一格式），
-// 插入位置按完成时间降序确定；同名块以新块替换，完成时间不可识别的块与新块落到末尾。
-// 返回替换过的同名块标题，供调用方告警。
-export function insertArchiveBlocks(
-  content: string,
-  newBlocks: ArchiveBlockInfo[],
-  eol = "\n",
-): { text: string; replaced: string[] } {
+// 归档原文分段：文件头 + 以块间 `---` 为边界的原始条目；段首无标题时并入前一块原文（与解析口径一致）
+function parseArchiveEntries(content: string): { header: string; entries: Array<{ raw: string[]; info: ArchiveBlockInfo | null }> } {
   const lines = stripBom(content)
     .split(/\r?\n/)
     .map((line) => line.replace(/\r$/, ""))
@@ -310,7 +304,6 @@ export function insertArchiveBlocks(
   const header = (firstTitle >= 0 ? lines.slice(0, firstTitle) : lines).join("\n").trimEnd()
   const bodyLines = firstTitle >= 0 ? lines.slice(firstTitle) : []
 
-  // 以块间 `---` 为边界分段：段首是任务标题时独立成块，否则并入前一块原文（与解析口径一致）
   const entries: Array<{ raw: string[]; info: ArchiveBlockInfo | null }> = []
   let chunk: string[] = []
   const flush = (): void => {
@@ -329,7 +322,25 @@ export function insertArchiveBlocks(
     else chunk.push(line)
   }
   flush()
+  return { header, entries }
+}
 
+// 归档文件全文组装：头与原始条目按原格式拼回，保留其它块逐字不变
+function renderArchiveEntries(header: string, entries: Array<{ raw: string[] }>, eol = "\n"): string {
+  const body = entries.map((entry) => entry.raw.join("\n").trimEnd()).join("\n\n---\n\n")
+  const text = [header, body].filter((part) => part !== "").join("\n\n")
+  return `${text}\n`.replace(/\n/g, eol)
+}
+
+// 归档只追加：把新块插入既有归档原文，既有块正文保持原样（不改写、不统一格式），
+// 插入位置按完成时间降序确定；同名块以新块替换，完成时间不可识别的块与新块落到末尾。
+// 返回替换过的同名块标题，供调用方告警。
+export function insertArchiveBlocks(
+  content: string,
+  newBlocks: ArchiveBlockInfo[],
+  eol = "\n",
+): { text: string; replaced: string[] } {
+  const { header, entries } = parseArchiveEntries(content)
   const replaced: string[] = []
   for (const block of newBlocks) {
     const rendered = renderBlock(block).split("\n")
@@ -352,8 +363,12 @@ export function insertArchiveBlocks(
     }
     entries.splice(at, 0, { raw: rendered, info: block })
   }
+  return { text: renderArchiveEntries(header, entries, eol), replaced }
+}
 
-  const body = entries.map((entry) => entry.raw.join("\n").trimEnd()).join("\n\n---\n\n")
-  const text = [header, body].filter((part) => part !== "").join("\n\n")
-  return { text: `${text}\n`.replace(/\n/g, eol), replaced }
+// 移除归档块：只删目标块，其它块原文保持逐字不变；供未提交归档块还原回任务档
+export function removeArchiveBlock(content: string, title: string, eol = "\n"): { text: string; removed: boolean } {
+  const { header, entries } = parseArchiveEntries(content)
+  const kept = entries.filter((entry) => entry.info?.title !== title)
+  return { text: renderArchiveEntries(header, kept, eol), removed: kept.length !== entries.length }
 }

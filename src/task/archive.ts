@@ -1,16 +1,18 @@
 import { readFileSync, mkdirSync, unlinkSync, existsSync, readdirSync, rmdirSync } from "node:fs"
-import { join, basename, dirname, resolve, sep } from "node:path"
+import { join, basename, dirname, resolve, sep, relative } from "node:path"
+import { spawnSync } from "node:child_process"
 import { parseFrontmatter, stripFrontmatter, titleOf } from "./parse"
 import { listTaskFiles, dateFromFileName } from "./scan"
 import { briefMatchesTitle, parseTaskName } from "./name"
 import { DONE_STATUSES, UNLABELED } from "./types"
 import { redactText } from "../privacy/redact"
 import { normalizeIfEnabled, reportNormalizedPaths } from "../privacy/paths"
-import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS } from "../date"
+import { isBeyondTzFuture, MAX_UTC_OFFSET_HOURS, todayCompact } from "../date"
 import { writeFileAtomic } from "../write-atomic"
 import type { ArchiveBlock, ArchiveResult, ArchiveOptions } from "./types"
-import { hasCompletedSeconds, normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, renderBlock, renderArchiveFile, insertArchiveBlocks } from "./archive-block"
+import { hasCompletedSeconds, normalizeCompleted, isRecognizableCompleted, parseArchiveBlocks, renderBlock, renderArchiveFile, insertArchiveBlocks, removeArchiveBlock } from "./archive-block"
 import type { ArchiveBlockInfo } from "./archive-block"
+import { parseMetaSegments } from "./meta"
 import { acquireArchiveLock, releaseArchiveLock } from "./lock"
 import { line } from "../term-style"
 import { startProofHint, hasValidStartProof } from "./auth"
@@ -56,6 +58,99 @@ export function precheckArchiveTask(file: string, taskDir: string, cwd = process
   if (!stamp) return [...issues, `尚未验收：先运行 toolkit task verify ${key}`]
   if (hashFiles(stamp.files, cwd) !== stamp.hash) return [...issues, `验收后又改了交付文件：重跑 toolkit task verify ${key} 再归档`]
   return issues
+}
+
+// 归档块是否已进入 git HEAD：只在已入库时拒绝还原；非 git / 未跟踪块按未入库处理
+function archiveBlockInHead(cwd: string, archiveFile: string, title: string): boolean {
+  const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  if (top.status !== 0) return false
+  const root = resolve((top.stdout ?? "").trim())
+  const rel = relative(root, resolve(archiveFile)).split(sep).join("/")
+  if (!rel || rel.startsWith("..")) return false
+  const shown = spawnSync("git", ["show", `HEAD:${rel}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  if (shown.status !== 0) return false
+  return parseArchiveBlocks(shown.stdout ?? "").blocks.some((block) => block.title === title)
+}
+
+// 归档文件是否已在 git HEAD：还原后若块不再存在，已入库文件写回头部，未入库文件删除
+function archiveFileInHead(cwd: string, archiveFile: string): boolean {
+  const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  if (top.status !== 0) return false
+  const root = resolve((top.stdout ?? "").trim())
+  const rel = relative(root, resolve(archiveFile)).split(sep).join("/")
+  if (!rel || rel.startsWith("..")) return false
+  return spawnSync("git", ["cat-file", "-e", `HEAD:${rel}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).status === 0
+}
+
+function yamlValue(value: string): string {
+  return /^[\w.\-\u4e00-\u9fa5]+$/.test(value) ? value : JSON.stringify(value)
+}
+
+export interface RestoreArchivedResult {
+  file: string
+  archiveFile: string
+  dryRun: boolean
+}
+
+// 还原未提交归档块：把归档块按元数据重建为 active 任务档，供修正登记后重验重归档。
+// 已进入 HEAD 的块拒绝还原；其它块原文逐字保留；目标 active 已存在拒绝覆盖。
+export function restoreArchivedTask(
+  taskDir: string,
+  key: string,
+  cwd = process.cwd(),
+  options: { dryRun?: boolean } = {},
+): RestoreArchivedResult {
+  const trimmed = key.trim()
+  if (!/^\d{8}-/.test(trimmed)) throw new Error(`任务键格式非法：${trimmed || "空"}；应为 YYYYMMDD-负责人-简述`)
+  const archiveDir = join(taskDir, "archive")
+  const candidates: Array<{ file: string; content: string; block: ArchiveBlockInfo }> = []
+  for (const file of listTaskFiles(archiveDir)) {
+    const content = readFileSync(file, "utf8")
+    for (const block of parseArchiveBlocks(content).blocks) {
+      if (block.title === trimmed) candidates.push({ file, content, block })
+    }
+  }
+  if (candidates.length === 0) throw new Error(`未找到归档块：${trimmed}`)
+  if (candidates.length > 1) throw new Error(`归档块不唯一：${trimmed}（${candidates.map((item) => item.file).join("、")}）`)
+  const target = candidates[0]!
+  if (archiveBlockInHead(cwd, target.file, target.block.title)) {
+    throw new Error(`已提交的归档块不可还原：${trimmed}；已入库的归档块按事实更正追加修订记录，或新建任务`)
+  }
+  const activeFile = join(taskDir, "active", trimmed.slice(0, 6), `${trimmed}.md`)
+  if (existsSync(activeFile)) throw new Error(`active 任务档已存在：${activeFile}；先核对键或移走原档`)
+  const meta = parseMetaSegments(target.block.metaLine)
+  const completed = normalizeCompleted(meta.completed ?? "")
+  if (!isRecognizableCompleted(completed)) throw new Error(`归档块完成时间无法识别：${trimmed}（${meta.completed ?? "缺失"}）`)
+  const status = meta.status === "已放弃" ? "已放弃" : "已完成"
+  const body = target.block.body.startsWith("# ") ? target.block.body : `# ${target.block.title}\n\n${target.block.body}`
+  const content = [
+    "---",
+    `owner: ${yamlValue(meta.owner || UNLABELED)}`,
+    `status: ${status}`,
+    `created: ${trimmed.slice(0, 8)}`,
+    `updated: ${todayCompact()}`,
+    `completed: ${yamlValue(completed)}`,
+    "depends_on: []",
+    `scope: ${yamlValue(meta.scope || "-")}`,
+    "---",
+    "",
+    body.trimEnd(),
+    "",
+  ].join("\n")
+  if (!options.dryRun) {
+    mkdirSync(dirname(activeFile), { recursive: true })
+    writeFileAtomic(activeFile, content)
+    const eol = target.content.includes("\r\n") ? "\r\n" : "\n"
+    const removed = removeArchiveBlock(target.content, target.block.title, eol)
+    if (!removed.removed) throw new Error(`归档块移除失败：${trimmed}；归档文件未被修改`)
+    if (parseArchiveBlocks(removed.text).blocks.length === 0 && !archiveFileInHead(cwd, target.file)) {
+      unlinkSync(target.file)
+      removeEmptyDirs(dirname(target.file), taskDir)
+    } else {
+      writeFileAtomic(target.file, removed.text)
+    }
+  }
+  return { file: activeFile, archiveFile: target.file, dryRun: Boolean(options.dryRun) }
 }
 
 interface ArchivableTaskInfo {

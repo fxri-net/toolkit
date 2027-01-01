@@ -6,7 +6,7 @@ import { renderSummaryLines, renderTaskBoard } from "../task/list"
 import { buildSummary, orderRows, queryTasks } from "../task/query"
 import { exportTasks, toJSONData } from "../task/export"
 import { importTasks } from "../task/import"
-import { archiveTasks, renderArchiveTaskBlock } from "../task/archive"
+import { archiveTasks, renderArchiveTaskBlock, restoreArchivedTask } from "../task/archive"
 import {
   archiveCandidateOptions,
   archiveFilePath,
@@ -1457,12 +1457,33 @@ export function registerTasksCommands(program: Command): void {
     }
   }
 
-  const archiveCmd = addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务；子命令 merge / materialize / check / render 用于归档整理"))
+  const archiveCmd = addTasksCommonOptions(tasksCmd.command("archive").description("归档已完成任务；子命令 merge / materialize / check / render / restore 用于归档整理"))
     .option("--dry-run", "预演（只预览，不落盘）")
     .option("--task <key>", "只归档指定任务（任务键）")
     .action(async (options: TasksCommonOptions & { dryRun?: boolean; task?: string }) => {
       if (!(await ensureProjectSelected())) return
       await runTasksArchive(options)
+    })
+
+  addTasksCommonOptions(archiveCmd.command("restore <key>").description("把尚未提交的归档块还原为 active 任务档，便于修正登记后重验重归档"))
+    .option("--dry-run", "预演（只预览，不落盘）")
+    .option("--format <format>", "输出格式（json，输出到 stdout）")
+    .action((key: string, options: TasksCommonOptions & { dryRun?: boolean; format?: string }) => {
+      if (!assertJsonFormat(options.format)) return
+      const dir = resolveTaskPath(options.dir)
+      try {
+        const result = restoreArchivedTask(dir, key, process.cwd(), { dryRun: Boolean(options.dryRun) })
+        if (options.format === "json") {
+          printJson(jsonEnvelope({ command: "task archive restore", data: result }))
+          return
+        }
+        const lead = result.dryRun ? "[预演] 将还原任务档：" : "已还原任务档："
+        console.log(line.ok(`${lead}${result.file}`))
+        if (!result.dryRun) console.log(line.hint(`下一步：修正登记后重跑 toolkit task verify ${key}，再 toolkit task archive --task ${key}`))
+      } catch (e) {
+        console.error(`⚠️ 操作失败：${(e as Error).message}`)
+        process.exitCode = 1
+      }
     })
 
   addTasksCommonOptions(archiveCmd.command("merge").description("渲染合并记录：把被吸收任务写成 `## 过程摘要` 追加到终态块"))

@@ -2,7 +2,9 @@
 import { describe, it, expect, vi } from "vitest"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { archiveTasks } from "../../task/archive"
+import { execFileSync } from "node:child_process"
+import { archiveTasks, restoreArchivedTask } from "../../task/archive"
+import { parseArchiveBlocks } from "../../task/archive-block"
 import { stampVerified } from "../../task/verify-stamp"
 import { tempDir } from "../helpers"
 
@@ -35,6 +37,72 @@ function putTask(dir: string, name: string, status = "已完成", completed = "2
 
 const KEY_A = "20261112-唐启云-任务甲"
 const KEY_B = "20261112-唐启云-任务乙"
+
+describe("tasks archive restore", () => {
+  it("未提交归档块可还原为 active 任务档，归档文件只保留其它块", () => {
+    const dir = taskDir()
+    try {
+      putTask(dir, KEY_A)
+      putTask(dir, KEY_B)
+      archiveTasks(dir, false, { task: KEY_A, cwd: dir })
+      archiveTasks(dir, false, { task: KEY_B, cwd: dir })
+      const archiveFile = join(dir, "archive", "202611", "20261112.md")
+      const restored = restoreArchivedTask(dir, KEY_A, dir)
+      expect(restored.file).toBe(join(dir, "active", "202611", `${KEY_A}.md`))
+      expect(readFileSync(restored.file, "utf8")).toContain("status: 已完成")
+      expect(readFileSync(restored.file, "utf8")).toContain("# 任务甲")
+      expect(readFileSync(archiveFile, "utf8")).not.toContain(KEY_A)
+      expect(parseArchiveBlocks(readFileSync(archiveFile, "utf8")).blocks.map((block) => block.title)).toEqual([KEY_B])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("已提交归档块拒绝还原", () => {
+    const dir = taskDir()
+    try {
+      putTask(dir, KEY_A)
+      archiveTasks(dir, false, { task: KEY_A, cwd: dir })
+      const git = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: "pipe" })
+      git(["init", "-q"])
+      git(["config", "user.name", "测试"])
+      git(["config", "user.email", "test@example.com"])
+      git(["add", "-A"])
+      git(["commit", "-q", "-m", "归档"])
+      expect(() => restoreArchivedTask(dir, KEY_A, dir)).toThrow("已提交的归档块不可还原")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("单块归档还原后清理空归档文件", () => {
+    const dir = taskDir()
+    try {
+      putTask(dir, KEY_A)
+      archiveTasks(dir, false, { task: KEY_A, cwd: dir })
+      const archiveFile = join(dir, "archive", "202611", "20261112.md")
+      restoreArchivedTask(dir, KEY_A, dir)
+      expect(existsSync(archiveFile)).toBe(false)
+      expect(existsSync(join(dir, "active", "202611", `${KEY_A}.md`))).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("非法键、未找到块与 active 已存在时拒绝还原", () => {
+    const dir = taskDir()
+    try {
+      expect(() => restoreArchivedTask(dir, "非法键", dir)).toThrow("任务键格式非法")
+      expect(() => restoreArchivedTask(dir, KEY_A, dir)).toThrow("未找到归档块")
+      putTask(dir, KEY_A)
+      archiveTasks(dir, false, { task: KEY_A, cwd: dir })
+      putTask(dir, KEY_A)
+      expect(() => restoreArchivedTask(dir, KEY_A, dir)).toThrow("active 任务档已存在")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
 
 describe("tasks archive --task", () => {
   it("真实归档逐条列出任务键，预演只打预演行", () => {
