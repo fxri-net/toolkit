@@ -13,11 +13,26 @@ export function normalizePathToken(raw: string): string {
     .replace(/\\/g, "/")
 }
 
+// 占位写法：表示「没有登记」，带括注说明同样算占位（如「无（不改用户文档）」）
+const PLACEHOLDER_RE = /^(无|不涉及|—|-)$/
+
+// 是否占位词：占位不代表路径，也不是登记不规范
+export function isPlaceholderToken(token: string): boolean {
+  return PLACEHOLDER_RE.test(token)
+}
+
 // 是否按路径处理：占位与说明性取值不算路径
 export function isPathToken(token: string): boolean {
   if (!token) return false
-  if (/^(无|不涉及|—|-)$/.test(token)) return false
+  if (isPlaceholderToken(token)) return false
   return /[./]/.test(token)
+}
+
+// 登记行取值分类：路径 / 占位 / 非路径说明，供任务档与归档块共用同一口径
+export interface RegistrationValue {
+  paths: string[]
+  placeholders: string[]
+  invalid: string[]
 }
 
 // 按分隔符切项，但括号内的分隔符不切：括注里常写「a，b」这类说明
@@ -39,16 +54,26 @@ function splitTokens(value: string): string[] {
   return tokens
 }
 
+// 登记值分类：先去反引号、行尾括注与尾标点，再按占位 / 路径 / 非路径说明归类
+export function classifyRegistrationValue(value: string): RegistrationValue {
+  const result: RegistrationValue = { paths: [], placeholders: [], invalid: [] }
+  for (const raw of splitTokens(value)) {
+    const token = normalizePathToken(raw)
+    if (!token) continue
+    if (isPlaceholderToken(token)) result.placeholders.push(token)
+    else if (isPathToken(token)) result.paths.push(token)
+    else result.invalid.push(token)
+  }
+  return result
+}
+
 // 按行收集登记路径；pattern 决定收哪些行（文件 / 文档触达 / 只看触达）
 function collectPaths(content: string, pattern: RegExp): string[] {
   const paths = new Set<string>()
   for (const line of content.replace(/\r\n?/g, "\n").split("\n")) {
     const matched = pattern.exec(line)
     if (!matched) continue
-    for (const raw of splitTokens(matched[1] ?? "")) {
-      const path = normalizePathToken(raw)
-      if (isPathToken(path)) paths.add(path)
-    }
+    for (const path of classifyRegistrationValue(matched[1] ?? "").paths) paths.add(path)
   }
   return [...paths]
 }

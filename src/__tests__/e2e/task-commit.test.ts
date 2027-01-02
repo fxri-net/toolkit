@@ -26,6 +26,11 @@ describe("任务级提交隔离", () => {
     expect(paths).toEqual(["a.ts", ".tasks/archive/202612/20261201.md"])
   })
 
+  it("占位写法与带括注说明不产生登记路径", () => {
+    expect(parseRegisteredPaths("- 文档触达：无（不改用户文档）")).toEqual([])
+    expect(parseRegisteredPaths("- 文件：无、不涉及")).toEqual([])
+  })
+
   it("提交只有归档变更且未登记外部交付物时拒绝", () => {
     const { dir, taskDir } = makeRepo()
     writeTask(taskDir, "20261201-测试-任务甲", ["README.md"], "进行中")

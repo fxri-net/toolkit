@@ -120,12 +120,13 @@ describe("concept run：历史完整性检查", () => {
 describe("concept run：归档登记核对", () => {
   const title = "20270102-测试-示例任务"
   // 写一个只含登记行的归档块；文件落在任务区内，属登记核对的噪音路径
-  const writeBlock = (files: string[]): void => {
+  const writeBlock = (files: string[], docs?: string): void => {
     const file = join(dir, ".toolkit", "task", "archive", "202701", "20270102.md")
     mkdirSync(dirname(file), { recursive: true })
+    const touchLine = docs === undefined ? "" : `\n- 文档触达：${docs}`
     writeFileSync(
       file,
-      `# 20270102 归档\n\n## ${title}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2027-01-02 10:00:00\n\n# 示例任务\n\n## 影响范围\n\n- 文件：${files.join("、")}\n\n---\n`,
+      `# 20270102 归档\n\n## ${title}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2027-01-02 10:00:00\n\n# 示例任务\n\n## 影响范围\n\n- 文件：${files.join("、")}${touchLine}\n\n---\n`,
       "utf8",
     )
   }
@@ -162,6 +163,20 @@ describe("concept run：归档登记核对", () => {
     const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
     expect(result.issues.map((issue) => issue.path)).toEqual(["typecheck"])
     expect(result.issues[0]?.message).toContain("登记项不是路径")
+  })
+
+  it("占位写法「无（理由）」视为未登记，不报登记项", () => {
+    writeBlock(["src/a.ts"], "无（维护者脚本，仅 `--help` 文本，不属随包文档页）")
+    commitTask(["src/a.ts"])
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues).toEqual([])
+  })
+
+  it("带括注的路径按括注前取路径参与核对", () => {
+    writeBlock(["src/a.ts"], "docs/x.md（由发布工具生成）")
+    commitTask(["src/a.ts", "docs/x.md"])
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues).toEqual([])
   })
 
   it("变更集与更新日志路径按普通路径核对，不再豁免", () => {

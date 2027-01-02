@@ -7,6 +7,7 @@ import { tmpdir } from "node:os"
 import { extname, isAbsolute, join, relative, sep } from "node:path"
 import { findGitRoot } from "../scope/paths"
 import { resolveTaskDirInfo } from "../task/paths"
+import { classifyRegistrationValue } from "../task/registered-paths"
 import { parseStatusZ } from "../task/unregistered"
 
 export interface ConceptToolOptions {
@@ -488,11 +489,12 @@ function runHistoryPreflight(options: ConceptToolOptions): ConceptToolResult {
   }
 }
 
-// 归档块登记：块标题 → 登记的路径项（- 文件： / - 文档触达： 两行）
+// 归档块登记：块标题 → 登记的路径项与非路径说明（- 文件： / - 文档触达： 两行，解析与任务档共用同一实现）
 interface ArchiveBlock {
   title: string
   file: string
   declared: string[]
+  invalid: string[]
 }
 
 // 路径归一：旧任务区路径映射到当前目录，去引号与首尾斜杠
@@ -545,13 +547,14 @@ function readBlockFile(file: string, taskDir: string, blocks: Map<string, Archiv
     const title = head.trim()
     if (!/^\d{8}-/.test(title)) continue
     const declared: string[] = []
+    const invalid: string[] = []
     for (const line of rest.filter((item) => item.startsWith("- 文件：") || item.startsWith("- 文档触达："))) {
-      const body = line.replace(/^-\s*[^：]+：/, "").trim()
-      const ticks = [...body.matchAll(/`([^`]+)`/g)].map((match) => match[1]!.trim())
-      const tokens = ticks.length > 0 ? ticks : body.split(/[、,，\s]+/).filter(Boolean)
-      declared.push(...tokens.map(normArchivePath))
+      const value = line.replace(/^-\s*[^：]+：/, "").trim()
+      const parsed = classifyRegistrationValue(value)
+      declared.push(...parsed.paths.map(normArchivePath))
+      invalid.push(...parsed.invalid.map(normArchivePath))
     }
-    blocks.set(title, { title, file: relative(taskDir, file).split(sep).join("/"), declared })
+    blocks.set(title, { title, file: relative(taskDir, file).split(sep).join("/"), declared, invalid })
   }
 }
 
@@ -619,16 +622,15 @@ function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult 
         continue
       }
       compared += 1
+      // 非路径说明按登记不规范报出；占位写法（无 / 不涉及）已在解析阶段归为未登记
+      for (const token of block.invalid) {
+        invalid += 1
+        issues.push({ commit: commit.slice(0, 8), path: token, message: `归档「${key}」的登记项不是路径` })
+      }
       const declared: string[] = []
       for (const token of block.declared) {
         // 只跳过任务区自身目录；变更集、更新日志与镜像按普通路径核对
         if (isTaskDirPath(token, taskDirRel)) continue
-        // 登记项须是路径（带目录分隔或扩展名）；说明文字混入按登记不规范报出
-        if (!/[./]/.test(token)) {
-          invalid += 1
-          issues.push({ commit: commit.slice(0, 8), path: token, message: `归档「${key}」的登记项不是路径` })
-          continue
-        }
         declared.push(token)
       }
       const coveredByChanged = (item: string): boolean => (item.endsWith("/") ? changed.some((file) => file.startsWith(item)) : changedSet.has(item))
