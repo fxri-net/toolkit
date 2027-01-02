@@ -14,6 +14,7 @@ import {
   planDisplayStatus,
   planIdFor,
   planRowBehavior,
+  readPlanDisplay,
   readPlanGrants,
   readPlanTable,
   requirementItemOf,
@@ -313,6 +314,29 @@ export function assertPlanConsistency(input: { cwd: string; taskDir: string; con
 // 重印计划表并续租；返回 null 表示缓存不存在
 export function showPlan(cwd: string, hash: string, taskDir?: string): string | null {
   return showPlanTable(cwd, hash, new Date(), taskDir)
+}
+
+// 授权前置：被授权的待授权版必须已通过展示确认；从未确认即拒绝，杜绝同一轮先出待授权表、
+// 未经用户答复又紧跟一张已授权表。stale（确认过但过期 / 重印）放行，由后续提示重印。
+export function checkPlanGrantDisplayed(input: { cwd: string; hash: string }): { ok: boolean; detail?: string } {
+  const hash = normalizePlanHash(input.hash)
+  if (!hash) return { ok: false, detail: "计划标识非法：先运行 toolkit task plan 出表" }
+  const state = readPlanDisplay(input.cwd, hash)
+  if (state.confirmed) return { ok: true }
+  const planId = planIdFor(input.cwd, hash)
+  return {
+    ok: false,
+    detail:
+      `待授权计划表尚未确认展示：先贴出待授权表并运行 toolkit task plan --shown ${planId} --pasted "<表格原文>"，` +
+      `结束本轮等用户对开工闸门的肯定答复后再 --grant；若用户本轮消息已给出开工授权，` +
+      `改用 toolkit task plan --grant <需求ID> --row "<计划行>" --user-message "<原话>" 一次输出已授权表（只贴一张，不要先出待授权表）`,
+  }
+}
+
+// 授权前置断言：--grant 记录授权前调用，失败即抛出
+export function assertPlanGrantDisplayed(input: { cwd: string; hash: string }): void {
+  const result = checkPlanGrantDisplayed(input)
+  if (!result.ok) throw new Error(result.detail ?? "待授权计划表尚未确认展示")
 }
 
 // 恢复执行：按任务档登记的计划标识重印并续租；失败时给出可照做的原因

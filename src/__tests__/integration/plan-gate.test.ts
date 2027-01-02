@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { bumpPlanBoundary, isPlanShown, markPlanShown, PLAN_TTL_MS, parsePlanRows, planDisplayStatus, planHash, planIdFor, recordPlanGrant, renderPlanTable, writePlanTemp } from "../../task/plan"
-import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../../task/plan-gate"
+import { assertPlanLease, assertPlanStart, checkPlanConsistency, checkPlanGrantDisplayed, checkPlanLease, collectReferencedPlanHashes, resumePlan, showPlan } from "../../task/plan-gate"
 import { validateTasks } from "../../task/validate"
 import { tempDir, grantPlanTable, writeActiveTask, writeArchiveFile } from "../helpers"
 
@@ -30,6 +30,36 @@ function authorizedPlan(root: string, rows: string[], shown = true, requirements
   if (shown) markPlanShown(root, hash)
   return { table, hash }
 }
+
+describe("计划门禁：授权前置", () => {
+  // 待授权版从未确认展示：拒绝授权，避免同一轮先出待授权表又紧跟已授权表
+  it("待授权版未确认展示时拒绝授权并给出两条合法路径", () => {
+    const root = tempDir("fxts-tk-grant-shown-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const draft = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
+    const hash = planHash(draft)
+    writePlanTemp(root, hash, draft)
+    const result = checkPlanGrantDisplayed({ cwd: root, hash })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain("尚未确认展示")
+    expect(result.detail).toContain("--row")
+    expect(result.detail).toContain("--shown")
+  })
+
+  it("确认展示后放行，重印致确认过期（stale）仍放行", () => {
+    const root = tempDir("fxts-tk-grant-shown-ok-")
+    writeFileSync(join(root, "package.json"), "{}\n")
+    const draft = renderPlanTable(parsePlanRows(["R1|任务|原句|任务|待授权|待执行"]))
+    const hash = planHash(draft)
+    writePlanTemp(root, hash, draft)
+    markPlanShown(root, hash)
+    expect(checkPlanGrantDisplayed({ cwd: root, hash }).ok).toBe(true)
+    // 授权列变更等边界推进后旧确认过期（stale）：确认过仍放行，避免长答复 / 重印后误拒
+    bumpPlanBoundary(root, hash)
+    expect(planDisplayStatus(root, hash)).toBe("stale")
+    expect(checkPlanGrantDisplayed({ cwd: root, hash }).ok).toBe(true)
+  })
+})
 
 describe("计划门禁：开始", () => {
   it("建档缺标识或缓存过期即拒绝", () => {
@@ -350,8 +380,16 @@ describe("计划门禁：授权凭据", () => {
   it("建档提示贴表后等授权，不再催促继续执行", () => {
     const text = readFileSync(join(process.cwd(), "src", "commands", "task.ts"), "utf8")
     expect(text).not.toContain("不得因展示结束本轮")
-    expect(text).toContain("贴表后结束本轮")
+    expect(text).toContain("确认展示后结束本轮")
     expect(text).toContain("--grant")
+    expect(text).toContain("不要先出待授权表")
+  })
+
+  it("计划表打印提示区分已授权与未授权两种贴表形态", () => {
+    const text = readFileSync(join(process.cwd(), "src", "commands", "task.ts"), "utf8")
+    // 已获授权时不贴待授权表：直接一次 --grant --row 出已授权表，只贴那一张
+    expect(text).toContain("不要贴这张待授权表")
+    expect(text).toContain("一次输出已授权表，只贴那一张")
   })
 })
 

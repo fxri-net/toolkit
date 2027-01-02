@@ -691,7 +691,9 @@ describe("文档一致性：可见输出收尾", () => {
     expect(table, "plan-table 未写 --grant 授权入口").toContain("--grant")
     expect(table, "plan-table 仍在无条件要求继续执行").not.toContain("不得因展示结束本轮")
     expect(readDoc("skills/fxri-plan-task/references/gate-auth.md"), "gate-auth 未写展示不是新闸门").toContain("展示不是新闸门")
+    expect(table, "plan-table 未写已获授权不贴待授权表").toContain("已获授权时不贴待授权表")
     expect(readDoc("skills/fxri-plan-task/references/gate-auth.md"), "gate-auth 未写 --grant 授权入口").toContain("--grant")
+    expect(readDoc("docs/guide/tasks.md"), "任务指南未写已获授权不贴待授权表").toContain("已获授权时不贴待授权表")
   })
 
   it("技能入口保留任务分解指针且 5.5 整节下沉不丢失", () => {
@@ -710,8 +712,9 @@ describe("文档一致性：可见输出收尾", () => {
     expect(taskCmd, "task add 提示仍在指示展示放本轮末尾").not.toContain("展示放本轮末尾")
     // 建档后提示：待授权时贴完结束本轮等授权，授权走 --grant 重出
     expect(taskCmd, "task add 提示仍在无条件催促继续执行").not.toContain("贴表确认后继续补齐任务档、转进行中并执行")
-    expect(taskCmd, "task add 提示未写贴表后结束本轮等授权").toContain("贴表后结束本轮")
+    expect(taskCmd, "task add 提示未写确认展示后结束本轮等授权").toContain("确认展示后结束本轮")
     expect(taskCmd, "task add 提示未写 --grant 授权入口").toContain("--grant")
+    expect(taskCmd, "task add 提示未写已授权单表路径").toContain("不要先出待授权表")
     const report = readDoc("skills/fxri-plan-task/references/report.md")
     expect(report, "report 未写中间简报确认后不得结束本轮").toContain("不得因贴简报或确认结束本轮")
     expect(report, "report 未写中间简报 --shown 只解除交付阻断").toContain("中间简报的 `--shown` 只解除交付阻断")

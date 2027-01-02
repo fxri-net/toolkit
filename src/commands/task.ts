@@ -28,7 +28,7 @@ import { externalTaskDirNotice } from "../task/external-dir"
 import { checkArchive, fixArchive } from "../task/normalize"
 import { createTask, defaultOwner, findActiveTask, updateTask } from "../task/edit"
 import { applyRowStatusUpdates, bumpPlanBoundary, isPlanShown, markPlanShown, mergePlanRows, newPlanHash, normalizePlanHash, parsePlanHash, parsePlanRows, parsePlanTable, planDisplayInfo, planHash, planIdFor, planNotePath, planPositionFor, readPlanTable, recordPlanGrant, refreshedPlanTable, refreshPlanStatuses, renderPlanTable, samePlanExceptStatus, samePlanPasted, sweepPlanTemps, writePlanTemp, type PlanRow } from "../task/plan"
-import { assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../task/plan-gate"
+import { assertPlanGrantDisplayed, assertPlanStart, collectReferencedPlanHashes, resumePlan, showPlan } from "../task/plan-gate"
 import { formatReportText } from "../task/brief"
 import { pairWaiverInputs } from "../task/waivers"
 import { planPayload } from "../task/plan-json"
@@ -1069,7 +1069,7 @@ export function registerTasksCommands(program: Command): void {
         else {
           console.log(line.ok(`已创建任务档：${result.file}`))
           console.log(line.hint("下一步：补齐背景 / 实施方案 / 影响范围 / 验证方式，再运行 toolkit task check"))
-          console.log(line.hint("计划表已在上一步生成，授权列为「待授权」：贴表后结束本轮，等用户对开工闸门的肯定答复；授权到达后运行 toolkit task plan --revise <计划标识> --grant <需求ID> --user-message \"<用户原话>\" 记录授权并重出已授权表，贴出并 --shown 确认后再转进行中。"))
+          console.log(line.hint("计划表已在上一步生成，授权列为「待授权」：贴表并 --shown 确认展示后结束本轮，等用户对开工闸门的肯定答复；授权到达后运行 toolkit task plan --revise <计划标识> --grant <需求ID> --user-message \"<用户原话>\" 记录授权并重出已授权表，贴出并 --shown 确认后再转进行中；若用户本轮消息已给出开工授权，直接 toolkit task plan --grant <需求ID> --row \"<计划行>\" --user-message \"<原话>\" 一次输出已授权表，不要先出待授权表。"))
         }
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
@@ -1083,7 +1083,7 @@ export function registerTasksCommands(program: Command): void {
     .description("渲染计划表并输出哈希与标识；--shown 须带 --pasted 正文校验，--show / resume 只重印不标记已确认并作废旧确认；JSON 含 notePath（便笺）与展示状态")
     .option("--row <row>", "计划行（可重复）：需求ID|工作项|原始指令|类型|授权|状态（授权列只填「待授权」，已授权须走 --grant）", collectRow, [])
     .option("--format <format>", "输出格式（json，输出到 stdout；供机器读取）")
-    .option("--grant <id>", "记录用户开工授权（可重复，需求 ID）：与 --revise、--user-message 同用；该行改为已授权并重出计划表，旧展示确认随之失效", collectValue, [])
+    .option("--grant <id>", "记录用户开工授权（可重复，需求 ID）：与 --revise、--user-message 同用；该行改为已授权并重出计划表，旧展示确认随之失效（待授权版须已 --shown 确认展示，否则拒绝）", collectValue, [])
     .option("--user-message <text>", "开工授权原话：与 --grant 同用，逐字记录用户对开工闸门的肯定答复")
     .option("--shown <hash>", "标记计划表已确认：须同时提供 --pasted <表格原文>，与缓存表逐字一致（只证文本一致、不证已贴入回复）")
     .option("--pasted <text>", "确认时必填：与打印表格逐字一致的完整计划表原文")
@@ -1187,6 +1187,8 @@ export function registerTasksCommands(program: Command): void {
           if (!options.revise && !hasRows) throw new Error("--grant 须配合 --revise <计划标识> 或 --row 使用")
           const hash = options.revise ? normalizePlanHash(options.revise) : newPlanHash(cwd)
           let current = readPlanTable(cwd, hash)
+          // 已有待授权表（非本次 --row 首次生成）：授权前须校验该版已确认展示
+          const existed = Boolean(current)
           if (!current) {
             if (!hasRows) throw new Error(`计划不存在或已过期：${options.revise}；用 --row 重新出表`)
             // 首次出表即已获授权：内部先生成待授权表、再记录授权，对外只输出已授权表一次
@@ -1198,6 +1200,8 @@ export function registerTasksCommands(program: Command): void {
           if (parsed.error) throw new Error(parsed.error)
           const unknown = ids.filter((id) => !parsed.rows.some((row) => row.requirement === id))
           if (unknown.length > 0) throw new Error(`计划表中找不到需求 ID：${unknown.join("、")}`)
+          // 待授权版未确认展示即拒绝：先贴表并 --shown 停轮；已获授权则改用 --grant --row 一次出表
+          if (options.revise && existed) assertPlanGrantDisplayed({ cwd, hash })
           const table = renderPlanTable(parsed.rows.map((row) => (ids.includes(row.requirement) ? { ...row, authorization: "已授权" } : row)))
           writePlanTemp(cwd, hash, table)
           for (const id of ids) recordPlanGrant(cwd, hash, id, message)
@@ -1324,7 +1328,7 @@ export function registerTasksCommands(program: Command): void {
         }
         console.log(planHeading(planIdFor(cwd, hash), planHash(table)))
         console.log(table)
-        console.log(line.hint("工具输出用户不可见，必须贴入回复正文；表内授权为「待授权」时贴完结束本轮，等用户对开工闸门的肯定答复。"))
+        console.log(line.hint("工具输出用户不可见，必须贴入回复正文。若本轮用户消息已给出开工授权：不要贴这张待授权表，直接运行 toolkit task plan --grant <需求ID> --row \"<计划行>\" --user-message \"<原话>\" 一次输出已授权表，只贴那一张（已误调 --row 时丢弃本输出）；尚未授权：贴表并 --shown 确认展示后结束本轮，等用户对开工闸门的肯定答复，授权到达后运行 toolkit task plan --revise <计划标识> --grant <需求ID> --user-message \"<用户原话>\" 记录授权并重出已授权表，贴出并 --shown 确认后再转进行中。"))
       } catch (e) {
         console.error(`⚠️ ${(e as Error).message}`)
         process.exitCode = 1

@@ -533,6 +533,29 @@ describe("写盘产物", () => {
     expect((JSON.parse(again.stdout).data as { display: { needsDisplay: boolean } }).display.needsDisplay).toBe(true)
   })
 
+  it("task plan 未确认展示的待授权版拒绝授权，确认后放行且重印过期仍放行", async () => {
+    const dir = join(sandbox, "plan-grant-needs-shown")
+    putFile(dir, "package.json", "{}\n")
+    const planned = await runCli(["task", "plan", "--row", "R1|授权任务|原句|任务|待授权|待执行", "--format", "json"], dir)
+    const data = JSON.parse(planned.stdout).data as { id: string }
+    const cacheFile = join(dir, ".toolkit", "cache", "plan", `${data.id}.md`)
+    const pasted = () => readFileSync(cacheFile, "utf8").trim()
+    // 未贴出确认就授权：拒绝，并分别指向「先 --shown 停轮」与「已授权用 --grant --row」
+    const rejected = await runCli(["task", "plan", "--revise", data.id, "--grant", "R1", "--user-message", "执行"], dir)
+    expect(rejected.code).not.toBe(0)
+    expect(rejected.stderr).toContain("尚未确认展示")
+    expect(rejected.stderr).toContain("--row")
+    // 贴出并确认后授权放行
+    expect((await runCli(["task", "plan", "--shown", data.id, "--pasted", pasted()], dir)).code).toBe(0)
+    const granted = await runCli(["task", "plan", "--revise", data.id, "--grant", "R1", "--user-message", "执行", "--format", "json"], dir)
+    expect(granted.code, granted.stderr).toBe(0)
+    // 重印使确认过期（stale）：仍属确认过，再次授权不得被拒
+    expect((await runCli(["task", "plan", "--shown", data.id, "--pasted", pasted()], dir)).code).toBe(0)
+    expect((await runCli(["task", "plan", "--show", data.id, "--format", "json"], dir)).code).toBe(0)
+    const again = await runCli(["task", "plan", "--revise", data.id, "--grant", "R1", "--user-message", "继续", "--format", "json"], dir)
+    expect(again.code, again.stderr).toBe(0)
+  })
+
   it("task plan --show 重印作废旧确认，贴表并 --shown 后恢复", async () => {
     const dir = join(sandbox, "plan-reprint")
     putFile(dir, "package.json", "{}\n")
