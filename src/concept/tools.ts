@@ -1,7 +1,7 @@
 // 概念配套工具：只读检查与写动作的统一注册表。
 // 工具随 dist 分发，技能只保留口径；概念 id 与 action 都作为参数，避免一级命令随概念膨胀。
 import { execFileSync, spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { extname, isAbsolute, join, relative, sep } from "node:path"
@@ -45,6 +45,8 @@ export interface ConceptToolResult {
   issues: ConceptToolIssue[]
   // 仅 preflight 动作返回：工作区分类与建议命令
   preflight?: ConceptPreflightResult
+  // 非语法类动作的自带摘要行；存在时替代「已检查 / 已跳过 / 语法层」提示
+  summary?: string[]
 }
 
 export interface ConceptToolAction {
@@ -441,9 +443,156 @@ function runHistoryPreflight(options: ConceptToolOptions): ConceptToolResult {
   }
 }
 
+// 归档块登记：块标题 → 登记的路径项（- 文件： / - 文档触达： 两行）
+interface ArchiveBlock {
+  title: string
+  file: string
+  declared: string[]
+}
+
+// 路径归一：旧任务区路径映射到当前目录，去引号与首尾斜杠
+function normArchivePath(path: string): string {
+  return path
+    .replace(/\\/g, "/")
+    .replace(/^"|"$/g, "")
+    .replace(/^\.\//, "")
+    .replace(/^\.tasks\/conventions\//, ".toolkit/charter/")
+    .replace(/^\.tasks\/archive\//, ".toolkit/task/archive/")
+    .replace(/^\.tasks\/active\//, ".toolkit/task/active/")
+    .replace(/^\.tasks\//, ".toolkit/task/")
+}
+
+// 登记核对不看的路径：任务区自身与变更集目录各有专门登记；更新日志与镜像属发布惰性面（由发版提交产出），
+// 归档误登时直接改写该块登记行（终态写实），不写修订记录
+function isRegistryNoise(path: string, taskDirRel: string): boolean {
+  if (taskDirRel && (path === taskDirRel || path.startsWith(`${taskDirRel}/`))) return true
+  if (path.startsWith(".tasks/")) return true
+  return path.startsWith(".changeset/") || path === "CHANGELOG.md" || path.startsWith("docs/changelog")
+}
+
+// 读取任务区归档目录下全部块：按「## YYYYMMDD-」切块，块内只取登记行
+function archiveBlocksOf(cwd: string): { taskDir: string; blocks: Map<string, ArchiveBlock> } {
+  const info = resolveTaskDirInfo(undefined, cwd)
+  const archiveDir = join(info.dir, "archive")
+  const blocks = new Map<string, ArchiveBlock>()
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry)
+      if (statSync(full).isDirectory()) walk(full)
+      else if (entry.endsWith(".md")) readBlockFile(full, info.dir, blocks)
+    }
+  }
+  if (existsDir(archiveDir)) walk(archiveDir)
+  return { taskDir: info.dir, blocks }
+}
+
+function existsDir(dir: string): boolean {
+  try {
+    return statSync(dir).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function readBlockFile(file: string, taskDir: string, blocks: Map<string, ArchiveBlock>): void {
+  const text = readFileSync(file, "utf8").replace(/\r?\n/g, "\n")
+  for (const part of text.split(/\n(?=## \d{8}-)/)) {
+    if (!part.startsWith("## ")) continue
+    const [head = "", ...rest] = part.slice(3).split("\n")
+    const title = head.trim()
+    if (!/^\d{8}-/.test(title)) continue
+    const declared: string[] = []
+    for (const line of rest.filter((item) => item.startsWith("- 文件：") || item.startsWith("- 文档触达："))) {
+      const body = line.replace(/^-\s*[^：]+：/, "").trim()
+      const ticks = [...body.matchAll(/`([^`]+)`/g)].map((match) => match[1]!.trim())
+      const tokens = ticks.length > 0 ? ticks : body.split(/[、,，\s]+/).filter(Boolean)
+      declared.push(...tokens.map(normArchivePath))
+    }
+    blocks.set(title, { title, file: relative(taskDir, file).split(sep).join("/"), declared })
+  }
+}
+
+// 归档登记核对：逐提交把「Task 尾注指向的归档块登记」与该提交实际改动比对
+// 面向本次整理范围（终态提交集）；对历史全量跑会报出旧口径差异，不作历史治理判定
+function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult {
+  const cwd = options.cwd ?? process.cwd()
+  const { range, commits } = resolveRange(cwd, options.range)
+  const gitRoot = findGitRoot(cwd)
+  const { taskDir, blocks } = archiveBlocksOf(cwd)
+  const taskDirRel = gitRoot ? relative(gitRoot, taskDir).split(sep).join("/") : ""
+  const issues: ConceptToolIssue[] = []
+  let compared = 0
+  let noTrailer = 0
+  let noBlock = 0
+  let invalid = 0
+  let files = 0
+  for (const commit of commits) {
+    const body = git(cwd, "show", "-s", "--format=%B", commit)
+    let keys = [...body.matchAll(/^Task: (.+)$/gm)].map((match) => match[1]!.trim())
+    // 无 Task 尾注时按「本提交新增的归档块标题」反查：早期提交没有尾注，不反查就会整块漏检
+    if (keys.length === 0 && taskDirRel) {
+      const added = git(cwd, "show", "--format=", "--unified=0", commit, "--", `${taskDirRel}/archive`)
+      keys = [...added.matchAll(/^\+\s*## (\d{8}-.+)$/gm)].map((match) => match[1]!.trim())
+    }
+    if (keys.length === 0) {
+      noTrailer += 1
+      continue
+    }
+    const changed = git(cwd, "show", "--name-only", "--format=", commit)
+      .split("\n")
+      .map((line) => normArchivePath(line.trim()))
+      .filter((path) => path && !isRegistryNoise(path, taskDirRel))
+    const changedSet = new Set(changed)
+    files += changed.length
+    for (const key of keys) {
+      const block = blocks.get(key)
+      if (!block) {
+        noBlock += 1
+        continue
+      }
+      compared += 1
+      const declared: string[] = []
+      for (const token of block.declared) {
+        // 任务区、变更集与更新日志镜像不参与核对：登记它们不算偏差，也不要求登记
+        if (isRegistryNoise(token, taskDirRel)) continue
+        // 登记项须是路径（带目录分隔或扩展名）；说明文字混入按登记不规范报出
+        if (!/[./]/.test(token)) {
+          invalid += 1
+          issues.push({ commit: commit.slice(0, 8), path: token, message: `归档「${key}」的登记项不是路径` })
+          continue
+        }
+        declared.push(token)
+      }
+      const coveredByChanged = (item: string): boolean => (item.endsWith("/") ? changed.some((file) => file.startsWith(item)) : changedSet.has(item))
+      const coveredByDeclared = (file: string): boolean => declared.some((item) => (item.endsWith("/") ? file.startsWith(item) : item === file))
+      for (const item of declared) {
+        if (!coveredByChanged(item)) issues.push({ commit: commit.slice(0, 8), path: item, message: `归档「${key}」登记了但该提交未改动` })
+      }
+      for (const file of changed) {
+        if (!coveredByDeclared(file)) issues.push({ commit: commit.slice(0, 8), path: file, message: `提交改动了但归档「${key}」未登记` })
+      }
+    }
+  }
+  return {
+    id: "history-compaction",
+    action: "files",
+    readOnly: true,
+    range,
+    commits: commits.length,
+    files,
+    checked: {},
+    skipped: {},
+    issues,
+    summary: [
+      `核对归档块 ${compared} 个；跳过：无 Task 尾注的提交 ${noTrailer} 个、尾注无对应归档块 ${noBlock} 个；登记项不是路径 ${invalid} 处`,
+      "只核对本次整理范围；历史全量差异属旧口径，不在此判定",
+    ],
+  }
+}
+
 export const CONCEPT_TOOLS: Record<string, ConceptTool> = {
   "history-compaction": {
-    description: "提交历史整理：检查每个提交的文件是否仍可解析，并预检工作区阻塞",
+    description: "提交历史整理：检查每个提交的文件是否仍可解析、预检工作区阻塞，并核对归档登记与终态提交一致",
     actions: {
       check: {
         description: "逐提交解析 JSON/JSONC/TS/JS/Vue/Svelte 语法，并列出已跳过的扩展名",
@@ -454,6 +603,11 @@ export const CONCEPT_TOOLS: Record<string, ConceptTool> = {
         description: "预检工作区：分类 active 任务档与其他未提交改动，给出定向 stash / 还原命令",
         readOnly: true,
         run: runHistoryPreflight,
+      },
+      files: {
+        description: "定稿前核对归档块的「文件 / 文档触达」登记与该提交实际改动是否一致",
+        readOnly: true,
+        run: runHistoryArchiveFiles,
       },
     },
   },

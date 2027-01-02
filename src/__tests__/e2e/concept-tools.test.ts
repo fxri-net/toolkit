@@ -89,6 +89,80 @@ describe("concept run：历史完整性检查", () => {
   })
 })
 
+describe("concept run：归档登记核对", () => {
+  const title = "20270102-测试-示例任务"
+  // 写一个只含登记行的归档块；文件落在任务区内，属登记核对的噪音路径
+  const writeBlock = (files: string[]): void => {
+    const file = join(dir, ".toolkit", "task", "archive", "202701", "20270102.md")
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(
+      file,
+      `# 20270102 归档\n\n## ${title}\n\n> 负责人：测试　状态：已完成　范围：cli　完成时间：2027-01-02 10:00:00\n\n# 示例任务\n\n## 影响范围\n\n- 文件：${files.join("、")}\n\n---\n`,
+      "utf8",
+    )
+  }
+  const commitTask = (changed: string[], task = title): void => {
+    for (const path of changed) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true })
+      writeFileSync(join(dir, path), "export const x = 1\n", "utf8")
+    }
+    git("add", ".")
+    git("commit", "-m", "修改：示例", "-m", `Task: ${task}`)
+  }
+
+  it("登记与实际改动一致时通过", () => {
+    writeBlock(["src/a.ts"])
+    commitTask(["src/a.ts"])
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues).toEqual([])
+    expect(result.summary?.[0]).toContain("核对归档块 1 个")
+  })
+
+  it("登记未改与改未登记都报出", () => {
+    writeBlock(["src/a.ts", "src/b.ts"])
+    commitTask(["src/a.ts", "src/c.ts"])
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    const messages = result.issues.map((issue) => `${issue.path}|${issue.message}`)
+    expect(messages).toContain(`src/b.ts|归档「${title}」登记了但该提交未改动`)
+    expect(messages).toContain(`src/c.ts|提交改动了但归档「${title}」未登记`)
+  })
+
+  it("目录登记按前缀覆盖，登记项不是路径时单独报出", () => {
+    writeBlock(["src/", "typecheck"])
+    commitTask(["src/a.ts"])
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues.map((issue) => issue.path)).toEqual(["typecheck"])
+    expect(result.issues[0]?.message).toContain("登记项不是路径")
+  })
+
+  it("无 Task 尾注但新增归档块时按块反查核对", () => {
+    writeBlock(["src/a.ts"])
+    mkdirSync(join(dir, "src"), { recursive: true })
+    writeFileSync(join(dir, "src", "a.ts"), "export const x = 1\n", "utf8")
+    git("add", ".")
+    git("commit", "-m", "修改：无尾注但有归档块")
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.summary?.[0]).toContain("核对归档块 1 个")
+    expect(result.issues).toEqual([])
+  })
+
+  it("既无尾注也未新增归档块的提交跳过", () => {
+    writeBlock(["src/a.ts"])
+    commitTask(["src/a.ts"])
+    mkdirSync(join(dir, "src"), { recursive: true })
+    writeFileSync(join(dir, "src", "b.ts"), "export const y = 1\n", "utf8")
+    git("add", ".")
+    git("commit", "-m", "修改：无尾注")
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~2..HEAD" })
+    expect(result.issues).toEqual([])
+    expect(result.summary?.[0]).toContain("无 Task 尾注的提交 1 个")
+  })
+
+  it("动作列表包含 files", () => {
+    expect(listConceptActions("history-compaction")?.actions.map((item) => item.name)).toContain("files")
+  })
+})
+
 describe("concept run：历史整理工作区预检", () => {
   it("工作区干净时预检通过", () => {
     const result = runConceptTool("history-compaction", "preflight", { cwd: dir })

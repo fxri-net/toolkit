@@ -476,9 +476,13 @@ export function registerConceptCommands(program: Command): void {
           return
         }
         console.log(`概念工具 ${id} / ${action}；范围 ${result.range}；提交 ${result.commits}；文件 ${result.files}`)
-        console.log(`已检查：${formatFileCounts(result.checked) || "无"}`)
-        if (Object.keys(result.skipped).length > 0) console.log(`已跳过：${formatFileCounts(result.skipped)}`)
-        console.log(line.hint("只做语法层检查，不替代类型检查、lint 与测试；跳过项请用项目自己的检查命令"))
+        if (result.summary && result.summary.length > 0) {
+          for (const text of result.summary) console.log(text)
+        } else {
+          console.log(`已检查：${formatFileCounts(result.checked) || "无"}`)
+          if (Object.keys(result.skipped).length > 0) console.log(`已跳过：${formatFileCounts(result.skipped)}`)
+          console.log(line.hint("只做语法层检查，不替代类型检查、lint 与测试；跳过项请用项目自己的检查命令"))
+        }
         for (const issue of result.issues) console.error(`✖ ${issue.commit} ${issue.path}：${issue.message}`)
         if (result.issues.length > 0) {
           console.error(`发现 ${result.issues.length} 处问题`)
