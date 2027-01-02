@@ -161,7 +161,7 @@ describe("概念目录", () => {
     expect(concept?.summary).toContain("具体变化与可验证数据")
     expect(concept?.summary).toContain("无价值内部信息")
     expect(concept?.variants.map((variant) => variant.id)).toEqual([
-      "surface-from-manifest",
+      "surface-from-declaration",
       "mixed-change",
       "repo-changes",
       "reverse-gate",
