@@ -467,8 +467,8 @@ CLI 的人读输出优先让人看懂，机器键只服务程序消费；同一�
 
 发版前判断验证凭证是否覆盖待发布内容时，先推送后发版与先发版后推送按不同证明链判定，CI 通过结果可以替代本地全量门禁证明。
 
-- **要求**：发版前跑 `node scripts/release-preflight.mjs`；先推送后发版时，待发布代码提交在 GitHub 与 GitLab 双平台 CI 均 success 即视作全量门禁证明，不要求本地五面凭证，但工作区须无未提交的非惰性改动，版本提交相对代码提交仅差惰性面时可继承凭证；先发版后推送（`--no-ci`）时才按本地五面凭证判定，缺口才补跑全量。CI 凭证由流水线 artifact 落盘、`node scripts/ci-status.mjs` 判定，缺一平台不通过。
-- **反例**：CI 双平台已 success 仍要求本地五面凭证并补跑全量；用旧提交的 CI success 冒充当前提交证明；工作区有未提交的非惰性改动时引用 CI 凭证判定就绪。
+- **要求**：发版前跑 `node scripts/release-preflight.mjs`；先推送后发版时，待发布代码提交在 GitHub 与 GitLab 双平台 CI 均 success 即视作全量门禁证明，不要求本地五面凭证，但工作区须无未提交的非惰性改动，版本提交相对代码提交仅差惰性面时可继承凭证；先发版后推送（`--no-ci`）时才按本地五面凭证判定，缺口才补跑全量。CI 凭证由流水线 artifact 落盘、`node scripts/ci-status.mjs` 判定，缺一平台不通过；也可用 `node scripts/ci-status.mjs --fetch` 按提交查询并落盘凭证。发布与推送的编排由用户选定，选定后按其执行，不得擅自改用另一编排，也不得以本地全量替代 CI 证明。
+- **反例**：CI 双平台已 success 仍要求本地五面凭证并补跑全量；用旧提交的 CI success 冒充当前提交证明；工作区有未提交的非惰性改动时引用 CI 凭证判定就绪；用户已指定先推送后发版，仍改用 `--no-ci` 本地凭证或补跑本地全量。
 - **理由**：CI 与本地执行的是同一份门禁步骤，同一提交在全部声明平台通过即已覆盖待发布内容；凭证与提交绑定、工作区校验保证证明覆盖当前内容，重复本地全量只增加耗时。
 - **配套**：概念「发版链路」（`concepts/catalog.json` 的 `release-pipeline`）、技能 `fxri-release-changelog`、`scripts/release-preflight.mjs`、`scripts/verify-receipt.mjs`、`scripts/ci-status.mjs`；`AGENTS.md` 发版链路只留指针。
 

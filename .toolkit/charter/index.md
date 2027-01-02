@@ -81,7 +81,7 @@
 | C-88 | 长耗时子进程输出流式化 | 启动长耗时子进程时：默认实时转发、边转发边捕获；长任务默认不设绝对超时，超时仅用于网络 / 后台可选请求或显式 opt-in，不得静默当作无数据；CLI 进度走 stderr、JSON 纯净，并行不交织，长任务静默给心跳 | common | [common.md](./common.md)、`scripts/child-process.mjs`、`src/child-process.ts` |
 | C-89 | 子进程管道不继承 | 调用可能 fork 后台进程的命令时：子进程不得继承 stdout / stderr 管道，同步等待只等直接子进程退出 | common | [common.md](./common.md) |
 | C-90 | 发布面边界 | 写变更集与发布说明时：按读者分区，本仓变化写升级后仍成立的持久事实，不写一次性对象与一次性状态；细则见概念「发布面边界」 | common | [concepts/catalog.json](../../concepts/catalog.json)、`scripts/release-surface.mjs` |
-| C-91 | 发版证明与 CI | 发版前预检时：先推送后发版以同一提交全部 CI 平台 success 为全量门禁证明，先发版后推送才按本地凭证；细则见概念「发版链路」 | common | [common.md](./common.md)、`scripts/release-preflight.mjs` |
+| C-91 | 发版证明与 CI | 发版预检与选择发版 / 推送顺序时：编排由用户选定并按其执行；先推送后发版以同一提交全部 CI 平台 success 为全量门禁证明，先发版后推送才按本地凭证；细则见概念「发版链路」 | common | [common.md](./common.md)、`scripts/release-preflight.mjs` |
 | C-92 | 测试超时与耗时预算边界 | 写测试或调超时时：超时只作单个测试 / 钩子失败兜底，不负责性能预算也不强杀同步代码或外部子进程；慢测试由分层耗时预算门禁约束，超限处置见规划技能验收口径，子进程中断走显式超时 / AbortSignal 并遵守 C-88 | testing | [testing.md](./testing.md)、[task-spec.md](../../skills/fxri-plan-task/references/task-spec.md) |
 | C-93 | 门禁自覆盖与判定单源 | 改门禁或映射判定时：跳过与触达条件只写一处，步骤自身的实现 / 测试 / 配置须命中本步触达面，同一判定同源产出范围与未覆盖结论；覆盖断言须能因真实缺口失败，归档结论失效同批更正 | common | [common.md](./common.md) |
 | C-94 | 改动范围收敛 | 修正、复核或收敛类改动时：只处理需求指向的对象与同类变体，不把复核扩大成整篇重写、不顺手删减无关内容；要删减存量先给证据与选项 | common | [task-spec.md](../../skills/fxri-plan-task/references/task-spec.md) |
