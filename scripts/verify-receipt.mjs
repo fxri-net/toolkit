@@ -360,6 +360,102 @@ export function recordCiReceipt(cacheRoot, receipt) {
   writeFileSync(join(dir, `${receipt.platform}.json`), `${JSON.stringify(receipt, null, 2)}\n`, "utf8")
 }
 
+/**
+ * 解析远端地址：支持 https / ssh / scp 形态，去协议、凭据、端口与 .git 后缀。
+ * @param {string} remoteUrl 远端地址
+ * @return {{host: string, path: string}|null} 主机与项目路径；无法识别返回 null
+ */
+export function parseRemoteUrl(remoteUrl) {
+  const raw = String(remoteUrl ?? "").trim().replace(/\/+$/, "")
+  if (!raw) return null
+  const url = /^(?:https?|ssh):\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/(.+)$/.exec(raw)
+  const scp = url ? null : /^(?:[^@/]+@)([^/:]+):(.+)$/.exec(raw)
+  const host = (url?.[1] ?? scp?.[1] ?? "").toLowerCase()
+  const path = (url?.[2] ?? scp?.[2] ?? "").replace(/\.git$/, "").replace(/^\/+|\/+$/g, "")
+  if (!host || !path) return null
+  return { host, path }
+}
+
+/**
+ * CI 查询地址：GitHub 查该提交的运行，GitLab 查该提交的流水线；API 入口由主机决定。
+ * @param {object} input 输入
+ * @param {"github"|"gitlab"} input.platform 平台
+ * @param {string} input.host 远端主机
+ * @param {string} input.path 项目路径（owner/repo 或 group/subgroup/project）
+ * @param {string} input.commit 目标提交
+ * @return {string} 查询地址
+ */
+export function ciQueryUrl({ platform, host, path, commit }) {
+  if (platform !== "github" && platform !== "gitlab") throw new Error(`未知 CI 平台：${platform}`)
+  if (!host || !path || !commit) throw new Error("CI 查询地址缺少主机、项目路径或提交")
+  if (platform === "github") {
+    const api = host === "github.com" ? "https://api.github.com" : `https://${host}/api/v3`
+    return `${api}/repos/${path}/actions/runs?head_sha=${encodeURIComponent(commit)}&per_page=1`
+  }
+  return `https://${host}/api/v4/projects/${encodeURIComponent(path)}/pipelines?sha=${encodeURIComponent(commit)}&per_page=1`
+}
+
+/**
+ * GitHub Actions 运行结论：completed 且 success 才算通过；没有该提交的运行返回 missing。
+ * @param {unknown} body GitHub 响应体
+ * @param {string} commit 目标提交
+ * @return {{result: string, detail: string}} 结论与说明
+ */
+export function classifyGithubRuns(body, commit) {
+  const runs = Array.isArray(body?.workflow_runs) ? body.workflow_runs : []
+  const matched = runs.filter((run) => matchesCiCommit(run?.head_sha, commit))
+  if (matched.length === 0) return { result: "missing", detail: "没有该提交的运行" }
+  const latest = matched[0]
+  if (latest?.status !== "completed") return { result: "running", detail: `运行未结束（${latest?.status ?? "unknown"}）` }
+  if (latest?.conclusion === "success") return { result: "success", detail: "已通过" }
+  return { result: "failed", detail: `未通过（${latest?.conclusion ?? "unknown"}）` }
+}
+
+/**
+ * GitLab 流水线结论：status 为 success 才算通过；没有该提交的流水线返回 missing。
+ * @param {unknown} body GitLab 响应体
+ * @param {string} commit 目标提交
+ * @return {{result: string, detail: string}} 结论与说明
+ */
+export function classifyGitlabPipelines(body, commit) {
+  const pipelines = Array.isArray(body) ? body : Array.isArray(body?.pipelines) ? body.pipelines : []
+  const matched = pipelines.filter((item) => matchesCiCommit(item?.sha, commit))
+  if (matched.length === 0) return { result: "missing", detail: "没有该提交的流水线" }
+  const latest = matched[0]
+  const status = String(latest?.status ?? "unknown")
+  if (["running", "pending", "created", "preparing", "waiting_for_resource"].includes(status)) {
+    return { result: "running", detail: `运行未结束（${status}）` }
+  }
+  if (status === "success") return { result: "success", detail: "已通过" }
+  return { result: "failed", detail: `未通过（${status}）` }
+}
+
+/**
+ * 查询失败的处置提示：鉴权、项目不可见与限流时给出手工兜底，不静默通过。
+ * @param {number} status HTTP 状态码
+ * @return {string} 提示文本
+ */
+export function ciFetchHttpMessage(status) {
+  if (status === 401 || status === 403) {
+    return `查询被拒绝（HTTP ${status}）：公开只读查询需要项目可见；请下载流水线 artifact 到 .toolkit/cache/verify/ci/，或用 --record 手工落盘`
+  }
+  if (status === 404) return "查询目标不存在（HTTP 404）：核对远端与 --project 参数，或下载流水线 artifact 后手工记录"
+  if (status === 429) return "查询被限流（HTTP 429）：稍后重试，或下载流水线 artifact 后手工记录"
+  return `查询失败（HTTP ${status}）：可下载流水线 artifact 到 .toolkit/cache/verify/ci/，或用 --record 手工落盘`
+}
+
+/**
+ * 查询通过的平台凭证：与 --record 写入同格式，提交与时间由调用方给出。
+ * @param {object} input 输入
+ * @param {string} input.platform 平台
+ * @param {string} input.commit 目标提交
+ * @param {string} [input.at] 记录时间
+ * @return {{platform: string, commit: string, result: string, at: string}} 凭证
+ */
+export function ciFetchedReceipt({ platform, commit, at = new Date().toISOString() }) {
+  return { platform, commit, result: "success", at }
+}
+
 // 审计结果分类：区分通过、确有漏洞与网络不可达（环境失败），供发版预检决定是否重试
 const AUDIT_NETWORK_PATTERNS = [/ERR_PNPM_AUDIT/i, /ENOTFOUND/i, /ECONNREFUSED/i, /ECONNRESET/i, /ETIMEDOUT/i, /EAI_AGAIN/i, /fetch failed/i, /network/i, /proxy/i]
 

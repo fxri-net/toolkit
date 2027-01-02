@@ -211,7 +211,7 @@ if (gitReady && existsSync(join(root, ".changeset")) && missingChangeNote(effect
   process.exit(1)
 }
 if (gitReady && existsSync(join(root, ".changeset")) && unneededChangeNote(effectiveChanged, deleted)) {
-  console.error("✖ 仅开发侧或测试改动不应新增变更集：变更集只登记随发布物交付的用户可感知变化（发布面按项目打包清单界定）")
+  console.error("✖ 仅开发侧或测试改动不应新增变更集：变更集只登记随发布物交付的用户可感知变化（发布面按项目显式声明的发布面清单界定）")
   process.exit(1)
 }
 

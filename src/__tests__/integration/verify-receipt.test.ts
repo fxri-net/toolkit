@@ -4,7 +4,12 @@ import { existsSync, readdirSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { isVersionOnlyPackageChange } from "../../../scripts/release-surface.mjs"
 import {
+  ciFetchHttpMessage,
+  ciFetchedReceipt,
+  ciQueryUrl,
   classifyAuditOutcome,
+  classifyGithubRuns,
+  classifyGitlabPipelines,
   collectEntries,
   entryDigest,
   evaluateFaces,
@@ -14,6 +19,7 @@ import {
   isLazyPath,
   matchesCiCommit,
   normalizeForFingerprint,
+  parseRemoteUrl,
   readCiReceipts,
   receiptUsable,
   recordCiReceipt,
@@ -355,6 +361,64 @@ describe("验证凭证读写", () => {
 
     writeReceipt(cacheRoot, { face: "code", fingerprint, result: "failed", platform, toolchain, at: new Date().toISOString() })
     expect(evaluateFaces({ ...base, reuse: true }).get("code")?.usable).toBe(false)
+  })
+})
+
+describe("CI 按提交查询", () => {
+  const commit = "559ee5ded1552068d4b94764299eeb4c76920374"
+
+  it("远端解析支持 https、端口与 scp 形态", () => {
+    expect(parseRemoteUrl("https://github.com/fxri-net/toolkit.git")).toEqual({ host: "github.com", path: "fxri-net/toolkit" })
+    expect(parseRemoteUrl("https://git.fxy.ink:444/fxri/develop/0001.base/toolkit.git")).toEqual({
+      host: "git.fxy.ink",
+      path: "fxri/develop/0001.base/toolkit",
+    })
+    expect(parseRemoteUrl("git@github.com:fxri-net/toolkit.git")).toEqual({ host: "github.com", path: "fxri-net/toolkit" })
+    expect(parseRemoteUrl("")).toBeNull()
+    expect(parseRemoteUrl("not-a-remote")).toBeNull()
+  })
+
+  it("查询地址按平台与主机推导 API 入口", () => {
+    expect(ciQueryUrl({ platform: "github", host: "github.com", path: "fxri-net/toolkit", commit })).toBe(
+      `https://api.github.com/repos/fxri-net/toolkit/actions/runs?head_sha=${commit}&per_page=1`,
+    )
+    expect(ciQueryUrl({ platform: "github", host: "git.example.com", path: "a/b", commit })).toBe(
+      `https://git.example.com/api/v3/repos/a/b/actions/runs?head_sha=${commit}&per_page=1`,
+    )
+    expect(ciQueryUrl({ platform: "gitlab", host: "git.fxy.ink", path: "fxri/develop/0001.base/toolkit", commit })).toBe(
+      `https://git.fxy.ink/api/v4/projects/${encodeURIComponent("fxri/develop/0001.base/toolkit")}/pipelines?sha=${commit}&per_page=1`,
+    )
+  })
+
+  it("GitHub 运行结论覆盖通过、运行中、失败与缺失四态", () => {
+    const runs = (status: string, conclusion: string | null) => ({
+      workflow_runs: [{ head_sha: commit, status, conclusion }],
+    })
+    expect(classifyGithubRuns(runs("completed", "success"), commit).result).toBe("success")
+    expect(classifyGithubRuns(runs("in_progress", null), commit).result).toBe("running")
+    expect(classifyGithubRuns(runs("completed", "failure"), commit).result).toBe("failed")
+    expect(classifyGithubRuns({ workflow_runs: [] }, commit).result).toBe("missing")
+    expect(classifyGithubRuns({ workflow_runs: [{ head_sha: "cd8e63e", status: "completed", conclusion: "success" }] }, commit).result).toBe("missing")
+  })
+
+  it("GitLab 流水线结论覆盖通过、运行中、失败与缺失四态", () => {
+    const pipelines = (status: string) => [{ sha: commit, status }]
+    expect(classifyGitlabPipelines(pipelines("success"), commit).result).toBe("success")
+    expect(classifyGitlabPipelines(pipelines("pending"), commit).result).toBe("running")
+    expect(classifyGitlabPipelines(pipelines("failed"), commit).result).toBe("failed")
+    expect(classifyGitlabPipelines([], commit).result).toBe("missing")
+  })
+
+  it("查询失败给出可照做的手工兜底提示", () => {
+    expect(ciFetchHttpMessage(401)).toContain("artifact")
+    expect(ciFetchHttpMessage(403)).toContain("--record")
+    expect(ciFetchHttpMessage(404)).toContain("--project")
+    expect(ciFetchHttpMessage(429)).toContain("稍后重试")
+  })
+
+  it("查询通过的凭证与手工记录同格式", () => {
+    const receipt = ciFetchedReceipt({ platform: "github", commit, at: "2027-01-02T00:00:00Z" })
+    expect(receipt).toEqual({ platform: "github", commit, result: "success", at: "2027-01-02T00:00:00Z" })
   })
 })
 
