@@ -11,6 +11,7 @@ import {
   normalizeCompleted,
   parseArchiveBlocks,
   renderArchiveFile,
+  stripRegistrationLines,
   type ArchiveBlockInfo,
 } from "./archive-block"
 import { DEFAULT_TASK_DIR } from "./defaults"
@@ -223,25 +224,13 @@ function normalizeHistoryMetadata(body: string): string {
   return out.join("\n").trim()
 }
 
-// 登记行：文件 / 文档触达属任务事实记录，允许在归档块内直接更正（终态写实），比较正文时剔除
-const REGISTRATION_LINE_RE = /^-\s*(?:文件|文档触达)：/
-
-// 剔除登记行后的正文：仅登记行不同视为事实更正，不算正文改写
-function withoutRegistrationLines(body: string): string {
-  return body
-    .split("\n")
-    .filter((line) => !REGISTRATION_LINE_RE.test(line.trim()))
-    .join("\n")
-    .trim()
-}
-
 // 归档块正文改动是否只是工具生成的合并记录追加或登记行更正；
 // 比较前按渲染规则归一，纯格式调整（标题后补空行等）与受控元数据迁移不算正文改写
 function isSummaryAppend(before: string, after: string, title?: string): boolean {
   const b = normalizeHistoryMetadata(normalizeBlockBody(before, title))
   const a = normalizeHistoryMetadata(normalizeBlockBody(after, title))
   if (a === b) return true
-  if (withoutRegistrationLines(a) === withoutRegistrationLines(b)) return true
+  if (stripRegistrationLines(a) === stripRegistrationLines(b)) return true
   if (!a.startsWith(b)) return false
   const rest = a.slice(b.length).trimStart()
   return rest.startsWith(SUMMARY_HEADING) || REVISION_LINE_RE.test(rest)

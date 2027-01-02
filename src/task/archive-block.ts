@@ -283,6 +283,27 @@ export function isRevisionOnlyAppend(before: ArchiveBlockInfo, after: ArchiveBlo
   return rest.split("\n").every((line) => line.trim() === "" || REVISION_LINE_RE.test(line.trim()))
 }
 
+// 登记行：文件 / 文档触达登记属事实记录，允许在既有归档块内直接更正（终态写实）
+const REGISTRATION_LINE_RE = /^-\s*(?:文件|文档触达)：/
+
+// 剔除登记行后的正文：仅登记行不同视为事实更正，不算正文改写
+export function stripRegistrationLines(body: string): string {
+  return body
+    .split("\n")
+    .filter((line) => !REGISTRATION_LINE_RE.test(line.trim()))
+    .join("\n")
+    .trim()
+}
+
+// 既有块是否只更正了文件 / 文档触达登记行（标题与其余正文未变），供提交门禁与归档维护共用
+export function isRegistrationOnlyEdit(before: ArchiveBlockInfo, after: ArchiveBlockInfo): boolean {
+  if (before.title !== after.title) return false
+  if ((before.metaLine ?? "") !== (after.metaLine ?? "")) return false
+  const oldBody = normalizeBlockBody(before.body, before.title)
+  const newBody = normalizeBlockBody(after.body, after.title)
+  return oldBody !== newBody && stripRegistrationLines(oldBody) === stripRegistrationLines(newBody)
+}
+
 // 组装块文本（无元数据行且无可识别完成时间时，保持无元数据行的原始结构，避免为垃圾串生成伪造元数据行）；
 // 既有元数据行的完成时间随本次重写归一为秒，写入即自愈，不额外全量扫描
 export function renderBlock(b: ArchiveBlockInfo): string {

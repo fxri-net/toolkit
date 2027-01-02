@@ -22,7 +22,7 @@ import { parseRegisteredPaths, registeredPathIssues } from "./registered-paths"
 import { clearPlanCache, hasUnresolvedNonTaskRows, parsePlanHash, readPlanTable } from "./plan"
 import { cacheKeyFor } from "./cache-key"
 import { advanceBase, assertParentUnchanged } from "./commit-guard"
-import { isRevisionOnlyAppend, insertArchiveBlocks, blockIdentity, parseArchiveBlocks, renderBlock } from "./archive-block"
+import { isRegistrationOnlyEdit, isRevisionOnlyAppend, insertArchiveBlocks, blockIdentity, parseArchiveBlocks, renderBlock } from "./archive-block"
 import type { ArchiveBlockInfo } from "./archive-block"
 
 export interface TaskCommitInput {
@@ -199,8 +199,8 @@ function analyzeArchiveChange(cwd: string, archiveRel: string, ownIdentity: stri
       continue
     }
     if (renderBlock(prev) === renderBlock(block)) continue
-    if (identity !== ownIdentity && isRevisionOnlyAppend(prev, block)) {
-      // 修订记录按身份键保留，同名块不被连带提交
+    if (identity !== ownIdentity && (isRevisionOnlyAppend(prev, block) || isRegistrationOnlyEdit(prev, block))) {
+      // 修订记录与登记行更正按身份键保留，同名块不被连带提交
       foreignRevision.push(identity)
       continue
     }

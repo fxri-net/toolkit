@@ -266,6 +266,31 @@ describe("任务级提交隔离：提交与边界", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it("同提交仅更正既有其它任务块的登记行时放行", () => {
+    const { dir, taskDir } = makeRepo()
+    writeFileSync(join(dir, "a.txt"), "a\n")
+    mkdirSync(join(taskDir, "archive", "202612"), { recursive: true })
+    const archiveFile = join(taskDir, "archive", "202612", "20261201.md")
+    const block = (name: string, files: string) =>
+      [`## ${name}`, "", "> 负责人：测试　状态：已完成　范围：cli　完成时间：2026-12-01 10:00:00", "", `# ${name}`, "", `- 文件：${files}`].join("\n")
+    const render = (aFiles = "a.txt", bFiles = "b.txt") =>
+      ["# 20261201 归档", "", block("20261201-测试-任务甲", aFiles), "", "---", "", block("20261201-测试-任务乙", bFiles), ""].join("\n")
+    writeFileSync(archiveFile, render())
+    execFileSync("git", ["add", ".tasks/archive/202612/20261201.md"], { cwd: dir })
+    execFileSync("git", ["commit", "-q", "-m", "初始归档"], { cwd: dir })
+
+    writeFileSync(join(dir, "a.txt"), "changed\n")
+    writeFileSync(join(dir, "b.txt"), "b\n")
+    writeFileSync(archiveFile, render("a.txt、b.txt", "b.txt、c.txt"))
+    stamp(dir, taskDir, "任务甲", ["a.txt", "b.txt"])
+    const result = commitTask({ taskDir, key: "任务甲", message: "修改：提交甲", cwd: dir })
+    expect(result.paths).toContain(".tasks/archive/202612/20261201.md")
+    const committed = execFileSync("git", ["show", "HEAD:.tasks/archive/202612/20261201.md"], { cwd: dir, encoding: "utf8" })
+    expect(committed).toContain("- 文件：a.txt、b.txt")
+    expect(committed).toContain("- 文件：b.txt、c.txt")
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("向其它任务块追加非修订内容或删除其它块仍拒绝提交", () => {
     const setup = () => {
       const { dir, taskDir } = makeRepo()

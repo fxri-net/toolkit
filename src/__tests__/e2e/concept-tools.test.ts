@@ -164,6 +164,24 @@ describe("concept run：归档登记核对", () => {
     expect(result.issues[0]?.message).toContain("登记项不是路径")
   })
 
+  it("变更集与更新日志路径按普通路径核对，不再豁免", () => {
+    writeBlock(["CHANGELOG.md", "docs/changelog/1.x.md", "src/a.ts"])
+    commitTask(["src/a.ts"])
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    const messages = result.issues.map((issue) => `${issue.path}|${issue.message}`)
+    expect(messages).toContain(`CHANGELOG.md|归档「${title}」登记了但该提交未改动`)
+    expect(messages).toContain(`docs/changelog/1.x.md|归档「${title}」登记了但该提交未改动`)
+  })
+
+  it("提交改了变更集但未登记时报出", () => {
+    writeBlock(["src/a.ts"])
+    commitTask([".changeset/demo.md", "src/a.ts"])
+    const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues.map((issue) => `${issue.path}|${issue.message}`)).toContain(
+      `.changeset/demo.md|提交改动了但归档「${title}」未登记`,
+    )
+  })
+
   it("无 Task 尾注但新增归档块时按块反查核对", () => {
     writeBlock(["src/a.ts"])
     mkdirSync(join(dir, "src"), { recursive: true })

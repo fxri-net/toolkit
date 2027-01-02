@@ -507,12 +507,10 @@ function normArchivePath(path: string): string {
     .replace(/^\.tasks\//, ".toolkit/task/")
 }
 
-// 登记核对不看的路径：任务区自身与变更集目录各有专门登记；更新日志与镜像属发布惰性面（由发版提交产出），
-// 归档误登时直接改写该块登记行（终态写实），不写修订记录
-function isRegistryNoise(path: string, taskDirRel: string): boolean {
-  if (taskDirRel && (path === taskDirRel || path.startsWith(`${taskDirRel}/`))) return true
-  if (path.startsWith(".tasks/")) return true
-  return path.startsWith(".changeset/") || path === "CHANGELOG.md" || path.startsWith("docs/changelog")
+// 登记核对只豁免任务区自身目录：任务系统写入的内容由任务系统维护；
+// 变更集、更新日志与镜像都是普通交付路径，按普通路径比对（偏差直接改写该块登记行，终态写实）
+function isTaskDirPath(path: string, taskDirRel: string): boolean {
+  return Boolean(taskDirRel && (path === taskDirRel || path.startsWith(`${taskDirRel}/`)))
 }
 
 // 读取任务区归档目录下全部块：按「## YYYYMMDD-」切块，块内只取登记行
@@ -611,7 +609,7 @@ function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult 
       parents.length > 1
         ? git(cwd, "show", "--name-only", "--format=", commit).split("\n")
         : record.changed
-    const changed = rawChanged.map((line) => normArchivePath(line.trim())).filter((path) => path && !isRegistryNoise(path, taskDirRel))
+    const changed = rawChanged.map((line) => normArchivePath(line.trim())).filter((path) => path && !isTaskDirPath(path, taskDirRel))
     const changedSet = new Set(changed)
     for (const path of changed) seenChanged.add(path)
     for (const key of keys) {
@@ -623,8 +621,8 @@ function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult 
       compared += 1
       const declared: string[] = []
       for (const token of block.declared) {
-        // 任务区、变更集与更新日志镜像不参与核对：登记它们不算偏差，也不要求登记
-        if (isRegistryNoise(token, taskDirRel)) continue
+        // 只跳过任务区自身目录；变更集、更新日志与镜像按普通路径核对
+        if (isTaskDirPath(token, taskDirRel)) continue
         // 登记项须是路径（带目录分隔或扩展名）；说明文字混入按登记不规范报出
         if (!/[./]/.test(token)) {
           invalid += 1
