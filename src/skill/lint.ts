@@ -446,40 +446,7 @@ const SIBLING_FALLBACK_CUE = /未安装|未单独安装|未装|技能源|包内�
 // 通用兜底句主语：覆盖文件内全部兄弟技能引用（如「文中引用的兄弟技能未安装时……」）
 const SIBLING_FALLBACK_SUBJECT = /兄弟技能|文中引用|本文引用|本文件引用/
 
-// 技能所属包的随包声明：从检查根向上找最近的 package.json，files 即白名单
-interface PackageFiles {
-  root: string
-  entries: string[]
-}
-
-function packageFilesOf(start: string): PackageFiles | null {
-  let dir = start
-  for (let depth = 0; depth < 4; depth++) {
-    const file = join(dir, "package.json")
-    if (existsSync(file)) {
-      try {
-        const parsed = JSON.parse(readTextFile(file)) as { files?: unknown }
-        const entries = Array.isArray(parsed.files) ? parsed.files.filter((item): item is string => typeof item === "string") : []
-        return { root: dir, entries }
-      } catch {
-        return null
-      }
-    }
-    const parent = dirname(dir)
-    if (parent === dir) break
-    dir = parent
-  }
-  return null
-}
-
-// 随包判定：检查根内恒算随包；检查根外须命中所在包 files 的条目本身或其下级
-function isPackaged(target: SkillTarget, abs: string, pkg: PackageFiles | null): boolean {
-  if (abs === target.root || isInside(abs, target.root)) return true
-  if (!pkg) return false
-  const rel = relative(pkg.root, abs).split(sep).join("/")
-  if (rel.startsWith("..")) return false
-  return pkg.entries.some((entry) => rel === entry || rel.startsWith(`${entry}/`))
-}
+// 随包判定：只放行检查根内的文件，不读取任何生态清单
 
 // 去围栏代码块与行内代码：示例写法不是真实链接，避免文档里的示例被误判
 function stripCode(text: string): string {
@@ -501,7 +468,6 @@ function checkOfflineSelfContained(
   prefix: string,
   namespace?: NamespaceTable,
 ): void {
-  const pkg = packageFilesOf(target.root)
   for (const file of files) {
     if (!file.rel.endsWith(".md") || !OFFLINE_FACE.test(file.rel)) continue
     const text = contentOf(file.abs, overrides).replace(/\r\n/g, "\n")
@@ -524,7 +490,7 @@ function checkOfflineSelfContained(
         pushIssue(issues, file.abs, "error", "offline-link-missing", `链接目标不存在：${ref}`, lineOf(body, matched.index))
         continue
       }
-      if (!ref.includes(`${REFERENCES_DIR}/`) && !isPackaged(target, abs, pkg)) {
+      if (!ref.includes(`${REFERENCES_DIR}/`) && !isInside(abs, target.root)) {
         pushIssue(issues, file.abs, "error", "offline-link-unpackaged", `链接指向未随包分发的 ${ref}`, lineOf(body, matched.index))
       }
     }

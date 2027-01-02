@@ -13,13 +13,13 @@ title: 语言与镜像（changelog / changelogDoc）
 | `languages` | object | 无 | 追加或覆盖语言；内置 `zh`/`en`，配置同名 key 覆盖内置，新 key 追加（同名 key 为**整体覆盖**，非字段级深合并：配了某语言，其未写的段也不会落到内置） |
 | `notesFile` | string | `.toolkit/cache/release/release-notes.md` | 发布说明载体路径；默认项目缓存，`toolkit clean cache` 会删除 |
 | `lint` | object | 全 `warn` | 规则级别映射，形如 `{ "规则": "级别" }`；可用规则见下，未知项告警后忽略 |
-| `surface` | stringList | 无 | 发布面路径清单，与项目清单的发布文件列表合并后判定亮点是否混入仓库资产（Node 项目默认取 `package.json` 的 `files`）；两者都不可得时跳过该规则 |
+| `surface` | stringList | 无 | 发布面路径清单（项目显式声明），判定亮点是否混入仓库资产；未声明时跳过该规则 |
 
 `lint` 可用规则：`process-record`（过程记录形态）、`repo-asset`（亮点混入仓库资产）、`internal-detail`（本仓变化内部细节）、`theme-length`（主题行长度）；级别取 `off` / `warn` / `error`。示例：`{ "process-record": "error", "repo-asset": "error" }`；旧数组写法（`规则=级别`）告警并回落缺省级别。
 
 `lint` 只影响内容类检查：结构项（概述行、主题数、子项、破坏性迁移、主区行数）始终阻断。缺省全部只提示，项目可逐条调级；个别误伤在条目末尾写 `<!-- lint-ignore: 规则名 -->` 豁免（写入与展示前剥离）。
 
-`surface` 用于补充项目清单未覆盖的路径（如源码与文档目录）：本仓把 `src`、`docs` 写进项目层配置，`files` 里的 `dist`、`skills` 等仍按清单判定。
+`surface` 是发布面的唯一来源，工具不自动读取任何生态的打包清单；本仓在项目层声明源码、文档与随包交付的可感知内容。
 
 每个语言为四段结构：
 

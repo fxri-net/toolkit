@@ -97,21 +97,12 @@ export function resolveLintPolicy(raw?: unknown): LintPolicy {
   return policy
 }
 
-// 发布面来源：配置条目与 package.json files 合并（配置用于非 Node 项目与补充源码 / 文档目录）；都无则返回 null
-export function resolveSurface(configured: unknown, root: string): SurfaceRules | null {
+// 发布面只认项目显式声明的清单（changelog.surface）；未声明返回 null，repo-asset 规则跳过
+export function resolveSurface(configured: unknown): SurfaceRules | null {
   const entries: string[] = []
   if (configured !== undefined) {
     if (Array.isArray(configured)) entries.push(...configured.filter((item): item is string => typeof item === "string"))
     else console.warn("⚠️ changelog.surface 须为字符串数组，已忽略")
-  }
-  const manifest = join(root, "package.json")
-  if (existsSync(manifest)) {
-    try {
-      const parsed = JSON.parse(readTextFile(manifest).replace(/^\uFEFF/, "")) as { files?: unknown }
-      if (Array.isArray(parsed.files)) entries.push(...parsed.files.filter((item): item is string => typeof item === "string"))
-    } catch {
-      // 清单损坏不阻断：只按配置条目判定
-    }
   }
   const files = new Set<string>()
   const prefixes: string[] = []

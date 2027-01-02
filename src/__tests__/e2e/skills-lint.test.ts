@@ -531,17 +531,14 @@ describe("离线自包含", () => {
     expect(codes(lintSkills({ dirs: [optional] }))).not.toContain("offline-remote-link")
   })
 
-  it("相对链接指向包外未随包分发的文件时报错，写入 files 白名单后放行", () => {
+  it("相对链接指向检查根外的文件时报错，package.json 的 files 不参与放行", () => {
     const skills = makeRepo()
     const repo = dirname(skills)
     mkdirSync(join(repo, "docs"), { recursive: true })
     writeFileSync(join(repo, "docs", "extra.md"), "# 额外\n", "utf8")
     writeSkill(skills, "fxri-beta", { extraBody: "细则见 [extra](../../docs/extra.md)。" })
-    writeFileSync(join(repo, "package.json"), JSON.stringify({ files: ["skills"] }), "utf8")
-    expect(codes(lintSkills({ dirs: [skills] }))).toContain("offline-link-unpackaged")
-
     writeFileSync(join(repo, "package.json"), JSON.stringify({ files: ["skills", "docs"] }), "utf8")
-    expect(codes(lintSkills({ dirs: [skills] }))).not.toContain("offline-link-unpackaged")
+    expect(codes(lintSkills({ dirs: [skills] }))).toContain("offline-link-unpackaged")
   })
 
   it("检查根内的相对链接放行，目标不存在时报缺失", () => {

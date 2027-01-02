@@ -15,4 +15,19 @@ describe("发布包内容", () => {
       expect(existsSync(join(process.cwd(), "templates", "rules", file)), `templates/rules/${file} 缺失`).toBe(true)
     }
   })
+
+  it("项目层 changelog.surface 覆盖 package.json files 的可感知内容，防止发布面声明漂移", () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { files?: string[] }
+    const config = JSON.parse(readFileSync(join(process.cwd(), ".toolkitrc.json"), "utf8")) as { changelog?: { surface?: unknown } }
+    const surface = config.changelog?.surface
+    expect(Array.isArray(surface), ".toolkitrc.json 缺少 changelog.surface 声明").toBe(true)
+    const entries = (surface as string[]).map((item) => item.replace(/\/+$/, ""))
+    // 法务文本、更新日志与包清单元数据不要求进入发布面声明
+    const nonCapability = new Set(["package.json", "CHANGELOG.md", "LICENSE", "TRADEMARK.md", "NOTICE", "THIRD-PARTY-NOTICES.md"])
+    for (const file of pkg.files ?? []) {
+      if (nonCapability.has(file)) continue
+      const covered = entries.some((entry) => file === entry || file.startsWith(`${entry}/`))
+      expect(covered, `changelog.surface 未覆盖随包内容 ${file}`).toBe(true)
+    }
+  })
 })

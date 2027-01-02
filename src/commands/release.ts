@@ -150,7 +150,7 @@ function resolveLintInput(): LintInput {
   const { changelog } = resolveReleaseConfig(root)
   return {
     policy: resolveLintPolicy(changelog.lint),
-    surface: resolveSurface(changelog.surface, root),
+    surface: resolveSurface(changelog.surface),
   }
 }
 

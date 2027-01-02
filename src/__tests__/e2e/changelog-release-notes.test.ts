@@ -513,22 +513,17 @@ describe("checkReleaseChangelog", () => {
       expect(resolveLintPolicy("process-record=error").levels["process-record"]).toBe("warn")
     })
 
-    it("resolveSurface 合并配置与清单，都无来源时返回 null", () => {
+    it("resolveSurface 只认项目声明的清单，未声明返回 null", () => {
       const dir = tempDir("fxts-tk-surface-")
+      // 存在 package.json files 也不采纳：通用层不读生态打包清单
       writeFileSync(join(dir, "package.json"), JSON.stringify({ files: ["dist", "README.md"] }), "utf8")
       try {
-        const surface = resolveSurface(["src"], dir)
+        expect(resolveSurface(undefined)).toBeNull()
+        const surface = resolveSurface(["src", "README.md"])
         expect(surface?.files.has("README.md")).toBe(true)
-        expect(surface?.prefixes).toContain("dist/")
-        expect(surface?.prefixes).toContain("src/")
+        expect(surface?.prefixes).toEqual(["src/"])
       } finally {
         rmSync(dir, { recursive: true, force: true })
-      }
-      const empty = tempDir("fxts-tk-surface-none-")
-      try {
-        expect(resolveSurface(undefined, empty)).toBeNull()
-      } finally {
-        rmSync(empty, { recursive: true, force: true })
       }
     })
   })

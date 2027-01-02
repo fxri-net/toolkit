@@ -34,7 +34,7 @@ toolkit release changeset status     # 待发布变更集状态（透传给 chan
 
 内容规则（`process-record` / `repo-asset` / `internal-detail` / `theme-length`）的级别由 `changelog.lint` 的「规则 → 级别」对象决定，缺省全部只提示；结构项（概述行、主题数、子项、破坏性迁移、主区行数）始终阻断。个别误伤可在条目末尾写 `<!-- lint-ignore: 规则名 -->` 豁免。
 
-归属判定用 `changelog.surface` 与项目清单的发布文件列表推导发布面（Node 项目默认取 `package.json` 的 `files`），两者都不可得时跳过该规则；`repo-asset` 只判含 `/` 的路径形态对象，自然语言资产由综合与人工确认。
+归属判定用项目显式声明的 `changelog.surface` 推导发布面，未声明时跳过该规则；`repo-asset` 只判含 `/` 的路径形态对象，自然语言资产由综合与人工确认。
 
 `changeset add` / `changeset status` 的参数原样透传给 changesets；`changeset list` 为只读简表，与 `status` 概览同源。`status` / `changeset list` 的 `--format json` 走统一信封（`data` 内含 `total` / `changesets`）；`changeset add` / `status` 属透传数据流，保持 changesets 自身的输出格式，不套信封。
 

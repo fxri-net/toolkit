@@ -2,7 +2,7 @@
   "privacy": { "localPaths": "error" },
   "changelog": {
     "lint": { "process-record": "error", "repo-asset": "error" },
-    "surface": ["src", "docs"]
+    "surface": ["src", "docs", "dist", "skills", "concepts", "schemas", "templates", "README.md", "SPEC.md"]
   },
   "docs": {
     "nav": { "itemFormat": "compact" },
