@@ -44,6 +44,9 @@
     "src/task/migrate.ts": [
       "src/__tests__/e2e/upgrade.test.ts"
     ],
+    "src/task/archive-maintain.ts": [
+      "src/__tests__/e2e/task-archive-tools.test.ts"
+    ],
     "src/task/scope-default.ts": [
       "src/__tests__/integration/task-edit.test.ts"
     ],

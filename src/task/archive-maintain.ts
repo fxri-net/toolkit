@@ -223,12 +223,25 @@ function normalizeHistoryMetadata(body: string): string {
   return out.join("\n").trim()
 }
 
-// 归档块正文改动是否只是工具生成的合并记录追加；
+// 登记行：文件 / 文档触达属任务事实记录，允许在归档块内直接更正（终态写实），比较正文时剔除
+const REGISTRATION_LINE_RE = /^-\s*(?:文件|文档触达)：/
+
+// 剔除登记行后的正文：仅登记行不同视为事实更正，不算正文改写
+function withoutRegistrationLines(body: string): string {
+  return body
+    .split("\n")
+    .filter((line) => !REGISTRATION_LINE_RE.test(line.trim()))
+    .join("\n")
+    .trim()
+}
+
+// 归档块正文改动是否只是工具生成的合并记录追加或登记行更正；
 // 比较前按渲染规则归一，纯格式调整（标题后补空行等）与受控元数据迁移不算正文改写
 function isSummaryAppend(before: string, after: string, title?: string): boolean {
   const b = normalizeHistoryMetadata(normalizeBlockBody(before, title))
   const a = normalizeHistoryMetadata(normalizeBlockBody(after, title))
   if (a === b) return true
+  if (withoutRegistrationLines(a) === withoutRegistrationLines(b)) return true
   if (!a.startsWith(b)) return false
   const rest = a.slice(b.length).trimStart()
   return rest.startsWith(SUMMARY_HEADING) || REVISION_LINE_RE.test(rest)
@@ -362,14 +375,14 @@ export function checkArchiveHistory(cwd: string, range: string, archiveDir = DEF
         issues.push({ commit: short, file, message: `新增块「${b.title}」完成时间 ${normalizeCompleted(b.completed)} 晚于提交时间 ${delta.when}` })
       }
     }
-    // 既有块只允许追加合并记录，正文其余改动视为手改；带过程摘要的终态块可按最终产物重写
+    // 既有块只允许追加合并记录或更正登记行，正文其余改动视为手改；带过程摘要的终态块可按最终产物重写
     const records = mergeRecordText(after)
     for (const b of after) {
       const old = before.find((o) => blockIdentity(o) === blockIdentity(b))
       if (!old) continue
       if (hasMergeSummary(b.body)) continue
       if (!isSummaryAppend(old.body, b.body, b.title)) {
-        issues.push({ commit: short, file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
+        issues.push({ commit: short, file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录或更正登记行` })
       }
     }
     // 删除块须留合并记录：被删标题须出现在保留块的过程摘要里
@@ -442,12 +455,12 @@ export function checkWorkingTreeArchive(
       }
     }
 
-    // 既有块只允许追加合并记录或修订记录；带过程摘要的终态块可按最终产物重写
+    // 既有块只允许追加合并记录或更正登记行，正文其余改动视为手改；带过程摘要的终态块可按最终产物重写
     const records = mergeRecordText(after)
     for (const b of after) {
       const old = before.find((o) => blockIdentity(o) === blockIdentity(b))
       if (old && !hasMergeSummary(b.body) && !isSummaryAppend(old.body, b.body, b.title)) {
-        issues.push({ commit: "working", file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录` })
+        issues.push({ commit: "working", file, message: `既有块「${b.title}」正文被改写：整理只允许追加合并记录或更正登记行` })
       }
     }
 

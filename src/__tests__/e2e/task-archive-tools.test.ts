@@ -339,6 +339,31 @@ describe("历史落位校验", () => {
     expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
   })
 
+  it("仅更正文件与文档触达登记行不算既有块正文改写", () => {
+    const withRegistration = (files: string[], docs: string[]): string =>
+      block(OLD, "2026-11-30 11:00").replace(
+        "## 背景",
+        `## 影响范围\n\n- 文件：${files.join("、")}\n- 文档触达：${docs.join("、")}\n\n## 背景`,
+      )
+    const old = withRegistration(["src/a.ts", "src/b.ts"], ["docs/a.md", "docs/b.md"])
+    const corrected = withRegistration(["src/a.ts"], ["docs/a.md"])
+    const dir = repoWith(archive([old]), archive([corrected]), "2026-11-30T12:30:00+08:00")
+    expect(checkArchiveHistory(dir, "HEAD~1..HEAD")).toEqual([])
+  })
+
+  it("登记行以外的正文同时被改写仍报", () => {
+    const withRegistration = (files: string[]): string =>
+      block(OLD, "2026-11-30 11:00").replace(
+        "## 背景",
+        `## 影响范围\n\n- 文件：${files.join("、")}\n\n## 背景`,
+      )
+    const old = withRegistration(["src/a.ts", "src/b.ts"])
+    const rewritten = withRegistration(["src/a.ts"]).replace("的背景。", "的背景（已改写）。")
+    const dir = repoWith(archive([old]), archive([rewritten]), "2026-11-30T12:30:00+08:00")
+    const issues = checkArchiveHistory(dir, "HEAD~1..HEAD")
+    expect(issues.some((i) => i.message.includes("正文被改写"))).toBe(true)
+  })
+
   it("不带过程摘要的既有块改写正文仍报", () => {
     const rewritten = block(OLD, "2026-11-30 11:00").replace("的背景。", "的背景（已改写）。")
     const dir = repoWith(archive([block(OLD, "2026-11-30 11:00")]), archive([rewritten]), "2026-11-30T12:30:00+08:00")
