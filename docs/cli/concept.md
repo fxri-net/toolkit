@@ -53,7 +53,7 @@ toolkit concept run history-compaction files --range v2.0.50..HEAD
 - 概念包（`bundles`）把一组概念按场景组合，与规则预设、技能推荐包分属不同层。
 - `run <id>` 不带 action 时列出该概念的可用动作；未知 id 或 action 报错并提示可用项。
 - 只读动作直接执行；写动作默认只预览，须显式 `--write`，并按 `fxri-base-safety` 披露影响与回滚。
-- 首个动作是 `history-compaction check`：逐提交解析 JSON / JSONC / TS / JS / Vue / Svelte，发现中间提交的结构破坏；同时输出「已检查 / 已跳过」扩展名摘要，跳过项不会被静默放过。TS 优先用项目内 `typescript`，缺失时降级为结构平衡检查。
+- 首个动作是 `history-compaction check`：逐提交解析 JSON / JSONC / TS / JS / Vue / Svelte（首个提交与合并提交读整树，其余只读变更文件；解析按文件内容去重），发现中间提交的结构破坏；输出「已检查 / 已跳过」扩展名摘要，按去重文件计数，跳过项不会被静默放过。TS 优先用项目内 `typescript`（`.mjs` 也由其解析），缺失时降级为结构平衡检查与 Node 语法检查。
 - `history-compaction preflight` 预检工作区：把未提交改动分为 active 任务档与其他改动；仅 active 任务档未入库时输出定向 stash / 还原命令，有其他改动时列为阻塞项并退出 1；任务区在仓库外时报告无需处理。
 - `history-compaction files` 核对归档登记：逐提交按 `Task:` 尾注匹配归档块，比对 `- 文件：` / `- 文档触达：` 与该提交实际改动，报出「登记了但该提交未改动」「提交改动了但未登记」与「登记项不是路径」；任务区与变更集不参与核对，更新日志与镜像属发布惰性面不参与核对（误登直接改写登记行），目录登记按前缀覆盖，旧 `.tasks/` 路径按当前目录等价归一。该动作面向本次整理范围，历史全量差异不作治理判定。
 - 该检查只做语法层校验，不替代类型检查、lint 与测试；未覆盖的语言（如 Python、Go、YAML）请用项目自己的检查命令。
@@ -69,7 +69,7 @@ toolkit concept run history-compaction files --range v2.0.50..HEAD
 | `show` | `concept` / `reference` |
 | `run` | `id` / `action` / `readOnly` / `range` / `commits` / `files` / `checked` / `skipped` / `issues` |
 
-`checked` / `skipped` 为扩展名到文件数的映射；`preflight`（仅 preflight 动作）与 `summary`（仅自带摘要的动作，如 `files`）为附加字段，存在时分别替代默认摘要。结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。
+`files` 为范围内的去重文件数（同一路径跨提交只计一次）；`checked` / `skipped` 为扩展名到去重文件数的映射；`preflight`（仅 preflight 动作）与 `summary`（仅自带摘要的动作，如 `files`）为附加字段，存在时分别替代默认摘要。结构定义见随包分发的 [`concept-catalog.schema.json`][schema] 与 [`concept-reference.schema.json`][reference-schema]。
 
 [schema]: https://github.com/fxri-net/toolkit/blob/main/schemas/concept-catalog.schema.json [reference-schema]: https://github.com/fxri-net/toolkit/blob/main/schemas/concept-reference.schema.json
 

@@ -76,6 +76,34 @@ describe("concept run：历史完整性检查", () => {
     expect(result.skipped).toEqual({ ".py": 1, ".yaml": 1, ".png": 1 })
   })
 
+  it("多提交按去重文件计数，后续提交修改的文件仍被解析", () => {
+    writeFileSync(join(dir, "a.json"), '{"a":1}\n', "utf8")
+    git("add", ".")
+    git("commit", "-m", "c1")
+    writeFileSync(join(dir, "a.json"), '{"a":\n', "utf8")
+    writeFileSync(join(dir, "b.ts"), "export const b = 1\n", "utf8")
+    git("add", ".")
+    git("commit", "-m", "c2")
+    const result = runConceptTool("history-compaction", "check", { cwd: dir, range: "HEAD~2..HEAD" })
+    // 路径去重：package.json、a.json、b.ts 共 3 个（旧口径按两提交整树出现计 5）
+    expect(result.files).toBe(3)
+    expect(result.checked[".json"]).toBe(2)
+    expect(result.checked[".ts"]).toBe(1)
+    expect(result.issues).toHaveLength(1)
+    expect(result.issues[0]?.path).toBe("a.json")
+    expect(result.issues[0]?.commit).toBe(git("rev-parse", "HEAD").trim().slice(0, 8))
+  })
+
+  it(".mjs 语法检查：合法通过、残缺报错", () => {
+    writeFileSync(join(dir, "good.mjs"), "export const ok = 1\n", "utf8")
+    writeFileSync(join(dir, "bad.mjs"), "export const bad = (\n", "utf8")
+    git("add", ".")
+    git("commit", "-m", "mjs")
+    const result = runConceptTool("history-compaction", "check", { cwd: dir, range: "HEAD~1..HEAD" })
+    expect(result.issues.map((issue) => issue.path)).toEqual(["bad.mjs"])
+    expect(result.checked[".mjs"]).toBe(2)
+  })
+
   it("未知概念与未知动作报错并提示可用项", () => {
     expect(() => runConceptTool("nope", "check", { cwd: dir })).toThrow("未知概念工具")
     expect(() => runConceptTool("history-compaction", "nope", { cwd: dir })).toThrow("没有动作")

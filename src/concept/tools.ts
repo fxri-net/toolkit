@@ -66,7 +66,7 @@ interface TsDiagnostic {
 
 interface TsModule {
   ScriptTarget: { Latest: number }
-  ScriptKind: { TS: number; TSX: number }
+  ScriptKind: { TS: number; TSX: number; JS: number }
   createSourceFile: (name: string, text: string, target: number, parents: boolean, kind: number) => { parseDiagnostics: TsDiagnostic[] }
   flattenDiagnosticMessageText: (text: unknown, newLine: string) => string
   parseConfigFileTextToJson: (name: string, text: string) => { error?: TsDiagnostic }
@@ -231,6 +231,13 @@ function checkFile(cwd: string, path: string, text: string, ts: TsModule | null)
     }
     return balanceProblem(text)
   }
+  // .mjs 固定为 ESM，用已加载的 TypeScript 解析即可完成语法层校验，避免每个文件一次 Node 子进程
+  if (ext === ".mjs" && ts) {
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+    return source.parseDiagnostics.length
+      ? `JS 语法错误：${ts.flattenDiagnosticMessageText(source.parseDiagnostics[0]!.messageText, " ")}`
+      : ""
+  }
   if (ext === ".js" || ext === ".mjs" || ext === ".cjs") return checkNodeSyntax(text, ext)
   if (ext === ".vue" || ext === ".svelte") {
     const blocks = scriptBlocks(text)
@@ -266,31 +273,74 @@ function countByExt(counts: Record<string, number>, path: string): void {
   counts[ext] = (counts[ext] ?? 0) + 1
 }
 
-// 历史完整性检查：逐提交统计文件，按 blob oid 去重后批量读取内容并解析；缓存按 blob + 扩展名去重
+// 单提交整树条目：用于首个提交与合并提交（合并提交相对单父 diff 覆盖不到另一父独有的内容）
+function treeEntries(cwd: string, commit: string): Array<{ path: string; blob: string }> {
+  return git(cwd, "ls-tree", "-r", "-z", commit)
+    .split("\0")
+    .filter(Boolean)
+    .map((entry) => {
+      const [meta = "", path = ""] = entry.split("\t")
+      return { path, blob: meta.split(/\s+/)[2] ?? "" }
+    })
+    .filter((item) => item.blob !== "")
+}
+
+// 非合并提交相对父提交的新增 / 修改文件：只取新 blob，删除项忽略
+function changedEntries(cwd: string, commit: string): Array<{ path: string; blob: string }> {
+  const raw = git(cwd, "diff-tree", "-r", "-z", "--no-commit-id", "--raw", "--no-renames", commit)
+  const parts = raw.split("\0").filter(Boolean)
+  const entries: Array<{ path: string; blob: string }> = []
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const fields = (parts[i] ?? "").replace(/^:/, "").split(" ")
+    const newBlob = fields[3] ?? ""
+    const path = parts[i + 1] ?? ""
+    if (path && newBlob && !/^0+$/.test(newBlob)) entries.push({ path, blob: newBlob })
+  }
+  return entries
+}
+
+// 历史完整性检查：首个提交与合并提交读整树，其余读相对父提交的变更；
+// 计数按文件路径去重，解析按文件内容（blob + 扩展名）去重，同一内容只报一次
 function runHistoryCheck(options: ConceptToolOptions): ConceptToolResult {
   const cwd = options.cwd ?? process.cwd()
   const ts = loadTypeScript(cwd)
   const { range, commits } = resolveRange(cwd, options.range)
-  const cache = new Map<string, string>()
   const issues: ConceptToolIssue[] = []
   const checked: Record<string, number> = {}
   const skipped: Record<string, number> = {}
-  let files = 0
+  const seenPaths = new Set<string>()
   const occurrences: Array<{ commit: string; path: string; blob: string; ext: string }> = []
+  const seenContents = new Set<string>()
   const uniqueBlobs = new Set<string>()
-  for (const commit of commits) {
-    const entries = git(cwd, "ls-tree", "-r", "-z", commit).split("\0").filter(Boolean)
-    for (const entry of entries) {
-      const [meta = "", path = ""] = entry.split("\t")
-      const blob = meta.split(/\s+/)[2]
-      if (!blob) continue
-      files += 1
+
+  // 父提交数：判断哪些提交是合并提交（合并提交退回整树列举，避免漏掉另一父独有的文件）
+  const parentCounts = new Map<string, number>()
+  if (commits.length > 0) {
+    for (const line of git(cwd, "rev-list", "--parents", "--reverse", range).split("\n").filter(Boolean)) {
+      const [hash = "", ...parents] = line.split(" ")
+      if (hash) parentCounts.set(hash, parents.length)
+    }
+  }
+
+  for (let index = 0; index < commits.length; index += 1) {
+    const commit = commits[index] ?? ""
+    const full = index === 0 || (parentCounts.get(commit) ?? 0) > 1
+    const entries = full ? treeEntries(cwd, commit) : changedEntries(cwd, commit)
+    for (const { path, blob } of entries) {
       const ext = extname(path).toLowerCase()
       if (!CHECKED_EXTS.has(ext)) {
+        if (seenPaths.has(path)) continue
+        seenPaths.add(path)
         countByExt(skipped, path)
         continue
       }
-      countByExt(checked, path)
+      if (!seenPaths.has(path)) {
+        seenPaths.add(path)
+        countByExt(checked, path)
+      }
+      const contentKey = `${blob}:${ext}`
+      if (seenContents.has(contentKey)) continue
+      seenContents.add(contentKey)
       uniqueBlobs.add(blob)
       occurrences.push({ commit, path, blob, ext })
     }
@@ -327,16 +377,11 @@ function runHistoryCheck(options: ConceptToolOptions): ConceptToolResult {
   }
 
   for (const occurrence of occurrences) {
-    const key = `${occurrence.blob}:${occurrence.ext}`
-    let message = cache.get(key)
-    if (message === undefined) {
-      const text = contents.get(occurrence.blob) ?? git(cwd, "cat-file", "-p", occurrence.blob)
-      message = checkFile(cwd, occurrence.path, text, ts)
-      cache.set(key, message)
-    }
+    const text = contents.get(occurrence.blob) ?? git(cwd, "cat-file", "-p", occurrence.blob)
+    const message = checkFile(cwd, occurrence.path, text, ts)
     if (message) issues.push({ commit: occurrence.commit.slice(0, 8), path: occurrence.path, message })
   }
-  return { id: "history-compaction", action: "check", readOnly: true, range, commits: commits.length, files, checked, skipped, issues }
+  return { id: "history-compaction", action: "check", readOnly: true, range, commits: commits.length, files: seenPaths.size, checked, skipped, issues }
 }
 
 // 历史整理工作区预检：分类 active 任务档与其他未提交改动，给出定向 stash / 还原命令
