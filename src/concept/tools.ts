@@ -557,11 +557,34 @@ function readBlockFile(file: string, taskDir: string, blocks: Map<string, Archiv
   }
 }
 
+// 范围内提交的正文与改动文件：一次 git log 批量取，避免每提交两次 git show
+function commitRecords(cwd: string, range: string): Array<{ commit: string; parents: string[]; body: string; changed: string[] }> {
+  const out = git(cwd, "log", "--reverse", "--format=%x1e%H%x1f%P%x1f%B%x1f", "--name-only", range)
+  const records: Array<{ commit: string; parents: string[]; body: string; changed: string[] }> = []
+  for (const chunk of out.split("\x1e")) {
+    if (!chunk.trim()) continue
+    const [hash = "", parentLine = "", body = "", rest = ""] = chunk.split("\x1f")
+    const commit = hash.trim()
+    if (!commit) continue
+    records.push({
+      commit,
+      parents: parentLine.trim() ? parentLine.trim().split(/\s+/) : [],
+      body,
+      changed: rest
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
+    })
+  }
+  return records
+}
+
 // 归档登记核对：逐提交把「Task 尾注指向的归档块登记」与该提交实际改动比对
 // 面向本次整理范围（终态提交集）；对历史全量跑会报出旧口径差异，不作历史治理判定
 function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult {
   const cwd = options.cwd ?? process.cwd()
   const { range, commits } = resolveRange(cwd, options.range)
+  const records = commitRecords(cwd, range)
   const gitRoot = findGitRoot(cwd)
   const { taskDir, blocks } = archiveBlocksOf(cwd)
   const taskDirRel = gitRoot ? relative(gitRoot, taskDir).split(sep).join("/") : ""
@@ -570,9 +593,9 @@ function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult 
   let noTrailer = 0
   let noBlock = 0
   let invalid = 0
-  let files = 0
-  for (const commit of commits) {
-    const body = git(cwd, "show", "-s", "--format=%B", commit)
+  const seenChanged = new Set<string>()
+  for (const record of records) {
+    const { commit, body, parents } = record
     let keys = [...body.matchAll(/^Task: (.+)$/gm)].map((match) => match[1]!.trim())
     // 无 Task 尾注时按「本提交新增的归档块标题」反查：早期提交没有尾注，不反查就会整块漏检
     if (keys.length === 0 && taskDirRel) {
@@ -583,12 +606,14 @@ function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult 
       noTrailer += 1
       continue
     }
-    const changed = git(cwd, "show", "--name-only", "--format=", commit)
-      .split("\n")
-      .map((line) => normArchivePath(line.trim()))
-      .filter((path) => path && !isRegistryNoise(path, taskDirRel))
+    // 合并提交在 --name-only 下不出文件列表，退回逐提交取改动（个别场景）
+    const rawChanged =
+      parents.length > 1
+        ? git(cwd, "show", "--name-only", "--format=", commit).split("\n")
+        : record.changed
+    const changed = rawChanged.map((line) => normArchivePath(line.trim())).filter((path) => path && !isRegistryNoise(path, taskDirRel))
     const changedSet = new Set(changed)
-    files += changed.length
+    for (const path of changed) seenChanged.add(path)
     for (const key of keys) {
       const block = blocks.get(key)
       if (!block) {
@@ -624,7 +649,7 @@ function runHistoryArchiveFiles(options: ConceptToolOptions): ConceptToolResult 
     readOnly: true,
     range,
     commits: commits.length,
-    files,
+    files: seenChanged.size,
     checked: {},
     skipped: {},
     issues,

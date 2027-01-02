@@ -144,6 +144,7 @@ describe("concept run：归档登记核对", () => {
     const result = runConceptTool("history-compaction", "files", { cwd: dir, range: "HEAD~1..HEAD" })
     expect(result.issues).toEqual([])
     expect(result.summary?.[0]).toContain("核对归档块 1 个")
+    expect(result.files).toBe(1)
   })
 
   it("登记未改与改未登记都报出", () => {
